@@ -1,0 +1,106 @@
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.Text;
+using Content.Shared._WG.BodyRig;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Utility;
+
+namespace Content.Client._WG.BodyRig;
+
+/// <summary>
+/// A content root holding baked custom bodies as RSIs, so sprite layers can draw them like shipped sprites: one with
+/// the composites and wound overlays, and one with the clothing maps, which must load without colour conversion.
+/// </summary>
+/// <remarks>Mounted once per resource manager, which can't unmount roots; see CustomMarkingResources.</remarks>
+public sealed class BodyRigResources : IContentRoot, IDisposable
+{
+    public static readonly ResPath Prefix = ResPath.Root / "WGBodyRig";
+
+    private static readonly List<WeakReference<BodyRigResources>> Mounted = new();
+
+    private readonly WeakReference<IResourceManager> _owner;
+
+    private readonly MemoryContentRoot _root = new();
+
+    private BodyRigResources(IResourceManager resources)
+    {
+        _owner = new WeakReference<IResourceManager>(resources);
+        resources.AddRoot(Prefix, this);
+    }
+
+    public static BodyRigResources For(IResourceManager resources)
+    {
+        lock (Mounted)
+        {
+            for (var i = Mounted.Count - 1; i >= 0; i--)
+            {
+                if (!Mounted[i].TryGetTarget(out var existing) || !existing._owner.TryGetTarget(out var owner))
+                {
+                    Mounted.RemoveAt(i);
+                    continue;
+                }
+
+                if (ReferenceEquals(owner, resources))
+                    return existing;
+            }
+
+            var created = new BodyRigResources(resources);
+            Mounted.Add(new WeakReference<BodyRigResources>(created));
+            return created;
+        }
+    }
+
+    void IContentRoot.Mount() => _root.Mount();
+    bool IContentRoot.TryGetFile(ResPath path, [NotNullWhen(true)] out Stream? stream) => _root.TryGetFile(path, out stream);
+    bool IContentRoot.FileExists(ResPath path) => _root.FileExists(path);
+    IEnumerable<ResPath> IContentRoot.FindFiles(ResPath path) => _root.FindFiles(path);
+    IEnumerable<string> IContentRoot.GetRelativeFilePaths() => _root.GetRelativeFilePaths();
+    public void Dispose() => _root.Dispose();
+
+    public static ResPath PathFor(string name)
+    {
+        return Prefix / $"{name}.rsi";
+    }
+
+    /// <summary>Puts an RSI of four-facing states under a name: each state a sheet of RGBA bytes of a canvas.</summary>
+    /// <param name="srgb">False for data, such as displacement maps, that must reach the shader as stored.</param>
+    public void Store(string name, int canvas, IReadOnlyList<(string State, byte[] Pixels)> states, bool srgb)
+    {
+        var rsi = new ResPath($"{name}.rsi");
+        foreach (var (state, pixels) in states)
+        {
+            _root.AddOrUpdateFile(rsi / $"{state}.png", BodyRigCodec.ToPng(pixels, canvas));
+        }
+
+        var meta = new StringBuilder();
+        meta.Append("{\"version\":1,\"license\":\"CC-BY-SA-3.0\",\"copyright\":\"Made by a player\",\"size\":{\"x\":")
+            .Append(canvas).Append(",\"y\":").Append(canvas).Append('}');
+        if (!srgb)
+            meta.Append(",\"load\":{\"srgb\":false}");
+
+        meta.Append(",\"states\":[");
+        for (var i = 0; i < states.Count; i++)
+        {
+            if (i > 0)
+                meta.Append(',');
+
+            meta.Append("{\"name\":\"").Append(states[i].State).Append("\",\"directions\":4}");
+        }
+
+        meta.Append("]}");
+
+        // The manifest goes in last: it is what makes the RSI loadable.
+        _root.AddOrUpdateFile(rsi / "meta.json", Encoding.UTF8.GetBytes(meta.ToString()));
+    }
+
+    /// <summary>Forgets an RSI's files. The resource cache keeps what it loaded until told to drop it.</summary>
+    public void Remove(string name, IEnumerable<string> states)
+    {
+        var rsi = new ResPath($"{name}.rsi");
+        _root.RemoveFile(rsi / "meta.json");
+        foreach (var state in states)
+        {
+            _root.RemoveFile(rsi / $"{state}.png");
+        }
+    }
+}

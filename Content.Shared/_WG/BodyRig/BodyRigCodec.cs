@@ -1,0 +1,278 @@
+using System.Buffers.Binary;
+using System.IO;
+using System.Text;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>
+/// A body as bytes: raw, which is what its hash is taken over, or with each part's sheet as a PNG, which is how it
+/// is stored and sent. Only the server encodes what a player sends; clients decode what the server sends.
+/// </summary>
+public static class BodyRigCodec
+{
+    // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
+    private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
+    private const byte Version = 3;
+
+    /// <summary>The first version, before abilities, skin colour and frames.</summary>
+    private const byte FirstVersion = 1;
+
+    /// <summary>The version that added those, with one worn human part for every slot.</summary>
+    private const byte AbilityVersion = 2;
+
+    /// <summary>
+    /// Frames of art a part may have. Only one until animated parts are built; the count and each frame's time are
+    /// stored already so bodies saved now stay readable then.
+    /// </summary>
+    public const int MaxFrames = 1;
+
+    /// <summary>The time a single frame is stored with, in milliseconds.</summary>
+    private const ushort StillFrameTime = 0;
+
+    /// <summary>Largest encoded body decoded: every part's sheet raw, and room for its fields.</summary>
+    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 128) + 4096;
+
+    public static byte[] Encode(BodyRigData rig, bool png)
+    {
+        var stream = new MemoryStream();
+        stream.Write(Magic);
+        stream.WriteByte(Version);
+        stream.WriteByte(png ? (byte) 1 : (byte) 0);
+        stream.WriteByte((byte) rig.Canvas);
+        stream.WriteByte((byte) rig.FrameX);
+        stream.WriteByte((byte) rig.FrameY);
+        stream.WriteByte((byte) rig.Parts.Count);
+        var length = new byte[4];
+        var time = new byte[2];
+        foreach (var part in rig.Parts)
+        {
+            var name = Encoding.UTF8.GetBytes(part.Name);
+            stream.WriteByte((byte) name.Length);
+            stream.Write(name);
+            stream.WriteByte((byte) part.Kind);
+            stream.WriteByte((byte) part.Side);
+            stream.WriteByte((byte) (part.Parent + 1));
+            foreach (var wear in part.Wears)
+            {
+                stream.WriteByte((byte) wear);
+            }
+
+            stream.WriteByte((byte) part.Abilities);
+            stream.WriteByte(part.Skin ? (byte) 1 : (byte) 0);
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                stream.WriteByte((byte) part.Depth[f]);
+                stream.WriteByte((byte) part.Order[f]);
+            }
+
+            // One frame and its time; see MaxFrames.
+            stream.WriteByte(1);
+            BinaryPrimitives.WriteUInt16LittleEndian(time, StillFrameTime);
+            stream.Write(time);
+
+            var data = png ? ToPng(part.Pixels, rig.Canvas) : part.Pixels;
+            BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
+            stream.Write(length);
+            stream.Write(data);
+        }
+
+        stream.WriteByte((byte) rig.Anchors.Count);
+        foreach (var anchor in rig.Anchors)
+        {
+            stream.WriteByte((byte) anchor.Slot);
+            stream.WriteByte((byte) (anchor.Part + 1));
+            stream.WriteByte(anchor.Hidden ? (byte) 1 : (byte) 0);
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                stream.WriteByte(unchecked((byte) (sbyte) anchor.X[f]));
+                stream.WriteByte(unchecked((byte) (sbyte) anchor.Y[f]));
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// An image's RGBA bytes, row by row. The sandbox gives shared code no way to read pixels, so the client reads
+    /// them through its pixel span and the server and tests by index.
+    /// </summary>
+    public delegate byte[] PixelReader(Image<Rgba32> image);
+
+    /// <summary>A body from <see cref="Encode"/>'s bytes, or null when they aren't well formed. Not validated.</summary>
+    public static BodyRigData? Decode(byte[]? bytes, PixelReader read)
+    {
+        if (bytes == null || bytes.Length < 11 || bytes.Length > MaxBytes)
+            return null;
+
+        try
+        {
+            var at = 0;
+            for (var i = 0; i < Magic.Length; i++)
+            {
+                if (bytes[at++] != Magic[i])
+                    return null;
+            }
+
+            var version = bytes[at++];
+            if (version is < FirstVersion or > Version)
+                return null;
+
+            var png = bytes[at++] == 1;
+            var rig = new BodyRigData { Canvas = bytes[at++], FrameX = bytes[at++], FrameY = bytes[at++] };
+            if (rig.Canvas != BodyRigRules.FrameSize && rig.Canvas != BodyRigRules.MaxCanvas)
+                return null;
+
+            var parts = bytes[at++];
+            if (parts > BodyRigRules.MaxPartsCap)
+                return null;
+
+            for (var i = 0; i < parts; i++)
+            {
+                var part = new BodyRigPart();
+                int nameLength = bytes[at++];
+                part.Name = Encoding.UTF8.GetString(bytes, at, nameLength);
+                at += nameLength;
+                part.Kind = (BodyRigKind) bytes[at++];
+                part.Side = (BodyRigSide) bytes[at++];
+                part.Parent = bytes[at++] - 1;
+                if (version > AbilityVersion)
+                {
+                    for (var s = 0; s < part.Wears.Length; s++)
+                    {
+                        part.Wears[s] = (BodyRigWear) bytes[at++];
+                    }
+                }
+                else
+                {
+                    part.WearAll((BodyRigWear) bytes[at++]);
+                }
+
+                if (version >= AbilityVersion)
+                {
+                    part.Abilities = (BodyRigAbility) bytes[at++];
+                    part.Skin = bytes[at++] == 1;
+                }
+
+                for (var f = 0; f < BodyRigRules.Facings; f++)
+                {
+                    part.Depth[f] = (BodyRigDepth) bytes[at++];
+                    part.Order[f] = bytes[at++];
+                }
+
+                if (version >= AbilityVersion)
+                {
+                    int frames = bytes[at++];
+                    if (frames is < 1 or > MaxFrames)
+                        return null;
+
+                    at += frames * 2;
+                }
+
+                var length = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at, 4));
+                at += 4;
+                if (length < 0 || length > bytes.Length - at)
+                    return null;
+
+                var data = bytes.AsSpan(at, length).ToArray();
+                at += length;
+                part.Pixels = png ? FromPng(data, rig.Canvas, read) ?? Array.Empty<byte>() : data;
+                if (part.Pixels.Length != BodyRigRules.SheetBytes(rig.Canvas))
+                    return null;
+
+                rig.Parts.Add(part);
+            }
+
+            var anchors = bytes[at++];
+            for (var i = 0; i < anchors; i++)
+            {
+                var anchor = new BodyRigAnchor
+                {
+                    Slot = (BodyRigAnchorSlot) bytes[at++],
+                    Part = bytes[at++] - 1,
+                    Hidden = bytes[at++] == 1,
+                };
+
+                for (var f = 0; f < BodyRigRules.Facings; f++)
+                {
+                    anchor.X[f] = unchecked((sbyte) bytes[at++]);
+                    anchor.Y[f] = unchecked((sbyte) bytes[at++]);
+                }
+
+                rig.Anchors.Add(anchor);
+            }
+
+            return at == bytes.Length ? rig : null;
+        }
+        catch (IndexOutOfRangeException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A sheet of RGBA bytes as a PNG.</summary>
+    public static byte[] ToPng(byte[] pixels, int canvas)
+    {
+        var size = canvas * 2;
+        using var image = new Image<Rgba32>(size, size);
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var i = (y * size + x) * 4;
+                image[x, y] = new Rgba32(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]);
+            }
+        }
+
+        using var stream = new MemoryStream();
+        image.SaveAsPng(stream);
+        return stream.ToArray();
+    }
+
+    /// <summary>A sheet's RGBA bytes from a PNG of the right size, or null.</summary>
+    public static byte[]? FromPng(byte[] png, int canvas, PixelReader read)
+    {
+        var size = canvas * 2;
+        if (!HasSize(png, size, size))
+            return null;
+
+        try
+        {
+            using var image = Image.Load<Rgba32>(new MemoryStream(png, false));
+            if (image.Width != size || image.Height != size)
+                return null;
+
+            var pixels = read(image);
+            if (pixels.Length != size * size * 4)
+                return null;
+
+            // Fully transparent pixels keep no colour, so equal art gives equal bytes.
+            for (var i = 0; i < pixels.Length; i += 4)
+            {
+                if (pixels[i + 3] == 0)
+                    pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
+            }
+
+            return pixels;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether a PNG's header gives this size, read before decoding so no other size is allocated.</summary>
+    public static bool HasSize(byte[] png, int width, int height)
+    {
+        if (png.Length < 24 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R')
+            return false;
+
+        return BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16)) == width
+               && BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20)) == height;
+    }
+}

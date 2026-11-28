@@ -3,6 +3,7 @@ using System.Linq;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._EinsteinEngines.Silicon.Components;
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.CCVar;
 using Content.Shared._WG.Wolfmed.Consciousness;
@@ -657,7 +658,8 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
     /// <summary>The part's name in the lower case a sentence wants, falling back to the entity's own.</summary>
     public string PartName(EntityUid part, BodyPartComponent component)
     {
-        if (_body.GetTargetBodyPart(component) is not { } target)
+        // A custom body names its own limbs.
+        if (HasComp<WGLimbComponent>(part) || _body.GetTargetBodyPart(component) is not { } target)
             return Name(part);
 
         var key = "wolfmed-look-part-name-" + PartKey(target);

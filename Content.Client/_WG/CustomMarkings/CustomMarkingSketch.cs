@@ -163,10 +163,10 @@ public sealed class CustomMarkingSketch
         };
     }
 
-    /// <summary>The column a column of a side view shows up in on the other side view.</summary>
-    public static int SideX(int x)
+    /// <summary>The column a column of a side view shows up in on the other side view, on a canvas of a size.</summary>
+    public static int SideX(int x, int size = CustomMarkingRules.FrameSize)
     {
-        return CustomMarkingRules.FrameSize - 1 - x;
+        return size - 1 - x;
     }
 
     /// <summary>The side view a stroke on a facing is copied to, or null when side mirroring doesn't reach it.</summary>
@@ -183,7 +183,7 @@ public sealed class CustomMarkingSketch
         {
             plot(facing, x, y);
             if (side is { } other)
-                plot(other, SideX(x), y);
+                plot(other, SideX(x, Art.Size), y);
         };
 
         Run(from, to, both);
@@ -197,18 +197,18 @@ public sealed class CustomMarkingSketch
         var side = SideOf(facing);
         act(facing, x, y);
         if (side is { } other)
-            act(other, SideX(x), y);
+            act(other, SideX(x, Art.Size), y);
 
         if (!Mirror)
             return;
 
         act(facing, MirrorX(x), y);
         if (side is { } across)
-            act(across, SideX(MirrorX(x)), y);
+            act(across, SideX(MirrorX(x), Art.Size), y);
     }
 
     /// <summary>Calls <paramref name="plot"/> for each pixel of a facing on the straight run between two points.</summary>
-    private static void Run(Vector2i from, Vector2i to, Action<int, int> plot)
+    private void Run(Vector2i from, Vector2i to, Action<int, int> plot)
     {
         from = Bound(from);
         to = Bound(to);
@@ -217,7 +217,7 @@ public sealed class CustomMarkingSketch
         {
             var x = (int) MathF.Round(from.X + (to.X - from.X) * (i / (float) steps));
             var y = (int) MathF.Round(from.Y + (to.Y - from.Y) * (i / (float) steps));
-            if (CustomMarkingArt.InFrame(x, y))
+            if (Art.OnCanvas(x, y))
                 plot(x, y);
         }
     }

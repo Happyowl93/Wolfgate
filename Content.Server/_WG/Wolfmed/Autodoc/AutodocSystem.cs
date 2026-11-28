@@ -631,15 +631,42 @@ public sealed partial class AutodocSystem : EntitySystem
         UpdateUi(ent);
     }
 
-    /// <summary>The body part entity behind one doll slot, or null when the body has not got it.</summary>
-    public EntityUid? ResolvePart(EntityUid body, TargetBodyPart target)
+    /// <summary>
+    /// The body part entity behind one doll slot, or null when the body has not got it. Of several limbs there, the
+    /// first a surgery can be done on.
+    /// </summary>
+    public EntityUid? ResolvePart(EntityUid body, TargetBodyPart target, EntProtoId? surgery = null)
     {
+        EntityUid? first = null;
         foreach (var (id, part) in _body.GetBodyChildren(body))
         {
-            if (_body.GetTargetBodyPart(part.PartType, part.Symmetry) == target)
+            if (_body.GetTargetBodyPart(part.PartType, part.Symmetry) != target)
+                continue;
+
+            if (surgery == null)
                 return id;
+
+            if (first == null)
+                first = id;
+            else if (!_surgery.WolfmedSurgeryValid(body, first.Value, surgery.Value)
+                     && _surgery.WolfmedSurgeryValid(body, id, surgery.Value))
+                first = id;
         }
 
-        return null;
+        return first;
+    }
+
+    /// <summary>The limb a queued procedure is on, kept from when it was first resolved until it is gone.</summary>
+    public EntityUid? ResolvePart(EntityUid body, AutodocQueued queued)
+    {
+        if (queued.Limb is { } kept
+            && TryComp(kept, out BodyPartComponent? comp)
+            && comp.Body == body
+            && _body.GetTargetBodyPart(comp) == queued.Part)
+            return kept;
+
+        var limb = ResolvePart(body, queued.Part, queued.Surgery);
+        queued.Limb = limb is { } found && _surgery.WolfmedSurgeryValid(body, found, queued.Surgery) ? limb : null;
+        return limb;
     }
 }

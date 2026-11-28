@@ -1,0 +1,87 @@
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>One body in a player's library, offered to the character in <see cref="Slot"/> or, when null, to all.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigEntry(int id, string name, string hash, int? slot = null)
+{
+    public readonly int Id = id;
+    public readonly string Name = name;
+    public readonly string Hash = hash;
+    public readonly int? Slot = slot;
+
+    /// <summary>Whether the character in a slot is offered this body. A character not saved yet gets the shared ones.</summary>
+    public bool OfferedTo(int? slot)
+    {
+        return Slot == null || Slot == slot;
+    }
+}
+
+/// <summary>Client asks for its library.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigLibraryRequestEvent : EntityEventArgs;
+
+/// <summary>Server sends a player's library.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigLibraryEvent(List<BodyRigEntry> entries) : EntityEventArgs
+{
+    public readonly List<BodyRigEntry> Entries = entries;
+}
+
+/// <summary>
+/// Client saves a body: a new entry with id 0, or a change to its entry. A null body renames the entry only. A new
+/// entry belongs to the character in <see cref="Slot"/>, or to every character when null.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigSaveEvent(int request, int id, string name, BodyRigData? body, int? slot = null) : EntityEventArgs
+{
+    /// <summary>Chosen by the client to match the result to the save.</summary>
+    public readonly int Request = request;
+    public readonly int Id = id;
+    public readonly string Name = name;
+    public readonly BodyRigData? Body = body;
+    public readonly int? Slot = slot;
+}
+
+/// <summary>Client offers an entry to one character slot, or to every character with null.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigScopeEvent(int id, int? slot) : EntityEventArgs
+{
+    public readonly int Id = id;
+    public readonly int? Slot = slot;
+}
+
+/// <summary>Server answers a save: the entry as saved, or the Fluent id of why it wasn't.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigSaveResultEvent(int request, BodyRigEntry? entry, string? error) : EntityEventArgs
+{
+    public readonly int Request = request;
+    public readonly BodyRigEntry? Entry = entry;
+    public readonly string? Error = error;
+}
+
+/// <summary>Client deletes an entry. Saved characters keep wearing the body.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigDeleteEvent(int id) : EntityEventArgs
+{
+    public readonly int Id = id;
+}
+
+/// <summary>Client asks for bodies by hash.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigArtRequestEvent(List<string> hashes) : EntityEventArgs
+{
+    public readonly List<string> Hashes = hashes;
+}
+
+/// <summary>
+/// A body, as <see cref="BodyRigCodec"/> encodes it with PNG sheets; null when the server has none to show, which
+/// is also sent unasked when an admin blocks one.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigArtEvent(string hash, byte[]? data) : EntityEventArgs
+{
+    public readonly string Hash = hash;
+    public readonly byte[]? Data = data;
+}

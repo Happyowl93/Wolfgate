@@ -52,6 +52,7 @@ public sealed partial class CustomMarkingCanvas : Control
     private bool _erasing;
     private bool _alt;
     private bool _shift;
+    private bool _ctrl;
 
     public CustomMarkingArt? Art;
 
@@ -66,6 +67,9 @@ public sealed partial class CustomMarkingCanvas : Control
 
     /// <summary>Which facing is shown and drawn on: an index into the RSI's direction order.</summary>
     public int Facing;
+
+    /// <summary>How many art pixels the canvas spans: those of <see cref="Art"/>, or of <see cref="ArtState"/>'s frames.</summary>
+    public int Size => Art?.Size ?? (ArtState is { } state ? state.GetFrame(RsiDirection.South, 0).Size.X : Frame);
 
     /// <summary>The doll whose layers are drawn as the body, if any.</summary>
     public EntityUid? Body;
@@ -107,6 +111,18 @@ public sealed partial class CustomMarkingCanvas : Control
     /// </summary>
     public int? MirrorAxis;
 
+    /// <summary>
+    /// Draws what is shown in place of <see cref="Body"/>, given the size of a pixel and what draws the art: for
+    /// the character studio, where the art may be one part among a body's others.
+    /// </summary>
+    public Action<DrawingHandleScreen, float, Action>? DrawStack;
+
+    /// <summary>Draws over the canvas, given the size of a pixel.</summary>
+    public Action<DrawingHandleScreen, float>? Overlay;
+
+    /// <summary>What the art is multiplied by when drawn, as a part that takes the skin colour is.</summary>
+    public Color ArtTint = Color.White;
+
     /// <summary>The pixel under the cursor, outlined when the canvas takes input.</summary>
     public Vector2i? Hover { get; private set; }
 
@@ -131,26 +147,31 @@ public sealed partial class CustomMarkingCanvas : Control
 
     protected override void Draw(DrawingHandleScreen handle)
     {
-        var cell = PixelSize.X / (float) Frame;
+        var cell = PixelSize.X / (float) Size;
 
         // A checkerboard of four-pixel squares shows through wherever nothing is drawn.
         handle.DrawRect(PixelSizeBox, Backdrop);
-        for (var y = 0; y < Frame; y += 4)
+        for (var y = 0; y < Size; y += 4)
         {
-            for (var x = y % 8; x < Frame; x += 8)
+            for (var x = y % 8; x < Size; x += 8)
             {
                 handle.DrawRect(Cells(x, y, 4, cell), BackdropAlt);
             }
         }
 
-        if (Body is { } body && _entMan.TryGetComponent(body, out SpriteComponent? sprite))
+        if (DrawStack is { } stack)
+        {
+            stack(handle, cell, () => DrawArt(handle, cell));
+        }
+        else if (Body is { } body && _entMan.TryGetComponent(body, out SpriteComponent? sprite))
         {
             var depth = _system.GetLayerIndex((body, sprite), Placement) ?? int.MaxValue;
             var brush = EraseBrush(body, sprite);
             var left = LeftOut(body, sprite);
-            DrawBody(handle, sprite, Facing, 0, depth, PixelSize, brush, _erasable, left);
+            var origin = _system.CanvasOffset(body, Size);
+            DrawBody(handle, sprite, Facing, 0, depth, PixelSize, brush, _erasable, left, Size, origin);
             DrawArt(handle, cell);
-            DrawBody(handle, sprite, Facing, depth, int.MaxValue, PixelSize, brush, _erasable, left);
+            DrawBody(handle, sprite, Facing, depth, int.MaxValue, PixelSize, brush, _erasable, left, Size, origin);
         }
         else
         {
@@ -165,9 +186,9 @@ public sealed partial class CustomMarkingCanvas : Control
 
         if (Sections is { } sections)
         {
-            for (var y = 0; y < Frame; y++)
+            for (var y = 0; y < Size; y++)
             {
-                for (var x = 0; x < Frame; x++)
+                for (var x = 0; x < Size; x++)
                 {
                     if (!InReach(sections, x, y))
                         handle.DrawRect(Cells(x, y, 1, cell), OutOfReach);
@@ -181,7 +202,7 @@ public sealed partial class CustomMarkingCanvas : Control
 
         if (ShowGrid)
         {
-            for (var i = 1; i < Frame; i++)
+            for (var i = 1; i < Size; i++)
             {
                 var at = MathF.Round(i * cell);
                 handle.DrawLine(new Vector2(at, 0), new Vector2(at, PixelSize.Y), GridLine);
@@ -202,11 +223,12 @@ public sealed partial class CustomMarkingCanvas : Control
             handle.DrawRect(new UIBox2(middle - 1, 0, middle + 1, PixelSize.Y), MirrorGuide);
         }
 
+        Overlay?.Invoke(handle, cell);
         if (Hover is not { } hover)
             return;
 
         handle.DrawRect(Cells(hover.X, hover.Y, 1, cell), HoverLine, false);
-        if (MirrorAxis is { } mirror && CustomMarkingArt.InFrame(mirror - hover.X, hover.Y))
+        if (MirrorAxis is { } mirror && CustomMarkingArt.InFrame(mirror - hover.X, hover.Y, Size))
             handle.DrawRect(Cells(mirror - hover.X, hover.Y, 1, cell), MirrorHoverLine, false);
     }
 
@@ -216,11 +238,12 @@ public sealed partial class CustomMarkingCanvas : Control
     /// </summary>
     private CustomMarkingEraseBrush? EraseBrush(EntityUid body, SpriteComponent sprite)
     {
-        if (Erase == null || !CustomMarkingErase.Any(Erase, Facing))
+        // Erase masks are ignored on a custom body.
+        if (Erase == null || _system.RigOf(body) != null)
             return null;
 
         _brush ??= new CustomMarkingEraseBrush();
-        if (!_brush.Set(Erase, Facing))
+        if (!_brush.Set(Erase, Facing, Size))
             return null;
 
         // A doll gains layers as its markings' art arrives, which moves the others.
@@ -254,16 +277,17 @@ public sealed partial class CustomMarkingCanvas : Control
 
     private bool InReach(byte[] sections, int x, int y)
     {
-        return CustomMarkingArt.InFrame(x, y) && sections[CustomMarkingSections.Index(Facing, x, y)] != CustomMarkingSections.None;
+        return CustomMarkingArt.InFrame(x, y, Size) && sections.Length == CustomMarkingSections.SizeFor(Size)
+            && sections[CustomMarkingSections.Index(Facing, x, y, Size)] != CustomMarkingSections.None;
     }
 
     /// <summary>Draws each side of a pixel in reach that faces one out of reach, which together outline the reach.</summary>
     private void DrawReachEdge(DrawingHandleScreen handle, byte[] sections, float cell)
     {
         var thick = MathF.Max(1f, MathF.Round(UIScale * 1.5f));
-        for (var y = 0; y < Frame; y++)
+        for (var y = 0; y < Size; y++)
         {
-            for (var x = 0; x < Frame; x++)
+            for (var x = 0; x < Size; x++)
             {
                 if (!InReach(sections, x, y))
                     continue;
@@ -287,9 +311,9 @@ public sealed partial class CustomMarkingCanvas : Control
     /// <summary>Tints and boxes each pixel the art erases from the body, so they can be told from bare canvas.</summary>
     private void DrawErased(DrawingHandleScreen handle, CustomMarkingArt art, float cell)
     {
-        for (var y = 0; y < Frame; y++)
+        for (var y = 0; y < Size; y++)
         {
-            for (var x = 0; x < Frame; x++)
+            for (var x = 0; x < Size; x++)
             {
                 if (!art.IsErased(Facing, x, y))
                     continue;
@@ -307,9 +331,9 @@ public sealed partial class CustomMarkingCanvas : Control
     {
         handle.DrawRect(PixelSizeBox, GlowDark);
         var frame = Math.Clamp(ArtFrame, 0, art.Frames - 1);
-        for (var y = 0; y < Frame; y++)
+        for (var y = 0; y < Size; y++)
         {
-            for (var x = 0; x < Frame; x++)
+            for (var x = 0; x < Size; x++)
             {
                 if (!art.IsGlowing(frame, Facing, x, y))
                     continue;
@@ -326,7 +350,7 @@ public sealed partial class CustomMarkingCanvas : Control
     {
         if (ArtState is { } state)
         {
-            handle.DrawTextureRect(state.GetFrame((RsiDirection) Facing, FrameNow(state)), Cells(0, 0, Frame, cell));
+            handle.DrawTextureRect(state.GetFrame((RsiDirection) Facing, FrameNow(state)), Cells(0, 0, Size, cell));
             return;
         }
 
@@ -334,13 +358,13 @@ public sealed partial class CustomMarkingCanvas : Control
             return;
 
         var frame = Math.Clamp(ArtFrame, 0, Art.Frames - 1);
-        for (var y = 0; y < Frame; y++)
+        for (var y = 0; y < Size; y++)
         {
-            for (var x = 0; x < Frame; x++)
+            for (var x = 0; x < Size; x++)
             {
                 var pixel = Art.GetPixel(frame, Facing, x, y);
                 if (pixel.A != 0)
-                    handle.DrawRect(Cells(x, y, 1, cell), CustomMarkingArt.ToColor(pixel));
+                    handle.DrawRect(Cells(x, y, 1, cell), CustomMarkingArt.ToColor(pixel) * ArtTint);
             }
         }
 
@@ -349,9 +373,9 @@ public sealed partial class CustomMarkingCanvas : Control
 
         // Drawn over the frame, where the two differ, so it still shows on a frame with no gaps.
         var before = (frame + Art.Frames - 1) % Art.Frames;
-        for (var y = 0; y < Frame; y++)
+        for (var y = 0; y < Size; y++)
         {
-            for (var x = 0; x < Frame; x++)
+            for (var x = 0; x < Size; x++)
             {
                 var pixel = Art.GetPixel(before, Facing, x, y);
                 if (pixel.A == 0 || pixel == Art.GetPixel(frame, Facing, x, y))
@@ -388,6 +412,8 @@ public sealed partial class CustomMarkingCanvas : Control
     /// <param name="erase">What to draw erased layers with, or null to draw every layer whole.</param>
     /// <param name="erasable">The indices of the layers erasing applies to.</param>
     /// <param name="leftOut">The indices of layers not to draw at all.</param>
+    /// <param name="canvas">How many art pixels <paramref name="size"/> spans.</param>
+    /// <param name="origin">Where the middle of the canvas is from the entity's position, as a layer offset.</param>
     internal static void DrawBody(
         DrawingHandleScreen handle,
         SpriteComponent sprite,
@@ -397,9 +423,11 @@ public sealed partial class CustomMarkingCanvas : Control
         Vector2 size,
         CustomMarkingEraseBrush? erase = null,
         HashSet<int>? erasable = null,
-        HashSet<int>? leftOut = null)
+        HashSet<int>? leftOut = null,
+        int canvas = Frame,
+        Vector2 origin = default)
     {
-        var cell = size.X / Frame;
+        var cell = size.X / canvas;
         var index = -1;
         foreach (var spriteLayer in sprite.AllLayers)
         {
@@ -417,7 +445,8 @@ public sealed partial class CustomMarkingCanvas : Control
                 continue;
 
             var drawn = (Vector2) texture.Size * cell;
-            var centre = size / 2f + new Vector2(layer.Offset.X, -layer.Offset.Y) * Frame * cell;
+            var offset = layer.Offset - origin;
+            var centre = size / 2f + new Vector2(offset.X, -offset.Y) * EyeManager.PixelsPerMeter * cell;
             var erased = erase != null && erasable != null && erasable.Contains(index);
             if (erased)
                 handle.UseShader(erase!.For(texture.Size));
@@ -429,14 +458,14 @@ public sealed partial class CustomMarkingCanvas : Control
     }
 
     /// <summary>The screen box of a square of art pixels, with edges rounded so neighbours never leave a seam.</summary>
-    private static UIBox2 Cells(int x, int y, int span, float cell)
+    internal static UIBox2 Cells(int x, int y, int span, float cell)
     {
         return new UIBox2(MathF.Round(x * cell), MathF.Round(y * cell), MathF.Round((x + span) * cell), MathF.Round((y + span) * cell));
     }
 
     private Vector2i PixelAt(Vector2 position)
     {
-        var cell = PixelSize.X / (float) Frame;
+        var cell = PixelSize.X / (float) Size;
         return new Vector2i((int) MathF.Floor(position.X / cell), (int) MathF.Floor(position.Y / cell));
     }
 
@@ -452,7 +481,8 @@ public sealed partial class CustomMarkingCanvas : Control
         _erasing = erase;
         _alt = _input.IsKeyDown(Keyboard.Key.Alt);
         _shift = _input.IsKeyDown(Keyboard.Key.Shift);
-        Stroke?.Invoke(new CustomMarkingStroke(PixelAt(args.RelativePixelPosition), erase, true, _alt, _shift));
+        _ctrl = _input.IsKeyDown(Keyboard.Key.Control);
+        Stroke?.Invoke(new CustomMarkingStroke(PixelAt(args.RelativePixelPosition), erase, true, _alt, _shift, _ctrl));
         args.Handle();
     }
 
@@ -472,9 +502,9 @@ public sealed partial class CustomMarkingCanvas : Control
         base.MouseMove(args);
 
         var pixel = PixelAt(args.RelativePixelPosition);
-        Hover = MouseFilter == MouseFilterMode.Stop && CustomMarkingArt.InFrame(pixel.X, pixel.Y) ? pixel : null;
+        Hover = MouseFilter == MouseFilterMode.Stop && CustomMarkingArt.InFrame(pixel.X, pixel.Y, Size) ? pixel : null;
         if (_drawing)
-            Stroke?.Invoke(new CustomMarkingStroke(pixel, _erasing, false, _alt, _shift));
+            Stroke?.Invoke(new CustomMarkingStroke(pixel, _erasing, false, _alt, _shift, _ctrl));
     }
 
     protected override void MouseExited()
@@ -497,4 +527,5 @@ public sealed partial class CustomMarkingCanvas : Control
 /// <param name="Start">Whether this press started the stroke.</param>
 /// <param name="Alt">Whether Alt was held when the stroke started.</param>
 /// <param name="Shift">Whether Shift was held when the stroke started.</param>
-public readonly record struct CustomMarkingStroke(Vector2i Pixel, bool Erase, bool Start, bool Alt, bool Shift);
+/// <param name="Ctrl">Whether Ctrl was held when the stroke started.</param>
+public readonly record struct CustomMarkingStroke(Vector2i Pixel, bool Erase, bool Start, bool Alt, bool Shift, bool Ctrl = false);

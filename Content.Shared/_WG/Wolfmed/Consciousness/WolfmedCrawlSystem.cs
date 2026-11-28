@@ -89,7 +89,7 @@ public sealed partial class WolfmedCrawlSystem : EntitySystem
         if (!downed)
             return;
 
-        var legs = HasWorkingLimb(ent, BodyPartType.Leg);
+        var legs = HasWorkingLimb(ent, BodyPartType.Leg, body.LegEntities);
         if (!legs)
         {
             // Arms only: exactly the floor, or nothing with no arm to pull with.
@@ -117,12 +117,14 @@ public sealed partial class WolfmedCrawlSystem : EntitySystem
             share * MovementSpeedModifierComponent.DefaultBaseSprintSpeed);
     }
 
-    /// <summary>A limb of this type is attached, switched on, and not disabled by its wounds.</summary>
-    public bool HasWorkingLimb(EntityUid body, BodyPartType type)
+    /// <summary>
+    /// A limb of this type, or one of <paramref name="others"/>, is attached, switched on, and not disabled by its wounds.
+    /// </summary>
+    public bool HasWorkingLimb(EntityUid body, BodyPartType type, HashSet<EntityUid>? others = null)
     {
         foreach (var (part, bodyPart) in _body.GetBodyChildren(body))
         {
-            if (bodyPart.PartType == type && bodyPart.Enabled &&
+            if ((bodyPart.PartType == type || others?.Contains(part) == true) && bodyPart.Enabled &&
                 _functionality.GetState(part) != BodyPartFunctionalityState.Disabled)
                 return true;
         }

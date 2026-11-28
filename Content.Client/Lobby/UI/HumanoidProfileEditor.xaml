@@ -319,6 +319,8 @@
                                     <!-- WOLFGATE(LegStyle): digitigrade or plantigrade legs, for species with both (HumanoidProfileEditor.LegStyle.cs) -->
                                     <CheckBox Name="DigitigradeLegsCheckBox" Text="{Loc 'wg-leg-style-digitigrade-toggle'}"
                                               ToolTip="{Loc 'wg-leg-style-digitigrade-tooltip'}" Visible="False" />
+                                    <!-- WOLFGATE(BodyRig): opens the custom body builder (HumanoidProfileEditor.BodyRig.cs) -->
+                                    <Button Name="BodyRigButton" ToolTip="{Loc 'wg-body-rig-creator-tooltip'}" Margin="0 6 0 0" />
                                     <!-- WOLFGATE(BloodColour): blood colour toggle and picker, filled in by HumanoidProfileEditor.BloodColour.cs -->
                                     <BoxContainer Name="BloodColourContainer" Orientation="Vertical" HorizontalExpand="True" />
                                 </BoxContainer>

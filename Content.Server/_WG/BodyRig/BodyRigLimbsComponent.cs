@@ -1,0 +1,49 @@
+using Content.Shared._WG.BodyRig;
+
+namespace Content.Server._WG.BodyRig;
+
+/// <summary>A humanoid whose limbs were fitted to its custom body: which body part entity each part of the body is.</summary>
+[RegisterComponent]
+public sealed partial class BodyRigLimbsComponent : Component
+{
+    /// <summary>The body the limbs were fitted to.</summary>
+    [ViewVariables]
+    public string Hash = "";
+
+    /// <summary>The part of the body each body part entity stands for.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, int> Parts = new();
+
+    /// <summary>The body part entity whose damage each part of the body shows, where it has one.</summary>
+    [ViewVariables]
+    public Dictionary<int, EntityUid> Shows = new();
+
+    /// <summary>Limbs given abilities their kind lacks, such as a tail that holds items.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, BodyRigGrant> Granted = new();
+
+    /// <summary>How its legs move it, which a limb that carries it in their place takes over.</summary>
+    [ViewVariables]
+    public (float Walk, float Sprint, float Acceleration)? Speed;
+
+    [ViewVariables]
+    public TimeSpan NextWoundUpdate;
+}
+
+/// <summary>A body part a custom body gave abilities its kind lacks, so it hears of itself being switched on and off.</summary>
+[RegisterComponent]
+public sealed partial class BodyRigGrantedPartComponent : Component;
+
+/// <summary>What a limb was given beyond its kind, and whether it has it now.</summary>
+public sealed class BodyRigGrant(BodyRigAbility abilities, BodyRigSide side)
+{
+    public readonly BodyRigAbility Abilities = abilities;
+
+    /// <summary>The side the hand it holds with is on.</summary>
+    public readonly BodyRigSide Side = side;
+
+    public bool Active;
+
+    /// <summary>The hand it holds with while it has it.</summary>
+    public string? Hand;
+}

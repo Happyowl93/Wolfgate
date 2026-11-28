@@ -1,0 +1,450 @@
+using System.Text;
+using Content.Shared.Humanoid;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>Sizes, limits and checks for custom bodies, shared so the builder refuses what the server would.</summary>
+public static class BodyRigRules
+{
+    /// <summary>The human frame clothing is drawn for.</summary>
+    public const int FrameSize = 32;
+
+    public const int MaxCanvas = 64;
+
+    public const int Facings = 4;
+
+    /// <summary>Hard cap on parts, whatever the server's setting; present parts are a bitmask.</summary>
+    public const int MaxPartsCap = 24;
+
+    public const int MaxNameLength = 32;
+
+    public const int HashLength = 64;
+
+    /// <summary>The slots whose clothing is refitted to a body with a displacement map.</summary>
+    public static readonly string[] WarpedSlots = { "jumpsuit", "outerClothing", "gloves", "shoes" };
+
+    /// <summary>The human parts each warped slot's clothing lies on.</summary>
+    public static readonly BodyRigWear[][] SlotWears =
+    {
+        new[] { BodyRigWear.Torso, BodyRigWear.LArm, BodyRigWear.RArm, BodyRigWear.LLeg, BodyRigWear.RLeg },
+        new[]
+        {
+            BodyRigWear.Torso, BodyRigWear.Head, BodyRigWear.RArm, BodyRigWear.LArm, BodyRigWear.RLeg,
+            BodyRigWear.LLeg, BodyRigWear.LFoot, BodyRigWear.RFoot, BodyRigWear.LHand, BodyRigWear.RHand,
+        },
+        new[] { BodyRigWear.LHand, BodyRigWear.RHand, BodyRigWear.LArm, BodyRigWear.RArm },
+        new[] { BodyRigWear.LFoot, BodyRigWear.RFoot, BodyRigWear.LLeg, BodyRigWear.RLeg },
+    };
+
+    /// <summary>The warped slot whose map another slot borrows: armbands sit on the jumpsuit's sleeves.</summary>
+    private static readonly Dictionary<string, string> BorrowedMaps = new()
+    {
+        ["leftarmband"] = "jumpsuit",
+        ["rightarmband"] = "jumpsuit",
+    };
+
+    /// <summary>The anchor each rigid slot is placed by.</summary>
+    private static readonly Dictionary<string, BodyRigAnchorSlot> SlotAnchors = new()
+    {
+        ["head"] = BodyRigAnchorSlot.Head,
+        ["helmetcover"] = BodyRigAnchorSlot.Head,
+        ["helmetattachment"] = BodyRigAnchorSlot.Head,
+        ["eyes"] = BodyRigAnchorSlot.Eyes,
+        ["mask"] = BodyRigAnchorSlot.Mask,
+        ["maskalt"] = BodyRigAnchorSlot.Mask,
+        ["balaclava"] = BodyRigAnchorSlot.Mask,
+        ["ears"] = BodyRigAnchorSlot.Ears,
+        ["neck"] = BodyRigAnchorSlot.Neck,
+        ["neck2"] = BodyRigAnchorSlot.Neck,
+        ["neck3"] = BodyRigAnchorSlot.Neck,
+        ["back"] = BodyRigAnchorSlot.Back,
+        ["belt"] = BodyRigAnchorSlot.Belt,
+        ["wallet"] = BodyRigAnchorSlot.Belt,
+        ["id"] = BodyRigAnchorSlot.Id,
+        ["suitstorage"] = BodyRigAnchorSlot.SuitStorage,
+    };
+
+    /// <summary>The humanoid layers a body keeps: hair is placed by its anchor, the rest are effects.</summary>
+    private static readonly HashSet<HumanoidVisualLayers> KeptLayers = new()
+    {
+        HumanoidVisualLayers.Hair,
+        HumanoidVisualLayers.FacialHair,
+        HumanoidVisualLayers.Handcuffs,
+        HumanoidVisualLayers.StencilMask,
+        HumanoidVisualLayers.Ensnare,
+        HumanoidVisualLayers.Fire,
+    };
+
+    /// <summary>Whether a body replaces this humanoid layer, and so hides it and the markings on it.</summary>
+    public static bool HidesLayer(HumanoidVisualLayers layer)
+    {
+        return !KeptLayers.Contains(layer);
+    }
+
+    /// <summary>Index of a warped slot in <see cref="WarpedSlots"/>, following borrowed maps; -1 for a rigid slot.</summary>
+    public static int WarpedIndex(string slot)
+    {
+        if (BorrowedMaps.TryGetValue(slot, out var lender))
+            slot = lender;
+
+        return Array.IndexOf(WarpedSlots, slot);
+    }
+
+    /// <summary>The anchor a rigid slot is placed by, or null for a slot drawn where a human wears it.</summary>
+    public static BodyRigAnchorSlot? AnchorFor(string slot)
+    {
+        return SlotAnchors.TryGetValue(slot, out var anchor) ? anchor : null;
+    }
+
+    public static bool IsValidHash(string? hash)
+    {
+        if (hash is not { Length: HashLength })
+            return false;
+
+        foreach (var c in hash)
+        {
+            if (c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>A name with control characters taken out, trimmed and cut to length.</summary>
+    public static string CleanName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "";
+
+        var clean = new StringBuilder();
+        foreach (var c in name)
+        {
+            if (!char.IsControl(c))
+                clean.Append(c);
+        }
+
+        var text = clean.ToString().Trim();
+        return text.Length > MaxNameLength ? text[..MaxNameLength] : text;
+    }
+
+    /// <summary>Byte length of a part's sheet on a canvas.</summary>
+    public static int SheetBytes(int canvas)
+    {
+        return canvas * 2 * canvas * 2 * 4;
+    }
+
+    /// <summary>Byte offset of a facing's pixel in a sheet.</summary>
+    public static int PixelIndex(int canvas, int facing, int x, int y)
+    {
+        var sheet = canvas * 2;
+        return ((facing / 2 * canvas + y) * sheet + facing % 2 * canvas + x) * 4;
+    }
+
+    /// <summary>Whether a part shows anything at a pixel.</summary>
+    public static bool Opaque(BodyRigPart part, int canvas, int facing, int x, int y)
+    {
+        return part.Pixels[PixelIndex(canvas, facing, x, y) + 3] > 0;
+    }
+
+    /// <summary>A copy of a body with the parts that take the skin colour multiplied by it, channels 0 to 1.</summary>
+    public static BodyRigData Tint(BodyRigData rig, float r, float g, float b)
+    {
+        var tinted = rig.Clone();
+        foreach (var part in tinted.Parts)
+        {
+            if (!part.Skin)
+                continue;
+
+            for (var i = 0; i < part.Pixels.Length; i += 4)
+            {
+                part.Pixels[i] = (byte) (part.Pixels[i] * r);
+                part.Pixels[i + 1] = (byte) (part.Pixels[i + 1] * g);
+                part.Pixels[i + 2] = (byte) (part.Pixels[i + 2] * b);
+            }
+        }
+
+        return tinted;
+    }
+
+    /// <summary>How many pixels of a part's art show, over all facings.</summary>
+    public static int OpaquePixels(BodyRigPart part)
+    {
+        var count = 0;
+        for (var i = 3; i < part.Pixels.Length; i += 4)
+        {
+            if (part.Pixels[i] > 0)
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>The human part a limb of a kind and side wears the clothing of unless it is told otherwise.</summary>
+    public static BodyRigWear DefaultWear(BodyRigKind kind, BodyRigSide side)
+    {
+        return (kind, side) switch
+        {
+            (BodyRigKind.Torso, _) => BodyRigWear.Torso,
+            (BodyRigKind.Head, _) => BodyRigWear.Head,
+            (BodyRigKind.Arm, BodyRigSide.Left) => BodyRigWear.LArm,
+            (BodyRigKind.Arm, BodyRigSide.Right) => BodyRigWear.RArm,
+            (BodyRigKind.Hand, BodyRigSide.Left) => BodyRigWear.LHand,
+            (BodyRigKind.Hand, BodyRigSide.Right) => BodyRigWear.RHand,
+            (BodyRigKind.Leg, BodyRigSide.Left) => BodyRigWear.LLeg,
+            (BodyRigKind.Leg, BodyRigSide.Right) => BodyRigWear.RLeg,
+            (BodyRigKind.Foot, BodyRigSide.Left) => BodyRigWear.LFoot,
+            (BodyRigKind.Foot, BodyRigSide.Right) => BodyRigWear.RFoot,
+            _ => BodyRigWear.None,
+        };
+    }
+
+    /// <summary>Whether a warped slot's clothing has anything on a human part.</summary>
+    public static bool Covers(int slot, BodyRigWear wear)
+    {
+        return Array.IndexOf(SlotWears[slot], wear) >= 0;
+    }
+
+    /// <summary>Every part's present bit set.</summary>
+    public static ulong AllPresent(BodyRigData rig)
+    {
+        return rig.Parts.Count >= 64 ? ulong.MaxValue : (1UL << rig.Parts.Count) - 1;
+    }
+
+    /// <summary>Which parts show: those present whose parents all show too.</summary>
+    public static bool[] Showing(BodyRigData rig, ulong present)
+    {
+        var count = rig.Parts.Count;
+        var showing = new bool[count];
+        for (var i = 0; i < count; i++)
+        {
+            var part = i;
+            var shows = true;
+            for (var steps = 0; part >= 0 && steps <= count; steps++)
+            {
+                if ((present & (1UL << part)) == 0)
+                {
+                    shows = false;
+                    break;
+                }
+
+                part = rig.Parts[part].Parent;
+            }
+
+            showing[i] = shows;
+        }
+
+        return showing;
+    }
+
+    /// <summary>How many parts are of a kind, on one side or any.</summary>
+    public static int Count(BodyRigData rig, BodyRigKind kind, BodyRigSide? side = null)
+    {
+        var count = 0;
+        foreach (var part in rig.Parts)
+        {
+            if (part.Kind == kind && (side == null || part.Side == side))
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>How many parts can do something, on one side or any.</summary>
+    public static int Count(BodyRigData rig, BodyRigAbility ability, BodyRigSide? side = null)
+    {
+        var count = 0;
+        foreach (var part in rig.Parts)
+        {
+            if (Can(part, ability) && (side == null || part.Side == side))
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Whether a part can do something: always for what its kind does, otherwise when it is given.</summary>
+    public static bool Can(BodyRigPart part, BodyRigAbility ability)
+    {
+        return (Abilities(part) & ability) == ability;
+    }
+
+    /// <summary>What a part does: what it is given, and what its kind always does.</summary>
+    public static BodyRigAbility Abilities(BodyRigPart part)
+    {
+        return part.Abilities | Innate(part.Kind);
+    }
+
+    /// <summary>What a kind always does: a hand holds and a leg moves, as the body system treats them.</summary>
+    public static BodyRigAbility Innate(BodyRigKind kind)
+    {
+        return kind switch
+        {
+            BodyRigKind.Hand => BodyRigAbility.Holds,
+            BodyRigKind.Leg => BodyRigAbility.Moves,
+            _ => BodyRigAbility.None,
+        };
+    }
+
+    /// <summary>Whether a kind may be given abilities: any limb, not decoration, the torso or the head.</summary>
+    public static bool TakesAbilities(BodyRigKind kind)
+    {
+        return kind is not (BodyRigKind.None or BodyRigKind.Torso or BodyRigKind.Head);
+    }
+
+    /// <summary>The limits a body is checked against.</summary>
+    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels)
+    {
+        public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60);
+    }
+
+    /// <summary>
+    /// Checks a body and tidies it: names are cleaned and fully transparent pixels zeroed, so equal bodies store
+    /// equal bytes. Returns the Fluent id of what is wrong, or null when it is good.
+    /// </summary>
+    public static string? Validate(BodyRigData? rig, Limits limits)
+    {
+        return Validate(rig, limits, out _);
+    }
+
+    /// <param name="fault">The part that is wrong, or -1 when no single part is.</param>
+    public static string? Validate(BodyRigData? rig, Limits limits, out int fault)
+    {
+        fault = -1;
+        if (rig?.Parts == null || rig.Anchors == null)
+            return "wg-body-rig-error-invalid";
+
+        if (rig.Canvas != FrameSize && rig.Canvas != MaxCanvas || rig.Canvas > Math.Max(FrameSize, limits.MaxCanvas))
+            return "wg-body-rig-error-canvas";
+
+        if (rig.FrameX < 0 || rig.FrameY < 0 || rig.FrameX > rig.Canvas - FrameSize || rig.FrameY > rig.Canvas - FrameSize)
+            return "wg-body-rig-error-frame";
+
+        var count = rig.Parts.Count;
+        if (count == 0 || count > Math.Min(MaxPartsCap, limits.MaxParts))
+            return "wg-body-rig-error-parts";
+
+        var bytes = SheetBytes(rig.Canvas);
+        for (var i = 0; i < count; i++)
+        {
+            fault = i;
+            var part = rig.Parts[i];
+            if (part?.Pixels == null || part.Depth == null || part.Order == null
+                || part.Pixels.Length != bytes || part.Depth.Length != Facings || part.Order.Length != Facings
+                || !Enum.IsDefined(part.Kind) || !Enum.IsDefined(part.Side)
+                || part.Wears?.Length != WarpedSlots.Length || !Array.TrueForAll(part.Wears, wear => Enum.IsDefined(wear))
+                || (part.Abilities & ~(BodyRigAbility.Holds | BodyRigAbility.Moves)) != 0
+                || part.Parent < -1 || part.Parent >= count || part.Parent == i)
+            {
+                return "wg-body-rig-error-invalid";
+            }
+
+            for (var f = 0; f < Facings; f++)
+            {
+                if (!Enum.IsDefined(part.Depth[f]) || part.Order[f] is < 0 or > 255)
+                    return "wg-body-rig-error-invalid";
+            }
+
+            if (part.Abilities != BodyRigAbility.None && !TakesAbilities(part.Kind))
+                return "wg-body-rig-error-abilities";
+
+            // What the kind always does is not stored, so equal bodies store equal bytes.
+            part.Abilities &= ~Innate(part.Kind);
+            part.Name = CleanName(part.Name);
+            for (var p = 0; p < bytes; p += 4)
+            {
+                if (part.Pixels[p + 3] == 0)
+                    part.Pixels[p] = part.Pixels[p + 1] = part.Pixels[p + 2] = 0;
+            }
+        }
+
+        // Parents form a tree: following them from any part ends.
+        for (var i = 0; i < count; i++)
+        {
+            fault = i;
+            var part = i;
+            for (var steps = 0; part >= 0; steps++)
+            {
+                if (steps > count)
+                    return "wg-body-rig-error-loop";
+
+                part = rig.Parts[part].Parent;
+            }
+        }
+
+        fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Torso);
+        if (Count(rig, BodyRigKind.Torso) != 1)
+            return "wg-body-rig-error-torso";
+
+        fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Head);
+        if (Count(rig, BodyRigKind.Head) > 1)
+            return "wg-body-rig-error-head";
+
+        fault = rig.Parts.FindLastIndex(p => Can(p, BodyRigAbility.Holds));
+        if (Count(rig, BodyRigAbility.Holds) > limits.MaxHolders)
+            return "wg-body-rig-error-holders";
+
+        fault = rig.Parts.FindLastIndex(p => Can(p, BodyRigAbility.Moves));
+        if (Count(rig, BodyRigAbility.Moves) > limits.MaxMovers)
+            return "wg-body-rig-error-movers";
+
+        fault = -1;
+        var seen = new HashSet<(BodyRigAnchorSlot, int)>();
+        foreach (var anchor in rig.Anchors)
+        {
+            if (anchor?.X == null || anchor.Y == null || anchor.X.Length != Facings || anchor.Y.Length != Facings
+                || !Enum.IsDefined(anchor.Slot))
+            {
+                return "wg-body-rig-error-invalid";
+            }
+
+            if (anchor.Slot == BodyRigAnchorSlot.Hand)
+            {
+                if (anchor.Part < 0 || anchor.Part >= count || !Can(rig.Parts[anchor.Part], BodyRigAbility.Holds))
+                    return "wg-body-rig-error-invalid";
+            }
+            else
+            {
+                anchor.Part = -1;
+            }
+
+            if (!seen.Add((anchor.Slot, anchor.Part)))
+                return "wg-body-rig-error-invalid";
+
+            for (var f = 0; f < Facings; f++)
+            {
+                if (Math.Abs(anchor.X[f]) > rig.Canvas || Math.Abs(anchor.Y[f]) > rig.Canvas)
+                    return "wg-body-rig-error-anchor";
+            }
+        }
+
+        for (var f = 0; f < Facings; f++)
+        {
+            if (FramePixels(rig, f) < limits.MinPixels)
+                return "wg-body-rig-error-small";
+        }
+
+        return null;
+    }
+
+    /// <summary>How many pixels of a facing show something inside the human frame.</summary>
+    public static int FramePixels(BodyRigData rig, int facing)
+    {
+        var shown = 0;
+        for (var y = rig.FrameY; y < rig.FrameY + FrameSize; y++)
+        {
+            for (var x = rig.FrameX; x < rig.FrameX + FrameSize; x++)
+            {
+                foreach (var part in rig.Parts)
+                {
+                    if (!Opaque(part, rig.Canvas, facing, x, y))
+                        continue;
+
+                    shown++;
+                    break;
+                }
+            }
+        }
+
+        return shown;
+    }
+}

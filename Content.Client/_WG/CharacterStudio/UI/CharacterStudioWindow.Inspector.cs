@@ -1,0 +1,527 @@
+using System.Linq;
+using Content.Client._WG.BodyRig;
+using Content.Client._WG.CustomMarkings;
+using Content.Client._WG.CustomMarkings.UI;
+using Content.Client._WG.Stylesheets;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Utility;
+
+namespace Content.Client._WG.CharacterStudio.UI;
+
+// The inspector: what the picked layer is, and the anchor being placed.
+public sealed partial class CharacterStudioWindow
+{
+    /// <summary>Where exported art goes, under the game's own user data folder.</summary>
+    private static readonly ResPath ExportFolder = new("/CharacterStudio");
+
+    private readonly List<(BodyRigAnchorSlot Slot, int Part)> _anchorChoices = new();
+    private readonly OptionButton[] _depth = new OptionButton[BodyRigRules.Facings];
+    private readonly SpinBox[] _order = new SpinBox[BodyRigRules.Facings];
+    private (BodyRigAnchorSlot Slot, int Part) _pickedAnchor = (BodyRigAnchorSlot.Hair, -1);
+    private bool _busy;
+
+    private Control _speciesPanel = default!;
+    private Control _bodyPanel = default!;
+    private Control _partPanel = default!;
+    private Control _markingPanel = default!;
+    private Control _anchorPanel = default!;
+
+    private LineEdit _bodyName = default!;
+    private OptionButton _canvasSize = default!;
+    private Control _framePanel = default!;
+    private SpinBox _frameX = default!;
+    private SpinBox _frameY = default!;
+
+    private Label _partTitle = default!;
+    private LineEdit _partName = default!;
+    private OptionButton _kind = default!;
+    private OptionButton _side = default!;
+    private Label _attached = default!;
+    private CheckBox _holds = default!;
+    private CheckBox _moves = default!;
+    private CheckBox _skin = default!;
+
+    private OptionButton _anchorSlot = default!;
+    private CheckBox _anchorHidden = default!;
+    private SpinBox _anchorX = default!;
+    private SpinBox _anchorY = default!;
+    private Button _anchorMirror = default!;
+
+    private LineEdit _markingName = default!;
+    private OptionButton _placement = default!;
+    private Label _placementSummary = default!;
+    private Button _largeCanvas = default!;
+
+    private (BodyRigAnchorSlot Slot, int Part)? PickedAnchor =>
+        _mode == StudioMode.Anchors && _anchorChoices.Contains(_pickedAnchor) ? _pickedAnchor : null;
+
+    private Control BuildRight()
+    {
+        _speciesPanel = Column(
+            Heading("wg-character-studio-inspector-body"),
+            Note("wg-character-studio-species-note"),
+            TextButton("wg-character-studio-make-custom", MakeCustom));
+        _bodyPanel = BuildBodyPanel();
+        _partPanel = BuildPartPanel();
+        _markingPanel = BuildMarkingPanel();
+        _anchorPanel = BuildAnchorPanel();
+        _clothingPanel = BuildClothingPanel();
+        var panels = Column(_clothingPanel, _anchorPanel, _speciesPanel, _bodyPanel, _partPanel, _markingPanel);
+        panels.HorizontalExpand = true;
+        panels.Margin = new Thickness(0, 0, 8, 0);
+        var inspector = Card(new ScrollContainer
+        {
+            HScrollEnabled = false,
+            VerticalExpand = true,
+            Children = { panels },
+        });
+        inspector.VerticalExpand = true;
+
+        _coloursCard = Card(BuildColours());
+        var right = Column(_coloursCard, inspector);
+        right.SeparationOverride = 6;
+        right.SetWidth = RightWidth;
+        return right;
+    }
+
+    private Control BuildBodyPanel()
+    {
+        _bodyName = new LineEdit { IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
+        _bodyName.OnTextChanged += args =>
+        {
+            if (_filling)
+                return;
+
+            _doc.BodyName = args.Text;
+            FillTopBar();
+        };
+        // The list shows the name too, once it is finished.
+        _bodyName.OnFocusExit += _ => Changed(false);
+
+        _canvasSize = new OptionButton();
+        _canvasSize.AddItem(Loc.GetString("wg-character-studio-canvas-size", ("size", BodyRigRules.FrameSize)), BodyRigRules.FrameSize);
+        _canvasSize.AddItem(Loc.GetString("wg-character-studio-canvas-size", ("size", BodyRigRules.MaxCanvas)), BodyRigRules.MaxCanvas);
+        _canvasSize.OnItemSelected += args => EditBody(body => StudioBody.Resize(body, args.Id));
+
+        _frameX = Number(0, BodyRigRules.MaxCanvas - BodyRigRules.FrameSize, value => EditBody(body => StudioBody.MoveFrame(body, value, body.FrameY)));
+        _frameY = Number(0, BodyRigRules.MaxCanvas - BodyRigRules.FrameSize, value => EditBody(body => StudioBody.MoveFrame(body, body.FrameX, value)));
+        _framePanel = Column(
+            Field("wg-character-studio-frame-x", _frameX),
+            Field("wg-character-studio-frame-y", _frameY),
+            Note("wg-character-studio-frame-note"));
+
+        return Column(
+            Heading("wg-character-studio-inspector-body"),
+            Field("wg-character-studio-name", _bodyName),
+            Field("wg-character-studio-canvas", _canvasSize),
+            _framePanel,
+            Note("wg-character-studio-body-note"),
+            TextButton("wg-character-studio-make-species", MakeSpecies));
+    }
+
+    private Control BuildPartPanel()
+    {
+        _partTitle = Heading("wg-character-studio-inspector-part");
+        _partName = new LineEdit { IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
+        _partName.OnTextEntered += _ => RenamePart();
+        _partName.OnFocusExit += _ => RenamePart();
+
+        _kind = Options<BodyRigKind>("wg-character-studio-kind", kind => EditBody(body => StudioBody.SetKind(body, _pick.Id, kind)));
+        _side = Options<BodyRigSide>("wg-character-studio-side", side => EditBody(body => StudioBody.SetSide(body, _pick.Id, side)));
+        _attached = new Label { ClipText = true, ToolTip = Loc.GetString("wg-character-studio-attached-tooltip") };
+        _holds = Check("wg-character-studio-holds", "wg-character-studio-holds-tooltip", false,
+            on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Holds, on)));
+        _moves = Check("wg-character-studio-moves", "wg-character-studio-moves-tooltip", false,
+            on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Moves, on)));
+        _skin = Check("wg-character-studio-skin", "wg-character-studio-skin-tooltip", false, on => EditPart(part => part.Skin = on));
+
+        // One row of four cells, a facing each: where the part draws there and in what order.
+        var cells = new GridContainer { Columns = BodyRigRules.Facings, HSeparationOverride = 4 };
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var facing = f;
+            _depth[f] = Options<BodyRigDepth>("wg-character-studio-depth", depth => EditPart(part => part.Depth[facing] = depth));
+            _depth[f].HorizontalExpand = true;
+            _depth[f].ToolTip = Loc.GetString("wg-character-studio-depth-tooltip");
+            _order[f] = new SpinBox { IsValid = value => value is >= 0 and <= 255, ToolTip = Loc.GetString("wg-character-studio-order-tooltip") };
+            _order[f].AddLeftButton(-1, "-");
+            _order[f].AddRightButton(1, "+");
+            _order[f].ValueChanged += args => EditPart(part => part.Order[facing] = args.Value);
+            var name = FieldLabel(FacingNames[f]);
+            name.ClipText = true;
+            name.Align = Label.AlignMode.Center;
+            var cell = Column(name, _depth[f], _order[f]);
+            cell.HorizontalExpand = true;
+            cell.SetWidth = (RightWidth - 60) / BodyRigRules.Facings;
+            cell.SeparationOverride = 1;
+            cells.AddChild(cell);
+        }
+
+        var left = Column(
+            Field("wg-character-studio-kind", _kind),
+            Field("wg-character-studio-side", _side),
+            Field("wg-character-studio-attached", _attached),
+            _holds,
+            _moves,
+            _skin);
+        // Few bodies need these, so they are put away until asked for.
+        cells.Visible = false;
+        var advanced = new Button
+        {
+            Text = Loc.GetString("wg-character-studio-advanced"),
+            ToolTip = Loc.GetString("wg-character-studio-advanced-tooltip"),
+            ToggleMode = true,
+            StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
+        };
+        advanced.OnToggled += args => cells.Visible = args.Pressed;
+        var clothing = TextButton("wg-character-studio-clothing-open", () => SetMode(StudioMode.Clothing));
+        clothing.ToolTip = Loc.GetString("wg-character-studio-mode-clothing-tooltip");
+        return Column(
+            _partTitle,
+            Field("wg-character-studio-name", _partName),
+            left,
+            Row(clothing, advanced),
+            cells,
+            Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export)));
+    }
+
+    private Control BuildAnchorPanel()
+    {
+        _anchorSlot = new OptionButton();
+        _anchorSlot.OnItemSelected += args => PickAnchor(_anchorChoices[args.Id]);
+        _anchorHidden = Check("wg-character-studio-anchor-hidden", "wg-character-studio-anchor-hidden-tooltip", false,
+            on => EditAnchor(anchor => anchor.Hidden = on));
+        _anchorX = Number(-BodyRigRules.MaxCanvas, BodyRigRules.MaxCanvas, value => EditAnchor(anchor => anchor.X[Facing] = value));
+        _anchorY = Number(-BodyRigRules.MaxCanvas, BodyRigRules.MaxCanvas, value => EditAnchor(anchor => anchor.Y[Facing] = value));
+        var same = TextButton("wg-character-studio-anchor-same", () => EditAnchor(anchor =>
+        {
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                anchor.X[f] = anchor.X[Facing];
+                anchor.Y[f] = anchor.Y[Facing];
+            }
+        }));
+        same.ToolTip = Loc.GetString("wg-character-studio-anchor-same-tooltip");
+        _anchorMirror = TextButton("wg-character-studio-anchor-mirror", () => EditAnchor(anchor =>
+        {
+            anchor.X[CustomMarkingArt.West] = -anchor.X[CustomMarkingArt.East];
+            anchor.Y[CustomMarkingArt.West] = anchor.Y[CustomMarkingArt.East];
+        }));
+        _anchorMirror.ToolTip = Loc.GetString("wg-character-studio-anchor-mirror-tooltip");
+
+        return Column(
+            Heading("wg-character-studio-inspector-anchors"),
+            Field("wg-character-studio-anchor", _anchorSlot),
+            Field("wg-character-studio-anchor-x", _anchorX),
+            Field("wg-character-studio-anchor-y", _anchorY),
+            Row(_anchorHidden, same, _anchorMirror),
+            Note("wg-character-studio-anchor-note"));
+    }
+
+    private Control BuildMarkingPanel()
+    {
+        _markingName = new LineEdit
+        {
+            PlaceHolder = Loc.GetString("wg-custom-marking-default-name"),
+            IsValid = text => text.Length <= CustomMarkingRules.MaxNameLength,
+        };
+        _markingName.OnTextEntered += _ => RenameMarking();
+        _markingName.OnFocusExit += _ => RenameMarking();
+
+        _placement = Options<CustomMarkingPlacement>("wg-custom-marking-placement", placement =>
+            EditMarking(marking => marking with { Placement = placement }));
+        _placementSummary = new Label { ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel } };
+
+        _largeCanvas = new Button
+        {
+            Text = Loc.GetString("wg-custom-marking-editor-canvas-large"),
+            ToggleMode = true,
+            StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
+        };
+        _largeCanvas.OnToggled += args => SetCanvas(args.Pressed ? CustomMarkingRules.LargeFrameSize : CustomMarkingRules.FrameSize);
+        return Column(
+            Heading("wg-character-studio-inspector-marking"),
+            Field("wg-character-studio-name", _markingName),
+            Field("wg-custom-marking-editor-placement", _placement),
+            _placementSummary,
+            _largeCanvas,
+            _frames,
+            Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export)));
+    }
+
+    private void FillInspector()
+    {
+        var body = _doc.Body;
+        var clothing = _mode == StudioMode.Clothing && body != null;
+        var placing = clothing || _mode == StudioMode.Anchors && body != null;
+        _clothingPanel.Visible = clothing;
+        _coloursCard.Visible = !clothing;
+        _anchorPanel.Visible = placing && !clothing;
+        _speciesPanel.Visible = _pick.Kind == StudioPickKind.Body && body == null;
+        _bodyPanel.Visible = _pick.Kind == StudioPickKind.Body && body != null && !placing;
+        _partPanel.Visible = PickedPart != null && !placing;
+        _markingPanel.Visible = PickedMarking != null && !placing;
+
+        FillAnchors();
+        if (body != null)
+        {
+            FillBody(body);
+            FillClothing(body);
+        }
+
+        if (body != null && PickedPart is { } part)
+            FillPart(body, part);
+
+        if (PickedMarking is { } marking)
+            FillMarking(marking);
+    }
+
+    private static void SetText(LineEdit edit, string text)
+    {
+        if (edit.Text != text)
+            edit.Text = text;
+    }
+
+    private void FillBody(BodyRigData body)
+    {
+        SetText(_bodyName, _doc.BodyName);
+        _canvasSize.SelectId(body.Canvas);
+        var large = _canvasSize.GetIdx(BodyRigRules.MaxCanvas);
+        _canvasSize.SetItemDisabled(large, _bodies.Limits.MaxCanvas < BodyRigRules.MaxCanvas);
+        _framePanel.Visible = body.Canvas > BodyRigRules.FrameSize;
+        _frameX.OverrideValue(body.FrameX);
+        _frameY.OverrideValue(body.FrameY);
+    }
+
+    private void FillPart(BodyRigData body, BodyRigPart part)
+    {
+        SetText(_partName, part.Name);
+        _kind.SelectId((int) part.Kind);
+        _side.SelectId((int) part.Side);
+        _attached.Text = part.Parent < 0 ? Loc.GetString("wg-character-studio-attached-none") : PartName(part.Parent);
+        _skin.Pressed = part.Skin;
+        FillAbility(body, part, _holds, BodyRigAbility.Holds, _bodies.Limits.MaxHolders);
+        FillAbility(body, part, _moves, BodyRigAbility.Moves, _bodies.Limits.MaxMovers);
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            _depth[f].SelectId((int) part.Depth[f]);
+            _order[f].OverrideValue(part.Order[f]);
+        }
+    }
+
+    /// <summary>An ability a part's kind always has, can't have or has no room for is greyed, with why.</summary>
+    private static void FillAbility(BodyRigData body, BodyRigPart part, CheckBox box, BodyRigAbility ability, int max)
+    {
+        var can = BodyRigRules.Can(part, ability);
+        box.Pressed = can;
+        var key = ability.ToString().ToLowerInvariant();
+        string? reason = null;
+        if ((BodyRigRules.Innate(part.Kind) & ability) != 0)
+            reason = Loc.GetString($"wg-character-studio-reason-always-{key}");
+        else if (!BodyRigRules.TakesAbilities(part.Kind))
+            reason = Loc.GetString("wg-character-studio-reason-kind");
+        else if (!can && BodyRigRules.Count(body, ability) >= max)
+            reason = Loc.GetString($"wg-character-studio-reason-max-{key}", ("max", max));
+
+        Allow(box, Loc.GetString($"wg-character-studio-{key}-tooltip"), reason);
+    }
+
+    /// <summary>Lists what can be anchored: the rigid slots, then a held item for each part that holds.</summary>
+    private void FillAnchors()
+    {
+        _anchorChoices.Clear();
+        _anchorSlot.Clear();
+        if (_doc.Body is not { } body)
+            return;
+
+        foreach (var slot in Enum.GetValues<BodyRigAnchorSlot>())
+        {
+            if (slot == BodyRigAnchorSlot.Hand)
+                continue;
+
+            _anchorSlot.AddItem(Loc.GetString($"wg-character-studio-anchor-{slot.ToString().ToLowerInvariant()}"), _anchorChoices.Count);
+            _anchorChoices.Add((slot, -1));
+        }
+
+        for (var i = 0; i < body.Parts.Count; i++)
+        {
+            if (!BodyRigRules.Can(body.Parts[i], BodyRigAbility.Holds))
+                continue;
+
+            _anchorSlot.AddItem(Loc.GetString("wg-character-studio-anchor-hand", ("part", PartName(i))), _anchorChoices.Count);
+            _anchorChoices.Add((BodyRigAnchorSlot.Hand, i));
+        }
+
+        if (!_anchorChoices.Contains(_pickedAnchor))
+            _pickedAnchor = _anchorChoices[0];
+
+        _anchorSlot.SelectId(_anchorChoices.IndexOf(_pickedAnchor));
+        var anchor = body.GetAnchor(_pickedAnchor.Slot, _pickedAnchor.Part);
+        _anchorHidden.Pressed = anchor?.Hidden ?? false;
+        _anchorX.OverrideValue(anchor?.X[Facing] ?? 0);
+        _anchorY.OverrideValue(anchor?.Y[Facing] ?? 0);
+    }
+
+    private void PickAnchor((BodyRigAnchorSlot, int) anchor)
+    {
+        _pickedAnchor = anchor;
+        _filling = true;
+        FillAnchors();
+        _filling = false;
+    }
+
+    /// <summary>Runs an edit of the picked anchor, which the body gets with its first one.</summary>
+    private void EditAnchor(Action<BodyRigAnchor> edit)
+    {
+        if (_anchorChoices.Contains(_pickedAnchor))
+            EditBody(body => edit(StudioBody.Anchor(body, _pickedAnchor.Slot, _pickedAnchor.Part)));
+    }
+
+    private void MoveAnchor((BodyRigAnchorSlot Slot, int Part) moved, Vector2i by)
+    {
+        EditBody(body =>
+        {
+            var anchor = StudioBody.Anchor(body, moved.Slot, moved.Part);
+            anchor.X[Facing] = Math.Clamp(anchor.X[Facing] + by.X, -body.Canvas, body.Canvas);
+            anchor.Y[Facing] = Math.Clamp(anchor.Y[Facing] + by.Y, -body.Canvas, body.Canvas);
+        });
+    }
+
+    private void FillMarking(StudioMarking marking)
+    {
+        SetText(_markingName, marking.Name);
+        _placement.SelectId((int) marking.Placement);
+        var key = CustomMarkingPlacementNames.Name(marking.Placement);
+        var hint = Loc.GetString(key + "-hint");
+        if (_markings.BodyReach)
+            hint += "\n" + Loc.GetString("wg-custom-marking-editor-reach", ("margin", CustomMarkingSections.Margin));
+
+        _placementSummary.Text = Loc.GetString(key + "-short");
+        _placementSummary.ToolTip = hint;
+        _placement.ToolTip = hint;
+
+        // New art may take a 64 custom body's whole canvas; a saved marking's art keeps the size it was saved with.
+        var large = marking.Art?.Size == CustomMarkingRules.LargeFrameSize;
+        _largeCanvas.Pressed = large;
+        _largeCanvas.Visible = marking.Art != null && (large || _doc.Body?.Canvas == CustomMarkingRules.LargeFrameSize);
+        Allow(_largeCanvas, Loc.GetString("wg-custom-marking-editor-canvas-large-tooltip"),
+            marking.Entry != null || marking.Worn != null ? Loc.GetString("wg-character-studio-reason-canvas")
+            : _doc.Body?.Canvas != CustomMarkingRules.LargeFrameSize ? Loc.GetString("wg-character-studio-reason-frame")
+            : null);
+    }
+
+    /// <summary>
+    /// Moves new art between a 32 canvas and a 64 custom body's: 32 art goes into the body's human frame, and 64
+    /// art keeps what lies in that frame.
+    /// </summary>
+    private void SetCanvas(int size)
+    {
+        if (_filling || _doc.Body is not { } body || PickedMarking?.Art is not { } art || art.Size == size)
+            return;
+
+        var (left, top) = size > art.Size ? (body.FrameX, body.FrameY) : (-body.FrameX, -body.FrameY);
+        StopPlaying();
+        EditMarking(marking => marking with { Art = art.Resized(size, left, top), Hash = null });
+    }
+
+    private void RenamePart()
+    {
+        var name = BodyRigRules.CleanName(_partName.Text);
+        if (PickedPart is { } part && part.Name != name)
+            EditPart(edited => edited.Name = name);
+    }
+
+    private void RenameMarking()
+    {
+        var name = CustomMarkingRules.CleanName(_markingName.Text);
+        if (PickedMarking is { } marking && marking.Name != name)
+            EditMarking(edited => edited with { Name = name });
+    }
+
+    #region Files
+
+    /// <summary>Replaces the picked layer's art with a PNG: a sheet of the four facings for a part, or a marking's.</summary>
+    private async void Import()
+    {
+        if (_busy || !CanDraw)
+            return;
+
+        _busy = true;
+        try
+        {
+            await using var file = await _dialog.OpenFile(new FileDialogFilters(new FileDialogFilters.Group("png")));
+            if (file == null || Disposed || _closed.IsCancellationRequested)
+                return;
+
+            var canvas = _doc.Body?.Canvas ?? CustomMarkingRules.FrameSize;
+            if (PickedPart != null)
+            {
+                var side = canvas * 2;
+                var png = file.Length <= BodyRigCodec.MaxBytes ? file.CopyToArray() : null;
+                if (png != null && BodyRigCodec.HasSize(png, side, side) && BodyRigCodec.FromPng(png, canvas, BodyRigPixels.Read) is { } pixels)
+                    EditPart(part => part.Pixels = pixels);
+                else
+                    SetStatus(Loc.GetString("wg-character-studio-error-import", ("size", side)), true);
+            }
+            else if (PickedMarking != null)
+            {
+                var png = file.Length <= CustomMarkingPng.MaxFileBytesFor(canvas) ? file.CopyToArray() : null;
+                if (png != null && CustomMarkingPng.Read(png, Math.Min(canvas, CustomMarkingPng.CanvasOf(png))) is { } art)
+                    EditMarking(marking => marking with { Art = art, Hash = null });
+                else
+                    SetStatus(Loc.GetString("wg-custom-marking-error-import"), true);
+            }
+        }
+        catch (Exception e)
+        {
+            _log.GetSawmill("wg.character_studio").Error($"Importing art failed: {e}");
+            SetStatus(Loc.GetString("wg-character-studio-error-read"), true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Writes the picked layer's art to the user data folder.</summary>
+    private void Export()
+    {
+        if (!CanDraw)
+            return;
+
+        EndStroke();
+        try
+        {
+            _res.UserData.CreateDir(ExportFolder);
+            var name = Clean(PickedPart != null ? $"{_doc.BodyName} - {PartName(_pick.Id)}" : MarkingName(PickedMarking!));
+            var path = ExportFolder / $"{name}.png";
+            for (var copy = 2; _res.UserData.Exists(path); copy++)
+            {
+                path = ExportFolder / $"{name} ({copy}).png";
+            }
+
+            using (var stream = _res.UserData.OpenWrite(path))
+                stream.Write(PickedPart is { } part ? BodyRigCodec.ToPng(part.Pixels, _doc.Body!.Canvas) : Art.ToPng());
+
+            SetStatus(Loc.GetString("wg-character-studio-exported", ("file", path.Filename)), false);
+        }
+        catch (Exception e)
+        {
+            _log.GetSawmill("wg.character_studio").Error($"Exporting art failed: {e}");
+            SetStatus(Loc.GetString("wg-character-studio-error-export"), true);
+        }
+    }
+
+    /// <summary>A name keeping only characters every file system accepts.</summary>
+    private static string Clean(string name)
+    {
+        var clean = new string(name.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
+        return clean.Length == 0 ? "art" : clean;
+    }
+
+    #endregion
+}

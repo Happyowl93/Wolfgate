@@ -1,0 +1,48 @@
+using Robust.Shared.Configuration;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>Server settings for custom bodies. Replicated so the builder can check what the server will.</summary>
+[CVarDefs]
+public sealed class BodyRigCVars
+{
+    /// <summary>Whether characters get their custom bodies and players can save new ones.</summary>
+    public static readonly CVarDef<bool> Enabled =
+        CVarDef.Create("wg.body_rig.enabled", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Largest canvas a body may use, 32 or 64.</summary>
+    public static readonly CVarDef<int> MaxCanvas =
+        CVarDef.Create("wg.body_rig.max_canvas", BodyRigRules.MaxCanvas, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Most parts one body may have.</summary>
+    public static readonly CVarDef<int> MaxParts =
+        CVarDef.Create("wg.body_rig.max_parts", BodyRigRules.MaxPartsCap, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Most parts of one body that hold items.</summary>
+    public static readonly CVarDef<int> MaxHolders =
+        CVarDef.Create("wg.body_rig.max_holders", 4, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Most parts of one body that carry it.</summary>
+    public static readonly CVarDef<int> MaxMovers =
+        CVarDef.Create("wg.body_rig.max_movers", 4, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Fewest opaque pixels every facing must show inside the human frame, so no body is invisible.</summary>
+    public static readonly CVarDef<int> MinPixels =
+        CVarDef.Create("wg.body_rig.min_pixels", 60, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Most bodies a player's library holds.</summary>
+    public static readonly CVarDef<int> LibraryLimit =
+        CVarDef.Create("wg.body_rig.library_limit", 8, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Most new bodies a player may store in a day; 0 for no limit.</summary>
+    public static readonly CVarDef<int> DailyLimit =
+        CVarDef.Create("wg.body_rig.daily_limit", 20, CVar.SERVER);
+
+    /// <summary>How many days a body nothing uses is kept; 0 keeps it forever.</summary>
+    public static readonly CVarDef<int> UnusedDays =
+        CVarDef.Create("wg.body_rig.unused_days", 30, CVar.SERVER);
+
+    /// <summary>Points a body's parts may cost beyond a human's (wgBodyRigCost); 0 or less for no limit.</summary>
+    public static readonly CVarDef<int> Budget =
+        CVarDef.Create("wg.body_rig.budget", 0, CVar.SERVER | CVar.REPLICATED);
+}

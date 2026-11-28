@@ -1,0 +1,314 @@
+using System.Numerics;
+using System.Text;
+using Content.Client._WG.BodyRig;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
+using Content.Shared.Humanoid;
+using Content.Shared.Preferences;
+using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
+
+namespace Content.Client._WG.CustomMarkings;
+
+// Markings on a custom body. The body's parts own the marking's pixels, in each facing's draw order, so a lost part
+// takes the art on it along and the reach limit follows the custom outline. Layers sit around the body's three
+// composites by placement, a 64 marking is offset as the composites are, and erase masks don't apply: the player
+// edits the part itself.
+public sealed partial class CustomMarkingSystem
+{
+    [Dependency] private BodyRigSystem _bodyRig = default!;
+
+    /// <summary>The custom body a humanoid is drawn with now, or null for its species' own.</summary>
+    public BodyRigVariant? RigOf(EntityUid uid)
+    {
+        return _bodyRig.TryGetWorn(uid, out var variant) ? variant : null;
+    }
+
+    /// <summary>
+    /// Whether art on a canvas of a size is drawn on a humanoid: 32 always, a larger canvas only on a custom body of
+    /// that size.
+    /// </summary>
+    public bool CanWear(EntityUid uid, int canvas)
+    {
+        return canvas == CustomMarkingRules.FrameSize || RigOf(uid)?.Canvas == canvas;
+    }
+
+    /// <summary>The size of a character's custom body: 32 for a species' own, or one whose data isn't here yet.</summary>
+    public int BodyCanvas(HumanoidCharacterProfile? profile)
+    {
+        return profile?.BodyRig is { } hash && _cfg.GetCVar(BodyRigCVars.Enabled) && _bodyRig.TryGetBody(hash, out var rig)
+            ? rig.Canvas
+            : CustomMarkingRules.FrameSize;
+    }
+
+    /// <summary>
+    /// Where the middle of a marking's canvas sits from the entity's position: on a 64 custom body a 64 marking
+    /// lies on the body's canvas, offset as its composites are; anything else is centred on the entity.
+    /// </summary>
+    public Vector2 CanvasOffset(EntityUid uid, int canvas)
+    {
+        return RigOf(uid) is { } rig && rig.Canvas == canvas && canvas != CustomMarkingRules.FrameSize
+            ? BodyRigSystem.BodyOffset(rig.Rig)
+            : Vector2.Zero;
+    }
+
+    /// <summary>Where on a custom body's canvas a marking's corner is: the human frame's corner for 32 art on a 64 body.</summary>
+    private static Vector2i RigCorner(BodyRigVariant rig, int canvas)
+    {
+        return canvas == rig.Canvas ? Vector2i.Zero : new Vector2i(rig.Rig.FrameX, rig.Rig.FrameY);
+    }
+
+    /// <summary>
+    /// Where a placement's layer goes on a custom body: under <c>behind</c>, over <c>body</c> and under the
+    /// jumpsuit, with the hair, or over <c>front</c>. Null, for the top, when there is nothing over it.
+    /// </summary>
+    private int? GetRigLayerIndex(Entity<SpriteComponent?> sprite, CustomMarkingPlacement placement)
+    {
+        switch (placement)
+        {
+            case CustomMarkingPlacement.Behind:
+                return _sprite.LayerMapTryGet(sprite, BodyRigSystem.BehindKey, out var behind, false) ? behind : 0;
+            case CustomMarkingPlacement.Hair:
+                return GetIndexOverHead(sprite);
+            case CustomMarkingPlacement.Front:
+                if (!_sprite.LayerMapTryGet(sprite, BodyRigSystem.FrontKey, out var front, false))
+                    return null;
+
+                // Under the restraints, as the composite is.
+                if (_sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) && cuffs > front)
+                    return cuffs;
+
+                return OverMarkings(sprite, front + 1);
+            default:
+                if (!_sprite.LayerMapTryGet(sprite, BodyRigSystem.BodyKey, out var body, false))
+                    return null;
+
+                if (_sprite.LayerMapTryGet(sprite, "jumpsuit", out var jumpsuit, false) && jumpsuit > body)
+                    return jumpsuit;
+
+                return OverMarkings(sprite, body + 1);
+        }
+    }
+
+    /// <summary>An index moved past the markings' layers already there, so later markings go over earlier ones.</summary>
+    private int OverMarkings(Entity<SpriteComponent?> sprite, int index)
+    {
+        for (var i = 0; i < MaxLayers; i++)
+        {
+            if (_sprite.LayerMapTryGet(sprite, LayerKey(i), out var lit, false) && lit == index)
+                index++;
+
+            if (_sprite.LayerMapTryGet(sprite, GlowKey(i), out var glow, false) && glow == index)
+                index++;
+        }
+
+        return index;
+    }
+
+    /// <summary>How deep a placement lies among a custom body's parts: parts at a depth below this draw under the art.</summary>
+    private static int RigDepthUnder(CustomMarkingPlacement placement)
+    {
+        return placement switch
+        {
+            CustomMarkingPlacement.Behind => (int) BodyRigDepth.Behind,
+            CustomMarkingPlacement.Front => (int) BodyRigDepth.Front + 1,
+            _ => (int) BodyRigDepth.Front,
+        };
+    }
+
+    /// <summary>A custom body's parts in one facing, all of them whether shown or lost, lowest drawn first.</summary>
+    internal static int[] RigOrder(BodyRigData rig, int facing)
+    {
+        var order = new int[rig.Parts.Count];
+        for (var i = 0; i < order.Length; i++)
+        {
+            order[i] = i;
+        }
+
+        Array.Sort(order, (a, b) =>
+        {
+            var pa = rig.Parts[a];
+            var pb = rig.Parts[b];
+            var depth = pa.Depth[facing].CompareTo(pb.Depth[facing]);
+            if (depth != 0)
+                return depth;
+
+            var within = pa.Order[facing].CompareTo(pb.Order[facing]);
+            return within != 0 ? within : a.CompareTo(b);
+        });
+
+        return order;
+    }
+
+    /// <summary>
+    /// The hair and facial hair a custom body shows, at its hair anchor: the only species sprites it keeps that art
+    /// can lie on.
+    /// </summary>
+    private List<Part> FindRigExtras(Entity<SpriteComponent?> sprite)
+    {
+        var hair = new HashSet<int>();
+        GetHairLayers(sprite, hair);
+        // Without the reach limit hidden hair is listed too, so art on it goes with it.
+        var extras = FindExtras(sprite, new List<Part>(), !BodyReach);
+        extras.RemoveAll(extra => !hair.Contains(extra.Index));
+        return extras;
+    }
+
+    /// <summary>
+    /// What owns each pixel of a marking on a custom body, in the form <see cref="CustomMarkingSections"/> builds:
+    /// the body's parts, numbered in each facing's draw order, then its hair. Sized by the marking's canvas.
+    /// </summary>
+    /// <param name="body">A name for the body as far as the map goes, for keying what is made from it.</param>
+    private byte[] RigSectionsFor(BodyRigVariant rig, List<Part> extras, int canvas, CustomMarkingPlacement placement, out string body)
+    {
+        var data = rig.Rig;
+        var under = RigDepthUnder(placement);
+        var corner = RigCorner(rig, canvas);
+        var hairAnchor = data.GetAnchor(BodyRigAnchorSlot.Hair);
+        // 32 art on the hair moves with the hair anchor, so what it lies on is read that far off.
+        var anchored = IsHairAnchored(placement, canvas) && hairAnchor != null;
+
+        var key = new StringBuilder("rig:").Append(rig.Key).Append(':').Append(canvas).Append(':').Append(under)
+            .Append(anchored ? ":hair" : string.Empty).Append('#');
+        foreach (var extra in extras)
+        {
+            key.Append(extra.Rsi.Path.ToString()).Append(':').Append(extra.State.Name).Append('|');
+        }
+
+        body = key.ToString();
+        if (_sections.TryGetValue(body, out var known))
+            return known;
+
+        if (_sections.Count >= MaxSections)
+            _sections.Clear();
+
+        var orders = new int[CustomMarkingRules.Facings][];
+        var counts = new int[CustomMarkingRules.Facings];
+        for (var facing = 0; facing < orders.Length; facing++)
+        {
+            orders[facing] = RigOrder(data, facing);
+            foreach (var part in orders[facing])
+            {
+                if ((int) data.Parts[part].Depth[facing] < under)
+                    counts[facing]++;
+            }
+        }
+
+        var limbs = data.Parts.Count;
+        return _sections[body] = CustomMarkingSections.Build(limbs, facing => counts[facing], extras.Count, (part, facing, x, y) =>
+        {
+            var atX = x + corner.X + (anchored ? hairAnchor!.X[facing] : 0);
+            var atY = y + corner.Y + (anchored ? hairAnchor!.Y[facing] : 0);
+            if (part < limbs)
+            {
+                return atX >= 0 && atY >= 0 && atX < rig.Canvas && atY < rig.Canvas
+                       && BodyRigRules.Opaque(data.Parts[orders[facing][part]], rig.Canvas, facing, atX, atY);
+            }
+
+            // Hair is drawn in the human frame, moved by the hair anchor.
+            var frameX = atX - data.FrameX - (hairAnchor?.X[facing] ?? 0);
+            var frameY = atY - data.FrameY - (hairAnchor?.Y[facing] ?? 0);
+            return extras[part - limbs].IsOpaque(_clickMap, facing, frameX, frameY);
+        }, canvas);
+    }
+
+    /// <summary>
+    /// The pixels a marking on a custom body can use, as <see cref="GetSections"/> gives them. Null for art of a
+    /// canvas the body can't wear.
+    /// </summary>
+    private byte[]? GetRigSections(Entity<SpriteComponent?> sprite, BodyRigVariant rig, CustomMarkingPlacement placement, int canvas)
+    {
+        if (canvas != CustomMarkingRules.FrameSize && canvas != rig.Canvas)
+            return null;
+
+        return RigSectionsFor(rig, FindRigExtras(sprite), canvas, placement, out _);
+    }
+
+    /// <summary>
+    /// What to draw for a marking on a custom body: the drawing without what lies on a lost part or, with the reach
+    /// limit, off the body. Null for art that can't be read.
+    /// </summary>
+    private Shown? ArtForRig(Entity<SpriteComponent?> sprite, CustomMarking marking, RSI whole, BodyRigVariant rig, int canvas)
+    {
+        var extras = FindRigExtras(sprite);
+        var sections = RigSectionsFor(rig, extras, canvas, marking.Placement, out var body);
+        var showing = BodyRigRules.Showing(rig.Rig, rig.Present);
+        var key = new StringBuilder(marking.Hash).Append('|').Append(body).Append('|');
+        foreach (var shows in showing)
+        {
+            key.Append(shows ? '+' : '-');
+        }
+
+        foreach (var extra in extras)
+        {
+            key.Append(extra.Hidden ? '-' : '+');
+        }
+
+        var cutKey = key.ToString();
+        if (_cut.TryGetValue(cutKey, out var known))
+            return known;
+
+        if (_cut.Count >= MaxCutArt)
+            _cut.Clear();
+
+        var reach = BodyReach;
+        var orders = new int[CustomMarkingRules.Facings][];
+        for (var facing = 0; facing < orders.Length; facing++)
+        {
+            orders[facing] = RigOrder(rig.Rig, facing);
+        }
+
+        var limbs = rig.Rig.Parts.Count;
+        return _cut[cutKey] = CutBy(marking.Hash, whole, (facing, x, y) =>
+        {
+            var owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
+            if (owner == CustomMarkingSections.None)
+                return reach;
+
+            return owner <= limbs ? !showing[orders[facing][owner - 1]] : extras[owner - 1 - limbs].Hidden;
+        });
+    }
+
+    /// <summary>
+    /// Where the mirror stands on a custom body in one facing, read off its torso and given on a marking's canvas.
+    /// Null for a body with no torso drawn there.
+    /// </summary>
+    private static int? RigMirrorAxis(BodyRigVariant rig, int facing, int canvas)
+    {
+        var torso = rig.Rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso);
+        if (torso < 0)
+            return null;
+
+        var corner = RigCorner(rig, canvas);
+        int? left = null;
+        var right = 0;
+        for (var x = 0; x < rig.Canvas; x++)
+        {
+            for (var y = 0; y < rig.Canvas; y++)
+            {
+                if (!BodyRigRules.Opaque(rig.Rig.Parts[torso], rig.Canvas, facing, x, y))
+                    continue;
+
+                left ??= x;
+                right = x;
+                break;
+            }
+        }
+
+        return left + right - corner.X * 2;
+    }
+
+    /// <summary>Whether art moves with a custom body's hair anchor: 32 art on the hair, which lies in the human frame.</summary>
+    private static bool IsHairAnchored(CustomMarkingPlacement placement, int canvas)
+    {
+        return placement == CustomMarkingPlacement.Hair && canvas == CustomMarkingRules.FrameSize;
+    }
+
+    /// <summary>Puts a marking's layer where it sits on a custom body: offset with the composites, or at the hair anchor.</summary>
+    private void PlaceOnRig(Entity<SpriteComponent?> sprite, CustomMarking marking, int canvas, string key, int layer)
+    {
+        _sprite.LayerSetOffset(sprite, layer, CanvasOffset(sprite.Owner, canvas));
+        if (IsHairAnchored(marking.Placement, canvas))
+            _bodyRig.AnchorLayer(sprite.Owner, key, BodyRigAnchorSlot.Hair);
+    }
+}

@@ -33,8 +33,6 @@ public sealed partial class CustomMarkingSystem
     /// <summary>A section map numbers what it holds in a byte, so only so many marking sprites can have a section.</summary>
     private const int MaxExtras = 200;
 
-    private static readonly byte[] NothingSolid = new byte[CustomMarkingRules.EraseBytes];
-
     private static readonly MarkingCategories[] HairCategories = { MarkingCategories.Hair, MarkingCategories.FacialHair };
 
     /// <summary>The body part layers that art can lie on.</summary>
@@ -296,10 +294,18 @@ public sealed partial class CustomMarkingSystem
 
     /// <summary>
     /// The pixels a marking with a placement can use on a body: a map as <see cref="CustomMarkingSections"/> builds,
-    /// where <see cref="CustomMarkingSections.None"/> is out of reach. Null for a sprite with no body parts.
+    /// where <see cref="CustomMarkingSections.None"/> is out of reach. Null for a sprite with no body parts, and for
+    /// art of a canvas the body can't wear.
     /// </summary>
-    public byte[]? GetSections(Entity<SpriteComponent?> sprite, CustomMarkingPlacement placement)
+    /// <param name="canvas">The size of a facing of the art, which the map is sized by.</param>
+    public byte[]? GetSections(Entity<SpriteComponent?> sprite, CustomMarkingPlacement placement, int canvas = CustomMarkingRules.FrameSize)
     {
+        if (RigOf(sprite.Owner) is { } rig)
+            return GetRigSections(sprite, rig, placement, canvas);
+
+        if (canvas != CustomMarkingRules.FrameSize)
+            return null;
+
         var limbs = FindLimbs(sprite);
         return limbs.Count == 0 ? null : SectionsFor(limbs, FindExtras(sprite, limbs), GetLayerIndex(sprite, placement), out _);
     }
@@ -339,11 +345,7 @@ public sealed partial class CustomMarkingSystem
 
     private Shown? Cut(string hash, RSI whole, byte[] sections, List<Part> limbs, List<Part> extras, bool reach)
     {
-        // Art that can't be read can't be shown to fit, so it isn't shown.
-        if (!TryDecode(hash, out var art))
-            return null;
-
-        var cut = art.Without((facing, x, y) =>
+        return CutBy(hash, whole, (facing, x, y) =>
         {
             var owner = sections[CustomMarkingSections.Index(facing, x, y)];
             if (owner == CustomMarkingSections.None)
@@ -351,9 +353,19 @@ public sealed partial class CustomMarkingSystem
 
             return (owner <= limbs.Count ? limbs[owner - 1] : extras[owner - 1 - limbs.Count]).Hidden;
         });
+    }
+
+    /// <summary>What is shown of fetched art without the pixels a test picks out by facing and position.</summary>
+    private Shown? CutBy(string hash, RSI whole, Func<int, int, int, bool> gone)
+    {
+        // Art that can't be read can't be shown to fit, so it isn't shown.
+        if (!TryDecode(hash, out var art))
+            return null;
+
+        var cut = art.Without(gone);
 
         if (cut.IsBlank())
-            return new Shown(null, null, NothingSolid);
+            return new Shown(null, null, new byte[cut.MaskBytes]);
 
         // What glows is drawn as a sprite of its own, unshaded, over the rest.
         if (GlowEnabled && cut.HasGlow())
@@ -373,6 +385,12 @@ public sealed partial class CustomMarkingSystem
         if (!_resources.Has(name))
             _resources.Store(name, art.ToPng(), art.GetFrameTimes(), pingPong: art.PingPongs);
 
+        if (_drafts.TryGetValue(hash, out var made))
+        {
+            made.Add(name);
+            return LoadDraft(name);
+        }
+
         try
         {
             return _resCache.GetResource<RSIResource>(CustomMarkingResources.PathFor(name), false).RSI;
@@ -386,11 +404,14 @@ public sealed partial class CustomMarkingSystem
 
     /// <summary>
     /// Where a mirror stands to split a body down its middle in one facing, read off the torso: the sum of its
-    /// leftmost and rightmost columns, in the form <see cref="CustomMarkingSketch.MirrorAxis"/> takes. Null for a
-    /// body with no torso sprite.
+    /// leftmost and rightmost columns, in the form <see cref="CustomMarkingSketch.MirrorAxis"/> takes, on a
+    /// marking's canvas. Null for a body with no torso sprite.
     /// </summary>
-    public int? MirrorAxis(Entity<SpriteComponent?> sprite, int facing)
+    public int? MirrorAxis(Entity<SpriteComponent?> sprite, int facing, int canvas = CustomMarkingRules.FrameSize)
     {
+        if (RigOf(sprite.Owner) is { } rig)
+            return RigMirrorAxis(rig, facing, canvas);
+
         if (sprite.Comp is not { } comp
             || !_sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Chest, out var index, false)
             || !TryGetPart(comp, index, HumanoidVisualLayers.Chest, nameof(HumanoidVisualLayers.Chest), out var torso))

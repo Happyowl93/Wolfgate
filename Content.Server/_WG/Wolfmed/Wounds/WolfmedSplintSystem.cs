@@ -154,8 +154,7 @@ public sealed partial class WolfmedSplintSystem : EntitySystem
     {
         part = default;
         refusal = WolfmedSplintRefusal.NoPart;
-        if (!TryComp(user, out TargetingComponent? targeting) ||
-            !_targeting.TryResolveExact(body, targeting.Target, out part) ||
+        if (!_targeting.TryResolveTreatment(body, user, limb => CanApply(splint, limb) == WolfmedSplintRefusal.None, out part) ||
             !_body.BodyHasChild(body, part))
             return false;
 

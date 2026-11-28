@@ -1,0 +1,315 @@
+using System.Linq;
+using Content.Client._WG.CustomMarkings.UI;
+using Content.Client._WG.Stylesheets;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+
+namespace Content.Client._WG.CharacterStudio.UI;
+
+// The layer list: the body's parts as a tree, with the markings under it, and the buttons that add to and take from it.
+public sealed partial class CharacterStudioWindow
+{
+    private StudioLayerTree _tree = default!;
+    private Control _partButtons = default!;
+    private Button _customButton = default!;
+    private CustomMarkingIconButton _addPart = default!;
+    private CustomMarkingIconButton _copyPart = default!;
+    private CustomMarkingIconButton _mirrorPart = default!;
+    private CustomMarkingIconButton _removePart = default!;
+    private Button _addMarking = default!;
+    private Button _removeMarking = default!;
+
+    private Control BuildLayers()
+    {
+        _tree = new StudioLayerTree { CanDrop = CanDropPart };
+        _tree.Picked += Pick;
+        _tree.Dropped += DropPart;
+        _tree.Hovered += pick => _hovered = pick;
+        _tree.ShownToggled += SetShown;
+
+        _addPart = Command("add", "wg-character-studio-part-add", AddPart);
+        _copyPart = Command("sides", "wg-character-studio-part-copy", CopyPart);
+        _mirrorPart = Command("mirror", "wg-character-studio-part-mirror", MirrorPart);
+        _removePart = Command("trash", "wg-character-studio-part-remove", RemovePart);
+        _partButtons = Row(FieldLabel("wg-character-studio-parts"), _addPart, _copyPart, _mirrorPart, _removePart);
+
+        _customButton = TextButton("wg-character-studio-make-custom", MakeCustom);
+        _addMarking = TextButton("wg-character-studio-marking-add", AddMarking);
+        _addMarking.HorizontalExpand = true;
+        _removeMarking = TextButton("wg-character-studio-marking-remove", RemoveMarking);
+        _removeMarking.HorizontalExpand = true;
+
+        var column = Column(
+            Heading("wg-character-studio-layers"),
+            new ScrollContainer { HScrollEnabled = false, VerticalExpand = true, Children = { _tree } },
+            _customButton,
+            _partButtons,
+            Row(_addMarking, _removeMarking));
+        column.SetWidth = LeftWidth;
+        return Card(column);
+    }
+
+    private void FillLayers()
+    {
+        _tree.Begin();
+        var body = _doc.Body;
+        _tree.Add(StudioPick.Body, 0, BodyTitle, string.Empty, Loc.GetString("wg-character-studio-body-tooltip"),
+            _pick.Kind == StudioPickKind.Body, null);
+        if (body != null)
+            AddParts(body, -1, 1);
+        else
+            AddSpeciesParts();
+
+        _tree.AddNote(0, Loc.GetString("wg-character-studio-markings", ("count", _doc.Markings.Count), ("max", MaxWorn)),
+            StyleWolfgate.StyleClassCreatorHeading);
+        foreach (var marking in _doc.Markings)
+        {
+            var placement = Loc.GetString(CustomMarkingPlacementNames.Name(marking.Placement));
+            _tree.Add(StudioPick.Marking(marking.Key), 0, MarkingName(marking), marking.Unsaved ? "*" : string.Empty,
+                Loc.GetString("wg-custom-marking-tile-tooltip", ("name", MarkingName(marking)), ("placement", placement)),
+                _pick == StudioPick.Marking(marking.Key), !_hiddenMarkings.Contains(marking.Key));
+        }
+
+        _tree.End();
+        if (_hovered is { } hovered && _tree.Rows.All(row => row.Layer != hovered))
+            _hovered = null;
+
+        _customButton.Visible = body == null && BodiesEnabled;
+        _partButtons.Visible = body != null;
+        var full = body != null && body.Parts.Count >= MaxParts
+            ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
+            : null;
+        var unpicked = PickedPart == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null;
+        Allow(_addPart, Loc.GetString("wg-character-studio-part-add"), full);
+        Allow(_copyPart, Loc.GetString("wg-character-studio-part-copy"), unpicked ?? full);
+        Allow(_mirrorPart, Loc.GetString("wg-character-studio-part-mirror"), unpicked ?? full);
+        Allow(_removePart, Loc.GetString("wg-character-studio-part-remove"), unpicked);
+        Allow(_addMarking, Loc.GetString("wg-custom-marking-tile-new-tooltip"),
+            _doc.Markings.Count >= MaxWorn ? Loc.GetString("wg-custom-marking-reason-worn-full", ("max", MaxWorn)) : null);
+        Allow(_removeMarking, Loc.GetString("wg-character-studio-marking-remove-tooltip"),
+            PickedMarking == null ? Loc.GetString("wg-character-studio-reason-pick-marking") : null);
+    }
+
+    /// <summary>Most parts a body can have here.</summary>
+    private int MaxParts => Math.Min(_bodies.Limits.MaxParts, BodyRigRules.MaxPartsCap);
+
+    private string SpeciesName => _character != null && _proto.TryIndex<SpeciesPrototype>(_character.Species, out var species)
+        ? Loc.GetString(species.Name)
+        : string.Empty;
+
+    private string BodyTitle => _doc.Body == null
+        ? Loc.GetString("wg-character-studio-body-species", ("species", SpeciesName))
+        : Loc.GetString("wg-character-studio-body-custom", ("name", _doc.BodyName));
+
+    private static string MarkingName(StudioMarking marking)
+    {
+        return string.IsNullOrWhiteSpace(marking.Name) ? Loc.GetString("wg-custom-marking-default-name") : marking.Name;
+    }
+
+    private string PartName(int index)
+    {
+        var name = _doc.Body!.Parts[index].Name;
+        return string.IsNullOrWhiteSpace(name) ? Loc.GetString("wg-character-studio-part-default", ("number", index + 1)) : name;
+    }
+
+    /// <summary>Lists the parts attached to one, each with its own under it. What forms a loop is never reached.</summary>
+    private void AddParts(BodyRigData body, int parent, int indent)
+    {
+        for (var i = 0; i < body.Parts.Count; i++)
+        {
+            var part = body.Parts[i];
+            if (part.Parent != parent)
+                continue;
+
+            var chips = new List<string>();
+            var kind = Loc.GetString($"wg-character-studio-kind-{part.Kind.ToString().ToLowerInvariant()}");
+            if (BodyRigRules.Can(part, BodyRigAbility.Holds))
+                chips.Add(Loc.GetString("wg-character-studio-chip-holds"));
+
+            if (BodyRigRules.Can(part, BodyRigAbility.Moves))
+                chips.Add(Loc.GetString("wg-character-studio-chip-moves"));
+
+            if (part.Depth[Facing] != BodyRigDepth.Body)
+                chips.Add(Loc.GetString($"wg-character-studio-chip-{part.Depth[Facing].ToString().ToLowerInvariant()}"));
+
+            if (chips.Count == 0)
+                chips.Add(kind);
+
+            _tree.Add(StudioPick.Part(i), indent, PartName(i), string.Join(" ", chips),
+                Loc.GetString("wg-character-studio-part-tooltip", ("name", PartName(i)), ("kind", kind)),
+                _pick == StudioPick.Part(i), !_hidden.Contains(i));
+            AddParts(body, i, indent + 1);
+        }
+    }
+
+    /// <summary>The species' own parts, which can be seen but not picked until the body is made a custom one.</summary>
+    private void AddSpeciesParts()
+    {
+        if (!BodiesEnabled)
+            return;
+
+        foreach (var state in BodyRigHuman.States)
+        {
+            _tree.AddNote(1, Loc.GetString($"wg-body-rig-human-{state.Replace('_', '-')}"), StyleWolfgate.StyleClassCreatorFieldLabel);
+        }
+    }
+
+    private void SetShown(StudioPick pick, bool shown)
+    {
+        var hidden = pick.Kind == StudioPickKind.Marking ? _hiddenMarkings : _hidden;
+        if (shown)
+            hidden.Remove(pick.Id);
+        else
+            hidden.Add(pick.Id);
+
+        if (pick.Kind == StudioPickKind.Marking)
+            DressBody();
+        else
+            UpdateStack();
+    }
+
+    /// <summary>Starts a custom body from the species' own, which keeps the markings worn.</summary>
+    private void MakeCustom()
+    {
+        if (_doc.Body != null || !BodiesEnabled)
+            return;
+
+        EndStroke();
+        var body = _bodies.Template(_character?.Species ?? SharedHumanoidAppearanceSystem.DefaultSpecies, _character?.Sex ?? Sex.Male);
+        if (body == null)
+        {
+            SetStatus(Loc.GetString("wg-body-rig-error-failed"), true);
+            return;
+        }
+
+        _hidden.Clear();
+        _doc.NewBody(body, Loc.GetString("wg-character-studio-body-default"));
+        _pick = StudioPick.Part(0);
+        AfterEdit();
+    }
+
+    /// <summary>Goes back to the species' own body.</summary>
+    private void MakeSpecies()
+    {
+        if (_doc.Body == null)
+            return;
+
+        EndStroke();
+        _hidden.Clear();
+        _doc.NewBody(null, string.Empty);
+        AfterEdit();
+    }
+
+    /// <summary>Adds an empty part to the picked one and picks it.</summary>
+    private void AddPart()
+    {
+        AddTo(body => StudioBody.Add(body, PickedPart != null ? _pick.Id : 0,
+            Loc.GetString("wg-character-studio-part-default", ("number", body.Parts.Count + 1))));
+    }
+
+    private void CopyPart()
+    {
+        if (PickedPart is { } part)
+            AddTo(body => StudioBody.Duplicate(body, _pick.Id, Loc.GetString("wg-character-studio-part-copied", ("name", part.Name))));
+    }
+
+    private void MirrorPart()
+    {
+        if (PickedPart is { } part)
+            AddTo(body => StudioBody.Mirror(body, _pick.Id, Loc.GetString("wg-character-studio-part-mirrored", ("name", part.Name))));
+    }
+
+    private void AddTo(Func<BodyRigData, int> add)
+    {
+        if (_doc.Body == null || _doc.Body.Parts.Count >= MaxParts)
+            return;
+
+        EditBody(body =>
+        {
+            var added = add(body);
+            body.Parts[added].Name = BodyRigRules.CleanName(body.Parts[added].Name);
+            _pick = StudioPick.Part(added);
+        });
+    }
+
+    private void RemovePart()
+    {
+        if (PickedPart == null)
+            return;
+
+        _hidden.Clear();
+        EditBody(body =>
+        {
+            StudioBody.Remove(body, _pick.Id);
+            _pick = body.Parts.Count == 0 ? StudioPick.Body : StudioPick.Part(Math.Min(_pick.Id, body.Parts.Count - 1));
+        });
+    }
+
+    private bool CanDropPart(int part, StudioPick onto, StudioDrop drop)
+    {
+        if (_doc.Body is not { } body || part >= body.Parts.Count)
+            return false;
+
+        if (onto.Kind != StudioPickKind.Part)
+            return onto.Kind == StudioPickKind.Body;
+
+        return onto.Id != part && StudioBody.CanAttach(body, part, drop == StudioDrop.Onto ? onto.Id : body.Parts[onto.Id].Parent);
+    }
+
+    /// <summary>Attaches a part to the row it was let go on, or moves it beside that row.</summary>
+    private void DropPart(int part, StudioPick onto, StudioDrop drop)
+    {
+        if (!CanDropPart(part, onto, drop))
+            return;
+
+        _hidden.Clear();
+        EditBody(body =>
+        {
+            _pick = StudioPick.Part(part);
+            if (onto.Kind == StudioPickKind.Body)
+            {
+                body.Parts[part].Parent = -1;
+                return;
+            }
+
+            if (drop == StudioDrop.Onto)
+            {
+                body.Parts[part].Parent = onto.Id;
+                return;
+            }
+
+            body.Parts[part].Parent = body.Parts[onto.Id].Parent;
+            _pick = StudioPick.Part(StudioBody.Reorder(body, part, drop == StudioDrop.Before ? onto.Id : onto.Id + 1));
+        });
+    }
+
+    /// <summary>Adds a blank marking and picks it to draw on.</summary>
+    private void AddMarking()
+    {
+        if (_doc.Markings.Count >= MaxWorn)
+            return;
+
+        EndStroke();
+        var key = _doc.AddMarking(new StudioMarking { Art = new CustomMarkingArt(), Slot = _slot });
+        _pick = StudioPick.Marking(key);
+        _layer = ArtLayer.Drawing;
+        AfterEdit();
+    }
+
+    /// <summary>Takes the picked marking off. It stays in the library.</summary>
+    private void RemoveMarking()
+    {
+        if (PickedMarking == null)
+            return;
+
+        EndStroke();
+        _doc.RemoveMarking(_pick.Id);
+        _pick = _doc.Markings.Count > 0 ? StudioPick.Marking(_doc.Markings.Last().Key) : StudioPick.Body;
+        AfterEdit();
+        DressBody();
+    }
+}

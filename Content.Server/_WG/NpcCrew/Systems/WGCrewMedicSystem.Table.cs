@@ -213,7 +213,7 @@ public sealed partial class WGCrewMedicSystem
                 continue;
             }
 
-            if (_autodoc.ResolvePart(patient, entry.Part) is not { } part
+            if (_autodoc.ResolvePart(patient, entry.Part, entry.Surgery) is not { } part
                 || _surgery.GetSingleton(entry.Surgery) is not { } surgery
                 || _surgery.GetNextStep(patient, part, surgery) is not { } next
                 || MetaData(next.Surgery.Owner).EntityPrototype?.ID is not { } owning)

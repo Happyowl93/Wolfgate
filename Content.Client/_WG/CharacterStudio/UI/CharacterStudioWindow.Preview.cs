@@ -1,0 +1,404 @@
+using System.Linq;
+using System.Numerics;
+using Content.Client._WG.CustomMarkings.UI;
+using Content.Client._WG.Stylesheets;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
+using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
+using Content.Shared.Roles;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Timer = Robust.Shared.Timing.Timer;
+
+namespace Content.Client._WG.CharacterStudio.UI;
+
+// The character as the game draws it: four dolls in an outfit, which also pick the facing, an undressed one the
+// canvas draws under the art, and what the body can do and what is wrong with it.
+public sealed partial class CharacterStudioWindow
+{
+    /// <summary>How long after an edit the dolls catch up with it.</summary>
+    private static readonly TimeSpan PreviewDelay = TimeSpan.FromMilliseconds(120);
+
+    /// <summary>Slots the preview can strip, in the order their toggles show.</summary>
+    private static readonly string[] PreviewSlots =
+        { "jumpsuit", "outerClothing", "gloves", "shoes", "head", "eyes", "mask", "ears", "neck", "back", "belt", "id" };
+
+    private readonly EntityUid?[] _dolls = new EntityUid?[BodyRigRules.Facings];
+    private readonly StudioDollView[] _views = new StudioDollView[BodyRigRules.Facings];
+    private readonly ContainerButton[] _facingButtons = new ContainerButton[BodyRigRules.Facings];
+    private readonly HashSet<string> _stripped = new();
+    private readonly List<JobPrototype?> _outfits = new();
+
+    /// <summary>The markings worn by the dolls that are not saved as they are, by key: the art and what it is kept under.</summary>
+    private readonly Dictionary<int, (CustomMarkingArt Art, string? Key)> _drafts = new();
+
+    private OptionButton _outfit = default!;
+    private Label _summary = default!;
+    private Button _errorButton = default!;
+    private Label _status = default!;
+
+    /// <summary>The undressed doll the canvas draws, wearing every marking but the one picked.</summary>
+    private EntityUid? _body;
+
+    /// <summary>What the body is kept under for the dolls: the last one that could be drawn.</summary>
+    private string? _localKey;
+
+    private BodyRigData? _localBody;
+
+    /// <summary>Whether the dolls were made with a custom body.</summary>
+    private bool _dollsCustom;
+
+    private bool _previewDue;
+
+    /// <summary>The part at fault in what is wrong with the body, or -1.</summary>
+    private int _fault = -1;
+
+    private Control BuildPreview()
+    {
+        var group = new ButtonGroup();
+        var row = Row();
+        row.SeparationOverride = 8;
+        for (var i = 0; i < BodyRigRules.Facings; i++)
+        {
+            var facing = i;
+            _views[i] = new StudioDollView(_entMan, Directions[i]);
+            _facingButtons[i] = new ContainerButton
+            {
+                StyleClasses = { ContainerButton.StyleClassButton, StyleWolfgate.StyleClassCreatorToggle },
+                ToggleMode = true,
+                Group = group,
+                Pressed = i == 0,
+                ToolTip = Loc.GetString(FacingNames[i]),
+                Children = { _views[i] },
+            };
+            _facingButtons[i].OnPressed += _ => SetFacing(facing);
+            row.AddChild(_facingButtons[i]);
+        }
+
+        _outfit = new OptionButton { MinWidth = 160 };
+        _outfits.Add(null);
+        _outfit.AddItem(Loc.GetString("wg-character-studio-outfit-none"), 0);
+        foreach (var job in _proto.EnumeratePrototypes<JobPrototype>()
+                     .Where(j => j.SetPreference && j.JobEntity == null && j.JobPreviewEntity == null && j.StartingGear != null)
+                     .OrderBy(j => j.LocalizedName))
+        {
+            _outfit.AddItem(job.LocalizedName, _outfits.Count);
+            _outfits.Add(job);
+        }
+
+        _outfit.OnItemSelected += args =>
+        {
+            _outfit.SelectId(args.Id);
+            RebuildDolls();
+        };
+
+        var slots = new GridContainer { Columns = 6, HSeparationOverride = 18, VSeparationOverride = 2 };
+        foreach (var slot in PreviewSlots)
+        {
+            slots.AddChild(Check($"wg-character-studio-slot-{slot.ToLowerInvariant()}", "wg-character-studio-slot-tooltip", true, on =>
+            {
+                if (on)
+                    _stripped.Remove(slot);
+                else
+                    _stripped.Add(slot);
+
+                RebuildDolls();
+            }));
+        }
+
+        _summary = new Label { ClipText = true, HorizontalExpand = true };
+        _errorButton = new Button { Visible = false, ClipText = true, HorizontalExpand = true, StyleClasses = { "Caution" } };
+        _errorButton.OnPressed += _ =>
+        {
+            if (_fault >= 0)
+                Pick(StudioPick.Part(_fault));
+        };
+        _status = new Label { ClipText = true, HorizontalExpand = true };
+        var side = Column(
+            Row(FieldLabel("wg-character-studio-outfit"), _outfit),
+            slots,
+            _summary,
+            _errorButton,
+            _status);
+        side.HorizontalExpand = true;
+        side.SeparationOverride = 2;
+        row.AddChild(side);
+        return row;
+    }
+
+    private void ShutdownPreview()
+    {
+        DeleteDolls();
+        if (_localKey != null)
+            _bodies.ForgetLocal(_localKey);
+
+        _localKey = null;
+        foreach (var (_, key) in _drafts.Values)
+        {
+            if (key != null)
+                _markings.ForgetDraft(key);
+        }
+
+        _drafts.Clear();
+    }
+
+    /// <summary>Has the dolls catch up with the document shortly, together with the edits made until then.</summary>
+    private void SchedulePreview()
+    {
+        if (_previewDue || _closed.IsCancellationRequested)
+            return;
+
+        _previewDue = true;
+        Timer.Spawn(PreviewDelay, RefreshPreview, _closed.Token);
+    }
+
+    private void RefreshPreview()
+    {
+        _previewDue = false;
+        if (_body == null || (_doc.Body != null) != _dollsCustom)
+        {
+            RebuildDolls();
+            return;
+        }
+
+        var old = RegisterBody();
+        foreach (var doll in _dolls)
+        {
+            Dress(doll, null);
+        }
+
+        DressBody();
+        if (old != null)
+            _bodies.ForgetLocal(old);
+
+        ForgetOldDrafts();
+        _bakedArt = _committed.Clone();
+        UpdateStack();
+        UpdateDrawing();
+    }
+
+    /// <summary>
+    /// Keeps the body as it is now for the dolls to wear. One the rules refuse for anything but its size keeps the
+    /// dolls in the last that could be drawn. Returns what the body was kept under before, to be forgotten.
+    /// </summary>
+    private string? RegisterBody()
+    {
+        if (_doc.Body is not { } body || ReferenceEquals(body, _localBody))
+            return null;
+
+        var limits = BodyRigRules.Limits.Default with { MinPixels = 0, MaxHolders = BodyRigRules.MaxPartsCap, MaxMovers = BodyRigRules.MaxPartsCap };
+        if (BodyRigRules.Validate(StudioDocument.Copy(body), limits) != null)
+            return null;
+
+        var old = _localKey;
+        _localKey = _bodies.RegisterLocal(body);
+        _localBody = body;
+        return old;
+    }
+
+    /// <summary>Makes every doll again, for what they are dressed in or the kind of body they have.</summary>
+    private void RebuildDolls()
+    {
+        DeleteDolls();
+        ReadCharacter();
+        if (_character == null)
+            return;
+
+        var old = RegisterBody();
+        _dollsCustom = _doc.Body != null;
+        // The studio puts its own body and markings on them.
+        var bare = _character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>());
+        var job = _outfits[Math.Clamp(_outfit.SelectedId, 0, _outfits.Count - 1)];
+        var inventory = _entMan.System<InventorySystem>();
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var doll = _lobby.LoadProfileEntity(bare, job, job != null);
+            foreach (var slot in _stripped)
+            {
+                if (inventory.TryUnequip(doll, slot, out var item, silent: true, force: true, reparent: false))
+                    _entMan.DeleteEntity(item.Value);
+            }
+
+            _dolls[f] = doll;
+            _views[f].Doll = doll;
+            Dress(doll, null);
+            _bodies.SetFacing(doll, Directions[f]);
+        }
+
+        _body = _lobby.LoadProfileEntity(bare, null, false);
+        DressBody();
+        _bodies.SetFacing(_body.Value, Directions[Facing]);
+        if (old != null)
+            _bodies.ForgetLocal(old);
+
+        ForgetOldDrafts();
+        _bakedArt = _committed.Clone();
+        UpdateBody();
+        UpdateStack();
+        UpdateDrawing();
+        if (_doc.Body is { } body)
+            FillClothing(body);
+    }
+
+    /// <summary>Has the canvas' doll wear what it should while this layer is picked.</summary>
+    private void DressBody()
+    {
+        Dress(_body, PickedMarking);
+        UpdateBody();
+    }
+
+    /// <summary>Puts the open body and markings on a doll.</summary>
+    /// <param name="without">A marking left off, drawn by the canvas instead; hidden ones are left off with it.</param>
+    private void Dress(EntityUid? uid, StudioMarking? without)
+    {
+        if (uid is not { } doll || !_entMan.TryGetComponent<HumanoidAppearanceComponent>(doll, out var humanoid))
+            return;
+
+        var worn = new List<CustomMarking>();
+        foreach (var marking in _doc.Markings)
+        {
+            if (marking.Key == without?.Key || uid == _body && _hiddenMarkings.Contains(marking.Key) || worn.Count >= MaxWorn)
+                continue;
+
+            if (DraftOf(marking) is { } key)
+                worn.Add(new CustomMarking(key, marking.Placement));
+        }
+
+        humanoid.CustomMarkings = worn;
+        humanoid.BodyRig = _doc.Body == null ? null : _localKey;
+        humanoid.BodyRigPresent = ulong.MaxValue;
+        _bodies.Refresh(doll);
+    }
+
+    /// <summary>What a marking is drawn from: its hash while it is saved as it is, otherwise a draft made of its art.</summary>
+    private string? DraftOf(StudioMarking marking)
+    {
+        if (marking.Hash != null)
+            return marking.Hash;
+
+        if (marking.Art is not { } art)
+            return null;
+
+        if (_drafts.TryGetValue(marking.Key, out var draft) && ReferenceEquals(draft.Art, art))
+            return draft.Key;
+
+        // The one before stays until every doll has moved on from it.
+        if (draft.Key != null)
+            _oldDrafts.Add(draft.Key);
+
+        var key = art.IsBlank() && !art.HasErase() ? null : _markings.RegisterDraft(art);
+        _drafts[marking.Key] = (art, key);
+        return key;
+    }
+
+    private readonly List<string> _oldDrafts = new();
+
+    private void ForgetOldDrafts()
+    {
+        foreach (var key in _oldDrafts)
+        {
+            _markings.ForgetDraft(key);
+        }
+
+        _oldDrafts.Clear();
+    }
+
+    private void DeleteDolls()
+    {
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (_dolls[f] is { } doll)
+                _entMan.DeleteEntity(doll);
+
+            _dolls[f] = null;
+            _views[f].Doll = null;
+        }
+
+        var body = _body;
+        _body = null;
+        UpdateBody();
+        if (body is { } undressed)
+            _entMan.DeleteEntity(undressed);
+    }
+
+    /// <summary>Shows the canvas, the frames and the colour picker the doll as the view options have it.</summary>
+    private void UpdateBody()
+    {
+        var shown = _showBody.Pressed ? _body : null;
+        var erase = ErasesBody ? _erase : null;
+        var hideHair = !_showHair.Pressed;
+        _canvas.Body = shown;
+        _canvas.Erase = erase;
+        _canvas.HideHair = hideHair;
+        _canvas.Placement = Placement;
+        _sampler.Body = shown;
+        _sampler.Erase = erase;
+        _sampler.HideHair = hideHair;
+        foreach (var preview in _frameStrip.Previews)
+        {
+            SetUpPreview(preview);
+        }
+
+        foreach (var view in _views)
+        {
+            view.Canvas = _doc.Body?.Canvas ?? BodyRigRules.FrameSize;
+            view.Frame = _doc.Body is { } body ? new Vector2i(body.FrameX, body.FrameY) : Vector2i.Zero;
+        }
+    }
+
+    /// <summary>Shows a small picture over the body as the canvas shows it.</summary>
+    private void SetUpPreview(CustomMarkingCanvas preview)
+    {
+        preview.Body = _canvas.Body;
+        preview.Erase = _canvas.Erase;
+        preview.HideHair = _canvas.HideHair;
+        preview.Placement = _canvas.Placement;
+        preview.Sections = _canvas.Sections;
+    }
+
+    /// <summary>Says what the body can do, and the first thing wrong with what is open, as the server would.</summary>
+    private void UpdateErrors()
+    {
+        var body = _doc.Body;
+        _fault = -1;
+        string? error = null;
+        if (body == null)
+        {
+            _summary.Text = string.Empty;
+        }
+        else
+        {
+            _summary.Text = Loc.GetString("wg-character-studio-summary",
+                ("parts", body.Parts.Count),
+                ("holders", BodyRigRules.Count(body, BodyRigAbility.Holds)),
+                ("movers", BodyRigRules.Count(body, BodyRigAbility.Moves)),
+                ("head", BodyRigRules.Count(body, BodyRigKind.Head)));
+
+            if (BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits, out _fault) is { } fault)
+                error = Loc.GetString(fault);
+            else
+                _fault = -1;
+        }
+
+        if (error == null && _erasedTooMuch)
+            error = Loc.GetString("wg-custom-marking-editor-erase-too-much", ("percent", CustomMarkingErase.MinKeptPercent));
+
+        if (error == null && _doc.Markings.Count > MaxWorn)
+            error = Loc.GetString("wg-character-studio-error-worn", ("max", MaxWorn));
+
+        _errorButton.Visible = error != null;
+        _errorButton.Text = error ?? string.Empty;
+        _errorButton.ToolTip = _fault >= 0 ? Loc.GetString("wg-character-studio-error-pick") : error;
+    }
+
+    private void SetStatus(string text, bool error)
+    {
+        _status.Text = text;
+        _status.ToolTip = text;
+        if (error)
+            _status.AddStyleClass("Danger");
+        else
+            _status.RemoveStyleClass("Danger");
+    }
+}

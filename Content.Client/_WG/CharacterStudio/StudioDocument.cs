@@ -1,0 +1,271 @@
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
+
+namespace Content.Client._WG.CharacterStudio;
+
+/// <summary>A marking open in the studio. Never changed once made: an edit replaces it.</summary>
+public sealed record StudioMarking
+{
+    /// <summary>Tells markings apart while the studio is open.</summary>
+    public int Key { get; init; }
+
+    /// <summary>The library entry it was opened from, or null for a new one and one the library doesn't hold.</summary>
+    public CustomMarkingEntry? Entry { get; init; }
+
+    /// <summary>What the character wears of it, or null when it isn't worn yet.</summary>
+    public CustomMarking? Worn { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public CustomMarkingPlacement Placement { get; init; }
+
+    /// <summary>The drawing, or null while it isn't here yet. Shared between states, so never drawn on.</summary>
+    public CustomMarkingArt? Art { get; init; }
+
+    /// <summary>What the drawing is saved under, or null once it differs from that.</summary>
+    public string? Hash { get; init; }
+
+    /// <summary>The character slot a new one is offered to, or null for every character.</summary>
+    public int? Slot { get; init; }
+
+    /// <summary>Whether the library or the character doesn't have it as it is here.</summary>
+    public bool Unsaved => Hash == null
+                           || Entry is { } entry && (entry.Name != Name || entry.Placement != Placement)
+                           || Entry == null && Worn is { } worn && worn.Placement != Placement;
+}
+
+/// <summary>
+/// What is open in the character studio: the body, or none for the species' own, the markings, and the steps that
+/// can be undone. A state's body and markings are shared with the steps, so every edit works on a copy; pixels are
+/// only copied by the edits that change them.
+/// </summary>
+public sealed class StudioDocument
+{
+    public const int MaxSteps = 64;
+
+    /// <summary>What a body was opened from: its library entry, or 0 for none, and what it is saved as.</summary>
+    private sealed record Source(int Entry, string? Hash, BodyRigData? Body, string Name);
+
+    private readonly record struct State(BodyRigData? Body, string Name, Source Source, IReadOnlyList<StudioMarking> Markings);
+
+    private readonly List<State> _undo = new();
+    private readonly List<State> _redo = new();
+    private State _state = new(null, string.Empty, new Source(0, null, null, string.Empty), Array.Empty<StudioMarking>());
+    private int _lastKey;
+
+    /// <summary>The custom body, or null for the species' own. Read only: change it through <see cref="EditBody"/>.</summary>
+    public BodyRigData? Body => _state.Body;
+
+    public IReadOnlyList<StudioMarking> Markings => _state.Markings;
+
+    /// <summary>The library entry of the body, or 0 for one not saved yet.</summary>
+    public int BodyEntry => _state.Source.Entry;
+
+    /// <summary>What the body is saved under, or null when it isn't saved as it is.</summary>
+    public string? BodyHash => BodyChanged ? null : _state.Source.Hash;
+
+    /// <summary>What the body was last saved under, whatever changed since; null for a new one.</summary>
+    public string? SourceHash => _state.Source.Hash;
+
+    /// <summary>What the body is called. Renaming it is no step.</summary>
+    public string BodyName
+    {
+        get => _state.Name;
+        set => _state = _state with { Name = value };
+    }
+
+    /// <summary>Whether the body isn't saved as it is, its name aside.</summary>
+    public bool BodyChanged => Body != null && !ReferenceEquals(Body, _state.Source.Body);
+
+    public bool BodyUnsaved => BodyChanged || Body != null && BodyName != _state.Source.Name;
+
+    public bool CanUndo => _undo.Count > 0;
+
+    public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>Opens a saved body in place of this one.</summary>
+    /// <param name="entry">Its library entry, or 0 for one the library doesn't hold.</param>
+    /// <param name="step">Whether it can be undone; what the character wears already isn't.</param>
+    public void OpenBody(BodyRigData body, int entry, string hash, string name, bool step = true)
+    {
+        var source = new Source(entry, hash, body, name);
+        if (step)
+            Push();
+        else
+            EachStep(state => state with { Body = body, Name = name, Source = source });
+
+        _state = _state with { Body = body, Name = name, Source = source };
+    }
+
+    /// <summary>Starts a new body in place of this one, as a step of its own. Null is the species' own.</summary>
+    public void NewBody(BodyRigData? body, string name)
+    {
+        Push();
+        _state = _state with { Body = body, Name = name, Source = new Source(0, null, null, string.Empty) };
+    }
+
+    /// <summary>The body was saved, or turned out to be one of the library's, in this and every step that shares its entry.</summary>
+    public void BodySaved(BodyRigData body, int entry, string hash, string name)
+    {
+        var before = _state.Source;
+        var saved = new Source(entry, hash, body, name);
+        _state = _state with { Source = saved };
+        EachStep(state => ReferenceEquals(state.Source, before) ? state with { Source = saved } : state);
+    }
+
+    private void EachStep(Func<State, State> change)
+    {
+        for (var i = 0; i < _undo.Count; i++)
+        {
+            _undo[i] = change(_undo[i]);
+        }
+
+        for (var i = 0; i < _redo.Count; i++)
+        {
+            _redo[i] = change(_redo[i]);
+        }
+    }
+
+    /// <summary>The body's library entry was deleted, so saving it makes a new one.</summary>
+    public void BodyEntryGone()
+    {
+        var before = _state.Source;
+        var gone = before with { Entry = 0 };
+        _state = _state with { Source = gone };
+        EachStep(state => ReferenceEquals(state.Source, before) ? state with { Source = gone } : state);
+    }
+
+    /// <summary>Changes a copy of the body, as a step of its own.</summary>
+    public void EditBody(Action<BodyRigData> edit)
+    {
+        if (Body == null)
+            return;
+
+        var copy = Copy(Body);
+        edit(copy);
+        Push();
+        _state = _state with { Body = copy };
+    }
+
+    public StudioMarking? Marking(int key)
+    {
+        foreach (var marking in _state.Markings)
+        {
+            if (marking.Key == key)
+                return marking;
+        }
+
+        return null;
+    }
+
+    /// <summary>Adds a marking at the end and returns its key.</summary>
+    /// <param name="step">Whether it can be undone; what the character wears already isn't.</param>
+    public int AddMarking(StudioMarking marking, bool step = true)
+    {
+        if (step)
+            Push();
+
+        var added = marking with { Key = ++_lastKey };
+        var markings = new List<StudioMarking>(_state.Markings) { added };
+        _state = _state with { Markings = markings };
+        return added.Key;
+    }
+
+    public void RemoveMarking(int key)
+    {
+        if (Marking(key) == null)
+            return;
+
+        Push();
+        var markings = new List<StudioMarking>(_state.Markings);
+        markings.RemoveAll(m => m.Key == key);
+        _state = _state with { Markings = markings };
+    }
+
+    /// <summary>Changes a marking, as a step of its own.</summary>
+    public void EditMarking(int key, Func<StudioMarking, StudioMarking> edit)
+    {
+        Push();
+        _state = _state with { Markings = Changed(_state.Markings, key, edit) };
+    }
+
+    /// <summary>
+    /// Changes a marking here and in every step, for what isn't the player's edit: its art arriving, or what it was
+    /// saved as.
+    /// </summary>
+    public void UpdateMarking(int key, Func<StudioMarking, StudioMarking> edit)
+    {
+        _state = _state with { Markings = Changed(_state.Markings, key, edit) };
+        EachStep(state => state with { Markings = Changed(state.Markings, key, edit) });
+    }
+
+    private static IReadOnlyList<StudioMarking> Changed(IReadOnlyList<StudioMarking> markings, int key, Func<StudioMarking, StudioMarking> edit)
+    {
+        var changed = new List<StudioMarking>(markings.Count);
+        foreach (var marking in markings)
+        {
+            changed.Add(marking.Key == key ? edit(marking) : marking);
+        }
+
+        return changed;
+    }
+
+    public bool Undo()
+    {
+        return Step(_undo, _redo);
+    }
+
+    public bool Redo()
+    {
+        return Step(_redo, _undo);
+    }
+
+    private bool Step(List<State> from, List<State> to)
+    {
+        if (from.Count == 0)
+            return false;
+
+        to.Add(_state);
+        _state = from[^1];
+        from.RemoveAt(from.Count - 1);
+        return true;
+    }
+
+    private void Push()
+    {
+        _undo.Add(_state);
+        if (_undo.Count > MaxSteps)
+            _undo.RemoveAt(0);
+
+        _redo.Clear();
+    }
+
+    /// <summary>A copy of a body whose parts share their pixels with it, so an edit that changes pixels replaces them.</summary>
+    public static BodyRigData Copy(BodyRigData body)
+    {
+        var copy = new BodyRigData { Canvas = body.Canvas, FrameX = body.FrameX, FrameY = body.FrameY };
+        foreach (var part in body.Parts)
+        {
+            copy.Parts.Add(new BodyRigPart
+            {
+                Name = part.Name,
+                Pixels = part.Pixels,
+                Kind = part.Kind,
+                Abilities = part.Abilities,
+                Skin = part.Skin,
+                Side = part.Side,
+                Parent = part.Parent,
+                Wears = (BodyRigWear[]) part.Wears.Clone(),
+                Depth = (BodyRigDepth[]) part.Depth.Clone(),
+                Order = (int[]) part.Order.Clone(),
+            });
+        }
+
+        foreach (var anchor in body.Anchors)
+        {
+            copy.Anchors.Add(anchor.Clone());
+        }
+
+        return copy;
+    }
+}

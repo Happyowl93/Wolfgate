@@ -93,12 +93,20 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
         // part. Composite masks (TargetBodyPart.All, Torso | <random>) deliberately leave the request unset.
         var requested = false;
         if (args.TargetPart is { } requestedTarget && SharedTargetingSystem.IsSelectable(requestedTarget) &&
-            _targetResolver.TryResolveAvailable(ent, requestedTarget, out var targetedPart) &&
+            _targetResolver.TryResolveAvailable(ent, requestedTarget, out var targetedPart, _targetResolver.LimbFor(args.Origin, requestedTarget)) && // WOLFGATE(LimbTargeting): which of the zone's limbs
             IsAttachedWoundablePart(ent, targetedPart))
         {
             _requestedParts[ent.Owner] = targetedPart;
             requested = true;
         }
+
+        // WOLFGATE(LimbTargeting) START: surgery hurts and heals the limb operated on, not another of its zone
+        if (_targetResolver.Exact is { } exact && IsAttachedWoundablePart(ent, exact))
+        {
+            _requestedParts[ent.Owner] = exact;
+            requested = true;
+        }
+        // WOLFGATE END
 
         if (args.PartMultiplier != 1f) // WOLFGATE(Wolfmed): M6: P25
             _partMultipliers[ent.Owner] = args.PartMultiplier;
@@ -442,7 +450,8 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
                    snapshot.Shooter,
                    out damageDealt,
                    ignoreResistances,
-                   origin);
+                   origin,
+                   snapshot.Limb); // WOLFGATE(LimbTargeting): the limb aimed at when it was thrown or fired
     }
 
     public bool TryRouteTargetedDamage(
@@ -469,11 +478,12 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
         EntityUid? shooter,
         out DamageSpecifier damageDealt,
         bool ignoreResistances,
-        EntityUid? origin)
+        EntityUid? origin,
+        byte limb = 0) // WOLFGATE(LimbTargeting): which of the zone's limbs
     {
         damageDealt = new DamageSpecifier();
         if (!TryComp(body, out WoundHostComponent? host) || !_net.IsServer || _routing.Contains(body) ||
-            !_targetResolver.TryResolve(body, requested, shooter, out var part))
+            !_targetResolver.TryResolve(body, requested, shooter, out var part, limb)) // WOLFGATE(LimbTargeting)
             return false;
 
         if (!TryComp(part, out DamageableComponent? partDamageable))
@@ -681,7 +691,7 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
                 {
                     if (origin is { } source &&
                         TryComp(source, out TargetingSnapshotComponent? snapshot) &&
-                        _targetResolver.TryResolve(body, snapshot.RequestedTarget, snapshot.Shooter, out var snapshotPart))
+                        _targetResolver.TryResolve(body, snapshot.RequestedTarget, snapshot.Shooter, out var snapshotPart, snapshot.Limb)) // WOLFGATE(LimbTargeting): which of the zone's limbs
                         _requestedParts[body] = snapshotPart;
                     else if (origin is { } light && HasComp<PoweredLightComponent>(light) &&
                              TryGetActiveHandPart(body, out var handPart))

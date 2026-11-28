@@ -1,0 +1,363 @@
+using System;
+using Content.Shared._WG.BodyRig;
+using NUnit.Framework;
+
+namespace Content.Tests._WG.BodyRig;
+
+/// <summary>Validation, the stored encoding and the distance transform.</summary>
+[TestFixture]
+[TestOf(typeof(BodyRigRules))]
+public sealed class BodyRigRulesTest
+{
+    /// <summary>A small valid body: a torso block and a head block, each drawn in every facing.</summary>
+    private static BodyRigData Simple(int canvas = BodyRigRules.FrameSize)
+    {
+        var rig = new BodyRigData { Canvas = canvas };
+        rig.Parts.Add(Block("torso", BodyRigKind.Torso, -1, canvas, 10, 14, 12, 10));
+        rig.Parts.Add(Block("head", BodyRigKind.Head, 0, canvas, 12, 6, 8, 8));
+        return rig;
+    }
+
+    private static BodyRigPart Block(string name, BodyRigKind kind, int parent, int canvas, int x0, int y0, int w, int h)
+    {
+        var part = new BodyRigPart
+        {
+            Name = name,
+            Kind = kind,
+            Parent = parent,
+            Pixels = new byte[BodyRigRules.SheetBytes(canvas)],
+        };
+
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            for (var y = y0; y < y0 + h; y++)
+            {
+                for (var x = x0; x < x0 + w; x++)
+                {
+                    var o = BodyRigRules.PixelIndex(canvas, f, x, y);
+                    part.Pixels[o] = (byte) (x * 7);
+                    part.Pixels[o + 1] = (byte) (y * 5);
+                    part.Pixels[o + 2] = (byte) f;
+                    part.Pixels[o + 3] = 255;
+                }
+            }
+        }
+
+        return part;
+    }
+
+    private static string? Check(BodyRigData rig)
+    {
+        return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default);
+    }
+
+    [Test]
+    public void SimpleBodyIsValid()
+    {
+        Assert.That(Check(Simple()), Is.Null);
+    }
+
+    [Test]
+    public void RejectsBadBodies()
+    {
+        var rig = Simple();
+        rig.Canvas = 48;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-canvas"));
+
+        rig = Simple(BodyRigRules.MaxCanvas);
+        rig.FrameX = 40;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-frame"));
+
+        rig = Simple();
+        rig.Parts[0].Kind = BodyRigKind.None;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-torso"));
+
+        rig = Simple();
+        rig.Parts.Add(rig.Parts[1].Clone());
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-head"));
+
+        rig = Simple();
+        rig.Parts[0].Parent = 1;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-loop"));
+
+        rig = Simple();
+        for (var i = 0; i < 5; i++)
+        {
+            rig.Parts.Add(Block($"hand {i}", BodyRigKind.Hand, 0, rig.Canvas, 0, 0, 1, 1));
+        }
+
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-holders"));
+
+        // Holding counts whatever the kind: four hands and a tail that holds are five holders.
+        rig = Simple();
+        for (var i = 0; i < 4; i++)
+        {
+            rig.Parts.Add(Block($"hand {i}", BodyRigKind.Hand, 0, rig.Canvas, 0, 0, 1, 1));
+        }
+
+        Assert.That(Check(rig), Is.Null);
+        var tail = Block("tail", BodyRigKind.Tail, 0, rig.Canvas, 0, 0, 1, 1);
+        tail.Abilities = BodyRigAbility.Holds;
+        rig.Parts.Add(tail);
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-holders"));
+
+        rig = Simple();
+        for (var i = 0; i < 4; i++)
+        {
+            rig.Parts.Add(Block($"leg {i}", BodyRigKind.Leg, 0, rig.Canvas, 0, 0, 1, 1));
+        }
+
+        Assert.That(Check(rig), Is.Null);
+        var arm = Block("arm", BodyRigKind.Arm, 0, rig.Canvas, 0, 0, 1, 1);
+        arm.Abilities = BodyRigAbility.Moves;
+        rig.Parts.Add(arm);
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-movers"));
+
+        rig = Simple();
+        rig.Parts[0].Abilities = BodyRigAbility.Holds;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-abilities"));
+
+        rig = Simple();
+        rig.Parts.Add(Block("bow", BodyRigKind.None, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Parts[2].Abilities = BodyRigAbility.Moves;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-abilities"));
+
+        rig = Simple();
+        rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Parts[2].Abilities = (BodyRigAbility) 4;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+
+        rig = Simple();
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [0] = 40 } });
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-anchor"));
+
+        rig = Simple();
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = 1 });
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+
+        // A held item sits on anything that holds, not only on hands.
+        rig = Simple();
+        rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Parts[2].Abilities = BodyRigAbility.Holds;
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = 2 });
+        Assert.That(Check(rig), Is.Null);
+
+        rig = Simple();
+        rig.Parts[0].Pixels = new byte[3];
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+
+        rig = new BodyRigData();
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-parts"));
+
+        rig = Simple();
+        rig.Parts[0] = Block("torso", BodyRigKind.Torso, -1, rig.Canvas, 0, 0, 3, 3);
+        rig.Parts[1] = Block("head", BodyRigKind.Head, 0, rig.Canvas, 5, 5, 3, 3);
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small"));
+    }
+
+    /// <summary>A 64 canvas counts only what lies inside the frame towards the minimum size.</summary>
+    [Test]
+    public void SizeCountsOnlyTheFrame()
+    {
+        var rig = new BodyRigData { Canvas = BodyRigRules.MaxCanvas, FrameX = 32, FrameY = 32 };
+        rig.Parts.Add(Block("torso", BodyRigKind.Torso, -1, rig.Canvas, 0, 0, 30, 30));
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small"));
+
+        rig.FrameX = 0;
+        rig.FrameY = 0;
+        Assert.That(Check(rig), Is.Null);
+    }
+
+    [Test]
+    public void ValidationTidies()
+    {
+        var rig = Simple();
+        rig.Parts[0].Pixels[0] = 200;
+        rig.Parts[0].Name = "  a\nname  ";
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(rig.Parts[0].Pixels[0], Is.Zero, "a transparent pixel keeps no colour");
+        Assert.That(rig.Parts[0].Name, Does.Not.Contain("\n"));
+
+        // What a kind always does isn't stored, so a hand marked as holding is the same body as one that isn't.
+        rig = Simple();
+        rig.Parts.Add(Block("hand", BodyRigKind.Hand, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Parts[2].Abilities = BodyRigAbility.Holds;
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(rig.Parts[2].Abilities, Is.EqualTo(BodyRigAbility.None));
+        Assert.That(BodyRigRules.Can(rig.Parts[2], BodyRigAbility.Holds), Is.True);
+    }
+
+    /// <summary>Only parts that take the skin colour change, and only in colour.</summary>
+    [Test]
+    public void TintChangesOnlySkinColour()
+    {
+        var rig = Simple();
+        rig.Parts[0].Skin = true;
+        var tinted = BodyRigRules.Tint(rig, 0.5f, 1f, 0f);
+        Assert.That(tinted.Parts[1].Pixels, Is.EqualTo(rig.Parts[1].Pixels), "a part without skin keeps its colours");
+
+        var o = BodyRigRules.PixelIndex(rig.Canvas, 0, 20, 20);
+        Assert.Multiple(() =>
+        {
+            Assert.That(tinted.Parts[0].Pixels[o], Is.EqualTo((byte) (rig.Parts[0].Pixels[o] * 0.5f)));
+            Assert.That(tinted.Parts[0].Pixels[o + 1], Is.EqualTo(rig.Parts[0].Pixels[o + 1]));
+            Assert.That(tinted.Parts[0].Pixels[o + 2], Is.Zero);
+            for (var i = 3; i < rig.Parts[0].Pixels.Length; i += 4)
+            {
+                Assert.That(tinted.Parts[0].Pixels[i], Is.EqualTo(rig.Parts[0].Pixels[i]), "alpha stays");
+            }
+        });
+
+        Assert.That(rig.Parts[0].Pixels[o], Is.Not.EqualTo(tinted.Parts[0].Pixels[o]), "the original is untouched");
+    }
+
+    [Test]
+    public void CodecRoundTrips([Values(false, true)] bool png, [Values(BodyRigRules.FrameSize, BodyRigRules.MaxCanvas)] int canvas)
+    {
+        var rig = Simple(canvas);
+        // Off the corner on a 64 canvas, still around both blocks.
+        rig.FrameX = canvas == BodyRigRules.FrameSize ? 0 : 1;
+        rig.FrameY = canvas == BodyRigRules.FrameSize ? 0 : 2;
+        rig.Parts[1].Depth[2] = BodyRigDepth.Front;
+        rig.Parts[1].Order[3] = 7;
+        rig.Parts[1].WearAll(BodyRigWear.Head);
+        rig.Parts[1].Wears[3] = BodyRigWear.LFoot;
+        rig.Parts[1].Side = BodyRigSide.Left;
+        rig.Parts[1].Skin = true;
+        rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, canvas, 0, 0, 1, 1));
+        rig.Parts[2].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [1] = -3 }, Y = { [2] = 5 }, Hidden = true });
+        Assert.That(Check(rig), Is.Null);
+
+        var bytes = BodyRigCodec.Encode(rig, png);
+        var decoded = BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read);
+        Assert.That(decoded, Is.Not.Null);
+        Assert.That(BodyRigCodec.Encode(decoded!, png), Is.EqualTo(bytes));
+        Assert.That(BodyRigCodec.Encode(decoded!, false), Is.EqualTo(BodyRigCodec.Encode(rig, false)));
+        Assert.That(decoded!.Anchors[0].X[1], Is.EqualTo(-3));
+        Assert.That(decoded.Anchors[0].Hidden, Is.True);
+        Assert.That(decoded.Parts[1].Skin, Is.True);
+        Assert.That(decoded.Parts[1].Wears, Is.EqualTo(rig.Parts[1].Wears));
+        Assert.That(decoded.Parts[2].Abilities, Is.EqualTo(BodyRigAbility.Holds | BodyRigAbility.Moves));
+    }
+
+    /// <summary>A body saved before abilities, skin and frames, or before clothing per slot, still reads.</summary>
+    [Test]
+    public void CodecReadsOlderVersions([Values(1, 2)] int version)
+    {
+        var rig = Simple();
+        var bytes = BodyRigCodec.Encode(rig, false);
+
+        // Versions 1 and 2 had one worn part, and 1 had no abilities, skin or frame count: take them out of each part.
+        var old = new System.Collections.Generic.List<byte>(bytes[..10]);
+        old[4] = (byte) version;
+        var at = 10;
+        for (var p = 0; p < rig.Parts.Count; p++)
+        {
+            var nameLength = bytes[at];
+            var fixedBytes = 1 + nameLength + 4;
+            old.AddRange(bytes[at..(at + fixedBytes)]);
+            at += fixedBytes + 3;
+            if (version > 1)
+                old.AddRange(bytes[at..(at + 2)]);
+
+            at += 2;
+            old.AddRange(bytes[at..(at + 8)]);
+            at += 8;
+            if (version > 1)
+                old.AddRange(bytes[at..(at + 3)]);
+
+            at += 3;
+            var length = BitConverter.ToInt32(bytes, at);
+            old.AddRange(bytes[at..(at + 4 + length)]);
+            at += 4 + length;
+        }
+
+        old.AddRange(bytes[at..]);
+        var decoded = BodyRigCodec.Decode(old.ToArray(), BodyRigTestPixels.Read);
+        Assert.That(decoded, Is.Not.Null);
+        Assert.That(BodyRigCodec.Encode(decoded!, false), Is.EqualTo(bytes));
+    }
+
+    /// <summary>A part with more frames than are supported yet is refused rather than shown wrong.</summary>
+    [Test]
+    public void CodecRefusesAnimatedParts()
+    {
+        var rig = Simple();
+        var bytes = BodyRigCodec.Encode(rig, false);
+        var frames = 10 + 1 + bytes[10] + 7 + 2 + 8;
+        Assert.That(bytes[frames], Is.EqualTo(1), "the test should find the first part's frame count");
+        bytes[frames] = 2;
+        Assert.That(BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read), Is.Null);
+    }
+
+    [Test]
+    public void CodecRejectsGarbage()
+    {
+        var bytes = BodyRigCodec.Encode(Simple(), true);
+        Assert.That(BodyRigCodec.Decode(bytes[..^3], BodyRigTestPixels.Read), Is.Null);
+        Assert.That(BodyRigCodec.Decode(Array.Empty<byte>(), BodyRigTestPixels.Read), Is.Null);
+        Assert.That(BodyRigCodec.Decode(null, BodyRigTestPixels.Read), Is.Null);
+
+        var random = new byte[2000];
+        new Random(3).NextBytes(random);
+        Assert.That(BodyRigCodec.Decode(random, BodyRigTestPixels.Read), Is.Null);
+    }
+
+    /// <summary>The two-pass transform matches a search over every pixel, distance and nearest alike.</summary>
+    [Test]
+    public void DistanceMatchesBruteForce([Values(0, 1, 2, 3)] int seed)
+    {
+        const int width = 37;
+        const int height = 29;
+        var random = new Random(seed);
+        var mask = new bool[width * height];
+        var density = seed == 0 ? 0 : seed * 0.03;
+        for (var i = 0; i < mask.Length; i++)
+        {
+            mask[i] = random.NextDouble() < density;
+        }
+
+        var field = BodyRigDistance.Compute(mask, width, height);
+        Assert.That(field.Empty, Is.EqualTo(Array.IndexOf(mask, true) < 0));
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var best = int.MaxValue;
+                for (var i = 0; i < mask.Length; i++)
+                {
+                    if (!mask[i])
+                        continue;
+
+                    var dx = i % width - x;
+                    var dy = i / width - y;
+                    best = Math.Min(best, dx * dx + dy * dy);
+                }
+
+                var at = y * width + x;
+                Assert.That(field.Squared[at], Is.EqualTo(best), $"{x},{y}");
+                if (best == int.MaxValue)
+                {
+                    Assert.That(field.Nearest[at], Is.EqualTo(-1));
+                    continue;
+                }
+
+                var nearest = field.Nearest[at];
+                Assert.That(mask[nearest], Is.True);
+                var ndx = nearest % width - x;
+                var ndy = nearest / width - y;
+                Assert.That(ndx * ndx + ndy * ndy, Is.EqualTo(best), $"nearest of {x},{y}");
+            }
+        }
+    }
+
+    [Test]
+    public void HashesAreHex()
+    {
+        Assert.That(BodyRigRules.IsValidHash(new string('a', BodyRigRules.HashLength)), Is.True);
+        Assert.That(BodyRigRules.IsValidHash(new string('A', BodyRigRules.HashLength)), Is.False);
+        Assert.That(BodyRigRules.IsValidHash("local-1"), Is.False);
+        Assert.That(BodyRigRules.IsValidHash(null), Is.False);
+    }
+}

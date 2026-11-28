@@ -1,0 +1,411 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using Content.Client.Clothing;
+using Content.Client.Humanoid;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Genitals;
+using Content.Shared._WG.Wolfmed.Damage;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
+using Content.Shared.Inventory;
+using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
+using Robust.Shared.Graphics.RSI;
+using Robust.Shared.Utility;
+
+namespace Content.Client._WG.BodyRig;
+
+// The body's layers on a humanoid sprite: the species' own body, its markings and the overlays drawn on it are
+// hidden, and the baked composites take their place. Rigid clothing, hair and held items sit at the body's anchors,
+// which differ by facing, so their offsets follow the facing shown.
+public sealed partial class BodyRigSystem
+{
+    [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private IEyeManager _eye = default!;
+    [Dependency] private ClientClothingSystem _clothing = default!;
+    [Dependency] private MarkingManager _markings = default!;
+
+    public const string BehindKey = "wg-body-rig-behind";
+    public const string BodyKey = "wg-body-rig-body";
+    public const string FrontKey = "wg-body-rig-front";
+
+    /// <summary>Alpha of a wound overlay at each tier above none.</summary>
+    private static readonly float[] WoundAlpha = { 0.45f, 0.75f, 1f };
+
+    /// <summary>Layers every custom body hides when the sprite has them.</summary>
+    private static readonly List<object> HiddenKeys = BuildHiddenKeys();
+
+    private readonly Dictionary<EntityUid, Worn> _worn = new();
+
+    /// <summary>A humanoid drawn with a custom body.</summary>
+    private sealed class Worn
+    {
+        public BodyRigVariant Variant = default!;
+        public int Facing = -1;
+
+        /// <summary>Layers placed at an anchor: their offset without it, and the anchor.</summary>
+        public readonly Dictionary<string, (Vector2 Base, BodyRigAnchor Anchor)> Anchored = new();
+
+        /// <summary>Layers this body hides beyond <see cref="HiddenKeys"/>: species markings, and slots anchored hidden.</summary>
+        public readonly HashSet<string> Hidden = new();
+
+        public readonly HashSet<string> Wounds = new();
+    }
+
+    private static List<object> BuildHiddenKeys()
+    {
+        var keys = new List<object>();
+        var groups = new[] { "Brute", "Burn" };
+        foreach (var layer in Enum.GetValues<HumanoidVisualLayers>())
+        {
+            if (!BodyRigRules.HidesLayer(layer))
+                continue;
+
+            keys.Add(layer);
+            keys.Add($"{layer}trackDamage");
+            keys.Add($"WolfmedDegradation{layer}");
+            keys.Add($"WolfmedTreatment{layer}");
+            keys.Add($"WolfmedRot{layer}");
+            keys.Add($"WolfmedWound{layer}");
+            foreach (var group in groups)
+            {
+                keys.Add($"{layer}{group}");
+                keys.Add($"WolfmedDetached{layer}{group}");
+            }
+        }
+
+        foreach (var layer in Enum.GetValues<GenitalVisualLayers>())
+        {
+            keys.Add(layer);
+        }
+
+        foreach (var site in Enum.GetValues<WolfmedArterySite>())
+        {
+            foreach (var kind in new[] { "Stump", "StumpBone", "StumpBleed", "Artery" })
+            {
+                keys.Add($"Wolfmed{kind}{site}");
+            }
+        }
+
+        keys.Add("clownedon");
+        return keys;
+    }
+
+    private void InitializeSprite()
+    {
+        SubscribeLocalEvent<BodyRigWoundsComponent, AfterAutoHandleStateEvent>(OnWoundsState);
+    }
+
+    /// <summary>Whether a humanoid is drawn with a custom body now.</summary>
+    public bool IsWorn(EntityUid uid)
+    {
+        return _worn.ContainsKey(uid);
+    }
+
+    /// <summary>The baked body a humanoid is drawn with now; false while it is drawn as its species.</summary>
+    public bool TryGetWorn(EntityUid uid, [NotNullWhen(true)] out BodyRigVariant? variant)
+    {
+        variant = _worn.TryGetValue(uid, out var worn) ? worn.Variant : null;
+        return variant != null;
+    }
+
+    /// <summary>
+    /// Places another system's layer at one of the body's anchors from now on, following the facing, as hair is.
+    /// False when the humanoid wears no custom body or the body has no such anchor.
+    /// </summary>
+    public bool AnchorLayer(EntityUid uid, string key, BodyRigAnchorSlot slot)
+    {
+        if (!_worn.TryGetValue(uid, out var worn) || worn.Variant.Rig.GetAnchor(slot) is not { } anchor
+            || !TryComp<SpriteComponent>(uid, out var sprite))
+            return false;
+
+        Anchor((uid, sprite), worn, key, anchor);
+        return true;
+    }
+
+    /// <summary>Stops placing a layer at an anchor, for a layer that is being taken off.</summary>
+    public void ReleaseLayer(EntityUid uid, string key)
+    {
+        if (!_worn.TryGetValue(uid, out var worn))
+            return;
+
+        if (worn.Anchored.Remove(key))
+            worn.Hidden.Remove(key);
+    }
+
+    private bool IsWorn(BodyRigVariant variant)
+    {
+        foreach (var worn in _worn.Values)
+        {
+            if (worn.Variant == variant)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Makes a doll that wears a body show one facing. A SpriteView's own direction override isn't visible to
+    /// systems, so the anchors would otherwise stay facing south.
+    /// </summary>
+    public void SetFacing(EntityUid uid, Direction direction)
+    {
+        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) || humanoid.BodyRig == null
+            || !TryComp<SpriteComponent>(uid, out var sprite))
+            return;
+
+        sprite.EnableDirectionOverride = true;
+        sprite.DirectionOverride = direction;
+    }
+
+    /// <summary>Redraws a humanoid's body, after its data arrived or its parts changed.</summary>
+    public void Refresh(EntityUid uid)
+    {
+        EntityManager.System<HumanoidAppearanceSystem>().RefreshMarkings(uid);
+    }
+
+    /// <summary>
+    /// Puts a humanoid's custom body on its sprite, or takes it off. Runs after every rebuild of its base layers
+    /// and markings (HumanoidAppearanceSystem.UpdateSprite).
+    /// </summary>
+    public void Apply(EntityUid uid, HumanoidAppearanceComponent humanoid, SpriteComponent spriteComp)
+    {
+        var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
+        RemoveLayers(sprite);
+        _worn.Remove(uid, out var old);
+
+        if (humanoid.BodyRig is not { } key || !TryGetVariant(key, humanoid.BodyRigPresent, humanoid.SkinColor, out var variant))
+        {
+            if (old != null)
+                RefreshClothing(uid);
+
+            return;
+        }
+
+        var worn = new Worn { Variant = variant };
+        _worn[uid] = worn;
+        var offset = BodyOffset(variant.Rig);
+
+        var behind = _sprite.AddRsiLayer(sprite, BodyRigVariant.BehindState, variant.Body, 0);
+        _sprite.LayerMapSet(sprite, BehindKey, behind);
+        _sprite.LayerSetOffset(sprite, behind, offset);
+
+        int? bodyIndex = _sprite.LayerMapTryGet(sprite, "jumpsuit", out var jumpsuit, false) ? jumpsuit : null;
+        var body = _sprite.AddRsiLayer(sprite, BodyRigVariant.BodyState, variant.Body, bodyIndex);
+        _sprite.LayerMapSet(sprite, BodyKey, body);
+        _sprite.LayerSetOffset(sprite, body, offset);
+
+        int? frontIndex = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) ? cuffs : null;
+        var front = _sprite.AddRsiLayer(sprite, BodyRigVariant.FrontState, variant.Body, frontIndex);
+        _sprite.LayerMapSet(sprite, FrontKey, front);
+        _sprite.LayerSetOffset(sprite, front, offset);
+
+        // Species markings go with the species' body, except hair and beards, which sit at the hair anchor.
+        var hair = new HashSet<string>();
+        foreach (var category in new[] { MarkingCategories.Hair, MarkingCategories.FacialHair })
+        {
+            if (!humanoid.MarkingSet.Markings.TryGetValue(category, out var list))
+                continue;
+
+            foreach (var marking in list)
+            {
+                if (!_markings.TryGetMarking(marking, out var prototype))
+                    continue;
+
+                foreach (var markingSprite in prototype.Sprites)
+                {
+                    if (markingSprite is SpriteSpecifier.Rsi rsi)
+                        hair.Add($"{prototype.ID}-{rsi.RsiState}");
+                }
+            }
+        }
+
+        foreach (var layer in humanoid.ClientMarkingLayers)
+        {
+            if (!hair.Contains(layer))
+                worn.Hidden.Add(layer);
+        }
+
+        if (variant.Rig.GetAnchor(BodyRigAnchorSlot.Hair) is { } hairAnchor)
+        {
+            foreach (var layer in hair)
+            {
+                Anchor(sprite, worn, layer, hairAnchor);
+            }
+        }
+
+        UpdateWounds(uid, worn);
+        UpdateWorn(uid, worn, true);
+        if (old?.Variant != variant)
+            RefreshClothing(uid);
+    }
+
+    /// <summary>Where the baked layers go so the human frame's centre is the entity's position.</summary>
+    public static Vector2 BodyOffset(BodyRigData rig)
+    {
+        var half = rig.Canvas / 2f;
+        var right = half - rig.FrameX - BodyRigRules.FrameSize / 2f;
+        var down = half - rig.FrameY - BodyRigRules.FrameSize / 2f;
+        return new Vector2(right, -down) / EyeManager.PixelsPerMeter;
+    }
+
+    private void RemoveLayers(Entity<SpriteComponent?> sprite)
+    {
+        _sprite.RemoveLayer(sprite, BehindKey, false);
+        _sprite.RemoveLayer(sprite, BodyKey, false);
+        _sprite.RemoveLayer(sprite, FrontKey, false);
+        if (_worn.TryGetValue(sprite.Owner, out var worn))
+        {
+            foreach (var wound in worn.Wounds)
+            {
+                _sprite.RemoveLayer(sprite, wound, false);
+            }
+        }
+    }
+
+    private void RefreshClothing(EntityUid uid)
+    {
+        if (TryComp<InventoryComponent>(uid, out var inventory))
+            _clothing.InitClothing(uid, inventory);
+    }
+
+    /// <summary>Places a layer at an anchor from now on, remembering where it was.</summary>
+    private void Anchor(Entity<SpriteComponent?> sprite, Worn worn, string key, BodyRigAnchor anchor)
+    {
+        if (!_sprite.LayerMapTryGet(sprite, key, out var index, false) || sprite.Comp![index] is not SpriteComponent.Layer layer)
+            return;
+
+        var origin = worn.Anchored.TryGetValue(key, out var known) ? known.Base : layer.Offset;
+        worn.Anchored[key] = (origin, anchor);
+        if (anchor.Hidden)
+            worn.Hidden.Add(key);
+
+        if (worn.Facing >= 0)
+            _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, worn.Facing));
+    }
+
+    private static Vector2 AnchorOffset(Vector2 origin, BodyRigAnchor anchor, int facing)
+    {
+        return origin + new Vector2(anchor.X[facing], -anchor.Y[facing]) / EyeManager.PixelsPerMeter;
+    }
+
+    /// <summary>Which facing a sprite shows: south, north, east or west.</summary>
+    private int Facing(EntityUid uid, SpriteComponent sprite)
+    {
+        if (sprite.EnableDirectionOverride)
+        {
+            return sprite.DirectionOverride switch
+            {
+                Direction.North => 1,
+                Direction.East => 2,
+                Direction.West => 3,
+                _ => 0,
+            };
+        }
+
+        var angle = (_transform.GetWorldRotation(uid) + _eye.CurrentEye.Rotation).Reduced().FlipPositive();
+        return (int) SpriteComponent.Layer.GetDirection(RsiDirectionType.Dir4, angle);
+    }
+
+    private void UpdateSprites()
+    {
+        List<EntityUid>? gone = null;
+        foreach (var (uid, worn) in _worn)
+        {
+            if (TerminatingOrDeleted(uid) || !HasComp<SpriteComponent>(uid))
+            {
+                gone ??= new List<EntityUid>();
+                gone.Add(uid);
+                continue;
+            }
+
+            UpdateWorn(uid, worn, false);
+        }
+
+        if (gone == null)
+            return;
+
+        foreach (var uid in gone)
+        {
+            _worn.Remove(uid);
+        }
+    }
+
+    /// <summary>Keeps the species' body hidden, which other systems show again as they please, and the anchors facing.</summary>
+    private void UpdateWorn(EntityUid uid, Worn worn, bool force)
+    {
+        var spriteComp = Comp<SpriteComponent>(uid);
+        var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
+        foreach (var key in HiddenKeys)
+        {
+            var found = key is Enum e
+                ? _sprite.LayerMapTryGet(sprite, e, out var index, false)
+                : _sprite.LayerMapTryGet(sprite, (string) key, out index, false);
+
+            if (found && spriteComp[index].Visible)
+                _sprite.LayerSetVisible(sprite, index, false);
+        }
+
+        foreach (var key in worn.Hidden)
+        {
+            if (_sprite.LayerMapTryGet(sprite, key, out var index, false) && spriteComp[index].Visible)
+                _sprite.LayerSetVisible(sprite, index, false);
+        }
+
+        var facing = Facing(uid, spriteComp);
+        if (facing == worn.Facing && !force)
+            return;
+
+        worn.Facing = facing;
+        foreach (var (key, (origin, anchor)) in worn.Anchored)
+        {
+            if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
+                _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, facing));
+        }
+    }
+
+    private void OnWoundsState(Entity<BodyRigWoundsComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        if (_worn.TryGetValue(ent, out var worn))
+            UpdateWounds(ent, worn);
+    }
+
+    /// <summary>Shows each part's wounds over it as the server says how hurt it is.</summary>
+    private void UpdateWounds(EntityUid uid, Worn worn)
+    {
+        var sprite = new Entity<SpriteComponent?>(uid, Comp<SpriteComponent>(uid));
+        TryComp<BodyRigWoundsComponent>(uid, out var wounds);
+        var variant = worn.Variant;
+        foreach (var part in variant.Baked.Masks.Keys)
+        {
+            for (var type = 0; type < WoundTypes.Length; type++)
+            {
+                var key = $"wg-body-rig-wound-{part}-{type}";
+                var tier = wounds != null && part * 2 + type < wounds.Tiers.Count ? wounds.Tiers[part * 2 + type] : 0;
+                var state = BodyRigVariant.WoundState(part, type);
+                if (tier == 0 || !variant.BodyStates.Contains(state))
+                {
+                    if (worn.Wounds.Remove(key))
+                        _sprite.RemoveLayer(sprite, key, false);
+
+                    continue;
+                }
+
+                if (!_sprite.LayerMapTryGet(sprite, key, out var index, false))
+                {
+                    if (!_sprite.LayerMapTryGet(sprite, BodyKey, out var body, false))
+                        return;
+
+                    index = _sprite.AddRsiLayer(sprite, state, variant.Body, body + 1);
+                    _sprite.LayerMapSet(sprite, key, index);
+                    _sprite.LayerSetOffset(sprite, index, BodyOffset(variant.Rig));
+                    worn.Wounds.Add(key);
+                }
+
+                var alpha = WoundAlpha[Math.Clamp(tier, 1, WoundAlpha.Length) - 1];
+                _sprite.LayerSetColor(sprite, index, Color.White.WithAlpha(alpha));
+            }
+        }
+    }
+}

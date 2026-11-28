@@ -53,8 +53,7 @@ public sealed partial class WolfmedEmbeddedRemovalSystem : EntitySystem
         if (args.Handled || !args.CanReach || !TryGetTool(args.Used, out var clean))
             return;
 
-        EntityUid? aimed = TryComp(args.User, out TargetingComponent? targeting) &&
-                           _targeting.TryResolveExact(body, targeting.Target, out var part)
+        EntityUid? aimed = _targeting.TryResolveTreatment(body, args.User, limb => _embedded.GetEmbeddedWound(limb) != null, out var part)
             ? part
             : null;
 

@@ -926,6 +926,12 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("blood_color");
 
+                    b.Property<string>("BodyRig")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body_rig");
+
                     b.Property<string>("CharacterName")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1753,6 +1759,84 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.ToTable("wolfgate_admin_observer", (string)null);
                 });
 
+            modelBuilder.Entity("Content.Server.Database.WolfgateBodyRig", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("hash");
+
+                    b.Property<bool>("Blocked")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("blocked");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB")
+                        .HasColumnName("data");
+
+                    b.Property<DateTime?>("UnusedSince")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unused_since");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploaderUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("uploader_user_id");
+
+                    b.HasKey("Hash")
+                        .HasName("PK_wolfgate_body_rig");
+
+                    b.HasIndex("UploaderUserId", "UploadedAt");
+
+                    b.ToTable("wolfgate_body_rig", (string)null);
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WolfgateBodyRigEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("wolfgate_body_rig_entry_id");
+
+                    b.Property<string>("BodyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body_hash");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("PlayerUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("player_user_id");
+
+                    b.Property<int?>("Slot")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("slot");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("PK_wolfgate_body_rig_entry");
+
+                    b.HasIndex("BodyHash")
+                        .HasDatabaseName("IX_wolfgate_body_rig_entry_body_hash");
+
+                    b.HasIndex("PlayerUserId");
+
+                    b.ToTable("wolfgate_body_rig_entry", (string)null);
+                });
+
             modelBuilder.Entity("Content.Server.Database.WolfgateCensus", b =>
                 {
                     b.Property<int>("Id")
@@ -2301,6 +2385,12 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.Property<bool>("Blocked")
                         .HasColumnType("INTEGER")
                         .HasColumnName("blocked");
+
+                    b.Property<int>("Canvas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(32)
+                        .HasColumnName("canvas");
 
                     b.Property<byte[]>("Erase")
                         .HasColumnType("BLOB")
@@ -3336,6 +3426,18 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasConstraintName("FK_wayfarer_safety_deposit_box_item_wayfarer_safety_deposit_box_box_id");
 
                     b.Navigation("Box");
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WolfgateBodyRigEntry", b =>
+                {
+                    b.HasOne("Content.Server.Database.WolfgateBodyRig", "Body")
+                        .WithMany()
+                        .HasForeignKey("BodyHash")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_wolfgate_body_rig_entry_body");
+
+                    b.Navigation("Body");
                 });
 
             modelBuilder.Entity("Content.Server.Database.WolfgateCensusResponse", b =>

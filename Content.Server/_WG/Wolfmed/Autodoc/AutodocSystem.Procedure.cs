@@ -136,7 +136,10 @@ public sealed partial class AutodocSystem
                 if (!_surgery.WolfmedSurgeryValid(body, partId, surgery))
                     continue;
 
-                result.Add(new AutodocProcedureEntry(surgery, target, IsKnown(ent, surgery)));
+                // Several limbs of one part are one entry; the queue goes to the first that needs it.
+                var entry = new AutodocProcedureEntry(surgery, target, IsKnown(ent, surgery));
+                if (!result.Contains(entry))
+                    result.Add(entry);
             }
         }
 
@@ -150,7 +153,7 @@ public sealed partial class AutodocSystem
     /// <summary>Queues a surgery on a part if the pod knows it and the occupant's body allows it now.</summary>
     public bool TryQueue(Entity<AutodocComponent> ent, EntProtoId surgery, TargetBodyPart part)
     {
-        if (GetOccupant(ent) is not { } body || ResolvePart(body, part) is not { } partEnt)
+        if (GetOccupant(ent) is not { } body || ResolvePart(body, part, surgery) is not { } partEnt)
             return false;
 
         if (!IsKnown(ent, surgery))
@@ -166,6 +169,7 @@ public sealed partial class AutodocSystem
         {
             Surgery = surgery,
             Part = part,
+            Limb = partEnt,
             Requirements = BuildRequirements(ent, surgery),
         });
         return true;
@@ -514,7 +518,7 @@ public sealed partial class AutodocSystem
         }
 
         var queued = ent.Comp.Queue[0];
-        if (ResolvePart(body, queued.Part) is not { } part ||
+        if (ResolvePart(body, queued) is not { } part ||
             _surgery.GetSingleton(queued.Surgery) is not { } surgeryEnt)
         {
             CompleteProcedure(ent, body);
@@ -615,7 +619,7 @@ public sealed partial class AutodocSystem
     private void FinishStep(Entity<AutodocComponent> ent, EntityUid body)
     {
         var queued = ent.Comp.Queue.Count > 0 ? ent.Comp.Queue[0] : null;
-        if (queued == null || ResolvePart(body, queued.Part) is not { } part)
+        if (queued == null || ResolvePart(body, queued) is not { } part)
         {
             ent.Comp.CurrentStep = null;
             BeginStep(ent);
@@ -896,16 +900,19 @@ public sealed partial class AutodocSystem
     /// </summary>
     public bool PodWoundsOnly(EntityUid body, TargetBodyPart target)
     {
-        if (ResolvePart(body, target) is not { } part || !TryComp(part, out WoundableComponent? woundable))
-            return false;
-
         var any = false;
-        foreach (var wound in _wounds.GetWounds((part, woundable)))
+        foreach (var (part, partComp) in _body.GetBodyChildren(body))
         {
-            if (!HasComp<WolfmedPodWoundComponent>(wound))
-                return false;
+            if (_body.GetTargetBodyPart(partComp) != target || !TryComp(part, out WoundableComponent? woundable))
+                continue;
 
-            any = true;
+            foreach (var wound in _wounds.GetWounds((part, woundable)))
+            {
+                if (!HasComp<WolfmedPodWoundComponent>(wound))
+                    return false;
+
+                any = true;
+            }
         }
 
         return any;
@@ -946,7 +953,7 @@ public sealed partial class AutodocSystem
     private void TryQueueClosure(Entity<AutodocComponent> ent, EntityUid body, AutodocQueued abandoned, int index = 0)
     {
         if (abandoned.Surgery == CloseIncision ||
-            ResolvePart(body, abandoned.Part) is not { } part ||
+            ResolvePart(body, abandoned) is not { } part ||
             !IsKnown(ent, CloseIncision) ||
             !_surgery.WolfmedSurgeryValid(body, part, CloseIncision) ||
             !IsProcedureStarted(body, part, CloseIncision))
@@ -956,6 +963,7 @@ public sealed partial class AutodocSystem
         {
             Surgery = CloseIncision,
             Part = abandoned.Part,
+            Limb = part,
             Requirements = BuildRequirements(ent, CloseIncision),
             Continuation = true,
         });
@@ -987,7 +995,7 @@ public sealed partial class AutodocSystem
                 $"autodoc {ToPrettyString(ent.Owner)} finished {queued.Surgery} on {ToPrettyString(body)} for operator {ToPrettyString(ent.Comp.Operator)}");
 
             // AUTODOC5: the part gives up whatever damage the wounds this procedure closed used to carry.
-            if (ResolvePart(body, queued.Part) is { } part)
+            if (ResolvePart(body, queued) is { } part)
                 _damageSync.SyncPart(part);
 
             ent.Comp.Queue.RemoveAt(0);

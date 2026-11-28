@@ -1,0 +1,322 @@
+# Custom bodies: design
+
+For the agent implementing this. Read `AGENTS.md` first; everything here follows its rules. The module is `BodyRig`.
+
+`Docs/_WG/CharacterStudio/DESIGN.md` replaces "The builder" and the part roles below. They now cover only what
+is already built; this file stays the reference for baking, maps, wounds and the body-part plumbing.
+
+## Goal
+
+A player builds their character's body in the character creator, free and self-serve, in any shape: any number of
+parts, any proportions, up to two tiles across. A body with four legs, with no limbs at all, with six arms, with a
+tail in place of legs. The examples are only examples; nothing in the system may know what a "taur" is.
+
+Clothing drawn for humans must still show on it, gameplay must follow the body (four hand parts are four hands),
+and wounds must show on its parts. No per-body code, prototype, PR or client build.
+
+Not goals:
+
+- Engine changes. Everything here works with the shaders and sprite API that exist.
+- Player-set stats. Players pick parts; what a part does is fixed by its role.
+- Replacing species. Voice, languages, diet, damage modifiers and Biotype stay with the species the character has.
+- Tailored clothing. A shape with no human equivalent gets clothing cut away or placed, never redrawn.
+- Payment or staff approval. Limits are enforced by code, uploads are logged and admins can block art afterwards,
+  as for custom markings.
+
+## What is already known
+
+An offline experiment (`Tools/_WG/BodyRig/rig.py`, `bodies.py`) generated displacement maps for three very different
+test bodies and drew 54 real garments and ten outfits through them.
+
+- Bodies that keep human-like parts in new numbers, sizes or positions dress well: extra arms get sleeves and
+  gloves, large legs get trousers and boots.
+- A part with no human equivalent crops the clothing over it cleanly.
+- Stretching a shirt over a part that is nothing like a torso looks bad. Stretching rigid items (backpacks, belts)
+  looks bad on any odd shape. Rigid items are therefore placed, not warped (see Anchors).
+- A human drawn through its own generated maps comes out pixel-identical for every garment. Keep that as a test.
+
+Verified by reading the code:
+
+| Fact | Where |
+|---|---|
+| A displacement map is sampled with its own UVs across the garment layer's quad; red and green move the garment sample by `value - 128` garment texels; alpha 0 draws nothing | `Resources/Textures/Shaders/displacement.swsl`, `Resources/Prototypes/Shaders/displacement.yml` (`displacementSize: 127`) |
+| The map is picked by the garment RSI's size from `SizeMaps`, key 32 is required, and nothing checks the map's own size | `Content.Client/DisplacementMap/DisplacementMapSystem.cs` |
+| One marked line already swaps a wearer's map per slot | `Content.Client/Clothing/ClientClothingSystem.cs`, the `_legStyle.GetDisplacement` call |
+| Sprite layers can't change order by facing | LegStyle README |
+| Player art is stored by hash, sent to a client the first time it sees the hash, loaded as an in-memory RSI, uploaded as raw pixels, blockable by admins. Fixed at 32x32 | `Content.*/_WG/CustomMarkings` (`CustomMarkingRules.FrameSize`, `CustomMarkingResources`, `CustomMarkingSystem`) |
+| A profile field can change the body at `LoadProfile` and `SpawnPlayerMob` | LegStyle (`ApplyLegStyle`), Biotype (`WGBiotypeSystem.Apply`) |
+| Body parts can be attached at run time, and a body can be torn down without injury events | `SharedBodySystem.TryCreatePartSlotAndAttach`, `AttachPart`, `WgRebuildBody` |
+| A hand part attached to a body adds a hand; its side comes from the part's symmetry | `Content.Server/Hands/Systems/HandsSystem.cs` (`TryAddHand`) |
+| Speed is the sum of the legs' speeds over `BodyComponent.RequiredLegs`; with no legs and `RequiredLegs > 0` the mob can't stand | `SharedBodySystem.Parts.cs`, `SharedBodySystem.Body.cs` |
+| In-hand sprites have their own displacement hook | `Content.Client/Hands/Systems/HandsSystem.cs` |
+| There is no per-entity way to disable an inventory slot; only `SetTemplateId` | `Content.Shared/Inventory/InventorySystem.Slots.cs` |
+| A humanoid's collision circle has radius 0.35 tiles | `Resources/Prototypes/Entities/Mobs/Species/base.yml` |
+
+Step 0's questions, settled by reading the engine rather than in game:
+
+1. **Vertical direction of a map.** Clyde gives a texture region V = (h - y) / h (`WorldTextureBoundsToUV`), and the
+   shader adds `d * (1, -1)`, so a positive green moves the sample down the image. The garment is sampled at
+   `(x + R - 128, y + G - 128)` in image coordinates, as the Aseprite visualizer and the experiment assume.
+2. **Clothing on a 64 canvas.** A layer's quad is its texture's size over 32, centred on the layer offset, and the
+   map is sampled with its own UVs from (0, 0) at the quad's bottom left to (1, 1) at its top right. A 32x32
+   garment drawn at scale 2 with a 64x64 map therefore shows, at canvas pixel `p`, garment texel `p / 2 + d`: full
+   sharpness anywhere on the canvas. The baker writes `d = garment pixel - floor(p / 2)`.
+3. **An in-memory displacement RSI.** `"load": {"srgb": false}` in a `meta.json` is honoured by `RsiLoading`, so
+   maps stored in a `MemoryContentRoot` reach the shader unchanged.
+
+The composites go where the base part layers were: `behind` first in the sprite, `body` just under the jumpsuit
+layer, `front` just under the handcuffs layer (over clothing, under restraints and effects).
+
+## As built
+
+Where the code differs from the plan below, and why:
+
+- **Whole bodies, not part art.** A body is stored and sent as one blob (the codec in `BodyRigCodec`, PNG-packed),
+  hashed with SHA-256 over its raw form. Parts used twice are stored twice; a body is at most a few hundred
+  kilobytes. A library entry belongs to one character slot or to all of them, as a marking's does.
+- **Extras keep their own pixels in every slot.** An extra part reaches 1 pixel in a slot that dresses its human
+  part and 0 elsewhere, like a part that wears nothing. The experiment gave it no reach there, so a sleeve could
+  spill over an extra hand. `rig.py` is changed to match.
+- **No RSI in the resource cache.** The engine can't drop an RSI from the cache, so baked variants are loaded with
+  their own `RSIResource` and their click maps are forgotten on eviction (`ClickMapManager.BodyRig.cs`). A
+  displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
+  At most 64 variants are kept.
+- **Hiding the species body.** Sprite layer maps can't be listed from content, so the body hides a fixed list of
+  keys (base part layers, genitals, Wolfmed overlays, damage visuals, species markings) every frame, since other
+  systems show them again.
+- **Anchors follow the facing.** A layer has one offset, so anchored layers are moved whenever the shown facing
+  changes. The creator's preview and the studio's dolls set the sprite's own direction override, because a
+  `SpriteView`'s override is invisible to systems.
+- **Wounds** are drawn by the module from two shipped tiling textures (`wounds.rsi`, `wounds.py`), baked per part
+  into the body RSI and shown at three alpha tiers from the part entity's brute and burn damage
+  (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
+- **Gameplay** follows the body at profile load: arms, hands, legs and feet are added from the species' or the
+  human prototypes or removed without injury events, `RequiredLegs` is the leg count, and a lost part clears its
+  bit so the variant without it is drawn. Shitmed already refuses gloves and shoes without hands and feet; other
+  warped slots are not closed. A part joins the body only in a slot whose name contains its own ("left arm"), and a
+  hand is named after its slot, so further limbs of a side go in numbered slots ("left arm 1", "left hand 1").
+- **Pixels are read by each side.** The sandbox lets shared code write an image's pixels but not read them, so
+  `BodyRigCodec` takes a reader: the client's goes through its pixel span, the server's by index.
+- **The builder is gone.** The character studio (`Docs/_WG/CharacterStudio/DESIGN.md`) took its place, and replaced
+  a part's role with a kind and abilities.
+- **Known gaps.** A species with its own clothing states (such as Vox) keeps them on a custom body, and their map
+  is skipped. Several hands on one side share the upstream in-hand layer keys.
+
+## The model
+
+A **body** is immutable and stored under a hash of its contents, like custom marking art.
+
+- **Canvas**: 32 or 64 pixels square (`wg.body_rig.max_canvas`). Four facings, laid out as an RSI state.
+- **Frame**: where the 32x32 human frame sits in the canvas. The frame's centre is the entity's position, so a
+  human-shaped body in a 64 canvas stands exactly where a human stands. It is also where 32x32 things that are not
+  refitted (custom markings, effects) draw.
+- **Parts**, up to `wg.body_rig.max_parts` (24). Each has:
+  - **Name**, given by the player.
+  - **Art**: one sheet of four canvas-sized facings, stored under its own hash so a part used twice is stored once.
+    The silhouette is the art's alpha, wherever another part hides it or not. This matters: the generator has to
+    tell a part hidden behind another from a part of a different shape, so a body is never one flattened picture.
+  - **Role**: what it is in play. `None` (decoration), `Torso`, `Head`, `Arm`, `Hand`, `Leg`, `Foot` or `Tail`, with
+    a side (left, right, middle) for hands. Exactly one torso; at most one head.
+  - **Parent**: the part it is attached to. Losing a part hides everything attached to it.
+  - **Wears**: one of the ten human parts (torso, head, each arm, hand, leg and foot) or nothing. It decides which
+    clothing the part shows, not what the part is: a paw may wear a foot's clothing. Picked for each warped slot by
+    itself, so a limb can wear a trouser leg and no shoe; it starts as what the part's kind and side wear on a human.
+  - **Depth and order per facing**: behind the body, in the body, or in front of clothing; and where in its group
+    it draws. Per facing because a tail is behind the body from the front and over it from the back.
+- **Anchors**: for each rigid slot (`head`, `eyes`, `mask`, `ears`, `neck`, `back`, `belt`, `id`, `suitstorage`) and
+  for hair, an offset per facing from where a human wears it, or hidden. Each hand part has one for the held item.
+
+Several parts may wear the same human part of a slot. The first in the list is the **primary** and wears everything near it;
+the others are **extras** and wear only the cloth that lies on that human part (a second pair of arms gets sleeves
+and gloves, not a second backpack).
+
+Warped slots are `jumpsuit`, `outerClothing`, `gloves` and `shoes`. All others are rigid.
+
+## Drawing a body
+
+Layers can't reorder by facing, and a body may have 24 parts, so parts are not drawn as layers. The client **bakes**
+a body into a few sprites, once per body and set of parts still attached, and caches the result:
+
+- Three composites: `behind`, `body` and `front`. Each facing is the parts of that depth drawn in that facing's
+  order.
+- A `mask-<part>` state per part with a role: the pixels of it that show. Wounds are clipped to it.
+- One displacement map per warped slot.
+
+They are written into a `MemoryContentRoot` as RSIs, the way `CustomMarkingResources` does it, under a path keyed by
+the body's hash and the bitmask of parts present. Losing a part is rare, so there are few variants.
+
+On the sprite: the species' base part layers and its markings are hidden; `behind` goes under everything, `body`
+where the base parts were (under the jumpsuit layer), `front` over the clothing layers. All three and every warped
+clothing layer are offset so the frame's centre is the entity's position. Hair and facial hair draw at the hair
+anchor. Custom markings sit around the composites by placement and lose the pixels on a lost part
+(`CustomMarkingSystem.BodyRig.cs`); 64 art draws on the whole canvas of a 64 body, 32 art in the frame.
+
+Clothing, in `ClientClothingSystem` next to the LegStyle hook (a body takes precedence over leg style, sex-specific
+maps and species clothing states; a body always wears the plain state):
+
+- **Warped slot**: the baked map replaces the slot's `DisplacementData`. On a 64 canvas the garment layer is also
+  scaled by 2 (if finding 2 holds).
+- **Rigid slot**: no map; the layer is moved by the slot's anchor, or hidden.
+- A garment whose RSI is not 32x32 is treated as rigid.
+- NeckSuits draws a suit worn in the neck slot as outer clothing; decide warped or rigid from the slot it draws as.
+
+In-hand sprites are moved by the hand part's anchor, in the client `HandsSystem` next to its displacement code.
+
+## Making a map
+
+This is `build_map` in `Tools/_WG/BodyRig/rig.py`; port it, don't reinvent it. For one facing and one warped slot:
+
+**Human reference** (the same for every body, so compute once). The ten base layers of
+`Mobs/Species/Human/parts.rsi` in draw order: `torso_m`, `head_m`, `r_arm`, `l_arm`, `r_leg`, `l_leg`, `l_foot`,
+`r_foot`, `l_hand`, `r_hand`. For each: its full silhouette, the pixels of it that show, and for every pixel of the
+frame the distance to its nearest shown pixel and where that is. `cell` is the part nearest to each frame pixel,
+the earlier part winning a tie.
+
+**The human parts a slot dresses:**
+
+| Slot | Parts |
+|---|---|
+| `jumpsuit` | torso, arms, legs |
+| `outerClothing` | all ten |
+| `gloves` | hands, arms |
+| `shoes` | feet, legs |
+
+**Steps:**
+
+1. Take the body's parts that are present and at `body` depth in this facing, in draw order. `shown` is the top
+   part at each canvas pixel.
+2. **Claim.** Every canvas pixel goes to the part whose shown pixels are nearest (Euclidean; the earlier part keeps a
+   tie), within the part's reach: a part that wears nothing reaches 0, so it keeps only its own pixels and clothing
+   is cut away there; an extra reaches 1 pixel, and only in a slot that dresses the human part it wears; a primary
+   reaches everywhere.
+3. **Fit.** For each part that wears something, reshape the human part's full silhouette (placed at the frame) into
+   the part's full silhouette: rows are spread over rows, ends meeting ends, and each row's span over the matching
+   row's span. A pixel outside the silhouette keeps its distance from the edge, so loose cloth follows the part.
+   This gives, for every canvas pixel, the garment pixel it would wear (`fit` and `_spread` in `rig.py`; rounding
+   is `floor(x + 0.5)`).
+4. **Check.** A claimed pixel is drawn only if its garment pixel is inside the frame and belongs to the same human
+   part (`cell`), so a sleeve never picks up chest cloth. For an extra it must also lie within 1 pixel of that human
+   part's shown pixels. For a primary whose garment pixel lies on the human part but is hidden behind another one
+   (a sleeve over the chest in a side view), take that part's nearest shown pixel instead, if it is within 4.
+5. **Write.** Red is `128 + sx - gx` and green `128 + sy - gy`, alpha 255, where `(sx, sy)` is the garment pixel and
+   `(gx, gy)` the garment texel this map pixel covers before displacement: the map pixel itself at scale 1,
+   `floor((p + 0.5) / 2)` at scale 2. Everything else stays transparent.
+
+Parts at `behind` or `front` depth take no part in a map: they neither wear nor crop.
+
+The reach of 1 and the in-paint reach of 4 are `EXTRA_REACH` and `INPAINT_REACH`. If step 0 shows the vertical
+direction is the other way, only the green channel's sign changes.
+
+## Gameplay
+
+The character keeps its species' body prototype, organs and Biotype. After that body is built (after
+`WGBiotypeSystem.Apply`, at the same two call sites), the limbs are made to match the body's parts:
+
+- **Torso and head** always exist in play, even when the body draws no head: the brain has to be somewhere. With no
+  head part, head wounds show on the torso part.
+- **Arms and hands, legs and feet, tails**: surplus limbs are removed quietly (as `WgRebuildBody` does it, with no
+  injury events), missing ones are spawned from the species' own limb prototypes and attached under new slot ids.
+  A species with no such limb takes the human one.
+- **Hands** follow from the hand parts through `HandsSystem.TryAddHand`. Grep for the hard-coded `"left hand"` and
+  `"right hand"` hand names and make each of them cope with a body that lacks that hand.
+- **Legs**: `RequiredLegs` is set to the body's leg count, so a four-legged body loses a quarter of its speed per
+  lost leg and a legless body moves at the base speed and never falls for lack of legs.
+- **Slots**: a warped slot that no present part wears is closed. There is no slot-disabling API, so cancel the
+  equip attempt and show the slot as blocked; a loadout item for a closed slot goes to the bag or the floor. A body
+  with no feet therefore has no magboots, which is a real cost and needs no extra rule.
+- **Collision** stays as it is. Doors are one tile wide, so a body larger than a tile is a large picture around a
+  normal hitbox. This is accepted.
+- **Budget**: parts beyond a human's cost points and parts fewer than a human's give some back, from a prototype
+  the designers tune (`wgBodyRigCost`: extra hand, extra leg, the 64 canvas, missing hand, missing leg). The numbers
+  are the project owner's to set; ship it with every cost at zero and a cap on hands (`wg.body_rig.max_hands`, 4)
+  and legs (8) until they do.
+
+Each part with a role is tied to one body part entity; a networked component on the mob holds that table and the
+bitmask of parts present. Until step 4 the table ties roles to the species' ordinary limbs in order, and parts that
+find no limb are always present.
+
+## Wounds
+
+Wolfmed draws wounds on `HumanoidVisualLayers` layers with per-species offsets
+(`Content.Client/_WG/Wolfmed/Damage/DamageVisualsSystem.Wolfmed.cs`); on a custom body those layers are hidden. The
+module draws its own instead: for each part with a role, a layer of a shipped tiling wound texture per damage group
+and severity (`Resources/Textures/_WG/BodyRig/wounds.rsi`, 64x64), cut to the part's `mask-<part>` state by a mask
+shader. `CustomMarkingSystem.Erase.cs` and `LegStyleSystem.Outline` both feed a mask layer to a shader this way.
+Bandages and treatments follow the same path. Blood colour comes from the BloodColour module.
+
+Check how `PartDamageVisualsComponent` projects damage: it is keyed by humanoid layer, and a third arm has none. It
+needs a projection per body part entity.
+
+A lost part clears its bit, and the client bakes or loads that variant. The severed limb's item shows the part's
+own art.
+
+## Storage, network and limits
+
+Modelled on CustomMarkings; share code only where it is already general.
+
+- Tables for part art (hash, canvas, pixels), bodies (hash, the structure above) and a per-player library (name,
+  body hash, character slot or all characters). The profile stores the body's hash. Migrations are named
+  `WolfgateBodyRig`.
+- Clients upload raw pixels and plain numbers; the server validates, hashes and encodes. Art travels on request by
+  hash, a part at a time.
+- `HumanoidCharacterProfile.BodyRig` and `HumanoidAppearanceComponent.BodyRig` (partials in the module), applied in
+  `LoadProfile`, so cloning and polymorphs carry it.
+- Validation, in shared code: canvas and frame in range; part count; one torso; parents form a tree; hands and legs
+  within the caps; every facing shows at least `wg.body_rig.min_pixels` (60) opaque pixels inside the frame, so no
+  body is invisible or a speck.
+- Admin: saves are logged under the Identity log type with the hash; a verb and a command block a body or a part's
+  art by hash; `wg.body_rig.enabled`, a daily upload limit and an unused-art lifetime, as CustomMarkings has.
+
+## The builder
+
+A Custom body card in the creator's Body tab opens a window with:
+
+- The part list: add, duplicate, mirror to the other side, delete, reorder.
+- For the part picked: import its art from a PNG (four facings, canvas size) or export it; role, side, parent,
+  wears; depth and order per facing.
+- The frame's position and the anchors, dragged on the preview.
+- A preview from all four sides, naked and in each of a fixed set of real outfits, with every slot toggleable. The
+  preview is the real renderer on a doll, not a mock-up.
+- Validation errors as the server would give them, and the budget.
+
+Art comes from files at first. Drawing in the game is a later step: reuse the custom marking editor's canvas if it
+can take a canvas size.
+
+## Steps
+
+One pull request each. Stop after each for review.
+
+0. **Proof in game.** Throwaway; nothing from it merges. Generate the test bodies and maps with the Python tools,
+   ship them as a temporary RSI and a dev entity, and answer the three open questions above, plus where `behind`,
+   `body` and `front` must sit among the species layers. Compare screenshots with the tool's `<body>_outfits.png`.
+   Write the answers into this file under "What is already known". If question 2 fails, the art may still be 64 but
+   clothing only shows inside the frame: maps stay 32x32 and nothing else in this design changes.
+1. **Shared core.** The body structure, its validation, and the baker (composites, masks, maps) as pure shared
+   code with no engine types. Tests in `Content.Tests/_WG/BodyRig`: a body equal to the human reference gives
+   identity maps for every slot; no map samples a garment pixel of another human part; maps match the Python tool's
+   for the test bodies. The Python tool finds nearest pixels with SciPy; where two are equally near, the port may
+   pick the other, so compare those pixels by distance, not position.
+2. **Storage and renderer.** Database, messages, profile field, the client baker cache and layers, the clothing and
+   in-hand hooks, admin controls. A dev command loads a body from a folder on the server and puts it on a mob, so
+   this step needs no UI. Gameplay is still the species' own.
+3. **The builder.**
+4. **Gameplay follows the body.**
+5. **Wounds and lost parts.**
+6. **Later, each on its own:** drawing in the game; animated parts; glowing pixels; parts tinted by skin colour;
+   a pivot for lying down and a seat anchor for chairs, beds and being carried; a few fixed collision sizes; a
+   repaint of clothing-less parts in the garment's colours (`drape` in `rig.py`; it needs a palette shader).
+
+Known to look wrong until step 6: a tall body lying down rotates about the sprite's centre; chairs, beds, bodybags
+and carrying assume a human; the Wolfmed health doll and the targeting doll show a human. For steps 4 and 5, list
+every human-shaped screen and decide for each whether it gets a generic part list.
+
+## Traps
+
+- Client and Shared code runs in the sandbox (`AGENTS.md`, Engine traps). The baker is plain arrays and integer
+  maths for that reason.
+- The baker runs on every client for every body it sees. Use an exact two-pass distance transform, not a search per
+  pixel, and measure a 24-part 64x64 body before step 2 merges.
+- Only one system may subscribe a given component and event pair. Rebuild the layers after
+  `HumanoidMarkingsAppliedEvent`, as CustomMarkings does, and check who already listens.
+- A `MemoryContentRoot` can't be unmounted and the resource cache keeps what it loaded. Cap the cached variants.
+- A displacement map must never point outside the garment's own frame: neighbouring frames share the texture.

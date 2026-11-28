@@ -45,10 +45,7 @@ wg-custom-marking-reason-library-full = Your library is full ({ $limit } marking
 wg-custom-marking-reason-worn-full = This character already wears { $max } markings. Take one off first.
 wg-custom-marking-reason-unsaved-character = Save this character first to keep a marking for it alone.
 
-wg-custom-marking-editor-title-new = New custom marking
-wg-custom-marking-editor-title-edit = Edit custom marking
 wg-custom-marking-editor-group-draw = Draw
-wg-custom-marking-editor-group-history = History
 wg-custom-marking-editor-group-facing = Facing
 wg-custom-marking-editor-undo = Undo (Ctrl+Z)
 wg-custom-marking-editor-redo = Redo (Ctrl+Y)
@@ -78,10 +75,6 @@ wg-custom-marking-editor-clear = { $layer ->
 }
 wg-custom-marking-editor-glow-moves = Glow stays with its pixels: move the drawing to move it.
 wg-custom-marking-editor-mirror-sides = Only the side views have another side to copy to.
-wg-custom-marking-editor-facings = Facing
-wg-custom-marking-editor-show-body = Show body
-wg-custom-marking-editor-show-clothes = Show clothes
-wg-custom-marking-editor-show-grid = Show grid
 wg-custom-marking-editor-show-hair = Show hair
 wg-custom-marking-editor-show-hair-tooltip = Shows or hides the character's hair and beard here, to see and draw on what is under them. The character keeps them.
 wg-custom-marking-editor-opacity = Opacity
@@ -90,14 +83,9 @@ wg-custom-marking-editor-colour-skin = Your character's skin color
 wg-custom-marking-editor-colour-hair = Your character's hair color
 wg-custom-marking-editor-colour-facial-hair = Your character's facial hair color
 wg-custom-marking-editor-colour-eyes = Your character's eye color
-wg-custom-marking-editor-used-colours = In this marking
 wg-custom-marking-editor-used-colours-none = Colors you draw with show up here.
 wg-custom-marking-editor-used-colour = { $hex } at { $opacity }% opacity
-wg-custom-marking-editor-name = Name
 wg-custom-marking-editor-placement = Placement
-wg-custom-marking-editor-save = Save to library
-wg-custom-marking-editor-cancel = Cancel
-wg-custom-marking-editor-saving = Saving...
 wg-custom-marking-editor-frames = Frames
 wg-custom-marking-editor-frame-count = { $frame } of { $frames }
 wg-custom-marking-editor-frame-strip = Click a frame to draw on it, or drag it to move it. [ and ] go to the previous and next frame.
@@ -123,6 +111,9 @@ wg-custom-marking-layer-erase = Erase body
 wg-custom-marking-layer-erase-tooltip = Hide the character's own sprite under the marking, so what you draw takes its place (2). At least { $percent }% of the body has to stay or be drawn over.
 wg-custom-marking-layer-glow = Glow
 wg-custom-marking-layer-glow-tooltip = Make drawn pixels glow, so they stay bright in the dark (3). Glowing pixels keep their glow when recolored.
+
+wg-custom-marking-editor-canvas-large = 64 canvas
+wg-custom-marking-editor-canvas-large-tooltip = Draw on the whole 64 pixel canvas of your custom body instead of its 32 pixel human frame. What is drawn moves with it. A 64 marking only shows on a 64 custom body.
 
 wg-custom-marking-tool-pencil = { $layer ->
     [erase] Pencil (B): erases the body
@@ -208,7 +199,7 @@ cmd-custommarkingblock-blocked = Art blocked.
 cmd-custommarkingblock-unblocked = Art unblocked.
 
 wg-custom-marking-close-title = Unsaved changes
-wg-custom-marking-close-text = This marking has unsaved changes. Save them before closing?
+wg-custom-marking-close-text = There are unsaved changes. Save them before closing, for your character to wear?
 wg-custom-marking-close-save = Save
 wg-custom-marking-close-discard = Close without saving
 wg-custom-marking-close-keep = Keep editing

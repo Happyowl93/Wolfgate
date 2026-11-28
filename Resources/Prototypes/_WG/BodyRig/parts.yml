@@ -1,0 +1,15 @@
+# A tail a custom body has as a body part, so it can be hurt, lost and, if the body says so, hold items or carry it.
+- type: entity
+  id: WGBodyRigTail
+  name: tail
+  parent: [PartHuman, MajorLimb, BaseEdibleLimb]
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/reptilian_parts.rsi
+    state: tail_smooth
+  - type: Icon
+    sprite: Mobs/Customization/reptilian_parts.rsi
+    state: tail_smooth
+  - type: BodyPart
+    partType: Tail
+    toolName: "a tail"

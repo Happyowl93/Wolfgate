@@ -90,6 +90,9 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
         var total = 0f;
         foreach (var (id, part) in _body.GetBodyChildren(body))
         {
+            if (part == aimed)
+                continue;
+
             var weight = NeighbourWeight(aimed, part);
             if (weight <= 0f)
                 continue;
@@ -127,9 +130,16 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
             (BodyPartType.Hand, BodyPartType.Torso) => 1f,
             (BodyPartType.Leg, BodyPartType.Torso) => 2f,
             (BodyPartType.Leg, BodyPartType.Foot) => sameSide ? 1f : 0f,
-            (BodyPartType.Leg, BodyPartType.Leg) => sameSide ? 0f : 1f,
+            (BodyPartType.Leg, BodyPartType.Leg) => 1f, // on either side; a custom body can have several
             (BodyPartType.Foot, BodyPartType.Leg) => sameSide ? 2f : 0f,
-            (BodyPartType.Foot, BodyPartType.Foot) => sameSide ? 0f : 1f,
+            (BodyPartType.Foot, BodyPartType.Foot) => 1f,
+            (BodyPartType.Tail, BodyPartType.Torso) => 2f,
+            (BodyPartType.Tail, BodyPartType.Leg) => 1f,
+            (BodyPartType.Tail, BodyPartType.Tail) => 1f,
+            (BodyPartType.Torso, BodyPartType.Tail) => 0.5f,
+            (BodyPartType.Leg, BodyPartType.Tail) => 0.5f,
+            (BodyPartType.Arm, BodyPartType.Arm) => sameSide ? 1f : 0f,
+            (BodyPartType.Hand, BodyPartType.Hand) => sameSide ? 1f : 0f,
             _ => 0f,
         };
     }

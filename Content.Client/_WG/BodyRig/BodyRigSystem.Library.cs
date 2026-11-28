@@ -1,0 +1,104 @@
+using Content.Shared._WG.BodyRig;
+
+namespace Content.Client._WG.BodyRig;
+
+// The local player's library of saved bodies, kept by the server.
+public sealed partial class BodyRigSystem
+{
+    private List<BodyRigEntry>? _library;
+    private int _lastRequest;
+
+    /// <summary>The bodies saved before a save's answer, by request number, to remember under the hash it gets.</summary>
+    private readonly Dictionary<int, BodyRigData> _saving = new();
+
+    /// <summary>The local player's saved bodies, or null until the server has sent them.</summary>
+    public IReadOnlyList<BodyRigEntry>? Library => _library;
+
+    public event Action? LibraryUpdated;
+
+    /// <summary>Raised with the server's answer to a <see cref="Save"/>.</summary>
+    public event Action<BodyRigSaveResultEvent>? SaveAnswered;
+
+    private void InitializeLibrary()
+    {
+        SubscribeNetworkEvent<BodyRigLibraryEvent>(OnLibrary);
+        SubscribeNetworkEvent<BodyRigSaveResultEvent>(OnSaveResult);
+    }
+
+    public void RequestLibrary()
+    {
+        RaiseNetworkEvent(new BodyRigLibraryRequestEvent());
+    }
+
+    /// <summary>
+    /// Saves a body: a new entry for id 0, otherwise a change to that entry. A null body only renames it. Returns
+    /// the request number its <see cref="SaveAnswered"/> will carry.
+    /// </summary>
+    /// <param name="slot">The character slot a new entry is offered to, or null for every character.</param>
+    public int Save(int id, string name, BodyRigData? body, int? slot = null)
+    {
+        var request = ++_lastRequest;
+        if (body != null)
+            _saving[request] = body.Clone();
+
+        RaiseNetworkEvent(new BodyRigSaveEvent(request, id, name, body, slot));
+        return request;
+    }
+
+    /// <summary>Offers an entry to the character in a slot only, or to every character for null.</summary>
+    public void SetScope(int id, int? slot)
+    {
+        RaiseNetworkEvent(new BodyRigScopeEvent(id, slot));
+    }
+
+    /// <summary>What the server checks a body against.</summary>
+    public BodyRigRules.Limits Limits => new(
+        _cfg.GetCVar(BodyRigCVars.MaxCanvas),
+        _cfg.GetCVar(BodyRigCVars.MaxParts),
+        _cfg.GetCVar(BodyRigCVars.MaxHolders),
+        _cfg.GetCVar(BodyRigCVars.MaxMovers),
+        _cfg.GetCVar(BodyRigCVars.MinPixels));
+
+    public void Delete(int id)
+    {
+        RaiseNetworkEvent(new BodyRigDeleteEvent(id));
+    }
+
+    /// <summary>
+    /// Offers the bodies kept for a slot to every character, as the server does when that slot's character is
+    /// deleted. The server sends no new library for that, so the one held here would go on naming the slot.
+    /// </summary>
+    public void ReleaseSlot(int slot)
+    {
+        if (_library == null)
+            return;
+
+        var released = false;
+        for (var i = 0; i < _library.Count; i++)
+        {
+            var entry = _library[i];
+            if (entry.Slot != slot)
+                continue;
+
+            _library[i] = new BodyRigEntry(entry.Id, entry.Name, entry.Hash);
+            released = true;
+        }
+
+        if (released)
+            LibraryUpdated?.Invoke();
+    }
+
+    private void OnLibrary(BodyRigLibraryEvent ev)
+    {
+        _library = ev.Entries;
+        LibraryUpdated?.Invoke();
+    }
+
+    private void OnSaveResult(BodyRigSaveResultEvent ev)
+    {
+        if (_saving.Remove(ev.Request, out var body) && ev.Entry != null)
+            Remember(ev.Entry.Hash, body);
+
+        SaveAnswered?.Invoke(ev);
+    }
+}

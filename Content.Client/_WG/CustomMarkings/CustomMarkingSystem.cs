@@ -132,7 +132,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
     public bool TryReadArt(string hash, [NotNullWhen(true)] out CustomMarkingArt? art)
     {
         art = null;
-        if (!_resources.TryGetPng(hash, out var png) || CustomMarkingPng.Read(png) is not { } read)
+        if (!_resources.TryGetPng(hash, out var png) || CustomMarkingPng.Read(png, CustomMarkingPng.CanvasOf(png)) is not { } read)
             return false;
 
         if (_resources.GetFrameTimes(hash) is { } times && times.Length == read.Frames)
@@ -143,7 +143,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             }
         }
 
-        if (_resources.TryGetErase(hash, out var erase))
+        if (_resources.TryGetErase(hash, out var erase) && erase.Length == read.Erase.Length)
             erase.CopyTo(read.Erase, 0);
 
         read.PingPong = _resources.GetPingPong(hash);
@@ -187,6 +187,14 @@ public sealed partial class CustomMarkingSystem : EntitySystem
 
         if (!asked)
             return;
+
+        // The sheet has to be for the canvas it says it is.
+        if (!CustomMarkingRules.IsValidCanvas(ev.Canvas) || CustomMarkingPng.CanvasOf(ev.Png) != ev.Canvas)
+        {
+            Log.Error($"Custom marking art {ev.Hash} came with a sheet that isn't for a {ev.Canvas} canvas.");
+            _unavailable.Add(ev.Hash);
+            return;
+        }
 
         Store(ev.Hash, ev.Png, ev.FrameTimes, ev.Erase, ev.PingPong, ev.Glow);
         if (!Load(ev.Hash, out _))
@@ -261,10 +269,14 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         RemoveErase(sprite);
         for (var i = 0; i < MaxLayers; i++)
         {
+            _bodyRig.ReleaseLayer(ent, LayerKey(i));
+            _bodyRig.ReleaseLayer(ent, GlowKey(i));
             _sprite.RemoveLayer(sprite, LayerKey(i), false);
             _sprite.RemoveLayer(sprite, GlowKey(i), false);
         }
 
+        // On a custom body the body's parts own the art, and erase masks don't apply.
+        var rig = RigOf(ent);
         var erase = new byte[CustomMarkingRules.EraseBytes];
         var covered = new byte[CustomMarkingRules.EraseBytes];
         var worn = ent.Comp.CustomMarkings;
@@ -285,12 +297,18 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     continue;
             }
 
-            // Art on the body goes without the pixels that lay on a hidden body part.
-            var depth = GetLayerIndex(sprite, marking.Placement);
-            if (ArtFor(sprite, marking, rsi, depth) is not { } shown)
+            // Art for a larger canvas is only drawn on a custom body of that size.
+            var canvas = rsi.Size.X;
+            if (canvas != CustomMarkingRules.FrameSize && rig?.Canvas != canvas)
                 continue;
 
-            if (TryGetErase(marking.Hash, out var mask))
+            // Art on the body goes without the pixels that lay on a hidden body part.
+            var depth = GetLayerIndex(sprite, marking.Placement);
+            var cut = rig != null ? ArtForRig(sprite, marking, rsi, rig, canvas) : ArtFor(sprite, marking, rsi, depth);
+            if (cut is not { } shown)
+                continue;
+
+            if (rig == null && TryGetErase(marking.Hash, out var mask))
                 CustomMarkingErase.Add(erase, mask);
 
             if (shown.Rsi == null && shown.Glow == null)
@@ -308,6 +326,9 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
                 _sprite.LayerMapSet(sprite, LayerKey(i), layer);
                 _sprite.LayerSetVisible(sprite, layer, visible);
+                if (rig != null)
+                    PlaceOnRig(sprite, marking, canvas, LayerKey(i), layer);
+
                 depth = layer + 1;
             }
 
@@ -318,9 +339,11 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 _sprite.LayerMapSet(sprite, GlowKey(i), layer);
                 spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                 _sprite.LayerSetVisible(sprite, layer, visible);
+                if (rig != null)
+                    PlaceOnRig(sprite, marking, canvas, GlowKey(i), layer);
             }
 
-            if (visible)
+            if (visible && rig == null)
                 CustomMarkingErase.Add(covered, shown.Solid);
         }
 
@@ -342,10 +365,13 @@ public sealed partial class CustomMarkingSystem : EntitySystem
     /// <summary>
     /// Where a placement's layer goes: just under the first layer that draws over it, which puts it above the
     /// body part's own markings and above custom markings added before it. Null, for the top, when the sprite has
-    /// no such layer.
+    /// no such layer. On a custom body, the layer sits by its placement around the body's composites.
     /// </summary>
     public int? GetLayerIndex(Entity<SpriteComponent?> sprite, CustomMarkingPlacement placement)
     {
+        if (RigOf(sprite.Owner) != null)
+            return GetRigLayerIndex(sprite, placement);
+
         int index;
         switch (placement)
         {

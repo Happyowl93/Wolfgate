@@ -85,8 +85,7 @@ public sealed partial class WolfmedCauterySystem : EntitySystem
         if (!args.CanInteract || !args.CanAccess || args.Using is not { } tool || !IsHot(tool))
             return;
 
-        if (!TryComp(args.User, out TargetingComponent? targeting) ||
-            !_targeting.TryResolveExact(body, targeting.Target, out var part) ||
+        if (!_targeting.TryResolveTreatment(body, args.User, HasSealableBleed, out var part) ||
             !HasSealableBleed(part))
             return;
 

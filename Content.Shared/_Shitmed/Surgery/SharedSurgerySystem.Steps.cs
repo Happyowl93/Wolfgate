@@ -484,7 +484,12 @@ public abstract partial class SharedSurgerySystem
         if (!TryComp(args.Surgery, out SurgeryPartRemovedConditionComponent? removedComp))
             return;
 
-        var targetPart = _body.GetBodyChildrenOfType(args.Body, removedComp.Part, symmetry: removedComp.Symmetry).FirstOrDefault();
+        // WOLFGATE(LimbTargeting) START: of several limbs of the type, the one just reattached
+        // var targetPart = _body.GetBodyChildrenOfType(args.Body, removedComp.Part, symmetry: removedComp.Symmetry).FirstOrDefault();
+        var targetPart = _body.GetBodyChildrenOfType(args.Body, removedComp.Part, symmetry: removedComp.Symmetry)
+            .OrderByDescending(limb => HasComp<BodyPartReattachedComponent>(limb.Id))
+            .FirstOrDefault();
+        // WOLFGATE END
 
         if (targetPart != default)
         {

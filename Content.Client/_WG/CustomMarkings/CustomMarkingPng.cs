@@ -14,19 +14,26 @@ public static class CustomMarkingPng
     /// <summary>Largest file the importer will try to read: room for a sheet of every frame, however noisy.</summary>
     public const int MaxFileBytes = 1024 * 1024;
 
-    /// <summary>Art from a PNG of a whole sheet or of one facing; null for anything else.</summary>
-    public static CustomMarkingArt? Read(byte[] png)
+    /// <summary><see cref="MaxFileBytes"/> for a canvas of another size.</summary>
+    public static int MaxFileBytesFor(int canvas)
     {
-        if (png.Length > MaxFileBytes || !HasArtSize(png))
+        return MaxFileBytes / CustomMarkingRules.PixelBytes * CustomMarkingRules.PixelBytesFor(canvas);
+    }
+
+    /// <summary>Art from a PNG of a whole sheet or of one facing; null for anything else.</summary>
+    /// <param name="canvas">The canvas the image is for; <see cref="CanvasOf"/> tells it for a stored sheet.</param>
+    public static CustomMarkingArt? Read(byte[] png, int canvas = CustomMarkingRules.FrameSize)
+    {
+        if (png.Length > MaxFileBytesFor(canvas) || !HasArtSize(png, canvas))
             return null;
 
         try
         {
             if (CustomMarkingColorSpace.Read(png) is { } space)
-                return ReadConverted(png, space);
+                return ReadConverted(png, space, canvas);
 
             using var image = Image.Load<Rgba32>(new MemoryStream(png, false));
-            return CustomMarkingArt.FromImage(image.Width, image.Height, image.GetPixelSpan());
+            return CustomMarkingArt.FromImage(image.Width, image.Height, image.GetPixelSpan(), canvas);
         }
         catch (Exception)
         {
@@ -39,23 +46,41 @@ public static class CustomMarkingPng
     /// Whether the PNG's header gives the size of one facing or of a sheet of frames, read before decoding so an
     /// image of any other size never gets its pixels allocated.
     /// </summary>
-    private static bool HasArtSize(byte[] png)
+    private static bool HasArtSize(byte[] png, int canvas)
     {
+        if (!TryGetSize(png, out var width, out var height))
+            return false;
+
+        if (width == canvas && height == canvas)
+            return true;
+
+        var sheet = (uint) CustomMarkingRules.SheetSizeFor(canvas);
+        return width == sheet && height > 0 && height % sheet == 0 && height / sheet <= CustomMarkingRules.MaxFrames;
+    }
+
+    /// <summary>The canvas a sheet as <see cref="CustomMarkingArt.ToPng"/> makes is for, read off its width.</summary>
+    public static int CanvasOf(byte[] png)
+    {
+        return TryGetSize(png, out var width, out _) && width == CustomMarkingRules.SheetSizeFor(CustomMarkingRules.LargeFrameSize)
+            ? CustomMarkingRules.LargeFrameSize
+            : CustomMarkingRules.FrameSize;
+    }
+
+    /// <summary>The width and height in a PNG's header.</summary>
+    private static bool TryGetSize(byte[] png, out uint width, out uint height)
+    {
+        width = height = 0;
         // The signature, then IHDR's length and type, then its width and height.
         if (png.Length < 24 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R')
             return false;
 
-        var width = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16));
-        var height = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20));
-        if (width == CustomMarkingRules.FrameSize && height == CustomMarkingRules.FrameSize)
-            return true;
-
-        return width == CustomMarkingRules.SheetSize && height > 0 && height % CustomMarkingRules.SheetSize == 0
-               && height / CustomMarkingRules.SheetSize <= CustomMarkingRules.MaxFrames;
+        width = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16));
+        height = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20));
+        return true;
     }
 
     /// <summary>Reads a PNG saved in another colour space at full depth and brings its pixels to sRGB.</summary>
-    private static CustomMarkingArt? ReadConverted(byte[] png, CustomMarkingColorSpace space)
+    private static CustomMarkingArt? ReadConverted(byte[] png, CustomMarkingColorSpace space, int canvas)
     {
         using var image = Image.Load<Rgba64>(new MemoryStream(png, false));
         var stored = image.GetPixelSpan();
@@ -67,7 +92,7 @@ public static class CustomMarkingPng
             pixels[i] = new Rgba32(Channel(srgb.X), Channel(srgb.Y), Channel(srgb.Z), (byte) (pixel.A >> 8));
         }
 
-        return CustomMarkingArt.FromImage(image.Width, image.Height, pixels);
+        return CustomMarkingArt.FromImage(image.Width, image.Height, pixels, canvas);
 
         static byte Channel(float value)
         {
