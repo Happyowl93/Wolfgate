@@ -32,6 +32,11 @@ It can also have poses, up to `wg.body_rig.max_poses` (8; 0 turns them off), whi
 In game each is an action with its number on the button: it strikes the pose, and drops it when used again. A pose ends
 when its wearer moves, falls or passes out, unless its player set it to be kept while moving.
 
+Parts can have loops, up to `wg.body_rig.max_loops` for a body (6; 0 turns them off): frames that change only that part
+and what hangs from it, such as a tail, ears or eyes. Each plays always, while its wearer stands or moves, or with an
+action button like a pose's. A part that wears clothing can't have one, unless it is drawn behind or in front. The
+species' own wag action does nothing on a custom body.
+
 A library also holds parts (`wg.body_rig.part_limit`): a limb with all that hangs from it, to add to bodies. They are
 stored as bodies without a torso, which no character can wear. A player can share bodies and parts with everyone on
 the server (`wg.body_rig.sharing`); others see them with the player's name, newest first, and open or keep copies.
@@ -54,7 +59,7 @@ the limits.
 Entry points:
 
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
-  stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigPoseSystem` (the actions of poses, and the one held), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
+  stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigLoops` (which parts loop, and the runs of parts they are drawn in), `BodyRigPoseSystem` (the actions of poses and loops, and what is held or playing), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSurgerySystem` and
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
@@ -109,6 +114,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigData.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigData.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigDistance.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigDistance.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigLoops.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigLoops.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigMessages.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigMessages.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigPose.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPose.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs)
@@ -133,6 +139,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
@@ -145,6 +152,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigMotionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigMotionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs)
@@ -153,6 +161,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs)
+- [`Content.Tests/_WG/BodyRig/BodyRigLoopTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigLoopTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs)
 

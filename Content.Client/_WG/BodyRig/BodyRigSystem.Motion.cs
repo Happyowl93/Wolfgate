@@ -13,7 +13,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Client._WG.BodyRig;
 
-// A body's animations. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for whoever
+// A body's walk and poses. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for whoever
 // the server says holds one. A frame is baked when it is
 // first needed, at most one each time the screen is drawn, and the body stands until all of them are here. Showing one
 // only swaps the art of layers that are there already, so clothing isn't built again.
@@ -37,8 +37,11 @@ public sealed partial class BodyRigSystem
 
     private const float FastestPlay = 1.75f;
 
-    /// <summary>The humanoids that show frames whatever they do, as dolls: one frame, or all of them when it is null.</summary>
-    private readonly Dictionary<EntityUid, (BodyRigTrigger Trigger, int Number, int? Frame)> _shown = new();
+    /// <summary>
+    /// The humanoids that show an animation whatever they do, as dolls: one frame, or all of them when it is null. Null
+    /// for one that stands with nothing looping.
+    /// </summary>
+    private readonly Dictionary<EntityUid, (BodyRigTrigger Trigger, int Number, int? Frame)?> _shown = new();
 
     private readonly HashSet<BodyRigPosed> _baked = new();
 
@@ -50,6 +53,7 @@ public sealed partial class BodyRigSystem
     private void InitializeMotion()
     {
         Subs.CVar(_cfg, BodyRigCVars.MaxFrames, frames => _animate = frames > 0, true);
+        Subs.CVar(_cfg, BodyRigCVars.MaxLoops, loops => _loop = loops > 0, true);
     }
 
     /// <summary>Has a doll show one frame of an animation, or play all of them, until <see cref="Stand"/>.</summary>
@@ -66,12 +70,13 @@ public sealed partial class BodyRigSystem
 
         worn.Step = 0;
         worn.Elapsed = 0;
+        Array.Fill(worn.LoopTimes, Resting);
     }
 
-    /// <summary>Has a doll stand again.</summary>
+    /// <summary>Has a doll stand from now on, with nothing looping.</summary>
     public void Stand(EntityUid uid)
     {
-        _shown.Remove(uid);
+        _shown[uid] = null;
     }
 
     /// <summary>The frame a humanoid's body is drawn in now, or null while it stands.</summary>
@@ -109,10 +114,13 @@ public sealed partial class BodyRigSystem
     {
         if (_shown.TryGetValue(uid, out var shown))
         {
-            if (shown.Frame is not { } only)
-                return shown.Trigger == BodyRigTrigger.Pose ? Rehearse(worn, shown.Number, frameTime) : Cycle(worn, frameTime);
+            if (shown is not { } doll || doll.Trigger == BodyRigTrigger.Loop)
+                return null;
 
-            var pose = worn.Variant.Poses.Find(pose => pose.Trigger == shown.Trigger && pose.Number == shown.Number && pose.Index == only);
+            if (doll.Frame is not { } only)
+                return doll.Trigger == BodyRigTrigger.Pose ? Rehearse(worn, doll.Number, frameTime) : Cycle(worn, frameTime);
+
+            var pose = worn.Variant.Poses.Find(pose => pose.Trigger == doll.Trigger && pose.Number == doll.Number && pose.Index == only);
             return pose != null && BakePose(worn.Variant, pose) ? pose : null;
         }
 
@@ -232,6 +240,7 @@ public sealed partial class BodyRigSystem
         SetArt(sprite, BehindKey, body, BodyRigVariant.BehindState);
         SetArt(sprite, BodyKey, body, BodyRigVariant.BodyState);
         SetArt(sprite, FrontKey, body, BodyRigVariant.FrontState);
+        ShowSlices(sprite, worn);
 
         List<string>? gone = null;
         foreach (var (key, state) in worn.Warped)
@@ -313,7 +322,7 @@ public sealed partial class BodyRigSystem
             return false;
 
         _bakedPose = true;
-        var baked = BodyRigBaker.Bake(BodyRigPose.Apply(variant.Rig, posed.Frame), human, variant.Present);
+        var baked = BodyRigBaker.Bake(variant.Rig, human, variant.Present, posed.Frame);
         var bodyStates = BodyStates(baked);
         var mapStates = MapStates(baked);
         _resources.Store(posed.BodyName, variant.Canvas, bodyStates, true);
@@ -359,6 +368,9 @@ public sealed class BodyRigPosed
 
     /// <summary>How far each part is from where it stands, by part and facing.</summary>
     public Vector2i[][] Moves = Array.Empty<Vector2i[]>();
+
+    /// <summary>Per looping part, whether the frame changes it, so that its loops don't play.</summary>
+    public List<bool> Changes = new();
 
     /// <summary>The composites and the clothing maps; null until the frame is first needed.</summary>
     public RSI? Body;

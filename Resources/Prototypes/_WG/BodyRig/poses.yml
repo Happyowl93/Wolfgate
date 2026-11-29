@@ -1,9 +1,10 @@
-# An action for each pose a player can make for a custom body (BodyRigRules.MaxPosesCap). They are named after the poses.
+# An action for each pose and each loop a player can make for a custom body (BodyRigRules.MaxPosesCap and MaxLoopsCap),
+# the loops after the poses. They are named after what they play.
 - type: entity
   abstract: true
   id: WGActionBodyRigPose
   name: Pose
-  description: Hold this pose. Use it again to stop.
+  description: Start this pose or movement. Use it again to stop.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction
@@ -106,3 +107,75 @@
       state: "8"
     event: !type:BodyRigPoseActionEvent
       pose: 7
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose9
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "9"
+    event: !type:BodyRigPoseActionEvent
+      pose: 8
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose10
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "10"
+    event: !type:BodyRigPoseActionEvent
+      pose: 9
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose11
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "11"
+    event: !type:BodyRigPoseActionEvent
+      pose: 10
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose12
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "12"
+    event: !type:BodyRigPoseActionEvent
+      pose: 11
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose13
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "13"
+    event: !type:BodyRigPoseActionEvent
+      pose: 12
+
+- type: entity
+  parent: WGActionBodyRigPose
+  id: WGActionBodyRigPose14
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    icon:
+      sprite: _WG/BodyRig/poses.rsi
+      state: "14"
+    event: !type:BodyRigPoseActionEvent
+      pose: 13

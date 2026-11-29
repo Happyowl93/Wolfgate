@@ -296,6 +296,8 @@ public sealed partial class BodyRigSystem : EntitySystem
             return false;
         }
 
+        // Nothing reads what was drawn again.
+        baked.Slices.ForEach(slice => slice.Sheets.Clear());
         AddPoses(variant);
         _variants[(key, present, tint)] = variant;
         if (_variants.Count > MaxVariants)
@@ -310,6 +312,10 @@ public sealed partial class BodyRigSystem : EntitySystem
         var numbers = new Dictionary<BodyRigTrigger, int>();
         foreach (var animation in variant.Rig.Animations)
         {
+            // Loops are drawn with the standing body.
+            if (animation.Trigger == BodyRigTrigger.Loop)
+                continue;
+
             var number = numbers.GetValueOrDefault(animation.Trigger);
             numbers[animation.Trigger] = number + 1;
             for (var i = 0; i < animation.Frames.Count; i++)
@@ -322,6 +328,7 @@ public sealed partial class BodyRigSystem : EntitySystem
                     Index = i,
                     Frame = animation.Frames[i],
                     Moves = BodyRigPose.Moves(variant.Rig, animation.Frames[i]),
+                    Changes = variant.Baked.Looped.ConvertAll(looped => looped.IsChangedBy(animation.Frames[i])),
                 });
             }
         }
@@ -329,12 +336,22 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private static List<(string, byte[])> BodyStates(BodyRigBaked baked)
     {
-        return new List<(string, byte[])>
+        var states = new List<(string, byte[])>
         {
             (BodyRigVariant.BehindState, baked.Behind),
             (BodyRigVariant.BodyState, baked.Body),
             (BodyRigVariant.FrontState, baked.Front),
         };
+
+        foreach (var slice in baked.Slices)
+        {
+            for (var step = 0; step < slice.Sheets.Count; step++)
+            {
+                states.Add((BodyRigVariant.SliceState(slice, step), slice.Sheets[step]));
+            }
+        }
+
+        return states;
     }
 
     private static List<(string, byte[])> MapStates(BodyRigBaked baked)
@@ -468,6 +485,12 @@ public sealed class BodyRigVariant
     public static string WoundState(int part, int type)
     {
         return $"wound-{part}-{type}";
+    }
+
+    /// <summary>What a run of parts over a depth's composite shows in a step of what loops in it; 0 for rest.</summary>
+    public static string SliceState(BodyRigSlice slice, int step)
+    {
+        return $"{slice.Depth}-{slice.Index}-{step}";
     }
 
     /// <summary>The map of a warped slot for garments too short to wrap around parts.</summary>

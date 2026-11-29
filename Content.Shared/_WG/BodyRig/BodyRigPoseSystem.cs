@@ -12,8 +12,8 @@ using Robust.Shared.Timing;
 namespace Content.Shared._WG.BodyRig;
 
 /// <summary>
-/// Gives a humanoid an action for each pose its player made for its custom body, and keeps track of the one it holds.
-/// Poses are only looks: the client draws the body in them (its BodyRigSystem).
+/// Gives a humanoid an action for each pose its player made for its custom body and each loop played by one, and keeps
+/// track of the pose it holds and the loops that play. Both are only looks: the client draws them (its BodyRigSystem).
 /// </summary>
 public sealed partial class BodyRigPoseSystem : EntitySystem
 {
@@ -24,7 +24,7 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private SharedActionsSystem _actions = default!;
 
-    /// <summary>The action of a pose is this and its number, from 1.</summary>
+    /// <summary>The action of a pose or a loop is this and its number, from 1; the loops are numbered after the poses.</summary>
     private const string ActionPrefix = "WGActionBodyRigPose";
 
     public override void Initialize()
@@ -39,7 +39,7 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
         SubscribeLocalEvent<BodyRigPosesComponent, MobStateChangedEvent>(OnMobStateChanged);
     }
 
-    /// <summary>Poses that end by themselves.</summary>
+    /// <summary>Poses and loops that end by themselves.</summary>
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -49,6 +49,12 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
         {
             if (Held(poses) is { Ends: { } ends } && _timing.CurTime >= poses.Start + ends)
                 SetPose((uid, poses), -1);
+
+            for (var i = 0; i < poses.Loops.Count; i++)
+            {
+                if (poses.Playing[i] is { } start && poses.Loops[i].Ends is { } over && _timing.CurTime >= start + over)
+                    SetLoop((uid, poses), i, false);
+            }
         }
     }
 
@@ -58,48 +64,75 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
         return poses.Pose >= 0 && poses.Pose < poses.Poses.Count ? poses.Poses[poses.Pose] : null;
     }
 
-    /// <summary>Gives a humanoid the poses of its body and an action for each; none for no body.</summary>
+    /// <summary>When one of a body's loops was played with its action, by its place among them all; null while it isn't.</summary>
+    public static TimeSpan? PlayedSince(BodyRigPosesComponent poses, int number)
+    {
+        var index = poses.Loops.FindIndex(loop => loop.Number == number);
+        return index >= 0 && index < poses.Playing.Count ? poses.Playing[index] : null;
+    }
+
+    /// <summary>Gives a humanoid the poses of its body, the loops its player plays and an action for each; none for no body.</summary>
     public void SetPoses(EntityUid uid, BodyRigData? rig)
     {
         var infos = new List<BodyRigPoseInfo>();
+        var loops = new List<BodyRigLoopInfo>();
+        var loop = 0;
+        var mostLoops = _cfg.GetCVar(BodyRigCVars.MaxFrames) > 0 ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxLoops), BodyRigRules.MaxLoopsCap) : 0;
         var most = _cfg.GetCVar(BodyRigCVars.MaxFrames) > 0 ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxPoses), BodyRigRules.MaxPosesCap) : 0;
         foreach (var animation in rig?.Animations ?? new List<BodyRigAnimation>())
         {
-            if (animation.Trigger != BodyRigTrigger.Pose || infos.Count >= most)
+            var name = animation.Name.Replace("[", "").Replace("]", "").Trim();
+            TimeSpan? ends = animation.Play == BodyRigPlay.Once ? TimeSpan.FromMilliseconds(animation.Length) : null;
+            if (animation.Trigger == BodyRigTrigger.Pose && infos.Count < most)
+                infos.Add(new BodyRigPoseInfo(name, animation.Stays, ends));
+
+            if (animation.Trigger != BodyRigTrigger.Loop)
                 continue;
 
-            infos.Add(new BodyRigPoseInfo(
-                animation.Name.Replace("[", "").Replace("]", "").Trim(),
-                animation.Stays,
-                animation.Play == BodyRigPlay.Once ? TimeSpan.FromMilliseconds(animation.Length) : null));
+            if (animation.When == BodyRigWhen.Button && loop < mostLoops)
+                loops.Add(new BodyRigLoopInfo(name, loop, ends));
+
+            loop++;
         }
 
         // A body fitted again keeps its actions where its player put them.
         if (TryComp<BodyRigPosesComponent>(uid, out var known))
         {
-            if (known.Poses.SequenceEqual(infos))
+            if (known.Poses.SequenceEqual(infos) && known.Loops.SequenceEqual(loops))
                 return;
 
             RemComp(uid, known);
         }
 
-        if (infos.Count == 0)
+        if (infos.Count == 0 && loops.Count == 0)
             return;
 
         var poses = AddComp<BodyRigPosesComponent>(uid);
         poses.Poses = infos;
-        for (var i = 0; i < infos.Count; i++)
+        poses.Loops = loops;
+        foreach (var info in infos)
         {
-            if (_actions.AddAction(uid, new EntProtoId($"{ActionPrefix}{i + 1}")) is not { } action)
-                continue;
+            AddAction((uid, poses), info.Name);
+        }
 
-            if (infos[i].Name.Length > 0)
-                _meta.SetEntityName(action, infos[i].Name);
-
-            poses.Actions.Add(action);
+        foreach (var info in loops)
+        {
+            poses.Playing.Add(null);
+            AddAction((uid, poses), info.Name);
         }
 
         Dirty(uid, poses);
+    }
+
+    private void AddAction(Entity<BodyRigPosesComponent> ent, string name)
+    {
+        if (_actions.AddAction(ent, new EntProtoId($"{ActionPrefix}{ent.Comp.Actions.Count + 1}")) is not { } action)
+            return;
+
+        if (name.Length > 0)
+            _meta.SetEntityName(action, name);
+
+        ent.Comp.Actions.Add(action);
     }
 
     private void OnShutdown(Entity<BodyRigPosesComponent> ent, ref ComponentShutdown args)
@@ -116,10 +149,16 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
 
     private void OnAction(Entity<BodyRigPosesComponent> ent, ref BodyRigPoseActionEvent args)
     {
-        if (args.Handled || args.Pose < 0 || args.Pose >= ent.Comp.Poses.Count)
+        var loop = args.Pose - ent.Comp.Poses.Count;
+        if (args.Handled || args.Pose < 0 || loop >= ent.Comp.Loops.Count)
             return;
 
         args.Handled = true;
+        if (loop >= 0)
+        {
+            SetLoop(ent, loop, ent.Comp.Playing[loop] == null);
+            return;
+        }
         SetPose(ent, ent.Comp.Pose == args.Pose ? -1 : args.Pose);
     }
 
@@ -141,8 +180,14 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
 
     private void OnMobStateChanged(Entity<BodyRigPosesComponent> ent, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState != MobState.Alive)
-            SetPose(ent, -1);
+        if (args.NewMobState == MobState.Alive)
+            return;
+
+        SetPose(ent, -1);
+        for (var i = 0; i < ent.Comp.Loops.Count; i++)
+        {
+            SetLoop(ent, i, false);
+        }
     }
 
     /// <summary>Drops the pose held, unless it stays whatever the body does.</summary>
@@ -160,9 +205,21 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
         ent.Comp.Pose = pose;
         ent.Comp.Start = _timing.CurTime;
         Dirty(ent);
-        for (var i = 0; i < ent.Comp.Actions.Count; i++)
+        for (var i = 0; i < ent.Comp.Actions.Count && i < ent.Comp.Poses.Count; i++)
         {
             _actions.SetToggled(ent.Comp.Actions[i], i == pose);
         }
+    }
+
+    private void SetLoop(Entity<BodyRigPosesComponent> ent, int loop, bool plays)
+    {
+        if (ent.Comp.Playing[loop] != null == plays)
+            return;
+
+        ent.Comp.Playing[loop] = plays ? _timing.CurTime : null;
+        Dirty(ent);
+        var action = ent.Comp.Poses.Count + loop;
+        if (action < ent.Comp.Actions.Count)
+            _actions.SetToggled(ent.Comp.Actions[action], plays);
     }
 }

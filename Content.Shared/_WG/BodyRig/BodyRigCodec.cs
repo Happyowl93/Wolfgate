@@ -14,7 +14,7 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 6;
+    private const byte Version = 7;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -34,6 +34,9 @@ public static class BodyRigCodec
     /// <summary>The version that added poses. Likewise only written for bodies with any.</summary>
     private const byte PoseVersion = 6;
 
+    /// <summary>The version that added loops. Likewise only written for bodies with any.</summary>
+    private const byte LoopVersion = 7;
+
     /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
     private const int PartFrames = 1;
 
@@ -43,14 +46,17 @@ public static class BodyRigCodec
     /// <summary>Largest encoded body decoded: every part's sheet and every redrawn one raw, and room for their fields.</summary>
     public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256)
                                           + BodyRigRules.MaxRedrawn * BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)
-                                          + BodyRigRules.MaxTotalFrames * BodyRigRules.MaxPartsCap * 16
+                                          + BodyRigRules.MaxTotalFrames * 2 * BodyRigRules.MaxPartsCap * 16
                                           + 4096;
 
     public static byte[] Encode(BodyRigData rig, bool png)
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        var version = rig.Animations.Count == 0 ? MountVersion : rig.Count(BodyRigTrigger.Pose) == 0 ? AnimationVersion : PoseVersion;
+        var version = rig.Count(BodyRigTrigger.Loop) > 0 ? LoopVersion
+            : rig.Count(BodyRigTrigger.Pose) > 0 ? PoseVersion
+            : rig.Animations.Count > 0 ? AnimationVersion
+            : MountVersion;
         stream.WriteByte(version);
         stream.WriteByte(png ? (byte) 1 : (byte) 0);
         stream.WriteByte((byte) rig.Canvas);
@@ -127,6 +133,12 @@ public static class BodyRigCodec
                 stream.Write(name);
                 stream.WriteByte((byte) animation.Play);
                 stream.WriteByte(animation.Stays ? (byte) 1 : (byte) 0);
+            }
+
+            if (version >= LoopVersion)
+            {
+                stream.WriteByte((byte) (animation.Part + 1));
+                stream.WriteByte((byte) animation.When);
             }
 
             stream.WriteByte((byte) animation.Frames.Count);
@@ -312,9 +324,15 @@ public static class BodyRigCodec
                 animation.Stays = bytes[at++] == 1;
             }
 
+            if (version >= LoopVersion)
+            {
+                animation.Part = bytes[at++] - 1;
+                animation.When = (BodyRigWhen) bytes[at++];
+            }
+
             var frames = bytes[at++];
             total += frames;
-            if (frames > BodyRigRules.MaxFramesCap || total > BodyRigRules.MaxTotalFrames)
+            if (frames > BodyRigRules.MaxFramesCap || total > BodyRigRules.MaxTotalFrames * 2)
                 return false;
 
             for (var n = 0; n < frames; n++)

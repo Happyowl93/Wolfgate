@@ -1,6 +1,6 @@
 namespace Content.Shared._WG.BodyRig;
 
-/// <summary>A body drawn out for the sprite: three composites, a mask per part and a clothing map per warped slot.</summary>
+/// <summary>A body drawn out for the sprite: three composites, what loops over them, a mask per part and a clothing map per warped slot.</summary>
 public sealed class BodyRigBaked
 {
     public int Canvas;
@@ -11,6 +11,12 @@ public sealed class BodyRigBaked
     public byte[] Body = Array.Empty<byte>();
 
     public byte[] Front = Array.Empty<byte>();
+
+    /// <summary>The parts of the body that loop.</summary>
+    public List<BodyRigLooped> Looped = new();
+
+    /// <summary>What is drawn over each depth's composite, which only goes as far as the first looping part.</summary>
+    public readonly List<BodyRigSlice> Slices = new();
 
     /// <summary>Per showing part with a role: white where that part is what shows.</summary>
     public readonly Dictionary<int, byte[]> Masks = new();
@@ -51,15 +57,21 @@ public static class BodyRigBaker
     /// <summary>East and west, after south and north.</summary>
     private const int FirstSide = 2;
 
-    public static BodyRigBaked Bake(BodyRigData rig, BodyRigHuman human, ulong present)
+    /// <param name="frame">The frame of an animation the body is in, in which nothing loops; null while it stands.</param>
+    public static BodyRigBaked Bake(BodyRigData rig, BodyRigHuman human, ulong present, BodyRigFrame? frame = null)
     {
+        var looped = BodyRigLoops.Of(rig);
+        var steady = BodyRigLoops.Steady(rig, looped, frame);
+        var standing = rig;
+        if (frame != null)
+            rig = BodyRigPose.Apply(rig, frame);
+
         var canvas = rig.Canvas;
         var baked = new BodyRigBaked
         {
             Canvas = canvas,
-            Behind = new byte[BodyRigRules.SheetBytes(canvas)],
-            Body = new byte[BodyRigRules.SheetBytes(canvas)],
-            Front = new byte[BodyRigRules.SheetBytes(canvas)],
+            Looped = looped,
+
             Maps = new byte[BodyRigRules.WarpedSlots.Length][],
             ShortMaps = new byte[]?[BodyRigRules.WarpedSlots.Length],
         };
@@ -83,10 +95,6 @@ public static class BodyRigBaker
             var behind = Ordered(rig, showing, f, BodyRigDepth.Behind);
             var body = Ordered(rig, showing, f, BodyRigDepth.Body);
             var front = Ordered(rig, showing, f, BodyRigDepth.Front);
-            Composite(rig, behind, f, baked.Behind);
-            Composite(rig, body, f, baked.Body);
-            Composite(rig, front, f, baked.Front);
-
             var stack = new List<int>(behind);
             stack.AddRange(body);
             stack.AddRange(front);
@@ -100,14 +108,61 @@ public static class BodyRigBaker
                 mask[at] = mask[at + 1] = mask[at + 2] = mask[at + 3] = 255;
             }
 
-            BuildMaps(rig, human, body, f, baked);
+            BuildMaps(steady, human, body, f, baked);
         }
 
+        Draw(rig, standing, showing, frame == null, baked);
         return baked;
     }
 
+    /// <summary>Draws each run of parts, and those that loop in each of their steps.</summary>
+    private static void Draw(BodyRigData rig, BodyRigData standing, bool[] showing, bool steps, BodyRigBaked baked)
+    {
+        var moved = new Dictionary<BodyRigFrame, BodyRigData>();
+        foreach (var slice in BodyRigLoops.Slices(rig, baked.Looped, showing))
+        {
+            var first = new byte[BodyRigRules.SheetBytes(rig.Canvas)];
+            slice.Sheets.Add(first);
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                Composite(rig, slice.Parts[f], f, first);
+                if (!steps || slice.Owner[f] < 0)
+                    continue;
+
+                var looped = baked.Looped[slice.Owner[f]];
+                for (var step = 1; step < looped.Steps; step++)
+                {
+                    if (slice.Sheets.Count <= step)
+                        slice.Sheets.Add(new byte[first.Length]);
+
+                    var frame = looped.Frames[step - 1];
+                    if (!moved.TryGetValue(frame, out var posed))
+                        moved[frame] = posed = BodyRigPose.Apply(standing, frame);
+
+                    Composite(posed, slice.Parts[f], f, slice.Sheets[step]);
+                }
+            }
+
+            switch (slice.Index, slice.Depth)
+            {
+                case (0, BodyRigDepth.Behind):
+                    baked.Behind = first;
+                    break;
+                case (0, BodyRigDepth.Body):
+                    baked.Body = first;
+                    break;
+                case (0, _):
+                    baked.Front = first;
+                    break;
+                default:
+                    baked.Slices.Add(slice);
+                    break;
+            }
+        }
+    }
+
     /// <summary>The showing parts at a depth in a facing, back to front.</summary>
-    private static List<int> Ordered(BodyRigData rig, bool[] showing, int facing, BodyRigDepth depth)
+    internal static List<int> Ordered(BodyRigData rig, bool[] showing, int facing, BodyRigDepth depth)
     {
         var parts = new List<int>();
         for (var i = 0; i < rig.Parts.Count; i++)

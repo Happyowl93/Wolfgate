@@ -208,8 +208,8 @@ public sealed class StudioDraft
             return false;
 
         var fault = BodyRigRules.Validate(StudioDocument.Copy(body), Unfinished);
-        return body.Parts.Count == 0 || fault is null or "wg-body-rig-error-torso" or "wg-body-rig-error-head"
-            or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" or BodyRigRules.PoseNameError;
+        return body.Parts.Count == 0 || fault is "wg-body-rig-error-torso" or "wg-body-rig-error-head"
+            or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" || BodyRigRules.IsDrawable(fault);
     }
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)

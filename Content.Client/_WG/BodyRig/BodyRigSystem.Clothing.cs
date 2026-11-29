@@ -146,7 +146,7 @@ public sealed partial class BodyRigSystem
             {
                 var beside = depth == BodyRigDepth.Behind ? BehindKey : FrontKey;
                 if (Array.IndexOf(rig.Parts[part].Depth, depth) < 0 || layer.ActualRsi is not { } rsi
-                    || !_sprite.LayerMapTryGet(sprite, beside, out var at, false))
+                    || !TryGetTop(sprite, beside, out var at))
                     continue;
 
                 var copy = $"{key}-{depth}";

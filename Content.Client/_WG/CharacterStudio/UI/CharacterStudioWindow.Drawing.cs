@@ -112,7 +112,7 @@ public sealed partial class CharacterStudioWindow
     private int Facing => _canvas.Facing;
 
     /// <summary>Whether something is picked that can be drawn on.</summary>
-    private bool CanDraw => PickedPart != null || PickedMarking?.Art != null;
+    private bool CanDraw => PickedPart != null && !OffLoop || PickedMarking?.Art != null;
 
     private CustomMarkingPlacement Placement => PickedMarking?.Placement ?? CustomMarkingPlacement.Skin;
 
@@ -696,6 +696,9 @@ public sealed partial class CharacterStudioWindow
 
     private void Nudge(int dx, int dy)
     {
+        if (OffLoop)
+            return;
+
         if (PickedPart != null && PoseFrame != null)
         {
             var moves = new Vector2i[CustomMarkingRules.Facings];
@@ -803,6 +806,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Why there is nothing to draw on, or null when there is.</summary>
     private string? NothingPicked => CanDraw
         ? null
+        : OffLoop ? Loc.GetString("wg-character-studio-reason-off-loop", ("part", PartName(PickedLoop!.Part)))
         : Loc.GetString(PickedMarking != null ? "wg-custom-marking-reason-loading" : "wg-character-studio-reason-pick");
 
     /// <summary>

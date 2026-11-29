@@ -40,7 +40,8 @@ By the project owner, 2026-11-28:
 - **Capabilities are capped at 4 per body.**
 - **Animated parts are a maybe.** Don't build them now. Nothing in the body format may rule them out.
   On 2026-11-29 the owner asked for walking animations that players make. Nothing is generated. They then asked
-  for poses on action buttons, any that a player thinks of rather than a fixed set. See "The walk and the poses" below.
+  for poses on action buttons, any that a player thinks of rather than a fixed set, and then for parts that move by
+  themselves. See "The walk, the poses and the loops" below.
 - **The drawing canvas handles 64 pixels.**
 
 Read into that by this design, for the owner to confirm or change:
@@ -193,13 +194,18 @@ change it rather than adding a second one.
 The codec is unmerged, so change it freely. Add a version byte after the magic. A part has a frame count, always 1:
 the frames of an animation turned out to belong to the body, which version 5 adds at the end.
 
-### The walk and the poses
+### The walk, the poses and the loops
 
 - The frames are the body's, up to `wg.body_rig.max_frames`. In each, a part can be moved, or drawn again, or both.
   A frame starts as the body stands, so a part left alone costs nothing and follows later edits of the standing art.
 - A pose is an animation its player names. It starts over after its last frame, stays at it, or lets the body stand
   again, and is kept while the body moves or not. There is no fixed set, and nothing says what a pose is for.
-- All animations together have at most 32 frames, and 48 parts drawn again.
+- A loop belongs to a part: any but the torso, and none that wears clothing in the body's depth or hangs from one that
+  loops. It plays always, when the body stands or moves, or with a button. A part may have several. The inspector says
+  why a part can have none, and in a loop's frames only its part can be changed.
+- The walk and the poses together have at most 32 frames, the loops another 32 and all of them 48 parts drawn again.
+- On the dolls a loop rests until its frame is picked or it is played. Playing the walk or a pose plays the loops too.
+- A loop goes with its part when that is kept in the library, added to a body, mirrored or removed.
 - A panel at the top of the inspector picks what is edited: the standing body or one of the frames. The tools are the
   same for both, so there is no separate animator. Arrange moves the part and what hangs from it. Draw makes the part
   its own art in that frame.

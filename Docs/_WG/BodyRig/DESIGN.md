@@ -145,7 +145,25 @@ Where the code differs from the plan below, and why:
 - **Poses are actions.** `BodyRigPoseSystem` gives the wearer an action for each pose, with its number as the icon and its
   name as the tooltip, when its limbs are fitted. `BodyRigPosesComponent` sends which one is held and since when, and
   each client finds the frame from that. Moving, falling and getting up end a pose that isn't kept, and losing
-  consciousness ends any. The eight actions are prototypes (`poses.yml`), one for each pose of `MaxPosesCap`.
+  consciousness ends any. The actions are prototypes (`poses.yml`), one for each pose of `MaxPosesCap` and each loop
+  of `MaxLoopsCap`.
+- **Loops are animations of one part** (`BodyRigTrigger.Loop`) and all that hangs from it: they may change nothing else.
+  No code knows what a tail is. The composite of a depth stops at the first looping part in its order, and what draws
+  from there on are runs of parts on layers of their own (`BodyRigSlice`), every other one a looping part, so order and
+  depth hold. A run's steps are states of the standing body's RSI, made once. No picture of the rest of the body is
+  made for a loop, so loops, the walk and poses run side by side without multiplying.
+- **Which loop shows** is read on each client. Of one part's loops, that started with its button goes first, then one
+  for standing or moving, then one that always plays. A frame of the walk or a pose that changes the part itself shows
+  it as drawn there; one that only carries it along shifts its layers. Only the living loop. A loop with a button is
+  an action after those of the poses and neither moving nor falling ends it; consciousness lost does.
+- **A looping part wears nothing in its depth.** Clothing is one warp of the whole body per frame, so a part that wears
+  it would need a map for every step of every loop with every frame. A part drawn behind or in front, or that wears
+  nothing (`BodyRigWear.None` or `Under`), may loop. Clothing is cut only around what such a part covers in every step
+  (`BodyRigLoops.Steady`), so it doesn't flicker.
+- **Loops can't hide a body**: what stays in every step must show the pixels a body must, in the walk and poses too.
+- **Markings over a looping part** are cut apart (`CustomMarkingSystem.PiecesOf`): its piece moves with it. Where a
+  step draws the part again the piece stays as it is and can't follow the new shape. A marking on the hair is one piece.
+- **Stored in version 7**, written only for a body that has loops, so no other body's hash changes.
 - **At most 192 baked frames** are kept over all bodies beyond those shown.
 - **What a frame moves besides the parts**: hair, hats, masks, held items and mounted gear go with the part that carries
   them (`BodyRigPose.Carrier`), and markings pixel by pixel with the part under them. Wounds shift with their part.
@@ -366,7 +384,7 @@ One pull request each. Stop after each for review.
 3. **The builder.**
 4. **Gameplay follows the body.**
 5. **Wounds and lost parts.**
-6. **Later, each on its own:** drawing in the game (built); a walking animation (built); poses (built); glowing pixels; parts tinted by skin colour;
+6. **Later, each on its own:** drawing in the game (built); a walking animation (built); poses (built); loops (built); glowing pixels; parts tinted by skin colour;
    a pivot for lying down and a seat anchor for chairs, beds and being carried; a few fixed collision sizes; a
    repaint of clothing-less parts in the garment's colours (`drape` in `rig.py`; it needs a palette shader).
 

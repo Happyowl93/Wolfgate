@@ -576,7 +576,9 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Gives the picked part other art, in the frame picked only or as it stands.</summary>
     private void ImportPart(byte[] pixels)
     {
-        if (PoseFrame != null)
+        if (OffLoop)
+            SetStatus(NothingPicked!, true);
+        else if (PoseFrame != null)
             EditFrame((_, frame) => frame.Ensure(_pick.Id).Pixels = pixels);
         else
             EditPart(part => part.Pixels = pixels);

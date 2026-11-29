@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Client._WG.Genitals;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.Genitals.Events;
 using Content.Shared.Humanoid;
@@ -269,10 +270,14 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         RemoveErase(sprite);
         for (var i = 0; i < MaxLayers; i++)
         {
-            _bodyRig.ReleaseLayer(ent, LayerKey(i));
-            _bodyRig.ReleaseLayer(ent, GlowKey(i));
-            _sprite.RemoveLayer(sprite, LayerKey(i), false);
-            _sprite.RemoveLayer(sprite, GlowKey(i), false);
+            for (var piece = WholeBody; piece < BodyRigRules.MaxLoopsCap; piece++)
+            {
+                foreach (var key in new[] { OnLoop(LayerKey(i), piece), OnLoop(GlowKey(i), piece) })
+                {
+                    _bodyRig.ReleaseLayer(ent, key);
+                    _sprite.RemoveLayer(sprite, key, false);
+                }
+            }
         }
 
         // On a custom body the body's parts own the art, and erase masks don't apply.
@@ -308,12 +313,8 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             if (cut is not { } shown)
                 continue;
 
-            var poses = rig == null ? null : PosesOf(sprite, marking, rsi, rig, canvas);
             if (rig == null && TryGetErase(marking.Hash, out var mask))
                 CustomMarkingErase.Add(erase, mask);
-
-            if (shown.Rsi == null && shown.Glow == null)
-                continue;
 
             // Clothing that hides part of the body hides the art on that part, which ArtFor has cut out already;
             // the rest of the marking stays, under or over the clothing as its placement has it. Art on the hair
@@ -322,26 +323,37 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                           || !ent.Comp.HiddenLayers.ContainsKey(HumanoidVisualLayers.Hair)
                           && !ent.Comp.PermanentlyHidden.Contains(HumanoidVisualLayers.Hair);
 
-            if (shown.Rsi != null)
+            foreach (var piece in PiecesOf(rig, marking.Placement, canvas))
             {
-                var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
-                _sprite.LayerMapSet(sprite, LayerKey(i), layer);
-                _sprite.LayerSetVisible(sprite, layer, visible);
-                if (rig != null)
-                    PlaceOnRig(sprite, marking, canvas, LayerKey(i), layer, shown.Rsi, poses!, posed => posed.Rsi);
+                if (piece != WholeBody && ArtForRig(sprite, marking, rsi, rig!, canvas, piece) is { } onLoop)
+                    shown = onLoop;
 
-                depth = layer + 1;
-            }
+                var poses = rig == null ? null : PosesOf(sprite, marking, rsi, rig, canvas, piece);
+                if (shown.Rsi != null)
+                {
+                    var key = OnLoop(LayerKey(i), piece);
+                    var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
+                    _sprite.LayerMapSet(sprite, key, layer);
+                    _sprite.LayerSetVisible(sprite, layer, visible);
+                    if (rig != null)
+                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Rsi, poses!, posed => posed.Rsi, piece);
 
-            // The glowing pixels go just over the lit ones, drawn unshaded.
-            if (shown.Glow != null)
-            {
-                var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Glow, depth);
-                _sprite.LayerMapSet(sprite, GlowKey(i), layer);
-                spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
-                _sprite.LayerSetVisible(sprite, layer, visible);
-                if (rig != null)
-                    PlaceOnRig(sprite, marking, canvas, GlowKey(i), layer, shown.Glow, poses!, posed => posed.Glow);
+                    depth = layer + 1;
+                }
+
+                // The glowing pixels go just over the lit ones, drawn unshaded.
+                if (shown.Glow != null)
+                {
+                    var key = OnLoop(GlowKey(i), piece);
+                    var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Glow, depth);
+                    _sprite.LayerMapSet(sprite, key, layer);
+                    spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
+                    _sprite.LayerSetVisible(sprite, layer, visible);
+                    if (rig != null)
+                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Glow, poses!, posed => posed.Glow, piece);
+
+                    depth = layer + 1;
+                }
             }
 
             if (visible && rig == null)

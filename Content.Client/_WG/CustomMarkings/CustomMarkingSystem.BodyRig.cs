@@ -78,7 +78,7 @@ public sealed partial class CustomMarkingSystem
                 if (_sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) && cuffs > front)
                     return cuffs;
 
-                return OverMarkings(sprite, front + 1);
+                return OverMarkings(sprite, _bodyRig.TryGetTop(sprite, BodyRigSystem.FrontKey, out var top) ? top + 1 : front + 1);
             default:
                 if (!_sprite.LayerMapTryGet(sprite, BodyRigSystem.BodyKey, out var body, false))
                     return null;
@@ -86,7 +86,7 @@ public sealed partial class CustomMarkingSystem
                 if (_sprite.LayerMapTryGet(sprite, "jumpsuit", out var jumpsuit, false) && jumpsuit > body)
                     return jumpsuit;
 
-                return OverMarkings(sprite, body + 1);
+                return OverMarkings(sprite, _bodyRig.TryGetTop(sprite, BodyRigSystem.BodyKey, out var over) ? over + 1 : body + 1);
         }
     }
 
@@ -95,14 +95,43 @@ public sealed partial class CustomMarkingSystem
     {
         for (var i = 0; i < MaxLayers; i++)
         {
-            if (_sprite.LayerMapTryGet(sprite, LayerKey(i), out var lit, false) && lit == index)
-                index++;
+            for (var looped = WholeBody; looped < BodyRigRules.MaxLoopsCap; looped++)
+            {
+                if (_sprite.LayerMapTryGet(sprite, OnLoop(LayerKey(i), looped), out var lit, false) && lit == index)
+                    index++;
 
-            if (_sprite.LayerMapTryGet(sprite, GlowKey(i), out var glow, false) && glow == index)
-                index++;
+                if (_sprite.LayerMapTryGet(sprite, OnLoop(GlowKey(i), looped), out var glow, false) && glow == index)
+                    index++;
+            }
         }
 
         return index;
+    }
+
+    /// <summary>For all of a marking that lies on no part whose loops move it.</summary>
+    private const int WholeBody = -1;
+
+    /// <summary>The key of the layer of a marking's piece on a looping part, from that of the rest of it.</summary>
+    public static string OnLoop(string key, int looped)
+    {
+        return looped == WholeBody ? key : $"{key}-loop-{looped}";
+    }
+
+    /// <summary>
+    /// What a marking on a body is drawn as: the body's looping parts whose loops move, each with a piece of it, and
+    /// the rest. Art at the hair anchor is moved with the hair already.
+    /// </summary>
+    private static IEnumerable<int> PiecesOf(BodyRigVariant? rig, CustomMarkingPlacement placement, int canvas)
+    {
+        yield return WholeBody;
+        if (rig == null || IsHairAnchored(placement, canvas))
+            yield break;
+
+        for (var i = 0; i < rig.Baked.Looped.Count; i++)
+        {
+            if (rig.Baked.Looped[i].Travels)
+                yield return i;
+        }
     }
 
     /// <summary>How deep a placement lies among a custom body's parts: parts at a depth below this draw under the art.</summary>
@@ -228,13 +257,17 @@ public sealed partial class CustomMarkingSystem
     /// What to draw for a marking on a custom body: the drawing without what lies on a lost part or, with the reach
     /// limit, off the body. Null for art that can't be read.
     /// </summary>
-    /// <param name="posed">The frame the body is in, which moves the art along with the parts it lies on.</param>
+    /// <param name="piece">The looping part whose piece is drawn, or <see cref="WholeBody"/> for the rest.</param>
+    /// <param name="step">The step of that part's loops, which moves the art along with what it lies on.</param>
+    /// <param name="posed">The frame the body is in, which does so too.</param>
     private Shown? ArtForRig(
         Entity<SpriteComponent?> sprite,
         CustomMarking marking,
         RSI whole,
         BodyRigVariant rig,
         int canvas,
+        int piece = WholeBody,
+        int step = 0,
         BodyRigPosed? posed = null)
     {
         var extras = FindRigExtras(sprite);
@@ -251,8 +284,10 @@ public sealed partial class CustomMarkingSystem
             key.Append(extra.Hidden ? '-' : '+');
         }
 
+        var looped = new List<int>(PiecesOf(rig, marking.Placement, canvas));
+        key.Append('|').Append(piece).Append('|').Append(step);
         if (posed != null)
-            key.Append('|').Append(posed.Trigger).Append(posed.Index);
+            key.Append('|').Append(posed.Trigger).Append('|').Append(posed.Number).Append('|').Append(posed.Index);
 
         var cutKey = key.ToString();
         if (_cut.TryGetValue(cutKey, out var known))
@@ -273,11 +308,26 @@ public sealed partial class CustomMarkingSystem
         var head = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Hair, -1);
         // Art at the hair anchor is moved with the hair already.
         var anchored = IsHairAnchored(marking.Placement, canvas);
-        return _cut[cutKey] = CutBy(marking.Hash, whole, Gone, posed == null ? null : Move);
+        var moves = posed?.Moves ?? (step > 0 ? rig.Baked.Looped[piece].Moves[step - 1] : null);
+        return _cut[cutKey] = CutBy(marking.Hash, whole, Gone, moves == null ? null : Move);
+
+        int PieceOf(int facing, int owner)
+        {
+            if (owner == CustomMarkingSections.None || owner > limbs)
+                return WholeBody;
+
+            var part = orders[facing][owner - 1];
+            return looped.Exists(InPiece) ? looped.Find(InPiece) : WholeBody;
+
+            bool InPiece(int at) => at != WholeBody && rig.Baked.Looped[at].Parts[part];
+        }
 
         bool Gone(int facing, int x, int y)
         {
             var owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
+            if (PieceOf(facing, owner) != piece)
+                return true;
+
             if (owner == CustomMarkingSections.None)
                 return reach;
 
@@ -288,18 +338,24 @@ public sealed partial class CustomMarkingSystem
         {
             int owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
             var part = owner == CustomMarkingSections.None ? torso : owner <= limbs ? orders[facing][owner - 1] : head;
-            var by = part < 0 ? Vector2i.Zero : posed!.Moves[part][facing];
-            return (anchored && head >= 0 ? by - posed!.Moves[head][facing] : by, owner);
+            var by = part < 0 ? Vector2i.Zero : moves![part][facing];
+            return (anchored && head >= 0 ? by - moves![head][facing] : by, owner);
         }
     }
 
-    /// <summary>What to draw for a marking in each frame of a body's animations, made when the frame first shows.</summary>
-    private Func<BodyRigPosed, Shown?> PosesOf(Entity<SpriteComponent?> sprite, CustomMarking marking, RSI whole, BodyRigVariant rig, int canvas)
+    /// <summary>What to draw for a piece of a marking in each step of its loops, or frame of a body's animations, made when it first shows.</summary>
+    private Func<int, BodyRigPosed?, Shown?> PosesOf(
+        Entity<SpriteComponent?> sprite,
+        CustomMarking marking,
+        RSI whole,
+        BodyRigVariant rig,
+        int canvas,
+        int piece)
     {
-        var made = new Dictionary<BodyRigPosed, Shown?>();
-        return posed => made.TryGetValue(posed, out var known)
+        var made = new Dictionary<(int, BodyRigPosed?), Shown?>();
+        return (step, posed) => made.TryGetValue((step, posed), out var known)
             ? known
-            : made[posed] = ArtForRig(sprite, marking, whole, rig, canvas, posed);
+            : made[(step, posed)] = ArtForRig(sprite, marking, whole, rig, canvas, piece, step, posed);
     }
 
     /// <summary>
@@ -348,17 +404,39 @@ public sealed partial class CustomMarkingSystem
         string key,
         int layer,
         RSI standing,
-        Func<BodyRigPosed, Shown?> poses,
-        Func<Shown, RSI?> art)
+        Func<int, BodyRigPosed?, Shown?> poses,
+        Func<Shown, RSI?> art,
+        int piece)
     {
-        _bodyRig.FollowFrames(sprite.Owner, key, posed =>
+        var offset = CanvasOffset(sprite.Owner, canvas);
+        _sprite.LayerSetOffset(sprite, layer, offset);
+        if (piece == WholeBody)
         {
-            var shown = posed == null ? null : poses(posed);
+            _bodyRig.FollowFrames(sprite.Owner, key, posed => Show(0, posed, Vector2.Zero));
+        }
+        else
+        {
+            _bodyRig.FollowLoop(sprite.Owner, key, piece, step => Show(step.Step, step.Posed, step.Move));
+        }
+
+        void Show(int step, BodyRigPosed? posed, Vector2 move)
+        {
+            if (!_sprite.LayerMapTryGet(sprite, key, out var index, false) || sprite.Comp![index] is not SpriteComponent.Layer shows)
+                return;
+
+            var shown = step == 0 && posed == null ? null : poses(step, posed);
             var rsi = shown == null ? standing : art(shown) ?? standing;
-            if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
-                _sprite.LayerSetRsi(sprite, index, rsi, CustomMarkingResources.State);
-        });
-        _sprite.LayerSetOffset(sprite, layer, CanvasOffset(sprite.Owner, canvas));
+            if (piece != WholeBody)
+                _sprite.LayerSetOffset(sprite, index, offset + move);
+
+            if (shows.ActualRsi == rsi)
+                return;
+
+            // Another picture starts a layer over, and the marking's own animation goes on.
+            var time = shows.AnimationTime;
+            _sprite.LayerSetRsi(sprite, index, rsi, CustomMarkingResources.State);
+            _sprite.LayerSetAnimationTime(sprite, index, time);
+        }
         if (IsHairAnchored(marking.Placement, canvas))
             _bodyRig.AnchorLayer(sprite.Owner, key, BodyRigAnchorSlot.Hair);
     }

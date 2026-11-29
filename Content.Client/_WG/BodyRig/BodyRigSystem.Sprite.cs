@@ -70,6 +70,18 @@ public sealed partial class BodyRigSystem
 
         public float Elapsed;
 
+        /// <summary>The runs of parts over the composites, each with its layer.</summary>
+        public readonly List<(BodyRigSlice Slice, string Key)> Slices = new();
+
+        /// <summary>How long each of the body's loops has played, in milliseconds; <see cref="Resting"/> for one that doesn't.</summary>
+        public float[] LoopTimes = Array.Empty<float>();
+
+        /// <summary>The step each looping part shows, 0 at rest.</summary>
+        public int[] Steps = Array.Empty<int>();
+
+        /// <summary>What other systems do to layers of theirs on a looping part when its step or its place changes.</summary>
+        public readonly Dictionary<string, (int Looped, Action<BodyRigStep> Change)> LoopFollowers = new();
+
         /// <summary>What other systems do to layers of theirs when the frame changes.</summary>
         public readonly Dictionary<string, Action<BodyRigPosed?>> Followers = new();
     }
@@ -152,6 +164,7 @@ public sealed partial class BodyRigSystem
             return;
 
         worn.Followers.Remove(key);
+        worn.LoopFollowers.Remove(key);
         if (worn.Anchored.Remove(key))
             worn.Hidden.Remove(key);
     }
@@ -207,6 +220,11 @@ public sealed partial class BodyRigSystem
 
         var worn = new Worn { Variant = variant, Step = old?.Step ?? 0, Elapsed = old?.Elapsed ?? 0 };
         _worn[uid] = worn;
+        // Losing a limb doesn't start the loops over.
+        worn.Steps = old?.Variant.Key == key ? old.Steps : new int[variant.Baked.Looped.Count];
+        worn.LoopTimes = old?.Variant.Key == key ? old.LoopTimes : new float[variant.Rig.Count(BodyRigTrigger.Loop)];
+        if (old?.Variant.Key != key)
+            Array.Fill(worn.LoopTimes, Resting);
         var offset = BodyOffset(variant.Rig);
 
         var behind = _sprite.AddRsiLayer(sprite, BodyRigVariant.BehindState, variant.Body, 0);
@@ -231,6 +249,7 @@ public sealed partial class BodyRigSystem
         var front = _sprite.AddRsiLayer(sprite, BodyRigVariant.FrontState, variant.Body, frontIndex);
         _sprite.LayerMapSet(sprite, FrontKey, front);
         _sprite.LayerSetOffset(sprite, front, offset);
+        AddSlices(sprite, worn);
 
         // Species markings go with the species' body, except hair and beards, which sit at the hair anchor.
         var hair = new HashSet<string>();
@@ -306,6 +325,11 @@ public sealed partial class BodyRigSystem
         _sprite.RemoveLayer(sprite, FrontKey, false);
         if (_worn.TryGetValue(sprite.Owner, out var worn))
         {
+            foreach (var (_, slice) in worn.Slices)
+            {
+                _sprite.RemoveLayer(sprite, slice, false);
+            }
+
             foreach (var wound in worn.Wounds.Keys)
             {
                 _sprite.RemoveLayer(sprite, wound, false);
@@ -355,18 +379,30 @@ public sealed partial class BodyRigSystem
     private static Vector2 AnchorOffset(Vector2 origin, BodyRigAnchor anchor, Worn worn)
     {
         var offset = origin + new Vector2(anchor.X[worn.Facing], -anchor.Y[worn.Facing]) / EyeManager.PixelsPerMeter;
-        return worn.Posed == null
+        return worn.Posed == null && worn.Steps.Length == 0
             ? offset
             : offset + MoveOffset(worn, BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part));
     }
 
-    /// <summary>How far the frame shown moves what is on a part.</summary>
+    /// <summary>How far the frame shown and the part's loop move what is on a part.</summary>
     private static Vector2 MoveOffset(Worn worn, int part)
     {
-        if (worn.Posed is not { } posed || part < 0 || worn.Facing < 0)
+        if (part < 0 || worn.Facing < 0)
             return Vector2.Zero;
 
-        var move = posed.Moves[part][worn.Facing];
+        var move = worn.Posed?.Moves[part][worn.Facing] ?? Vector2i.Zero;
+        var looped = worn.Variant.Baked.Looped;
+        for (var i = 0; i < looped.Count; i++)
+        {
+            if (looped[i].Parts[part] && worn.Steps[i] > 0)
+                move += looped[i].Moves[worn.Steps[i] - 1][part][worn.Facing];
+        }
+
+        return ToOffset(move);
+    }
+
+    private static Vector2 ToOffset(Vector2i move)
+    {
         return new Vector2(move.X, -move.Y) / EyeManager.PixelsPerMeter;
     }
 
@@ -402,6 +438,7 @@ public sealed partial class BodyRigSystem
 
             UpdateMotion(uid, worn, frameTime);
             UpdateWorn(uid, worn, false);
+            UpdateLoops(uid, worn, frameTime);
         }
 
         if (gone == null)
@@ -440,6 +477,8 @@ public sealed partial class BodyRigSystem
             return;
 
         worn.Facing = facing;
+        // Another part may loop in a run in this facing.
+        ShowSlices(sprite, worn);
         PlaceAll(sprite, worn);
         ShowGear(sprite, worn);
     }
@@ -453,7 +492,12 @@ public sealed partial class BodyRigSystem
                 _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, worn));
         }
 
-        if (worn.Variant.Poses.Count == 0)
+        foreach (var (key, (looped, change)) in worn.LoopFollowers)
+        {
+            change(StepOf(worn, looped));
+        }
+
+        if (worn.Variant.Poses.Count == 0 && worn.Steps.Length == 0)
             return;
 
         foreach (var (key, part) in worn.Wounds)
@@ -492,7 +536,7 @@ public sealed partial class BodyRigSystem
 
                 if (!_sprite.LayerMapTryGet(sprite, key, out var index, false))
                 {
-                    if (!_sprite.LayerMapTryGet(sprite, BodyKey, out var body, false))
+                    if (!TryGetTop(sprite, BodyKey, out var body))
                         return;
 
                     index = _sprite.AddRsiLayer(sprite, state, variant.Body, body + 1);

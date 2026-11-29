@@ -139,26 +139,37 @@ wg-character-studio-view-grid = Grid
 wg-character-studio-view-grid-tooltip = Show the pixel grid.
 wg-character-studio-used-colours = Used
 
-## Walk and poses
+## Walk, poses and loops
 
-wg-character-studio-motion = Walk and poses
+wg-character-studio-motion = Animations
 wg-character-studio-motion-walk = Walk
-wg-character-studio-motion-pick-tooltip = Select the walk or a pose to change its frames.
+wg-character-studio-motion-pick-tooltip = Select the walk, a pose or a loop to change its frames.
 wg-character-studio-pose-item = Pose { $number }: { $name }
 wg-character-studio-pose-default = Pose { $number }
 wg-character-studio-pose-new = New pose
 wg-character-studio-pose-new-tooltip = Add a pose. In the game, each pose has a button with its number on the action bar.
 wg-character-studio-pose-name = Name
-wg-character-studio-pose-name-tooltip = Give the pose a name that no other pose has. The button of the pose shows it in the game.
+wg-character-studio-pose-name-tooltip = Give the pose a name that no other pose or loop has. The button of the pose shows it in the game.
 wg-character-studio-pose-delete = Delete this pose.
 wg-character-studio-pose-end = Then
 wg-character-studio-pose-play-tooltip = Select what occurs after the last frame.
 wg-character-studio-pose-play-loop = Start again
 wg-character-studio-pose-play-hold = Hold the last frame
-wg-character-studio-pose-play-once = Stand again
+wg-character-studio-pose-play-once = Stop
 wg-character-studio-pose-stays = Keep the pose when you move
 wg-character-studio-pose-stays-tooltip = If this is off, the pose stops when you move, lie down or fall. If this is on, the pose replaces the walk until you stop it.
 wg-character-studio-pose-time-tooltip = The time that this frame shows, in seconds: { $min } to { $max }.
+wg-character-studio-loop-item = Loop: { $name }
+wg-character-studio-loop-new = New loop
+wg-character-studio-loop-new-tooltip = Add a loop to the selected part. A loop moves only this part and the parts attached to it. Use it for a tail, ears or eyes.
+wg-character-studio-loop-name-tooltip = Give the loop a name that no other pose or loop has. If the loop has a button, the button shows the name.
+wg-character-studio-loop-delete = Delete this loop.
+wg-character-studio-loop-when = Plays
+wg-character-studio-loop-when-tooltip = Select when the loop plays. If the part has more than one loop, a loop with a button replaces the others.
+wg-character-studio-loop-when-always = Always
+wg-character-studio-loop-when-standing = When you stand
+wg-character-studio-loop-when-moving = When you move
+wg-character-studio-loop-when-button = With a button
 wg-character-studio-motion-make = Make frames
 wg-character-studio-motion-make-tooltip = Add the first frame of the walk. The game plays the frames when your character walks or runs. A body without frames does not change when it moves.
 wg-character-studio-motion-standing = Standing
@@ -178,6 +189,8 @@ wg-character-studio-motion-reset-tooltip = In this frame, put the selected part 
 wg-character-studio-reason-pose = Select a frame first.
 wg-character-studio-reason-max-frames = An animation can have a maximum of { $max } frames.
 wg-character-studio-reason-max-poses = A body can have a maximum of { $max } poses.
+wg-character-studio-reason-max-loops = A body can have a maximum of { $max } loops.
+wg-character-studio-reason-off-loop = This loop changes only { $part } and the parts attached to it.
 wg-character-studio-reason-standing = Select Standing first. The frames use the same setting.
 
 ## Inspector

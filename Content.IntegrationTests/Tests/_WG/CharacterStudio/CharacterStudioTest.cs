@@ -1099,6 +1099,120 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Control<Control>("_poseControls").Visible, Is.False);
     }
 
+    /// <summary>A player gives a part a loop: frames that change nothing but that part, played when they want.</summary>
+    [Test]
+    public async Task MakesLoops()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await Click("_customButton");
+        await RunTicks(10);
+        var head = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
+        var eyes = Doc.Body!.Parts.FindIndex(p => p.Tint == BodyRigTint.Eyes);
+        Assert.That(eyes, Is.GreaterThanOrEqualTo(0));
+        await Pick(StudioPick.Body);
+        Assert.That(Control<Button>("_newLoop").Disabled, Is.True, "No part is picked.");
+        await Pick(StudioPick.Part(head));
+        Assert.That(Control<Button>("_newLoop").Disabled, Is.True, "The head wears clothing.");
+        Assert.That(Control<Button>("_newLoop").ToolTip, Does.Contain("clothing"));
+        await Pick(StudioPick.Part(eyes));
+        Assert.That(Control<Button>("_newLoop").Disabled, Is.False);
+        await Click("_newLoop");
+
+        async Task Call(string method, params object[] arguments)
+        {
+            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod(method, Private)!.Invoke(_window, arguments));
+            await RunTicks(2);
+        }
+
+        BodyRigAnimation Loop() => Doc.Body!.Animation(BodyRigTrigger.Loop)!;
+
+        Assert.That(Loop().Part, Is.EqualTo(eyes));
+        Assert.That(Loop().Name, Is.Not.Empty);
+        Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(100));
+        Assert.That(Control<Control>("_loopRow").VisibleInTree, Is.True);
+
+        // Nothing of the panel is covered or cut off, with the most settings a loop has and its frames shown.
+        await Call("EditPose", (Action<BodyRigAnimation>) (loop => loop.When = BodyRigWhen.Button));
+        await Client.WaitAssertion(() =>
+        {
+            _window.SetSize = new Vector2(1240, 690);
+            _window.Measure(new Vector2(1240, 690));
+            _window.Arrange(UIBox2.FromDimensions(Vector2.Zero, new Vector2(1240, 690)));
+            var panel = Control<Control>("_posePanel");
+            var bottom = float.MinValue;
+            foreach (var row in panel.Children.Where(c => c.Visible).SelectMany(c => c.Children).Where(c => c.VisibleInTree))
+            {
+                Assert.That(row.Position.X + row.Width, Is.LessThanOrEqualTo(panel.Width + 1), $"{row} is cut off.");
+                bottom = MathF.Max(bottom, row.Height);
+            }
+
+            Assert.That(bottom, Is.GreaterThan(0));
+            Assert.That(Control<Control>("_canvas").Size.X, Is.GreaterThanOrEqualTo(256), "The canvas has room to draw in.");
+        });
+        await Call("EditPose", (Action<BodyRigAnimation>) (loop => loop.When = BodyRigWhen.Always));
+        Assert.That(Control<CheckBox>("_poseStays").Visible, Is.False);
+        Assert.That(Control<Control>("_poseEnd").Visible, Is.False, "It always plays.");
+        await Call("EditPose", (Action<BodyRigAnimation>) (loop => loop.When = BodyRigWhen.Button));
+        Assert.That(Control<Control>("_poseEnd").Visible, Is.True);
+        await Call("EditPose", (Action<BodyRigAnimation>) (loop => loop.When = BodyRigWhen.Always));
+
+        // The eyes move, and nothing else can be changed in its frames.
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Arrange));
+        await Call("Arrow", 0, 1);
+        Assert.That(Loop().Frames[0].Get(eyes)!.Y[0], Is.EqualTo(1));
+        await Pick(StudioPick.Part(head));
+        var before = BodyRigCodec.Encode(Doc.Body!, false);
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Call("Arrow", 0, 1);
+        await Call("Nudge", 1, 0);
+        Assert.That(BodyRigCodec.Encode(Doc.Body!, false), Is.EqualTo(before));
+        await Client.WaitPost(() => _window.PickMotion(BodyRigTrigger.Loop, 0));
+        Assert.That(Control<Button>("_newLoop").Disabled, Is.False, "Picking a loop picks its part, which may have another.");
+        await Click("_addPose");
+        await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Get(eyes)!.Y = new[] { 2, 2, 2, 2 }));
+        Assert.That(Loop().Frames.ConvertAll(frame => frame.Get(eyes)!.Y[0]), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(Control<Button>("_errorButton").Visible, Is.False, Control<Button>("_errorButton").Text);
+
+        // The dolls show the frame picked, rest while the body stands, and play.
+        await RunTicks(40);
+        await Client.WaitAssertion(() => Assert.That(bodies.StepOf(Dolls[0]!.Value, 0), Is.EqualTo(2)));
+        await Client.WaitPost(() => _window.PickPose(-1));
+        await RunTicks(5);
+        await Client.WaitAssertion(() => Assert.That(bodies.StepOf(Dolls[0]!.Value, 0), Is.Zero));
+        await Click("_playMotion");
+        var seen = new HashSet<int>();
+        for (var i = 0; i < 60; i++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() => seen.Add(bodies.StepOf(Dolls[0]!.Value, 0)));
+        }
+
+        Assert.That(seen, Is.SupersetOf(new[] { 1, 2 }));
+        Assert.That(seen.Max(), Is.EqualTo(2));
+        Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "Blinker").Encode())?.Body?.Animation(BodyRigTrigger.Loop)?.Part, Is.EqualTo(eyes));
+
+        // Clothing given to the part afterwards is a fault that is told and doesn't stop the work.
+        await Call("EditBody", (Action<BodyRigData>) (body => body.Parts[eyes].WearAll(BodyRigWear.Head)));
+        await RunTicks(10);
+        Assert.That(Control<Button>("_errorButton").Visible, Is.True);
+        Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "Blinker").Encode()), Is.Not.Null);
+        await Click("_undoButton");
+        Assert.That(Control<Button>("_errorButton").Visible, Is.False);
+
+        await Client.WaitPost(() => _window.PickMotion(BodyRigTrigger.Loop, 0));
+        while (Doc.Body!.Count(BodyRigTrigger.Loop) < BodyRigRules.MaxLoopsCap)
+        {
+            await Call("NewLoop");
+        }
+
+        Assert.That(Control<Button>("_newLoop").Disabled, Is.True);
+        await Call("NewLoop");
+        Assert.That(Doc.Body!.Count(BodyRigTrigger.Loop), Is.EqualTo(BodyRigRules.MaxLoopsCap));
+        await Click("_dropPose");
+        Assert.That(Doc.Body!.Count(BodyRigTrigger.Loop), Is.EqualTo(BodyRigRules.MaxLoopsCap - 1));
+        Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(100 + BodyRigRules.MaxLoopsCap - 2));
+    }
+
     /// <summary>A player makes poses of their own: named, with frames, and with what comes after the last of them.</summary>
     [Test]
     public async Task MakesPoses()

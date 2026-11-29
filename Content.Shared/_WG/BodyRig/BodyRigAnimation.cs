@@ -10,11 +10,30 @@ public enum BodyRigTrigger : byte
     /// <summary>Walking and running.</summary>
     Walk,
 
-    /// <summary>The player strikes it. The only one a body may have several of, each with a name.</summary>
+    /// <summary>The player strikes it. A body may have several, each with a name.</summary>
     Pose,
+
+    /// <summary>It plays on one part and all attached to it, whatever the rest of the body does. Several, with names too.</summary>
+    Loop,
 }
 
-/// <summary>What a pose does after its last frame.</summary>
+/// <summary>When a loop plays.</summary>
+[Serializable, NetSerializable]
+public enum BodyRigWhen : byte
+{
+    Always,
+
+    /// <summary>While the body goes nowhere.</summary>
+    Standing,
+
+    /// <summary>While it walks or runs.</summary>
+    Moving,
+
+    /// <summary>From when its player uses its action until they use it again.</summary>
+    Button,
+}
+
+/// <summary>What a pose or a loop does after its last frame.</summary>
 [Serializable, NetSerializable]
 public enum BodyRigPlay : byte
 {
@@ -24,7 +43,7 @@ public enum BodyRigPlay : byte
     /// <summary>It stays at its last frame.</summary>
     Hold,
 
-    /// <summary>The body stands again.</summary>
+    /// <summary>The body stands again, or the part a loop plays on.</summary>
     Once,
 }
 
@@ -34,11 +53,17 @@ public sealed class BodyRigAnimation
 {
     public BodyRigTrigger Trigger;
 
-    /// <summary>What its player calls a pose.</summary>
+    /// <summary>What its player calls a pose or a loop.</summary>
     public string Name = "";
 
-    /// <summary>What a pose does after its last frame. Other animations start over.</summary>
+    /// <summary>What a pose or a loop does after its last frame. The walk starts over.</summary>
     public BodyRigPlay Play;
+
+    /// <summary>The part a loop plays on; -1 for the other animations.</summary>
+    public int Part = -1;
+
+    /// <summary>When a loop plays.</summary>
+    public BodyRigWhen When;
 
     /// <summary>Whether a pose is kept while the body moves or falls, in place of its walking animation.</summary>
     public bool Stays;
@@ -84,6 +109,8 @@ public sealed class BodyRigAnimation
             Name = Name,
             Play = Play,
             Stays = Stays,
+            Part = Part,
+            When = When,
             Frames = Frames.ConvertAll(frame => frame.Clone()),
         };
     }

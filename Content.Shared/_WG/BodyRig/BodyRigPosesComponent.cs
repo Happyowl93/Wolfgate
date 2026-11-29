@@ -4,7 +4,10 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.BodyRig;
 
-/// <summary>On a humanoid whose custom body has poses: what they are, the actions that strike them and the one held.</summary>
+/// <summary>
+/// On a humanoid whose custom body has poses, or loops with actions: what they are, their actions, the pose held and the
+/// loops that play.
+/// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 [Access(typeof(BodyRigPoseSystem))]
 public sealed partial class BodyRigPosesComponent : Component
@@ -13,7 +16,15 @@ public sealed partial class BodyRigPosesComponent : Component
     [AutoNetworkedField]
     public List<BodyRigPoseInfo> Poses = new();
 
-    /// <summary>The actions that strike them, in the same order.</summary>
+    /// <summary>The loops its player plays with actions, in order.</summary>
+    [AutoNetworkedField]
+    public List<BodyRigLoopInfo> Loops = new();
+
+    /// <summary>When each of those was played, or null while it isn't.</summary>
+    [AutoNetworkedField]
+    public List<TimeSpan?> Playing = new();
+
+    /// <summary>The actions that strike the poses, and after them those that play the loops, in the same order.</summary>
     [AutoNetworkedField]
     public List<EntityUid> Actions = new();
 
@@ -33,10 +44,17 @@ public sealed partial class BodyRigPosesComponent : Component
 [Serializable, NetSerializable]
 public readonly record struct BodyRigPoseInfo(string Name, bool Stays, TimeSpan? Ends);
 
-/// <summary>Strikes a pose of the body, or drops it if it is held already.</summary>
+/// <summary>What the game needs to know of a loop with an action.</summary>
+/// <param name="Name">What its player calls it, without what would be markup.</param>
+/// <param name="Number">Its place among all the body's loops.</param>
+/// <param name="Ends">How long after it was played it stops by itself; null for never.</param>
+[Serializable, NetSerializable]
+public readonly record struct BodyRigLoopInfo(string Name, int Number, TimeSpan? Ends);
+
+/// <summary>Strikes a pose of the body, or drops it if it is held already; for the loops the same.</summary>
 public sealed partial class BodyRigPoseActionEvent : InstantActionEvent
 {
-    /// <summary>The pose's place among the body's.</summary>
+    /// <summary>The pose's place among the body's. The loops with actions follow the poses.</summary>
     [DataField(required: true)]
     public int Pose;
 }

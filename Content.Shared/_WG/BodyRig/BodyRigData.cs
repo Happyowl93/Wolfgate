@@ -122,7 +122,7 @@ public sealed class BodyRigData
 
     public List<BodyRigAnchor> Anchors = new();
 
-    /// <summary>What the body does while something happens to it, one for each trigger at most.</summary>
+    /// <summary>What the body does while something happens to it: a walk at most, and any poses and loops.</summary>
     public List<BodyRigAnimation> Animations = new();
 
     public BodyRigData Clone()

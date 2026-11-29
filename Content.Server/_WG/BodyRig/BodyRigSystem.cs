@@ -123,7 +123,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         _cfg.GetCVar(BodyRigCVars.MinPixels),
         _cfg.GetCVar(BodyRigCVars.MaxMounts),
         MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames),
-        MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses));
+        MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses),
+        MaxLoops: _cfg.GetCVar(BodyRigCVars.MaxLoops));
 
     private async void OnLibraryRequest(BodyRigLibraryRequestEvent msg, EntitySessionEventArgs args)
     {

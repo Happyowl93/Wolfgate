@@ -174,7 +174,8 @@ public sealed partial class CharacterStudioWindow
             if (sprites.LayerMapTryGet((doll, sprite), StudioStack.LayerKey(depth), out var at, false))
             {
                 CustomMarkingCanvas.DrawBody(handle, sprite, Facing, from, at, _canvas.PixelSize, null, null, leftOut, Art.Size, origin);
-                from = at + 1;
+                // The runs over it are drawn with the stack too.
+                from = _bodies.TryGetTop((doll, sprite), StudioStack.LayerKey(depth), out var top) ? top + 1 : at + 1;
             }
 
             _stack.DrawDepth(handle, depth, box, art);

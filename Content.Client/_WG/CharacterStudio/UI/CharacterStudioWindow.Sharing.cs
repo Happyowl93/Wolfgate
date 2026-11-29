@@ -110,9 +110,9 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        // Another body has frames of its own, which these wouldn't go with.
+        // Another body has a walk and poses of its own, which these frames wouldn't go with. Loops are the part's.
         var loose = StudioBody.Extract(_doc.Body!, _pick.Id);
-        loose.Animations.Clear();
+        loose.Animations.RemoveAll(animation => animation.Trigger != BodyRigTrigger.Loop);
         SaveCopy(loose, PartName(_pick.Id), true);
     }
 
