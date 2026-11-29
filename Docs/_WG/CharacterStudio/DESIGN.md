@@ -95,6 +95,8 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
   library entry is only kept when the library still has it with the same hash, so an older one never saves over
   anything.
 
+- **A body segment** kind came after the plan; see `Docs/_WG/BodyRig/DESIGN.md`.
+
 Known limits:
 
 - A marking's glow and shader don't carry over to the part it becomes. Ears, wings and tails that the species draws

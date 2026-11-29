@@ -71,6 +71,21 @@ layer, `front` just under the handcuffs layer (over clothing, under restraints a
 
 Where the code differs from the plan below, and why:
 
+- **Segments, and limbs hang from what they are drawn on.** The plan knew limbs only, so a large part that isn't one
+  could only be paint. A `Segment` is a body part of its own (`BodyPartType.Segment`, `WGBodyRigSegment`): hit in the
+  groin zone, wounded, cut off, with no organs. Every limb now hangs from the nearest part it is drawn on that is a
+  body part, so it is lost with it; a hand or foot drawn straight on the torso still goes on an arm or leg of its
+  side. The species' own limbs are moved there rather than made anew, all but hands, which are known by their slot.
+  The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but no hit cuts it
+  off. A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
+  leaves their sockets on the torso empty: rejuvenation fills them, so it is followed by another fit, and the synthetic
+  HUD reports a missing limb of a custom body only when its zone has none.
+- **One surgery puts any of them back.** The ordinary reattach surgeries know one arm, leg, hand or foot of a side, and
+  which part it goes on by its type, so a lost segment, tail or second left leg was lost for good. A fit notes the
+  place of every limb, each part lists the ones missing from it (`BodyRigSocketsComponent`), and `WGSurgeryReattachLimb`
+  puts the limb in hand into its own place, or else the first that takes one of its kind and side. The ordinary
+  surgeries stay, and a limb they or anything else put in a place stands for that part as well. A stump is treated
+  first, as for those. The autodoc leaves it to people.
 - **Whole bodies, not part art.** A body is stored and sent as one blob (the codec in `BodyRigCodec`, PNG-packed),
   hashed with SHA-256 over its raw form. Parts used twice are stored twice; a body is at most a few hundred
   kilobytes. A library entry belongs to one character slot or to all of them, as a marking's does.
@@ -123,7 +138,7 @@ A **body** is immutable and stored under a hash of its contents, like custom mar
   - **Art**: one sheet of four canvas-sized facings, stored under its own hash so a part used twice is stored once.
     The silhouette is the art's alpha, wherever another part hides it or not. This matters: the generator has to
     tell a part hidden behind another from a part of a different shape, so a body is never one flattened picture.
-  - **Role**: what it is in play. `None` (decoration), `Torso`, `Head`, `Arm`, `Hand`, `Leg`, `Foot` or `Tail`, with
+  - **Role**: what it is in play. `None` (decoration), `Torso`, `Head`, `Arm`, `Hand`, `Leg`, `Foot`, `Tail` or `Segment`, with
     a side (left, right, middle) for hands. Exactly one torso; at most one head.
   - **Parent**: the part it is attached to. Losing a part hides everything attached to it.
   - **Wears**: one of the ten human parts (torso, head, each arm, hand, leg and foot) or nothing. It decides which

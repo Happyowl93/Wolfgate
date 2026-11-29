@@ -31,7 +31,7 @@ public sealed partial class TargetingControl
             _wgLimb.Text = Loc.GetString("wg-limb-targeting-limb", ("part", WgPartName(part)), ("limb", limb));
     }
 
-    /// <summary>A zone's name; the groin is where the tails are.</summary>
+    /// <summary>A zone's name; the groin is where the tails and segments are.</summary>
     public static string WgPartName(TargetBodyPart part)
     {
         if (part == TargetBodyPart.Groin)

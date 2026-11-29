@@ -57,6 +57,7 @@ public static class StudioChecklist
         // The last ones are over, as the rules have it.
         Over("wg-character-studio-task-torsos", Parts(body, p => p.Kind == BodyRigKind.Torso), 1);
         Over("wg-character-studio-task-heads", Parts(body, p => p.Kind == BodyRigKind.Head), 1);
+        Over("wg-character-studio-task-segments", Parts(body, p => p.Kind == BodyRigKind.Segment), BodyRigRules.MaxSegments);
         Over("wg-character-studio-task-holders", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Holds)), limits.MaxHolders);
         Over("wg-character-studio-task-movers", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Moves)), limits.MaxMovers);
         Over("wg-character-studio-task-mounts", Parts(body, p => p.Mount.Length > 0), Math.Min(limits.MaxMounts, BodyRigRules.MaxMountsCap));
@@ -111,7 +112,7 @@ public static class StudioChecklist
         if (body.GetAnchor(BodyRigAnchorSlot.Hand, index) == null && BodyRigRules.Can(part, BodyRigAbility.Holds) && !IsHumanHand(body, index))
             tasks.Add(new StudioTask("wg-character-studio-task-hold", false, index, 0, UI.StudioMode.Anchors, -1, BodyRigAnchorSlot.Hand));
 
-        if (part.Kind is BodyRigKind.None or BodyRigKind.Tail)
+        if (part.Kind is BodyRigKind.None or BodyRigKind.Tail or BodyRigKind.Segment)
             return;
 
         var slots = Enumerable.Range(0, BodyRigRules.WarpedSlots.Length).Select(s => StudioBody.Dressing(body, index, s)).ToList();

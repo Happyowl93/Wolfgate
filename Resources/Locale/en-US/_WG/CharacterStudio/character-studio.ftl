@@ -162,6 +162,8 @@ wg-character-studio-kind-hand = Hand
 wg-character-studio-kind-leg = Leg
 wg-character-studio-kind-foot = Foot
 wg-character-studio-kind-tail = Tail
+wg-character-studio-kind-segment = Body segment
+wg-character-studio-kind-tooltip = What the part is in play. A body segment is a large part that isn't a limb: it can be hurt and cut off, and the limbs attached to it come off with it. Decoration is only drawn.
 
 wg-character-studio-side = Side
 wg-character-studio-side-middle = Middle
@@ -321,6 +323,7 @@ wg-character-studio-tasks-tooltip = Show what is missing or was likely forgotten
 wg-character-studio-task-torso-none = Make one part the torso
 wg-character-studio-task-torsos = { $part }: only one part can be the torso
 wg-character-studio-task-heads = { $part }: only one part can be the head
+wg-character-studio-task-segments = { $part }: only { $number } parts can be body segments
 wg-character-studio-task-holders = { $part }: only { $number } parts can hold items
 wg-character-studio-task-movers = { $part }: only { $number } parts can carry the body
 wg-character-studio-task-mounts = { $part }: only { $number } parts can have a gear mount

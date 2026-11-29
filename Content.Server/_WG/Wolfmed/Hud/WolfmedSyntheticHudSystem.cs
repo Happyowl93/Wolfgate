@@ -61,6 +61,7 @@ public sealed partial class WolfmedSyntheticHudSystem : EntitySystem
     [Dependency] private WolfmedSyntheticHudLineSystem _lines = default!;
     [Dependency] private WolfmedWoundTraitSystem _traits = default!;
     [Dependency] private WoundSystem _wounds = default!;
+    [Dependency] private Content.Shared._WG.Wolfmed.Targeting.WoundTargetResolver _targets = default!;
     [Dependency] private Content.Server._HL.Silicons.Synths.Battery.SynthBatterySystem _synthBattery = default!; // M4
     [Dependency] private Content.Server._WG.Synthetics.WGRadCollectorSystem _radCollector = default!; // Synthetics
 
@@ -164,7 +165,9 @@ public sealed partial class WolfmedSyntheticHudSystem : EntitySystem
             // A severed part is not a body child any more, so the gap is read off this part's empty slots.
             foreach (var (slotId, _) in bodyPart.Children)
             {
+                // A custom body's limbs can hang from another part, which leaves the socket they come with empty.
                 if (SlotPart(slotId) is not { } gone ||
+                    HasComp<Content.Server._WG.BodyRig.BodyRigLimbsComponent>(hud.Owner) && _targets.GetLimbs(hud.Owner, gone).Count > 0 ||
                     !_containers.TryGetContainer(part, SharedBodySystem.GetPartSlotContainerId(slotId), out var slot) ||
                     slot.ContainedEntities.Count > 0)
                     continue;

@@ -1,0 +1,23 @@
+using Content.Shared.Body.Part;
+using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>A body part of a custom body: where limbs it has lost go back on it.</summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class BodyRigSocketsComponent : Component
+{
+    [ViewVariables, AutoNetworkedField]
+    public List<BodyRigSocket> Open = new();
+}
+
+/// <summary>The slot of a lost limb, and what limb goes in it.</summary>
+[Serializable, NetSerializable]
+public readonly record struct BodyRigSocket(string Slot, BodyPartType Type, BodyPartSymmetry Side)
+{
+    public bool Takes(BodyPartComponent limb)
+    {
+        return limb.PartType == Type && limb.Symmetry == Side;
+    }
+}

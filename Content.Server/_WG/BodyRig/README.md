@@ -9,6 +9,12 @@ card. A body starts as all the character's doll draws but its hair: the parts of
 markings, tinted by its skin and eye colour. Each part has four facings
 of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
+A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
+is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. No hit cuts off what the torso or
+the head is drawn on.
+**Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
+that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
+side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
 (a tail to walk on), at most four of each. Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
@@ -38,9 +44,11 @@ Entry points:
 
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
   stored form), `BodyRigBaker` (composites, part masks and clothing maps; a port of `build_map` in
-  `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference).
+  `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSurgerySystem` and
+  `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
-  match the body, what abilities give and take back, `RequiredLegs`, wound tiers per part), `BodyRigSystem.Admin` and
+  match the body and hung from what they are drawn on, what abilities give and take back, `RequiredLegs`, wound tiers
+  per part), `BodyRigSystem.Reattach` (where lost limbs go back), `BodyRigSystem.Admin` and
   `BodyRigAdminEui` (the admin library), `ServerDbBase.BodyRig`.
   The limbs are named as the body's parts are, and `LimbTargeting` tells them apart when several share a zone.
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
@@ -75,6 +83,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Admin.cs`](BodyRigSystem.Admin.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.cs`](BodyRigSystem.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Limbs.cs`](BodyRigSystem.Limbs.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigSystem.Reattach.cs`](BodyRigSystem.Reattach.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRig.cs`](ServerDbBase.BodyRig.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRigAdmin.cs`](ServerDbBase.BodyRigAdmin.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbManager.BodyRig.cs`](ServerDbManager.BodyRig.cs)
@@ -90,11 +99,15 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigMessages.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigMessages.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigRules.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigRules.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs)
 
 ### Client
 
@@ -115,6 +128,8 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs)
 
 ### Unit tests
 
@@ -125,6 +140,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/BodyRig/parts.yml`](../../../Resources/Prototypes/_WG/BodyRig/parts.yml)
+- [`Resources/Prototypes/_WG/BodyRig/surgery.yml`](../../../Resources/Prototypes/_WG/BodyRig/surgery.yml)
 
 ### Localization
 
@@ -159,6 +175,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - a library entry points at its body, which outlives it
   - hash of the character's custom body; empty for the species' own.
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
+- [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
+- [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs): nothing is worn on a tail or a segment, and no slots at all can't be asked for
+- [`Content.Shared/Body/Part/BodyPartType.cs`](../../../Content.Shared/Body/Part/BodyPartType.cs): a large part of a custom body that is neither a limb nor the torso
+- [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): its own hand, as a custom body may have several arms on a side
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - copies have the same custom body
   - the profile's custom body

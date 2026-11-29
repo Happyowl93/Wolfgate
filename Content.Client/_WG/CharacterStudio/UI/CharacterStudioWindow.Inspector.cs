@@ -157,6 +157,7 @@ public sealed partial class CharacterStudioWindow
         _partName.OnFocusExit += _ => RenamePart();
 
         _kind = Options<BodyRigKind>("wg-character-studio-kind", kind => EditBody(body => StudioBody.SetKind(body, _pick.Id, kind)));
+        _kind.ToolTip = Loc.GetString("wg-character-studio-kind-tooltip");
         _side = Options<BodyRigSide>("wg-character-studio-side", side => EditBody(body => StudioBody.SetSide(body, _pick.Id, side)));
         _attached = new Label { ClipText = true, ToolTip = Loc.GetString("wg-character-studio-attached-tooltip") };
         _holds = Check("wg-character-studio-holds", "wg-character-studio-holds-tooltip", false,

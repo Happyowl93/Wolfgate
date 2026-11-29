@@ -1,5 +1,7 @@
+using System.Linq;
 using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
+using Content.Shared.Body.Part;
 
 namespace Content.Shared.Body.Systems;
 
@@ -13,6 +15,37 @@ public partial class SharedBodySystem
 
         body.Comp.RequiredLegs = legs;
         Dirty(body);
+    }
+
+    /// <summary>
+    /// Moves a limb, with what hangs from it, to another part of its body without it counting as lost on the way.
+    /// </summary>
+    public bool WgMovePart(EntityUid part, EntityUid parent, string slot)
+    {
+        if (!TryComp(part, out BodyPartComponent? comp)
+            || !Containers.TryGetContainingContainer((part, null, null), out var container))
+        {
+            return false;
+        }
+
+        WgCuttingLoose = true;
+        try
+        {
+            if (!Containers.Remove(part, container, reparent: false, force: true))
+                return false;
+        }
+        finally
+        {
+            WgCuttingLoose = false;
+        }
+
+        return TryCreatePartSlotAndAttach(parent, slot, part, comp.PartType);
+    }
+
+    /// <summary>The hand on an arm, if it has one.</summary>
+    private (EntityUid Id, BodyPartComponent Component) WgHandOf(EntityUid arm)
+    {
+        return GetBodyPartChildren(arm).FirstOrDefault(part => part.Component.PartType == BodyPartType.Hand && GetParentPartOrNull(part.Id) == arm);
     }
 
     /// <summary>

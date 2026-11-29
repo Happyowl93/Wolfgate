@@ -214,7 +214,7 @@ public sealed partial class HealthAnalyzerSystem
             BrainTraumaSeconds(body)) // Playtest 5: the repaired brain's trauma, so its stutter and blur are named
         {
             Limbs = limbs.Count > 0 ? limbs.OrderBy(limb => limb.Limb).ToList() : null,
-            Tailed = _bodySystem.GetBodyChildrenOfType(body, BodyPartType.Tail).Any(),
+            Tailed = _bodySystem.GetBodyChildren(body).Any(part => WGLimbTargeting.ExtraZone(part.Component.PartType) == TargetBodyPart.Groin),
         };
     }
 

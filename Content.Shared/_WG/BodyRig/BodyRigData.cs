@@ -14,6 +14,9 @@ public enum BodyRigKind : byte
     Leg,
     Foot,
     Tail,
+
+    /// <summary>A large part that is neither a limb nor the torso: hurt and lost by itself, with no organs.</summary>
+    Segment,
 }
 
 /// <summary>What a part does in play besides being a body part.</summary>

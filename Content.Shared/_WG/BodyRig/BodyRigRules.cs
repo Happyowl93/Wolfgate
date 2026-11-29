@@ -23,6 +23,9 @@ public static class BodyRigRules
     /// <summary>Hard cap on gear mounts, whatever the server's setting.</summary>
     public const int MaxMountsCap = 4;
 
+    /// <summary>The most segments a body can have: each is one more part for a hit to land on instead of the torso.</summary>
+    public const int MaxSegments = 4;
+
     /// <summary>Longest id of a gear mount.</summary>
     public const int MaxMountLength = 48;
 
@@ -469,6 +472,10 @@ public static class BodyRigRules
         fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Head);
         if (Count(rig, BodyRigKind.Head) > 1)
             return "wg-body-rig-error-head";
+
+        fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Segment);
+        if (Count(rig, BodyRigKind.Segment) > MaxSegments)
+            return "wg-body-rig-error-segments";
 
         fault = rig.Parts.FindLastIndex(p => Can(p, BodyRigAbility.Holds));
         if (Count(rig, BodyRigAbility.Holds) > limits.MaxHolders)

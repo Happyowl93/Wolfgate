@@ -11,6 +11,13 @@ public sealed partial class BodyRigLimbsComponent : Component
     [ViewVariables]
     public string Hash = "";
 
+    /// <summary>The body itself, to fit the limbs to again when they were restored some other way.</summary>
+    public BodyRigData? Body;
+
+    /// <summary>The parts the torso and the head are drawn on, which can't be cut off from under them.</summary>
+    [ViewVariables]
+    public ulong Core;
+
     /// <summary>The part of the body each body part entity stands for.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, int> Parts = new();
@@ -18,6 +25,10 @@ public sealed partial class BodyRigLimbsComponent : Component
     /// <summary>The body part entity whose damage each part of the body shows, where it has one.</summary>
     [ViewVariables]
     public Dictionary<int, EntityUid> Shows = new();
+
+    /// <summary>Where each limb is, or goes back if it was lost.</summary>
+    [ViewVariables]
+    public Dictionary<int, BodyRigPlace> Places = new();
 
     /// <summary>Limbs given abilities their kind lacks, such as a tail that holds items.</summary>
     [ViewVariables]
@@ -38,6 +49,9 @@ public sealed partial class BodyRigLimbsComponent : Component
 /// <summary>A body part a custom body gave abilities its kind lacks, so it hears of itself being switched on and off.</summary>
 [RegisterComponent]
 public sealed partial class BodyRigGrantedPartComponent : Component;
+
+/// <summary>The part of the body a limb hangs from, and where on it.</summary>
+public readonly record struct BodyRigPlace(int On, BodyRigSocket Socket);
 
 /// <summary>What a limb was given beyond its kind, and whether it has it now.</summary>
 public sealed class BodyRigGrant(BodyRigAbility abilities, BodyRigSide side)

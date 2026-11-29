@@ -16,7 +16,7 @@ public sealed partial class WoundTargetResolver
     /// <summary>The part damage dealt now lands on, for callers that know it, such as surgery; set around the call.</summary>
     public EntityUid? Exact;
 
-    /// <summary>The attached limbs in a zone, in the order they are numbered. The groin's are the tails, then the torso.</summary>
+    /// <summary>The attached limbs in a zone, in the order they are numbered. The groin's are the tails and segments, then the torso.</summary>
     public List<EntityUid> GetLimbs(EntityUid body, TargetBodyPart zone)
     {
         var limbs = new List<(EntityUid Id, int Order)>();
@@ -47,7 +47,7 @@ public sealed partial class WoundTargetResolver
         return sorted;
     }
 
-    /// <summary>The zone a part is hit in, with a tail in the groin; null for a part no zone holds.</summary>
+    /// <summary>The zone a part is hit in, with a tail or segment in the groin; null for a part no zone holds.</summary>
     public TargetBodyPart? GetZone(BodyPartComponent part)
     {
         return _body.GetTargetBodyPart(part) ?? WGLimbTargeting.ExtraZone(part.PartType);

@@ -682,6 +682,7 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
         BodyPartType.Leg => 4,
         BodyPartType.Foot => 5,
         BodyPartType.Tail => 6,
-        _ => 7,
+        BodyPartType.Segment => 7,
+        _ => 8,
     };
 }

@@ -1,9 +1,12 @@
 using System.Linq;
+using System.Numerics;
+using Content.Server._Mono.Body.Systems;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
+using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -13,14 +16,15 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Rejuvenate;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.BodyRig;
 
-// Gameplay follows the body: its arm, hand, leg, foot and tail parts become that many limbs, so four hand parts are
-// four hands and a body with no feet has no shoes. The torso and head always stay, as the organs live there. A limb
-// given an ability its kind lacks (a tail that holds items, an arm the body walks on) gets it here, and loses it
-// while the limb is off or disabled.
+// Gameplay follows the body: its arm, hand, leg, foot, tail and segment parts become that many limbs, so four hand
+// parts are four hands and a body with no feet has no shoes. Each hangs from what it is drawn on and is lost with it.
+// The torso and head always stay, as the organs live there. A limb given an ability its kind lacks (a tail that holds
+// items, an arm the body walks on) gets it here, and loses it while the limb is off or disabled.
 public sealed partial class BodyRigSystem
 {
     [Dependency] private SharedBodySystem _body = default!;
@@ -40,6 +44,7 @@ public sealed partial class BodyRigSystem
         [(BodyPartType.Foot, BodyPartSymmetry.Left)] = "LeftFootHuman",
         [(BodyPartType.Foot, BodyPartSymmetry.Right)] = "RightFootHuman",
         [(BodyPartType.Tail, BodyPartSymmetry.None)] = "WGBodyRigTail",
+        [(BodyPartType.Segment, BodyPartSymmetry.None)] = "WGBodyRigSegment",
     };
 
     /// <summary>Damage of a group on one part at which its wounds show at each tier.</summary>
@@ -49,10 +54,13 @@ public sealed partial class BodyRigSystem
 
     private void InitializeLimbs()
     {
+        InitializeReattach();
         // Shitmed owns (BodyComponent, ProfileLoadFinishedEvent) and Genitals (HumanoidAppearanceComponent, ...).
         SubscribeLocalEvent<HandsComponent, ProfileLoadFinishedEvent>(OnProfileLoaded);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartRemovedEvent>(OnPartRemoved);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartAddedEvent>(OnPartAdded);
+        SubscribeLocalEvent<BodyRigLimbsComponent, WolfmedSeverAttemptEvent>(OnSeverAttempt);
+        SubscribeLocalEvent<BodyRigLimbsComponent, RejuvenateEvent>(OnRejuvenate, after: new[] { typeof(BodyRejuvenateSystem) });
         SubscribeLocalEvent<BodyRigGrantedPartComponent, BodyPartComponentsModifyEvent>(OnPartToggled);
     }
 
@@ -73,6 +81,7 @@ public sealed partial class BodyRigSystem
                 foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
                 {
                     RemComp<WGLimbComponent>(part);
+                    RemComp<BodyRigSocketsComponent>(part);
                     Rename(part, null);
                 }
             }
@@ -121,24 +130,35 @@ public sealed partial class BodyRigSystem
         _body.WgSetRequiredLegs((uid, body), 0);
 
         limbs.Hash = hash;
+        limbs.Body = rig;
         limbs.Parts.Clear();
         limbs.Shows.Clear();
+        limbs.Places.Clear();
         limbs.Mounts.Clear();
 
-        Fit(uid, torso, rig, BodyPartType.Arm, null, limbs);
-        Fit(uid, torso, rig, BodyPartType.Hand, BodyPartType.Arm, limbs);
-        Fit(uid, torso, rig, BodyPartType.Leg, null, limbs);
-        Fit(uid, torso, rig, BodyPartType.Foot, BodyPartType.Leg, limbs);
-        Fit(uid, torso, rig, BodyPartType.Tail, null, limbs);
+        // The torso and head stand for the custom body's own; with no head part, head wounds show on the torso.
+        var torsoPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
+        var headPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
+        limbs.Parts[torso] = torsoPart;
+        limbs.Shows[torsoPart] = torso;
+        limbs.Core = BodyRigRules.Chain(rig, torsoPart);
+        foreach (var (head, _) in _body.GetBodyChildrenOfType(uid, BodyPartType.Head, body))
+        {
+            if (headPart >= 0)
+            {
+                limbs.Parts[head] = headPart;
+                limbs.Shows[headPart] = head;
+                limbs.Core |= BodyRigRules.Chain(rig, headPart) & ~(1UL << headPart);
+            }
+
+            break;
+        }
+
+        FitParts(uid, torso, rig, limbs);
 
         foreach (var (entity, index) in limbs.Parts)
         {
-            var given = rig.Parts[index].Abilities & ~BodyRigRules.Innate(rig.Parts[index].Kind);
-            if (given == BodyRigAbility.None)
-                continue;
-
-            limbs.Granted[entity] = new BodyRigGrant(given, rig.Parts[index].Side);
-            EnsureComp<BodyRigGrantedPartComponent>(entity);
+            GiveAbilities((uid, limbs), entity, index, rig);
             Grant((uid, limbs), entity);
         }
 
@@ -146,34 +166,14 @@ public sealed partial class BodyRigSystem
         _body.WgSetRequiredLegs((uid, body), BodyRigRules.Count(rig, BodyRigAbility.Moves));
         _body.UpdateMovementSpeed(uid, body);
 
-        // The torso and head stand for the custom body's own; with no head part, head wounds show on the torso.
-        var torsoPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
-        var headPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
-        limbs.Parts[torso] = torsoPart;
-        limbs.Shows[torsoPart] = torso;
-        foreach (var (head, _) in _body.GetBodyChildrenOfType(uid, BodyPartType.Head, body))
-        {
-            if (headPart >= 0)
-            {
-                limbs.Parts[head] = headPart;
-                limbs.Shows[headPart] = head;
-            }
-
-            break;
-        }
-
         // What aiming at a zone with several limbs goes by, and what examining and the health analyzer call them.
         foreach (var (entity, index) in limbs.Parts)
         {
-            if (index < 0)
-                continue;
-
-            var limb = EnsureComp<WGLimbComponent>(entity);
-            limb.Order = index;
-            limb.Size = Math.Max(1, BodyRigRules.OpaquePixels(rig.Parts[index]));
-            if (entity != torso && rig.Parts[index].Kind != BodyRigKind.Head)
-                Rename(entity, rig.Parts[index].Name);
+            if (index >= 0)
+                Describe(entity, index, rig);
         }
+
+        NotePlaces((uid, limbs));
 
         if (TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) && humanoid.BodyRigPresent != ulong.MaxValue)
         {
@@ -193,6 +193,27 @@ public sealed partial class BodyRigSystem
         Dirty(uid, wounds);
     }
 
+    /// <summary>Records the abilities the custom body gives a limb beyond its kind's.</summary>
+    private void GiveAbilities(Entity<BodyRigLimbsComponent> ent, EntityUid limb, int index, BodyRigData rig)
+    {
+        var given = rig.Parts[index].Abilities & ~BodyRigRules.Innate(rig.Parts[index].Kind);
+        if (given == BodyRigAbility.None)
+            return;
+
+        ent.Comp.Granted[limb] = new BodyRigGrant(given, rig.Parts[index].Side);
+        EnsureComp<BodyRigGrantedPartComponent>(limb);
+    }
+
+    /// <summary>Gives a limb the place among others of its zone, the size and the name of the part it stands for.</summary>
+    private void Describe(EntityUid entity, int index, BodyRigData rig)
+    {
+        var limb = EnsureComp<WGLimbComponent>(entity);
+        limb.Order = index;
+        limb.Size = Math.Max(1, BodyRigRules.OpaquePixels(rig.Parts[index]));
+        if (rig.Parts[index].Kind is not (BodyRigKind.Torso or BodyRigKind.Head))
+            Rename(entity, rig.Parts[index].Name);
+    }
+
     /// <summary>Names a limb as its custom body does, without what would be markup; or as its prototype does.</summary>
     private void Rename(EntityUid limb, string? name)
     {
@@ -204,12 +225,13 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>
-    /// The sides the custom body's parts of a kind are on; middle ones go left and right by turns. Tails have no
-    /// side.
+    /// The custom body's parts that are a type of limb on a side; middle ones go left and right by turns. Tails and
+    /// segments have no side.
     /// </summary>
-    private static List<(int Part, BodyPartSymmetry Side)> Wanted(BodyRigData rig, BodyRigKind kind)
+    private static List<int> Wanted(BodyRigData rig, BodyPartType type, BodyPartSymmetry wantedSide)
     {
-        var wanted = new List<(int, BodyPartSymmetry)>();
+        var kind = RoleOf(type);
+        var wanted = new List<int>();
         var left = true;
         for (var i = 0; i < rig.Parts.Count; i++)
         {
@@ -217,9 +239,9 @@ public sealed partial class BodyRigSystem
             if (part.Kind != kind)
                 continue;
 
-            if (kind == BodyRigKind.Tail)
+            if (wantedSide == BodyPartSymmetry.None)
             {
-                wanted.Add((i, BodyPartSymmetry.None));
+                wanted.Add(i);
                 continue;
             }
 
@@ -233,7 +255,8 @@ public sealed partial class BodyRigSystem
             if (part.Side == BodyRigSide.Middle)
                 left = !left;
 
-            wanted.Add((i, side));
+            if (side == wantedSide)
+                wanted.Add(i);
         }
 
         return wanted;
@@ -247,106 +270,221 @@ public sealed partial class BodyRigSystem
             BodyPartType.Hand => BodyRigKind.Hand,
             BodyPartType.Leg => BodyRigKind.Leg,
             BodyPartType.Tail => BodyRigKind.Tail,
+            BodyPartType.Segment => BodyRigKind.Segment,
             _ => BodyRigKind.Foot,
         };
     }
 
     /// <summary>
-    /// Makes the body's limbs of one type match the custom body's, side by side. A hand or foot goes on a limb of
-    /// <paramref name="carrier"/> type on its side that has none, else on the torso.
+    /// Makes the body's limbs match the custom body's, kind by kind and side by side, and hangs each from what it is
+    /// drawn on.
     /// </summary>
-    private void Fit(EntityUid uid, EntityUid torso, BodyRigData rig, BodyPartType type, BodyPartType? carrier, BodyRigLimbsComponent limbs)
+    private void FitParts(EntityUid uid, EntityUid torso, BodyRigData rig, BodyRigLimbsComponent limbs)
     {
-        var wanted = Wanted(rig, RoleOf(type));
-        var sides = type == BodyPartType.Tail
-            ? new[] { BodyPartSymmetry.None }
-            : new[] { BodyPartSymmetry.Left, BodyPartSymmetry.Right };
-
-        foreach (var side in sides)
+        // Read before any limb goes, so a species that loses some of its own is given the same again.
+        var templates = new Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId>();
+        foreach (var (id, part) in _body.GetBodyChildren(uid))
         {
-            var want = wanted.Where(w => w.Side == side).Select(w => w.Part).ToList();
-            var have = _body.GetBodyChildrenOfType(uid, type)
-                .Where(p => p.Component.Symmetry == side)
-                .Select(p => p.Id)
-                .ToList();
+            if (MetaData(id).EntityPrototype is { } proto)
+                templates.TryAdd((part.PartType, part.Symmetry), proto.ID);
+        }
 
-            var template = have.Count > 0 && MetaData(have[0]).EntityPrototype is { } proto
-                ? new EntProtoId(proto.ID)
-                : HumanLimbs[(type, side)];
-
-            while (have.Count > want.Count)
+        foreach (var (type, side) in HumanLimbs.Keys)
+        {
+            foreach (var surplus in Limbs(uid, type, side).Skip(Wanted(rig, type, side).Count).ToList())
             {
-                RemoveQuietly(have[^1]);
-                have.RemoveAt(have.Count - 1);
+                RemoveQuietly(surplus);
             }
+        }
 
-            for (var n = have.Count; n < want.Count; n++)
+        var order = new List<(int Part, BodyPartType Type, BodyPartSymmetry Side, int Depth)>();
+        foreach (var (type, side) in HumanLimbs.Keys)
+        {
+            var want = Wanted(rig, type, side);
+            var have = Limbs(uid, type, side);
+            for (var i = 0; i < want.Count; i++)
             {
-                var parent = torso;
-                if (carrier is { } carrierType)
-                {
-                    var carrying = have.Select(limb => _body.GetParentPartOrNull(limb)).ToHashSet();
-                    foreach (var (candidate, candidateComp) in _body.GetBodyChildrenOfType(uid, carrierType))
-                    {
-                        if (candidateComp.Symmetry != side || carrying.Contains(candidate))
-                            continue;
-
-                        parent = candidate;
-                        break;
-                    }
-                }
-
-                var limb = Spawn(template, Transform(uid).Coordinates);
-                var limbComp = Comp<BodyPartComponent>(limb);
-                limbComp.Symmetry = side;
-
-                // A part joins the body only in a slot named after it ("left arm"), and a hand is named after its
-                // slot, so the first limb of a side takes the plain name and each further one a number.
-                var name = _body.GetSlotFromBodyPart(limbComp);
-                var slot = n == 0 ? name : $"{name} {n}";
-                if (!_body.TryCreatePartSlotAndAttach(parent, slot, limb, type))
-                {
-                    Log.Error($"Could not attach a {type} to {ToPrettyString(uid)} for its custom body");
-                    Del(limb);
+                order.Add((want[i], type, side, Depth(rig, want[i])));
+                if (i >= have.Count)
                     continue;
-                }
 
-                have.Add(limb);
-            }
-
-            for (var i = 0; i < want.Count && i < have.Count; i++)
-            {
                 limbs.Parts[have[i]] = want[i];
                 limbs.Shows[want[i]] = have[i];
             }
         }
+
+        // What a limb hangs from goes first. OrderBy keeps the order between equals.
+        foreach (var (part, type, side, _) in order.OrderBy(limb => limb.Depth))
+        {
+            // A hand made anew took what hung from it along.
+            if (limbs.Shows.TryGetValue(part, out var limb) && TerminatingOrDeleted(limb))
+            {
+                limbs.Parts.Remove(limb);
+                limbs.Shows.Remove(part);
+            }
+
+            if (limbs.Shows.TryGetValue(part, out limb))
+            {
+                var parent = ParentOf(uid, torso, rig, limbs, part, type, side, limb);
+                if (_body.GetParentPartOrNull(limb) == parent)
+                    continue;
+
+                // A hand is known by the slot it is in, so one that changes slots is made anew.
+                if (type != BodyPartType.Hand)
+                {
+                    if (!_body.WgMovePart(limb, parent, FreeSlot(uid, Comp<BodyPartComponent>(limb))))
+                        Log.Error($"Could not move {ToPrettyString(limb)} of {ToPrettyString(uid)} for its custom body");
+
+                    continue;
+                }
+
+                limbs.Parts.Remove(limb);
+                limbs.Shows.Remove(part);
+                RemoveQuietly(limb);
+            }
+
+            var added = Spawn(templates.GetValueOrDefault((type, side), HumanLimbs[(type, side)]), Transform(uid).Coordinates);
+            var comp = Comp<BodyPartComponent>(added);
+            comp.Symmetry = side;
+            var carrier = ParentOf(uid, torso, rig, limbs, part, type, side, null);
+            if (!_body.TryCreatePartSlotAndAttach(carrier, FreeSlot(uid, comp), added, type))
+            {
+                Log.Error($"Could not attach a {type} to {ToPrettyString(uid)} for its custom body");
+                Del(added);
+                continue;
+            }
+
+            limbs.Parts[added] = part;
+            limbs.Shows[part] = added;
+        }
+    }
+
+    /// <summary>The body's limbs of a type and side, in the order of the parts they last stood for.</summary>
+    private List<EntityUid> Limbs(EntityUid uid, BodyPartType type, BodyPartSymmetry side)
+    {
+        return _body.GetBodyChildrenOfType(uid, type, symmetry: side)
+            .Select(limb => limb.Id)
+            .OrderBy(limb => CompOrNull<WGLimbComponent>(limb)?.Order ?? int.MaxValue)
+            .ToList();
+    }
+
+    private static int Depth(BodyRigData rig, int part)
+    {
+        return BitOperations.PopCount(BodyRigRules.Chain(rig, part));
+    }
+
+    /// <summary>
+    /// What a limb hangs from: the nearest part it is drawn on that is a body part, else the torso. A hand or foot
+    /// drawn on the torso goes on an arm or leg of its side that has none, if there is one.
+    /// </summary>
+    private EntityUid ParentOf(
+        EntityUid uid,
+        EntityUid torso,
+        BodyRigData rig,
+        BodyRigLimbsComponent limbs,
+        int part,
+        BodyPartType type,
+        BodyPartSymmetry side,
+        EntityUid? limb)
+    {
+        for (var on = rig.Parts[part].Parent; on >= 0; on = rig.Parts[on].Parent)
+        {
+            if (!limbs.Shows.TryGetValue(on, out var shown))
+                continue;
+
+            if (shown != torso)
+                return shown;
+
+            break;
+        }
+
+        BodyPartType? carrier = type switch
+        {
+            BodyPartType.Hand => BodyPartType.Arm,
+            BodyPartType.Foot => BodyPartType.Leg,
+            _ => null,
+        };
+
+        if (carrier is not { } carrierType)
+            return torso;
+
+        var carriers = _body.GetBodyChildrenOfType(uid, carrierType, symmetry: side).Select(c => c.Id).ToList();
+        var current = limb is { } existing ? _body.GetParentPartOrNull(existing) : null;
+        if (current is { } own && (own == torso || carriers.Contains(own)))
+            return own;
+
+        var carrying = _body.GetBodyChildrenOfType(uid, type, symmetry: side).Select(l => _body.GetParentPartOrNull(l.Id)).ToHashSet();
+        return carriers.Where(c => !carrying.Contains(c)).FirstOrDefault(torso);
+    }
+
+    /// <summary>
+    /// A slot for a limb that no other part of the body is in. A part joins the body only in a slot named after it
+    /// ("left arm"), and a hand is named after its slot, so further limbs of a side are numbered.
+    /// </summary>
+    private string FreeSlot(EntityUid uid, BodyPartComponent limb)
+    {
+        var used = _body.GetBodyChildren(uid).Select(part => _body.GetParentPartAndSlotOrNull(part.Id)?.Slot).ToHashSet();
+        var name = _body.GetSlotFromBodyPart(limb);
+        var slot = name;
+        for (var n = 1; used.Contains(slot); n++)
+        {
+            slot = $"{name} {n}";
+        }
+
+        return slot;
     }
 
     /// <summary>Deletes a limb and what hangs from it without the losses an amputation would charge.</summary>
     private void RemoveQuietly(EntityUid part)
     {
-        foreach (var (_, child) in _body.GetBodyPartChildren(part))
+        // From the ends inwards, so that each leaves the body by itself: legs deleted along with what they hang from
+        // would still count as carrying the body.
+        foreach (var (child, comp) in _body.GetBodyPartChildren(part).Reverse().ToList())
         {
-            child.IsVital = false;
-        }
-
-        if (TryComp<BodyPartComponent>(part, out var comp))
             comp.IsVital = false;
+            Del(child);
+        }
+    }
 
-        Del(part);
+    /// <summary>What the torso or head is drawn on stays: without it they would be drawn nowhere.</summary>
+    private void OnSeverAttempt(Entity<BodyRigLimbsComponent> ent, ref WolfmedSeverAttemptEvent args)
+    {
+        if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Core & 1UL << part) != 0)
+            args.Cancelled = true;
+    }
+
+    /// <summary>Rejuvenation restores the species' limbs, so where that changed any the custom body's are fitted again.</summary>
+    private void OnRejuvenate(Entity<BodyRigLimbsComponent> ent, ref RejuvenateEvent args)
+    {
+        if (ent.Comp.Body is not { } rig)
+            return;
+
+        // A body that draws no head still has one.
+        var heads = BodyRigRules.Count(rig, BodyRigKind.Head) > 0;
+        var limbs = _body.GetBodyChildren(ent)
+            .Where(part => heads || part.Component.PartType != BodyPartType.Head)
+            .Select(part => part.Id)
+            .ToHashSet();
+        if (ent.Comp.Shows.Count <= ent.Comp.Places.Count || !limbs.SetEquals(ent.Comp.Shows.Values))
+            FitLimbs(ent, ent.Comp.Hash, rig);
     }
 
     private void OnPartRemoved(Entity<BodyRigLimbsComponent> ent, ref BodyPartRemovedEvent args)
     {
         SetPresent(ent, args.Part.Owner, false);
         Revoke(ent, args.Part.Owner);
+        RemComp<BodyRigSocketsComponent>(args.Part);
+        UpdateSockets(ent);
     }
 
     private void OnPartAdded(Entity<BodyRigLimbsComponent> ent, ref BodyPartAddedEvent args)
     {
+        Adopt(ent, args.Part);
         SetPresent(ent, args.Part.Owner, true);
         if (args.Part.Comp.Enabled)
             Grant(ent, args.Part.Owner);
+
+        UpdateSockets(ent);
     }
 
     /// <summary>A part switched on or off. Of the events for it, the one raised for every type and once it is done.</summary>
@@ -452,7 +590,7 @@ public sealed partial class BodyRigSystem
             return;
 
         var bit = 1UL << index;
-        var mask = present ? humanoid.BodyRigPresent | bit : humanoid.BodyRigPresent & ~bit;
+        var mask = (present ? humanoid.BodyRigPresent | bit : humanoid.BodyRigPresent & ~bit) | ent.Comp.Core;
         if (mask == humanoid.BodyRigPresent)
             return;
 

@@ -3,14 +3,15 @@
 Lets bodies have several limbs in one zone of the targeting doll, as a custom body (`BodyRig`) with four legs does.
 Clicking a zone that is already targeted, or pressing its key again, goes through any limb, the first, the second and
 so on; the doll names the choice ("Left leg 2"). Aiming at any hits one of the zone's limbs, the larger ones more
-often. Aiming at a number the body lacks hits the last one it has. Tails are in the groin zone, with the torso.
+often. Aiming at a number the body lacks hits the last one it has. Tails and body segments
+are in the groin zone, with the torso.
 
 Treatments (bandages, splints, tourniquets, cautery, relocating, pulling things out) are given to the limb aimed at,
 or with any to the worst hurt one they can treat. The health analyzer lists every limb, by the name its custom body
 gives it, and a click on its card aims at it. The status dolls show the worst limb of a zone.
 
 Not told apart: the autodoc and the NPC medic work through a zone's limbs one after another, the chassis panel and the
-synthetic HUD show one limb per zone, and neither the autodoc nor the NPC medic treats tails.
+synthetic HUD show one limb per zone, and neither the autodoc nor the NPC medic treats tails or segments.
 
 Entry points: `WoundTargetResolver.Limbs` (which limb a hit or a treatment is for), `TargetingComponent.Limb` (the
 choice), `WGLimbComponent` (a limb's order and size, set by `BodyRigSystem.FitLimbs`),

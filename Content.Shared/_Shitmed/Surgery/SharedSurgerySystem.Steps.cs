@@ -284,7 +284,11 @@ public abstract partial class SharedSurgerySystem
             }
         }
 
-        if (_inventory.TryGetContainerSlotEnumerator(args.Body, out var containerSlotEnumerator, args.TargetSlots))
+        // WOLFGATE(BodyRig) START: nothing is worn on a tail or a segment, and no slots at all can't be asked for
+        // if (_inventory.TryGetContainerSlotEnumerator(args.Body, out var containerSlotEnumerator, args.TargetSlots))
+        if (args.TargetSlots != SlotFlags.NONE
+            && _inventory.TryGetContainerSlotEnumerator(args.Body, out var containerSlotEnumerator, args.TargetSlots))
+        // WOLFGATE END
         {
             while (containerSlotEnumerator.MoveNext(out var containerSlot))
             {

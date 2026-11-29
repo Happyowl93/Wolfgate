@@ -1,6 +1,7 @@
 using Content.Server.Medical;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Events;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Part;
@@ -133,6 +134,27 @@ public sealed partial class WGSyntheticLimbSystem : SharedWGSyntheticsSystem
     {
         parent = default;
         slot = SlotId(limb.Comp);
+
+        // A custom body's parts know what they lost; a limb of it can hang from anything.
+        var custom = false;
+        foreach (var (candidate, _) in _body.GetBodyChildren(body))
+        {
+            if (!TryComp<BodyRigSocketsComponent>(candidate, out var sockets))
+                continue;
+
+            custom = true;
+            foreach (var socket in sockets.Open)
+            {
+                if (!socket.Takes(limb))
+                    continue;
+
+                (parent, slot) = (candidate, socket.Slot);
+                return true;
+            }
+        }
+
+        if (custom && limb.Comp.PartType != BodyPartType.Head)
+            return false;
 
         BodyPartType? parentType = limb.Comp.PartType switch
         {

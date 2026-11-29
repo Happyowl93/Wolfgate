@@ -148,6 +148,18 @@ public sealed class BodyRigRulesTest
         rig.Parts.Add(arm);
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-movers"));
 
+        // A segment may be given abilities as limbs are, and there are only so many.
+        rig = Simple();
+        for (var i = 0; i < BodyRigRules.MaxSegments; i++)
+        {
+            rig.Parts.Add(Block($"segment {i}", BodyRigKind.Segment, 0, rig.Canvas, 0, 0, 1, 1));
+        }
+
+        rig.Parts[2].Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds;
+        Assert.That(Check(rig), Is.Null);
+        rig.Parts.Add(Block("segment", BodyRigKind.Segment, 0, rig.Canvas, 0, 0, 1, 1));
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-segments"));
+
         rig = Simple();
         rig.Parts[0].Abilities = BodyRigAbility.Holds;
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-abilities"));
@@ -261,6 +273,7 @@ public sealed class BodyRigRulesTest
         rig.Parts[1].Tint = BodyRigTint.Eyes;
         rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, canvas, 0, 0, 1, 1));
         rig.Parts[2].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+        rig.Parts.Add(Block("segment", BodyRigKind.Segment, 0, canvas, 0, 0, 1, 1));
         rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [1] = -3 }, Y = { [2] = 5 }, Hidden = true });
         Assert.That(Check(rig), Is.Null);
 
@@ -274,6 +287,8 @@ public sealed class BodyRigRulesTest
         Assert.That(decoded.Parts[1].Tint, Is.EqualTo(BodyRigTint.Eyes));
         Assert.That(decoded.Parts[1].Wears, Is.EqualTo(rig.Parts[1].Wears));
         Assert.That(decoded.Parts[2].Abilities, Is.EqualTo(BodyRigAbility.Holds | BodyRigAbility.Moves));
+        Assert.That(decoded.Parts[3].Kind, Is.EqualTo(BodyRigKind.Segment));
+        Assert.That(((byte) BodyRigKind.Tail, (byte) BodyRigKind.Segment), Is.EqualTo(((byte) 7, (byte) 8)), "Stored bodies hold kinds by number.");
     }
 
     /// <summary>A body saved before abilities, skin and frames, or before clothing per slot, still reads.</summary>

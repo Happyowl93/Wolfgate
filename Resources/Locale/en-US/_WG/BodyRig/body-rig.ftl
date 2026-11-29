@@ -32,6 +32,7 @@ wg-body-rig-error-torso = A body needs exactly one torso.
 wg-body-rig-error-torso-part = A torso can't be kept as a part. Save the body instead.
 wg-body-rig-error-head = A body can have at most one head.
 wg-body-rig-error-holders = At most 4 parts of a body can hold items.
+wg-body-rig-error-segments = At most 4 parts of a body can be segments.
 wg-body-rig-error-movers = At most 4 parts of a body can carry it.
 wg-body-rig-error-mounts = A body has more gear mounts than this server allows.
 wg-body-rig-error-mount = A part has a gear mount that no longer exists.
@@ -112,3 +113,7 @@ wg-body-rig-admin-sure = Are you sure?
 wg-body-rig-admin-missing = Its art is gone or can't be read.
 wg-body-rig-admin-whole = All of it
 wg-body-rig-admin-part-name = { $name } ({ $kind })
+
+wg-body-rig-surgery-misfit = That limb goes nowhere on them.
+surgery-popup-step-WGSurgeryStepReattachLimb = {$user} is attaching a limb onto {$target}'s {$part}!
+surgery-popup-step-WGSurgeryStepSealLimb = {$user} is sealing the wounds on {$target}'s {$part}.

@@ -7,6 +7,7 @@ using Content.Shared._Shitmed.Medical.Surgery.Conditions;
 using Content.Shared._Shitmed.Medical.Surgery.Effects.Step;
 using Content.Shared._Shitmed.Medical.Surgery.Steps;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Wolfmed.Autodoc;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Reagents;
@@ -133,7 +134,9 @@ public sealed partial class AutodocSystem
 
             foreach (var surgery in _surgery.AllSurgeries)
             {
-                if (!_surgery.WolfmedSurgeryValid(body, partId, surgery))
+                // What limb a custom body's part lacks isn't known from the surgery, so that one is done by hand.
+                if (HasComp<BodyRigReattachConditionComponent>(_surgery.GetSingleton(surgery))
+                    || !_surgery.WolfmedSurgeryValid(body, partId, surgery))
                     continue;
 
                 // Several limbs of one part are one entry; the queue goes to the first that needs it.
