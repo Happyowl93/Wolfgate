@@ -2,9 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.Humanoid;
-using Content.Shared.Humanoid.Prototypes;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization.TypeSerializers.Implementations;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Configuration;
@@ -26,14 +24,6 @@ public sealed partial class BodyRigSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
 
-    /// <summary>The species layers a template is made of, in <see cref="BodyRigHuman.States"/> order.</summary>
-    private static readonly HumanoidVisualLayers[] TemplateLayers =
-    {
-        HumanoidVisualLayers.Chest, HumanoidVisualLayers.Head, HumanoidVisualLayers.RArm, HumanoidVisualLayers.LArm,
-        HumanoidVisualLayers.RLeg, HumanoidVisualLayers.LLeg, HumanoidVisualLayers.LFoot, HumanoidVisualLayers.RFoot,
-        HumanoidVisualLayers.LHand, HumanoidVisualLayers.RHand,
-    };
-
     /// <summary>The stored RSI of identity maps that displacement layers load before they get a body's own.</summary>
     public const string PlaceholderMaps = "maps";
 
@@ -46,21 +36,23 @@ public sealed partial class BodyRigSystem : EntitySystem
     public const string LocalPrefix = "local-";
 
     private BodyRigResources _resources = default!;
-    private BodyRigHuman? _human;
-    private List<byte[]>? _humanSheets;
-    private bool _humanFailed;
-
     /// <summary>Wound textures that tile, brute then burn; null where they didn't load.</summary>
     private byte[]?[]? _woundTextures;
+
+    private static readonly ResPath WoundsRsi = new("/Textures/_WG/BodyRig/wounds.rsi");
 
     private const int WoundSize = 64;
 
     private static readonly string[] WoundTypes = { "brute", "burn" };
 
     private readonly Dictionary<string, BodyRigData?> _bodies = new();
+
+    /// <summary>Parts kept to add to bodies, by hash, which can't be worn as they are.</summary>
+    private readonly Dictionary<string, BodyRigData> _loose = new();
+
     private readonly HashSet<string> _requested = new();
     private readonly List<string> _toRequest = new();
-    private readonly Dictionary<(string Key, ulong Present, uint Skin), BodyRigVariant> _variants = new();
+    private readonly Dictionary<(string Key, ulong Present, ulong Tint), BodyRigVariant> _variants = new();
     private int _localCount;
     private int _variantCount;
     private long _useClock;
@@ -95,20 +87,20 @@ public sealed partial class BodyRigSystem : EntitySystem
             return;
 
         _bodies.Remove(key);
-        foreach (var variant in new List<(string, ulong, uint)>(_variants.Keys))
+        foreach (var variant in new List<(string, ulong, ulong)>(_variants.Keys))
         {
             if (variant.Item1 == key)
                 Evict(variant);
         }
     }
 
-    /// <summary>Keeps a body the player just saved under its hash, so it shows without a trip to fetch it.</summary>
+    /// <summary>Keeps a body or part the player just saved under its hash, so it shows without a trip to fetch it.</summary>
     public void Remember(string hash, BodyRigData rig)
     {
         if (!BodyRigRules.IsValidHash(hash) || _bodies.TryGetValue(hash, out var known) && known != null)
             return;
 
-        _bodies[hash] = rig.Clone();
+        Keep(hash, rig.Clone());
         BodyLoaded?.Invoke(hash);
         RefreshWearers(hash);
     }
@@ -126,6 +118,46 @@ public sealed partial class BodyRigSystem : EntitySystem
             _toRequest.Add(key);
 
         return false;
+    }
+
+    /// <summary>A body or a part by hash, to add to another, if it is here. Otherwise asks the server for it, once.</summary>
+    public bool TryGetLoose(string hash, [NotNullWhen(true)] out BodyRigData? rig)
+    {
+        return _loose.TryGetValue(hash, out rig) || TryGetBody(hash, out rig);
+    }
+
+    /// <summary>Files a body under its hash, or a part among those. False for one that is neither.</summary>
+    private bool Keep(string hash, BodyRigData rig)
+    {
+        var limits = BodyRigRules.Limits.Default with { MinPixels = 0 };
+        if (BodyRigRules.Validate(rig, limits) == null)
+        {
+            _bodies[hash] = rig;
+            return true;
+        }
+
+        if (BodyRigRules.Validate(rig, limits with { Loose = true }) != null)
+            return false;
+
+        _bodies[hash] = null;
+        _loose[hash] = rig;
+        return true;
+    }
+
+    /// <summary>Lets go of bodies and parts that were only looked at; they are asked for again when needed.</summary>
+    public void Drop(IEnumerable<string> hashes)
+    {
+        var gone = new HashSet<string>(hashes);
+        foreach (var (key, _, _) in _variants.Keys)
+        {
+            gone.Remove(key);
+        }
+
+        foreach (var hash in gone)
+        {
+            _bodies.Remove(hash);
+            _loose.Remove(hash);
+        }
     }
 
     public override void FrameUpdate(float frameTime)
@@ -152,7 +184,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             // Also sent unasked when an admin blocks a body, so anything already here is dropped.
             _bodies[ev.Hash] = null;
-            foreach (var variant in new List<(string, ulong, uint)>(_variants.Keys))
+            _loose.Remove(ev.Hash);
+            foreach (var variant in new List<(string, ulong, ulong)>(_variants.Keys))
             {
                 if (variant.Item1 == ev.Hash)
                     Evict(variant);
@@ -165,113 +198,15 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (!asked)
             return;
 
-        var rig = BodyRigCodec.Decode(ev.Data, BodyRigPixels.Read);
-        if (rig != null && BodyRigRules.Validate(rig, BodyRigRules.Limits.Default with { MinPixels = 0 }) != null)
-            rig = null;
-
-        _bodies[ev.Hash] = rig;
-        if (rig == null)
+        if (BodyRigCodec.Decode(ev.Data, BodyRigPixels.Read) is not { } rig || !Keep(ev.Hash, rig))
         {
+            _bodies[ev.Hash] = null;
             Log.Error($"Custom body {ev.Hash} didn't decode.");
             return;
         }
 
         BodyLoaded?.Invoke(ev.Hash);
         RefreshWearers(ev.Hash);
-    }
-
-    /// <summary>The human reference, read from the shipped human sprites the first time it is needed.</summary>
-    private BodyRigHuman? GetHuman()
-    {
-        if (_human != null || _humanFailed)
-            return _human;
-
-        var sheets = new List<byte[]>();
-        foreach (var state in BodyRigHuman.States)
-        {
-            var path = new ResPath($"/Textures/{BodyRigHuman.Rsi}/{state}.png");
-            if (!_resManager.TryContentFileRead(path, out var stream))
-            {
-                Log.Error($"Custom bodies need {path}, which is missing.");
-                _humanFailed = true;
-                return null;
-            }
-
-            using (stream)
-            {
-                if (BodyRigCodec.FromPng(stream.CopyToArray(), BodyRigRules.FrameSize, BodyRigPixels.Read) is not { } sheet)
-                {
-                    Log.Error($"Custom bodies couldn't read {path}.");
-                    _humanFailed = true;
-                    return null;
-                }
-
-                sheets.Add(sheet);
-            }
-        }
-
-        _humanSheets = sheets;
-        return _human = new BodyRigHuman(sheets);
-    }
-
-    /// <summary>
-    /// A body of a species' own base parts as it draws them, to start a custom body from. A species whose ten base
-    /// parts aren't all 32x32 sheets gets the human parts instead. Parts that take the skin colour keep doing so.
-    /// </summary>
-    public BodyRigData? Template(ProtoId<SpeciesPrototype> species, Sex sex)
-    {
-        if (GetHuman() == null || _humanSheets == null)
-            return null;
-
-        var rig = SpeciesSheets(species, sex, out var skin) is { } sheets
-            ? BodyRigHuman.Template(sheets, skin)
-            : BodyRigHuman.Template(_humanSheets, new[] { true, true, true, true, true, true, true, true, true, true });
-
-        for (var p = 0; p < rig.Parts.Count; p++)
-        {
-            rig.Parts[p].Name = Loc.GetString($"wg-body-rig-human-{BodyRigHuman.States[p].Replace('_', '-')}");
-        }
-
-        return rig;
-    }
-
-    /// <summary>A species' base part sheets in <see cref="BodyRigHuman.States"/> order, or null if one is missing.</summary>
-    private List<byte[]>? SpeciesSheets(ProtoId<SpeciesPrototype> species, Sex sex, out bool[] skin)
-    {
-        skin = new bool[BodyRigHuman.Parts];
-        if (!_proto.TryIndex(species, out var speciesProto)
-            || !_proto.TryIndex<HumanoidSpeciesBaseSpritesPrototype>(speciesProto.SpriteSet, out var baseSprites))
-        {
-            return null;
-        }
-
-        var sheets = new List<byte[]>();
-        for (var p = 0; p < BodyRigHuman.Parts; p++)
-        {
-            var layer = TemplateLayers[p];
-            if (!baseSprites.Sprites.TryGetValue(layer, out var id)
-                || !_proto.TryIndex<HumanoidSpeciesSpriteLayer>(HumanoidVisualLayersExtension.GetSexMorph(layer, sex, id), out var sprite)
-                || sprite.BaseSprite is not SpriteSpecifier.Rsi rsi)
-            {
-                return null;
-            }
-
-            var path = SpriteSpecifierSerializer.TextureRoot / rsi.RsiPath / $"{rsi.RsiState}.png";
-            if (!_resManager.TryContentFileRead(path, out var stream))
-                return null;
-
-            using (stream)
-            {
-                if (BodyRigCodec.FromPng(stream.CopyToArray(), BodyRigRules.FrameSize, BodyRigPixels.Read) is not { } sheet)
-                    return null;
-
-                sheets.Add(sheet);
-            }
-
-            skin[p] = sprite.MatchSkin;
-        }
-
-        return sheets;
     }
 
     /// <summary>The tiling wound textures, read once from the shipped wound sprites.</summary>
@@ -281,45 +216,43 @@ public sealed partial class BodyRigSystem : EntitySystem
             return _woundTextures;
 
         _woundTextures = new byte[]?[WoundTypes.Length];
+        var art = ReadStates(WoundsRsi, WoundTypes);
         for (var i = 0; i < WoundTypes.Length; i++)
         {
-            var path = new ResPath($"/Textures/_WG/BodyRig/wounds.rsi/{WoundTypes[i]}.png");
-            if (!_resManager.TryContentFileRead(path, out var stream))
-                continue;
-
-            using (stream)
-            {
-                // A one-facing state is one square image; read it as the south facing of a half-size sheet.
-                var png = stream.CopyToArray();
-                if (BodyRigCodec.HasSize(png, WoundSize, WoundSize))
-                    _woundTextures[i] = BodyRigCodec.FromPng(png, WoundSize / 2, BodyRigPixels.Read);
-            }
+            if (art.TryGetValue(WoundTypes[i], out var texture) && texture.Size == new Vector2i(WoundSize, WoundSize))
+                _woundTextures[i] = BodyRigCodec.Tidy(texture.Facing(0));
         }
 
         return _woundTextures;
     }
 
     /// <summary>
-    /// A body baked for a set of attached parts and a skin colour, loading it the first time; false while it isn't
-    /// here.
+    /// A body baked for a set of attached parts and the wearer's colours, loading it the first time; false while it
+    /// isn't here.
     /// </summary>
-    public bool TryGetVariant(string key, ulong present, Color skin, [NotNullWhen(true)] out BodyRigVariant? variant)
+    public bool TryGetVariant(string key, ulong present, Color skin, Color eyes, [NotNullWhen(true)] out BodyRigVariant? variant)
     {
         variant = null;
         if (!TryGetBody(key, out var rig) || GetHuman() is not { } human)
             return false;
 
         present &= BodyRigRules.AllPresent(rig);
-        var tinted = rig.Parts.Exists(p => p.Skin);
-        var skinKey = tinted ? (uint) skin.ToArgb() : 0u;
-        if (_variants.TryGetValue((key, present, skinKey), out variant))
+        // Only the colours some part takes tell variants apart.
+        var tint = 0UL;
+        if (BodyRigRules.Takes(rig, BodyRigTint.Skin))
+            tint |= (uint) skin.ToArgb();
+
+        if (BodyRigRules.Takes(rig, BodyRigTint.Eyes))
+            tint |= (ulong) (uint) eyes.ToArgb() << 32;
+
+        if (_variants.TryGetValue((key, present, tint), out variant))
         {
             variant.LastUsed = ++_useClock;
             return true;
         }
 
-        if (tinted)
-            rig = BodyRigRules.Tint(rig, skin.R, skin.G, skin.B);
+        if (tint != 0)
+            rig = BodyRigRules.Tint(rig, skin, eyes);
 
         var baked = BodyRigBaker.Bake(rig, human, present);
         var name = $"v{++_variantCount}";
@@ -371,7 +304,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             return false;
         }
 
-        _variants[(key, present, skinKey)] = variant;
+        _variants[(key, present, tint)] = variant;
         if (_variants.Count > MaxVariants)
             EvictOldest();
 
@@ -440,7 +373,7 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private void EvictOldest()
     {
-        (string, ulong, uint)? oldest = null;
+        (string, ulong, ulong)? oldest = null;
         long time = long.MaxValue;
         foreach (var (key, variant) in _variants)
         {
@@ -455,7 +388,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             Evict(evict);
     }
 
-    private void Evict((string, ulong, uint) key)
+    private void Evict((string, ulong, ulong) key)
     {
         if (!_variants.Remove(key, out var variant))
             return;

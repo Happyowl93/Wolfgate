@@ -31,6 +31,7 @@ public sealed partial class CharacterStudioWindow
     private RichTextLabel _clothingUnworn = default!;
     private StudioWearsFigure _figure = default!;
     private Button _clothingBare = default!;
+    private Button _clothingUnder = default!;
     private Button _clothingAll = default!;
     private Button _clothingAuto = default!;
 
@@ -60,10 +61,11 @@ public sealed partial class CharacterStudioWindow
         _figure = new StudioWearsFigure { ToolTip = Loc.GetString("wg-character-studio-wears-tooltip") };
         _figure.Picked += SetWear;
         _clothingBare = TextButton("wg-character-studio-clothing-bare", () => SetWear(BodyRigWear.None));
+        _clothingUnder = TextButton("wg-character-studio-clothing-under", () => SetWear(BodyRigWear.Under));
         _clothingAll = TextButton("wg-character-studio-clothing-all", () => EditPart(part => part.WearAll(part.Wears[_garment])));
         _clothingAuto = TextButton("wg-character-studio-clothing-auto",
             () => EditPart(part => part.WearAll(BodyRigRules.DefaultWear(part.Kind, part.Side))));
-        foreach (var button in new[] { _clothingBare, _clothingAll, _clothingAuto })
+        foreach (var button in new[] { _clothingBare, _clothingUnder, _clothingAll, _clothingAuto })
         {
             button.HorizontalExpand = true;
         }
@@ -74,7 +76,7 @@ public sealed partial class CharacterStudioWindow
             _clothingLimb,
             _figure,
             _clothingNote,
-            Row(_clothingBare, _clothingAll, _clothingAuto),
+            Row(_clothingBare, _clothingUnder, _clothingAll, _clothingAuto),
             _clothingUnworn);
     }
 
@@ -114,6 +116,7 @@ public sealed partial class CharacterStudioWindow
         _figure.Locked = part == null;
         var missing = part == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null;
         Allow(_clothingBare, Loc.GetString("wg-character-studio-clothing-bare-tooltip"), missing);
+        Allow(_clothingUnder, Loc.GetString("wg-character-studio-clothing-under-tooltip"), missing);
         Allow(_clothingAll, Loc.GetString("wg-character-studio-clothing-all-tooltip"), missing);
         Allow(_clothingAuto, Loc.GetString("wg-character-studio-clothing-auto-tooltip"), missing);
         if (part == null)
@@ -197,7 +200,7 @@ public sealed partial class CharacterStudioWindow
             var picked = PickedPart != null && _pick.Id == index;
             if (part.Depth[Facing] == BodyRigDepth.Body && BodyRigRules.Covers(_garment, part.Wears[_garment]))
                 handle.DrawRect(box, StudioWearsFigure.ColourOf(part.Wears[_garment]).WithAlpha(picked ? 0.85f : 0.5f));
-            else if ((x + y) % 3 == 0)
+            else if ((x + y) % 3 == 0 && (picked || part.Wears[_garment] != BodyRigWear.Under))
                 handle.DrawRect(box, picked ? Color.White.WithAlpha(0.7f) : HatchColour);
         }
     }

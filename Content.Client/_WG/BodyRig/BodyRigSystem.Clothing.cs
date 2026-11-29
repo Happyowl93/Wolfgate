@@ -189,13 +189,16 @@ public sealed partial class BodyRigSystem
         }
     }
 
-    /// <summary>The anchor of the first holding part on a side that has one.</summary>
+    /// <summary>The anchor of the first holding part on a side that has one. A hand before it holds items where a human's does.</summary>
     private static BodyRigAnchor? HandAnchor(BodyRigData rig, BodyRigSide side)
     {
         for (var i = 0; i < rig.Parts.Count; i++)
         {
-            if (BodyRigRules.Can(rig.Parts[i], BodyRigAbility.Holds) && rig.Parts[i].Side == side
-                && rig.GetAnchor(BodyRigAnchorSlot.Hand, i) is { } anchor)
+            if (!BodyRigRules.Can(rig.Parts[i], BodyRigAbility.Holds) || rig.Parts[i].Side != side)
+                continue;
+
+            var anchor = rig.GetAnchor(BodyRigAnchorSlot.Hand, i);
+            if (anchor != null || rig.Parts[i].Kind == BodyRigKind.Hand && side != BodyRigSide.Middle)
                 return anchor;
         }
 

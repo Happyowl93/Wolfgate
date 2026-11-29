@@ -163,19 +163,30 @@ public static class BodyRigBaker
         var canvas = rig.Canvas;
         var scale = baked.Scale;
         var size = canvas * canvas;
-        var shown = Owners(rig, order, facing);
 
-        // Distance from every canvas pixel to each part's shown pixels, the same for every slot.
-        var near = new BodyRigDistance.Field[order.Count];
-        for (var k = 0; k < order.Count; k++)
+        // The parts the slot sees, and the distance from every canvas pixel to each one's shown pixels. Kept from
+        // slot to slot, as they are mostly the same.
+        List<int> kept = new();
+        var near = Array.Empty<BodyRigDistance.Field>();
+
+        void Keep(List<int> seen)
         {
-            var mask = new bool[size];
-            for (var i = 0; i < size; i++)
-            {
-                mask[i] = shown[i] == order[k];
-            }
+            if (near.Length > 0 && seen.Count == kept.Count && seen.TrueForAll(kept.Contains))
+                return;
 
-            near[k] = BodyRigDistance.Compute(mask, canvas, canvas);
+            kept = seen;
+            var shown = Owners(rig, kept, facing);
+            near = new BodyRigDistance.Field[kept.Count];
+            for (var k = 0; k < kept.Count; k++)
+            {
+                var mask = new bool[size];
+                for (var i = 0; i < size; i++)
+                {
+                    mask[i] = shown[i] == kept[k];
+                }
+
+                near[k] = BodyRigDistance.Compute(mask, canvas, canvas);
+            }
         }
 
         // Each part's silhouette fitted to a human part's; kept, as most parts wear the same one in every slot.
@@ -209,21 +220,24 @@ public static class BodyRigBaker
             return made[(index, wear)] = Fit(target, source, canvas);
         }
 
-        var byIndex = new List<int>(order);
-        byIndex.Sort();
         for (var s = 0; s < BodyRigRules.WarpedSlots.Length; s++)
         {
             var dresses = BodyRigRules.SlotWears[s];
             var map = baked.Maps[s];
 
+            // Clothing goes over a part under it as if it weren't there.
+            Keep(order.FindAll(index => rig.Parts[index].Wears[s] != BodyRigWear.Under));
+            var byIndex = new List<int>(kept);
+            byIndex.Sort();
+
             // The first part wearing a human part is its primary and wears all cloth near it; any later one is an extra.
-            var primary = new bool[order.Count];
+            var primary = new bool[kept.Count];
             var taken = new HashSet<BodyRigWear>();
             foreach (var index in byIndex)
             {
                 var wear = rig.Parts[index].Wears[s];
                 if (wear != BodyRigWear.None && taken.Add(wear))
-                    primary[order.IndexOf(index)] = true;
+                    primary[kept.IndexOf(index)] = true;
             }
 
             // Every pixel goes to the nearest part within its reach: one wearing nothing keeps only its own pixels
@@ -233,9 +247,9 @@ public static class BodyRigBaker
             var best = new double[size];
             Array.Fill(claim, -1);
             Array.Fill(best, double.PositiveInfinity);
-            for (var k = 0; k < order.Count; k++)
+            for (var k = 0; k < kept.Count; k++)
             {
-                var wear = rig.Parts[order[k]].Wears[s];
+                var wear = rig.Parts[kept[k]].Wears[s];
                 double reach;
                 if (wear == BodyRigWear.None)
                     reach = 0;
@@ -255,10 +269,10 @@ public static class BodyRigBaker
                 }
             }
 
-            for (var k = 0; k < order.Count; k++)
+            for (var k = 0; k < kept.Count; k++)
             {
-                var worn = rig.Parts[order[k]].Wears[s];
-                if (FitTo(order[k], worn) is not { } fitted)
+                var worn = rig.Parts[kept[k]].Wears[s];
+                if (FitTo(kept[k], worn) is not { } fitted)
                     continue;
 
                 var p = (int) worn - 1;

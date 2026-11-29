@@ -1775,6 +1775,10 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("BLOB")
                         .HasColumnName("data");
 
+                    b.Property<bool>("Revision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
                     b.Property<DateTime?>("UnusedSince")
                         .HasColumnType("TEXT")
                         .HasColumnName("unused_since");
@@ -1814,9 +1818,17 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<bool>("Part")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("part");
+
                     b.Property<Guid>("PlayerUserId")
                         .HasColumnType("TEXT")
                         .HasColumnName("player_user_id");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("published_at");
 
                     b.Property<int?>("Slot")
                         .HasColumnType("INTEGER")
@@ -1833,6 +1845,8 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasDatabaseName("IX_wolfgate_body_rig_entry_body_hash");
 
                     b.HasIndex("PlayerUserId");
+
+                    b.HasIndex("Part", "PublishedAt");
 
                     b.ToTable("wolfgate_body_rig_entry", (string)null);
                 });

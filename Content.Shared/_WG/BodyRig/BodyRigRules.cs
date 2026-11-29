@@ -204,20 +204,38 @@ public static class BodyRigRules
         return part.Pixels[PixelIndex(canvas, facing, x, y) + 3] > 0;
     }
 
-    /// <summary>A copy of a body with the parts that take the skin colour multiplied by it, channels 0 to 1.</summary>
-    public static BodyRigData Tint(BodyRigData rig, float r, float g, float b)
+    /// <summary>The colour a part's art is multiplied by on a wearer with this skin and these eyes.</summary>
+    public static Color TintOf(BodyRigPart part, Color skin, Color eyes)
+    {
+        return part.Tint switch
+        {
+            BodyRigTint.Skin => skin,
+            BodyRigTint.Eyes => eyes,
+            _ => Color.White,
+        };
+    }
+
+    /// <summary>Whether any part of a body takes one of the wearer's colours.</summary>
+    public static bool Takes(BodyRigData rig, BodyRigTint tint)
+    {
+        return rig.Parts.Exists(part => part.Tint == tint);
+    }
+
+    /// <summary>A copy of a body with the parts that take the wearer's skin or eye colour multiplied by it.</summary>
+    public static BodyRigData Tint(BodyRigData rig, Color skin, Color eyes)
     {
         var tinted = rig.Clone();
         foreach (var part in tinted.Parts)
         {
-            if (!part.Skin)
+            if (part.Tint == BodyRigTint.None)
                 continue;
 
+            var colour = TintOf(part, skin, eyes);
             for (var i = 0; i < part.Pixels.Length; i += 4)
             {
-                part.Pixels[i] = (byte) (part.Pixels[i] * r);
-                part.Pixels[i + 1] = (byte) (part.Pixels[i + 1] * g);
-                part.Pixels[i + 2] = (byte) (part.Pixels[i + 2] * b);
+                part.Pixels[i] = (byte) (part.Pixels[i] * colour.R);
+                part.Pixels[i + 1] = (byte) (part.Pixels[i + 1] * colour.G);
+                part.Pixels[i + 2] = (byte) (part.Pixels[i + 2] * colour.B);
             }
         }
 
@@ -350,7 +368,8 @@ public static class BodyRigRules
     }
 
     /// <summary>The limits a body is checked against.</summary>
-    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels, int MaxMounts)
+    /// <param name="Loose">Whether it is a part kept to add to bodies: it has no torso, so that nobody wears it, and only needs something drawn.</param>
+    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels, int MaxMounts, bool Loose = false)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
     }
@@ -388,7 +407,7 @@ public static class BodyRigRules
             var part = rig.Parts[i];
             if (part?.Pixels == null || part.Depth == null || part.Order == null
                 || part.Pixels.Length != bytes || part.Depth.Length != Facings || part.Order.Length != Facings
-                || !Enum.IsDefined(part.Kind) || !Enum.IsDefined(part.Side)
+                || !Enum.IsDefined(part.Kind) || !Enum.IsDefined(part.Side) || !Enum.IsDefined(part.Tint)
                 || part.Wears?.Length != WarpedSlots.Length || !Array.TrueForAll(part.Wears, wear => Enum.IsDefined(wear))
                 || (part.Abilities & ~(BodyRigAbility.Holds | BodyRigAbility.Moves)) != 0
                 || !IsValidMount(part.Mount)
@@ -431,7 +450,10 @@ public static class BodyRigRules
         }
 
         fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Torso);
-        if (Count(rig, BodyRigKind.Torso) != 1)
+        if (limits.Loose && fault >= 0)
+            return "wg-body-rig-error-torso-part";
+
+        if (!limits.Loose && Count(rig, BodyRigKind.Torso) != 1)
             return "wg-body-rig-error-torso";
 
         fault = rig.Parts.FindLastIndex(p => p.Kind == BodyRigKind.Head);
@@ -475,10 +497,13 @@ public static class BodyRigRules
 
             for (var f = 0; f < Facings; f++)
             {
-                if (Math.Abs(anchor.X[f]) > rig.Canvas || Math.Abs(anchor.Y[f]) > rig.Canvas)
+                if (anchor.X[f] < -rig.Canvas || anchor.X[f] > rig.Canvas || anchor.Y[f] < -rig.Canvas || anchor.Y[f] > rig.Canvas)
                     return "wg-body-rig-error-anchor";
             }
         }
+
+        if (limits.Loose)
+            return rig.Parts.Exists(part => OpaquePixels(part) > 0) ? null : "wg-body-rig-error-blank";
 
         for (var f = 0; f < Facings; f++)
         {

@@ -63,7 +63,7 @@ public static class BodyRigCodec
             }
 
             stream.WriteByte((byte) part.Abilities);
-            stream.WriteByte(part.Skin ? (byte) 1 : (byte) 0);
+            stream.WriteByte((byte) part.Tint);
             var mount = Encoding.UTF8.GetBytes(part.Mount);
             stream.WriteByte((byte) mount.Length);
             stream.Write(mount);
@@ -158,7 +158,7 @@ public static class BodyRigCodec
                 if (version >= AbilityVersion)
                 {
                     part.Abilities = (BodyRigAbility) bytes[at++];
-                    part.Skin = bytes[at++] == 1;
+                    part.Tint = (BodyRigTint) bytes[at++];
                 }
 
                 if (version >= MountVersion)
@@ -264,19 +264,24 @@ public static class BodyRigCodec
             if (pixels.Length != size * size * 4)
                 return null;
 
-            // Fully transparent pixels keep no colour, so equal art gives equal bytes.
-            for (var i = 0; i < pixels.Length; i += 4)
-            {
-                if (pixels[i + 3] == 0)
-                    pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
-            }
-
-            return pixels;
+            return Tidy(pixels);
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    /// <summary>Takes the colour from fully transparent pixels, so equal art gives equal bytes.</summary>
+    public static byte[] Tidy(byte[] pixels)
+    {
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            if (pixels[i + 3] == 0)
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
+        }
+
+        return pixels;
     }
 
     /// <summary>Whether a PNG's header gives this size, read before decoding so no other size is allocated.</summary>

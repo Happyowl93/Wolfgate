@@ -414,15 +414,23 @@ public sealed partial class CharacterStudioWindow
     {
         if (PickedPart != null)
         {
+            var moved = _movedBy;
+            _movedBy = null;
             if (Art.SamePixels(_committed))
                 return;
 
             var pixels = (byte[]) Art.Pixels.Clone();
             var index = _pick.Id;
-            _doc.EditBody(body => body.Parts[index].Pixels = pixels);
+            _doc.EditBody(body =>
+            {
+                body.Parts[index].Pixels = pixels;
+                if (moved is { } by)
+                    MoveAttached(body, index, by);
+            });
         }
         else if (PickedMarking?.Art != null)
         {
+            _movedBy = null;
             if (Art.Same(_committed))
                 return;
 
@@ -755,7 +763,7 @@ public sealed partial class CharacterStudioWindow
 
         string hint;
         if (_mode != StudioMode.Draw)
-            hint = Loc.GetString($"wg-character-studio-hint-{_mode.ToString().ToLowerInvariant()}");
+            hint = Loc.GetString($"wg-character-studio-hint-{_mode.ToString().ToLowerInvariant()}{(_mode == StudioMode.Arrange && _allFacings.Pressed ? "-all" : string.Empty)}");
         else if (!CanDraw)
             hint = Loc.GetString("wg-character-studio-hint-pick");
         else

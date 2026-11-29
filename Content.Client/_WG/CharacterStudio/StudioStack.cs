@@ -26,6 +26,7 @@ public sealed class StudioStack : IDisposable
     private BodyRigData? _source;
     private BodyRigData? _tinted;
     private Color _skin;
+    private Color _eyes;
 
     /// <summary>The depth the edited part draws at.</summary>
     public int Depth { get; private set; }
@@ -35,14 +36,15 @@ public sealed class StudioStack : IDisposable
 
     /// <param name="picked">The part being edited, left out; -1 for none.</param>
     /// <param name="hidden">Parts not drawn.</param>
-    public void Update(BodyRigData body, int facing, int picked, HashSet<int> hidden, Color skin)
+    public void Update(BodyRigData body, int facing, int picked, HashSet<int> hidden, Color skin, Color eyes)
     {
         Clear();
-        if (_tinted == null || !ReferenceEquals(_source, body) || _skin != skin)
+        if (_tinted == null || !ReferenceEquals(_source, body) || _skin != skin || _eyes != eyes)
         {
             _source = body;
             _skin = skin;
-            _tinted = BodyRigRules.Tint(body, skin.R, skin.G, skin.B);
+            _eyes = eyes;
+            _tinted = BodyRigRules.Tint(body, skin, eyes);
         }
 
         var under = new List<int>[Depths];

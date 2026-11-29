@@ -97,6 +97,11 @@ Where the code differs from the plan below, and why:
   hand is named after its slot, so further limbs of a side go in numbered slots ("left arm 1", "left hand 1").
 - **Pixels are read by each side.** The sandbox lets shared code write an image's pixels but not read them, so
   `BodyRigCodec` takes a reader: the client's goes through its pixel span, the server's by index.
+- **Sprites are read through RSI loading.** A packaged client has RSIs packed and no PNGs to open, so the human
+  reference, the templates and the wound textures are read while their RSI loads (`BodyRigSystem.Rsi.cs`).
+- **Saving over an entry is free.** Its row is marked `Revision`, which the daily limit doesn't count. Each save
+  deletes what the player saved over before but for the last ten bodies, unless a library, a profile or somebody in
+  the round has it.
 - **The builder is gone.** The character studio (`Docs/_WG/CharacterStudio/DESIGN.md`) took its place, and replaced
   a part's role with a kind and abilities.
 - **Known gaps.** A species with its own clothing states (such as Vox) keeps them on a custom body, and their map

@@ -85,8 +85,12 @@ public sealed partial class CharacterStudioWindow
             : null;
         var unpicked = PickedPart == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null;
         Allow(_addPart, Loc.GetString("wg-character-studio-part-add"), full);
-        Allow(_copyPart, Loc.GetString("wg-character-studio-part-copy"), unpicked ?? full);
-        Allow(_mirrorPart, Loc.GetString("wg-character-studio-part-mirror"), unpicked ?? full);
+        // Copies take what hangs from the part along.
+        var crowded = body != null && PickedPart != null && body.Parts.Count + StudioBody.Subtree(body, _pick.Id).Count > MaxParts
+            ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
+            : null;
+        Allow(_copyPart, Loc.GetString("wg-character-studio-part-copy"), unpicked ?? crowded);
+        Allow(_mirrorPart, Loc.GetString("wg-character-studio-part-mirror"), unpicked ?? crowded);
         Allow(_removePart, Loc.GetString("wg-character-studio-part-remove"), unpicked);
         Allow(_addMarking, Loc.GetString("wg-custom-marking-tile-new-tooltip"),
             _doc.Markings.Count >= MaxWorn ? Loc.GetString("wg-custom-marking-reason-worn-full", ("max", MaxWorn)) : null);
@@ -182,7 +186,7 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        var body = _bodies.Template(_character?.Species ?? SharedHumanoidAppearanceSystem.DefaultSpecies, _character?.Sex ?? Sex.Male);
+        var body = MakeTemplate();
         if (body == null)
         {
             SetStatus(Loc.GetString("wg-body-rig-error-failed"), true);
@@ -193,6 +197,19 @@ public sealed partial class CharacterStudioWindow
         _doc.NewBody(body, Loc.GetString("wg-character-studio-body-default"));
         _pick = StudioPick.Part(0);
         AfterEdit();
+    }
+
+    /// <summary>All the character looks like without a custom body, read off a doll of it.</summary>
+    private BodyRigData? MakeTemplate()
+    {
+        ReadCharacter();
+        if (_character is not { } character)
+            return _bodies.Template(SharedHumanoidAppearanceSystem.DefaultSpecies, Sex.Male);
+
+        var doll = _lobby.LoadProfileEntity(character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>()), null, false);
+        var body = _bodies.Template(character.Species, character.Sex, doll);
+        _entMan.DeleteEntity(doll);
+        return body;
     }
 
     /// <summary>Goes back to the species' own body.</summary>
@@ -216,19 +233,22 @@ public sealed partial class CharacterStudioWindow
 
     private void CopyPart()
     {
-        if (PickedPart is { } part)
-            AddTo(body => StudioBody.Duplicate(body, _pick.Id, Loc.GetString("wg-character-studio-part-copied", ("name", part.Name))));
+        if (PickedPart != null)
+            AddTo(body => StudioBody.Duplicate(body, _pick.Id, name => Loc.GetString("wg-character-studio-part-copied", ("name", name))),
+                StudioBody.Subtree(_doc.Body!, _pick.Id).Count);
     }
 
     private void MirrorPart()
     {
-        if (PickedPart is { } part)
-            AddTo(body => StudioBody.Mirror(body, _pick.Id, Loc.GetString("wg-character-studio-part-mirrored", ("name", part.Name))));
+        if (PickedPart != null)
+            AddTo(body => StudioBody.Mirror(body, _pick.Id, name => Loc.GetString("wg-character-studio-part-mirrored", ("name", name))),
+                StudioBody.Subtree(_doc.Body!, _pick.Id).Count);
     }
 
-    private void AddTo(Func<BodyRigData, int> add)
+    /// <summary>Adds parts to the body, if it has room for that many, and picks the first.</summary>
+    private void AddTo(Func<BodyRigData, int> add, int count = 1)
     {
-        if (_doc.Body == null || _doc.Body.Parts.Count >= MaxParts)
+        if (_doc.Body == null || _doc.Body.Parts.Count + count > MaxParts)
             return;
 
         EditBody(body =>

@@ -20,6 +20,9 @@ public enum StudioDressing : byte
     /// <summary>It wears nothing, and clothing is cut away where it lies.</summary>
     Bare,
 
+    /// <summary>It wears nothing, and clothing goes over it as if it weren't there.</summary>
+    Under,
+
     /// <summary>It never draws with the body, so clothing can't reach it.</summary>
     Unreachable,
 }
@@ -62,38 +65,332 @@ public static class StudioBody
         return max;
     }
 
-    public static int Duplicate(BodyRigData body, int index, string name)
+    /// <summary>A part and everything that hangs from it, the part first.</summary>
+    public static List<int> Subtree(BodyRigData body, int index)
     {
-        var copy = body.Parts[index].Clone();
-        copy.Name = name;
-        body.Parts.Add(copy);
-        CentreMount(body, body.Parts.Count - 1);
-        return body.Parts.Count - 1;
-    }
-
-    /// <summary>Adds a part's twin on the other side: art flipped, east and west swapped, left and right swapped.</summary>
-    public static int Mirror(BodyRigData body, int index, string name)
-    {
-        var part = body.Parts[index];
-        var mirror = part.Clone();
-        mirror.Name = name;
-        mirror.Side = part.Side switch
+        var parts = new List<int> { index };
+        for (var i = 0; i < parts.Count; i++)
         {
-            BodyRigSide.Left => BodyRigSide.Right,
-            BodyRigSide.Right => BodyRigSide.Left,
-            _ => part.Side,
-        };
-        for (var s = 0; s < mirror.Wears.Length; s++)
-        {
-            mirror.Wears[s] = MirrorWear(part.Wears[s]);
+            for (var p = 0; p < body.Parts.Count; p++)
+            {
+                if (body.Parts[p].Parent == parts[i] && !parts.Contains(p))
+                    parts.Add(p);
+            }
         }
 
-        mirror.Pixels = MirrorPixels(part.Pixels, body.Canvas);
-        (mirror.Depth[2], mirror.Depth[3]) = (part.Depth[3], part.Depth[2]);
-        (mirror.Order[2], mirror.Order[3]) = (part.Order[3], part.Order[2]);
-        body.Parts.Add(mirror);
-        CentreMount(body, body.Parts.Count - 1);
-        return body.Parts.Count - 1;
+        return parts;
+    }
+
+    /// <summary>A part with everything that hangs from it as a body of its own, to keep or to add to another.</summary>
+    public static BodyRigData Extract(BodyRigData body, int index)
+    {
+        var parts = Subtree(body, index);
+        var loose = new BodyRigData { Canvas = body.Canvas, FrameX = body.FrameX, FrameY = body.FrameY };
+        foreach (var part in parts)
+        {
+            var copy = body.Parts[part].Clone();
+            copy.Parent = part == index ? -1 : parts.IndexOf(copy.Parent);
+            loose.Parts.Add(copy);
+        }
+
+        foreach (var anchor in body.Anchors)
+        {
+            if (!BodyRigRules.IsPartAnchor(anchor.Slot) || !parts.Contains(anchor.Part))
+                continue;
+
+            var copy = anchor.Clone();
+            copy.Part = parts.IndexOf(anchor.Part);
+            loose.Anchors.Add(copy);
+        }
+
+        return loose;
+    }
+
+    /// <summary>
+    /// Adds another body's parts to this one, over what is there, their frames in the same place and those attached
+    /// to nothing attached to a part. A second torso or head becomes decoration. Returns where the first one went.
+    /// </summary>
+    public static int Graft(BodyRigData body, BodyRigData loose, int parent)
+    {
+        loose = StudioDocument.Copy(loose);
+        var first = body.Parts.Count;
+        var torso = BodyRigRules.Count(body, BodyRigKind.Torso) > 0;
+        var head = BodyRigRules.Count(body, BodyRigKind.Head) > 0;
+        Renumber(loose);
+        Renumber(body);
+        foreach (var part in loose.Parts)
+        {
+            var copy = part.Clone();
+            copy.Pixels = Shift(part.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
+            copy.Parent = part.Parent >= 0 ? part.Parent + first : first == 0 ? -1 : Math.Clamp(parent, 0, first - 1);
+            if (copy.Kind == BodyRigKind.Torso && torso || copy.Kind == BodyRigKind.Head && head)
+                copy.Kind = BodyRigKind.None;
+
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                copy.Order[f] += first;
+            }
+
+            body.Parts.Add(copy);
+        }
+
+        foreach (var anchor in loose.Anchors)
+        {
+            if (!BodyRigRules.IsPartAnchor(anchor.Slot))
+                continue;
+
+            var copy = anchor.Clone();
+            copy.Part += first;
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                copy.X[f] = Math.Clamp(copy.X[f], -body.Canvas, body.Canvas);
+                copy.Y[f] = Math.Clamp(copy.Y[f], -body.Canvas, body.Canvas);
+            }
+
+            body.Anchors.Add(copy);
+        }
+
+        return first;
+    }
+
+    /// <summary>Whether another body's parts would lose art off this one's canvas, were they added to it.</summary>
+    public static bool Outgrows(BodyRigData body, BodyRigData loose)
+    {
+        var dx = body.FrameX - loose.FrameX;
+        var dy = body.FrameY - loose.FrameY;
+        foreach (var part in loose.Parts)
+        {
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                for (var y = 0; y < loose.Canvas; y++)
+                {
+                    for (var x = 0; x < loose.Canvas; x++)
+                    {
+                        if (BodyRigRules.Opaque(part, loose.Canvas, f, x, y)
+                            && (x + dx < 0 || y + dy < 0 || x + dx >= body.Canvas || y + dy >= body.Canvas))
+                            return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Numbers the draw orders from 0 up in every facing, changing nothing about what draws over what.</summary>
+    private static void Renumber(BodyRigData body)
+    {
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var order = new List<int>();
+            for (var i = 0; i < body.Parts.Count; i++)
+            {
+                order.Add(i);
+            }
+
+            order.Sort((a, b) =>
+            {
+                var by = body.Parts[a].Order[f].CompareTo(body.Parts[b].Order[f]);
+                return by != 0 ? by : a.CompareTo(b);
+            });
+            for (var i = 0; i < order.Count; i++)
+            {
+                body.Parts[order[i]].Order[f] = i;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds a copy of a part and all that hangs from it, each right under the one it copies and set off from it, so
+    /// that it can be seen and dragged from there. Returns the copy.
+    /// </summary>
+    /// <param name="name">What a copy is called, by what it copies.</param>
+    public static int Duplicate(BodyRigData body, int index, Func<string, string> name)
+    {
+        var originals = Subtree(body, index);
+        var parent = body.Parts[index].Parent;
+        var first = Graft(body, Extract(body, index), Math.Max(0, parent));
+        body.Parts[first].Parent = parent;
+        var copies = new List<int>();
+        for (var i = 0; i < originals.Count; i++)
+        {
+            copies.Add(first + i);
+        }
+
+        SetUnder(body, originals, copies, name);
+        Move(body, copies, CopyOffset(body, copies));
+        return first;
+    }
+
+    /// <summary>
+    /// Adds the twin of a part and all that hangs from it on the other side: art flipped, east and west swapped, left
+    /// and right swapped. Returns the twin.
+    /// </summary>
+    /// <param name="name">What a twin is called, by what it mirrors.</param>
+    public static int Mirror(BodyRigData body, int index, Func<string, string> name)
+    {
+        var originals = Subtree(body, index);
+        var parent = body.Parts[index].Parent;
+        var first = Graft(body, Extract(body, index), Math.Max(0, parent));
+        body.Parts[first].Parent = parent;
+        var twins = new List<int>();
+        for (var i = 0; i < originals.Count; i++)
+        {
+            twins.Add(first + i);
+        }
+
+        SetUnder(body, originals, twins, name);
+        foreach (var twin in twins)
+        {
+            var part = body.Parts[twin];
+            part.Side = part.Side switch
+            {
+                BodyRigSide.Left => BodyRigSide.Right,
+                BodyRigSide.Right => BodyRigSide.Left,
+                _ => part.Side,
+            };
+            for (var s = 0; s < part.Wears.Length; s++)
+            {
+                part.Wears[s] = MirrorWear(part.Wears[s]);
+            }
+
+            part.Pixels = MirrorPixels(part.Pixels, body);
+            (part.Depth[2], part.Depth[3]) = (part.Depth[3], part.Depth[2]);
+            (part.Order[2], part.Order[3]) = (part.Order[3], part.Order[2]);
+            foreach (var anchor in body.Anchors)
+            {
+                if (anchor.Part != twin)
+                    continue;
+
+                (anchor.X[2], anchor.X[3]) = (anchor.X[3], anchor.X[2]);
+                (anchor.Y[2], anchor.Y[3]) = (anchor.Y[3], anchor.Y[2]);
+                for (var f = 0; f < BodyRigRules.Facings; f++)
+                {
+                    anchor.X[f] = -anchor.X[f];
+                }
+            }
+        }
+
+        // Where a part was the near one it is the far one now, so its facings' orders were swapped above.
+        Renumber(body);
+        return first;
+    }
+
+    /// <summary>Names copies and draws each right under the part it copies.</summary>
+    private static void SetUnder(BodyRigData body, List<int> originals, List<int> copies, Func<string, string> name)
+    {
+        Renumber(body);
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            foreach (var part in body.Parts)
+            {
+                part.Order[f] = part.Order[f] * 2 + 1;
+            }
+
+            for (var i = 0; i < copies.Count; i++)
+            {
+                body.Parts[copies[i]].Order[f] = body.Parts[originals[i]].Order[f] - 1;
+            }
+        }
+
+        Renumber(body);
+        foreach (var copy in copies)
+        {
+            body.Parts[copy].Name = BodyRigRules.CleanName(name(body.Parts[copy].Name));
+        }
+    }
+
+    /// <summary>
+    /// A move in one facing as every facing sees it: the opposite one sees it mirrored, and from a quarter turn away
+    /// only its height can be seen.
+    /// </summary>
+    public static Vector2i Seen(Vector2i by, int from, int facing)
+    {
+        return facing == from ? by : facing == (from ^ 1) ? new Vector2i(-by.X, by.Y) : new Vector2i(0, by.Y);
+    }
+
+    /// <summary>Moves parts by so many pixels in each facing, with the items they hold and the gear on them.</summary>
+    public static void Move(BodyRigData body, List<int> parts, Vector2i[] by)
+    {
+        foreach (var index in parts)
+        {
+            body.Parts[index].Pixels = Shift(body.Parts[index].Pixels, body.Canvas, by);
+            MoveAnchors(body, index, by);
+        }
+    }
+
+    /// <summary>Moves where a part holds items and carries gear.</summary>
+    public static void MoveAnchors(BodyRigData body, int index, Vector2i[] by)
+    {
+        // Items go to the first anchor on their side, so a further hand gets none that would take them from the first.
+        var side = body.Parts[index].Side;
+        if (body.Parts.FindIndex(p => p.Side == side && BodyRigRules.Can(p, BodyRigAbility.Holds)) == index)
+            Anchor(body, BodyRigAnchorSlot.Hand, index);
+
+        foreach (var anchor in body.Anchors)
+        {
+            if (!BodyRigRules.IsPartAnchor(anchor.Slot) || anchor.Part != index)
+                continue;
+
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                anchor.X[f] = Math.Clamp(anchor.X[f] + by[f].X, -body.Canvas, body.Canvas);
+                anchor.Y[f] = Math.Clamp(anchor.Y[f] + by[f].Y, -body.Canvas, body.Canvas);
+            }
+        }
+    }
+
+    /// <summary>How far a copy is set off from what it copies: down and away from the torso, where the canvas has room.</summary>
+    private static Vector2i[] CopyOffset(BodyRigData body, List<int> parts)
+    {
+        var down = new[] { 2, -2, 0 };
+        var height = 0;
+        foreach (var dy in down)
+        {
+            height = dy;
+            var fits = true;
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                fits &= Fits(body, parts, f, new Vector2i(0, dy));
+            }
+
+            if (fits)
+                break;
+        }
+
+        var torso = body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso);
+        var offset = new Vector2i[BodyRigRules.Facings];
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            offset[f] = new Vector2i(0, height);
+            if (f > 1 || torso < 0 || Centre(body, torso, f) is not { } middle || Centre(body, parts[0], f) is not { } centre)
+                continue;
+
+            var aside = new Vector2i(MathF.Sign(MathF.Round(centre.X - middle.X)), height);
+            if (Fits(body, parts, f, aside))
+                offset[f] = aside;
+        }
+
+        return offset;
+    }
+
+    /// <summary>Whether parts can be moved in a facing without losing any of their art off the canvas.</summary>
+    private static bool Fits(BodyRigData body, List<int> parts, int facing, Vector2i by)
+    {
+        foreach (var index in parts)
+        {
+            for (var y = 0; y < body.Canvas; y++)
+            {
+                for (var x = 0; x < body.Canvas; x++)
+                {
+                    if (BodyRigRules.Opaque(body.Parts[index], body.Canvas, facing, x, y)
+                        && (x + by.X < 0 || y + by.Y < 0 || x + by.X >= body.Canvas || y + by.Y >= body.Canvas))
+                        return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private static BodyRigWear MirrorWear(BodyRigWear wear)
@@ -113,21 +410,25 @@ public static class StudioBody
     }
 
     /// <summary>
-    /// Flips every facing left to right. South and north stay in place; east and west trade places, since a
-    /// mirrored part seen from the east looks like the original seen from the west.
+    /// Flips every facing left to right about the middle of the body. South and north stay in place; east and west
+    /// trade places, since a mirrored part seen from the east looks like the original seen from the west.
     /// </summary>
-    private static byte[] MirrorPixels(byte[] pixels, int canvas)
+    private static byte[] MirrorPixels(byte[] pixels, BodyRigData body)
     {
+        var canvas = body.Canvas;
         var mirrored = new byte[pixels.Length];
         int[] from = { 0, 1, 3, 2 };
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
+            // The front and back of a human are an odd number of pixels wide, about column 15 of the frame; the two
+            // side views mirror each other about the frame's middle.
+            var axis = body.FrameX * 2 + BodyRigRules.FrameSize - (f < 2 ? 2 : 1);
             for (var y = 0; y < canvas; y++)
             {
                 for (var x = 0; x < canvas; x++)
                 {
-                    Array.Copy(pixels, BodyRigRules.PixelIndex(canvas, from[f], canvas - 1 - x, y),
-                        mirrored, BodyRigRules.PixelIndex(canvas, f, x, y), 4);
+                    if (axis - x >= 0 && axis - x < canvas)
+                        Array.Copy(pixels, BodyRigRules.PixelIndex(canvas, from[f], axis - x, y), mirrored, BodyRigRules.PixelIndex(canvas, f, x, y), 4);
                 }
             }
         }
@@ -242,8 +543,19 @@ public static class StudioBody
         body.FrameY = Math.Clamp(y, 0, body.Canvas - BodyRigRules.FrameSize);
     }
 
+    /// <summary>Moves each facing of a sheet by its own offset.</summary>
+    private static byte[] Shift(byte[] pixels, int canvas, Vector2i[] by)
+    {
+        return Shift(pixels, canvas, canvas, f => by[f]);
+    }
+
     /// <summary>Copies a sheet of one canvas into a sheet of another, each facing moved by an offset.</summary>
     private static byte[] Shift(byte[] pixels, int from, int to, int dx, int dy)
+    {
+        return Shift(pixels, from, to, _ => new Vector2i(dx, dy));
+    }
+
+    private static byte[] Shift(byte[] pixels, int from, int to, Func<int, Vector2i> by)
     {
         var shifted = new byte[BodyRigRules.SheetBytes(to)];
         for (var f = 0; f < BodyRigRules.Facings; f++)
@@ -252,8 +564,8 @@ public static class StudioBody
             {
                 for (var x = 0; x < from; x++)
                 {
-                    var tx = x + dx;
-                    var ty = y + dy;
+                    var tx = x + by(f).X;
+                    var ty = y + by(f).Y;
                     if (tx < 0 || ty < 0 || tx >= to || ty >= to)
                         continue;
 
@@ -306,6 +618,9 @@ public static class StudioBody
         var wear = part.Wears[slot];
         if (wear == BodyRigWear.None)
             return StudioDressing.Bare;
+
+        if (wear == BodyRigWear.Under)
+            return StudioDressing.Under;
 
         if (!BodyRigRules.Covers(slot, wear))
             return StudioDressing.Uncovered;

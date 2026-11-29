@@ -181,7 +181,7 @@ public sealed partial class BodyRigSystem
         RemoveLayers(sprite);
         _worn.Remove(uid, out var old);
 
-        if (humanoid.BodyRig is not { } key || !TryGetVariant(key, humanoid.BodyRigPresent, humanoid.SkinColor, out var variant))
+        if (humanoid.BodyRig is not { } key || !TryGetVariant(key, humanoid.BodyRigPresent, humanoid.SkinColor, humanoid.EyeColor, out var variant))
         {
             if (old != null)
                 RefreshClothing(uid);

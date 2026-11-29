@@ -515,6 +515,10 @@ namespace Content.Server.Database
             // Counted by who saved it and when, to cap how many new bodies one player stores in a day.
             modelBuilder.Entity<WolfgateBodyRig>()
                 .HasIndex(b => new { b.UploaderUserId, b.UploadedAt });
+
+            // What players share is listed newest first.
+            modelBuilder.Entity<WolfgateBodyRigEntry>()
+                .HasIndex(e => new { e.Part, e.PublishedAt });
             // WOLFGATE END
 
             // WOLFGATE(Feedback) START: counted by who sent it and when for the daily limit, and listed by status
@@ -1983,9 +1987,12 @@ namespace Content.Server.Database
 
         /// <summary>When the cleanup first found nothing using this body; null while in use or not looked at yet.</summary>
         public DateTime? UnusedSince { get; set; }
+
+        /// <summary>Whether it was stored as a change to an entry its player already had, which no daily limit counts.</summary>
+        public bool Revision { get; set; }
     }
 
-    /// <summary>One body in a player's library.</summary>
+    /// <summary>One body in a player's library, or a part kept to add to bodies.</summary>
     public class WolfgateBodyRigEntry
     {
         [Key]
@@ -2005,6 +2012,12 @@ namespace Content.Server.Database
         public int? Slot { get; set; }
 
         public DateTime UpdatedAt { get; set; }
+
+        /// <summary>Whether it is a part, not a whole body.</summary>
+        public bool Part { get; set; }
+
+        /// <summary>When it was shared with every player on the server; null while it isn't.</summary>
+        public DateTime? PublishedAt { get; set; }
     }
     // WOLFGATE END
 

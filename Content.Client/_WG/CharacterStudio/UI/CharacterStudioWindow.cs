@@ -14,6 +14,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -47,6 +48,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
 
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IEntityManager _entMan = default!;
+    [Dependency] private IClientNetManager _net = default!;
     [Dependency] private IFileDialogManager _dialog = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IInputManager _input = default!;
@@ -145,6 +147,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             _bodies.RequestLibrary();
 
         OpenCharacter();
+        OfferDraft();
     }
 
     /// <summary>Whether characters may have custom bodies on this server.</summary>
@@ -162,6 +165,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
 
     private Color Skin => _character?.Appearance.SkinColor ?? Color.White;
 
+    private Color Eyes => _character?.Appearance.EyeColor ?? Color.White;
+
     /// <summary>What is open, for the tests.</summary>
     public StudioDocument Document => _doc;
 
@@ -173,6 +178,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     private void Shutdown()
     {
         _closePrompt?.Close();
+        _browser?.Close();
+        ShutdownDraft();
         _closed.Cancel();
         _markings.SaveAnswered -= OnMarkingSaved;
         _markings.LibraryUpdated -= OnLibraryUpdated;

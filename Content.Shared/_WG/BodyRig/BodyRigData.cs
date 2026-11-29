@@ -49,7 +49,7 @@ public enum BodyRigDepth : byte
 
 /// <summary>
 /// The human part whose clothing a part wears, in the order the human base layers draw. None wears nothing and cuts
-/// clothing away where it lies.
+/// clothing away where it lies; Under wears nothing either, but clothing goes over it as if it weren't there.
 /// </summary>
 [Serializable, NetSerializable]
 public enum BodyRigWear : byte
@@ -65,6 +65,16 @@ public enum BodyRigWear : byte
     RFoot,
     LHand,
     RHand,
+    Under,
+}
+
+/// <summary>The wearer's colour that a part's art is multiplied by, as species parts are.</summary>
+[Serializable, NetSerializable]
+public enum BodyRigTint : byte
+{
+    None,
+    Skin,
+    Eyes,
 }
 
 /// <summary>Where a rigid clothing slot, the hair or a held item sits on a body.</summary>
@@ -153,8 +163,8 @@ public sealed class BodyRigPart
 
     public BodyRigAbility Abilities;
 
-    /// <summary>Whether the art is multiplied by the wearer's skin colour, as species parts are.</summary>
-    public bool Skin;
+    /// <summary>Which of the wearer's colours the art is multiplied by.</summary>
+    public BodyRigTint Tint;
 
     public BodyRigSide Side;
 
@@ -190,7 +200,7 @@ public sealed class BodyRigPart
             Pixels = (byte[]) Pixels.Clone(),
             Kind = Kind,
             Abilities = Abilities,
-            Skin = Skin,
+            Tint = Tint,
             Mount = Mount,
             Side = Side,
             Parent = Parent,

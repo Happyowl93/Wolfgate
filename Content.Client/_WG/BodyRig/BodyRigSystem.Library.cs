@@ -16,6 +16,9 @@ public sealed partial class BodyRigSystem
 
     public event Action? LibraryUpdated;
 
+    /// <summary>Raised with a page of what players share.</summary>
+    public event Action<BodyRigSharedEvent>? SharedReceived;
+
     /// <summary>Raised with the server's answer to a <see cref="Save"/>.</summary>
     public event Action<BodyRigSaveResultEvent>? SaveAnswered;
 
@@ -23,6 +26,7 @@ public sealed partial class BodyRigSystem
     {
         SubscribeNetworkEvent<BodyRigLibraryEvent>(OnLibrary);
         SubscribeNetworkEvent<BodyRigSaveResultEvent>(OnSaveResult);
+        SubscribeNetworkEvent<BodyRigSharedEvent>(ev => SharedReceived?.Invoke(ev));
     }
 
     public void RequestLibrary()
@@ -35,13 +39,14 @@ public sealed partial class BodyRigSystem
     /// the request number its <see cref="SaveAnswered"/> will carry.
     /// </summary>
     /// <param name="slot">The character slot a new entry is offered to, or null for every character.</param>
-    public int Save(int id, string name, BodyRigData? body, int? slot = null)
+    /// <param name="part">Whether it is a part to add to bodies, not a whole one.</param>
+    public int Save(int id, string name, BodyRigData? body, int? slot = null, bool part = false)
     {
         var request = ++_lastRequest;
         if (body != null)
             _saving[request] = body.Clone();
 
-        RaiseNetworkEvent(new BodyRigSaveEvent(request, id, name, body, slot));
+        RaiseNetworkEvent(new BodyRigSaveEvent(request, id, name, body, slot, part));
         return request;
     }
 
@@ -49,6 +54,18 @@ public sealed partial class BodyRigSystem
     public void SetScope(int id, int? slot)
     {
         RaiseNetworkEvent(new BodyRigScopeEvent(id, slot));
+    }
+
+    /// <summary>Shares an entry with every player on the server, or stops sharing it.</summary>
+    public void Publish(int id, bool published)
+    {
+        RaiseNetworkEvent(new BodyRigPublishEvent(id, published));
+    }
+
+    /// <summary>Asks for a page of what players share, which <see cref="SharedReceived"/> brings.</summary>
+    public void RequestShared(bool part, string search, int page)
+    {
+        RaiseNetworkEvent(new BodyRigSharedRequestEvent(part, search, page));
     }
 
     /// <summary>What the server checks a body against.</summary>
@@ -81,7 +98,7 @@ public sealed partial class BodyRigSystem
             if (entry.Slot != slot)
                 continue;
 
-            _library[i] = new BodyRigEntry(entry.Id, entry.Name, entry.Hash);
+            _library[i] = new BodyRigEntry(entry.Id, entry.Name, entry.Hash, null, entry.Part, entry.Published);
             released = true;
         }
 

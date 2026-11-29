@@ -44,19 +44,24 @@ public sealed class StudioDocument
     public const int MaxSteps = 64;
 
     /// <summary>What a body was opened from: its library entry, or 0 for none, and what it is saved as.</summary>
-    private sealed record Source(int Entry, string? Hash, BodyRigData? Body, string Name);
+    /// <param name="Key">Tells what was opened apart, whatever it is saved as since.</param>
+    private sealed record Source(int Key, int Entry, string? Hash, BodyRigData? Body, string Name);
 
     private readonly record struct State(BodyRigData? Body, string Name, Source Source, IReadOnlyList<StudioMarking> Markings);
 
     private readonly List<State> _undo = new();
     private readonly List<State> _redo = new();
-    private State _state = new(null, string.Empty, new Source(0, null, null, string.Empty), Array.Empty<StudioMarking>());
+    private State _state = new(null, string.Empty, new Source(0, 0, null, null, string.Empty), Array.Empty<StudioMarking>());
     private int _lastKey;
+    private int _lastSource;
 
     /// <summary>The custom body, or null for the species' own. Read only: change it through <see cref="EditBody"/>.</summary>
     public BodyRigData? Body => _state.Body;
 
     public IReadOnlyList<StudioMarking> Markings => _state.Markings;
+
+    /// <summary>Tells the body apart from others opened before and after it, through all edits of it.</summary>
+    public int BodyKey => _state.Source.Key;
 
     /// <summary>The library entry of the body, or 0 for one not saved yet.</summary>
     public int BodyEntry => _state.Source.Entry;
@@ -88,7 +93,7 @@ public sealed class StudioDocument
     /// <param name="step">Whether it can be undone; what the character wears already isn't.</param>
     public void OpenBody(BodyRigData body, int entry, string hash, string name, bool step = true)
     {
-        var source = new Source(entry, hash, body, name);
+        var source = new Source(++_lastSource, entry, hash, body, name);
         if (step)
             Push();
         else
@@ -101,16 +106,34 @@ public sealed class StudioDocument
     public void NewBody(BodyRigData? body, string name)
     {
         Push();
-        _state = _state with { Body = body, Name = name, Source = new Source(0, null, null, string.Empty) };
+        _state = _state with { Body = body, Name = name, Source = new Source(++_lastSource, 0, null, null, string.Empty) };
     }
 
-    /// <summary>The body was saved, or turned out to be one of the library's, in this and every step that shares its entry.</summary>
-    public void BodySaved(BodyRigData body, int entry, string hash, string name)
+    /// <summary>
+    /// A body was saved, or turned out to be one of the library's, in this and every step that has it. False when
+    /// another is open by now.
+    /// </summary>
+    /// <param name="key">Its <see cref="BodyKey"/>.</param>
+    public bool BodySaved(int key, BodyRigData body, int entry, string hash, string name)
     {
-        var before = _state.Source;
-        var saved = new Source(entry, hash, body, name);
+        var saved = new Source(key, entry, hash, body, name);
+        EachStep(state => state.Source.Key == key ? state with { Source = saved } : state);
+        if (BodyKey != key)
+            return false;
+
         _state = _state with { Source = saved };
-        EachStep(state => ReferenceEquals(state.Source, before) ? state with { Source = saved } : state);
+        return true;
+    }
+
+    /// <summary>Opens what was kept of an earlier studio in place of all that is open, as a step of its own.</summary>
+    /// <param name="savedName">What its library entry is called.</param>
+    /// <param name="changed">Whether the body differs from what it was saved as.</param>
+    public void Restore(BodyRigData? body, string name, string savedName, int entry, string? hash, bool changed, List<StudioMarking> markings)
+    {
+        Push();
+        var keyed = markings.ConvertAll(marking => marking with { Key = ++_lastKey });
+        var source = new Source(++_lastSource, entry, hash, changed || hash == null ? null : body, savedName);
+        _state = new State(body, name, source, keyed);
     }
 
     private void EachStep(Func<State, State> change)
@@ -132,7 +155,7 @@ public sealed class StudioDocument
         var before = _state.Source;
         var gone = before with { Entry = 0 };
         _state = _state with { Source = gone };
-        EachStep(state => ReferenceEquals(state.Source, before) ? state with { Source = gone } : state);
+        EachStep(state => state.Source.Key == before.Key ? state with { Source = gone } : state);
     }
 
     /// <summary>Changes a copy of the body, as a step of its own.</summary>
@@ -252,7 +275,7 @@ public sealed class StudioDocument
                 Pixels = part.Pixels,
                 Kind = part.Kind,
                 Abilities = part.Abilities,
-                Skin = part.Skin,
+                Tint = part.Tint,
                 Mount = part.Mount,
                 Side = part.Side,
                 Parent = part.Parent,

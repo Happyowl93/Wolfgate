@@ -5,12 +5,14 @@ One editor in the character creator for how a character looks. It edits the bodi
 
 Players open it from the Custom body button of the creator's Body card, or on a marking by drawing a new one or
 editing one of theirs. They can draw markings on their species' own body and nothing else, or press **Make custom
-body**, which turns the same parts into ones that can be redrawn, reshaped, added and taken away.
+body**, which turns all the character is drawn with but its hair into parts that can be redrawn, reshaped, added and
+taken away.
 
 - The **layer list** on the left is the body's parts as a tree, what is attached to what indented under it, with the
   markings under that. Dragging a part onto another attaches it there; between two it moves it. The canvas draws
   the same attachments as lines while a part is being drawn or moved.
-- The **canvas** has five modes: Draw, Arrange (move the art), Clothing (which part of the uniform, suit, gloves and
+- The **canvas** has five modes: Draw, Arrange (move the art, in every facing and with what hangs from it unless
+  turned off), Clothing (which part of the uniform, suit, gloves and
   shoes each limb wears), Anchors (drag hats, hair, bags, held items and mounted gear) and Frame (where a human's square sits on a 64
   canvas), picked with Shift+1 to Shift+5. Ctrl+click picks the part or
   marking under the cursor; the marking editor's other shortcuts are kept.
@@ -18,13 +20,21 @@ body**, which turns the same parts into ones that can be redrawn, reshaped, adde
   mount, and under Advanced where it draws; a marking's placement and frames.
 - The **dolls** at the bottom are the character as the game draws it, in an outfit, and pick the facing. What is
   wrong with the body is said beside them, and clicking that goes to the part at fault.
+- **Left to do**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
+  facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
   everything open on the character.
+- **Browse...** opens the library window: the player's bodies and parts, and those other players share, with a
+  picture of each. A part is kept with **Keep part** in its inspector, and added to a body from there. Bodies and
+  parts can also go to a `.wgbody` file in the CharacterStudio folder of the game data, and be imported from one.
+- **Unsaved work** is kept on the player's disk five seconds after an edit (`CharacterStudio/draft-<server>-<account>-<slot>.bin`), and
+  offered when the studio opens again after a crash or a lost connection.
 
 Without `wg.body_rig.enabled` the studio only edits markings.
 
 Entry points: `CharacterStudioUIController` (one studio at a time), `CharacterStudioWindow` (a partial per panel),
-`StudioDocument` (what is open, and its undo steps), `StudioBody` (edits of a body), `StudioStack` (a custom body
+`StudioDocument` (what is open, and its undo steps), `StudioDraft` (the same as bytes), `StudioBody` (edits of a body),
+`StudioChecklist` (what is left to do on one), `StudioLibraryWindow`, `StudioStack` (a custom body
 under the pen, drawn part by part), `StudioLayerTree`. The canvas, the frame strip and the colour sampler are
 `CustomMarkings`' own.
 
@@ -41,22 +51,29 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 ### Client
 
 - [`Content.Client/_WG/CharacterStudio/StudioBody.cs`](StudioBody.cs)
+- [`Content.Client/_WG/CharacterStudio/StudioChecklist.cs`](StudioChecklist.cs)
 - [`Content.Client/_WG/CharacterStudio/StudioDocument.cs`](StudioDocument.cs)
+- [`Content.Client/_WG/CharacterStudio/StudioDraft.cs`](StudioDraft.cs)
 - [`Content.Client/_WG/CharacterStudio/StudioStack.cs`](StudioStack.cs)
+- [`Content.Client/_WG/CharacterStudio/StudioThumbnail.cs`](StudioThumbnail.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioUIController.cs`](UI/CharacterStudioUIController.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Canvas.cs`](UI/CharacterStudioWindow.Canvas.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Clothing.cs`](UI/CharacterStudioWindow.Clothing.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.cs`](UI/CharacterStudioWindow.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Draft.cs`](UI/CharacterStudioWindow.Draft.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Drawing.cs`](UI/CharacterStudioWindow.Drawing.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Frames.cs`](UI/CharacterStudioWindow.Frames.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Inspector.cs`](UI/CharacterStudioWindow.Inspector.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Layers.cs`](UI/CharacterStudioWindow.Layers.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Library.cs`](UI/CharacterStudioWindow.Library.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Preview.cs`](UI/CharacterStudioWindow.Preview.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Sharing.cs`](UI/CharacterStudioWindow.Sharing.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioCanvasHost.cs`](UI/StudioCanvasHost.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioDollView.cs`](UI/StudioDollView.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioLayerTree.cs`](UI/StudioLayerTree.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/StudioLibraryWindow.cs`](UI/StudioLibraryWindow.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioPick.cs`](UI/StudioPick.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/StudioRecoverWindow.cs`](UI/StudioRecoverWindow.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioSamples.cs`](UI/StudioSamples.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioWearsFigure.cs`](UI/StudioWearsFigure.cs)
 

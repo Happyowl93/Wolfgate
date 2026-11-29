@@ -5,16 +5,22 @@ pixel canvas, and clothing drawn for humans is refitted to it with displacement 
 `Docs/_WG/BodyRig/DESIGN.md` is the design.
 
 Players build them in the character studio (`CharacterStudio`), from the **Custom body** button of the creator's Body
-card. A body starts as the parts of the character's species, tinted by its skin colour; each part has four facings
+card. A body starts as all the character's doll draws but its hair: the parts of its species, its eyes and its
+markings, tinted by its skin and eye colour. Each part has four facings
 of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
 (a tail to walk on), at most four of each. Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
-profile names the hash it wears.
+profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
+replaced only the last ten bodies stay stored until the cleanup.
 
-Admins have **Remove custom body** and **Block custom body** verbs on a wearer, and `bodyrigblock <hash>`. Uploads
-are logged with their hash. `wg.body_rig.enabled` turns the feature off; the other `wg.body_rig.*` cvars set the
+A library also holds parts (`wg.body_rig.part_limit`): a limb with all that hangs from it, to add to bodies. They are
+stored as bodies without a torso, which no character can wear. A player can share bodies and parts with everyone on
+the server (`wg.body_rig.sharing`); others see them with the player's name, newest first, and open or keep copies.
+
+Admins have **Remove custom body** and **Block custom body** verbs on a wearer, `bodyrigblock <hash>`, and a Block
+button on everything shared. Uploads and what is shared are logged with their hash. `wg.body_rig.enabled` turns the feature off; the other `wg.body_rig.*` cvars set the
 limits.
 
 Entry points:
@@ -25,7 +31,8 @@ Entry points:
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
   match the body, what abilities give and take back, `RequiredLegs`, wound tiers per part), `ServerDbBase.BodyRig`.
   The limbs are named as the body's parts are, and `LimbTargeting` tells them apart when several share a zone.
-- Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Sprite` (hides the
+- Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
+  custom one starts from), `.Rsi` (reads sprites' pixels, packed ones too), `.Sprite` (hides the
   species' body and draws the composites, wounds and anchors), `.Clothing` (maps and anchors for worn and held
   items) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
 
@@ -79,12 +86,15 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
 - [`Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs)
 - [`Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs)
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
 
 ### Unit tests

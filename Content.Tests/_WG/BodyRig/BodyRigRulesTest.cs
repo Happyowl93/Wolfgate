@@ -1,5 +1,6 @@
 using System;
 using Content.Shared._WG.BodyRig;
+using Color = Robust.Shared.Maths.Color;
 using NUnit.Framework;
 
 namespace Content.Tests._WG.BodyRig;
@@ -88,6 +89,17 @@ public sealed class BodyRigRulesTest
             Is.EqualTo(BodyRigCodec.Encode(rig, false)));
         rig.Anchors[0].Part = 1;
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"), "The part has no mount.");
+
+        rig = Simple();
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hair, X = new[] { int.MinValue, 0, 0, 0 } });
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-anchor"));
+
+        // A body never passes for a part, which needn't show enough to be worn.
+        var loose = BodyRigRules.Limits.Default with { Loose = true };
+        rig = Simple();
+        Assert.That(BodyRigRules.Validate(rig, loose), Is.EqualTo("wg-body-rig-error-torso-part"));
+        rig.Parts[0].Kind = BodyRigKind.None;
+        Assert.That(BodyRigRules.Validate(rig, loose), Is.Null);
 
         rig = Simple();
         for (var i = 0; i < 3; i++)
@@ -215,8 +227,8 @@ public sealed class BodyRigRulesTest
     public void TintChangesOnlySkinColour()
     {
         var rig = Simple();
-        rig.Parts[0].Skin = true;
-        var tinted = BodyRigRules.Tint(rig, 0.5f, 1f, 0f);
+        rig.Parts[0].Tint = BodyRigTint.Skin;
+        var tinted = BodyRigRules.Tint(rig, new Color(0.5f, 1f, 0f), Color.White);
         Assert.That(tinted.Parts[1].Pixels, Is.EqualTo(rig.Parts[1].Pixels), "a part without skin keeps its colours");
 
         var o = BodyRigRules.PixelIndex(rig.Canvas, 0, 20, 20);
@@ -246,7 +258,7 @@ public sealed class BodyRigRulesTest
         rig.Parts[1].WearAll(BodyRigWear.Head);
         rig.Parts[1].Wears[3] = BodyRigWear.LFoot;
         rig.Parts[1].Side = BodyRigSide.Left;
-        rig.Parts[1].Skin = true;
+        rig.Parts[1].Tint = BodyRigTint.Eyes;
         rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, canvas, 0, 0, 1, 1));
         rig.Parts[2].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
         rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [1] = -3 }, Y = { [2] = 5 }, Hidden = true });
@@ -259,7 +271,7 @@ public sealed class BodyRigRulesTest
         Assert.That(BodyRigCodec.Encode(decoded!, false), Is.EqualTo(BodyRigCodec.Encode(rig, false)));
         Assert.That(decoded!.Anchors[0].X[1], Is.EqualTo(-3));
         Assert.That(decoded.Anchors[0].Hidden, Is.True);
-        Assert.That(decoded.Parts[1].Skin, Is.True);
+        Assert.That(decoded.Parts[1].Tint, Is.EqualTo(BodyRigTint.Eyes));
         Assert.That(decoded.Parts[1].Wears, Is.EqualTo(rig.Parts[1].Wears));
         Assert.That(decoded.Parts[2].Abilities, Is.EqualTo(BodyRigAbility.Holds | BodyRigAbility.Moves));
     }

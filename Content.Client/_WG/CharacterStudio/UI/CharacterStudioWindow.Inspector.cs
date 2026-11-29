@@ -30,6 +30,10 @@ public sealed partial class CharacterStudioWindow
     private Control _partPanel = default!;
     private Control _markingPanel = default!;
     private Control _anchorPanel = default!;
+    private Control _arrangePanel = default!;
+    private CheckBox _allFacings = default!;
+    private CheckBox _withAttached = default!;
+    private BoxContainer _tasks = default!;
 
     private LineEdit _bodyName = default!;
     private OptionButton _canvasSize = default!;
@@ -44,9 +48,10 @@ public sealed partial class CharacterStudioWindow
     private Label _attached = default!;
     private CheckBox _holds = default!;
     private CheckBox _moves = default!;
-    private CheckBox _skin = default!;
+    private OptionButton _tint = default!;
     private OptionButton _mount = default!;
     private Button _placeMount = default!;
+    private Button _keepPart = default!;
 
     /// <summary>The mount types listed, by the option's id; none for the first.</summary>
     private readonly List<string> _mountTypes = new();
@@ -76,7 +81,8 @@ public sealed partial class CharacterStudioWindow
         _markingPanel = BuildMarkingPanel();
         _anchorPanel = BuildAnchorPanel();
         _clothingPanel = BuildClothingPanel();
-        var panels = Column(_clothingPanel, _anchorPanel, _speciesPanel, _bodyPanel, _partPanel, _markingPanel);
+        _arrangePanel = BuildArrangePanel();
+        var panels = Column(_arrangePanel, _clothingPanel, _anchorPanel, _speciesPanel, _bodyPanel, _partPanel, _markingPanel);
         panels.HorizontalExpand = true;
         panels.Margin = new Thickness(0, 0, 8, 0);
         var inspector = Card(new ScrollContainer
@@ -94,6 +100,14 @@ public sealed partial class CharacterStudioWindow
         return right;
     }
 
+    /// <summary>What moves along when the art is arranged.</summary>
+    private Control BuildArrangePanel()
+    {
+        _allFacings = Check("wg-character-studio-arrange-all", "wg-character-studio-arrange-all-tooltip", true, _ => UpdateTools());
+        _withAttached = Check("wg-character-studio-arrange-attached", "wg-character-studio-arrange-attached-tooltip", true, _ => { });
+        return Column(Heading("wg-character-studio-mode-arrange"), _allFacings, _withAttached);
+    }
+
     private Control BuildBodyPanel()
     {
         _bodyName = new LineEdit { IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
@@ -103,6 +117,7 @@ public sealed partial class CharacterStudioWindow
                 return;
 
             _doc.BodyName = args.Text;
+            ScheduleDraft();
             FillTopBar();
         };
         // The list shows the name too, once it is finished.
@@ -120,13 +135,18 @@ public sealed partial class CharacterStudioWindow
             Field("wg-character-studio-frame-y", _frameY),
             Note("wg-character-studio-frame-note"));
 
+        _tasks = Column();
         return Column(
             Heading("wg-character-studio-inspector-body"),
             Field("wg-character-studio-name", _bodyName),
             Field("wg-character-studio-canvas", _canvasSize),
             _framePanel,
+            Heading("wg-character-studio-tasks"),
+            _tasks,
             Note("wg-character-studio-body-note"),
-            TextButton("wg-character-studio-make-species", MakeSpecies));
+            Row(TextButton("wg-character-studio-make-species", MakeSpecies),
+                TextButton("wg-character-studio-body-import", ImportBody),
+                TextButton("wg-character-studio-body-export", ExportBody)));
     }
 
     private Control BuildPartPanel()
@@ -143,7 +163,8 @@ public sealed partial class CharacterStudioWindow
             on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Holds, on)));
         _moves = Check("wg-character-studio-moves", "wg-character-studio-moves-tooltip", false,
             on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Moves, on)));
-        _skin = Check("wg-character-studio-skin", "wg-character-studio-skin-tooltip", false, on => EditPart(part => part.Skin = on));
+        _tint = Options<BodyRigTint>("wg-character-studio-tint", tint => EditPart(part => part.Tint = tint));
+        _tint.ToolTip = Loc.GetString("wg-character-studio-tint-tooltip");
 
         _mount = new OptionButton { HorizontalExpand = true };
         _mountTypes.Add("");
@@ -189,13 +210,14 @@ public sealed partial class CharacterStudioWindow
             cells.AddChild(cell);
         }
 
+        _keepPart = TextButton("wg-character-studio-part-keep", KeepPart);
         var left = Column(
             Field("wg-character-studio-kind", _kind),
             Field("wg-character-studio-side", _side),
             Field("wg-character-studio-attached", _attached),
             _holds,
             _moves,
-            _skin,
+            Field("wg-character-studio-tint", _tint),
             Row(FieldLabel("wg-character-studio-mount"), _mount, _placeMount));
         // Few bodies need these, so they are put away until asked for.
         cells.Visible = false;
@@ -206,16 +228,23 @@ public sealed partial class CharacterStudioWindow
             ToggleMode = true,
             StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
         };
-        advanced.OnToggled += args => cells.Visible = args.Pressed;
+        var same = TextButton("wg-character-studio-depth-same", () => EditPart(part =>
+        {
+            Array.Fill(part.Depth, part.Depth[Facing]);
+            Array.Fill(part.Order, part.Order[Facing]);
+        }));
+        same.ToolTip = Loc.GetString("wg-character-studio-depth-same-tooltip");
+        same.Visible = false;
+        advanced.OnToggled += args => cells.Visible = same.Visible = args.Pressed;
         var clothing = TextButton("wg-character-studio-clothing-open", () => SetMode(StudioMode.Clothing));
         clothing.ToolTip = Loc.GetString("wg-character-studio-mode-clothing-tooltip");
         return Column(
             _partTitle,
             Field("wg-character-studio-name", _partName),
             left,
-            Row(clothing, advanced),
+            Row(clothing, advanced, same),
             cells,
-            Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export)));
+            Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export), _keepPart));
     }
 
     private Control BuildAnchorPanel()
@@ -288,6 +317,8 @@ public sealed partial class CharacterStudioWindow
         var clothing = _mode == StudioMode.Clothing && body != null;
         var placing = clothing || _mode == StudioMode.Anchors && body != null;
         _clothingPanel.Visible = clothing;
+        _arrangePanel.Visible = _mode == StudioMode.Arrange && CanDraw;
+        _withAttached.Visible = PickedPart != null;
         _coloursCard.Visible = !clothing;
         _anchorPanel.Visible = placing && !clothing;
         _speciesPanel.Visible = _pick.Kind == StudioPickKind.Body && body == null;
@@ -332,7 +363,7 @@ public sealed partial class CharacterStudioWindow
         _kind.SelectId((int) part.Kind);
         _side.SelectId((int) part.Side);
         _attached.Text = part.Parent < 0 ? Loc.GetString("wg-character-studio-attached-none") : PartName(part.Parent);
-        _skin.Pressed = part.Skin;
+        _tint.SelectId((int) part.Tint);
         FillAbility(body, part, _holds, BodyRigAbility.Holds, _bodies.Limits.MaxHolders);
         FillAbility(body, part, _moves, BodyRigAbility.Moves, _bodies.Limits.MaxMovers);
         FillMount(body, part);
@@ -552,12 +583,7 @@ public sealed partial class CharacterStudioWindow
         {
             _res.UserData.CreateDir(ExportFolder);
             var name = Clean(PickedPart != null ? $"{_doc.BodyName} - {PartName(_pick.Id)}" : MarkingName(PickedMarking!));
-            var path = ExportFolder / $"{name}.png";
-            for (var copy = 2; _res.UserData.Exists(path); copy++)
-            {
-                path = ExportFolder / $"{name} ({copy}).png";
-            }
-
+            var path = FreePath(name, "png");
             using (var stream = _res.UserData.OpenWrite(path))
                 stream.Write(PickedPart is { } part ? BodyRigCodec.ToPng(part.Pixels, _doc.Body!.Canvas) : Art.ToPng());
 

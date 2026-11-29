@@ -32,6 +32,7 @@ public sealed partial class CharacterStudioWindow
     private readonly List<LibraryItem> _items = new();
 
     private OptionButton _library = default!;
+    private Button _browseButton = default!;
     private Button _loadButton = default!;
     private Button _sharedButton = default!;
     private Button _deleteButton = default!;
@@ -55,8 +56,8 @@ public sealed partial class CharacterStudioWindow
     private TimeSpan _nextBodySave;
     private TimeSpan _nextMarkingSave;
 
-    /// <summary>What was sent, which the answer is about.</summary>
-    private BodyRigData? _sentBody;
+    /// <summary>The body as it was when Save was pressed, which is what is sent and what the answer is about.</summary>
+    private (int Key, BodyRigData Body, int Entry, string? Hash, string Name, bool Changed)? _sentBody;
 
     private StudioMarking? _sentMarking;
 
@@ -75,6 +76,7 @@ public sealed partial class CharacterStudioWindow
             _confirmingDelete = null;
             FillTopBar();
         };
+        _browseButton = TextButton("wg-character-studio-browse", OpenBrowser);
         _loadButton = TextButton("wg-character-studio-load", LoadSelected);
         _sharedButton = new Button
         {
@@ -90,7 +92,7 @@ public sealed partial class CharacterStudioWindow
         _wearButton = TextButton("wg-character-studio-wear", () => Save(true, false));
         _wearButton.AddStyleClass(StyleWolfgate.StyleClassCreatorPrimary);
         return Row(
-            FieldLabel("wg-character-studio-library"), _library, _loadButton, _sharedButton, _deleteButton,
+            FieldLabel("wg-character-studio-library"), _library, _loadButton, _sharedButton, _deleteButton, _browseButton,
             new Control { HorizontalExpand = true },
             _undoButton, _redoButton, new Control { MinWidth = 8 }, _saveButton, _wearButton);
     }
@@ -108,7 +110,7 @@ public sealed partial class CharacterStudioWindow
         {
             foreach (var body in _bodies.Library ?? Array.Empty<BodyRigEntry>())
             {
-                if (body.OfferedTo(_slot))
+                if (!body.Part && body.OfferedTo(_slot))
                     _items.Add(new LibraryItem(body, null));
             }
         }
@@ -148,6 +150,8 @@ public sealed partial class CharacterStudioWindow
         _deleteButton.Text = Loc.GetString(confirming ? "wg-custom-marking-library-delete-confirm" : "wg-character-studio-delete");
         Allow(_deleteButton, Loc.GetString("wg-character-studio-delete-tooltip"), none);
 
+        Allow(_browseButton, Loc.GetString("wg-character-studio-browse-tooltip"),
+            BodiesEnabled ? null : Loc.GetString("wg-body-rig-error-disabled"));
         _undoButton.Disabled = !_doc.CanUndo;
         _redoButton.Disabled = !_doc.CanRedo;
         var busy = _saving ? Loc.GetString("wg-character-studio-saving") : null;
@@ -192,9 +196,9 @@ public sealed partial class CharacterStudioWindow
                 _doc.BodyEntryGone();
 
             // The body the character wears may be one of these; it gets its saved name.
-            if (_doc.BodyEntry == 0 && _doc.BodyHash is { } hash && bodies.FirstOrDefault(e => e.Hash == hash && e.OfferedTo(_slot)) is { } worn)
+            if (_doc.BodyEntry == 0 && _doc.BodyHash is { } hash && bodies.FirstOrDefault(e => !e.Part && e.Hash == hash && e.OfferedTo(_slot)) is { } worn)
             {
-                _doc.BodySaved(body, worn.Id, worn.Hash, worn.Name);
+                _doc.BodySaved(_doc.BodyKey, body, worn.Id, worn.Hash, worn.Name);
                 _doc.BodyName = worn.Name;
             }
         }
@@ -323,6 +327,12 @@ public sealed partial class CharacterStudioWindow
         if (_saving)
             return;
 
+        if (_keeping)
+        {
+            SetStatus(Loc.GetString("wg-character-studio-saving"), false);
+            return;
+        }
+
         EndStroke();
         if (_doc.Body is { } body && BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits) is { } error)
         {
@@ -338,8 +348,13 @@ public sealed partial class CharacterStudioWindow
         }
 
         _queue.Clear();
+        _sentBody = null;
         if (_doc.BodyUnsaved)
+        {
+            // A body that is only renamed isn't sent again.
+            _sentBody = (_doc.BodyKey, _doc.Body!, _doc.BodyEntry, _doc.SourceHash, _doc.BodyName, _doc.BodyChanged || _doc.BodyEntry == 0);
             _queue.Enqueue(null);
+        }
 
         foreach (var marking in _doc.Markings)
         {
@@ -383,21 +398,17 @@ public sealed partial class CharacterStudioWindow
 
     private void SendBody()
     {
-        // Undoing while it was queued can have taken it away.
-        if (_doc.Body is not { } body)
+        if (_sentBody is not { } sent)
         {
             SaveNext();
             return;
         }
 
-        var name = BodyRigRules.CleanName(_doc.BodyName);
+        var name = BodyRigRules.CleanName(sent.Name);
         if (name.Length == 0)
             name = Loc.GetString("wg-character-studio-body-default");
 
-        // A body that is only renamed isn't sent again.
-        _sentBody = body;
-        var changed = _doc.BodyChanged || _doc.BodyEntry == 0;
-        _bodyRequest = _bodies.Save(_doc.BodyEntry, name, changed ? body : null, _slot);
+        _bodyRequest = _bodies.Save(sent.Entry, name, sent.Changed ? sent.Body : null, _slot);
         _nextBodySave = _timing.RealTime + BodyPause;
     }
 
@@ -419,7 +430,7 @@ public sealed partial class CharacterStudioWindow
 
     private void OnBodySaved(BodyRigSaveResultEvent ev)
     {
-        if (ev.Request != _bodyRequest || _sentBody is not { } sent)
+        if (OnCopySaved(ev) || ev.Request != _bodyRequest || _sentBody is not { } sent)
             return;
 
         _bodyRequest = -1;
@@ -431,11 +442,13 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        if (_doc.SourceHash is { } before && before != saved.Hash)
+        if (sent.Hash is { } before && before != saved.Hash)
             _swappedBody = (before, saved.Hash);
 
-        _doc.BodySaved(sent, saved.Id, saved.Hash, saved.Name);
-        _doc.BodyName = saved.Name;
+        // Another body may have been opened, or this one drawn on or renamed, since it was sent.
+        if (_doc.BodySaved(sent.Key, sent.Body, saved.Id, saved.Hash, saved.Name) && _doc.BodyName == sent.Name)
+            _doc.BodyName = saved.Name;
+
         SaveNext();
     }
 
@@ -503,6 +516,7 @@ public sealed partial class CharacterStudioWindow
         PutOn(_wearAfter);
         SetStatus(Loc.GetString(_wearAfter ? "wg-character-studio-worn" : "wg-character-studio-saved"), false);
         Changed();
+        KeepDraft();
         if (_closeAfter)
             Close();
     }
@@ -553,7 +567,8 @@ public sealed partial class CharacterStudioWindow
 
         if (BodiesEnabled && _loading == null)
         {
-            var body = everything ? _doc.Body == null ? null : _doc.SourceHash
+            // A new body opened while the one before was being saved isn't there to be worn.
+            var body = everything ? _doc.Body == null ? null : _doc.SourceHash ?? character.BodyRig
                 : _swappedBody is { } change && change.Old == character.BodyRig ? change.New
                 : character.BodyRig;
             if (body != character.BodyRig)

@@ -2,14 +2,21 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.BodyRig;
 
-/// <summary>One body in a player's library, offered to the character in <see cref="Slot"/> or, when null, to all.</summary>
+/// <summary>
+/// One body in a player's library, offered to the character in <see cref="Slot"/> or, when null, to all; or a part
+/// kept to add to bodies.
+/// </summary>
 [Serializable, NetSerializable]
-public sealed class BodyRigEntry(int id, string name, string hash, int? slot = null)
+public sealed class BodyRigEntry(int id, string name, string hash, int? slot = null, bool part = false, bool published = false)
 {
     public readonly int Id = id;
     public readonly string Name = name;
     public readonly string Hash = hash;
     public readonly int? Slot = slot;
+    public readonly bool Part = part;
+
+    /// <summary>Whether every player on the server can open it.</summary>
+    public readonly bool Published = published;
 
     /// <summary>Whether the character in a slot is offered this body. A character not saved yet gets the shared ones.</summary>
     public bool OfferedTo(int? slot)
@@ -31,10 +38,10 @@ public sealed class BodyRigLibraryEvent(List<BodyRigEntry> entries) : EntityEven
 
 /// <summary>
 /// Client saves a body: a new entry with id 0, or a change to its entry. A null body renames the entry only. A new
-/// entry belongs to the character in <see cref="Slot"/>, or to every character when null.
+/// entry belongs to the character in <see cref="Slot"/>, or to every character when null; a part has no slot.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class BodyRigSaveEvent(int request, int id, string name, BodyRigData? body, int? slot = null) : EntityEventArgs
+public sealed class BodyRigSaveEvent(int request, int id, string name, BodyRigData? body, int? slot = null, bool part = false) : EntityEventArgs
 {
     /// <summary>Chosen by the client to match the result to the save.</summary>
     public readonly int Request = request;
@@ -42,6 +49,7 @@ public sealed class BodyRigSaveEvent(int request, int id, string name, BodyRigDa
     public readonly string Name = name;
     public readonly BodyRigData? Body = body;
     public readonly int? Slot = slot;
+    public readonly bool Part = part;
 }
 
 /// <summary>Client offers an entry to one character slot, or to every character with null.</summary>
@@ -66,6 +74,48 @@ public sealed class BodyRigSaveResultEvent(int request, BodyRigEntry? entry, str
 public sealed class BodyRigDeleteEvent(int id) : EntityEventArgs
 {
     public readonly int Id = id;
+}
+
+/// <summary>Client shares an entry with every player on the server, or stops sharing it.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigPublishEvent(int id, bool published) : EntityEventArgs
+{
+    public readonly int Id = id;
+    public readonly bool Published = published;
+}
+
+/// <summary>Client asks for a page of what players share: bodies or parts, newest first.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigSharedRequestEvent(bool part, string search, int page) : EntityEventArgs
+{
+    public readonly bool Part = part;
+
+    /// <summary>Text the name or the author has to contain; empty for any.</summary>
+    public readonly string Search = search;
+
+    public readonly int Page = page;
+}
+
+/// <summary>A body or part a player shares.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigShared(string name, string author, string hash)
+{
+    public readonly string Name = name;
+    public readonly string Author = author;
+    public readonly string Hash = hash;
+}
+
+/// <summary>Server sends a page of what players share, as it was asked for.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigSharedEvent(bool part, string search, int page, List<BodyRigShared> entries, bool more) : EntityEventArgs
+{
+    public readonly bool Part = part;
+    public readonly string Search = search;
+    public readonly int Page = page;
+    public readonly List<BodyRigShared> Entries = entries;
+
+    /// <summary>Whether there is another page after this one.</summary>
+    public readonly bool More = more;
 }
 
 /// <summary>Client asks for bodies by hash.</summary>

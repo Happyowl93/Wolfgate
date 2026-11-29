@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +11,9 @@ namespace Content.Server.Database;
 public abstract partial class ServerDbBase
 {
     private const int BodyRigPurgeBatch = 200;
+
+    /// <summary>How many bodies nothing uses any more are kept for each player until the cleanup, newest first.</summary>
+    private const int BodyRigSpares = 10;
 
     public async Task<List<WolfgateBodyRigEntry>> GetBodyRigsAsync(Guid userId, CancellationToken cancel = default)
     {
@@ -30,6 +34,8 @@ public abstract partial class ServerDbBase
         int limit,
         int dailyLimit = 0,
         int? slot = null,
+        bool part = false,
+        IReadOnlyCollection<string>? worn = null,
         CancellationToken cancel = default)
     {
         await using var db = await GetDb(cancel);
@@ -38,7 +44,7 @@ public abstract partial class ServerDbBase
         WolfgateBodyRigEntry? entry = null;
         if (id != 0)
         {
-            entry = await ctx.WolfgateBodyRigEntry.SingleOrDefaultAsync(e => e.Id == id && e.PlayerUserId == userId, cancel);
+            entry = await ctx.WolfgateBodyRigEntry.SingleOrDefaultAsync(e => e.Id == id && e.PlayerUserId == userId && e.Part == part, cancel);
             if (entry == null)
                 return BodyRigSaveResult.Fail("wg-body-rig-error-missing");
         }
@@ -46,9 +52,9 @@ public abstract partial class ServerDbBase
         {
             return BodyRigSaveResult.Fail("wg-body-rig-error-invalid");
         }
-        else if (await ctx.WolfgateBodyRigEntry.CountAsync(e => e.PlayerUserId == userId, cancel) >= limit)
+        else if (await ctx.WolfgateBodyRigEntry.CountAsync(e => e.PlayerUserId == userId && e.Part == part, cancel) >= limit)
         {
-            return BodyRigSaveResult.Fail("wg-body-rig-error-full");
+            return BodyRigSaveResult.Fail(part ? "wg-body-rig-error-full-parts" : "wg-body-rig-error-full");
         }
 
         if (hash != null && data != null)
@@ -63,10 +69,11 @@ public abstract partial class ServerDbBase
 
             if (blocked == null)
             {
-                if (dailyLimit > 0)
+                // Working on what the library holds already takes no room in it, so it doesn't count.
+                if (dailyLimit > 0 && entry == null)
                 {
                     var since = DateTime.UtcNow - TimeSpan.FromDays(1);
-                    var today = await ctx.WolfgateBodyRig.CountAsync(b => b.UploaderUserId == userId && b.UploadedAt > since, cancel);
+                    var today = await ctx.WolfgateBodyRig.CountAsync(b => b.UploaderUserId == userId && b.UploadedAt > since && !b.Revision, cancel);
                     if (today >= dailyLimit)
                         return BodyRigSaveResult.Fail("wg-body-rig-error-daily");
                 }
@@ -77,13 +84,19 @@ public abstract partial class ServerDbBase
                     Data = data,
                     UploaderUserId = userId,
                     UploadedAt = DateTime.UtcNow,
+                    Revision = entry != null,
                 });
             }
         }
 
         if (entry == null)
         {
-            entry = new WolfgateBodyRigEntry { PlayerUserId = userId, Slot = await LiveSlot(ctx, userId, slot, cancel) };
+            entry = new WolfgateBodyRigEntry
+            {
+                PlayerUserId = userId,
+                Part = part,
+                Slot = part ? null : await LiveSlot(ctx, userId, slot, cancel),
+            };
             ctx.WolfgateBodyRigEntry.Add(entry);
         }
 
@@ -93,8 +106,109 @@ public abstract partial class ServerDbBase
         entry.Name = name;
         entry.UpdatedAt = DateTime.UtcNow;
         await ctx.SaveChangesAsync(cancel);
+        if (hash != null)
+            await DropSpareBodyRigs(ctx, userId, dailyLimit, worn ?? Array.Empty<string>(), cancel);
 
         return new BodyRigSaveResult(entry, null);
+    }
+
+    /// <summary>
+    /// Deletes what a player saved over before, but for the last few bodies: however often they save, it takes no
+    /// more room. Those a library, a saved character or somebody in the round has stay.
+    /// </summary>
+    private async Task DropSpareBodyRigs(
+        ServerDbContext ctx,
+        Guid userId,
+        int dailyLimit,
+        IReadOnlyCollection<string> worn,
+        CancellationToken cancel)
+    {
+        try
+        {
+            await TryDropSpareBodyRigs(ctx, userId, dailyLimit, worn, cancel);
+        }
+        catch (DbException e)
+        {
+            // Somebody took up a body just as it was to go. What was saved is, and the rest goes another time.
+            _opsLog.Warning($"Clearing out the spare custom bodies of {userId} failed: {e}");
+        }
+    }
+
+    private static async Task TryDropSpareBodyRigs(
+        ServerDbContext ctx,
+        Guid userId,
+        int dailyLimit,
+        IReadOnlyCollection<string> worn,
+        CancellationToken cancel)
+    {
+        // What counts towards the daily limit stays for as long as it does.
+        var since = DateTime.UtcNow - TimeSpan.FromDays(1);
+        var spare = await ctx.WolfgateBodyRig
+            .Where(b => b.UploaderUserId == userId
+                        && !b.Blocked
+                        && (dailyLimit <= 0 || b.Revision || b.UploadedAt <= since)
+                        && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
+                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
+            .OrderByDescending(b => b.UploadedAt)
+            .Select(b => b.Hash)
+            .ToListAsync(cancel);
+
+        var drop = spare.Skip(BodyRigSpares).Where(hash => !worn.Contains(hash)).Take(BodyRigPurgeBatch).ToList();
+        if (drop.Count == 0)
+            return;
+
+        await ctx.WolfgateBodyRig
+            .Where(b => drop.Contains(b.Hash)
+                        && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
+                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
+            .ExecuteDeleteAsync(cancel);
+    }
+
+    public async Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+
+        var entry = await db.DbContext.WolfgateBodyRigEntry
+            .Include(e => e.Body)
+            .SingleOrDefaultAsync(e => e.Id == id && e.PlayerUserId == userId, cancel);
+
+        if (entry == null || published && entry.Body.Blocked)
+            return null;
+
+        entry.PublishedAt = published ? DateTime.UtcNow : null;
+        await db.DbContext.SaveChangesAsync(cancel);
+        return entry.BodyHash;
+    }
+
+    public async Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(
+        bool part,
+        string search,
+        int skip,
+        int take,
+        CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+        var ctx = db.DbContext;
+        var text = search.ToLowerInvariant();
+
+        var rows = await ctx.WolfgateBodyRigEntry
+            .Where(e => e.PublishedAt != null && e.Part == part && !e.Body.Blocked)
+            .Select(e => new
+            {
+                e.Id,
+                e.Name,
+                e.BodyHash,
+                e.PublishedAt,
+                Author = ctx.Player.Where(p => p.UserId == e.PlayerUserId).Select(p => p.LastSeenUserName).FirstOrDefault() ?? "",
+            })
+            .Where(e => text == "" || e.Name.ToLower().Contains(text) || e.Author.ToLower().Contains(text))
+            .OrderByDescending(e => e.PublishedAt)
+            .ThenByDescending(e => e.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancel);
+
+        return rows.ConvertAll(e => new BodyRigSharedRow(e.Name, e.Author, e.BodyHash));
     }
 
     public async Task<bool> DeleteBodyRigAsync(Guid userId, int id, CancellationToken cancel = default)

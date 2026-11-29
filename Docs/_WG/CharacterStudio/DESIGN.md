@@ -75,9 +75,30 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
 - **The windowed layout check** (step 4) is done by the owner; only headless layout tests were run before it.
 - **Kinds in play.** A `Moves` part that isn't a leg counts for standing and speed (`LegEntities`), for consciousness
   (`LegsGone`) and for crawling.
+- **A new custom body is read off a doll** of the character, so it changes nothing to look at: the species' parts with
+  the legs it has, the eyes, and every marking as decoration. Those wear `Under`, a wear that leaves the part out of
+  a garment's map, since a map that tried to dress a snout would pull the collar onto it. Hair stays the game's own,
+  on its anchor, and the genital layers are never copied. A look that doesn't fit in 24 parts is merged with its
+  neighbours, and the canvas is 64 only when something reaches out of 32.
+- **Colour is one of three** (as drawn, skin, eyes) in the byte that held the skin flag, so stored bodies read as
+  before and keep their hashes.
+- **Arrange moves every facing** as it would see the move: mirrored from behind, up and down only from the sides. The
+  parts that hang from the one moved, and their held items and gear, go along. Both are check boxes, on by default.
+- **Copies** take along what hangs from the part, draw right under what they copy and are set off from it, so a copy
+  can be seen and grabbed.
+- **The checklist** gives nothing for the template of any round-start species; a test holds it to that.
+- **Parts and sharing.** A part is stored as a body that is only valid with `Limits.Loose`, so nothing that reads
+  worn bodies takes it. Shared entries show as last saved. Nobody but their owner can change them; opening one
+  starts a new body.
+- **Drafts** are local files, one for each character slot on each server and account. One that waits to be recovered is
+  put aside rather than written over, and losing the connection closes the studio with its work kept. A draft's
+  library entry is only kept when the library still has it with the same hash, so an older one never saves over
+  anything.
 
 Known limits:
 
+- A marking's glow and shader don't carry over to the part it becomes. Ears, wings and tails that the species draws
+  over clothing draw over helmets too.
 - Other readers look for legs by type and don't see a tail that carries the body: limping from wounds
   (`WoundDamageComponents.MobilityParts`), the chassis panel, the synthetic HUD and the NPC medic among them.
 - 64 art placed on the hair doesn't follow the hair anchor.
@@ -331,7 +352,6 @@ One pull request each. Stop after each for review.
    - bandages and treatments on custom bodies;
    - species clothing states (Vox) on custom bodies;
    - separate in-hand layers for several hands on one side;
-   - a part library to reuse a part across bodies;
    - pivots for lying down, and seat anchors.
 
 ## Traps

@@ -14,8 +14,10 @@ public partial interface IServerDbManager
     /// hash; a null one keeps the entry's own.
     /// </summary>
     /// <param name="limit">Most entries the library may hold; adding past it fails.</param>
-    /// <param name="dailyLimit">Most new body rows the player may add in a day, 0 for no limit.</param>
+    /// <param name="dailyLimit">Most new entries the player may store bodies for in a day, 0 for no limit.</param>
     /// <param name="slot">The character slot a new entry is offered to, or null for every character.</param>
+    /// <param name="part">Whether it is a part, not a whole body.</param>
+    /// <param name="worn">Bodies worn in the round, kept when earlier versions of the player's are dropped.</param>
     Task<BodyRigSaveResult> SaveBodyRigAsync(
         Guid userId,
         int id,
@@ -25,6 +27,8 @@ public partial interface IServerDbManager
         int limit,
         int dailyLimit = 0,
         int? slot = null,
+        bool part = false,
+        IReadOnlyCollection<string>? worn = null,
         CancellationToken cancel = default);
 
     /// <summary>
@@ -35,6 +39,15 @@ public partial interface IServerDbManager
 
     /// <summary>Removes an entry from a player's library. The body stays, as saved characters may wear it.</summary>
     Task<bool> DeleteBodyRigAsync(Guid userId, int id, CancellationToken cancel = default);
+
+    /// <summary>
+    /// Shares an entry with every player on the server, or stops sharing it. Returns its body's hash, or null when
+    /// there is none or it is blocked.
+    /// </summary>
+    Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default);
+
+    /// <summary>What players share, newest first: bodies or parts whose name or author has a text in it.</summary>
+    Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default);
 
     /// <summary>The encoded body stored under a hash, or null when there is none or it is blocked.</summary>
     Task<byte[]?> GetBodyRigDataAsync(string hash, CancellationToken cancel = default);
@@ -67,10 +80,12 @@ public sealed partial class ServerDbManager
         int limit,
         int dailyLimit = 0,
         int? slot = null,
+        bool part = false,
+        IReadOnlyCollection<string>? worn = null,
         CancellationToken cancel = default)
     {
         DbWriteOpsMetric.Inc();
-        return RunDbCommand(() => _db.SaveBodyRigAsync(userId, id, name, hash, data, limit, dailyLimit, slot, cancel));
+        return RunDbCommand(() => _db.SaveBodyRigAsync(userId, id, name, hash, data, limit, dailyLimit, slot, part, worn, cancel));
     }
 
     public Task<bool> SetBodyRigSlotAsync(Guid userId, int id, int? slot, CancellationToken cancel = default)
@@ -83,6 +98,18 @@ public sealed partial class ServerDbManager
     {
         DbWriteOpsMetric.Inc();
         return RunDbCommand(() => _db.DeleteBodyRigAsync(userId, id, cancel));
+    }
+
+    public Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
+    {
+        DbWriteOpsMetric.Inc();
+        return RunDbCommand(() => _db.SetBodyRigPublishedAsync(userId, id, published, cancel));
+    }
+
+    public Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default)
+    {
+        DbReadOpsMetric.Inc();
+        return RunDbCommand(() => _db.GetSharedBodyRigsAsync(part, search, skip, take, cancel));
     }
 
     public Task<byte[]?> GetBodyRigDataAsync(string hash, CancellationToken cancel = default)

@@ -20,6 +20,48 @@ wg-character-studio-worn = Saved, and your character wears it.
 wg-character-studio-loading = Loading the body...
 wg-character-studio-reason-library = Nothing is saved yet.
 wg-character-studio-reason-released = You moved on to another character. Save keeps this in your library.
+wg-character-studio-browse = Browse...
+wg-character-studio-browse-tooltip = See your bodies and parts and those other players share, to open, keep or add to this body.
+wg-character-studio-kept = { $name } is in your library.
+wg-character-studio-recovered = Your unsaved work is open again. Undo goes back to what your character wears.
+
+## Library window
+
+wg-character-studio-browser-title = Bodies and parts
+wg-character-studio-browser-mybodies = My bodies
+wg-character-studio-browser-myparts = My parts
+wg-character-studio-browser-bodies = Shared bodies
+wg-character-studio-browser-parts = Shared parts
+wg-character-studio-browser-search = Search names and players
+wg-character-studio-browser-before = Newer
+wg-character-studio-browser-after = Older
+wg-character-studio-browser-loading = Loading...
+wg-character-studio-browser-none = Nothing here.
+wg-character-studio-browser-page = Page { $page }, newest first
+wg-character-studio-browser-bodies-count = { $count } of { $limit } bodies saved
+wg-character-studio-browser-parts-count = { $count } of { $limit } parts saved. Keep more with Keep part in the studio.
+wg-character-studio-browser-author = by { $author }
+wg-character-studio-browser-add = Add
+wg-character-studio-browser-add-tooltip = Add it to the body you are editing, attached to the picked part.
+wg-character-studio-browser-open-tooltip = Open it in place of this body.
+wg-character-studio-browser-open-shared-tooltip = Open a copy in place of this body. Saving keeps it as your own.
+wg-character-studio-browser-keep = Keep
+wg-character-studio-browser-keep-tooltip = Save a copy to your library.
+wg-character-studio-browser-export = Save it as a file other players can import
+wg-character-studio-browser-publish = Share
+wg-character-studio-browser-publish-tooltip = Let every player on the server open it and keep a copy, under your name.
+wg-character-studio-browser-published = Shared
+wg-character-studio-browser-published-tooltip = Every player can open it as you last saved it. Press to stop sharing; copies they kept stay theirs.
+wg-character-studio-browser-block = Block
+wg-character-studio-browser-block-tooltip = Admin: take it off every character and refuse it from now on.
+
+## Unsaved work
+
+wg-character-studio-recover-title = Unsaved work
+wg-character-studio-recover-text = You left unsaved work on { $name } from { $time }.
+wg-character-studio-recover-note = Closing this keeps it until you change something here.
+wg-character-studio-recover-open = Open it
+wg-character-studio-recover-discard = Throw it away
 
 ## Layers
 
@@ -37,8 +79,12 @@ wg-character-studio-make-custom = Make custom body
 wg-character-studio-make-species = Back to the species' body
 wg-character-studio-parts = Part
 wg-character-studio-part-add = Add a part attached to the picked one
-wg-character-studio-part-copy = Copy the picked part
-wg-character-studio-part-mirror = Add the picked part's twin on the other side
+wg-character-studio-part-copy = Copy the picked part and all that hangs from it
+wg-character-studio-part-mirror = Add the picked part's twin on the other side, with all that hangs from it
+wg-character-studio-part-keep = Keep part
+wg-character-studio-part-added = Added { $name }.
+wg-character-studio-part-added-grown = Added { $name }. Your body now has a 64 pixel canvas, which its art needs.
+wg-character-studio-part-added-cut = Added { $name }. Some of its art lies off your canvas and was cut.
 wg-character-studio-part-remove = Remove the picked part. What hangs from it is attached to what it was attached to.
 wg-character-studio-part-default = Part { $number }
 wg-character-studio-part-copied = { $name } copy
@@ -55,7 +101,7 @@ wg-character-studio-chip-front = front
 wg-character-studio-mode-draw = Draw
 wg-character-studio-mode-draw-tooltip = Draw on the picked layer (Shift+1).
 wg-character-studio-mode-arrange = Arrange
-wg-character-studio-mode-arrange-tooltip = Move the picked layer's art in this facing (Shift+2).
+wg-character-studio-mode-arrange-tooltip = Move the picked layer's art (Shift+2).
 wg-character-studio-mode-clothing = Clothing
 wg-character-studio-mode-clothing-tooltip = Say which limb wears which part of the uniform, suit, gloves and shoes (Shift+3).
 wg-character-studio-mode-anchors = Anchors
@@ -63,6 +109,11 @@ wg-character-studio-mode-anchors-tooltip = Place hats, hair, bags and held items
 wg-character-studio-mode-frame = Frame
 wg-character-studio-mode-frame-tooltip = Place the human frame on a 64 pixel canvas (Shift+5).
 wg-character-studio-hint-arrange = Drag to move the art in this facing. Arrow keys move it one pixel.
+wg-character-studio-hint-arrange-all = Drag to move the art. The other facings follow as they would see it. Arrow keys move it one pixel.
+wg-character-studio-arrange-all = All facings
+wg-character-studio-arrange-all-tooltip = Moving the art here moves it in the other facings too: mirrored from behind, and up or down from the sides. Off, only this facing changes.
+wg-character-studio-arrange-attached = What hangs from it
+wg-character-studio-arrange-attached-tooltip = Move the parts attached to this one, and the items they hold, along with it.
 wg-character-studio-hint-clothing = Click a limb, then the part of the human figure it takes cloth from. Hatched limbs wear none of it.
 wg-character-studio-hint-anchors = Drag an item to where it sits in this facing. Arrow keys move the picked one.
 wg-character-studio-hint-frame = Drag the square to where a human would stand. Arrow keys move it one pixel.
@@ -119,8 +170,11 @@ wg-character-studio-holds = Holds items
 wg-character-studio-holds-tooltip = The part is a hand: it holds and uses items. Gloves are set in Clothing mode.
 wg-character-studio-moves = Carries the body
 wg-character-studio-moves-tooltip = The character stands and moves on the part, as on a leg. Shoes are set in Clothing mode.
-wg-character-studio-skin = Takes the skin color
-wg-character-studio-skin-tooltip = The part's art is multiplied by the character's skin color, so draw it in light greys.
+wg-character-studio-tint = Color
+wg-character-studio-tint-tooltip = The part's art is multiplied by the character's skin or eye color, so draw it in light greys. Or it is drawn as it is.
+wg-character-studio-tint-none = As drawn
+wg-character-studio-tint-skin = Skin color
+wg-character-studio-tint-eyes = Eye color
 wg-character-studio-mount = Gear mount
 wg-character-studio-mount-none = None
 wg-character-studio-mount-tooltip = An inventory slot on this part for gear made for it. Losing the part drops what it carries.
@@ -139,6 +193,7 @@ wg-character-studio-reason-max-moves = At most { $max } parts of a body can carr
 
 wg-character-studio-wears-tooltip = Click the part of the human figure whose cloth the limb wears. Click it again for none.
 wg-character-studio-wear-none = nothing
+wg-character-studio-wear-under = left as it is
 wg-character-studio-wear-torso = torso
 wg-character-studio-wear-head = head
 wg-character-studio-wear-rarm = right arm
@@ -157,6 +212,8 @@ wg-character-studio-clothing-pick = No limb picked
 wg-character-studio-clothing-note = Click a limb on the canvas or in the list. It starts with the clothing of its kind and side.
 wg-character-studio-clothing-bare = Bare
 wg-character-studio-clothing-bare-tooltip = The limb wears none of this garment, which is cut away where it lies.
+wg-character-studio-clothing-under = Under
+wg-character-studio-clothing-under-tooltip = The limb goes under this garment, which is drawn as if the limb weren't there. For a face, fur and whatever lies flat on the body.
 wg-character-studio-clothing-all = Same for all
 wg-character-studio-clothing-all-tooltip = Have the limb take the uniform, the suit, gloves and shoes from the same place as this garment.
 wg-character-studio-clothing-auto = By its kind
@@ -171,16 +228,22 @@ wg-character-studio-dressing-partly = It wears the { $garment } of a human's { $
 wg-character-studio-dressing-near = It wears the { $garment } of a human's { $area }, as { $other } does. { $other } comes first in the list and gets what hangs loose, so this limb only wears what lies on it.
 wg-character-studio-dressing-uncovered = On a human's { $area } there is no { $garment }, so the limb shows none. Click another part of the figure to dress it.
 wg-character-studio-dressing-bare = It is bare: the { $garment } is cut away where it lies.
+wg-character-studio-dressing-under = It goes under the { $garment }, which is drawn as if it weren't there.
 wg-character-studio-dressing-unreachable = It can't be dressed: it draws behind the body or in front of clothing in every facing (see Advanced).
 wg-character-studio-depth-behind = Behind
 wg-character-studio-depth-body = Body
 wg-character-studio-depth-front = Front
 wg-character-studio-depth-tooltip = Where the part draws in this facing: behind the whole body, as the body under clothing, or in front of clothing.
+wg-character-studio-depth-same = Same in all facings
+wg-character-studio-depth-same-tooltip = Give every facing this facing's depth and order.
 wg-character-studio-order-tooltip = The order parts draw in here: higher draws over lower.
 
 wg-character-studio-import = Import PNG
 wg-character-studio-export = Export PNG
 wg-character-studio-exported = Saved as { $file } in the CharacterStudio folder of your game data.
+wg-character-studio-body-import = Import file
+wg-character-studio-body-import-tooltip = Open a body another player saved as a file, or add the part they did.
+wg-character-studio-body-export = Export file
 
 wg-character-studio-anchor = Item
 wg-character-studio-anchor-x = Right
@@ -243,11 +306,40 @@ wg-character-studio-summary = { $parts ->
    *[other] a head
 }
 
+## What is left to do
+
+wg-character-studio-tasks = Left to do
+wg-character-studio-tasks-none = Nothing is left to do.
+wg-character-studio-tasks-count = { $count ->
+    [0] Nothing left to do
+    [one] 1 thing left to do
+   *[other] { $count } things left to do
+}
+wg-character-studio-tasks-tooltip = Show what is missing or was likely forgotten on the body.
+wg-character-studio-task-torso-none = Make one part the torso
+wg-character-studio-task-torsos = { $part }: only one part can be the torso
+wg-character-studio-task-heads = { $part }: only one part can be the head
+wg-character-studio-task-holders = { $part }: only { $number } parts can hold items
+wg-character-studio-task-movers = { $part }: only { $number } parts can carry the body
+wg-character-studio-task-mounts = { $part }: only { $number } parts can have a gear mount
+wg-character-studio-task-small = { $facing }: draw at least { $number } pixels inside the frame
+wg-character-studio-task-no-legs = Nothing carries the body: it moves at its species' speed
+wg-character-studio-task-no-hands = Nothing holds items: it can't pick anything up
+wg-character-studio-task-empty = { $part }: nothing is drawn yet
+wg-character-studio-task-empty-south = { $part }: nothing is drawn in front
+wg-character-studio-task-empty-north = { $part }: nothing is drawn behind
+wg-character-studio-task-empty-sides = { $part }: nothing is drawn from the sides
+wg-character-studio-task-loose = { $part }: attached to nothing
+wg-character-studio-task-hold = { $part }: place the item it holds
+wg-character-studio-task-unreachable = { $part }: draws where clothing can't reach it
+wg-character-studio-task-bare = { $part }: wears no clothing
+
 ## Reasons and errors
 
 wg-character-studio-reason-pick = Pick a part or a marking first.
 wg-character-studio-reason-pick-part = Pick a part first.
 wg-character-studio-reason-pick-marking = Pick a marking first.
+wg-character-studio-reason-custom-first = Make a custom body first, or open one.
 wg-character-studio-reason-custom = Only a custom body has this.
 wg-character-studio-reason-frame = Only a body with a 64 pixel canvas has this.
 wg-character-studio-reason-parts = A body can have at most { $max } parts.
@@ -257,4 +349,6 @@ wg-character-studio-error-worn = A character can wear at most { $max } markings.
 wg-character-studio-error-pick = Click to go to the part this is about.
 wg-character-studio-error-import = That image isn't a { $size }x{ $size } PNG: a part's holds four canvases, front and back on top, facing right and left below.
 wg-character-studio-error-read = The image couldn't be read.
+wg-character-studio-error-import-body = That file isn't a body or a part this game can read.
+wg-character-studio-error-export-body = The file couldn't be saved.
 wg-character-studio-error-export = The image couldn't be saved.

@@ -1,5 +1,6 @@
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Preferences;
+using Robust.Client;
 using Robust.Client.UserInterface.Controllers;
 
 namespace Content.Client._WG.CharacterStudio.UI;
@@ -7,10 +8,19 @@ namespace Content.Client._WG.CharacterStudio.UI;
 /// <summary>Opens the character studio, one at a time, for everything in the character creator that leads to it.</summary>
 public sealed class CharacterStudioUIController : UIController
 {
+    [Dependency] private IBaseClient _client = default!;
+
     private CharacterStudioWindow? _studio;
 
     /// <summary>The studio open now, if any.</summary>
     public CharacterStudioWindow? Studio => _studio is { IsOpen: true } ? _studio : null;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        // Before the systems the studio saves through shut down.
+        _client.PlayerLeaveServer += (_, _) => Studio?.Abandon();
+    }
 
     /// <summary>Opens the studio on the character's body, or brings the one open to the front.</summary>
     /// <param name="profile">The character being edited, as it is now.</param>

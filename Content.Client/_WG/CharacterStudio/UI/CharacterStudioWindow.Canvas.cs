@@ -45,6 +45,10 @@ public sealed partial class CharacterStudioWindow
     private Vector2i? _dragFrom;
 
     private CustomMarkingArt? _dragArt;
+
+    /// <summary>How far the art was moved in the facing shown, for what moves along when it goes into the document.</summary>
+    private Vector2i? _movedBy;
+
     private (BodyRigAnchorSlot Slot, int Part)? _dragAnchor;
 
     /// <summary>How far an anchor or the frame has been dragged.</summary>
@@ -114,7 +118,7 @@ public sealed partial class CharacterStudioWindow
         UpdateClothingPixels();
         _showBones.Visible = body != null;
         _isolate.Visible = PickedPart != null;
-        _canvas.ArtTint = PickedPart is { Skin: true } ? Skin : Color.White;
+        _canvas.ArtTint = PickedPart is { } tinted ? BodyRigRules.TintOf(tinted, Skin, Eyes) : Color.White;
         _stack.Isolated = _isolate.Pressed && PickedPart != null;
         if (_dressed.Pressed)
         {
@@ -122,7 +126,7 @@ public sealed partial class CharacterStudioWindow
         }
         else if (body != null && PickedMarking == null)
         {
-            _stack.Update(body, Facing, PickedPart != null ? _pick.Id : -1, _hidden, Skin);
+            _stack.Update(body, Facing, PickedPart != null ? _pick.Id : -1, _hidden, Skin, Eyes);
             _canvas.DrawStack = DrawBodyStack;
         }
         else
@@ -340,10 +344,61 @@ public sealed partial class CharacterStudioWindow
 
         // Always moved from where it started, so nothing pushed off the canvas on the way is lost.
         Art.Restore(start);
-        if (_layer == ArtLayer.Erase)
-            Art.ShiftErase(Facing, _dragged.X, _dragged.Y);
-        else
-            Art.Shift(_frame, Facing, _dragged.X, _dragged.Y);
+        MoveArt(Art, _dragged);
+    }
+
+    /// <summary>A move in the facing shown as each facing sees it: only that one, unless all of them are arranged.</summary>
+    private Vector2i[] Moves(Vector2i by)
+    {
+        var moves = new Vector2i[BodyRigRules.Facings];
+        for (var f = 0; f < moves.Length; f++)
+        {
+            moves[f] = f == Facing || _allFacings.Pressed ? StudioBody.Seen(by, Facing, f) : Vector2i.Zero;
+        }
+
+        return moves;
+    }
+
+    /// <summary>Moves the art in the facings that are arranged.</summary>
+    private void MoveArt(CustomMarkingArt art, Vector2i by)
+    {
+        var moves = Moves(by);
+        for (var f = 0; f < moves.Length; f++)
+        {
+            if (moves[f] == Vector2i.Zero)
+                continue;
+
+            if (_layer == ArtLayer.Erase)
+                art.ShiftErase(f, moves[f].X, moves[f].Y);
+            else
+                art.Shift(_frame, f, moves[f].X, moves[f].Y);
+        }
+    }
+
+    /// <summary>Moves the art in the facings that are arranged by so much, as one step.</summary>
+    private void ArrangeBy(Vector2i by)
+    {
+        if (!CanDraw)
+            return;
+
+        EndStroke();
+        _movedBy = by;
+        _sketch.Change(art => MoveArt(art, by));
+        Commit();
+        UpdateDrawing();
+    }
+
+    /// <summary>Moves what hangs from a part whose art was moved, and the items and gear on them.</summary>
+    private void MoveAttached(BodyRigData body, int index, Vector2i by)
+    {
+        if (!_withAttached.Pressed)
+            return;
+
+        var moves = Moves(by);
+        var attached = StudioBody.Subtree(body, index);
+        attached.Remove(index);
+        StudioBody.Move(body, attached, moves);
+        StudioBody.MoveAnchors(body, index, moves);
     }
 
     /// <summary>Puts what was dragged where it was let go. Art that was moved goes in with the stroke.</summary>
@@ -355,6 +410,7 @@ public sealed partial class CharacterStudioWindow
         var by = _dragged;
         var anchor = _dragAnchor;
         var frame = _mode == StudioMode.Frame;
+        _movedBy = _dragArt != null ? by : null;
         _dragFrom = null;
         _dragArt = null;
         _dragAnchor = null;
@@ -374,7 +430,7 @@ public sealed partial class CharacterStudioWindow
         switch (_mode)
         {
             case StudioMode.Arrange when CanDraw:
-                Nudge(dx, dy);
+                ArrangeBy(new Vector2i(dx, dy));
                 return true;
             case StudioMode.Anchors when PickedAnchor is { } anchor:
                 MoveAnchor(anchor, new Vector2i(dx, dy));

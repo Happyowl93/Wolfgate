@@ -44,6 +44,7 @@ public sealed partial class CharacterStudioWindow
     private OptionButton _outfit = default!;
     private Label _summary = default!;
     private Button _errorButton = default!;
+    private Button _tasksButton = default!;
     private Label _status = default!;
 
     /// <summary>The undressed doll the canvas draws, wearing every marking but the one picked.</summary>
@@ -59,8 +60,14 @@ public sealed partial class CharacterStudioWindow
 
     private bool _previewDue;
 
-    /// <summary>The part at fault in what is wrong with the body, or -1.</summary>
-    private int _fault = -1;
+    /// <summary>What is left to do on the body.</summary>
+    private List<StudioTask> _taskList = new();
+
+    /// <summary>The task the error shown is about.</summary>
+    private StudioTask? _fault;
+
+    /// <summary>What the checklist in the inspector shows, to make it again only when that changed.</summary>
+    private readonly List<string> _taskTexts = new();
 
     private Control BuildPreview()
     {
@@ -121,12 +128,17 @@ public sealed partial class CharacterStudioWindow
         _errorButton = new Button { Visible = false, ClipText = true, HorizontalExpand = true, StyleClasses = { "Caution" } };
         _errorButton.OnPressed += _ =>
         {
-            if (_fault >= 0)
-                Pick(StudioPick.Part(_fault));
+            if (_fault is { } task)
+                GoTo(task);
         };
+        _tasksButton = TextButton("wg-character-studio-tasks-none", () =>
+        {
+            SetMode(StudioMode.Draw);
+            Pick(StudioPick.Body);
+        });
         _status = new Label { ClipText = true, HorizontalExpand = true };
         var side = Column(
-            Row(FieldLabel("wg-character-studio-outfit"), _outfit),
+            Row(FieldLabel("wg-character-studio-outfit"), _outfit, _tasksButton),
             slots,
             _summary,
             _errorButton,
@@ -156,6 +168,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Has the dolls catch up with the document shortly, together with the edits made until then.</summary>
     private void SchedulePreview()
     {
+        ScheduleDraft();
         if (_previewDue || _closed.IsCancellationRequested)
             return;
 
@@ -409,11 +422,15 @@ public sealed partial class CharacterStudioWindow
         preview.Sections = _canvas.Sections;
     }
 
-    /// <summary>Says what the body can do, and the first thing wrong with what is open, as the server would.</summary>
+    /// <summary>
+    /// Says what the body can do, the first thing wrong with what is open, as the server would, and in the inspector
+    /// everything left to do.
+    /// </summary>
     private void UpdateErrors()
     {
         var body = _doc.Body;
-        _fault = -1;
+        _fault = null;
+        _taskList.Clear();
         string? error = null;
         if (body == null)
         {
@@ -428,13 +445,19 @@ public sealed partial class CharacterStudioWindow
                 ("mounts", BodyRigRules.CountMounts(body)),
                 ("head", BodyRigRules.Count(body, BodyRigKind.Head)));
 
-            if (BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits, out _fault) is { } fault)
-                error = Loc.GetString(fault);
-            else
+            _taskList = StudioChecklist.Of(body, _bodies.Limits);
+            var unknown = _entMan.System<WGGearMountSystem>().UnknownMount(body);
+            if (unknown >= 0)
+                _taskList.Add(new StudioTask("wg-body-rig-error-mount", true, unknown));
+
+            foreach (var task in _taskList)
             {
-                _fault = _entMan.System<WGGearMountSystem>().UnknownMount(body);
-                if (_fault >= 0)
-                    error = Loc.GetString("wg-body-rig-error-mount");
+                if (!task.Blocks)
+                    continue;
+
+                _fault = task;
+                error = TaskText(task);
+                break;
             }
         }
 
@@ -446,7 +469,69 @@ public sealed partial class CharacterStudioWindow
 
         _errorButton.Visible = error != null;
         _errorButton.Text = error ?? string.Empty;
-        _errorButton.ToolTip = _fault >= 0 ? Loc.GetString("wg-character-studio-error-pick") : error;
+        _errorButton.ToolTip = _fault is { Part: >= 0 } ? Loc.GetString("wg-character-studio-error-pick") : error;
+
+        _tasksButton.Visible = body != null;
+        _tasksButton.Text = Loc.GetString("wg-character-studio-tasks-count", ("count", _taskList.Count));
+        _tasksButton.ToolTip = Loc.GetString("wg-character-studio-tasks-tooltip");
+        FillTasks();
+    }
+
+    /// <summary>Lists what is left to do, each a button that goes there.</summary>
+    private void FillTasks()
+    {
+        var texts = _taskList.ConvertAll(TaskText);
+        if (_tasks.ChildCount > 0 && texts.SequenceEqual(_taskTexts))
+            return;
+
+        _taskTexts.Clear();
+        _taskTexts.AddRange(texts);
+        _tasks.RemoveAllChildren();
+        if (texts.Count == 0)
+            _tasks.AddChild(Note("wg-character-studio-tasks-none"));
+
+        for (var i = 0; i < texts.Count; i++)
+        {
+            // Read when pressed: an edit may have changed the task but not what it says.
+            var index = i;
+            var button = new Button { Text = texts[i], ToolTip = texts[i], ClipText = true, HorizontalExpand = true };
+            if (_taskList[i].Blocks)
+                button.AddStyleClass("Caution");
+
+            button.OnPressed += _ =>
+            {
+                if (index < _taskList.Count)
+                    GoTo(_taskList[index]);
+            };
+            _tasks.AddChild(button);
+        }
+    }
+
+    private string TaskText(StudioTask task)
+    {
+        return Loc.GetString(task.Loc,
+            ("part", task.Part >= 0 && _doc.Body is { } body && task.Part < body.Parts.Count ? PartName(task.Part) : string.Empty),
+            ("number", task.Number),
+            ("facing", task.Facing >= 0 ? Loc.GetString(FacingNames[task.Facing]) : string.Empty));
+    }
+
+    /// <summary>Goes to where a task is done: its part, mode and facing.</summary>
+    private void GoTo(StudioTask task)
+    {
+        if (task.Part >= 0)
+            Pick(StudioPick.Part(task.Part));
+
+        if (task.Facing >= 0)
+        {
+            _facingButtons[task.Facing].Pressed = true;
+            SetFacing(task.Facing);
+        }
+
+        if (task.Mode is { } mode)
+            SetMode(mode);
+
+        if (task.Anchor is { } anchor)
+            PickAnchor((anchor, task.Part));
     }
 
     private void SetStatus(string text, bool error)

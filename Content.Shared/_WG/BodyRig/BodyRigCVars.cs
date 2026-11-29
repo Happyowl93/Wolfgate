@@ -38,7 +38,18 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> LibraryLimit =
         CVarDef.Create("wg.body_rig.library_limit", 8, CVar.SERVER | CVar.REPLICATED);
 
-    /// <summary>Most new bodies a player may store in a day; 0 for no limit.</summary>
+    /// <summary>Most parts a player's library holds.</summary>
+    public static readonly CVarDef<int> PartLimit =
+        CVarDef.Create("wg.body_rig.part_limit", 32, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Whether players can share their bodies and parts with everyone on the server.</summary>
+    public static readonly CVarDef<bool> Sharing =
+        CVarDef.Create("wg.body_rig.sharing", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    /// Most new bodies and parts a player may add to their library in a day; 0 for no limit. Saving one they have
+    /// again doesn't count: the server keeps only a few of its earlier versions.
+    /// </summary>
     public static readonly CVarDef<int> DailyLimit =
         CVarDef.Create("wg.body_rig.daily_limit", 20, CVar.SERVER);
 

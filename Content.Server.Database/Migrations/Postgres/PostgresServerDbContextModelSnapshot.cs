@@ -1867,6 +1867,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("bytea")
                         .HasColumnName("data");
 
+                    b.Property<bool>("Revision")
+                        .HasColumnType("boolean")
+                        .HasColumnName("revision");
+
                     b.Property<DateTime?>("UnusedSince")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("unused_since");
@@ -1908,9 +1912,17 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("character varying(32)")
                         .HasColumnName("name");
 
+                    b.Property<bool>("Part")
+                        .HasColumnType("boolean")
+                        .HasColumnName("part");
+
                     b.Property<Guid>("PlayerUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_user_id");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
 
                     b.Property<int?>("Slot")
                         .HasColumnType("integer")
@@ -1927,6 +1939,8 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasDatabaseName("IX_wolfgate_body_rig_entry_body_hash");
 
                     b.HasIndex("PlayerUserId");
+
+                    b.HasIndex("Part", "PublishedAt");
 
                     b.ToTable("wolfgate_body_rig_entry", (string)null);
                 });

@@ -34,6 +34,7 @@ public sealed partial class StudioWearsFigure : Control
         Color.FromHex("#D94B4B"),
         Color.FromHex("#6EE0E6"),
         Color.FromHex("#6F7BE8"),
+        Color.FromHex("#8A8F99"),
     };
 
     [Dependency] private IResourceCache _res = default!;

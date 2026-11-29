@@ -59,7 +59,7 @@ public sealed class BodyRigHuman
                 Kind = role,
                 Side = side,
                 Parent = parent,
-                Skin = skin != null && skin[p],
+                Tint = skin != null && skin[p] ? BodyRigTint.Skin : BodyRigTint.None,
             };
 
             part.WearAll((BodyRigWear) (p + 1));

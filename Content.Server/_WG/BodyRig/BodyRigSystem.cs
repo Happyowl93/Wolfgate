@@ -42,6 +42,11 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private const int MaxRequested = 16;
 
+    /// <summary>How many shared bodies or parts are sent at a time.</summary>
+    private const int SharedPage = 12;
+
+    private const int MaxSharedPage = 1000;
+
     private const int LibraryBudget = 16;
     private static readonly TimeSpan LibraryRefill = TimeSpan.FromMilliseconds(500);
 
@@ -63,6 +68,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         SubscribeNetworkEvent<BodyRigSaveEvent>(OnSave);
         SubscribeNetworkEvent<BodyRigDeleteEvent>(OnDelete);
         SubscribeNetworkEvent<BodyRigScopeEvent>(OnScope);
+        SubscribeNetworkEvent<BodyRigPublishEvent>(OnPublish);
+        SubscribeNetworkEvent<BodyRigSharedRequestEvent>(OnSharedRequest);
         SubscribeNetworkEvent<BodyRigArtRequestEvent>(OnArtRequest);
         SubscribeLocalEvent<GetVerbsEvent<Verb>>(OnGetVerbs);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
@@ -150,7 +157,7 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private static BodyRigEntry ToEntry(WolfgateBodyRigEntry row)
     {
-        return new BodyRigEntry(row.Id, row.Name, row.BodyHash, row.Slot);
+        return new BodyRigEntry(row.Id, row.Name, row.BodyHash, row.Slot, row.Part, row.PublishedAt != null);
     }
 
     private async void OnSave(BodyRigSaveEvent msg, EntitySessionEventArgs args)
@@ -182,7 +189,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         byte[]? data = null;
         if (msg.Body is { } body)
         {
-            if (BodyRigRules.Validate(body, Limits) is { } error)
+            if (BodyRigRules.Validate(body, Limits with { Loose = msg.Part }) is { } error)
                 return BodyRigSaveResult.Fail(error);
 
             if (_mounts.UnknownMount(body) >= 0)
@@ -202,7 +209,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         try
         {
             result = await _db.SaveBodyRigAsync(session.UserId, msg.Id, name, hash, data,
-                _cfg.GetCVar(BodyRigCVars.LibraryLimit), _cfg.GetCVar(BodyRigCVars.DailyLimit), msg.Slot);
+                _cfg.GetCVar(msg.Part ? BodyRigCVars.PartLimit : BodyRigCVars.LibraryLimit),
+                _cfg.GetCVar(BodyRigCVars.DailyLimit), msg.Slot, msg.Part, WornBodies());
         }
         catch (Exception e)
         {
@@ -217,6 +225,74 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
 
         return result;
+    }
+
+    /// <summary>The bodies somebody in the round has, paused and stored ones included.</summary>
+    private HashSet<string> WornBodies()
+    {
+        var worn = new HashSet<string>();
+        var query = AllEntityQuery<HumanoidAppearanceComponent>();
+        while (query.MoveNext(out _, out var humanoid))
+        {
+            if (humanoid.BodyRig is { } hash)
+                worn.Add(hash);
+        }
+
+        return worn;
+    }
+
+    private async void OnPublish(BodyRigPublishEvent msg, EntitySessionEventArgs args)
+    {
+        var session = args.SenderSession;
+        if (!Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
+            return;
+
+        try
+        {
+            if ((!msg.Published || Enabled && _cfg.GetCVar(BodyRigCVars.Sharing))
+                && await _db.SetBodyRigPublishedAsync(session.UserId, msg.Id, msg.Published) is { } hash)
+            {
+                _adminLog.Add(LogType.Identity, LogImpact.Low,
+                    $"{session:player} {(msg.Published ? "shared" : "stopped sharing")} custom body {hash}");
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Sharing a custom body of {session.Name} threw: {e}");
+        }
+
+        await SendLibrary(session);
+    }
+
+    private async void OnSharedRequest(BodyRigSharedRequestEvent msg, EntitySessionEventArgs args)
+    {
+        var session = args.SenderSession;
+        if (!Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
+            return;
+
+        var entries = new List<BodyRigShared>();
+        if (Enabled && _cfg.GetCVar(BodyRigCVars.Sharing) && msg.Page is >= 0 and <= MaxSharedPage)
+        {
+            try
+            {
+                // One more than a page, to tell whether there is another.
+                var rows = await _db.GetSharedBodyRigsAsync(msg.Part, BodyRigRules.CleanName(msg.Search), msg.Page * SharedPage, SharedPage + 1);
+                entries = rows.ConvertAll(row => new BodyRigShared(row.Name, row.Author, row.Hash));
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Reading shared custom bodies for {session.Name} threw: {e}");
+            }
+        }
+
+        if (session.Status == SessionStatus.Disconnected)
+            return;
+
+        var more = entries.Count > SharedPage;
+        if (more)
+            entries.RemoveAt(SharedPage);
+
+        RaiseNetworkEvent(new BodyRigSharedEvent(msg.Part, msg.Search, msg.Page, entries, more), session);
     }
 
     private async void OnDelete(BodyRigDeleteEvent msg, EntitySessionEventArgs args)
