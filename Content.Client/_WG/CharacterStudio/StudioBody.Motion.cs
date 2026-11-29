@@ -8,9 +8,9 @@ public static partial class StudioBody
 {
     /// <summary>Adds a frame after another as a copy of it, or one as the body stands at the end. Returns its index.</summary>
     /// <param name="after">The frame copied, or -1 for the standing body.</param>
-    public static int AddFrame(BodyRigData body, BodyRigTrigger trigger, int after)
+    public static int AddFrame(BodyRigData body, BodyRigTrigger trigger, int after, int number = 0)
     {
-        var frames = body.Frames(trigger);
+        var frames = body.Frames(trigger, number);
         if (frames == null)
         {
             frames = new List<BodyRigFrame>();
@@ -23,10 +23,27 @@ public static partial class StudioBody
         return at;
     }
 
-    /// <summary>Takes a frame away, and the animation with its last one.</summary>
-    public static void RemoveFrame(BodyRigData body, BodyRigTrigger trigger, int index)
+    /// <summary>Adds a pose of one frame, as the body stands, after the others. Returns its place among them.</summary>
+    /// <param name="name">Names a pose by its number, from 1; tried until one is free.</param>
+    public static int AddPose(BodyRigData body, Func<int, string> name)
     {
-        if (body.Frames(trigger) is not { } frames || index < 0 || index >= frames.Count)
+        var count = body.Count(BodyRigTrigger.Pose);
+        var number = count + 1;
+        while (body.Animations.Exists(pose => string.Equals(pose.Name, name(number), StringComparison.OrdinalIgnoreCase)))
+        {
+            number++;
+        }
+
+        var pose = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = name(number) };
+        pose.Frames.Add(new BodyRigFrame());
+        body.Animations.Add(pose);
+        return count;
+    }
+
+    /// <summary>Takes a frame away, and the animation with its last one.</summary>
+    public static void RemoveFrame(BodyRigData body, BodyRigTrigger trigger, int index, int number = 0)
+    {
+        if (body.Frames(trigger, number) is not { } frames || index < 0 || index >= frames.Count)
             return;
 
         frames.RemoveAt(index);
@@ -126,13 +143,18 @@ public static partial class StudioBody
         }
     }
 
-    /// <summary>Adds what another body's frames do to the parts added from it, if both have as many.</summary>
+    /// <summary>Adds what another body's frames do to the parts added from it, where both have the same animation.</summary>
     private static void GraftFrames(BodyRigData body, BodyRigData loose, int first)
     {
+        var numbers = new Dictionary<BodyRigTrigger, int>();
         foreach (var animation in loose.Animations)
         {
-            if (body.Frames(animation.Trigger) is not { } frames || frames.Count != animation.Frames.Count)
+            var number = numbers.GetValueOrDefault(animation.Trigger);
+            numbers[animation.Trigger] = number + 1;
+            if (body.Animation(animation.Trigger, number) is not { } known || known.Name != animation.Name || known.Frames.Count != animation.Frames.Count)
                 continue;
+
+            var frames = known.Frames;
 
             for (var i = 0; i < frames.Count; i++)
             {

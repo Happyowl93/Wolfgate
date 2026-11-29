@@ -1,3 +1,4 @@
+using System.Linq;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.BodyRig;
@@ -8,19 +9,83 @@ public enum BodyRigTrigger : byte
 {
     /// <summary>Walking and running.</summary>
     Walk,
+
+    /// <summary>The player strikes it. The only one a body may have several of, each with a name.</summary>
+    Pose,
 }
 
-/// <summary>Frames a body goes through over and over while something happens to it.</summary>
+/// <summary>What a pose does after its last frame.</summary>
+[Serializable, NetSerializable]
+public enum BodyRigPlay : byte
+{
+    /// <summary>It starts over.</summary>
+    Loop,
+
+    /// <summary>It stays at its last frame.</summary>
+    Hold,
+
+    /// <summary>The body stands again.</summary>
+    Once,
+}
+
+/// <summary>Frames a body goes through while something happens to it.</summary>
 [Serializable, NetSerializable]
 public sealed class BodyRigAnimation
 {
     public BodyRigTrigger Trigger;
 
+    /// <summary>What its player calls a pose.</summary>
+    public string Name = "";
+
+    /// <summary>What a pose does after its last frame. Other animations start over.</summary>
+    public BodyRigPlay Play;
+
+    /// <summary>Whether a pose is kept while the body moves or falls, in place of its walking animation.</summary>
+    public bool Stays;
+
     public List<BodyRigFrame> Frames = new();
+
+    /// <summary>How long all of its frames take, in milliseconds.</summary>
+    public int Length => Frames.Sum(frame => frame.Time);
+
+    /// <summary>The frame shown some milliseconds after it began, or -1 when the body stands again.</summary>
+    public int FrameAt(double time)
+    {
+        var length = Length;
+        if (length <= 0)
+            return -1;
+
+        if (time >= length)
+        {
+            if (Play == BodyRigPlay.Once)
+                return -1;
+
+            if (Play == BodyRigPlay.Hold)
+                return Frames.Count - 1;
+
+            time %= length;
+        }
+
+        for (var i = 0; i < Frames.Count; i++)
+        {
+            time -= Frames[i].Time;
+            if (time < 0)
+                return i;
+        }
+
+        return Frames.Count - 1;
+    }
 
     public BodyRigAnimation Clone()
     {
-        return new BodyRigAnimation { Trigger = Trigger, Frames = Frames.ConvertAll(frame => frame.Clone()) };
+        return new BodyRigAnimation
+        {
+            Trigger = Trigger,
+            Name = Name,
+            Play = Play,
+            Stays = Stays,
+            Frames = Frames.ConvertAll(frame => frame.Clone()),
+        };
     }
 }
 
@@ -30,7 +95,7 @@ public sealed class BodyRigFrame
 {
     public const int DefaultTime = 120;
 
-    /// <summary>How long it shows at the speed a human runs, in milliseconds.</summary>
+    /// <summary>How long it shows, in milliseconds; while walking, at the speed a human runs.</summary>
     public int Time = DefaultTime;
 
     /// <summary>The parts that differ from how they stand; a part not listed moves along with its parent.</summary>

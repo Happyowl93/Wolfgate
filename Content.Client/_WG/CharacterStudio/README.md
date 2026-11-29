@@ -19,8 +19,9 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   marking under the cursor; the marking editor's other shortcuts are kept.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
   mount, and under Advanced where it draws; a marking's placement and frames.
-- **Walk animation**, at the top of the inspector, holds the frames the game plays while the character moves. Press
-  **Make frames**, then pick a frame by its number: Arrange moves a part there, Draw draws it again for that frame only,
+- **Walk and poses**, at the top of the inspector, holds the frames the game plays while the character walks, and the poses
+  it strikes on request. Press **Make frames** for a walk or **New pose** for a pose, which gets a name, what comes after its
+  last frame, and whether it is kept while moving. Then pick a frame by its number: Arrange moves a part there, Draw draws it again for that frame only,
   and **Standing** goes back. Frames have times, can be copied, reordered and played on the dolls (Space; `[` and `]`
   go from one to the next).
 - The **dolls** at the bottom are the character as the game draws it, in an outfit, with its helmet up if wanted, and pick the facing. What is

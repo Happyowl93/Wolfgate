@@ -9,19 +9,23 @@ using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
-// The body's walking animation: the frames to pick between, what can be done to them, and the body as it is in the one
-// picked, whose parts are arranged and drawn on like the standing body's.
+// The body's animations, the walk and the poses its player makes: which is worked on, its frames to pick between, what can
+// be done to them, and the body as it is in the one picked, whose parts are arranged and drawn on like the standing body's.
 public sealed partial class CharacterStudioWindow
 {
-    /// <summary>The animation worked on.</summary>
-    private const BodyRigTrigger Motion = BodyRigTrigger.Walk;
-
     private const float GhostAlpha = 0.35f;
 
     private readonly List<Button> _poseButtons = new();
 
     private Control _posePanel = default!;
     private Control _poseControls = default!;
+    private Control _poseSettings = default!;
+    private OptionButton _motionPick = default!;
+    private OptionButton _posePlay = default!;
+    private LineEdit _poseName = default!;
+    private CheckBox _poseStays = default!;
+    private Button _newPose = default!;
+    private CustomMarkingIconButton _dropPose = default!;
     private BoxContainer _poseRow = default!;
     private Button _makeMotion = default!;
     private CustomMarkingIconButton _playMotion = default!;
@@ -35,6 +39,9 @@ public sealed partial class CharacterStudioWindow
     private Control _poseTimeRow = default!;
     private Button _resetPose = default!;
 
+    /// <summary>The animation worked on: the walk, or a pose by its place among the body's.</summary>
+    private (BodyRigTrigger Trigger, int Number) _motion = (BodyRigTrigger.Walk, 0);
+
     /// <summary>The frame picked, or -1 for the standing body.</summary>
     private int _pose = -1;
 
@@ -46,7 +53,16 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The frame before the one picked, drawn faintly over the body.</summary>
     private OwnedTexture? _ghost;
 
-    private List<BodyRigFrame>? MotionFrames => _doc.Body?.Frames(Motion);
+    private List<BodyRigFrame>? MotionFrames => _doc.Body is { } body ? FramesOf(body) : null;
+
+    /// <summary>The pose worked on, or null while that is the walk.</summary>
+    private BodyRigAnimation? PickedPose =>
+        _motion.Trigger == BodyRigTrigger.Pose ? _doc.Body?.Animation(_motion.Trigger, _motion.Number) : null;
+
+    private List<BodyRigFrame>? FramesOf(BodyRigData body)
+    {
+        return body.Frames(_motion.Trigger, _motion.Number);
+    }
 
     /// <summary>The frame of the body worked on, or null while that is the standing body or something else.</summary>
     private BodyRigFrame? PoseFrame =>
@@ -68,10 +84,35 @@ public sealed partial class CharacterStudioWindow
     }
 
     /// <summary>Most frames the server lets an animation have.</summary>
-    private int MaxPoses => Math.Min(BodyRigRules.MaxFramesCap, _bodies.Limits.MaxFrames);
+    private int MaxPoseFrames => Math.Min(BodyRigRules.MaxFramesCap, _bodies.Limits.MaxFrames);
+
+    /// <summary>Most poses the server lets a body have.</summary>
+    private int MaxPoses => MaxPoseFrames > 0 ? Math.Min(BodyRigRules.MaxPosesCap, _bodies.Limits.MaxPoses) : 0;
 
     private Control BuildPosePanel()
     {
+        _motionPick = new OptionButton { HorizontalExpand = true, ToolTip = Loc.GetString("wg-character-studio-motion-pick-tooltip") };
+        _motionPick.OnItemSelected += args =>
+        {
+            _motionPick.SelectId(args.Id);
+            // The walk is the first, and the poses follow.
+            PickMotion(args.Id == 0 ? BodyRigTrigger.Walk : BodyRigTrigger.Pose, Math.Max(0, args.Id - 1));
+        };
+        _newPose = TextButton("wg-character-studio-pose-new", NewPose);
+        _poseName = new LineEdit { HorizontalExpand = true, SelectAllOnFocus = true, IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
+        _poseName.ToolTip = Loc.GetString("wg-character-studio-pose-name-tooltip");
+        _poseName.OnTextEntered += _ => RenamePose();
+        _poseName.OnFocusExit += _ => RenamePose();
+        _posePlay = Options<BodyRigPlay>("wg-character-studio-pose-play", play => EditPose(pose => pose.Play = play));
+        _posePlay.HorizontalExpand = true;
+        _posePlay.ToolTip = Loc.GetString("wg-character-studio-pose-play-tooltip");
+        _poseStays = Check("wg-character-studio-pose-stays", "wg-character-studio-pose-stays-tooltip", false,
+            stays => EditPose(pose => pose.Stays = stays));
+        _dropPose = Command("trash", "wg-character-studio-pose-delete", DropPose);
+        _poseSettings = Column(
+            Row(FieldLabel("wg-character-studio-pose-name"), _poseName, _dropPose),
+            Row(FieldLabel("wg-character-studio-pose-end"), _posePlay),
+            _poseStays);
         _poseRow = Row();
         _poseRow.SeparationOverride = 2;
         _makeMotion = TextButton("wg-character-studio-motion-make", AddPose);
@@ -86,7 +127,7 @@ public sealed partial class CharacterStudioWindow
         _poseTimeAll = Command("timeall", "wg-character-studio-motion-time-all", () =>
         {
             if (PoseFrame is { } picked)
-                EditBody(body => body.Frames(Motion)!.ForEach(frame => frame.Time = picked.Time));
+                EditBody(body => FramesOf(body)!.ForEach(frame => frame.Time = picked.Time));
         });
         _ghostBox = Check("wg-custom-marking-editor-onion-skin", "wg-character-studio-motion-ghost-tooltip", true, _ => UpdateStack());
         _poseTime = new FloatSpinBox(0.01f, 2)
@@ -102,26 +143,23 @@ public sealed partial class CharacterStudioWindow
                 EditFrame((body, frame) => StudioBody.ResetPart(body, frame, _pick.Id));
         });
         _poseTimeRow = Row(FieldLabel("wg-character-studio-motion-time"), _poseTime, _resetPose);
-        _poseTimeRow.ToolTip = Loc.GetString("wg-character-studio-motion-time-tooltip",
-            ("min", BodyRigRules.MinFrameTime / 1000f),
-            ("max", BodyRigRules.MaxFrameTime / 1000f));
-
         var heading = Heading("wg-character-studio-motion");
         heading.HorizontalExpand = true;
         _poseControls = Column(
             _poseRow,
             Row(_playMotion, _addPose, _removePose, _poseEarlier, _poseLater, _poseTimeAll, _ghostBox),
             _poseTimeRow);
-        return _posePanel = Column(Row(heading, _makeMotion), _poseControls);
+        return _posePanel = Column(Row(heading, _newPose, _makeMotion), _motionPick, _poseSettings, _poseControls);
     }
 
     private void FillPoses()
     {
         var count = MotionFrames?.Count ?? 0;
         var shows = _doc.Body != null && PickedMarking == null && _mode is StudioMode.Draw or StudioMode.Arrange;
-        _posePanel.Visible = shows && (MaxPoses > 0 || count > 0);
+        _posePanel.Visible = shows && (MaxPoseFrames > 0 || _doc.Body!.Animations.Count > 0);
         _makeMotion.Visible = count == 0;
         _poseControls.Visible = count > 0;
+        FillPose();
         if (_poseButtons.Count != count + 1)
             MakePoseButtons(count);
 
@@ -134,15 +172,58 @@ public sealed partial class CharacterStudioWindow
         var picked = PoseFrame;
         var reason = picked == null ? Loc.GetString("wg-character-studio-reason-pose") : null;
         Allow(_addPose, Loc.GetString("wg-character-studio-motion-add"),
-            count >= MaxPoses ? Loc.GetString("wg-character-studio-reason-max-poses", ("max", MaxPoses)) : null);
+            count >= MaxPoseFrames ? Loc.GetString("wg-character-studio-reason-max-frames", ("max", MaxPoseFrames)) : FullReason());
+        Allow(_makeMotion, Loc.GetString("wg-character-studio-motion-make-tooltip"), FullReason());
         Allow(_removePose, Loc.GetString("wg-character-studio-motion-remove"), reason);
         Allow(_poseEarlier, Loc.GetString("wg-character-studio-motion-earlier"), reason);
         Allow(_poseLater, Loc.GetString("wg-character-studio-motion-later"), reason);
         Allow(_poseTimeAll, Loc.GetString("wg-character-studio-motion-time-all"), reason);
         _poseTimeRow.Visible = picked != null;
+        _poseTimeRow.ToolTip = Loc.GetString(
+            PickedPose == null ? "wg-character-studio-motion-time-tooltip" : "wg-character-studio-pose-time-tooltip",
+            ("min", BodyRigRules.MinFrameTime / 1000f),
+            ("max", BodyRigRules.MaxFrameTime / 1000f));
         _poseTime.Value = (picked?.Time ?? BodyRigFrame.DefaultTime) / 1000f;
         Allow(_resetPose, Loc.GetString("wg-character-studio-motion-reset-tooltip"),
             PickedPart == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null);
+    }
+
+    /// <summary>Why no frame can be added to any animation, if so.</summary>
+    private string? FullReason()
+    {
+        return _doc.Body?.Animations.Sum(animation => animation.Frames.Count) >= BodyRigRules.MaxTotalFrames
+            ? Loc.GetString("wg-body-rig-error-total-frames")
+            : null;
+    }
+
+    /// <summary>Fills in the list of animations, and what is set for the pose worked on.</summary>
+    private void FillPose()
+    {
+        _motionPick.Clear();
+        _motionPick.AddItem(Loc.GetString("wg-character-studio-motion-walk"), 0);
+        var number = 0;
+        foreach (var animation in _doc.Body?.Animations ?? new List<BodyRigAnimation>())
+        {
+            if (animation.Trigger != BodyRigTrigger.Pose)
+                continue;
+
+            number++;
+            _motionPick.AddItem(Loc.GetString("wg-character-studio-pose-item", ("number", number), ("name", animation.Name)), number);
+        }
+
+        _motionPick.SelectId(_motion.Trigger == BodyRigTrigger.Pose ? Math.Min(_motion.Number + 1, number) : 0);
+        _newPose.Visible = MaxPoses > 0;
+        Allow(_newPose, Loc.GetString("wg-character-studio-pose-new-tooltip"),
+            number >= MaxPoses ? Loc.GetString("wg-character-studio-reason-max-poses", ("max", MaxPoses)) : FullReason());
+
+        var pose = PickedPose;
+        _poseSettings.Visible = pose != null;
+        if (pose == null)
+            return;
+
+        SetText(_poseName, pose.Name);
+        _posePlay.SelectId((byte) pose.Play);
+        _poseStays.Pressed = pose.Stays;
     }
 
     /// <summary>Makes a button for the standing body and one for each frame.</summary>
@@ -166,6 +247,57 @@ public sealed partial class CharacterStudioWindow
             _poseButtons.Add(button);
             _poseRow.AddChild(button);
         }
+    }
+
+    /// <summary>Picks an animation to work on, and its first frame if it has any.</summary>
+    public void PickMotion(BodyRigTrigger trigger, int number)
+    {
+        EndStroke();
+        _motion = (trigger, number);
+        CheckPose();
+        PickPose(0);
+    }
+
+    /// <summary>Adds a pose for the player to name, and picks it.</summary>
+    private void NewPose()
+    {
+        if (_doc.Body?.Count(BodyRigTrigger.Pose) >= MaxPoses || FullReason() != null)
+            return;
+
+        EditBody(body =>
+        {
+            _motion = (BodyRigTrigger.Pose, StudioBody.AddPose(body, number => Loc.GetString("wg-character-studio-pose-default", ("number", number))));
+            _pose = 0;
+        });
+        _poseName.GrabKeyboardFocus();
+    }
+
+    /// <summary>Gives the pose worked on the name entered, unless it is none or another pose's.</summary>
+    private void RenamePose()
+    {
+        if (PickedPose is not { } pose)
+            return;
+
+        var name = BodyRigRules.CleanName(_poseName.Text);
+        var taken = _doc.Body!.Animations.Exists(other => other != pose && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (name.Length == 0 || taken || name == pose.Name)
+            SetText(_poseName, pose.Name);
+        else
+            EditPose(renamed => renamed.Name = name);
+    }
+
+    /// <summary>Takes the pose worked on away.</summary>
+    private void DropPose()
+    {
+        if (PickedPose != null)
+            EditBody(body => body.Animations.Remove(body.Animation(_motion.Trigger, _motion.Number)!));
+    }
+
+    /// <summary>Runs an edit of the pose worked on.</summary>
+    private void EditPose(Action<BodyRigAnimation> edit)
+    {
+        if (PickedPose != null)
+            EditBody(body => edit(body.Animation(_motion.Trigger, _motion.Number)!));
     }
 
     /// <summary>Picks a frame of the animation to work on, or the standing body for -1.</summary>
@@ -193,14 +325,14 @@ public sealed partial class CharacterStudioWindow
     private void EditFrame(Action<BodyRigData, BodyRigFrame> edit)
     {
         if (PoseFrame != null)
-            EditBody(body => edit(body, body.Frames(Motion)![_pose]));
+            EditBody(body => edit(body, FramesOf(body)![_pose]));
     }
 
     /// <summary>Adds a frame after the one picked, as a copy of it, and picks it.</summary>
     private void AddPose()
     {
-        if ((MotionFrames?.Count ?? 0) < MaxPoses)
-            EditBody(body => _pose = StudioBody.AddFrame(body, Motion, _pose));
+        if ((MotionFrames?.Count ?? 0) < MaxPoseFrames && FullReason() == null)
+            EditBody(body => _pose = StudioBody.AddFrame(body, _motion.Trigger, _pose, _motion.Number));
     }
 
     private void RemovePose()
@@ -210,8 +342,9 @@ public sealed partial class CharacterStudioWindow
 
         EditBody(body =>
         {
-            StudioBody.RemoveFrame(body, Motion, _pose);
-            _pose = Math.Min(_pose, (body.Frames(Motion)?.Count ?? 0) - 1);
+            var last = FramesOf(body)!.Count == 1;
+            StudioBody.RemoveFrame(body, _motion.Trigger, _pose, _motion.Number);
+            _pose = last ? -1 : Math.Min(_pose, FramesOf(body)!.Count - 1);
         });
     }
 
@@ -223,7 +356,7 @@ public sealed partial class CharacterStudioWindow
 
         EditBody(body =>
         {
-            var moved = body.Frames(Motion)!;
+            var moved = FramesOf(body)!;
             (moved[_pose], moved[_pose + by]) = (moved[_pose + by], moved[_pose]);
             _pose += by;
         });
@@ -237,9 +370,20 @@ public sealed partial class CharacterStudioWindow
         ShowPoses();
     }
 
-    /// <summary>Keeps the frame picked among those there are.</summary>
+    /// <summary>Keeps the animation and the frame picked among those there are.</summary>
     private void CheckPose()
     {
+        if (_motion.Trigger == BodyRigTrigger.Pose)
+        {
+            var poses = _doc.Body?.Count(BodyRigTrigger.Pose) ?? 0;
+            if (_motion.Number >= poses)
+            {
+                _motion = poses > 0 ? (BodyRigTrigger.Pose, poses - 1) : (BodyRigTrigger.Walk, 0);
+                _pose = -1;
+                LoadSketch();
+            }
+        }
+
         var count = MotionFrames?.Count ?? 0;
         _pose = Math.Min(_pose, count - 1);
         _playingMotion &= count > 0;
@@ -254,9 +398,9 @@ public sealed partial class CharacterStudioWindow
                 continue;
 
             if (_playingMotion && doll != _body)
-                _bodies.ShowFrames(uid, Motion);
+                _bodies.ShowFrames(uid, _motion.Trigger, null, _motion.Number);
             else if (PoseFrame != null)
-                _bodies.ShowFrames(uid, Motion, _pose);
+                _bodies.ShowFrames(uid, _motion.Trigger, _pose, _motion.Number);
             else
                 _bodies.Stand(uid);
         }

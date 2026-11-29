@@ -133,15 +133,15 @@ public sealed class BodyRigAnimationTest
         });
         Refuses("wg-body-rig-error-redrawn", rig =>
         {
-            for (var part = 3; part < 8; part++)
+            for (var part = 3; part < 10; part++)
             {
                 rig.Parts.Add(Block(BodyRigKind.None, Torso, 12, 10, 2, 2));
             }
 
-            for (var n = 0; n < 5; n++)
+            for (var n = 0; n < 6; n++)
             {
                 var frame = new BodyRigFrame();
-                for (var part = 1; part < 8; part++)
+                for (var part = 1; part < 10; part++)
                 {
                     frame.Parts.Add(new BodyRigFramePart { Part = part, Pixels = Sheet(10, 10, 4, 4) });
                 }
@@ -173,6 +173,146 @@ public sealed class BodyRigAnimationTest
         var rig = Walker();
         spoil(rig);
         Assert.That(Check(rig), Is.EqualTo(error));
+    }
+
+    /// <summary>The walker with two poses: one that is kept, and one that ends.</summary>
+    private static BodyRigData Poser()
+    {
+        var rig = Walker();
+        var kneel = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Kneel", Stays = true, Play = BodyRigPlay.Hold };
+        kneel.Frames.Add(new BodyRigFrame { Time = 100 });
+        kneel.Frames.Add(new BodyRigFrame { Time = 300 });
+        kneel.Frames[1].Parts.Add(new BodyRigFramePart { Part = Torso, Y = new[] { 2, 2, 2, 2 } });
+        rig.Animations.Add(kneel);
+        var wave = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Wave", Play = BodyRigPlay.Once };
+        wave.Frames.Add(new BodyRigFrame { Time = 200 });
+        wave.Frames[0].Parts.Add(new BodyRigFramePart { Part = Foot, X = new[] { 1, 1, 1, 1 } });
+        rig.Animations.Add(wave);
+        return rig;
+    }
+
+    [Test]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void StoresPoses(bool png)
+    {
+        var rig = Poser();
+        Assert.That(Check(rig), Is.Null);
+        var bytes = BodyRigCodec.Encode(rig, png);
+        Assert.That(bytes[4], Is.EqualTo(6));
+        var read = BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read)!;
+        Assert.That(BodyRigCodec.Encode(read, false), Is.EqualTo(BodyRigCodec.Encode(rig, false)));
+        Assert.Multiple(() =>
+        {
+            Assert.That(read.Count(BodyRigTrigger.Pose), Is.EqualTo(2));
+            Assert.That(read.Animation(BodyRigTrigger.Pose)!.Name, Is.EqualTo("Kneel"));
+            Assert.That(read.Animation(BodyRigTrigger.Pose)!.Play, Is.EqualTo(BodyRigPlay.Hold));
+            Assert.That(read.Animation(BodyRigTrigger.Pose)!.Stays, Is.True);
+            Assert.That(read.Animation(BodyRigTrigger.Pose, 1)!.Name, Is.EqualTo("Wave"));
+            Assert.That(read.Animation(BodyRigTrigger.Pose, 1)!.Stays, Is.False);
+            Assert.That(read.Animation(BodyRigTrigger.Pose, 2), Is.Null);
+            Assert.That(read.Frames(BodyRigTrigger.Walk), Has.Count.EqualTo(2));
+        });
+        for (var length = BodyRigCodec.Encode(Body(), png).Length; length < bytes.Length; length += 7)
+        {
+            Assert.That(BodyRigCodec.Decode(bytes.AsSpan(0, length).ToArray(), BodyRigTestPixels.Read), Is.Null);
+        }
+    }
+
+    [Test]
+    public void RejectsBadPoses()
+    {
+        Bad(BodyRigRules.PoseNameError, rig => rig.Animations[1].Name = "  ");
+        Bad(BodyRigRules.PoseNameError, rig => rig.Animations[1].Name = "wave");
+        Bad("wg-body-rig-error-invalid", rig => rig.Animations[1].Play = (BodyRigPlay) 9);
+        Bad("wg-body-rig-error-poses", rig => Add(rig, BodyRigRules.MaxPosesCap - 1, 1));
+        Bad("wg-body-rig-error-total-frames", rig => Add(rig, 4, 8));
+        Assert.That(BodyRigRules.Validate(Poser(), BodyRigRules.Limits.Default with { MaxPoses = 1 }), Is.EqualTo("wg-body-rig-error-poses"));
+        Assert.That(BodyRigRules.Validate(Poser(), BodyRigRules.Limits.Default with { MaxPoses = 0 }), Is.EqualTo("wg-body-rig-error-poses-off"));
+        Assert.That(Check(Poser(), 0), Is.EqualTo("wg-body-rig-error-frames-off"));
+
+        // The walk goes first and the poses keep their order, which is that of their actions.
+        var mixed = Poser();
+        mixed.Animations.Add(mixed.Animations[0]);
+        mixed.Animations.RemoveAt(0);
+        Assert.That(Check(mixed), Is.Null);
+        Assert.That(BodyRigCodec.Encode(mixed, false), Is.EqualTo(BodyRigCodec.Encode(Poser(), false)));
+
+        // Only poses have names and endings.
+        var named = Walker();
+        named.Animations[0].Name = "Trot";
+        named.Animations[0].Stays = true;
+        named.Animations[0].Play = BodyRigPlay.Once;
+        Assert.That(Check(named), Is.Null);
+        Assert.That(BodyRigCodec.Encode(named, false), Is.EqualTo(BodyRigCodec.Encode(Walker(), false)));
+
+        static void Bad(string error, Action<BodyRigData> spoil)
+        {
+            var rig = Poser();
+            spoil(rig);
+            Assert.That(Check(rig), Is.EqualTo(error));
+        }
+
+        static void Add(BodyRigData rig, int poses, int frames)
+        {
+            for (var i = 0; i < poses; i++)
+            {
+                var pose = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = $"More {i}" };
+                for (var n = 0; n < frames; n++)
+                {
+                    pose.Frames.Add(new BodyRigFrame());
+                }
+
+                rig.Animations.Add(pose);
+            }
+        }
+    }
+
+    [Test]
+    public void PosesEndAsTheirPlayerWants()
+    {
+        var pose = Poser().Animation(BodyRigTrigger.Pose)!;
+        Assert.That(pose.Length, Is.EqualTo(400));
+        foreach (var (play, after) in new[] { (BodyRigPlay.Loop, 0), (BodyRigPlay.Hold, 1), (BodyRigPlay.Once, -1) })
+        {
+            pose.Play = play;
+            Assert.Multiple(() =>
+            {
+                Assert.That(pose.FrameAt(0), Is.Zero);
+                Assert.That(pose.FrameAt(99), Is.Zero);
+                Assert.That(pose.FrameAt(100), Is.EqualTo(1));
+                Assert.That(pose.FrameAt(399), Is.EqualTo(1));
+                Assert.That(pose.FrameAt(400), Is.EqualTo(after), $"{play}");
+                Assert.That(pose.FrameAt(4_000_020), Is.EqualTo(after), $"{play}");
+            });
+        }
+    }
+
+    [Test]
+    public void EditsKeepThePosesRight()
+    {
+        var rig = Poser();
+        Assert.That(StudioBody.AddPose(rig, number => $"Pose {number}"), Is.EqualTo(2));
+        Assert.That(rig.Animation(BodyRigTrigger.Pose, 2)!.Name, Is.EqualTo("Pose 3"));
+        Assert.That(StudioBody.AddPose(rig, number => number == 4 ? "kneel" : $"Pose {number}"), Is.EqualTo(3));
+        Assert.That(rig.Animation(BodyRigTrigger.Pose, 3)!.Name, Is.EqualTo("Pose 5"), "A name that is taken is passed over.");
+        Assert.That(StudioBody.AddFrame(rig, BodyRigTrigger.Pose, 0, 2), Is.EqualTo(1));
+        Assert.That(rig.Frames(BodyRigTrigger.Pose, 2), Has.Count.EqualTo(2));
+        StudioBody.RemoveFrame(rig, BodyRigTrigger.Pose, 0, 3);
+        Assert.That(rig.Count(BodyRigTrigger.Pose), Is.EqualTo(3));
+        Assert.That(Check(rig), Is.Null);
+
+        // A copy of a limb does in each pose what the limb does.
+        var copy = StudioBody.Duplicate(rig, Foot, name => name);
+        Assert.That(BodyRigPose.Moves(rig, rig.Frames(BodyRigTrigger.Pose, 1)![0])[copy][0], Is.EqualTo(Vector2i.Right));
+        Assert.That(Check(rig), Is.Null);
+
+        // One added from another body only where that has the same pose.
+        var other = Poser();
+        other.Animations[2].Name = "Salute";
+        var first = StudioBody.Graft(other, StudioBody.Extract(Poser(), Foot), Leg);
+        Assert.That(BodyRigPose.Moves(other, other.Frames(BodyRigTrigger.Pose, 1)![0])[first][0], Is.EqualTo(Vector2i.Zero));
+        Assert.That(Check(other), Is.Null);
     }
 
     [Test]

@@ -975,10 +975,10 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(StudioBody.Centre(Doc.Body!, hand, 0), Is.EqualTo(StudioBody.Centre(before, hand, 0)));
     }
 
-    /// <summary>Gives the body as many frames as it may have, and picks one of them.</summary>
+    /// <summary>Gives the body a pose with as many frames as it may have, and picks one of them.</summary>
     private async Task FillFrames()
     {
-        await Click("_makeMotion");
+        await Click("_newPose");
         for (var i = 1; i < BodyRigRules.MaxFramesCap; i++)
         {
             await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddPose", Private)!.Invoke(_window, null));
@@ -986,7 +986,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         await Client.WaitPost(() => _window.PickPose(3));
         await RunTicks(10);
-        Assert.That(Doc.Body!.Frames(BodyRigTrigger.Walk), Has.Count.EqualTo(BodyRigRules.MaxFramesCap));
+        Assert.That(Doc.Body!.Frames(BodyRigTrigger.Pose), Has.Count.EqualTo(BodyRigRules.MaxFramesCap));
     }
 
     /// <summary>A player makes a walking animation: frames with parts moved and drawn anew, which the dolls show and play.</summary>
@@ -1097,6 +1097,106 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Doc.Body!.Animations, Is.Empty);
         Assert.That(Picked(), Is.EqualTo(-1));
         Assert.That(Control<Control>("_poseControls").Visible, Is.False);
+    }
+
+    /// <summary>A player makes poses of their own: named, with frames, and with what comes after the last of them.</summary>
+    [Test]
+    public async Task MakesPoses()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await Click("_customButton");
+        await RunTicks(10);
+        var leg = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Leg && p.Side == BodyRigSide.Right);
+        await Pick(StudioPick.Part(leg));
+        Assert.That(Control<Control>("_poseSettings").Visible, Is.False, "The walk has no name.");
+        await Click("_newPose");
+        await Click("_newPose");
+        Assert.That(Doc.Body!.Count(BodyRigTrigger.Pose), Is.EqualTo(2));
+        Assert.That(Doc.Body!.Animation(BodyRigTrigger.Pose, 1)!.Name, Is.Not.EqualTo(Doc.Body!.Animation(BodyRigTrigger.Pose)!.Name));
+        Assert.That(Control<OptionButton>("_motionPick").ItemCount, Is.EqualTo(3));
+        Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(2));
+        Assert.That(Control<Control>("_poseSettings").VisibleInTree, Is.True);
+
+        async Task Call(string method, params object[] arguments)
+        {
+            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod(method, Private)!.Invoke(_window, arguments));
+            await RunTicks(2);
+        }
+
+        async Task Rename(string name)
+        {
+            await Client.WaitPost(() => Control<LineEdit>("_poseName").Text = name);
+            await Call("RenamePose");
+        }
+
+        BodyRigAnimation Pose(int number) => Doc.Body!.Animation(BodyRigTrigger.Pose, number)!;
+
+        await Rename("Bow");
+        Assert.That(Pose(1).Name, Is.EqualTo("Bow"));
+        await Rename(" ");
+        Assert.That(Pose(1).Name, Is.EqualTo("Bow"));
+        await Rename(Pose(0).Name.ToUpperInvariant());
+        Assert.That(Pose(1).Name, Is.EqualTo("Bow"), "Another pose has that name.");
+        Assert.That(Control<LineEdit>("_poseName").Text, Is.EqualTo("Bow"));
+        await Click("_poseStays");
+        Assert.That(Pose(1).Stays, Is.True);
+        Assert.That(Pose(0).Stays, Is.False);
+        await Call("EditPose", (Action<BodyRigAnimation>) (pose => pose.Play = BodyRigPlay.Once));
+
+        // What is moved in one pose moves in no other and not in the standing body.
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Arrange));
+        await Call("Arrow", 0, -1);
+        Assert.That(BodyRigPose.Moves(Doc.Body!, Pose(1).Frames[0])[leg][0], Is.EqualTo(new Vector2i(0, -1)));
+        Assert.That(Pose(0).Frames[0].Parts, Is.Empty);
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
+        await RunTicks(2);
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        Assert.That(Pose(1).Frames[0].Get(leg)!.Pixels, Is.Not.Null);
+        await Click("_addPose");
+        Assert.That(Pose(1).Frames, Has.Count.EqualTo(2));
+        Assert.That(Control<Button>("_errorButton").Visible, Is.False, Control<Button>("_errorButton").Text);
+
+        // The dolls show the pose picked; played, one that ends is played again.
+        await RunTicks(40);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(bodies.PoseOf(Dolls[0]!.Value)?.Number, Is.EqualTo(1));
+            Assert.That(bodies.PoseOf(Dolls[0]!.Value)?.Index, Is.EqualTo(1));
+        });
+        await Click("_playMotion");
+        var seen = new HashSet<int>();
+        for (var i = 0; i < 120; i++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() => seen.Add(bodies.PoseOf(Dolls[0]!.Value)?.Index ?? -1));
+        }
+
+        Assert.That(seen, Is.EquivalentTo(new[] { 0, 1, -1 }));
+
+        // Kept as unsaved work, poses come back; undone, they go.
+        var draft = StudioDraft.Decode(StudioDraft.Of(Doc, "Poser").Encode());
+        Assert.That(draft?.Body?.Animation(BodyRigTrigger.Pose, 1)?.Name, Is.EqualTo("Bow"));
+        await Client.WaitPost(() => _window.PickMotion(BodyRigTrigger.Walk, 0));
+        Assert.That(Control<Control>("_makeMotion").Visible, Is.True);
+        await Client.WaitPost(() => _window.PickMotion(BodyRigTrigger.Pose, 1));
+        await Click("_dropPose");
+        Assert.That(Doc.Body!.Count(BodyRigTrigger.Pose), Is.EqualTo(1));
+        Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(1));
+        await Click("_dropPose");
+        Assert.That(Doc.Body!.Animations, Is.Empty);
+        Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.Zero);
+        await Click("_undoButton");
+        await Click("_undoButton");
+        Assert.That(Pose(1).Name, Is.EqualTo("Bow"));
+        while (Doc.Body!.Count(BodyRigTrigger.Pose) < BodyRigRules.MaxPosesCap)
+        {
+            await Call("NewPose");
+        }
+
+        Assert.That(Control<Button>("_newPose").Disabled, Is.True);
+        await Call("NewPose");
+        Assert.That(Doc.Body!.Count(BodyRigTrigger.Pose), Is.EqualTo(BodyRigRules.MaxPosesCap));
+        Assert.That(Control<Button>("_errorButton").Visible, Is.False, Control<Button>("_errorButton").Text);
     }
 
     /// <summary>A part taken out of a body, added to another and mirrored there keeps its art, tree and order.</summary>

@@ -142,10 +142,35 @@ public sealed class BodyRigData
         return clone;
     }
 
-    /// <summary>The frames shown for a trigger, or null when the body has none.</summary>
-    public List<BodyRigFrame>? Frames(BodyRigTrigger trigger)
+    /// <summary>The animation of a trigger, by its place among those; null when the body has none there.</summary>
+    public BodyRigAnimation? Animation(BodyRigTrigger trigger, int number = 0)
     {
-        return Animations.Find(animation => animation.Trigger == trigger)?.Frames;
+        foreach (var animation in Animations)
+        {
+            if (animation.Trigger == trigger && number-- == 0)
+                return animation;
+        }
+
+        return null;
+    }
+
+    /// <summary>The frames shown for a trigger, or null when the body has none.</summary>
+    public List<BodyRigFrame>? Frames(BodyRigTrigger trigger, int number = 0)
+    {
+        return Animation(trigger, number)?.Frames;
+    }
+
+    /// <summary>How many animations of a trigger the body has.</summary>
+    public int Count(BodyRigTrigger trigger)
+    {
+        var count = 0;
+        foreach (var animation in Animations)
+        {
+            if (animation.Trigger == trigger)
+                count++;
+        }
+
+        return count;
     }
 
     /// <summary>The anchor for a slot, or for a part's held item or gear mount; null when the body has none.</summary>

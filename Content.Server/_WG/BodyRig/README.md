@@ -28,6 +28,10 @@ A body can have a walking animation, up to `wg.body_rig.max_frames` frames (8; 0
 in the studio: in each, parts are moved or drawn again. Clients play it while the character walks or runs, with
 clothing refitted to each frame. Nothing is animated unless its player made frames.
 
+It can also have poses, up to `wg.body_rig.max_poses` (8; 0 turns them off), which the player makes and names as they like.
+In game each is an action with its number on the button: it strikes the pose, and drops it when used again. A pose ends
+when its wearer moves, falls or passes out, unless its player set it to be kept while moving.
+
 A library also holds parts (`wg.body_rig.part_limit`): a limb with all that hangs from it, to add to bodies. They are
 stored as bodies without a torso, which no character can wear. A player can share bodies and parts with everyone on
 the server (`wg.body_rig.sharing`); others see them with the player's name, newest first, and open or keep copies.
@@ -50,7 +54,7 @@ the limits.
 Entry points:
 
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
-  stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
+  stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigPoseSystem` (the actions of poses, and the one held), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSurgerySystem` and
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
@@ -107,6 +111,8 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigMessages.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigMessages.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigPose.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPose.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigPoseSystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPoseSystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigRules.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigRules.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
@@ -153,6 +159,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/BodyRig/parts.yml`](../../../Resources/Prototypes/_WG/BodyRig/parts.yml)
+- [`Resources/Prototypes/_WG/BodyRig/poses.yml`](../../../Resources/Prototypes/_WG/BodyRig/poses.yml)
 - [`Resources/Prototypes/_WG/BodyRig/surgery.yml`](../../../Resources/Prototypes/_WG/BodyRig/surgery.yml)
 
 ### Localization
@@ -161,6 +168,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Textures
 
+- [`Resources/Textures/_WG/BodyRig/poses.rsi/`](../../../Resources/Textures/_WG/BodyRig/poses.rsi/)
 - [`Resources/Textures/_WG/BodyRig/wounds.rsi/`](../../../Resources/Textures/_WG/BodyRig/wounds.rsi/)
 
 ### Tools

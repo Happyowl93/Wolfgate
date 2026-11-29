@@ -209,7 +209,7 @@ public sealed class StudioDraft
 
         var fault = BodyRigRules.Validate(StudioDocument.Copy(body), Unfinished);
         return body.Parts.Count == 0 || fault is null or "wg-body-rig-error-torso" or "wg-body-rig-error-head"
-            or "wg-body-rig-error-mounts" or "wg-body-rig-error-small";
+            or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" or BodyRigRules.PoseNameError;
     }
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)

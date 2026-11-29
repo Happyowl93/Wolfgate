@@ -1,3 +1,4 @@
+using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
@@ -8,10 +9,12 @@ using Content.Shared.Standing;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
+using Robust.Shared.Timing;
 
 namespace Content.Client._WG.BodyRig;
 
-// A body's animations, played here for whoever holds a move key; nothing is sent for them. A frame is baked when it is
+// A body's animations. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for whoever
+// the server says holds one. A frame is baked when it is
 // first needed, at most one each time the screen is drawn, and the body stands until all of them are here. Showing one
 // only swaps the art of layers that are there already, so clothing isn't built again.
 public sealed partial class BodyRigSystem
@@ -21,13 +24,23 @@ public sealed partial class BodyRigSystem
     [Dependency] private SharedGravitySystem _gravity = default!;
     [Dependency] private StandingStateSystem _standing = default!;
 
+    [Dependency] private IGameTiming _timing = default!;
+
+    /// <summary>Most frames kept baked over all bodies, beyond those shown; the least recently wanted goes first.</summary>
+    private const int MaxPoses = 192;
+
+    /// <summary>How long a doll waits before it plays a pose that ends again, in milliseconds.</summary>
+    private const float Pause = 1000;
+
     /// <summary>How much slower or faster than at a human's run the frames may play.</summary>
     private const float SlowestPlay = 0.4f;
 
     private const float FastestPlay = 1.75f;
 
     /// <summary>The humanoids that show frames whatever they do, as dolls: one frame, or all of them when it is null.</summary>
-    private readonly Dictionary<EntityUid, (BodyRigTrigger Trigger, int? Frame)> _shown = new();
+    private readonly Dictionary<EntityUid, (BodyRigTrigger Trigger, int Number, int? Frame)> _shown = new();
+
+    private readonly HashSet<BodyRigPosed> _baked = new();
 
     private bool _animate;
 
@@ -40,9 +53,19 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>Has a doll show one frame of an animation, or play all of them, until <see cref="Stand"/>.</summary>
-    public void ShowFrames(EntityUid uid, BodyRigTrigger trigger, int? frame = null)
+    /// <param name="number">Which of the trigger's animations it is.</param>
+    public void ShowFrames(EntityUid uid, BodyRigTrigger trigger, int? frame = null, int number = 0)
     {
-        _shown[uid] = (trigger, frame);
+        var shown = (trigger, number, frame);
+        if (_shown.TryGetValue(uid, out var before) && before == shown)
+            return;
+
+        _shown[uid] = shown;
+        if (!_worn.TryGetValue(uid, out var worn))
+            return;
+
+        worn.Step = 0;
+        worn.Elapsed = 0;
     }
 
     /// <summary>Has a doll stand again.</summary>
@@ -84,50 +107,92 @@ public sealed partial class BodyRigSystem
     /// <summary>The frame a body should show now, or null for standing.</summary>
     private BodyRigPosed? Wanted(EntityUid uid, Worn worn, float frameTime)
     {
-        var trigger = BodyRigTrigger.Walk;
-        var speed = 1f;
         if (_shown.TryGetValue(uid, out var shown))
         {
-            trigger = shown.Trigger;
-            if (shown.Frame is { } only)
-                return worn.Variant.Poses.Find(pose => pose.Trigger == trigger && pose.Index == only) is { } pose && BakePose(worn.Variant, pose) ? pose : null;
+            if (shown.Frame is not { } only)
+                return shown.Trigger == BodyRigTrigger.Pose ? Rehearse(worn, shown.Number, frameTime) : Cycle(worn, frameTime);
+
+            var pose = worn.Variant.Poses.Find(pose => pose.Trigger == shown.Trigger && pose.Number == shown.Number && pose.Index == only);
+            return pose != null && BakePose(worn.Variant, pose) ? pose : null;
         }
-        else if (!_animate || !IsMoving(uid, out speed))
+
+        if (_animate && TryComp<BodyRigPosesComponent>(uid, out var poses) && poses.Pose >= 0)
         {
             worn.Step = 0;
             worn.Elapsed = 0;
-            return null;
+            return Struck(worn, poses.Pose, (_timing.CurTime - poses.Start).TotalMilliseconds);
         }
 
+        if (_animate && IsMoving(uid, out var speed))
+            return Cycle(worn, frameTime * speed);
+
+        worn.Step = 0;
+        worn.Elapsed = 0;
+        return null;
+    }
+
+    /// <summary>Makes an animation's frames, and says where they are among the body's; false while some are missing.</summary>
+    private bool Ready(BodyRigVariant variant, BodyRigTrigger trigger, int number, out int first, out int count)
+    {
         var ready = true;
-        var first = -1;
-        var count = 0;
-        for (var i = 0; i < worn.Variant.Poses.Count; i++)
+        first = -1;
+        count = 0;
+        for (var i = 0; i < variant.Poses.Count; i++)
         {
-            var pose = worn.Variant.Poses[i];
-            if (pose.Trigger != trigger)
+            var pose = variant.Poses[i];
+            if (pose.Trigger != trigger || pose.Number != number)
                 continue;
 
             if (first < 0)
                 first = i;
 
             count++;
-            ready &= BakePose(worn.Variant, pose);
+            ready &= BakePose(variant, pose);
         }
 
-        if (!ready || count == 0)
+        return ready && count > 0;
+    }
+
+    /// <summary>The frame of a pose some milliseconds after it was struck; null when it is over.</summary>
+    private BodyRigPosed? Struck(Worn worn, int number, double time)
+    {
+        if (!Ready(worn.Variant, BodyRigTrigger.Pose, number, out var first, out _))
+            return null;
+
+        var frame = worn.Variant.Rig.Animation(BodyRigTrigger.Pose, number)!.FrameAt(Math.Max(0, time));
+        return frame < 0 ? null : worn.Variant.Poses[first + frame];
+    }
+
+    /// <summary>The frame of a pose a doll plays, over and over even if the pose ends.</summary>
+    private BodyRigPosed? Rehearse(Worn worn, int number, float frameTime)
+    {
+        if (worn.Variant.Rig.Animation(BodyRigTrigger.Pose, number) is not { } pose)
+            return null;
+
+        worn.Elapsed += frameTime;
+        var time = worn.Elapsed * 1000;
+        if (pose.Play != BodyRigPlay.Loop)
+            time %= pose.Length + Pause;
+
+        return Struck(worn, number, time);
+    }
+
+    /// <summary>The frame of the walk after some more time.</summary>
+    private BodyRigPosed? Cycle(Worn worn, float time)
+    {
+        if (!Ready(worn.Variant, BodyRigTrigger.Walk, 0, out var first, out var count))
             return null;
 
         // At most one lap: after a hitch the frames skip ahead rather than spin here.
         worn.Step %= count;
-        worn.Elapsed += frameTime * speed;
+        worn.Elapsed += time;
         for (var i = 0; i < count; i++)
         {
-            var time = worn.Variant.Poses[first + worn.Step].Time;
-            if (worn.Elapsed < time)
+            var shows = worn.Variant.Poses[first + worn.Step].Time;
+            if (worn.Elapsed < shows)
                 break;
 
-            worn.Elapsed -= time;
+            worn.Elapsed -= shows;
             worn.Step = (worn.Step + 1) % count;
         }
 
@@ -199,9 +264,48 @@ public sealed partial class BodyRigSystem
         return true;
     }
 
+    /// <summary>Lets go of a frame's art; it is made again when it is needed.</summary>
+    private void DropPose(BodyRigPosed posed)
+    {
+        _baked.Remove(posed);
+        if (_clickMaps is ClickMapManager clickMaps)
+        {
+            if (posed.Body != null)
+                clickMaps.Forget(posed.Body);
+
+            if (posed.Maps != null)
+                clickMaps.Forget(posed.Maps);
+        }
+
+        posed.Body = null;
+        posed.Maps = null;
+    }
+
+    /// <summary>Lets go of the frame nobody wanted for longest, unless all are shown.</summary>
+    private void DropOldestPose()
+    {
+        var shown = new HashSet<BodyRigPosed>();
+        foreach (var worn in _worn.Values)
+        {
+            if (worn.Posed != null)
+                shown.Add(worn.Posed);
+        }
+
+        BodyRigPosed? oldest = null;
+        foreach (var posed in _baked)
+        {
+            if (!shown.Contains(posed) && (oldest == null || posed.LastUsed < oldest.LastUsed))
+                oldest = posed;
+        }
+
+        if (oldest != null)
+            DropPose(oldest);
+    }
+
     /// <summary>Whether a frame's art is here, making it unless another was made since the screen was last drawn.</summary>
     private bool BakePose(BodyRigVariant variant, BodyRigPosed posed)
     {
+        posed.LastUsed = ++_useClock;
         if (posed.Body != null)
             return true;
 
@@ -228,7 +332,14 @@ public sealed partial class BodyRigSystem
         // Nothing reads the files again.
         _resources.Remove(posed.BodyName, bodyStates.ConvertAll(s => s.Item1));
         _resources.Remove(posed.MapsName, mapStates.ConvertAll(s => s.Item1));
-        return posed.Body != null;
+        if (posed.Body == null)
+            return false;
+
+        _baked.Add(posed);
+        if (_baked.Count > MaxPoses)
+            DropOldestPose();
+
+        return true;
     }
 }
 
@@ -238,7 +349,10 @@ public sealed class BodyRigPosed
     public string Name = "";
     public BodyRigTrigger Trigger;
 
-    /// <summary>Which of the trigger's frames it is.</summary>
+    /// <summary>Which of the trigger's animations it is in.</summary>
+    public int Number;
+
+    /// <summary>Which of the animation's frames it is.</summary>
     public int Index;
 
     public BodyRigFrame Frame = default!;
@@ -250,6 +364,9 @@ public sealed class BodyRigPosed
     public RSI? Body;
 
     public RSI? Maps;
+
+    /// <summary>When it was last wanted, for dropping the least recently used.</summary>
+    public long LastUsed;
 
     /// <summary>Whether its art couldn't be loaded.</summary>
     public bool Failed;

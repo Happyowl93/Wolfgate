@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using Content.Shared.Humanoid;
 
@@ -29,13 +30,19 @@ public static class BodyRigRules
     /// <summary>Hard cap on the frames of an animation, whatever the server's setting.</summary>
     public const int MaxFramesCap = 8;
 
+    /// <summary>Hard cap on a body's poses, whatever the server's setting. Each has an action (poses.yml).</summary>
+    public const int MaxPosesCap = 8;
+
+    /// <summary>The most frames of all a body's animations together.</summary>
+    public const int MaxTotalFrames = 32;
+
     /// <summary>How long a frame may show, in milliseconds.</summary>
     public const int MinFrameTime = 40;
 
     public const int MaxFrameTime = 2000;
 
     /// <summary>The most art drawn anew for frames a body can have, a sheet each, over all its animations.</summary>
-    public const int MaxRedrawn = 32;
+    public const int MaxRedrawn = 48;
 
     /// <summary>Longest id of a gear mount.</summary>
     public const int MaxMountLength = 48;
@@ -464,6 +471,7 @@ public static class BodyRigRules
     /// <summary>The limits a body is checked against.</summary>
     /// <param name="Loose">Whether it is a part kept to add to bodies: it has no torso, so that nobody wears it, and only needs something drawn.</param>
     /// <param name="MaxFrames">Most frames an animation may have; 0 for no animations.</param>
+    /// <param name="MaxPoses">Most poses it may have.</param>
     public readonly record struct Limits(
         int MaxCanvas,
         int MaxParts,
@@ -472,7 +480,8 @@ public static class BodyRigRules
         int MinPixels,
         int MaxMounts,
         bool Loose = false,
-        int MaxFrames = MaxFramesCap)
+        int MaxFrames = MaxFramesCap,
+        int MaxPoses = MaxPosesCap)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
     }
@@ -609,7 +618,7 @@ public static class BodyRigRules
             }
         }
 
-        if (CheckAnimations(rig, limits.MaxFrames) is { } broken)
+        if (CheckAnimations(rig, limits.MaxFrames, limits.MaxPoses) is { } broken)
             return broken;
 
         if (limits.Loose)
@@ -634,26 +643,53 @@ public static class BodyRigRules
             }
         }
 
-        return null;
+        return HasPoseNames(rig) ? null : PoseNameError;
+    }
+
+    /// <summary>What <see cref="Validate(BodyRigData?, Limits)"/> says, last of all, when a pose's name is missing or taken.</summary>
+    public const string PoseNameError = "wg-body-rig-error-pose-name";
+
+    /// <summary>Whether every pose has a name, and one of its own.</summary>
+    private static bool HasPoseNames(BodyRigData rig)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return rig.Animations.TrueForAll(animation => animation.Trigger != BodyRigTrigger.Pose || animation.Name.Length > 0 && names.Add(animation.Name));
     }
 
     /// <summary>
     /// Checks a body's animations and tidies them: what changes nothing is dropped and the rest put in order. Returns
     /// the Fluent id of what is wrong, or null when they are good.
     /// </summary>
-    public static string? CheckAnimations(BodyRigData rig, int maxFrames)
+    public static string? CheckAnimations(BodyRigData rig, int maxFrames, int maxPoses = MaxPosesCap)
     {
         if (rig.Animations == null || rig.Animations.Exists(animation => animation?.Frames == null))
             return "wg-body-rig-error-invalid";
 
         rig.Animations.RemoveAll(animation => animation.Frames.Count == 0);
-        rig.Animations.Sort((a, b) => a.Trigger.CompareTo(b.Trigger));
+        // Poses keep their order, which is that of their actions.
+        rig.Animations = rig.Animations.OrderBy(animation => animation.Trigger).ToList();
+        if (maxFrames > 0 && rig.Count(BodyRigTrigger.Pose) > Math.Min(MaxPosesCap, maxPoses))
+            return maxPoses > 0 ? "wg-body-rig-error-poses" : "wg-body-rig-error-poses-off";
+
+        if (rig.Animations.Sum(animation => animation.Frames.Count) > MaxTotalFrames)
+            return "wg-body-rig-error-total-frames";
+
         var redrawn = 0;
         for (var i = 0; i < rig.Animations.Count; i++)
         {
             var animation = rig.Animations[i];
-            if (!Enum.IsDefined(animation.Trigger) || i > 0 && rig.Animations[i - 1].Trigger == animation.Trigger)
+            if (!Enum.IsDefined(animation.Trigger) || !Enum.IsDefined(animation.Play)
+                || animation.Trigger != BodyRigTrigger.Pose && i > 0 && rig.Animations[i - 1].Trigger == animation.Trigger)
+            {
                 return "wg-body-rig-error-invalid";
+            }
+
+            animation.Name = animation.Trigger == BodyRigTrigger.Pose ? CleanName(animation.Name) : "";
+            if (animation.Trigger != BodyRigTrigger.Pose)
+            {
+                animation.Play = BodyRigPlay.Loop;
+                animation.Stays = false;
+            }
 
             if (animation.Frames.Count > Math.Min(MaxFramesCap, maxFrames))
                 return maxFrames > 0 ? "wg-body-rig-error-frames" : "wg-body-rig-error-frames-off";

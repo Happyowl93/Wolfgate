@@ -232,7 +232,7 @@ public sealed partial class CharacterStudioWindow
             return null;
 
         var limits = BodyRigRules.Limits.Default with { MinPixels = 0, MaxHolders = BodyRigRules.MaxPartsCap, MaxMovers = BodyRigRules.MaxPartsCap, MaxMounts = BodyRigRules.MaxMountsCap };
-        if (BodyRigRules.Validate(StudioDocument.Copy(body), limits) != null)
+        if (BodyRigRules.Validate(StudioDocument.Copy(body), limits) is not (null or BodyRigRules.PoseNameError))
             return null;
 
         var old = _localKey;

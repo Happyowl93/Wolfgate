@@ -76,7 +76,8 @@ public sealed partial class BodyRigSystem
         _cfg.GetCVar(BodyRigCVars.MaxMovers),
         _cfg.GetCVar(BodyRigCVars.MinPixels),
         _cfg.GetCVar(BodyRigCVars.MaxMounts),
-        MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames));
+        MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames),
+        MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses));
 
     public void Delete(int id)
     {

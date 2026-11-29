@@ -14,7 +14,7 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 5;
+    private const byte Version = 6;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -31,6 +31,9 @@ public static class BodyRigCodec
     /// </summary>
     private const byte AnimationVersion = 5;
 
+    /// <summary>The version that added poses. Likewise only written for bodies with any.</summary>
+    private const byte PoseVersion = 6;
+
     /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
     private const int PartFrames = 1;
 
@@ -40,14 +43,15 @@ public static class BodyRigCodec
     /// <summary>Largest encoded body decoded: every part's sheet and every redrawn one raw, and room for their fields.</summary>
     public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256)
                                           + BodyRigRules.MaxRedrawn * BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)
-                                          + BodyRigRules.MaxFramesCap * BodyRigRules.MaxPartsCap * 16
+                                          + BodyRigRules.MaxTotalFrames * BodyRigRules.MaxPartsCap * 16
                                           + 4096;
 
     public static byte[] Encode(BodyRigData rig, bool png)
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        stream.WriteByte(rig.Animations.Count > 0 ? AnimationVersion : MountVersion);
+        var version = rig.Animations.Count == 0 ? MountVersion : rig.Count(BodyRigTrigger.Pose) == 0 ? AnimationVersion : PoseVersion;
+        stream.WriteByte(version);
         stream.WriteByte(png ? (byte) 1 : (byte) 0);
         stream.WriteByte((byte) rig.Canvas);
         stream.WriteByte((byte) rig.FrameX);
@@ -103,12 +107,12 @@ public static class BodyRigCodec
         }
 
         if (rig.Animations.Count > 0)
-            WriteAnimations(stream, rig, png);
+            WriteAnimations(stream, rig, png, version);
 
         return stream.ToArray();
     }
 
-    private static void WriteAnimations(MemoryStream stream, BodyRigData rig, bool png)
+    private static void WriteAnimations(MemoryStream stream, BodyRigData rig, bool png, byte version)
     {
         var length = new byte[4];
         var time = new byte[2];
@@ -116,6 +120,15 @@ public static class BodyRigCodec
         foreach (var animation in rig.Animations)
         {
             stream.WriteByte((byte) animation.Trigger);
+            if (version >= PoseVersion)
+            {
+                var name = Encoding.UTF8.GetBytes(animation.Name);
+                stream.WriteByte((byte) name.Length);
+                stream.Write(name);
+                stream.WriteByte((byte) animation.Play);
+                stream.WriteByte(animation.Stays ? (byte) 1 : (byte) 0);
+            }
+
             stream.WriteByte((byte) animation.Frames.Count);
             foreach (var frame in animation.Frames)
             {
@@ -253,7 +266,7 @@ public static class BodyRigCodec
                 rig.Anchors.Add(anchor);
             }
 
-            if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, read))
+            if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, version, read))
                 return null;
 
             return at == bytes.Length ? rig : null;
@@ -282,15 +295,26 @@ public static class BodyRigCodec
         return sheet?.Length == BodyRigRules.SheetBytes(canvas) ? sheet : null;
     }
 
-    private static bool ReadAnimations(byte[] bytes, ref int at, BodyRigData rig, bool png, PixelReader read)
+    private static bool ReadAnimations(byte[] bytes, ref int at, BodyRigData rig, bool png, byte version, PixelReader read)
     {
         var redrawn = 0;
+        var total = 0;
         var animations = bytes[at++];
         for (var i = 0; i < animations; i++)
         {
             var animation = new BodyRigAnimation { Trigger = (BodyRigTrigger) bytes[at++] };
+            if (version >= PoseVersion)
+            {
+                int nameLength = bytes[at++];
+                animation.Name = Encoding.UTF8.GetString(bytes, at, nameLength);
+                at += nameLength;
+                animation.Play = (BodyRigPlay) bytes[at++];
+                animation.Stays = bytes[at++] == 1;
+            }
+
             var frames = bytes[at++];
-            if (frames > BodyRigRules.MaxFramesCap)
+            total += frames;
+            if (frames > BodyRigRules.MaxFramesCap || total > BodyRigRules.MaxTotalFrames)
                 return false;
 
             for (var n = 0; n < frames; n++)

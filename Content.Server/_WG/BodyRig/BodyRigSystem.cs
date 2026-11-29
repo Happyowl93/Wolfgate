@@ -122,7 +122,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         _cfg.GetCVar(BodyRigCVars.MaxMovers),
         _cfg.GetCVar(BodyRigCVars.MinPixels),
         _cfg.GetCVar(BodyRigCVars.MaxMounts),
-        MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames));
+        MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames),
+        MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses));
 
     private async void OnLibraryRequest(BodyRigLibraryRequestEvent msg, EntitySessionEventArgs args)
     {
@@ -457,6 +458,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         ent.Comp.BodyRigPresent = ulong.MaxValue;
         RemComp<BodyRigLimbsComponent>(ent);
         RemComp<BodyRigWoundsComponent>(ent);
+        _poses.SetPoses(ent, null);
         Dirty(ent);
     }
 

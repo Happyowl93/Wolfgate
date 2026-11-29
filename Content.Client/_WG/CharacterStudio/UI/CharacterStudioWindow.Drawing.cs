@@ -425,7 +425,7 @@ public sealed partial class CharacterStudioWindow
             {
                 _doc.EditBody(body =>
                 {
-                    var frame = body.Frames(Motion)![_pose];
+                    var frame = FramesOf(body)![_pose];
                     if (moved is { } by)
                         StudioBody.Pose(body, frame, index, Moves(by), _withAttached.Pressed);
                     else

@@ -31,6 +31,7 @@ public sealed partial class BodyRigSystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private WGGearMountSystem _mounts = default!;
+    [Dependency] private BodyRigPoseSystem _poses = default!;
 
     /// <summary>The limbs a species lacking one of its own is given.</summary>
     private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> HumanLimbs = new()
@@ -89,6 +90,7 @@ public sealed partial class BodyRigSystem
             RemComp<BodyRigLimbsComponent>(ent);
             RemComp<BodyRigWoundsComponent>(ent);
             _mounts.SetMounts(ent, new List<WGGearMount>());
+            _poses.SetPoses(ent, null);
             return;
         }
 
@@ -117,6 +119,7 @@ public sealed partial class BodyRigSystem
 
         // Read before the legs may go, and kept, so a body later refitted to other legs still moves at its species' speed.
         var speed = LegSpeed((uid, body));
+        _poses.SetPoses(uid, rig);
         var limbs = EnsureComp<BodyRigLimbsComponent>(uid);
         limbs.Speed ??= speed;
         foreach (var part in limbs.Granted.Keys)

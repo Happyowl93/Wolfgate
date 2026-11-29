@@ -139,11 +139,28 @@ wg-character-studio-view-grid = Grid
 wg-character-studio-view-grid-tooltip = Show the pixel grid.
 wg-character-studio-used-colours = Used
 
-## Walk animation
+## Walk and poses
 
-wg-character-studio-motion = Walk animation
+wg-character-studio-motion = Walk and poses
+wg-character-studio-motion-walk = Walk
+wg-character-studio-motion-pick-tooltip = Select the walk or a pose to change its frames.
+wg-character-studio-pose-item = Pose { $number }: { $name }
+wg-character-studio-pose-default = Pose { $number }
+wg-character-studio-pose-new = New pose
+wg-character-studio-pose-new-tooltip = Add a pose. In the game, each pose has a button with its number on the action bar.
+wg-character-studio-pose-name = Name
+wg-character-studio-pose-name-tooltip = Give the pose a name that no other pose has. The button of the pose shows it in the game.
+wg-character-studio-pose-delete = Delete this pose.
+wg-character-studio-pose-end = Then
+wg-character-studio-pose-play-tooltip = Select what occurs after the last frame.
+wg-character-studio-pose-play-loop = Start again
+wg-character-studio-pose-play-hold = Hold the last frame
+wg-character-studio-pose-play-once = Stand again
+wg-character-studio-pose-stays = Keep the pose when you move
+wg-character-studio-pose-stays-tooltip = If this is off, the pose stops when you move, lie down or fall. If this is on, the pose replaces the walk until you stop it.
+wg-character-studio-pose-time-tooltip = The time that this frame shows, in seconds: { $min } to { $max }.
 wg-character-studio-motion-make = Make frames
-wg-character-studio-motion-make-tooltip = Add the first frame. The game plays the frames when your character walks or runs. A body without frames does not change when it moves.
+wg-character-studio-motion-make-tooltip = Add the first frame of the walk. The game plays the frames when your character walks or runs. A body without frames does not change when it moves.
 wg-character-studio-motion-standing = Standing
 wg-character-studio-motion-standing-tooltip = Change the body as it stands. The frames use this art, if you do not draw the part again in a frame.
 wg-character-studio-motion-frame-tooltip = Change this frame. Use Arrange to move a part, and the parts attached to it, in this frame. Use Draw to draw the part again for this frame only.
@@ -159,7 +176,8 @@ wg-character-studio-motion-ghost-tooltip = Show the frame before this frame on t
 wg-character-studio-motion-reset = Reset part
 wg-character-studio-motion-reset-tooltip = In this frame, put the selected part back as it stands.
 wg-character-studio-reason-pose = Select a frame first.
-wg-character-studio-reason-max-poses = An animation can have a maximum of { $max } frames.
+wg-character-studio-reason-max-frames = An animation can have a maximum of { $max } frames.
+wg-character-studio-reason-max-poses = A body can have a maximum of { $max } poses.
 wg-character-studio-reason-standing = Select Standing first. The frames use the same setting.
 
 ## Inspector

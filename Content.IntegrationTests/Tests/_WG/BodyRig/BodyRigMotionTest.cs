@@ -5,6 +5,7 @@ using Content.Client._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared.Actions;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
@@ -201,6 +202,158 @@ public sealed class BodyRigMotionTest : InteractionTest
         await RunTicks(5);
         await Watch(20);
         Assert.That(seen, Is.EquivalentTo(new[] { -1 }), "It stands again.");
+    }
+
+    /// <summary>The body with three poses: one held still, one kept while moving and one that ends by itself.</summary>
+    private BodyRigData Poser()
+    {
+        var rig = _rig.Clone();
+        foreach (var (name, play, stays) in new[]
+                 {
+                     ("[bold]Kneel", BodyRigPlay.Loop, false), ("Crawl", BodyRigPlay.Hold, true), ("Wave", BodyRigPlay.Once, false),
+                 })
+        {
+            var pose = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = name, Play = play, Stays = stays };
+            pose.Frames.Add(new BodyRigFrame { Time = 800, Parts = { new BodyRigFramePart { Part = _head, Y = new[] { 3, 3, 3, 3 } } } });
+            rig.Animations.Add(pose);
+        }
+
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default), Is.Null);
+        return rig;
+    }
+
+    [Test]
+    public async Task PosesAreActions()
+    {
+        var limbs = SEntMan.System<ServerBodyRigSystem>();
+        var actions = SEntMan.System<SharedActionsSystem>();
+        var rig = Poser();
+        var hash = ServerBodyRigSystem.Hash(rig);
+        await Client.WaitPost(() => _bodies.Remember(hash, rig));
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.HasComponent<BodyRigPosesComponent>(SPlayer), Is.False, "A body without poses has no actions.");
+            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+            humanoid.BodyRig = hash;
+            SEntMan.Dirty(SPlayer, humanoid);
+            limbs.FitLimbs(SPlayer, hash, rig);
+        });
+        await RunTicks(20);
+
+        // The client has them too, named after the poses and without markup.
+        var poses = SEntMan.GetComponent<BodyRigPosesComponent>(SPlayer);
+        var known = poses.Actions.ToList();
+        Assert.That(known, Has.Count.EqualTo(3));
+        await Client.WaitAssertion(() =>
+        {
+            var names = CEntMan.GetComponent<BodyRigPosesComponent>(CPlayer).Actions.Select(a => CEntMan.GetComponent<MetaDataComponent>(a).EntityName);
+            Assert.That(names, Is.EqualTo(new[] { "boldKneel", "Crawl", "Wave" }));
+            Assert.That(CEntMan.GetComponent<ActionsComponent>(CPlayer).Actions, Is.SupersetOf(CEntMan.GetComponent<BodyRigPosesComponent>(CPlayer).Actions));
+        });
+
+        async Task Strike(int pose)
+        {
+            await Client.WaitPost(() =>
+            {
+                var action = CEntMan.GetComponent<BodyRigPosesComponent>(CPlayer).Actions[pose];
+                CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(CEntMan.GetNetEntity(action)));
+            });
+            await RunTicks(20);
+        }
+
+        void Holds(int pose, string why = "")
+        {
+            Assert.That(poses.Pose, Is.EqualTo(pose), why);
+            Assert.That(CEntMan.GetComponent<BodyRigPosesComponent>(CPlayer).Pose, Is.EqualTo(pose), why);
+            for (var i = 0; i < known.Count; i++)
+            {
+                Assert.That(SEntMan.GetComponent<InstantActionComponent>(known[i]).Toggled, Is.EqualTo(i == pose));
+            }
+        }
+
+        Assert.That(_bodies.PoseOf(CPlayer), Is.Null);
+        await Strike(0);
+        Holds(0);
+        Assert.That(_bodies.PoseOf(CPlayer)?.Number, Is.Zero);
+        Assert.That(_bodies.PoseOf(CPlayer)?.Trigger, Is.EqualTo(BodyRigTrigger.Pose));
+        await Strike(0);
+        Holds(-1, "Used again, it ends.");
+        Assert.That(_bodies.PoseOf(CPlayer), Is.Null);
+
+        // One goes over into another, and moving ends it.
+        await Strike(1);
+        await Strike(0);
+        Holds(0);
+        await SetMovementKey(DirectionFlag.East, BoundKeyState.Down);
+        await RunTicks(20);
+        Holds(-1, "It moved.");
+        Assert.That(_bodies.PoseOf(CPlayer)?.Trigger, Is.EqualTo(BodyRigTrigger.Walk));
+        await SetMovementKey(DirectionFlag.East, BoundKeyState.Up);
+        await RunTicks(20);
+
+        // Unless the player wants it kept.
+        await Strike(1);
+        await SetMovementKey(DirectionFlag.West, BoundKeyState.Down);
+        await RunTicks(20);
+        Holds(1, "It is kept.");
+        Assert.That(_bodies.PoseOf(CPlayer)?.Number, Is.EqualTo(1));
+        await SetMovementKey(DirectionFlag.West, BoundKeyState.Up);
+        await RunTicks(5);
+
+        // A pose that ends by itself.
+        await Strike(2);
+        Holds(2);
+        Assert.That(_bodies.PoseOf(CPlayer)?.Number, Is.EqualTo(2));
+        await RunTicks(60);
+        Holds(-1, "It is over.");
+        Assert.That(_bodies.PoseOf(CPlayer), Is.Null);
+
+        // Falling ends what isn't kept.
+        await Strike(0);
+        await Server.WaitPost(() => SEntMan.System<Content.Shared.Standing.StandingStateSystem>().Down(SPlayer));
+        await RunTicks(5);
+        Holds(-1, "It fell.");
+        await Server.WaitPost(() => SEntMan.System<Content.Shared.Standing.StandingStateSystem>().Stand(SPlayer, force: true));
+        await RunTicks(5);
+
+        // Fitted again, the body keeps its actions; without poses it loses them.
+        await Server.WaitPost(() => limbs.FitLimbs(SPlayer, hash, rig));
+        await RunTicks(5);
+        Assert.That(SEntMan.GetComponent<BodyRigPosesComponent>(SPlayer).Actions, Is.EqualTo(known));
+        await Server.WaitPost(() => limbs.FitLimbs(SPlayer, ServerBodyRigSystem.Hash(_rig), _rig));
+        await RunTicks(10);
+        Assert.That(SEntMan.HasComponent<BodyRigPosesComponent>(SPlayer), Is.False);
+        Assert.That(known.All(action => SEntMan.Deleted(action)), Is.True);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.HasComponent<BodyRigPosesComponent>(CPlayer), Is.False));
+    }
+
+    /// <summary>There is an action for every pose a body may have.</summary>
+    [Test]
+    public async Task EveryPoseHasAnAction()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _rig.Clone();
+            for (var i = 0; i < BodyRigRules.MaxPosesCap; i++)
+            {
+                var pose = new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = $"Pose {i}" };
+                pose.Frames.Add(new BodyRigFrame());
+                rig.Animations.Add(pose);
+            }
+
+            SEntMan.System<BodyRigPoseSystem>().SetPoses(SPlayer, rig);
+            var poses = SEntMan.GetComponent<BodyRigPosesComponent>(SPlayer);
+            Assert.That(poses.Actions, Has.Count.EqualTo(BodyRigRules.MaxPosesCap));
+            for (var i = 0; i < poses.Actions.Count; i++)
+            {
+                var action = SEntMan.GetComponent<InstantActionComponent>(poses.Actions[i]);
+                Assert.That((action.Event as BodyRigPoseActionEvent)?.Pose, Is.EqualTo(i));
+                Assert.That(action.Icon, Is.Not.Null);
+            }
+
+            SEntMan.System<BodyRigPoseSystem>().SetPoses(SPlayer, null);
+            Assert.That(SEntMan.HasComponent<BodyRigPosesComponent>(SPlayer), Is.False);
+        });
     }
 
     [Test]

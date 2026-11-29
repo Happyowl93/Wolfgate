@@ -307,14 +307,18 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Lists a body's frames, each to be baked when it is first shown.</summary>
     private static void AddPoses(BodyRigVariant variant)
     {
+        var numbers = new Dictionary<BodyRigTrigger, int>();
         foreach (var animation in variant.Rig.Animations)
         {
+            var number = numbers.GetValueOrDefault(animation.Trigger);
+            numbers[animation.Trigger] = number + 1;
             for (var i = 0; i < animation.Frames.Count; i++)
             {
                 variant.Poses.Add(new BodyRigPosed
                 {
                     Name = $"{variant.Name}-{variant.Poses.Count}",
                     Trigger = animation.Trigger,
+                    Number = number,
                     Index = i,
                     Frame = animation.Frames[i],
                     Moves = BodyRigPose.Moves(variant.Rig, animation.Frames[i]),
@@ -432,14 +436,11 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             clickMaps.Forget(variant.Body);
             clickMaps.Forget(variant.Maps);
-            foreach (var posed in variant.Poses)
-            {
-                if (posed.Body != null)
-                    clickMaps.Forget(posed.Body);
+        }
 
-                if (posed.Maps != null)
-                    clickMaps.Forget(posed.Maps);
-            }
+        foreach (var posed in variant.Poses)
+        {
+            DropPose(posed);
         }
 
         _resources.Remove($"{variant.Name}-body", variant.BodyStates);
