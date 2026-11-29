@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 
 namespace Content.Client._WG.CharacterStudio;
@@ -155,6 +156,97 @@ public static class StudioBody
         }
 
         return first;
+    }
+
+    /// <summary>
+    /// Adds a species marking's parts right over the limb they belong on and attached to it, moved to where that limb
+    /// is now. Returns the first of them.
+    /// </summary>
+    /// <param name="picked">The part picked, taken for the limb if it is one like it, or -1.</param>
+    /// <param name="cut">Whether some of the art lies off the canvas.</param>
+    public static int AddMarking(BodyRigData body, BodyRigMarking marking, int picked, out bool cut)
+    {
+        bool Fits(BodyRigPart part) => part.Kind == marking.Kind && part.Side == marking.Side;
+
+        var limb = picked >= 0 && Fits(body.Parts[picked]) ? picked : body.Parts.FindIndex(Fits);
+        var by = new Vector2i[BodyRigRules.Facings];
+        for (var f = 0; f < by.Length; f++)
+        {
+            by[f] = new Vector2i(body.FrameX - marking.Loose.FrameX, body.FrameY - marking.Loose.FrameY);
+            if (limb >= 0 && Corners(body.Parts[limb].Pixels, body.Canvas, f) is { } now
+                && Corners(marking.Limb, marking.Loose.Canvas, f) is { } was)
+            {
+                by[f] += (now.Min + now.Max - was.Min - was.Max - by[f] * 2) / 2;
+            }
+        }
+
+        var on = limb >= 0 ? limb : Math.Max(0, body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso));
+        var under = new List<BodyRigPart> { body.Parts[on] };
+        if (marking.Legs)
+            under.AddRange(body.Parts.FindAll(part => part.Kind is BodyRigKind.Leg or BodyRigKind.Foot));
+
+        var first = body.Parts.Count;
+        var step = marking.Loose.Parts.Count + 1;
+        var top = new int[BodyRigRules.Facings];
+        Renumber(body);
+        for (var f = 0; f < top.Length; f++)
+        {
+            foreach (var part in body.Parts)
+            {
+                part.Order[f] *= step;
+            }
+
+            top[f] = under.Max(part => part.Order[f]);
+        }
+
+        cut = false;
+        foreach (var loose in marking.Loose.Parts)
+        {
+            var part = loose.Clone();
+            part.Parent = on;
+            part.Pixels = Shift(loose.Pixels, marking.Loose.Canvas, body.Canvas, f => by[f]);
+            cut |= Drawn(part.Pixels) < Drawn(loose.Pixels);
+            for (var f = 0; f < top.Length; f++)
+            {
+                part.Order[f] = ++top[f];
+            }
+
+            body.Parts.Add(part);
+        }
+
+        Renumber(body);
+        return first;
+    }
+
+    private static int Drawn(byte[] pixels)
+    {
+        var count = 0;
+        for (var i = 3; i < pixels.Length; i += 4)
+        {
+            if (pixels[i] != 0)
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>The corners of what a sheet has in one facing, or null when that is nothing.</summary>
+    private static (Vector2i Min, Vector2i Max)? Corners(byte[] pixels, int canvas, int facing)
+    {
+        int left = canvas, top = canvas, right = -1, bottom = -1;
+        for (var y = 0; y < canvas; y++)
+        {
+            for (var x = 0; x < canvas; x++)
+            {
+                if (pixels[BodyRigRules.PixelIndex(canvas, facing, x, y) + 3] == 0)
+                    continue;
+
+                (left, right) = (Math.Min(left, x), Math.Max(right, x));
+                (top, bottom) = (Math.Min(top, y), Math.Max(bottom, y));
+            }
+        }
+
+        return right < 0 ? null : (new Vector2i(left, top), new Vector2i(right, bottom));
     }
 
     /// <summary>Whether another body's parts would lose art off this one's canvas, were they added to it.</summary>

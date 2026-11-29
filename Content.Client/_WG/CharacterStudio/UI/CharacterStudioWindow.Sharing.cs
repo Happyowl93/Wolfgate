@@ -92,6 +92,12 @@ public sealed partial class CharacterStudioWindow
             _pick = StudioPick.Part(StudioBody.Graft(edited, loose, parent));
         });
         var cut = _doc.Body is { } grown && StudioBody.Outgrows(grown, loose);
+        SetAdded(name, grow, cut);
+    }
+
+    /// <summary>Says that something was added, and what that did to the canvas or the canvas to it.</summary>
+    private void SetAdded(string name, bool grow, bool cut)
+    {
         SetStatus(Loc.GetString(cut ? "wg-character-studio-part-added-cut"
             : grow ? "wg-character-studio-part-added-grown"
             : "wg-character-studio-part-added", ("name", name)), false);

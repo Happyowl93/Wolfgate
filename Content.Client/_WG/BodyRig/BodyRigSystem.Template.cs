@@ -11,6 +11,14 @@ using Robust.Shared.Utility;
 
 namespace Content.Client._WG.BodyRig;
 
+/// <summary>A species marking as decoration for a custom body.</summary>
+/// <param name="Loose">Its parts, attached to nothing.</param>
+/// <param name="Kind">The kind of the limb it belongs on.</param>
+/// <param name="Side">That limb's side.</param>
+/// <param name="Limb">That limb's art on the species' body, on the same canvas.</param>
+/// <param name="Legs">Whether it lies over the legs too.</param>
+public sealed record BodyRigMarking(BodyRigData Loose, BodyRigKind Kind, BodyRigSide Side, byte[] Limb, bool Legs);
+
 // The body a custom one starts from: a species' ten base parts, or all a character's doll draws, with its legs, eyes
 // and markings, so that making it custom changes nothing to look at.
 public sealed partial class BodyRigSystem
@@ -61,6 +69,9 @@ public sealed partial class BodyRigSystem
 
         /// <summary>Whether it is that part's own art.</summary>
         public bool Base;
+
+        /// <summary>The marking it is a layer of, if it is one.</summary>
+        public string? Marking;
 
         /// <summary>Whether it is a marking on that part's own layer, not on another layer attached to it.</summary>
         public bool OnLimb;
@@ -181,17 +192,7 @@ public sealed partial class BodyRigSystem
             return;
 
         var art = ReadLooks(looks);
-        var large = BodyRigRules.MaxCanvas;
-        var limbs = new byte[BodyRigHuman.Parts][];
-        for (var p = 0; p < limbs.Length; p++)
-        {
-            limbs[p] = new byte[BodyRigRules.SheetBytes(large)];
-            foreach (var look in looks)
-            {
-                if (look.Base && look.Limb == p)
-                    Stamp(limbs[p], look, art, look.Tint != BodyRigTint.None, null);
-            }
-        }
+        var limbs = LimbSheets(looks, art);
 
         // A species whose own layer for a part is blank wears a marking there instead, as an IPC does: that is the part.
         var tints = new BodyRigTint[BodyRigHuman.Parts];
@@ -221,28 +222,12 @@ public sealed partial class BodyRigSystem
         looks.RemoveAll(look => look.Base);
         foreach (var group in Group(looks, Math.Min(Limits.MaxParts, BodyRigRules.MaxPartsCap) - BodyRigHuman.Parts))
         {
-            var first = group[0];
-            var tint = group.TrueForAll(look => look.Tint == first.Tint) ? first.Tint : BodyRigTint.None;
-            var part = new BodyRigPart
-            {
-                Name = BodyRigRules.CleanName(first.Name),
-                Pixels = new byte[BodyRigRules.SheetBytes(large)],
-                Tint = tint,
-                Parent = group.TrueForAll(look => look.Limb == first.Limb) ? first.Limb : Torso,
-            };
-            foreach (var look in group)
-            {
-                Stamp(part.Pixels, look, art, tint != BodyRigTint.None, limbs);
-            }
-
-            if (Blank(part.Pixels))
+            if (MakePart(group, art, limbs) is not { } part)
                 continue;
 
-            // Clothing lies over a marking as over the part it is on.
-            part.WearAll(BodyRigWear.Under);
-            Array.Fill(part.Depth, first.Depth);
+            part.Parent = group.TrueForAll(look => look.Limb == group[0].Limb) ? group[0].Limb : Torso;
             rig.Parts.Add(part);
-            parts.Add((part, first.Index));
+            parts.Add((part, group[0].Index));
         }
 
         var order = 0;
@@ -252,6 +237,91 @@ public sealed partial class BodyRigSystem
         }
 
         Fit(rig);
+    }
+
+    /// <summary>Those of a character's markings that a custom body can have as parts. Hair stays a sprite of its own.</summary>
+    public List<MarkingPrototype> PartMarkings(IEnumerable<Marking> worn)
+    {
+        var markings = new List<MarkingPrototype>();
+        foreach (var marking in worn)
+        {
+            if (_markings.TryGetMarking(marking, out var prototype) && LimbOf(prototype) >= 0 && !markings.Contains(prototype))
+                markings.Add(prototype);
+        }
+
+        return markings;
+    }
+
+    /// <summary>A marking that a doll of its species' body wears, as decoration, or null if the doll draws none of it.</summary>
+    /// <param name="room">Most parts to make of it.</param>
+    public BodyRigMarking? MakeMarking(EntityUid doll, ProtoId<MarkingPrototype> marking, int room)
+    {
+        if (!_proto.TryIndex(marking, out var prototype) || LimbOf(prototype) is var limb && limb < 0
+            || !TryComp<HumanoidAppearanceComponent>(doll, out var humanoid) || !TryComp<SpriteComponent>(doll, out var sprite))
+            return null;
+
+        var looks = FindLooks(humanoid, (doll, sprite));
+        var art = ReadLooks(looks);
+        var limbs = LimbSheets(looks, art);
+        var loose = new BodyRigData { Canvas = BodyRigRules.MaxCanvas, FrameX = LookMargin, FrameY = LookMargin };
+        foreach (var group in Group(looks.FindAll(look => look.Marking == prototype.ID), room))
+        {
+            if (MakePart(group, art, limbs) is { } part)
+                loose.Parts.Add(part);
+        }
+
+        var human = BodyRigHuman.Template(limbs).Parts[limb];
+        var legs = prototype.BodyPart is HumanoidVisualLayers.UndergarmentTop or HumanoidVisualLayers.UndergarmentBottom
+            or HumanoidVisualLayers.UndergarmentSocks;
+        return loose.Parts.Count == 0 ? null : new BodyRigMarking(loose, human.Kind, human.Side, limbs[limb], legs);
+    }
+
+    /// <summary>The template part a marking is attached to, or -1 if it stays off a custom body.</summary>
+    private static int LimbOf(MarkingPrototype marking)
+    {
+        if (marking.MarkingCategory is MarkingCategories.Hair or MarkingCategories.FacialHair or MarkingCategories.Genital)
+            return -1;
+
+        var limb = Array.IndexOf(TemplateLayers, marking.BodyPart);
+        return limb >= 0 ? limb : LookLayers.GetValueOrDefault(marking.BodyPart, -1);
+    }
+
+    /// <summary>The art of a doll's own parts, on the large canvas.</summary>
+    private static byte[][] LimbSheets(List<Look> looks, Dictionary<(ResPath, string), StateArt> art)
+    {
+        var limbs = new byte[BodyRigHuman.Parts][];
+        for (var p = 0; p < limbs.Length; p++)
+        {
+            limbs[p] = new byte[BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)];
+            foreach (var look in looks)
+            {
+                if (look.Base && look.Limb == p)
+                    Stamp(limbs[p], look, art, look.Tint != BodyRigTint.None, null);
+            }
+        }
+
+        return limbs;
+    }
+
+    /// <summary>Looks as one decoration part, or null if nothing of them is drawn.</summary>
+    private static BodyRigPart? MakePart(List<Look> group, Dictionary<(ResPath, string), StateArt> art, byte[][] limbs)
+    {
+        var first = group[0];
+        var part = new BodyRigPart
+        {
+            Name = BodyRigRules.CleanName(first.Name),
+            Pixels = new byte[BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)],
+            Tint = group.TrueForAll(look => look.Tint == first.Tint) ? first.Tint : BodyRigTint.None,
+        };
+        foreach (var look in group)
+        {
+            Stamp(part.Pixels, look, art, part.Tint != BodyRigTint.None, limbs);
+        }
+
+        // Clothing lies over a marking as over the part it is on.
+        part.WearAll(BodyRigWear.Under);
+        Array.Fill(part.Depth, first.Depth);
+        return Blank(part.Pixels) ? null : part;
     }
 
     /// <summary>Every layer of a doll its template keeps, lowest drawn first. Hair stays a sprite of its own.</summary>
@@ -285,13 +355,7 @@ public sealed partial class BodyRigSystem
         {
             foreach (var marking in worn)
             {
-                if (!_markings.TryGetMarking(marking, out var prototype)
-                    || prototype.MarkingCategory is MarkingCategories.Hair or MarkingCategories.FacialHair or MarkingCategories.Genital)
-                    continue;
-
-                var limb = Array.IndexOf(TemplateLayers, prototype.BodyPart);
-                var onLimb = limb >= 0;
-                if (!onLimb && !LookLayers.TryGetValue(prototype.BodyPart, out limb))
+                if (!_markings.TryGetMarking(marking, out var prototype) || LimbOf(prototype) is var limb && limb < 0)
                     continue;
 
                 foreach (var sprite in prototype.Sprites)
@@ -301,7 +365,8 @@ public sealed partial class BodyRigSystem
                         continue;
 
                     look.Limb = limb;
-                    look.OnLimb = onLimb;
+                    look.OnLimb = TemplateLayers[limb] == prototype.BodyPart;
+                    look.Marking = prototype.ID;
                     look.Name = Loc.GetString($"marking-{prototype.ID}");
                     looks.Add(look);
                 }

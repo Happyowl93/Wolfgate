@@ -410,6 +410,8 @@
                         <Label Text="{Loc 'wg-custom-marking-creator-hint'}" StyleClasses="CreatorFieldLabel" />
                     </BoxContainer>
                 </PanelContainer>
+                <!-- WOLFGATE(BodyRig): says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs) -->
+                <RichTextLabel Name="BodyRigMarkingsNote" Margin="0 0 0 8" Visible="False" />
                 <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
                     <!-- WOLFGATE(Genitals): Genital ignored, so leftover genital markings never show here; anatomy has its own tab. -->
                     <wgh:WolfgateMarkingPicker Name="Markings" IgnoreCategories="Hair,FacialHair,Genital" />

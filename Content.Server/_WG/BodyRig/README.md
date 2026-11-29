@@ -6,7 +6,8 @@ pixel canvas, and clothing drawn for humans is refitted to it with displacement 
 
 Players build them in the character studio (`CharacterStudio`), from the **Custom body** button of the creator's Body
 card. A body starts as all the character's doll draws but its hair: the parts of its species, its eyes and its
-markings, tinted by its skin and eye colour. Each part has four facings
+markings, tinted by its skin and eye colour. After that its species markings are hidden, all but hair and facial hair;
+the creator's Markings tab says so, and the studio adds one as a part. Each part has four facings
 of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
@@ -171,7 +172,9 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - a custom body replaces the species' layers just rebuilt
   - the doll has the profile's custom body
 - [`Content.Client/Lobby/LobbyUIController.cs`](../../../Content.Client/Lobby/LobbyUIController.cs): its own bodies go to every character
-- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml): opens the custom body builder (HumanoidProfileEditor.BodyRig.cs)
+- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml)
+  - opens the custom body builder (HumanoidProfileEditor.BodyRig.cs)
+  - says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs): a custom body's anchors follow the preview's facing
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - player-made bodies and each player's library of them

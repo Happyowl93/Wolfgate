@@ -113,7 +113,7 @@ wg-custom-marking-layer-glow = Glow
 wg-custom-marking-layer-glow-tooltip = Make drawn pixels glow, so they stay bright in the dark (3). Glowing pixels keep their glow when recolored.
 
 wg-custom-marking-editor-canvas-large = 64 canvas
-wg-custom-marking-editor-canvas-large-tooltip = Draw on the whole 64 pixel canvas of your custom body instead of its 32 pixel human frame. What is drawn moves with it. A 64 marking only shows on a 64 custom body.
+wg-custom-marking-editor-canvas-large-tooltip = Draw on the full 64 pixel canvas of your custom body. If this is off, you draw on the 32 pixel human frame. The art keeps its position on the body. A 64 pixel marking shows only on a 64 pixel custom body.
 
 wg-custom-marking-tool-pencil = { $layer ->
     [erase] Pencil (B): erases the body
@@ -199,7 +199,7 @@ cmd-custommarkingblock-blocked = Art blocked.
 cmd-custommarkingblock-unblocked = Art unblocked.
 
 wg-custom-marking-close-title = Unsaved changes
-wg-custom-marking-close-text = There are unsaved changes. Save them before closing, for your character to wear?
+wg-custom-marking-close-text = You have unsaved changes. Save them? Your character then wears them.
 wg-custom-marking-close-save = Save
 wg-custom-marking-close-discard = Close without saving
 wg-custom-marking-close-keep = Keep editing

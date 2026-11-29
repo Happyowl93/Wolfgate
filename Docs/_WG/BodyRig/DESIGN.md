@@ -183,7 +183,8 @@ a body into a few sprites, once per body and set of parts still attached, and ca
 They are written into a `MemoryContentRoot` as RSIs, the way `CustomMarkingResources` does it, under a path keyed by
 the body's hash and the bitmask of parts present. Losing a part is rare, so there are few variants.
 
-On the sprite: the species' base part layers and its markings are hidden; `behind` goes under everything, `body`
+On the sprite: the species' base part layers and its markings are hidden, as they are drawn for a body that isn't
+there (the studio makes a part of one instead); `behind` goes under everything, `body`
 where the base parts were (under the jumpsuit layer), `front` over the clothing layers. All three and every warped
 clothing layer are offset so the frame's centre is the entity's position. Hair and facial hair draw at the hair
 anchor. Custom markings sit around the composites by placement and lose the pixels on a lost part

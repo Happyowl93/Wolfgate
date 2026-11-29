@@ -6,7 +6,8 @@ One editor in the character creator for how a character looks. It edits the bodi
 Players open it from the Custom body button of the creator's Body card, or on a marking by drawing a new one or
 editing one of theirs. They can draw markings on their species' own body and nothing else, or press **Make custom
 body**, which turns all the character is drawn with but its hair into parts that can be redrawn, reshaped, added and
-taken away.
+taken away. A custom body shows none of the species markings the character has after that: **Add a species marking**,
+under the layer list, makes a decoration part of one, on its limb and in the colours it has in the creator.
 
 - The **layer list** on the left is the body's parts as a tree, what is attached to what indented under it, with the
   markings under that. Dragging a part onto another attaches it there; between two it moves it. The canvas draws
@@ -20,7 +21,7 @@ taken away.
   mount, and under Advanced where it draws; a marking's placement and frames.
 - The **dolls** at the bottom are the character as the game draws it, in an outfit, with its helmet up if wanted, and pick the facing. What is
   wrong with the body is said beside them, and clicking that goes to the part at fault.
-- **Left to do**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
+- **Tasks**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
   facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
   everything open on the character.

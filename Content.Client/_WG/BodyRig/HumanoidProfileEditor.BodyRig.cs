@@ -1,6 +1,7 @@
 using Content.Client._WG.BodyRig;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Shared._WG.BodyRig;
+using Robust.Shared.Utility;
 
 namespace Content.Client.Lobby.UI;
 
@@ -10,6 +11,7 @@ public sealed partial class HumanoidProfileEditor
     private void InitializeBodyRig()
     {
         BodyRigButton.OnPressed += _ => OpenBodyRig();
+        BodyRigMarkingsNote.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-body-rig-creator-markings")));
     }
 
     /// <summary>Syncs the button with the loaded profile.</summary>
@@ -24,6 +26,7 @@ public sealed partial class HumanoidProfileEditor
         BodyRigButton.Text = Loc.GetString(Profile?.BodyRig == null
             ? "wg-body-rig-creator-button-none"
             : "wg-body-rig-creator-button-worn");
+        BodyRigMarkingsNote.Visible = Profile?.BodyRig != null && BodyRigButton.Visible;
     }
 
     private void OpenBodyRig()

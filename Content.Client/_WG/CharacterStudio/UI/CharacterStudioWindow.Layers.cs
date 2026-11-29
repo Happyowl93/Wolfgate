@@ -4,7 +4,9 @@ using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 
@@ -23,6 +25,14 @@ public sealed partial class CharacterStudioWindow
     private Button _addMarking = default!;
     private Button _removeMarking = default!;
 
+    /// <summary>Adds one of the character's species markings to a custom body, which shows none of them otherwise.</summary>
+    private OptionButton _regular = default!;
+
+    private readonly List<MarkingPrototype> _regularMarkings = new();
+
+    /// <summary>The character whose markings are listed there.</summary>
+    private HumanoidCharacterProfile? _regularOf;
+
     private Control BuildLayers()
     {
         _tree = new StudioLayerTree { CanDrop = CanDropPart };
@@ -37,6 +47,14 @@ public sealed partial class CharacterStudioWindow
         _removePart = Command("trash", "wg-character-studio-part-remove", RemovePart);
         _partButtons = Row(FieldLabel("wg-character-studio-parts"), _addPart, _copyPart, _mirrorPart, _removePart);
 
+        _regular = new OptionButton { HorizontalExpand = true };
+        _regular.OnItemSelected += args =>
+        {
+            _regular.SelectId(0);
+            if (args.Id > 0 && args.Id <= _regularMarkings.Count)
+                AddRegular(_regularMarkings[args.Id - 1]);
+        };
+
         _customButton = TextButton("wg-character-studio-make-custom", MakeCustom);
         _addMarking = TextButton("wg-character-studio-marking-add", AddMarking);
         _addMarking.HorizontalExpand = true;
@@ -48,6 +66,7 @@ public sealed partial class CharacterStudioWindow
             new ScrollContainer { HScrollEnabled = false, VerticalExpand = true, Children = { _tree } },
             _customButton,
             _partButtons,
+            _regular,
             Row(_addMarking, _removeMarking));
         column.SetWidth = LeftWidth;
         return Card(column);
@@ -80,6 +99,8 @@ public sealed partial class CharacterStudioWindow
 
         _customButton.Visible = body == null && BodiesEnabled;
         _partButtons.Visible = body != null;
+        _regular.Visible = body != null;
+        FillRegular();
         var full = body != null && body.Parts.Count >= MaxParts
             ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
             : null;
@@ -89,6 +110,8 @@ public sealed partial class CharacterStudioWindow
         var crowded = body != null && PickedPart != null && body.Parts.Count + StudioBody.Subtree(body, _pick.Id).Count > MaxParts
             ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
             : null;
+        Allow(_regular, Loc.GetString("wg-character-studio-regular-tooltip"),
+            full ?? (_regularMarkings.Count == 0 ? Loc.GetString("wg-character-studio-reason-regular") : null));
         Allow(_copyPart, Loc.GetString("wg-character-studio-part-copy"), unpicked ?? crowded);
         Allow(_mirrorPart, Loc.GetString("wg-character-studio-part-mirror"), unpicked ?? crowded);
         Allow(_removePart, Loc.GetString("wg-character-studio-part-remove"), unpicked);
@@ -96,6 +119,53 @@ public sealed partial class CharacterStudioWindow
             _doc.Markings.Count >= MaxWorn ? Loc.GetString("wg-custom-marking-reason-worn-full", ("max", MaxWorn)) : null);
         Allow(_removeMarking, Loc.GetString("wg-character-studio-marking-remove-tooltip"),
             PickedMarking == null ? Loc.GetString("wg-character-studio-reason-pick-marking") : null);
+    }
+
+    /// <summary>Lists the markings the character has now. It can be given others while the studio is open.</summary>
+    private void FillRegular()
+    {
+        ReadCharacter();
+        if (_regularOf == _character && _regular.ItemCount > 0)
+            return;
+
+        _regularOf = _character;
+        _regularMarkings.Clear();
+        _regularMarkings.AddRange(_bodies.PartMarkings(_character?.Appearance.Markings ?? new List<Marking>()));
+        _regular.Clear();
+        _regular.AddItem(Loc.GetString("wg-character-studio-regular"), 0);
+        for (var i = 0; i < _regularMarkings.Count; i++)
+        {
+            _regular.AddItem(Loc.GetString($"marking-{_regularMarkings[i].ID}"), i + 1);
+        }
+    }
+
+    /// <summary>Adds a species marking to the body as decoration, on the limb it belongs on.</summary>
+    private void AddRegular(MarkingPrototype prototype)
+    {
+        if (_doc.Body is not { } body || _character == null || body.Parts.Count >= MaxParts)
+            return;
+
+        var doll = MakeSpeciesDoll(_character);
+        var marking = _bodies.MakeMarking(doll, prototype.ID, MaxParts - body.Parts.Count);
+        _entMan.DeleteEntity(doll);
+        if (marking == null)
+        {
+            SetStatus(Loc.GetString("wg-character-studio-regular-blank"), true);
+            return;
+        }
+
+        var picked = PickedPart != null ? _pick.Id : -1;
+        StudioBody.AddMarking(StudioDocument.Copy(body), marking, picked, out var cut);
+        var grow = cut && body.Canvas < BodyRigRules.MaxCanvas && _bodies.Limits.MaxCanvas >= BodyRigRules.MaxCanvas;
+        _hidden.Clear();
+        EditBody(edited =>
+        {
+            if (grow)
+                StudioBody.Resize(edited, BodyRigRules.MaxCanvas);
+
+            _pick = StudioPick.Part(StudioBody.AddMarking(edited, marking, picked, out cut));
+        });
+        SetAdded(Loc.GetString($"marking-{prototype.ID}"), grow, cut);
     }
 
     /// <summary>Most parts a body can have here.</summary>
@@ -206,10 +276,15 @@ public sealed partial class CharacterStudioWindow
         if (_character is not { } character)
             return _bodies.Template(SharedHumanoidAppearanceSystem.DefaultSpecies, Sex.Male);
 
-        var doll = _lobby.LoadProfileEntity(character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>()), null, false);
+        var doll = MakeSpeciesDoll(character);
         var body = _bodies.Template(character.Species, character.Sex, doll);
         _entMan.DeleteEntity(doll);
         return body;
+    }
+
+    private EntityUid MakeSpeciesDoll(HumanoidCharacterProfile character)
+    {
+        return _lobby.LoadProfileEntity(character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>()), null, false);
     }
 
     /// <summary>Goes back to the species' own body.</summary>

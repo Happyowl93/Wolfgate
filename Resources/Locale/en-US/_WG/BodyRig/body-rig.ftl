@@ -2,7 +2,8 @@
 
 wg-body-rig-creator-button-none = Custom body...
 wg-body-rig-creator-button-worn = Custom body (worn)...
-wg-body-rig-creator-tooltip = Open the character studio on your character's body, to redraw it in any shape. The species still decides voice, diet and biology.
+wg-body-rig-creator-tooltip = Open your character in the character studio. There you can change the shape of the body. The species still sets the voice, the diet and the biology.
+wg-body-rig-creator-markings = Your character has a custom body. Only hair and facial hair show on it. To show a different marking, open the custom body and use Add a species marking.
 
 ## A species' parts
 
@@ -23,47 +24,47 @@ wg-body-rig-look-other = Feature
 
 ## Errors
 
-wg-body-rig-error-invalid = The body is malformed.
-wg-body-rig-error-canvas = The canvas must be 32 or 64 pixels square.
-wg-body-rig-error-frame = The frame must lie inside the canvas.
-wg-body-rig-error-parts = A body needs at least one part, and at most 24.
-wg-body-rig-error-loop = Parts can't be attached to each other in a loop.
-wg-body-rig-error-torso = A body needs exactly one torso.
-wg-body-rig-error-torso-part = A torso can't be kept as a part. Save the body instead.
-wg-body-rig-error-head = A body can have at most one head.
-wg-body-rig-error-holders = At most 4 parts of a body can hold items.
-wg-body-rig-error-segments = At most 4 parts of a body can be segments.
-wg-body-rig-error-movers = At most 4 parts of a body can carry it.
-wg-body-rig-error-mounts = A body has more gear mounts than this server allows.
-wg-body-rig-error-mount = A part has a gear mount that no longer exists.
-wg-body-rig-error-abilities = Decoration, the torso and the head can't hold items or carry the body.
-wg-body-rig-error-anchor = An anchor is further away than the canvas is wide.
-wg-body-rig-error-blank = Nothing is drawn on the part yet.
-wg-body-rig-error-small = Every facing must show at least 60 pixels inside the frame.
-wg-body-rig-error-missing = That saved body no longer exists.
-wg-body-rig-error-full = Your saved bodies are full. Delete one first.
-wg-body-rig-error-full-parts = Your saved parts are full. Delete one first.
-wg-body-rig-error-blocked = That body has been blocked by an admin.
-wg-body-rig-error-daily = You've saved too many new bodies and parts today. Try again tomorrow, or save over one you have.
-wg-body-rig-error-unlisted = An admin took that out of the shared library, so it can't be shared.
-wg-body-rig-error-banned = An admin stopped you from sharing bodies and parts.
-wg-body-rig-error-disabled = Custom bodies are turned off on this server.
-wg-body-rig-error-cooldown = Wait a moment before saving again.
-wg-body-rig-error-failed = The body couldn't be saved.
+wg-body-rig-error-invalid = The body data is incorrect.
+wg-body-rig-error-canvas = The canvas must be 32x32 or 64x64 pixels.
+wg-body-rig-error-frame = The frame must be inside the canvas.
+wg-body-rig-error-parts = A body must have 1 to 24 parts.
+wg-body-rig-error-loop = You cannot attach parts to each other in a loop.
+wg-body-rig-error-torso = A body must have one torso.
+wg-body-rig-error-torso-part = You cannot keep a torso as a part. Save the body.
+wg-body-rig-error-head = A body can have only one head.
+wg-body-rig-error-holders = A maximum of 4 parts can hold items.
+wg-body-rig-error-segments = A maximum of 4 parts can be body segments.
+wg-body-rig-error-movers = A maximum of 4 parts can support the body.
+wg-body-rig-error-mounts = The body has too many gear mounts for this server.
+wg-body-rig-error-mount = A part has a gear mount that is not available.
+wg-body-rig-error-abilities = A decoration, the torso or the head cannot hold items or support the body.
+wg-body-rig-error-anchor = An anchor is too far from its initial position.
+wg-body-rig-error-blank = The part has no art.
+wg-body-rig-error-small = Each facing must show a minimum of 60 pixels in the frame.
+wg-body-rig-error-missing = The saved body is not available.
+wg-body-rig-error-full = You have the maximum number of saved bodies. Delete a body first.
+wg-body-rig-error-full-parts = You have the maximum number of saved parts. Delete a part first.
+wg-body-rig-error-blocked = An admin blocked this body.
+wg-body-rig-error-daily = You saved the maximum number of new bodies and parts for today. Try again tomorrow, or replace a saved item.
+wg-body-rig-error-unlisted = An admin removed this item from the shared library. You cannot share it.
+wg-body-rig-error-banned = An admin does not let you share bodies and parts.
+wg-body-rig-error-disabled = Custom bodies are off on this server.
+wg-body-rig-error-cooldown = Wait a moment. Then save again.
+wg-body-rig-error-failed = The server cannot save the body.
 
 ## Admin
 
 wg-body-rig-admin-remove = Remove custom body
 wg-body-rig-admin-block = Block custom body
 
-cmd-bodyrigblock-desc = Blocks a custom body by hash, taking it off every character and refusing it from now on, or lifts a block.
+cmd-bodyrigblock-desc = Blocks a custom body by its hash and removes it from all characters. It can also remove a block.
 cmd-bodyrigblock-help = Usage: { $command } <hash> [blocked: true/false]
-cmd-bodyrigblock-invalid-args = Expected a body hash from the admin log, and optionally true or false.
+cmd-bodyrigblock-invalid-args = Give a body hash from the admin log. You can also give true or false.
 cmd-bodyrigblock-unknown = No body has that hash.
 cmd-bodyrigblock-blocked = Body blocked.
 cmd-bodyrigblock-unblocked = Body unblocked.
 
-cmd-bodyriglibrary-desc = Opens the admin library of custom bodies and parts, to look through them and take bad ones out.
+cmd-bodyriglibrary-desc = Opens the admin library of custom bodies and parts. Use it to find and remove bad items.
 cmd-bodyriglibrary-help = Usage: { $command }
 
 ## Admin library
@@ -75,18 +76,18 @@ wg-body-rig-admin-filter-shared = Shared
 wg-body-rig-admin-filter-saved = In any library
 wg-body-rig-admin-filter-unlisted = Removed
 wg-body-rig-admin-filter-blocked = Blocked
-wg-body-rig-admin-search = Search names, players and hashes
+wg-body-rig-admin-search = Search for names, players and hashes
 wg-body-rig-admin-newer = Newer
 wg-body-rig-admin-older = Older
 wg-body-rig-admin-refresh = Refresh
-wg-body-rig-admin-loading = Loading...
-wg-body-rig-admin-none = Nothing here.
-wg-body-rig-admin-page = Page { $page }, newest first
-wg-body-rig-admin-error = That didn't work. Refresh and try again; the server log says why.
-wg-body-rig-admin-pick = Pick one on the left to see all of it.
+wg-body-rig-admin-loading = Load in progress...
+wg-body-rig-admin-none = There are no items.
+wg-body-rig-admin-page = Page { $page } (newest first)
+wg-body-rig-admin-error = The command failed. Refresh the list and try again. The server log shows the cause.
+wg-body-rig-admin-pick = Select an item on the left to see its data.
 wg-body-rig-admin-unnamed = (in no library)
-wg-body-rig-admin-by = by { $player }, { $time } UTC
-wg-body-rig-admin-by-banned = by { $player } (can't share), { $time } UTC
+wg-body-rig-admin-by = By { $player }, { $time } UTC
+wg-body-rig-admin-by-banned = By { $player } (cannot share), { $time } UTC
 wg-body-rig-admin-use = In { $kept ->
     [one] { $kept } library
    *[other] { $kept } libraries
@@ -98,22 +99,22 @@ wg-body-rig-admin-state-shared = shared
 wg-body-rig-admin-state-unlisted = removed
 wg-body-rig-admin-state-blocked = blocked
 wg-body-rig-admin-unlist = Remove from shared
-wg-body-rig-admin-unlist-tooltip = Takes it out of the shared library, every copy of it too, and lets nobody share it again. Those who have it keep it.
+wg-body-rig-admin-unlist-tooltip = Removes the item and all its copies from the shared library. Players cannot share it again, but they keep the copies that they have.
 wg-body-rig-admin-list = Allow sharing
 wg-body-rig-admin-list-tooltip = Lets its owners share it again.
 wg-body-rig-admin-block-art = Block
-wg-body-rig-admin-block-art-tooltip = Takes it off every character and refuses it from now on. Bodies that a part was added to are other bodies, and stay: block those too.
+wg-body-rig-admin-block-art-tooltip = Removes the item from all characters. Players cannot use it again. This does not block other bodies that contain the part. Block those bodies also.
 wg-body-rig-admin-unblock-art = Unblock
-wg-body-rig-admin-unblock-art-tooltip = Lets players save and wear it again.
-wg-body-rig-admin-ban = Stop player sharing
-wg-body-rig-admin-ban-tooltip = Takes all { $player } shares out of the shared library and lets them share nothing more. They keep their bodies and parts.
+wg-body-rig-admin-unblock-art-tooltip = Lets players save and wear the item again.
+wg-body-rig-admin-ban = Do not let player share
+wg-body-rig-admin-ban-tooltip = Removes all the items of { $player } from the shared library. { $player } cannot share items again, but keeps their bodies and parts.
 wg-body-rig-admin-unban = Let player share
 wg-body-rig-admin-unban-tooltip = Lets { $player } share bodies and parts again.
 wg-body-rig-admin-sure = Are you sure?
-wg-body-rig-admin-missing = Its art is gone or can't be read.
-wg-body-rig-admin-whole = All of it
+wg-body-rig-admin-missing = The art is missing or is damaged.
+wg-body-rig-admin-whole = Full body
 wg-body-rig-admin-part-name = { $name } ({ $kind })
 
-wg-body-rig-surgery-misfit = That limb goes nowhere on them.
-surgery-popup-step-WGSurgeryStepReattachLimb = {$user} is attaching a limb onto {$target}'s {$part}!
-surgery-popup-step-WGSurgeryStepSealLimb = {$user} is sealing the wounds on {$target}'s {$part}.
+wg-body-rig-surgery-misfit = This limb does not fit on the patient.
+surgery-popup-step-WGSurgeryStepReattachLimb = {$user} attaches a limb to {$target}'s {$part}!
+surgery-popup-step-WGSurgeryStepSealLimb = {$user} seals the wounds on {$target}'s {$part}.

@@ -59,7 +59,7 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
 - **Clothing is a mode of its own**, next to Draw and Arrange, and the wears figure moved there from the part's
   inspector. A limb is dressed in all garments at once, with the hand or foot on it: as a part of the figure, wrapped,
   under clothing or bare, or by its kind. With no limb picked, **All by kind** dresses the whole body. A choice per limb
-  and garment, which it was at first, is seventeen times four on a taur; that is behind **Garment by garment**, with a
+  and garment, which it was at first, is seventeen times four on a taur; that is behind **For each garment**, with a
   note on why a limb shows no cloth. Wrapping a limb there goes for the uniform and the suit: a suit that encloses the
   body hides the uniform, and a barrel wrapped in that alone was naked in every hardsuit. A limb dressed differently in
   each garment is listed garment by garment, as no button is lit for it. The canvas colours each limb as the part of the figure it takes cloth from and
@@ -87,6 +87,11 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
   a garment's map, since a map that tried to dress a snout would pull the collar onto it. Hair stays the game's own,
   on its anchor, and the genital layers are never copied. A look that doesn't fit in 24 parts is merged with its
   neighbours, and the canvas is 64 only when something reaches out of 32.
+- **A species marking can be added later.** It is read off a doll of the species' body, as a new custom body is, and
+  put right over the limb it belongs on: the picked part if it is of that kind and side, else the first that is, else
+  the torso. Each facing moves it by how far the middle of that limb is from where the species has it.
+- **Player text is Simplified Technical English** (ASD-STE100): short sentences with one instruction each, the active
+  voice, no contractions, and one word for one meaning ("select", "attach", "a maximum of").
 - **Colour is one of three** (as drawn, skin, eyes) in the byte that held the skin flag, so stored bodies read as
   before and keep their hashes.
 - **Arrange moves every facing** as it would see the move: mirrored from behind, up and down only from the sides. The
@@ -106,7 +111,7 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
 
 Known limits:
 
-- A marking's glow and shader don't carry over to the part it becomes. Ears, wings and tails that the species draws
+- A marking's glow and shader don't carry over to the part it becomes, and it no longer follows changes to it in the creator. Ears, wings and tails that the species draws
   over clothing draw over helmets too.
 - Other readers look for legs by type and don't see a tail that carries the body: limping from wounds
   (`WoundDamageComponents.MobilityParts`), the chassis panel, the synthetic HUD and the NPC medic among them.

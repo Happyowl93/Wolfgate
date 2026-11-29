@@ -806,6 +806,87 @@ public sealed class CharacterStudioTest : InteractionTest
         });
     }
 
+    /// <summary>A custom body shows no species markings, so the studio adds one as decoration where its limb is.</summary>
+    [Test]
+    public async Task RegularMarkingsBecomeParts()
+    {
+        var tail = Client.ProtoMan.EnumeratePrototypes<MarkingPrototype>()
+            .First(m => m.BodyPart == HumanoidVisualLayers.Tail && m.SpeciesRestrictions?.Contains("Reptilian") == true);
+        var plain = HumanoidCharacterProfile.DefaultWithSpecies("Reptilian");
+        var none = plain.WithCharacterAppearance(plain.Appearance.WithMarkings(new List<Marking>()));
+        var tailed = plain.WithCharacterAppearance(plain.Appearance.WithMarkings(new List<Marking>
+        {
+            new(tail.ID, Enumerable.Repeat(Color.Red, tail.Sprites.Count).ToList()),
+        }));
+
+        async Task Add()
+        {
+            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddRegular", Private)!.Invoke(_window, new object[] { tail }));
+            await RunTicks(5);
+        }
+
+        await Reopen(tailed);
+        await Click("_customButton");
+        var template = Doc.Body!;
+
+        await Reopen(none);
+        Assert.That(Control<OptionButton>("_regular").Visible, Is.False, "A species' body shows them already.");
+        await Click("_customButton");
+        var bare = Doc.Body!;
+        Assert.That(Control<OptionButton>("_regular").Visible, Is.True);
+        Assert.That(Control<OptionButton>("_regular").Disabled, Is.True, "There are none to add.");
+
+        _profile = tailed;
+        await RunTicks(5);
+        Assert.That(Control<OptionButton>("_regular").Disabled, Is.False, "The character was given one while the studio is open.");
+        Assert.That(Control<OptionButton>("_regular").ItemCount, Is.EqualTo(2));
+
+        await Add();
+        var body = Doc.Body!;
+        var part = body.Parts[^1];
+        var name = template.Parts.Select(p => p.Name).Except(bare.Parts.Select(p => p.Name)).First();
+        var like = template.Parts.FindLast(p => p.Name == name)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(BodyRigRules.Validate(StudioDocument.Copy(body), Client.System<ClientBodyRigSystem>().Limits), Is.Null);
+            Assert.That(body.Parts, Has.Count.EqualTo(template.Parts.Count));
+            Assert.That(body.Parts[part.Parent].Kind, Is.EqualTo(BodyRigKind.Torso), "A tail is on the torso.");
+            Assert.That(part.Name, Is.EqualTo(name));
+            Assert.That(part.Kind, Is.EqualTo(BodyRigKind.None));
+            Assert.That(part.Tint, Is.EqualTo(like.Tint));
+            Assert.That(part.Wears, Is.EqualTo(like.Wears));
+            Assert.That(part.Depth, Is.EqualTo(like.Depth));
+            Assert.That(body.Canvas, Is.EqualTo(template.Canvas));
+            Assert.That(part.Pixels, Is.EqualTo(like.Pixels), "It looks as it does on the species' body.");
+        });
+
+        await Click("_undoButton");
+        Assert.That(Doc.Body!.Parts, Has.Count.EqualTo(bare.Parts.Count));
+        await Client.WaitPost(() =>
+        {
+            typeof(CharacterStudioWindow).GetMethod("EditBody", Private)!.Invoke(_window, new object[]
+            {
+                (Action<BodyRigData>) (edited =>
+                {
+                    StudioBody.Resize(edited, BodyRigRules.MaxCanvas);
+                    StudioBody.Move(edited, new List<int> { 0 }, Enumerable.Repeat(new Vector2i(0, -3), BodyRigRules.Facings).ToArray());
+                }),
+            });
+        });
+        await RunTicks(5);
+        var torso = Doc.Body!;
+        await Add();
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (StudioBody.Centre(body, body.Parts.Count - 1, f) is not { } was)
+                continue;
+
+            var frame = new Vector2(torso.FrameX - body.FrameX, torso.FrameY - body.FrameY);
+            var now = StudioBody.Centre(Doc.Body!, Doc.Body!.Parts.Count - 1, f);
+            Assert.That((now!.Value - was - frame - new Vector2(0, -3)).Length(), Is.LessThan(0.01f), $"It moved with the torso, facing {f}.");
+        }
+    }
+
     /// <summary>Closes the studio and opens it on another character.</summary>
     private async Task Reopen(HumanoidCharacterProfile profile)
     {

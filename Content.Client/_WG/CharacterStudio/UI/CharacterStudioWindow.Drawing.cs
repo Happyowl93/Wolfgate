@@ -898,5 +898,7 @@ public sealed partial class CharacterStudioWindow
         // The body is read for Alt+click as well as for the picker, so it is kept fresh under the cursor.
         _sampler.Active = _tool == Tool.Picker || _canvas.Hover != null;
         Play(args.DeltaSeconds);
+        if (!_released && _profile() is { } character && character != _regularOf)
+            FillLayers();
     }
 }

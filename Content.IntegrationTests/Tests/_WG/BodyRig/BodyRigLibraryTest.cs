@@ -88,6 +88,8 @@ public sealed class BodyRigLibraryTest
         Assert.That(await Listed(), Is.EqualTo(new[] { hashes[0] }));
         Assert.That((await db.SetBodyRigPublishedAsync(user, ids[1], true)).Error, Is.EqualTo("wg-body-rig-error-blocked"), "A blocked body isn't shared.");
 
+        // Their art isn't a body, so no later test on this server may find it shared.
+        await db.DeleteBodyRigAsync(user, ids[0]);
         await pair.CleanReturnAsync();
     }
 
@@ -167,6 +169,9 @@ public sealed class BodyRigLibraryTest
         Assert.That(await db.SetBodyRigSharingBanAsync(maker, false, "admin"), Is.True);
         Assert.That((await db.SetBodyRigPublishedAsync(maker, second, true)).Error, Is.Null);
 
+        // Their art isn't a body, so no later test on this server may find it shared.
+        await db.DeleteBodyRigAsync(maker, second);
+        await db.DeleteBodyRigAsync(maker, made);
         await pair.CleanReturnAsync();
     }
 }

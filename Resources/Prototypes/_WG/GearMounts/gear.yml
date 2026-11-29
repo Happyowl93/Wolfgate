@@ -15,7 +15,7 @@
   parent: WGClothingMountBase
   id: WGClothingMountSaddlebags
   name: saddlebags
-  description: Two leather bags joined by a yoke, for a body with somewhere to hang them.
+  description: Two leather bags with a yoke between them. They fit a body that has a pack mount.
   components:
   - type: Sprite
     sprite: _WG/GearMounts/saddlebags.rsi
@@ -43,7 +43,7 @@
   parent: WGClothingMountBase
   id: WGClothingMountBand
   name: brass band
-  description: A wide brass ring, worn around a tail, a horn or whatever else has room for it.
+  description: A wide brass ring. It fits a body part that has a band mount, such as a tail or a horn.
   components:
   - type: Sprite
     sprite: _WG/GearMounts/band.rsi
