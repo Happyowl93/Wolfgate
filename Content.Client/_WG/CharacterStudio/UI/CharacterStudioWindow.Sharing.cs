@@ -110,7 +110,10 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        SaveCopy(StudioBody.Extract(_doc.Body!, _pick.Id), PartName(_pick.Id), true);
+        // Another body has frames of its own, which these wouldn't go with.
+        var loose = StudioBody.Extract(_doc.Body!, _pick.Id);
+        loose.Animations.Clear();
+        SaveCopy(loose, PartName(_pick.Id), true);
     }
 
     /// <summary>Saves a body or a part to the player's library, once the server takes the next.</summary>

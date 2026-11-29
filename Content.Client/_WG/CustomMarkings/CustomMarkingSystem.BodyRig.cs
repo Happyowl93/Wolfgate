@@ -228,7 +228,14 @@ public sealed partial class CustomMarkingSystem
     /// What to draw for a marking on a custom body: the drawing without what lies on a lost part or, with the reach
     /// limit, off the body. Null for art that can't be read.
     /// </summary>
-    private Shown? ArtForRig(Entity<SpriteComponent?> sprite, CustomMarking marking, RSI whole, BodyRigVariant rig, int canvas)
+    /// <param name="posed">The frame the body is in, which moves the art along with the parts it lies on.</param>
+    private Shown? ArtForRig(
+        Entity<SpriteComponent?> sprite,
+        CustomMarking marking,
+        RSI whole,
+        BodyRigVariant rig,
+        int canvas,
+        BodyRigPosed? posed = null)
     {
         var extras = FindRigExtras(sprite);
         var sections = RigSectionsFor(rig, extras, canvas, marking.Placement, out var body);
@@ -243,6 +250,9 @@ public sealed partial class CustomMarkingSystem
         {
             key.Append(extra.Hidden ? '-' : '+');
         }
+
+        if (posed != null)
+            key.Append('|').Append(posed.Trigger).Append(posed.Index);
 
         var cutKey = key.ToString();
         if (_cut.TryGetValue(cutKey, out var known))
@@ -259,14 +269,37 @@ public sealed partial class CustomMarkingSystem
         }
 
         var limbs = rig.Rig.Parts.Count;
-        return _cut[cutKey] = CutBy(marking.Hash, whole, (facing, x, y) =>
+        var torso = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Back, -1);
+        var head = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Hair, -1);
+        // Art at the hair anchor is moved with the hair already.
+        var anchored = IsHairAnchored(marking.Placement, canvas);
+        return _cut[cutKey] = CutBy(marking.Hash, whole, Gone, posed == null ? null : Move);
+
+        bool Gone(int facing, int x, int y)
         {
             var owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
             if (owner == CustomMarkingSections.None)
                 return reach;
 
             return owner <= limbs ? !showing[orders[facing][owner - 1]] : extras[owner - 1 - limbs].Hidden;
-        });
+        }
+
+        (Vector2i, int) Move(int facing, int x, int y)
+        {
+            int owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
+            var part = owner == CustomMarkingSections.None ? torso : owner <= limbs ? orders[facing][owner - 1] : head;
+            var by = part < 0 ? Vector2i.Zero : posed!.Moves[part][facing];
+            return (anchored && head >= 0 ? by - posed!.Moves[head][facing] : by, owner);
+        }
+    }
+
+    /// <summary>What to draw for a marking in each frame of a body's animations, made when the frame first shows.</summary>
+    private Func<BodyRigPosed, Shown?> PosesOf(Entity<SpriteComponent?> sprite, CustomMarking marking, RSI whole, BodyRigVariant rig, int canvas)
+    {
+        var made = new Dictionary<BodyRigPosed, Shown?>();
+        return posed => made.TryGetValue(posed, out var known)
+            ? known
+            : made[posed] = ArtForRig(sprite, marking, whole, rig, canvas, posed);
     }
 
     /// <summary>
@@ -304,9 +337,27 @@ public sealed partial class CustomMarkingSystem
         return placement == CustomMarkingPlacement.Hair && canvas == CustomMarkingRules.FrameSize;
     }
 
-    /// <summary>Puts a marking's layer where it sits on a custom body: offset with the composites, or at the hair anchor.</summary>
-    private void PlaceOnRig(Entity<SpriteComponent?> sprite, CustomMarking marking, int canvas, string key, int layer)
+    /// <summary>
+    /// Puts a marking's layer where it sits on a custom body, offset with the composites or at the hair anchor, and has
+    /// it follow the body's animations.
+    /// </summary>
+    private void PlaceOnRig(
+        Entity<SpriteComponent?> sprite,
+        CustomMarking marking,
+        int canvas,
+        string key,
+        int layer,
+        RSI standing,
+        Func<BodyRigPosed, Shown?> poses,
+        Func<Shown, RSI?> art)
     {
+        _bodyRig.FollowFrames(sprite.Owner, key, posed =>
+        {
+            var shown = posed == null ? null : poses(posed);
+            var rsi = shown == null ? standing : art(shown) ?? standing;
+            if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
+                _sprite.LayerSetRsi(sprite, index, rsi, CustomMarkingResources.State);
+        });
         _sprite.LayerSetOffset(sprite, layer, CanvasOffset(sprite.Owner, canvas));
         if (IsHairAnchored(marking.Placement, canvas))
             _bodyRig.AnchorLayer(sprite.Owner, key, BodyRigAnchorSlot.Hair);

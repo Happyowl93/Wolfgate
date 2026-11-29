@@ -75,6 +75,7 @@ public sealed partial class CharacterStudioWindow
         UpdateTools();
         _filling = true;
         FillInspector();
+        FillPoses();
         _filling = false;
     }
 
@@ -85,6 +86,7 @@ public sealed partial class CharacterStudioWindow
         {
             StudioMode.Arrange when !CanDraw => NothingPicked,
             StudioMode.Clothing or StudioMode.Anchors or StudioMode.Frame when _doc.Body == null => Loc.GetString("wg-character-studio-reason-custom"),
+            StudioMode.Clothing or StudioMode.Anchors or StudioMode.Frame when PoseFrame != null => Loc.GetString("wg-character-studio-reason-standing"),
             StudioMode.Frame when _doc.Body!.Canvas == BodyRigRules.FrameSize => Loc.GetString("wg-character-studio-reason-frame"),
             _ => null,
         };
@@ -106,7 +108,7 @@ public sealed partial class CharacterStudioWindow
     private void UpdateStack()
     {
         _centres.Clear();
-        var body = _doc.Body;
+        var body = ShownBody;
         if (body != null)
         {
             for (var i = 0; i < body.Parts.Count; i++)
@@ -116,6 +118,7 @@ public sealed partial class CharacterStudioWindow
         }
 
         UpdateClothingPixels();
+        UpdateGhost();
         _showBones.Visible = body != null;
         _isolate.Visible = PickedPart != null;
         _canvas.ArtTint = PickedPart is { } tinted ? BodyRigRules.TintOf(tinted, Skin, Eyes) : Color.White;
@@ -221,6 +224,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body is not { } body)
             return;
 
+        DrawGhost(handle);
         if (_showBones.Pressed && _mode is StudioMode.Draw or StudioMode.Arrange)
             DrawBones(handle, body, cell);
 
@@ -478,7 +482,7 @@ public sealed partial class CharacterStudioWindow
         if (MarkingAt(pixel, false) is { } over)
             return StudioPick.Marking(over);
 
-        if (_doc.Body is { } body)
+        if (ShownBody is { } body)
         {
             var at = Art.Size == body.Canvas ? pixel : pixel + new Vector2i(body.FrameX, body.FrameY);
             var order = CustomMarkingSystem.RigOrder(body, Facing);

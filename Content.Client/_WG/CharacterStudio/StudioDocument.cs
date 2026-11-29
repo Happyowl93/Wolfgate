@@ -290,6 +290,7 @@ public sealed class StudioDocument
             copy.Anchors.Add(anchor.Clone());
         }
 
+        copy.Animations = body.Animations.ConvertAll(animation => animation.Clone());
         return copy;
     }
 }

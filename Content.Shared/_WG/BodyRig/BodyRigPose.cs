@@ -1,0 +1,88 @@
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>Puts a body in a frame of an animation.</summary>
+public static class BodyRigPose
+{
+    /// <summary>How far each part is from where it stands in a frame, by part and facing: its own move and its parents'.</summary>
+    public static Vector2i[][] Moves(BodyRigData rig, BodyRigFrame frame)
+    {
+        var moves = new Vector2i[rig.Parts.Count][];
+        for (var i = 0; i < moves.Length; i++)
+        {
+            moves[i] = new Vector2i[BodyRigRules.Facings];
+            var at = i;
+            // Parts not validated yet may form a loop.
+            for (var steps = 0; at >= 0 && at < moves.Length && steps <= moves.Length; steps++)
+            {
+                if (frame.Get(at) is { } changed)
+                {
+                    for (var f = 0; f < BodyRigRules.Facings; f++)
+                    {
+                        moves[i][f] += new Vector2i(changed.X[f], changed.Y[f]);
+                    }
+                }
+
+                at = rig.Parts[at].Parent;
+            }
+        }
+
+        return moves;
+    }
+
+    /// <summary>The body as it is in a frame, without its animations. What didn't change is shared with it.</summary>
+    public static BodyRigData Apply(BodyRigData rig, BodyRigFrame frame)
+    {
+        var moves = Moves(rig, frame);
+        var posed = new BodyRigData { Canvas = rig.Canvas, FrameX = rig.FrameX, FrameY = rig.FrameY, Anchors = rig.Anchors };
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            var part = rig.Parts[i];
+            if (frame.Get(i)?.Pixels is { } drawn)
+                part = part.With(drawn);
+            else if (!Array.TrueForAll(moves[i], move => move == Vector2i.Zero))
+                part = part.With(Shift(part.Pixels, rig.Canvas, moves[i]));
+
+            posed.Parts.Add(part);
+        }
+
+        return posed;
+    }
+
+    /// <summary>The part that what sits at an anchor moves with, or -1 for none.</summary>
+    public static int Carrier(BodyRigData rig, BodyRigAnchorSlot slot, int part)
+    {
+        if (BodyRigRules.IsPartAnchor(slot))
+            return part;
+
+        var head = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
+        if (head >= 0 && slot is BodyRigAnchorSlot.Hair or BodyRigAnchorSlot.Head or BodyRigAnchorSlot.Eyes or BodyRigAnchorSlot.Mask or BodyRigAnchorSlot.Ears)
+            return head;
+
+        return rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
+    }
+
+    /// <summary>Moves each facing of a sheet by its own offset. What leaves the canvas is lost.</summary>
+    public static byte[] Shift(byte[] pixels, int canvas, Vector2i[] by)
+    {
+        var shifted = new byte[pixels.Length];
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var left = Math.Max(0, by[f].X);
+            var width = canvas - Math.Abs(by[f].X);
+            if (width <= 0)
+                continue;
+
+            for (var y = Math.Max(0, by[f].Y); y < canvas && y - by[f].Y < canvas; y++)
+            {
+                Array.Copy(
+                    pixels,
+                    BodyRigRules.PixelIndex(canvas, f, left - by[f].X, y - by[f].Y),
+                    shifted,
+                    BodyRigRules.PixelIndex(canvas, f, left, y),
+                    width * 4);
+            }
+        }
+
+        return shifted;
+    }
+}

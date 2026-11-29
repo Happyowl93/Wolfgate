@@ -19,6 +19,10 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   marking under the cursor; the marking editor's other shortcuts are kept.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
   mount, and under Advanced where it draws; a marking's placement and frames.
+- **Walk animation**, at the top of the inspector, holds the frames the game plays while the character moves. Press
+  **Make frames**, then pick a frame by its number: Arrange moves a part there, Draw draws it again for that frame only,
+  and **Standing** goes back. Frames have times, can be copied, reordered and played on the dolls (Space; `[` and `]`
+  go from one to the next).
 - The **dolls** at the bottom are the character as the game draws it, in an outfit, with its helmet up if wanted, and pick the facing. What is
   wrong with the body is said beside them, and clicking that goes to the part at fault.
 - **Tasks**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
@@ -34,7 +38,8 @@ under the layer list, makes a decoration part of one, on its limb and in the col
 Without `wg.body_rig.enabled` the studio only edits markings.
 
 Entry points: `CharacterStudioUIController` (one studio at a time), `CharacterStudioWindow` (a partial per panel),
-`StudioDocument` (what is open, and its undo steps), `StudioDraft` (the same as bytes), `StudioBody` (edits of a body),
+`StudioDocument` (what is open, and its undo steps), `StudioDraft` (the same as bytes), `StudioBody` (edits of a body;
+`.Motion` keeps its frames right),
 `StudioChecklist` (what is left to do on one), `StudioLibraryWindow`, `StudioStack` (a custom body
 under the pen, drawn part by part), `StudioLayerTree`. The canvas, the frame strip and the colour sampler are
 `CustomMarkings`' own.
@@ -52,6 +57,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 ### Client
 
 - [`Content.Client/_WG/CharacterStudio/StudioBody.cs`](StudioBody.cs)
+- [`Content.Client/_WG/CharacterStudio/StudioBody.Motion.cs`](StudioBody.Motion.cs)
 - [`Content.Client/_WG/CharacterStudio/StudioChecklist.cs`](StudioChecklist.cs)
 - [`Content.Client/_WG/CharacterStudio/StudioDocument.cs`](StudioDocument.cs)
 - [`Content.Client/_WG/CharacterStudio/StudioDraft.cs`](StudioDraft.cs)
@@ -67,6 +73,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Inspector.cs`](UI/CharacterStudioWindow.Inspector.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Layers.cs`](UI/CharacterStudioWindow.Layers.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Library.cs`](UI/CharacterStudioWindow.Library.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Motion.cs`](UI/CharacterStudioWindow.Motion.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Preview.cs`](UI/CharacterStudioWindow.Preview.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Sharing.cs`](UI/CharacterStudioWindow.Sharing.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioCanvasHost.cs`](UI/StudioCanvasHost.cs)

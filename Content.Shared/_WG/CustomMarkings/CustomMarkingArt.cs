@@ -442,6 +442,49 @@ public sealed class CustomMarkingArt
         return copy;
     }
 
+    /// <summary>
+    /// A copy with every drawn pixel moved as a function says by facing and position, with what glows. Where two end
+    /// up in one place the one of the higher rank stays; what leaves the canvas is lost.
+    /// </summary>
+    public CustomMarkingArt Moved(Func<int, int, int, (Vector2i By, int Rank)> move)
+    {
+        var moved = new CustomMarkingArt(Size, new byte[Pixels.Length], (int[]) _frameTimes.Clone()) { PingPong = PingPong };
+        Erase.CopyTo(moved.Erase, 0);
+        var ranks = new int[Frames * Size * Size];
+        for (var facing = 0; facing < Facings; facing++)
+        {
+            Array.Fill(ranks, int.MinValue);
+            for (var y = 0; y < Size; y++)
+            {
+                for (var x = 0; x < Size; x++)
+                {
+                    (Vector2i By, int Rank)? to = null;
+                    for (var frame = 0; frame < Frames; frame++)
+                    {
+                        var pixel = GetPixel(frame, facing, x, y);
+                        if (pixel.A == 0)
+                            continue;
+
+                        to ??= move(facing, x, y);
+                        var (tx, ty) = new Vector2i(x, y) + to.Value.By;
+                        if (!InFrame(tx, ty, Size))
+                            continue;
+
+                        var at = (frame * Size + ty) * Size + tx;
+                        if (ranks[at] > to.Value.Rank)
+                            continue;
+
+                        ranks[at] = to.Value.Rank;
+                        moved.SetPixel(frame, facing, tx, ty, pixel);
+                        moved.SetGlow(frame, facing, tx, ty, IsGlowing(frame, facing, x, y));
+                    }
+                }
+            }
+        }
+
+        return moved;
+    }
+
     /// <summary>How long a frame shows, in milliseconds.</summary>
     public int GetFrameTime(int frame)
     {

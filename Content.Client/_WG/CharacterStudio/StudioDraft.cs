@@ -204,6 +204,9 @@ public sealed class StudioDraft
         if (body.Anchors.Exists(anchor => !Holds(body, anchor)))
             return false;
 
+        if (BodyRigRules.CheckAnimations(StudioDocument.Copy(body), BodyRigRules.MaxFramesCap) != null)
+            return false;
+
         var fault = BodyRigRules.Validate(StudioDocument.Copy(body), Unfinished);
         return body.Parts.Count == 0 || fault is null or "wg-body-rig-error-torso" or "wg-body-rig-error-head"
             or "wg-body-rig-error-mounts" or "wg-body-rig-error-small";

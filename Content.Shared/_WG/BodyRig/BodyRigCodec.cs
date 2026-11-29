@@ -14,7 +14,7 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 4;
+    private const byte Version = 5;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -26,22 +26,28 @@ public static class BodyRigCodec
     private const byte MountVersion = 4;
 
     /// <summary>
-    /// Frames of art a part may have. Only one until animated parts are built; the count and each frame's time are
-    /// stored already so bodies saved now stay readable then.
+    /// The version that added animations. Bodies without any are still written as <see cref="MountVersion"/>, so that
+    /// their hashes stay what they were.
     /// </summary>
-    public const int MaxFrames = 1;
+    private const byte AnimationVersion = 5;
 
-    /// <summary>The time a single frame is stored with, in milliseconds.</summary>
+    /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
+    private const int PartFrames = 1;
+
+    /// <summary>The time a part's single frame is stored with, in milliseconds.</summary>
     private const ushort StillFrameTime = 0;
 
-    /// <summary>Largest encoded body decoded: every part's sheet raw, and room for its fields.</summary>
-    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256) + 4096;
+    /// <summary>Largest encoded body decoded: every part's sheet and every redrawn one raw, and room for their fields.</summary>
+    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256)
+                                          + BodyRigRules.MaxRedrawn * BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)
+                                          + BodyRigRules.MaxFramesCap * BodyRigRules.MaxPartsCap * 16
+                                          + 4096;
 
     public static byte[] Encode(BodyRigData rig, bool png)
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        stream.WriteByte(Version);
+        stream.WriteByte(rig.Animations.Count > 0 ? AnimationVersion : MountVersion);
         stream.WriteByte(png ? (byte) 1 : (byte) 0);
         stream.WriteByte((byte) rig.Canvas);
         stream.WriteByte((byte) rig.FrameX);
@@ -73,8 +79,7 @@ public static class BodyRigCodec
                 stream.WriteByte((byte) part.Order[f]);
             }
 
-            // One frame and its time; see MaxFrames.
-            stream.WriteByte(1);
+            stream.WriteByte(PartFrames);
             BinaryPrimitives.WriteUInt16LittleEndian(time, StillFrameTime);
             stream.Write(time);
 
@@ -97,7 +102,46 @@ public static class BodyRigCodec
             }
         }
 
+        if (rig.Animations.Count > 0)
+            WriteAnimations(stream, rig, png);
+
         return stream.ToArray();
+    }
+
+    private static void WriteAnimations(MemoryStream stream, BodyRigData rig, bool png)
+    {
+        var length = new byte[4];
+        var time = new byte[2];
+        stream.WriteByte((byte) rig.Animations.Count);
+        foreach (var animation in rig.Animations)
+        {
+            stream.WriteByte((byte) animation.Trigger);
+            stream.WriteByte((byte) animation.Frames.Count);
+            foreach (var frame in animation.Frames)
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(time, (ushort) frame.Time);
+                stream.Write(time);
+                stream.WriteByte((byte) frame.Parts.Count);
+                foreach (var part in frame.Parts)
+                {
+                    stream.WriteByte((byte) part.Part);
+                    stream.WriteByte(part.Pixels != null ? (byte) 1 : (byte) 0);
+                    for (var f = 0; f < BodyRigRules.Facings; f++)
+                    {
+                        stream.WriteByte(unchecked((byte) (sbyte) part.X[f]));
+                        stream.WriteByte(unchecked((byte) (sbyte) part.Y[f]));
+                    }
+
+                    if (part.Pixels == null)
+                        continue;
+
+                    var data = png ? ToPng(part.Pixels, rig.Canvas) : part.Pixels;
+                    BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
+                    stream.Write(length);
+                    stream.Write(data);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -177,23 +221,16 @@ public static class BodyRigCodec
                 if (version >= AbilityVersion)
                 {
                     int frames = bytes[at++];
-                    if (frames is < 1 or > MaxFrames)
+                    if (frames != PartFrames)
                         return null;
 
                     at += frames * 2;
                 }
 
-                var length = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at, 4));
-                at += 4;
-                if (length < 0 || length > bytes.Length - at)
+                if (ReadSheet(bytes, ref at, rig.Canvas, png, read) is not { } sheet)
                     return null;
 
-                var data = bytes.AsSpan(at, length).ToArray();
-                at += length;
-                part.Pixels = png ? FromPng(data, rig.Canvas, read) ?? Array.Empty<byte>() : data;
-                if (part.Pixels.Length != BodyRigRules.SheetBytes(rig.Canvas))
-                    return null;
-
+                part.Pixels = sheet;
                 rig.Parts.Add(part);
             }
 
@@ -216,6 +253,9 @@ public static class BodyRigCodec
                 rig.Anchors.Add(anchor);
             }
 
+            if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, read))
+                return null;
+
             return at == bytes.Length ? rig : null;
         }
         catch (IndexOutOfRangeException)
@@ -226,6 +266,66 @@ public static class BodyRigCodec
         {
             return null;
         }
+    }
+
+    /// <summary>A sheet with its length in front, or null when it isn't one for the canvas.</summary>
+    private static byte[]? ReadSheet(byte[] bytes, ref int at, int canvas, bool png, PixelReader read)
+    {
+        var length = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at, 4));
+        at += 4;
+        if (length < 0 || length > bytes.Length - at)
+            return null;
+
+        var data = bytes.AsSpan(at, length).ToArray();
+        at += length;
+        var sheet = png ? FromPng(data, canvas, read) : data;
+        return sheet?.Length == BodyRigRules.SheetBytes(canvas) ? sheet : null;
+    }
+
+    private static bool ReadAnimations(byte[] bytes, ref int at, BodyRigData rig, bool png, PixelReader read)
+    {
+        var redrawn = 0;
+        var animations = bytes[at++];
+        for (var i = 0; i < animations; i++)
+        {
+            var animation = new BodyRigAnimation { Trigger = (BodyRigTrigger) bytes[at++] };
+            var frames = bytes[at++];
+            if (frames > BodyRigRules.MaxFramesCap)
+                return false;
+
+            for (var n = 0; n < frames; n++)
+            {
+                var frame = new BodyRigFrame { Time = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(at, 2)) };
+                at += 2;
+                var parts = bytes[at++];
+                for (var p = 0; p < parts; p++)
+                {
+                    var part = new BodyRigFramePart { Part = bytes[at++] };
+                    var drawn = bytes[at++] == 1;
+                    for (var f = 0; f < BodyRigRules.Facings; f++)
+                    {
+                        part.X[f] = unchecked((sbyte) bytes[at++]);
+                        part.Y[f] = unchecked((sbyte) bytes[at++]);
+                    }
+
+                    if (drawn)
+                    {
+                        if (++redrawn > BodyRigRules.MaxRedrawn || ReadSheet(bytes, ref at, rig.Canvas, png, read) is not { } sheet)
+                            return false;
+
+                        part.Pixels = sheet;
+                    }
+
+                    frame.Parts.Add(part);
+                }
+
+                animation.Frames.Add(frame);
+            }
+
+            rig.Animations.Add(animation);
+        }
+
+        return true;
     }
 
     /// <summary>A sheet of RGBA bytes as a PNG.</summary>

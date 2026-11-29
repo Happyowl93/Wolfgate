@@ -82,7 +82,7 @@ public sealed partial class CharacterStudioWindow
         _anchorPanel = BuildAnchorPanel();
         _clothingPanel = BuildClothingPanel();
         _arrangePanel = BuildArrangePanel();
-        var panels = Column(_arrangePanel, _clothingPanel, _anchorPanel, _speciesPanel, _bodyPanel, _partPanel, _markingPanel);
+        var panels = Column(BuildPosePanel(), _arrangePanel, _clothingPanel, _anchorPanel, _speciesPanel, _bodyPanel, _partPanel, _markingPanel);
         panels.HorizontalExpand = true;
         panels.Margin = new Thickness(0, 0, 8, 0);
         var inspector = Card(new ScrollContainer
@@ -549,7 +549,7 @@ public sealed partial class CharacterStudioWindow
                 var side = canvas * 2;
                 var png = file.Length <= BodyRigCodec.MaxBytes ? file.CopyToArray() : null;
                 if (png != null && BodyRigCodec.HasSize(png, side, side) && BodyRigCodec.FromPng(png, canvas, BodyRigPixels.Read) is { } pixels)
-                    EditPart(part => part.Pixels = pixels);
+                    ImportPart(pixels);
                 else
                     SetStatus(Loc.GetString("wg-character-studio-error-import", ("size", side)), true);
             }
@@ -573,6 +573,15 @@ public sealed partial class CharacterStudioWindow
         }
     }
 
+    /// <summary>Gives the picked part other art, in the frame picked only or as it stands.</summary>
+    private void ImportPart(byte[] pixels)
+    {
+        if (PoseFrame != null)
+            EditFrame((_, frame) => frame.Ensure(_pick.Id).Pixels = pixels);
+        else
+            EditPart(part => part.Pixels = pixels);
+    }
+
     /// <summary>Writes the picked layer's art to the user data folder.</summary>
     private void Export()
     {
@@ -586,7 +595,7 @@ public sealed partial class CharacterStudioWindow
             var name = Clean(PickedPart != null ? $"{_doc.BodyName} - {PartName(_pick.Id)}" : MarkingName(PickedMarking!));
             var path = FreePath(name, "png");
             using (var stream = _res.UserData.OpenWrite(path))
-                stream.Write(PickedPart is { } part ? BodyRigCodec.ToPng(part.Pixels, _doc.Body!.Canvas) : Art.ToPng());
+                stream.Write(PickedPart != null ? BodyRigCodec.ToPng(ShownBody!.Parts[_pick.Id].Pixels, ShownBody.Canvas) : Art.ToPng());
 
             SetStatus(Loc.GetString("wg-character-studio-exported", ("file", path.Filename)), false);
         }

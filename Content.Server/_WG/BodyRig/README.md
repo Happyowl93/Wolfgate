@@ -24,6 +24,10 @@ under its hash in the player's library (`wg.body_rig.library_limit`), for one ch
 profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
 replaced only the last ten bodies stay stored until the cleanup.
 
+A body can have a walking animation, up to `wg.body_rig.max_frames` frames (8; 0 turns animations off) which the player makes
+in the studio: in each, parts are moved or drawn again. Clients play it while the character walks or runs, with
+clothing refitted to each frame. Nothing is animated unless its player made frames.
+
 A library also holds parts (`wg.body_rig.part_limit`): a limb with all that hangs from it, to add to bodies. They are
 stored as bodies without a torso, which no character can wear. A player can share bodies and parts with everyone on
 the server (`wg.body_rig.sharing`); others see them with the player's name, newest first, and open or keep copies.
@@ -46,7 +50,7 @@ the limits.
 Entry points:
 
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
-  stored form), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
+  stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSurgerySystem` and
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
@@ -57,7 +61,7 @@ Entry points:
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
   custom one starts from), `.Rsi` (reads sprites' pixels, packed ones too), `.Sprite` (hides the
   species' body and draws the composites, wounds and anchors), `.Clothing` (maps and anchors for worn and held
-  items), `.Wrap` (which garments are long enough to wrap) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
+  items), `.Motion` (which frame a body shows, and its art), `.Wrap` (which garments are long enough to wrap) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
 
 `Tools/_WG/BodyRig/rig.py` and `bodies.py` are the offline experiment the design rests on; `wounds.py` makes the
 tiling wound textures.
@@ -94,6 +98,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ### Shared
 
 - [`Content.Shared/_WG/BodyRig/BodyRigAdmin.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAdmin.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigAnimation.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAnimation.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigBaker.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBaker.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCodec.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCodec.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCVars.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCVars.cs)
@@ -101,6 +106,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigDistance.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigDistance.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigMessages.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigMessages.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigPose.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPose.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigRules.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigRules.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
@@ -121,6 +127,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
@@ -132,11 +139,13 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigMotionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigMotionTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigReattachTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs)
 
 ### Unit tests
 
+- [`Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs)

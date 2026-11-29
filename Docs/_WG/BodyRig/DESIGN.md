@@ -133,6 +133,18 @@ Where the code differs from the plan below, and why:
   by when a thing was last saved or shared, whichever is later, so one swapped for another after sharing shows up.
 - **The builder is gone.** The character studio (`Docs/_WG/CharacterStudio/DESIGN.md`) took its place, and replaced
   a part's role with a kind and abilities.
+- **Frames are the player's.** An animation belongs to a trigger (`BodyRigTrigger`, only Walk yet) and is a list of
+  frames that say how a part moves, relative to what it is attached to, and the art it is drawn with instead.
+  `BodyRigPose.Apply` makes a plain body of one, which is baked like any other, clothing maps included: refitting to
+  each frame keeps a uniform on a moving leg, while the standing maps would let it slip. A frame's composites and
+  maps replace the standing ones by `LayerSetRsi`, so no layer is remade. Each client bakes one frame per screen frame, and
+  shows the standing body until all are done. A body without animations keeps its version 4 bytes, and so its hash.
+- **Walking is read on each client** from the mob's held movement keys, so nothing is sent for it. Frames last longer
+  at a walk than at a run.
+- **What a frame moves besides the parts**: hair, hats, masks, held items and mounted gear go with the part that carries
+  them (`BodyRigPose.Carrier`), and markings pixel by pixel with the part under them. Wounds shift with their part.
+- **Gaps in frames.** Things in slots without an anchor, cuffs and sprites too large for a warped slot stay where they
+  are. A part keeps its depth and order.
 - **Known gaps.** A species with its own clothing states (such as Vox) keeps them on a custom body, and their map
   is skipped. Several hands on one side share the upstream in-hand layer keys.
 
@@ -348,7 +360,7 @@ One pull request each. Stop after each for review.
 3. **The builder.**
 4. **Gameplay follows the body.**
 5. **Wounds and lost parts.**
-6. **Later, each on its own:** drawing in the game; animated parts; glowing pixels; parts tinted by skin colour;
+6. **Later, each on its own:** drawing in the game (built); a walking animation (built); poses for actions; glowing pixels; parts tinted by skin colour;
    a pivot for lying down and a seat anchor for chairs, beds and being carried; a few fixed collision sizes; a
    repaint of clothing-less parts in the garment's colours (`drape` in `rig.py`; it needs a palette shader).
 

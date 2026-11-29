@@ -30,6 +30,10 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> MaxMounts =
         CVarDef.Create("wg.body_rig.max_mounts", 2, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Most frames a body's walking animation may have; 0 turns animations off.</summary>
+    public static readonly CVarDef<int> MaxFrames =
+        CVarDef.Create("wg.body_rig.max_frames", BodyRigRules.MaxFramesCap, CVar.SERVER | CVar.REPLICATED);
+
     /// <summary>Fewest opaque pixels every facing must show inside the human frame, so no body is invisible.</summary>
     public static readonly CVarDef<int> MinPixels =
         CVarDef.Create("wg.body_rig.min_pixels", 60, CVar.SERVER | CVar.REPLICATED);

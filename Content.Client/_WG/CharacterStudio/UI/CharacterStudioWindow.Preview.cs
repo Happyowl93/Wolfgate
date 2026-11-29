@@ -217,6 +217,7 @@ public sealed partial class CharacterStudioWindow
 
         ForgetOldDrafts();
         _bakedArt = _committed.Clone();
+        ShowPoses();
         UpdateStack();
         UpdateDrawing();
     }
@@ -289,6 +290,7 @@ public sealed partial class CharacterStudioWindow
 
         ForgetOldDrafts();
         _bakedArt = _committed.Clone();
+        ShowPoses();
         UpdateBody();
         UpdateStack();
         UpdateDrawing();

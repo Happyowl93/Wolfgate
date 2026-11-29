@@ -191,6 +191,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         _input.FirstChanceOnKeyEvent -= OnKey;
         ShutdownPreview();
         _stack.Dispose();
+        _ghost?.Dispose();
         _sampler.Orphan();
     }
 
@@ -286,6 +287,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     {
         if (_pick.Kind == StudioPickKind.Part && PickedPart == null || _pick.Kind == StudioPickKind.Marking && PickedMarking == null)
             _pick = StudioPick.Body;
+
+        CheckPose();
     }
 
     /// <summary>Brings everything up to date with the document.</summary>
@@ -297,6 +300,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         {
             FillLayers();
             FillInspector();
+            FillPoses();
             FillTopBar();
         }
         finally
@@ -308,6 +312,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         UpdateStack();
         UpdateDrawing();
         UpdateErrors();
+        ShowPoses();
         if (edited)
             SchedulePreview();
     }
@@ -569,6 +574,12 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             case Keyboard.Key.RBracket when !key.Control && Art.Frames > 1:
                 SetFrame(_frame + 1);
                 break;
+            case Keyboard.Key.LBracket when !key.Control && _posePanel.Visible:
+                StepPose(-1);
+                break;
+            case Keyboard.Key.RBracket when !key.Control && _posePanel.Visible:
+                StepPose(1);
+                break;
             case Keyboard.Key.Left when Arrow(-1, 0):
             case Keyboard.Key.Right when Arrow(1, 0):
             case Keyboard.Key.Up when Arrow(0, -1):
@@ -632,6 +643,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
                 return true;
             case Keyboard.Key.Space when Art.Frames > 1:
                 SetPlaying(!_playing);
+                return true;
+            case Keyboard.Key.Space when _posePanel.Visible && MotionFrames != null:
+                SetPlayingMotion(!_playingMotion);
                 return true;
             default:
                 return false;

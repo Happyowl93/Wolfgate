@@ -308,6 +308,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             if (cut is not { } shown)
                 continue;
 
+            var poses = rig == null ? null : PosesOf(sprite, marking, rsi, rig, canvas);
             if (rig == null && TryGetErase(marking.Hash, out var mask))
                 CustomMarkingErase.Add(erase, mask);
 
@@ -327,7 +328,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 _sprite.LayerMapSet(sprite, LayerKey(i), layer);
                 _sprite.LayerSetVisible(sprite, layer, visible);
                 if (rig != null)
-                    PlaceOnRig(sprite, marking, canvas, LayerKey(i), layer);
+                    PlaceOnRig(sprite, marking, canvas, LayerKey(i), layer, shown.Rsi, poses!, posed => posed.Rsi);
 
                 depth = layer + 1;
             }
@@ -340,7 +341,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                 _sprite.LayerSetVisible(sprite, layer, visible);
                 if (rig != null)
-                    PlaceOnRig(sprite, marking, canvas, GlowKey(i), layer);
+                    PlaceOnRig(sprite, marking, canvas, GlowKey(i), layer, shown.Glow, poses!, posed => posed.Glow);
             }
 
             if (visible && rig == null)

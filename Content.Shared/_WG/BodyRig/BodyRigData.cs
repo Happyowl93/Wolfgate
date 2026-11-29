@@ -122,6 +122,9 @@ public sealed class BodyRigData
 
     public List<BodyRigAnchor> Anchors = new();
 
+    /// <summary>What the body does while something happens to it, one for each trigger at most.</summary>
+    public List<BodyRigAnimation> Animations = new();
+
     public BodyRigData Clone()
     {
         var clone = new BodyRigData { Canvas = Canvas, FrameX = FrameX, FrameY = FrameY };
@@ -135,7 +138,14 @@ public sealed class BodyRigData
             clone.Anchors.Add(anchor.Clone());
         }
 
+        clone.Animations = Animations.ConvertAll(animation => animation.Clone());
         return clone;
+    }
+
+    /// <summary>The frames shown for a trigger, or null when the body has none.</summary>
+    public List<BodyRigFrame>? Frames(BodyRigTrigger trigger)
+    {
+        return Animations.Find(animation => animation.Trigger == trigger)?.Frames;
     }
 
     /// <summary>The anchor for a slot, or for a part's held item or gear mount; null when the body has none.</summary>
@@ -195,6 +205,25 @@ public sealed class BodyRigPart
     public void WearAll(BodyRigWear wear)
     {
         Array.Fill(Wears, wear);
+    }
+
+    /// <summary>The part with other art, sharing all else with it.</summary>
+    public BodyRigPart With(byte[] pixels)
+    {
+        return new BodyRigPart
+        {
+            Name = Name,
+            Pixels = pixels,
+            Kind = Kind,
+            Abilities = Abilities,
+            Tint = Tint,
+            Mount = Mount,
+            Side = Side,
+            Parent = Parent,
+            Wears = Wears,
+            Depth = Depth,
+            Order = Order,
+        };
     }
 
     public BodyRigPart Clone()

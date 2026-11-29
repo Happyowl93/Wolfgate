@@ -367,8 +367,8 @@ public sealed partial class CharacterStudioWindow
     private void LoadSketch()
     {
         CustomMarkingArt? art = null;
-        if (PickedPart is { } part && _doc.Body is { } body)
-            art = CustomMarkingArt.FromPixels(part.Pixels, size: body.Canvas);
+        if (PickedPart != null && ShownBody is { } body)
+            art = CustomMarkingArt.FromPixels(body.Parts[_pick.Id].Pixels, size: body.Canvas);
         else if (PickedMarking?.Art is { } drawn)
             art = drawn.Clone();
 
@@ -421,11 +421,30 @@ public sealed partial class CharacterStudioWindow
 
             var pixels = (byte[]) Art.Pixels.Clone();
             var index = _pick.Id;
+            if (PoseFrame != null)
+            {
+                _doc.EditBody(body =>
+                {
+                    var frame = body.Frames(Motion)![_pose];
+                    if (moved is { } by)
+                        StudioBody.Pose(body, frame, index, Moves(by), _withAttached.Pressed);
+                    else
+                        frame.Ensure(index).Pixels = pixels;
+                });
+                // What a move takes off the canvas isn't lost, so the art is taken from the body again.
+                LoadSketch();
+                Changed();
+                return;
+            }
+
             _doc.EditBody(body =>
             {
                 body.Parts[index].Pixels = pixels;
-                if (moved is { } by)
-                    MoveAttached(body, index, by);
+                if (moved is not { } by)
+                    return;
+
+                StudioBody.MoveRedrawn(body, index, Moves(by));
+                MoveAttached(body, index, by);
             });
         }
         else if (PickedMarking?.Art != null)
@@ -677,6 +696,14 @@ public sealed partial class CharacterStudioWindow
 
     private void Nudge(int dx, int dy)
     {
+        if (PickedPart != null && PoseFrame != null)
+        {
+            var moves = new Vector2i[CustomMarkingRules.Facings];
+            moves[Facing] = new Vector2i(dx, dy);
+            EditFrame((body, frame) => StudioBody.Pose(body, frame, _pick.Id, moves, _withAttached.Pressed));
+            return;
+        }
+
         Change(art =>
         {
             if (_layer == ArtLayer.Erase)

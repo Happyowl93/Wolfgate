@@ -139,6 +139,29 @@ wg-character-studio-view-grid = Grid
 wg-character-studio-view-grid-tooltip = Show the pixel grid.
 wg-character-studio-used-colours = Used
 
+## Walk animation
+
+wg-character-studio-motion = Walk animation
+wg-character-studio-motion-make = Make frames
+wg-character-studio-motion-make-tooltip = Add the first frame. The game plays the frames when your character walks or runs. A body without frames does not change when it moves.
+wg-character-studio-motion-standing = Standing
+wg-character-studio-motion-standing-tooltip = Change the body as it stands. The frames use this art, if you do not draw the part again in a frame.
+wg-character-studio-motion-frame-tooltip = Change this frame. Use Arrange to move a part, and the parts attached to it, in this frame. Use Draw to draw the part again for this frame only.
+wg-character-studio-motion-play = Play the animation on the characters below (Space).
+wg-character-studio-motion-add = Add a frame after the selected frame, as a copy of it.
+wg-character-studio-motion-remove = Remove the selected frame.
+wg-character-studio-motion-earlier = Move the selected frame to the left.
+wg-character-studio-motion-later = Move the selected frame to the right.
+wg-character-studio-motion-time = Time
+wg-character-studio-motion-time-tooltip = The time that this frame shows when the character runs, in seconds: { $min } to { $max }. A slower character shows each frame for a longer time.
+wg-character-studio-motion-time-all = Give all frames the time of this frame.
+wg-character-studio-motion-ghost-tooltip = Show the frame before this frame on the canvas, faintly.
+wg-character-studio-motion-reset = Reset part
+wg-character-studio-motion-reset-tooltip = In this frame, put the selected part back as it stands.
+wg-character-studio-reason-pose = Select a frame first.
+wg-character-studio-reason-max-poses = An animation can have a maximum of { $max } frames.
+wg-character-studio-reason-standing = Select Standing first. The frames use the same setting.
+
 ## Inspector
 
 wg-character-studio-inspector-body = Body

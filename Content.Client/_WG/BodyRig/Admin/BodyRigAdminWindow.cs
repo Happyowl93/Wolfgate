@@ -298,6 +298,14 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
 
         _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-whole"), StyleWolfgate.StyleClassCreatorCardTitle));
         _picked.AddChild(Detail(body, null));
+        foreach (var animation in body.Animations)
+        {
+            for (var i = 0; i < animation.Frames.Count; i++)
+            {
+                AddFrame(body, animation.Frames[i], i);
+            }
+        }
+
         for (var i = 0; i < body.Parts.Count; i++)
         {
             var part = body.Parts[i];
@@ -305,6 +313,22 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
             _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-part-name", ("name", part.Name), ("kind", kind)),
                 StyleWolfgate.StyleClassCreatorCardTitle));
             _picked.AddChild(Detail(body, i));
+        }
+    }
+
+    /// <summary>The body in a frame, and alone each part drawn anew for it, which the others could hide.</summary>
+    private void AddFrame(BodyRigData body, BodyRigFrame frame, int index)
+    {
+        var posed = BodyRigPose.Apply(body, frame);
+        _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-frame", ("number", index + 1)), StyleWolfgate.StyleClassCreatorCardTitle));
+        _picked.AddChild(Detail(posed, null));
+        foreach (var part in frame.Parts)
+        {
+            if (part.Pixels == null)
+                continue;
+
+            _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-frame-part", ("number", index + 1), ("name", body.Parts[part.Part].Name))));
+            _picked.AddChild(Detail(posed, part.Part));
         }
     }
 

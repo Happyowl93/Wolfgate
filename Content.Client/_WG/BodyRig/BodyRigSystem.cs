@@ -69,6 +69,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         SubscribeNetworkEvent<BodyRigArtEvent>(OnArt);
         InitializeSprite();
         InitializeClothing();
+        InitializeMotion();
         InitializeLibrary();
     }
 
@@ -171,7 +172,8 @@ public sealed partial class BodyRigSystem : EntitySystem
             _toRequest.RemoveRange(0, count);
         }
 
-        UpdateSprites();
+        _bakedPose = false;
+        UpdateSprites(frameTime);
     }
 
     private void OnArt(BodyRigArtEvent ev)
@@ -256,13 +258,7 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         var baked = BodyRigBaker.Bake(rig, human, present);
         var name = $"v{++_variantCount}";
-        var bodyStates = new List<(string, byte[])>
-        {
-            (BodyRigVariant.BehindState, baked.Behind),
-            (BodyRigVariant.BodyState, baked.Body),
-            (BodyRigVariant.FrontState, baked.Front),
-        };
-
+        var bodyStates = BodyStates(baked);
         var textures = GetWoundTextures();
         foreach (var (part, mask) in baked.Masks)
         {
@@ -273,14 +269,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             }
         }
 
-        var mapStates = new List<(string, byte[])>();
-        for (var s = 0; s < BodyRigRules.WarpedSlots.Length; s++)
-        {
-            mapStates.Add((BodyRigRules.WarpedSlots[s], baked.Maps[s]));
-            if (baked.ShortMaps[s] is { } shortMap)
-                mapStates.Add((BodyRigVariant.ShortState(s), shortMap));
-        }
-
+        var mapStates = MapStates(baked);
         _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
         _resources.Store($"{name}-maps", rig.Canvas, mapStates, false);
 
@@ -307,11 +296,54 @@ public sealed partial class BodyRigSystem : EntitySystem
             return false;
         }
 
+        AddPoses(variant);
         _variants[(key, present, tint)] = variant;
         if (_variants.Count > MaxVariants)
             EvictOldest();
 
         return true;
+    }
+
+    /// <summary>Lists a body's frames, each to be baked when it is first shown.</summary>
+    private static void AddPoses(BodyRigVariant variant)
+    {
+        foreach (var animation in variant.Rig.Animations)
+        {
+            for (var i = 0; i < animation.Frames.Count; i++)
+            {
+                variant.Poses.Add(new BodyRigPosed
+                {
+                    Name = $"{variant.Name}-{variant.Poses.Count}",
+                    Trigger = animation.Trigger,
+                    Index = i,
+                    Frame = animation.Frames[i],
+                    Moves = BodyRigPose.Moves(variant.Rig, animation.Frames[i]),
+                });
+            }
+        }
+    }
+
+    private static List<(string, byte[])> BodyStates(BodyRigBaked baked)
+    {
+        return new List<(string, byte[])>
+        {
+            (BodyRigVariant.BehindState, baked.Behind),
+            (BodyRigVariant.BodyState, baked.Body),
+            (BodyRigVariant.FrontState, baked.Front),
+        };
+    }
+
+    private static List<(string, byte[])> MapStates(BodyRigBaked baked)
+    {
+        var states = new List<(string, byte[])>();
+        for (var s = 0; s < BodyRigRules.WarpedSlots.Length; s++)
+        {
+            states.Add((BodyRigRules.WarpedSlots[s], baked.Maps[s]));
+            if (baked.ShortMaps[s] is { } shortMap)
+                states.Add((BodyRigVariant.ShortState(s), shortMap));
+        }
+
+        return states;
     }
 
     /// <summary>
@@ -400,6 +432,14 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             clickMaps.Forget(variant.Body);
             clickMaps.Forget(variant.Maps);
+            foreach (var posed in variant.Poses)
+            {
+                if (posed.Body != null)
+                    clickMaps.Forget(posed.Body);
+
+                if (posed.Maps != null)
+                    clickMaps.Forget(posed.Maps);
+            }
         }
 
         _resources.Remove($"{variant.Name}-body", variant.BodyStates);
@@ -444,6 +484,10 @@ public sealed class BodyRigVariant
     public RSI Maps = default!;
     public List<string> BodyStates = new();
     public List<string> MapStates = new();
+
+    /// <summary>The frames of its animations, one animation after another.</summary>
+    public readonly List<BodyRigPosed> Poses = new();
+
     public long LastUsed;
 
     public int Canvas => Rig.Canvas;

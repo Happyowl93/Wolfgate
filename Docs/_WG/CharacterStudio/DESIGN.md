@@ -39,6 +39,8 @@ By the project owner, 2026-11-28:
 
 - **Capabilities are capped at 4 per body.**
 - **Animated parts are a maybe.** Don't build them now. Nothing in the body format may rule them out.
+  On 2026-11-29 the owner asked for walking animations that players make. Nothing is generated. See "The walk
+  animation" below.
 - **The drawing canvas handles 64 pixels.**
 
 Read into that by this design, for the owner to confirm or change:
@@ -188,9 +190,22 @@ change it rather than adding a second one.
 
 ### The body format
 
-The codec is unmerged, so change it freely. Add a version byte after the magic. Write it so a part could later carry
-frames: a frame count, 1 for now, and per-frame times. A body with more than one frame is refused until animated
-parts are built.
+The codec is unmerged, so change it freely. Add a version byte after the magic. A part has a frame count, always 1:
+the frames of an animation turned out to belong to the body, which version 5 adds at the end.
+
+### The walk animation
+
+- The frames are the body's, up to `wg.body_rig.max_frames`. In each, a part can be moved, or drawn again, or both.
+  A frame starts as the body stands, so a part left alone costs nothing and follows later edits of the standing art.
+- A panel at the top of the inspector picks what is edited: the standing body or one of the frames. The tools are the
+  same for both, so there is no separate animator. Arrange moves the part and what hangs from it. Draw makes the part
+  its own art in that frame.
+- Clothing, anchors, the human frame, order and attachments are the same in all frames. Those modes ask for Standing.
+- Moves are kept apart from the art, so a part moved off the canvas and back loses nothing. Moving the standing art
+  moves what was drawn again with it. Taking a part out leaves its move to what hung from it, and a twin moves as seen
+  in a mirror.
+- A part taken from another body brings its moves only if both have as many frames. A part kept in the library by
+  itself has none.
 
 ### Markings
 
@@ -362,7 +377,7 @@ One pull request each. Stop after each for review.
 
    Check the layout in a real windowed client before asking for review.
 5. **Later, each on its own:**
-   - animated parts;
+   - poses for actions (sit, lie, rest), which the body format has room for;
    - bandages and treatments on custom bodies;
    - species clothing states (Vox) on custom bodies;
    - separate in-hand layers for several hands on one side;

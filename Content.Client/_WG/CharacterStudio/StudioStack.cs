@@ -78,7 +78,8 @@ public sealed class StudioStack : IDisposable
         }
     }
 
-    private OwnedTexture? Load(BodyRigData body, List<int> parts, int facing)
+    /// <summary>Some parts of a body in one facing as a texture, for the caller to dispose of; null for none.</summary>
+    public OwnedTexture? Load(BodyRigData body, List<int> parts, int facing)
     {
         if (parts.Count == 0)
             return null;

@@ -1,0 +1,85 @@
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._WG.BodyRig;
+
+/// <summary>What plays an animation of a body.</summary>
+[Serializable, NetSerializable]
+public enum BodyRigTrigger : byte
+{
+    /// <summary>Walking and running.</summary>
+    Walk,
+}
+
+/// <summary>Frames a body goes through over and over while something happens to it.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigAnimation
+{
+    public BodyRigTrigger Trigger;
+
+    public List<BodyRigFrame> Frames = new();
+
+    public BodyRigAnimation Clone()
+    {
+        return new BodyRigAnimation { Trigger = Trigger, Frames = Frames.ConvertAll(frame => frame.Clone()) };
+    }
+}
+
+/// <summary>One frame of an animation: the body as it stands, with some of its parts moved or drawn anew.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigFrame
+{
+    public const int DefaultTime = 120;
+
+    /// <summary>How long it shows at the speed a human runs, in milliseconds.</summary>
+    public int Time = DefaultTime;
+
+    /// <summary>The parts that differ from how they stand; a part not listed moves along with its parent.</summary>
+    public List<BodyRigFramePart> Parts = new();
+
+    public BodyRigFramePart? Get(int part)
+    {
+        return Parts.Find(changed => changed.Part == part);
+    }
+
+    /// <summary>The entry of a part, added if it has none.</summary>
+    public BodyRigFramePart Ensure(int part)
+    {
+        if (Get(part) is { } known)
+            return known;
+
+        var added = new BodyRigFramePart { Part = part };
+        Parts.Add(added);
+        return added;
+    }
+
+    public BodyRigFrame Clone()
+    {
+        return new BodyRigFrame { Time = Time, Parts = Parts.ConvertAll(part => part.Clone()) };
+    }
+}
+
+/// <summary>What a frame does to one part.</summary>
+[Serializable, NetSerializable]
+public sealed class BodyRigFramePart
+{
+    public int Part;
+
+    /// <summary>Right and down, per facing: how far the part, all attached to it and what they hold move.</summary>
+    public int[] X = new int[BodyRigRules.Facings];
+
+    public int[] Y = new int[BodyRigRules.Facings];
+
+    /// <summary>
+    /// The part's art in this frame, a sheet where it is drawn and not moved further; null for the art it stands in,
+    /// moved. Never changed once made, so frames may share it.
+    /// </summary>
+    public byte[]? Pixels;
+
+    /// <summary>Whether it changes nothing.</summary>
+    public bool IsEmpty => Pixels == null && Array.TrueForAll(X, x => x == 0) && Array.TrueForAll(Y, y => y == 0);
+
+    public BodyRigFramePart Clone()
+    {
+        return new BodyRigFramePart { Part = Part, X = (int[]) X.Clone(), Y = (int[]) Y.Clone(), Pixels = Pixels };
+    }
+}

@@ -33,7 +33,7 @@ public enum StudioDressing : byte
 }
 
 /// <summary>What the studio does to a body. Parts are told apart by index, so whatever moves them renumbers parents and anchors.</summary>
-public static class StudioBody
+public static partial class StudioBody
 {
     private const int MaxOrder = 255;
 
@@ -108,6 +108,7 @@ public static class StudioBody
             loose.Anchors.Add(copy);
         }
 
+        ExtractFrames(body, loose, parts);
         return loose;
     }
 
@@ -155,6 +156,7 @@ public static class StudioBody
             body.Anchors.Add(copy);
         }
 
+        GraftFrames(body, loose, first);
         return first;
     }
 
@@ -351,6 +353,7 @@ public static class StudioBody
             }
 
             part.Pixels = MirrorPixels(part.Pixels, body);
+            MirrorFrames(body, twin);
             (part.Depth[2], part.Depth[3]) = (part.Depth[3], part.Depth[2]);
             (part.Order[2], part.Order[3]) = (part.Order[3], part.Order[2]);
             foreach (var anchor in body.Anchors)
@@ -412,6 +415,7 @@ public static class StudioBody
         {
             body.Parts[index].Pixels = Shift(body.Parts[index].Pixels, body.Canvas, by);
             MoveAnchors(body, index, by);
+            MoveRedrawn(body, index, by);
         }
     }
 
@@ -520,6 +524,7 @@ public static class StudioBody
     public static void Remove(BodyRigData body, int index)
     {
         var parent = body.Parts[index].Parent;
+        RemoveFromFrames(body, index);
         body.Parts.RemoveAt(index);
         foreach (var part in body.Parts)
         {
@@ -582,6 +587,7 @@ public static class StudioBody
                 anchor.Part = order.IndexOf(anchor.Part);
         }
 
+        ReorderFrames(body, order);
         return order.IndexOf(index);
     }
 
@@ -602,6 +608,7 @@ public static class StudioBody
             part.Pixels = Shift(part.Pixels, body.Canvas, canvas, frameX - body.FrameX, frameY - body.FrameY);
         }
 
+        ResizeFrames(body, canvas, frameX - body.FrameX, frameY - body.FrameY);
         foreach (var anchor in body.Anchors)
         {
             for (var f = 0; f < BodyRigRules.Facings; f++)

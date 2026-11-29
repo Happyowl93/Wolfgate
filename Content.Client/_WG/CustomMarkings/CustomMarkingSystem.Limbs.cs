@@ -356,13 +356,20 @@ public sealed partial class CustomMarkingSystem
     }
 
     /// <summary>What is shown of fetched art without the pixels a test picks out by facing and position.</summary>
-    private Shown? CutBy(string hash, RSI whole, Func<int, int, int, bool> gone)
+    /// <param name="move">Where the rest goes, by facing and position, if it moves (<see cref="CustomMarkingArt.Moved"/>).</param>
+    private Shown? CutBy(
+        string hash,
+        RSI whole,
+        Func<int, int, int, bool> gone,
+        Func<int, int, int, (Vector2i By, int Rank)>? move = null)
     {
         // Art that can't be read can't be shown to fit, so it isn't shown.
         if (!TryDecode(hash, out var art))
             return null;
 
         var cut = art.Without(gone);
+        if (move != null)
+            cut = cut.Moved(move);
 
         if (cut.IsBlank())
             return new Shown(null, null, new byte[cut.MaskBytes]);

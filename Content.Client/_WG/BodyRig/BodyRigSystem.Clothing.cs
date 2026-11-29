@@ -73,7 +73,7 @@ public sealed partial class BodyRigSystem
         var warpedIndex = BodyRigRules.WarpedIndex(visualSlot);
         var warped = warpedIndex >= 0;
         var map = warped ? MapState(worn.Variant, warpedIndex, spriteComp, ev.RevealedLayers) : string.Empty;
-        var anchor = BodyRigRules.AnchorFor(visualSlot) is { } slotAnchor ? rig.GetAnchor(slotAnchor) : null;
+        var anchor = BodyRigRules.AnchorFor(visualSlot) is { } slotAnchor ? AnchorOf(rig, slotAnchor) : null;
         foreach (var key in ev.RevealedLayers)
         {
             if (key.EndsWith(DisplacementSuffix)
@@ -85,6 +85,7 @@ public sealed partial class BodyRigSystem
 
             worn.Anchored.Remove(key);
             worn.Hidden.Remove(key);
+            worn.Warped.Remove($"{key}{DisplacementSuffix}");
             var frameSized = layer.ActualRsi is not { } rsi || rsi.Size.X == BodyRigRules.FrameSize && rsi.Size.Y == BodyRigRules.FrameSize;
             if (warped && frameSized)
             {
@@ -95,8 +96,11 @@ public sealed partial class BodyRigSystem
                 _sprite.LayerSetOffset(sprite, index, layer.Offset + BodyOffset(rig));
 
                 // The layer was added with the stand-in map; this body's own replaces it.
-                if (_sprite.LayerMapTryGet(sprite, $"{key}-displacement", out var mapIndex, false))
-                    _sprite.LayerSetRsi(sprite, mapIndex, worn.Variant.Maps, map);
+                if (_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
+                {
+                    _sprite.LayerSetRsi(sprite, mapIndex, worn.Posed?.Maps ?? worn.Variant.Maps, map);
+                    worn.Warped[$"{key}{DisplacementSuffix}"] = map;
+                }
 
                 continue;
             }
@@ -203,7 +207,7 @@ public sealed partial class BodyRigSystem
 
             var anchor = rig.GetAnchor(BodyRigAnchorSlot.Hand, i);
             if (anchor != null || rig.Parts[i].Kind == BodyRigKind.Hand && side != BodyRigSide.Middle)
-                return anchor;
+                return anchor ?? AnchorOf(rig, BodyRigAnchorSlot.Hand, i);
         }
 
         return null;

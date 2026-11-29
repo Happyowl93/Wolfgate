@@ -26,6 +26,17 @@ public static class BodyRigRules
     /// <summary>The most segments a body can have: each is one more part for a hit to land on instead of the torso.</summary>
     public const int MaxSegments = 4;
 
+    /// <summary>Hard cap on the frames of an animation, whatever the server's setting.</summary>
+    public const int MaxFramesCap = 8;
+
+    /// <summary>How long a frame may show, in milliseconds.</summary>
+    public const int MinFrameTime = 40;
+
+    public const int MaxFrameTime = 2000;
+
+    /// <summary>The most art drawn anew for frames a body can have, a sheet each, over all its animations.</summary>
+    public const int MaxRedrawn = 32;
+
     /// <summary>Longest id of a gear mount.</summary>
     public const int MaxMountLength = 48;
 
@@ -243,16 +254,36 @@ public static class BodyRigRules
             if (part.Tint == BodyRigTint.None)
                 continue;
 
-            var colour = TintOf(part, skin, eyes);
-            for (var i = 0; i < part.Pixels.Length; i += 4)
+            Multiply(part.Pixels, TintOf(part, skin, eyes));
+        }
+
+        foreach (var animation in tinted.Animations)
+        {
+            foreach (var frame in animation.Frames)
             {
-                part.Pixels[i] = (byte) (part.Pixels[i] * colour.R);
-                part.Pixels[i + 1] = (byte) (part.Pixels[i + 1] * colour.G);
-                part.Pixels[i + 2] = (byte) (part.Pixels[i + 2] * colour.B);
+                foreach (var part in frame.Parts)
+                {
+                    if (part.Pixels == null || tinted.Parts[part.Part].Tint == BodyRigTint.None)
+                        continue;
+
+                    // Frames may share their art.
+                    part.Pixels = (byte[]) part.Pixels.Clone();
+                    Multiply(part.Pixels, TintOf(tinted.Parts[part.Part], skin, eyes));
+                }
             }
         }
 
         return tinted;
+    }
+
+    private static void Multiply(byte[] pixels, Color colour)
+    {
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = (byte) (pixels[i] * colour.R);
+            pixels[i + 1] = (byte) (pixels[i + 1] * colour.G);
+            pixels[i + 2] = (byte) (pixels[i + 2] * colour.B);
+        }
     }
 
     /// <summary>How many pixels of a part's art show, over all facings.</summary>
@@ -432,7 +463,16 @@ public static class BodyRigRules
 
     /// <summary>The limits a body is checked against.</summary>
     /// <param name="Loose">Whether it is a part kept to add to bodies: it has no torso, so that nobody wears it, and only needs something drawn.</param>
-    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels, int MaxMounts, bool Loose = false)
+    /// <param name="MaxFrames">Most frames an animation may have; 0 for no animations.</param>
+    public readonly record struct Limits(
+        int MaxCanvas,
+        int MaxParts,
+        int MaxHolders,
+        int MaxMovers,
+        int MinPixels,
+        int MaxMounts,
+        bool Loose = false,
+        int MaxFrames = MaxFramesCap)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
     }
@@ -569,6 +609,9 @@ public static class BodyRigRules
             }
         }
 
+        if (CheckAnimations(rig, limits.MaxFrames) is { } broken)
+            return broken;
+
         if (limits.Loose)
             return rig.Parts.Exists(part => OpaquePixels(part) > 0) ? null : "wg-body-rig-error-blank";
 
@@ -578,7 +621,85 @@ public static class BodyRigRules
                 return "wg-body-rig-error-small";
         }
 
+        foreach (var animation in rig.Animations)
+        {
+            foreach (var frame in animation.Frames)
+            {
+                var posed = BodyRigPose.Apply(rig, frame);
+                for (var f = 0; f < Facings; f++)
+                {
+                    if (FramePixels(posed, f) < limits.MinPixels)
+                        return "wg-body-rig-error-small-frame";
+                }
+            }
+        }
+
         return null;
+    }
+
+    /// <summary>
+    /// Checks a body's animations and tidies them: what changes nothing is dropped and the rest put in order. Returns
+    /// the Fluent id of what is wrong, or null when they are good.
+    /// </summary>
+    public static string? CheckAnimations(BodyRigData rig, int maxFrames)
+    {
+        if (rig.Animations == null || rig.Animations.Exists(animation => animation?.Frames == null))
+            return "wg-body-rig-error-invalid";
+
+        rig.Animations.RemoveAll(animation => animation.Frames.Count == 0);
+        rig.Animations.Sort((a, b) => a.Trigger.CompareTo(b.Trigger));
+        var redrawn = 0;
+        for (var i = 0; i < rig.Animations.Count; i++)
+        {
+            var animation = rig.Animations[i];
+            if (!Enum.IsDefined(animation.Trigger) || i > 0 && rig.Animations[i - 1].Trigger == animation.Trigger)
+                return "wg-body-rig-error-invalid";
+
+            if (animation.Frames.Count > Math.Min(MaxFramesCap, maxFrames))
+                return maxFrames > 0 ? "wg-body-rig-error-frames" : "wg-body-rig-error-frames-off";
+
+            foreach (var frame in animation.Frames)
+            {
+                if (frame?.Parts == null || frame.Time is < MinFrameTime or > MaxFrameTime
+                    || !frame.Parts.TrueForAll(part => IsValid(rig, part)))
+                {
+                    return "wg-body-rig-error-invalid";
+                }
+
+                frame.Parts.RemoveAll(part => part.IsEmpty);
+                frame.Parts.Sort((a, b) => a.Part.CompareTo(b.Part));
+                for (var p = 0; p < frame.Parts.Count; p++)
+                {
+                    if (p > 0 && frame.Parts[p - 1].Part == frame.Parts[p].Part)
+                        return "wg-body-rig-error-invalid";
+
+                    if (frame.Parts[p].Pixels is not { } pixels)
+                        continue;
+
+                    redrawn++;
+                    BodyRigCodec.Tidy(pixels);
+                }
+            }
+        }
+
+        return redrawn > MaxRedrawn ? "wg-body-rig-error-redrawn" : null;
+    }
+
+    private static bool IsValid(BodyRigData rig, BodyRigFramePart? part)
+    {
+        if (part?.X?.Length != Facings || part.Y?.Length != Facings || part.Part < 0 || part.Part >= rig.Parts.Count
+            || part.Pixels != null && part.Pixels.Length != SheetBytes(rig.Canvas))
+        {
+            return false;
+        }
+
+        for (var f = 0; f < Facings; f++)
+        {
+            if (part.X[f] < -rig.Canvas || part.X[f] > rig.Canvas || part.Y[f] < -rig.Canvas || part.Y[f] > rig.Canvas)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>How many pixels of a facing show something inside the human frame.</summary>
