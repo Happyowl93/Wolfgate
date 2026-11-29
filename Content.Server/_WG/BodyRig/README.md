@@ -19,9 +19,20 @@ A library also holds parts (`wg.body_rig.part_limit`): a limb with all that hang
 stored as bodies without a torso, which no character can wear. A player can share bodies and parts with everyone on
 the server (`wg.body_rig.sharing`); others see them with the player's name, newest first, and open or keep copies.
 
-Admins have **Remove custom body** and **Block custom body** verbs on a wearer, `bodyrigblock <hash>`, and a Block
-button on everything shared. Uploads and what is shared are logged with their hash. `wg.body_rig.enabled` turns the feature off; the other `wg.body_rig.*` cvars set the
-limits.
+Admins have **Remove custom body** and **Block custom body** verbs on a wearer, `bodyrigblock <hash>`, and the admin
+library: `bodyriglibrary`, or **Manage...** in the studio's library. It lists what players share, all that is in
+anyone's library, and what was removed or blocked, searched by name, player or hash. The one picked is shown from all
+four sides and part by part, and can be
+
+- removed from the shared library: no copy of it is shared, and nobody can share it again until it is let back in.
+  Those who have it keep it;
+- blocked: it comes off every character and is refused from then on;
+- answered for by its player: they share nothing any more, until they are let to again.
+
+A part added to a body is in that body, which is stored by itself: blocking the part leaves such bodies as they are.
+What was edited is another part too, so a player who keeps at it is better stopped from sharing. Uploads, what is
+shared and what admins do are logged. `wg.body_rig.enabled` turns the feature off; the other `wg.body_rig.*` cvars set
+the limits.
 
 Entry points:
 
@@ -29,7 +40,8 @@ Entry points:
   stored form), `BodyRigBaker` (composites, part masks and clothing maps; a port of `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
-  match the body, what abilities give and take back, `RequiredLegs`, wound tiers per part), `ServerDbBase.BodyRig`.
+  match the body, what abilities give and take back, `RequiredLegs`, wound tiers per part), `BodyRigSystem.Admin` and
+  `BodyRigAdminEui` (the admin library), `ServerDbBase.BodyRig`.
   The limbs are named as the body's parts are, and `LimbTargeting` tells them apart when several share a zone.
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
   custom one starts from), `.Rsi` (reads sprites' pixels, packed ones too), `.Sprite` (hides the
@@ -54,17 +66,22 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Server
 
+- [`Content.Server/_WG/BodyRig/BodyRigAdminEui.cs`](BodyRigAdminEui.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigBlockCommand.cs`](BodyRigBlockCommand.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigLibraryCommand.cs`](BodyRigLibraryCommand.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigLimbsComponent.cs`](BodyRigLimbsComponent.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigPixels.cs`](BodyRigPixels.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSaveResult.cs`](BodyRigSaveResult.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigSystem.Admin.cs`](BodyRigSystem.Admin.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.cs`](BodyRigSystem.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Limbs.cs`](BodyRigSystem.Limbs.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRig.cs`](ServerDbBase.BodyRig.cs)
+- [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRigAdmin.cs`](ServerDbBase.BodyRigAdmin.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbManager.BodyRig.cs`](ServerDbManager.BodyRig.cs)
 
 ### Shared
 
+- [`Content.Shared/_WG/BodyRig/BodyRigAdmin.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAdmin.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigBaker.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBaker.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCodec.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCodec.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCVars.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCVars.cs)
@@ -81,6 +98,8 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Client
 
+- [`Content.Client/_WG/BodyRig/Admin/BodyRigAdminEui.cs`](../../../Content.Client/_WG/BodyRig/Admin/BodyRigAdminEui.cs)
+- [`Content.Client/_WG/BodyRig/Admin/BodyRigAdminWindow.cs`](../../../Content.Client/_WG/BodyRig/Admin/BodyRigAdminWindow.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigPixels.cs`](../../../Content.Client/_WG/BodyRig/BodyRigPixels.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigResources.cs`](../../../Content.Client/_WG/BodyRig/BodyRigResources.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)

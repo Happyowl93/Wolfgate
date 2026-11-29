@@ -52,6 +52,8 @@ wg-character-studio-browser-publish = Share
 wg-character-studio-browser-publish-tooltip = Let every player on the server open it and keep a copy, under your name.
 wg-character-studio-browser-published = Shared
 wg-character-studio-browser-published-tooltip = Every player can open it as you last saved it. Press to stop sharing; copies they kept stay theirs.
+wg-character-studio-browser-manage = Manage...
+wg-character-studio-browser-manage-tooltip = Admin: look through everyone's bodies and parts, and take bad ones out.
 wg-character-studio-browser-block = Block
 wg-character-studio-browser-block-tooltip = Admin: take it off every character and refuse it from now on.
 

@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.BodyRig;
+using Content.Shared._WG.BodyRig;
 
 namespace Content.Server.Database;
 
@@ -41,10 +42,10 @@ public partial interface IServerDbManager
     Task<bool> DeleteBodyRigAsync(Guid userId, int id, CancellationToken cancel = default);
 
     /// <summary>
-    /// Shares an entry with every player on the server, or stops sharing it. Returns its body's hash, or null when
-    /// there is none or it is blocked.
+    /// Shares an entry with every player on the server, or stops sharing it. Returns its body's hash, or the Fluent id
+    /// of why it isn't shared.
     /// </summary>
-    Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default);
+    Task<(string? Hash, string? Error)> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default);
 
     /// <summary>What players share, newest first: bodies or parts whose name or author has a text in it.</summary>
     Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default);
@@ -54,6 +55,30 @@ public partial interface IServerDbManager
 
     /// <summary>Blocks or unblocks a body. Returns who first saved it, or null when none has this hash.</summary>
     Task<Guid?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default);
+
+    /// <summary>Stored bodies or parts of all players, newest first, whose name, owner or hash has a text in it.</summary>
+    Task<List<BodyRigAdminRow>> GetBodyRigAdminRowsAsync(
+        BodyRigAdminFilter filter,
+        bool part,
+        string search,
+        int skip,
+        int take,
+        CancellationToken cancel = default);
+
+    /// <summary>The encoded body stored under a hash, blocked or not, or null when there is none.</summary>
+    Task<byte[]?> GetAnyBodyRigDataAsync(string hash, CancellationToken cancel = default);
+
+    /// <summary>
+    /// Takes a body out of the shared library or lets it be shared again. Returns whose libraries have it, or null
+    /// when none has this hash.
+    /// </summary>
+    Task<List<Guid>?> SetBodyRigUnlistedAsync(string hash, bool unlisted, CancellationToken cancel = default);
+
+    /// <summary>
+    /// Stops a player from sharing bodies and parts, and shares none of theirs any more; or lets them again. False
+    /// when there is no such player or they weren't stopped.
+    /// </summary>
+    Task<bool> SetBodyRigSharingBanAsync(Guid userId, bool banned, string actor, CancellationToken cancel = default);
 
     /// <summary>
     /// Notes bodies nothing uses (no library holds one and no saved character wears it) and deletes those noted at
@@ -100,7 +125,7 @@ public sealed partial class ServerDbManager
         return RunDbCommand(() => _db.DeleteBodyRigAsync(userId, id, cancel));
     }
 
-    public Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
+    public Task<(string? Hash, string? Error)> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
     {
         DbWriteOpsMetric.Inc();
         return RunDbCommand(() => _db.SetBodyRigPublishedAsync(userId, id, published, cancel));
@@ -122,6 +147,36 @@ public sealed partial class ServerDbManager
     {
         DbWriteOpsMetric.Inc();
         return RunDbCommand(() => _db.SetBodyRigBlockedAsync(hash, blocked, cancel));
+    }
+
+    public Task<List<BodyRigAdminRow>> GetBodyRigAdminRowsAsync(
+        BodyRigAdminFilter filter,
+        bool part,
+        string search,
+        int skip,
+        int take,
+        CancellationToken cancel = default)
+    {
+        DbReadOpsMetric.Inc();
+        return RunDbCommand(() => _db.GetBodyRigAdminRowsAsync(filter, part, search, skip, take, cancel));
+    }
+
+    public Task<byte[]?> GetAnyBodyRigDataAsync(string hash, CancellationToken cancel = default)
+    {
+        DbReadOpsMetric.Inc();
+        return RunDbCommand(() => _db.GetAnyBodyRigDataAsync(hash, cancel));
+    }
+
+    public Task<List<Guid>?> SetBodyRigUnlistedAsync(string hash, bool unlisted, CancellationToken cancel = default)
+    {
+        DbWriteOpsMetric.Inc();
+        return RunDbCommand(() => _db.SetBodyRigUnlistedAsync(hash, unlisted, cancel));
+    }
+
+    public Task<bool> SetBodyRigSharingBanAsync(Guid userId, bool banned, string actor, CancellationToken cancel = default)
+    {
+        DbWriteOpsMetric.Inc();
+        return RunDbCommand(() => _db.SetBodyRigSharingBanAsync(userId, banned, actor, cancel));
     }
 
     public Task<(int Found, int Deleted)> PurgeUnusedBodyRigsAsync(TimeSpan keep, CancellationToken cancel = default)

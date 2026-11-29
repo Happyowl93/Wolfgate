@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
+using Content.Client._WG.BodyRig.Admin;
 using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.EUI;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.GearMounts;
@@ -17,9 +19,11 @@ using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
+using ServerBodyRigAdminEui = Content.Server._WG.BodyRig.BodyRigAdminEui;
 using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
 
 namespace Content.IntegrationTests.Tests._WG.CharacterStudio;
@@ -913,5 +917,68 @@ public sealed class CharacterStudioTest : InteractionTest
             bodies.Delete(entry.Id);
         });
         await RunTicks(10);
+    }
+
+    /// <summary>The admin library shows what players share, from all sides and part by part, and takes it out.</summary>
+    [Test]
+    public async Task AdminLibraryTakesOut()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await Click("_customButton");
+        var arm = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm && p.Side == BodyRigSide.Left);
+        await Client.WaitPost(() =>
+        {
+            Doc.EditBody(body => body.Parts[arm].Name = "Listed arm");
+            _window.Pick(StudioPick.Part(arm));
+        });
+        await Click("_keepPart");
+        await WaitFor(() => bodies.Library?.Any(e => e.Name == "Listed arm") == true);
+        var entry = bodies.Library!.Single(e => e.Name == "Listed arm");
+        await Client.WaitPost(() => bodies.Publish(entry.Id, true));
+        await WaitFor(() => bodies.Library!.Single(e => e.Id == entry.Id).Published);
+
+        ServerBodyRigAdminEui eui = default!;
+        await Server.WaitPost(() =>
+        {
+            eui = new ServerBodyRigAdminEui();
+            Server.ResolveDependency<EuiManager>().OpenEui(eui, ServerSession);
+        });
+        BodyRigAdminWindow window = null;
+        await WaitFor(() => (window = Windows<BodyRigAdminWindow>().FirstOrDefault())?.Count > 0);
+        Assert.That(window, Is.Not.Null);
+        Assert.That(window!.Count, Is.Positive);
+        var state = (BodyRigAdminEuiState) eui.GetNewState();
+        var row = state.Rows.Single(r => r.Hash == entry.Hash);
+        Assert.That(row.OwnerName, Is.EqualTo(ServerSession.Name));
+        await Client.WaitAssertion(() =>
+        {
+            window.Pick(row);
+            // The arm with its hand, the arm and the hand.
+            var pictures = Descendants(window).OfType<TextureRect>().Count(t => t.Texture != null && t.SetSize.Y > 100);
+            Assert.That(pictures, Is.EqualTo(3));
+        });
+        await RunTicks(5);
+        var unlist = Client.ResolveDependency<ILocalizationManager>().GetString("wg-body-rig-admin-unlist");
+        await ClickControl(Descendants(window).OfType<Button>().Single(b => b.Text == unlist));
+        await WaitFor(() => !bodies.Library!.Single(e => e.Id == entry.Id).Published);
+        Assert.That(bodies.Library!.Single(e => e.Id == entry.Id).Published, Is.False, "It is still shared.");
+        await WaitFor(() => !((BodyRigAdminEuiState) eui.GetNewState()).Rows.Any(r => r.Hash == entry.Hash));
+        Assert.That(((BodyRigAdminEuiState) eui.GetNewState()).Rows.Any(r => r.Hash == entry.Hash), Is.False);
+
+        // Its owner can't share it again.
+        await Client.WaitPost(() => bodies.Publish(entry.Id, true));
+        await RunTicks(20);
+        Assert.That(bodies.Library!.Single(e => e.Id == entry.Id).Published, Is.False);
+
+        await Server.WaitPost(() => Server.ResolveDependency<EuiManager>().CloseEui(eui));
+        await RunTicks(5);
+        Assert.That(window.IsOpen, Is.False);
+        await Client.WaitPost(() => bodies.Delete(entry.Id));
+        await RunTicks(10);
+    }
+
+    private IEnumerable<T> Windows<T>() where T : Control
+    {
+        return UiMan.WindowRoot.Children.OfType<T>().ToList();
     }
 }

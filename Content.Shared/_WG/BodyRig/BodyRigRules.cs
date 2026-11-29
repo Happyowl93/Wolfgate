@@ -168,6 +168,16 @@ public static class BodyRigRules
         return true;
     }
 
+    /// <summary>The longest text searched for, which fits a hash.</summary>
+    private const int MaxSearchLength = 64;
+
+    /// <summary>A text to search for, cut to what is worth looking for.</summary>
+    public static string CleanSearch(string? search)
+    {
+        search = search?.Trim() ?? string.Empty;
+        return search.Length > MaxSearchLength ? search[..MaxSearchLength] : search;
+    }
+
     /// <summary>A name with control characters taken out, trimmed and cut to length.</summary>
     public static string CleanName(string? name)
     {

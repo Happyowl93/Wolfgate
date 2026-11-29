@@ -45,6 +45,43 @@ public static class StudioThumbnail
         return clyde.LoadTextureFromImage(blank, "wg-character-studio-thumbnail");
     }
 
+    /// <summary>A picture of a body, or of one part of it, from all four sides next to each other.</summary>
+    public static OwnedTexture MakeFacings(IClyde clyde, BodyRigData body, int? part, Color skin, Color eyes)
+    {
+        var tinted = BodyRigRules.Tint(body, skin, eyes);
+        var canvas = body.Canvas;
+        var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
+        var side = MinSide;
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var order = part is { } only ? new List<int> { only } : new List<int>(CustomMarkingSystem.RigOrder(tinted, f));
+            BodyRigBaker.Composite(tinted, order, f, sheet);
+            if (Bounds(sheet, canvas, f) is { } bounds)
+                side = Math.Min(canvas, Math.Max(side, Math.Max(bounds.Width, bounds.Height)));
+        }
+
+        // Every side at the same scale, with a pixel between them.
+        using var image = new Image<Rgba32>((side + 1) * BodyRigRules.Facings - 1, side);
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (Bounds(sheet, canvas, f) is not { } bounds)
+                continue;
+
+            var left = Math.Clamp(bounds.Left - (side - bounds.Width) / 2, 0, canvas - side);
+            var top = Math.Clamp(bounds.Top - (side - bounds.Height) / 2, 0, canvas - side);
+            for (var y = 0; y < side; y++)
+            {
+                for (var x = 0; x < side; x++)
+                {
+                    var at = BodyRigRules.PixelIndex(canvas, f, left + x, top + y);
+                    image[f * (side + 1) + x, y] = new Rgba32(sheet[at], sheet[at + 1], sheet[at + 2], sheet[at + 3]);
+                }
+            }
+        }
+
+        return clyde.LoadTextureFromImage(image, "wg-character-studio-thumbnail");
+    }
+
     private static UIBox2i? Bounds(byte[] sheet, int canvas, int facing)
     {
         int left = canvas, top = canvas, right = 0, bottom = 0;

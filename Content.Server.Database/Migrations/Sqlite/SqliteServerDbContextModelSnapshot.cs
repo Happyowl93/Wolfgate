@@ -1779,6 +1779,10 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("INTEGER")
                         .HasColumnName("revision");
 
+                    b.Property<bool>("Unlisted")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("unlisted");
+
                     b.Property<DateTime?>("UnusedSince")
                         .HasColumnType("TEXT")
                         .HasColumnName("unused_since");
@@ -1849,6 +1853,29 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.HasIndex("Part", "PublishedAt");
 
                     b.ToTable("wolfgate_body_rig_entry", (string)null);
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WolfgateBodyRigSharingBan", b =>
+                {
+                    b.Property<Guid>("PlayerUserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("player_user_id");
+
+                    b.Property<DateTime>("BannedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("banned_at");
+
+                    b.Property<string>("BannedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("banned_by");
+
+                    b.HasKey("PlayerUserId")
+                        .HasName("PK_wolfgate_body_rig_sharing_ban");
+
+                    b.ToTable("wolfgate_body_rig_sharing_ban", (string)null);
                 });
 
             modelBuilder.Entity("Content.Server.Database.WolfgateCensus", b =>

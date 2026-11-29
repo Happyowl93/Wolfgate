@@ -6,7 +6,7 @@ using Robust.Client.UserInterface.Controllers;
 namespace Content.Client._WG.CharacterStudio.UI;
 
 /// <summary>Opens the character studio, one at a time, for everything in the character creator that leads to it.</summary>
-public sealed class CharacterStudioUIController : UIController
+public sealed partial class CharacterStudioUIController : UIController
 {
     [Dependency] private IBaseClient _client = default!;
 

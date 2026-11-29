@@ -60,6 +60,7 @@ namespace Content.Server.Database
         // WOLFGATE(BodyRig) START: player-made bodies and each player's library of them
         public DbSet<WolfgateBodyRig> WolfgateBodyRig { get; set; } = null!;
         public DbSet<WolfgateBodyRigEntry> WolfgateBodyRigEntry { get; set; } = null!;
+        public DbSet<WolfgateBodyRigSharingBan> WolfgateBodyRigSharingBan { get; set; } = null!;
         // WOLFGATE END
         public DbSet<WolfgateFeedbackReport> WolfgateFeedbackReport { get; set; } = null!; // WOLFGATE(Feedback): player bug reports and suggestions
         // WOLFGATE(Companies) START: player-run companies, their ranks, members and ledger
@@ -1985,6 +1986,9 @@ namespace Content.Server.Database
         /// <summary>Set by an admin: the body is no longer sent to anyone, and can't be saved again.</summary>
         public bool Blocked { get; set; }
 
+        /// <summary>Set by an admin: no player can share the body, though those who have it keep it.</summary>
+        public bool Unlisted { get; set; }
+
         /// <summary>When the cleanup first found nothing using this body; null while in use or not looked at yet.</summary>
         public DateTime? UnusedSince { get; set; }
 
@@ -2018,6 +2022,19 @@ namespace Content.Server.Database
 
         /// <summary>When it was shared with every player on the server; null while it isn't.</summary>
         public DateTime? PublishedAt { get; set; }
+    }
+
+    /// <summary>A player admins don't let share bodies and parts.</summary>
+    public class WolfgateBodyRigSharingBan
+    {
+        [Key]
+        public Guid PlayerUserId { get; set; }
+
+        /// <summary>The name of the admin.</summary>
+        [Required, MaxLength(64)]
+        public string BannedBy { get; set; } = null!;
+
+        public DateTime BannedAt { get; set; }
     }
     // WOLFGATE END
 

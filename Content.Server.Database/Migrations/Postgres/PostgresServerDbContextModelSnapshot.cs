@@ -1871,6 +1871,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("boolean")
                         .HasColumnName("revision");
 
+                    b.Property<bool>("Unlisted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("unlisted");
+
                     b.Property<DateTime?>("UnusedSince")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("unused_since");
@@ -1943,6 +1947,29 @@ namespace Content.Server.Database.Migrations.Postgres
                     b.HasIndex("Part", "PublishedAt");
 
                     b.ToTable("wolfgate_body_rig_entry", (string)null);
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WolfgateBodyRigSharingBan", b =>
+                {
+                    b.Property<Guid>("PlayerUserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_user_id");
+
+                    b.Property<DateTime>("BannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("banned_at");
+
+                    b.Property<string>("BannedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("banned_by");
+
+                    b.HasKey("PlayerUserId")
+                        .HasName("PK_wolfgate_body_rig_sharing_ban");
+
+                    b.ToTable("wolfgate_body_rig_sharing_ban", (string)null);
                 });
 
             modelBuilder.Entity("Content.Server.Database.WolfgateCensus", b =>

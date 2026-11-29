@@ -146,6 +146,7 @@ public abstract partial class ServerDbBase
         var spare = await ctx.WolfgateBodyRig
             .Where(b => b.UploaderUserId == userId
                         && !b.Blocked
+                        && !b.Unlisted
                         && (dailyLimit <= 0 || b.Revision || b.UploadedAt <= since)
                         && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
                         && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
@@ -159,12 +160,14 @@ public abstract partial class ServerDbBase
 
         await ctx.WolfgateBodyRig
             .Where(b => drop.Contains(b.Hash)
+                        && !b.Blocked
+                        && !b.Unlisted
                         && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
                         && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
             .ExecuteDeleteAsync(cancel);
     }
 
-    public async Task<string?> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
+    public async Task<(string? Hash, string? Error)> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
     {
         await using var db = await GetDb(cancel);
 
@@ -172,12 +175,21 @@ public abstract partial class ServerDbBase
             .Include(e => e.Body)
             .SingleOrDefaultAsync(e => e.Id == id && e.PlayerUserId == userId, cancel);
 
-        if (entry == null || published && entry.Body.Blocked)
-            return null;
+        if (entry == null)
+            return (null, "wg-body-rig-error-missing");
+
+        if (published && entry.Body.Blocked)
+            return (null, "wg-body-rig-error-blocked");
+
+        if (published && entry.Body.Unlisted)
+            return (null, "wg-body-rig-error-unlisted");
+
+        if (published && await db.DbContext.WolfgateBodyRigSharingBan.AnyAsync(b => b.PlayerUserId == userId, cancel))
+            return (null, "wg-body-rig-error-banned");
 
         entry.PublishedAt = published ? DateTime.UtcNow : null;
         await db.DbContext.SaveChangesAsync(cancel);
-        return entry.BodyHash;
+        return (entry.BodyHash, null);
     }
 
     public async Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(
@@ -192,7 +204,7 @@ public abstract partial class ServerDbBase
         var text = search.ToLowerInvariant();
 
         var rows = await ctx.WolfgateBodyRigEntry
-            .Where(e => e.PublishedAt != null && e.Part == part && !e.Body.Blocked)
+            .Where(e => e.PublishedAt != null && e.Part == part && !e.Body.Blocked && !e.Body.Unlisted)
             .Select(e => new
             {
                 e.Id,
@@ -291,6 +303,7 @@ public abstract partial class ServerDbBase
 
         var loose = await ctx.WolfgateBodyRig
             .Where(b => !b.Blocked
+                        && !b.Unlisted
                         && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
                         && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
             .Select(b => new { b.Hash, b.UnusedSince })
@@ -312,6 +325,7 @@ public abstract partial class ServerDbBase
             deleted += await ctx.WolfgateBodyRig
                 .Where(b => batch.Contains(b.Hash)
                             && !b.Blocked
+                            && !b.Unlisted
                             && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
                             && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
                 .ExecuteDeleteAsync(cancel);

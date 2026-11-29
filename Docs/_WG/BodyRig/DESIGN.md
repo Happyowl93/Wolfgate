@@ -102,6 +102,9 @@ Where the code differs from the plan below, and why:
 - **Saving over an entry is free.** Its row is marked `Revision`, which the daily limit doesn't count. Each save
   deletes what the player saved over before but for the last ten bodies, unless a library, a profile or somebody in
   the round has it.
+- **Removing goes by hash.** `Unlisted` is on the stored body, not on one library's entry, so it holds for every copy a
+  player kept, and neither the cleanup nor a save deletes such a body, which would forget it. The admin library lists
+  by when a thing was last saved or shared, whichever is later, so one swapped for another after sharing shows up.
 - **The builder is gone.** The character studio (`Docs/_WG/CharacterStudio/DESIGN.md`) took its place, and replaced
   a part's role with a kind and abilities.
 - **Known gaps.** A species with its own clothing states (such as Vox) keeps them on a custom body, and their map

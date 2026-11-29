@@ -44,6 +44,8 @@ wg-body-rig-error-full = Your saved bodies are full. Delete one first.
 wg-body-rig-error-full-parts = Your saved parts are full. Delete one first.
 wg-body-rig-error-blocked = That body has been blocked by an admin.
 wg-body-rig-error-daily = You've saved too many new bodies and parts today. Try again tomorrow, or save over one you have.
+wg-body-rig-error-unlisted = An admin took that out of the shared library, so it can't be shared.
+wg-body-rig-error-banned = An admin stopped you from sharing bodies and parts.
 wg-body-rig-error-disabled = Custom bodies are turned off on this server.
 wg-body-rig-error-cooldown = Wait a moment before saving again.
 wg-body-rig-error-failed = The body couldn't be saved.
@@ -59,3 +61,54 @@ cmd-bodyrigblock-invalid-args = Expected a body hash from the admin log, and opt
 cmd-bodyrigblock-unknown = No body has that hash.
 cmd-bodyrigblock-blocked = Body blocked.
 cmd-bodyrigblock-unblocked = Body unblocked.
+
+cmd-bodyriglibrary-desc = Opens the admin library of custom bodies and parts, to look through them and take bad ones out.
+cmd-bodyriglibrary-help = Usage: { $command }
+
+## Admin library
+
+wg-body-rig-admin-title = Custom bodies and parts
+wg-body-rig-admin-parts = Parts
+wg-body-rig-admin-bodies = Bodies
+wg-body-rig-admin-filter-shared = Shared
+wg-body-rig-admin-filter-saved = In any library
+wg-body-rig-admin-filter-unlisted = Removed
+wg-body-rig-admin-filter-blocked = Blocked
+wg-body-rig-admin-search = Search names, players and hashes
+wg-body-rig-admin-newer = Newer
+wg-body-rig-admin-older = Older
+wg-body-rig-admin-refresh = Refresh
+wg-body-rig-admin-loading = Loading...
+wg-body-rig-admin-none = Nothing here.
+wg-body-rig-admin-page = Page { $page }, newest first
+wg-body-rig-admin-error = That didn't work. Refresh and try again; the server log says why.
+wg-body-rig-admin-pick = Pick one on the left to see all of it.
+wg-body-rig-admin-unnamed = (in no library)
+wg-body-rig-admin-by = by { $player }, { $time } UTC
+wg-body-rig-admin-by-banned = by { $player } (can't share), { $time } UTC
+wg-body-rig-admin-use = In { $kept ->
+    [one] { $kept } library
+   *[other] { $kept } libraries
+}, worn by { $worn ->
+    [one] { $worn } saved character
+   *[other] { $worn } saved characters
+}
+wg-body-rig-admin-state-shared = shared
+wg-body-rig-admin-state-unlisted = removed
+wg-body-rig-admin-state-blocked = blocked
+wg-body-rig-admin-unlist = Remove from shared
+wg-body-rig-admin-unlist-tooltip = Takes it out of the shared library, every copy of it too, and lets nobody share it again. Those who have it keep it.
+wg-body-rig-admin-list = Allow sharing
+wg-body-rig-admin-list-tooltip = Lets its owners share it again.
+wg-body-rig-admin-block-art = Block
+wg-body-rig-admin-block-art-tooltip = Takes it off every character and refuses it from now on. Bodies that a part was added to are other bodies, and stay: block those too.
+wg-body-rig-admin-unblock-art = Unblock
+wg-body-rig-admin-unblock-art-tooltip = Lets players save and wear it again.
+wg-body-rig-admin-ban = Stop player sharing
+wg-body-rig-admin-ban-tooltip = Takes all { $player } shares out of the shared library and lets them share nothing more. They keep their bodies and parts.
+wg-body-rig-admin-unban = Let player share
+wg-body-rig-admin-unban-tooltip = Lets { $player } share bodies and parts again.
+wg-body-rig-admin-sure = Are you sure?
+wg-body-rig-admin-missing = Its art is gone or can't be read.
+wg-body-rig-admin-whole = All of it
+wg-body-rig-admin-part-name = { $name } ({ $kind })

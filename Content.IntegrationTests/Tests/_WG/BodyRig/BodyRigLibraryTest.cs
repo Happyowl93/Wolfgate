@@ -1,6 +1,9 @@
 using System.Linq;
 using Content.Server._WG.BodyRig;
+using System.Collections.Generic;
 using Content.Server.Database;
+using Content.Shared._WG.BodyRig;
+using Robust.Shared.Network;
 
 namespace Content.IntegrationTests.Tests._WG.BodyRig;
 
@@ -67,7 +70,7 @@ public sealed class BodyRigLibraryTest
         for (var i = 0; i < hashes.Length; i++)
         {
             ids[i] = (await db.SaveBodyRigAsync(user, 0, name, hashes[i], Data, 8)).Entry!.Id;
-            Assert.That(await db.SetBodyRigPublishedAsync(user, ids[i], true), Is.EqualTo(hashes[i]));
+            Assert.That((await db.SetBodyRigPublishedAsync(user, ids[i], true)).Hash, Is.EqualTo(hashes[i]));
         }
 
         async Task<string[]> Listed(int skip = 0, bool part = false)
@@ -79,11 +82,90 @@ public sealed class BodyRigLibraryTest
         Assert.That(await Listed(2), Is.EqualTo(new[] { hashes[0] }));
         Assert.That(await Listed(0, true), Is.Empty);
 
-        Assert.That(await db.SetBodyRigPublishedAsync(Guid.NewGuid(), ids[0], false), Is.Null, "Only its owner stops sharing it.");
+        Assert.That((await db.SetBodyRigPublishedAsync(Guid.NewGuid(), ids[0], false)).Hash, Is.Null, "Only its owner stops sharing it.");
         await db.SetBodyRigPublishedAsync(user, ids[2], false);
         await db.SetBodyRigBlockedAsync(hashes[1], true);
         Assert.That(await Listed(), Is.EqualTo(new[] { hashes[0] }));
-        Assert.That(await db.SetBodyRigPublishedAsync(user, ids[1], true), Is.Null, "A blocked body isn't shared.");
+        Assert.That((await db.SetBodyRigPublishedAsync(user, ids[1], true)).Error, Is.EqualTo("wg-body-rig-error-blocked"), "A blocked body isn't shared.");
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>What admins take out of the shared library stays out, whoever has it, until they let it back in.</summary>
+    [Test]
+    public async Task AdminsTakePartsOut()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var db = pair.Server.ResolveDependency<IServerDbManager>();
+        var name = $"Bad {Guid.NewGuid().ToString("N")[..8]}";
+        var hash = NewHash();
+        var other = NewHash();
+        var maker = new NetUserId(Guid.NewGuid());
+        var keeper = Guid.NewGuid();
+        await db.UpdatePlayerRecordAsync(maker, name, System.Net.IPAddress.Loopback, null);
+
+        var made = (await db.SaveBodyRigAsync(maker, 0, name, hash, Data, 8, part: true)).Entry!.Id;
+        var second = (await db.SaveBodyRigAsync(maker, 0, name, other, Data, 8, part: true)).Entry!.Id;
+        var kept = (await db.SaveBodyRigAsync(keeper, 0, name, hash, Data, 8, part: true)).Entry!.Id;
+        foreach (var (user, id) in new[] { (maker.UserId, made), (maker.UserId, second), (keeper, kept) })
+        {
+            Assert.That((await db.SetBodyRigPublishedAsync(user, id, true)).Error, Is.Null);
+        }
+
+        async Task<List<BodyRigAdminRow>> Rows(BodyRigAdminFilter filter, bool part = true, string search = null)
+        {
+            return await db.GetBodyRigAdminRowsAsync(filter, part, search ?? name.ToUpperInvariant(), 0, 10);
+        }
+
+        var rows = await Rows(BodyRigAdminFilter.Shared);
+        Assert.That(rows.Select(r => r.Hash), Is.EqualTo(new[] { hash, other, hash }), "Newest first, every copy.");
+        Assert.That(rows[2].OwnerName, Is.EqualTo(name));
+        Assert.That(rows[2].Kept, Is.EqualTo(2));
+        Assert.That(await Rows(BodyRigAdminFilter.Shared, false), Is.Empty);
+        Assert.That(await Rows(BodyRigAdminFilter.Saved, search: hash[..20]), Has.Count.EqualTo(2), "Found by hash.");
+
+        // Taken out, no copy of it is shared, and none can be.
+        Assert.That(await db.SetBodyRigUnlistedAsync(NewHash(), true), Is.Null);
+        Assert.That(await db.SetBodyRigUnlistedAsync(hash, true), Is.EquivalentTo(new[] { maker.UserId, keeper }));
+        Assert.That((await Rows(BodyRigAdminFilter.Shared)).Select(r => r.Hash), Is.EqualTo(new[] { other }));
+        Assert.That((await Rows(BodyRigAdminFilter.Unlisted)).Select(r => r.Hash), Is.EqualTo(new[] { hash }));
+        Assert.That((await db.GetSharedBodyRigsAsync(true, name, 0, 10)).Select(r => r.Hash), Is.EqualTo(new[] { other }));
+        Assert.That((await db.SetBodyRigPublishedAsync(keeper, kept, true)).Error, Is.EqualTo("wg-body-rig-error-unlisted"));
+        Assert.That(await db.GetBodyRigDataAsync(hash), Is.Not.Null, "Those who have it keep it.");
+
+        // Deleting it from every library doesn't let it back in.
+        await db.DeleteBodyRigAsync(keeper, kept);
+        await db.DeleteBodyRigAsync(maker, made);
+        for (var i = 0; i < 20; i++)
+        {
+            await db.SaveBodyRigAsync(maker, second, name, i == 19 ? other : NewHash(), Data, 8, part: true);
+        }
+
+        await db.PurgeUnusedBodyRigsAsync(TimeSpan.Zero);
+        await db.PurgeUnusedBodyRigsAsync(TimeSpan.Zero);
+        rows = await Rows(BodyRigAdminFilter.Unlisted, search: hash);
+        Assert.That(rows, Has.Count.EqualTo(1));
+        Assert.That(rows[0].Name, Is.Empty);
+        made = (await db.SaveBodyRigAsync(maker, 0, name, hash, Data, 8, part: true)).Entry!.Id;
+        Assert.That((await db.SetBodyRigPublishedAsync(maker, made, true)).Error, Is.EqualTo("wg-body-rig-error-unlisted"));
+        await db.SetBodyRigUnlistedAsync(hash, false);
+        Assert.That((await db.SetBodyRigPublishedAsync(maker, made, true)).Error, Is.Null);
+
+        // Blocked ones can still be looked at, and nobody else gets them.
+        await db.SetBodyRigBlockedAsync(hash, true);
+        Assert.That((await Rows(BodyRigAdminFilter.Blocked)).Select(r => r.Hash), Is.EqualTo(new[] { hash }));
+        Assert.That(await db.GetAnyBodyRigDataAsync(hash), Is.EqualTo(Data));
+        Assert.That(await db.GetBodyRigDataAsync(hash), Is.Null);
+
+        // A player stopped from sharing shares nothing, until they are let to again.
+        Assert.That(await db.SetBodyRigSharingBanAsync(Guid.NewGuid(), true, "admin"), Is.False, "No such player.");
+        Assert.That(await db.SetBodyRigSharingBanAsync(maker, true, "admin"), Is.True);
+        Assert.That(await db.SetBodyRigSharingBanAsync(maker, true, "admin"), Is.True);
+        Assert.That(await Rows(BodyRigAdminFilter.Shared), Is.Empty);
+        Assert.That((await Rows(BodyRigAdminFilter.Saved)).All(r => r.Banned), Is.True);
+        Assert.That((await db.SetBodyRigPublishedAsync(maker, second, true)).Error, Is.EqualTo("wg-body-rig-error-banned"));
+        Assert.That(await db.SetBodyRigSharingBanAsync(maker, false, "admin"), Is.True);
+        Assert.That((await db.SetBodyRigPublishedAsync(maker, second, true)).Error, Is.Null);
 
         await pair.CleanReturnAsync();
     }

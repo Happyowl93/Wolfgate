@@ -43,9 +43,9 @@ public sealed partial class BodyRigSystem : EntitySystem
     private const int MaxRequested = 16;
 
     /// <summary>How many shared bodies or parts are sent at a time.</summary>
-    private const int SharedPage = 12;
+    public const int SharedPage = 12;
 
-    private const int MaxSharedPage = 1000;
+    public const int MaxSharedPage = 1000;
 
     private const int LibraryBudget = 16;
     private static readonly TimeSpan LibraryRefill = TimeSpan.FromMilliseconds(500);
@@ -249,11 +249,18 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         try
         {
-            if ((!msg.Published || Enabled && _cfg.GetCVar(BodyRigCVars.Sharing))
-                && await _db.SetBodyRigPublishedAsync(session.UserId, msg.Id, msg.Published) is { } hash)
+            if (!msg.Published || Enabled && _cfg.GetCVar(BodyRigCVars.Sharing))
             {
-                _adminLog.Add(LogType.Identity, LogImpact.Low,
-                    $"{session:player} {(msg.Published ? "shared" : "stopped sharing")} custom body {hash}");
+                var (hash, error) = await _db.SetBodyRigPublishedAsync(session.UserId, msg.Id, msg.Published);
+                if (hash != null)
+                {
+                    _adminLog.Add(LogType.Identity, LogImpact.Low,
+                        $"{session:player} {(msg.Published ? "shared" : "stopped sharing")} custom body {hash}");
+                }
+                else if (error != null && session.Status != SessionStatus.Disconnected)
+                {
+                    _chat.DispatchServerMessage(session, Loc.GetString(error));
+                }
             }
         }
         catch (Exception e)

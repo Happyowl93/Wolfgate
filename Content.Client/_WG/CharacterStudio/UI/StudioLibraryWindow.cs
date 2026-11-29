@@ -35,6 +35,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
     private const float TileWidth = 196;
     private const float PictureSize = 128;
     private const string BlockCommand = "bodyrigblock";
+    private const string AdminCommand = "bodyriglibrary";
 
     /// <summary>How long after the search text changes the server is asked.</summary>
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(400);
@@ -141,6 +142,14 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
         };
         import.OnPressed += _ => OnImport?.Invoke();
 
+        var manage = new Button
+        {
+            Text = Loc.GetString("wg-character-studio-browser-manage"),
+            ToolTip = Loc.GetString("wg-character-studio-browser-manage-tooltip"),
+            Visible = _admin.CanCommand(AdminCommand),
+        };
+        manage.OnPressed += _ => _console.ExecuteCommand(AdminCommand);
+
         _grid = new GridContainer { Columns = Columns, HSeparationOverride = 6, VSeparationOverride = 6 };
         _note = new Label
         {
@@ -160,7 +169,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
             SeparationOverride = 6,
             Children =
             {
-                Row(tabs, _search, import),
+                Row(tabs, _search, import, manage),
                 new ScrollContainer { HScrollEnabled = false, VerticalExpand = true, Children = { _grid } },
                 Row(_note, _before, _after),
             },
