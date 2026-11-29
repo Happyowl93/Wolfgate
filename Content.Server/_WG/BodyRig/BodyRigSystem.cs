@@ -113,7 +113,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         _cfg.GetCVar(BodyRigCVars.MaxParts),
         _cfg.GetCVar(BodyRigCVars.MaxHolders),
         _cfg.GetCVar(BodyRigCVars.MaxMovers),
-        _cfg.GetCVar(BodyRigCVars.MinPixels));
+        _cfg.GetCVar(BodyRigCVars.MinPixels),
+        _cfg.GetCVar(BodyRigCVars.MaxMounts));
 
     private async void OnLibraryRequest(BodyRigLibraryRequestEvent msg, EntitySessionEventArgs args)
     {
@@ -183,6 +184,9 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             if (BodyRigRules.Validate(body, Limits) is { } error)
                 return BodyRigSaveResult.Fail(error);
+
+            if (_mounts.UnknownMount(body) >= 0)
+                return BodyRigSaveResult.Fail("wg-body-rig-error-mount");
 
             hash = Hash(body);
             data = BodyRigCodec.Encode(body, true);

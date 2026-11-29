@@ -123,8 +123,11 @@ A **body** is immutable and stored under a hash of its contents, like custom mar
     itself, so a limb can wear a trouser leg and no shoe; it starts as what the part's kind and side wear on a human.
   - **Depth and order per facing**: behind the body, in the body, or in front of clothing; and where in its group
     it draws. Per facing because a tail is behind the body from the front and over it from the back.
+  - **Mount**: the gear mount it has (`GearMounts`), or none. Any kind may have one, decoration too; it is there while
+    the part and all it is attached to are.
 - **Anchors**: for each rigid slot (`head`, `eyes`, `mask`, `ears`, `neck`, `back`, `belt`, `id`, `suitstorage`) and
-  for hair, an offset per facing from where a human wears it, or hidden. Each hand part has one for the held item.
+  for hair, an offset per facing from where a human wears it, or hidden. Each hand part has one for the held item,
+  and each part with a gear mount one for the gear.
 
 Several parts may wear the same human part of a slot. The first in the list is the **primary** and wears everything near it;
 the others are **extras** and wear only the cloth that lies on that human part (a second pair of arms gets sleeves

@@ -83,6 +83,9 @@ public enum BodyRigAnchorSlot : byte
     SuitStorage,
     /// <summary>A held item, for the hand part named by <see cref="BodyRigAnchor.Part"/>.</summary>
     Hand,
+
+    /// <summary>The gear mount of the part named by <see cref="BodyRigAnchor.Part"/>.</summary>
+    Mount,
 }
 
 /// <summary>
@@ -120,12 +123,12 @@ public sealed class BodyRigData
         return clone;
     }
 
-    /// <summary>The anchor for a slot, or for a hand part's held item; null when the body has none.</summary>
+    /// <summary>The anchor for a slot, or for a part's held item or gear mount; null when the body has none.</summary>
     public BodyRigAnchor? GetAnchor(BodyRigAnchorSlot slot, int part = -1)
     {
         foreach (var anchor in Anchors)
         {
-            if (anchor.Slot == slot && (slot != BodyRigAnchorSlot.Hand || anchor.Part == part))
+            if (anchor.Slot == slot && (!BodyRigRules.IsPartAnchor(slot) || anchor.Part == part))
                 return anchor;
         }
 
@@ -154,6 +157,9 @@ public sealed class BodyRigPart
     public bool Skin;
 
     public BodyRigSide Side;
+
+    /// <summary>The gear mount the part has (<see cref="GearMounts.WGGearMountPrototype"/>), or nothing.</summary>
+    public string Mount = "";
 
     /// <summary>The part this one is attached to, -1 for none. Losing a part hides everything attached to it.</summary>
     public int Parent = -1;
@@ -185,6 +191,7 @@ public sealed class BodyRigPart
             Kind = Kind,
             Abilities = Abilities,
             Skin = Skin,
+            Mount = Mount,
             Side = Side,
             Parent = Parent,
             Wears = (BodyRigWear[]) Wears.Clone(),
@@ -200,7 +207,7 @@ public sealed class BodyRigAnchor
 {
     public BodyRigAnchorSlot Slot;
 
-    /// <summary>The hand part a <see cref="BodyRigAnchorSlot.Hand"/> anchor is for; -1 otherwise.</summary>
+    /// <summary>The part a held item's or gear mount's anchor is for; -1 otherwise.</summary>
     public int Part = -1;
 
     public bool Hidden;

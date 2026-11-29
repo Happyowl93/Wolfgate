@@ -1,4 +1,5 @@
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.GearMounts;
 
 namespace Content.Server._WG.BodyRig;
 
@@ -21,6 +22,10 @@ public sealed partial class BodyRigLimbsComponent : Component
     /// <summary>Limbs given abilities their kind lacks, such as a tail that holds items.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, BodyRigGrant> Granted = new();
+
+    /// <summary>Its gear mounts, each with the parts that must be present for it to be.</summary>
+    [ViewVariables]
+    public List<(WGGearMount Mount, ulong Chain)> Mounts = new();
 
     /// <summary>How its legs move it, which a limb that carries it in their place takes over.</summary>
     [ViewVariables]

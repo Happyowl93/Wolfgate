@@ -77,6 +77,29 @@ public sealed class BodyRigRulesTest
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-head"));
 
         rig = Simple();
+        rig.Parts[0].Mount = "not an id";
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+
+        rig = Simple();
+        rig.Parts[0].Mount = "A";
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Mount, Part = 0 });
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(BodyRigCodec.Encode(BodyRigCodec.Decode(BodyRigCodec.Encode(rig, true), BodyRigTestPixels.Read)!, false),
+            Is.EqualTo(BodyRigCodec.Encode(rig, false)));
+        rig.Anchors[0].Part = 1;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"), "The part has no mount.");
+
+        rig = Simple();
+        for (var i = 0; i < 3; i++)
+        {
+            var part = Block($"horn {i}", BodyRigKind.None, 0, rig.Canvas, 0, 0, 1, 1);
+            part.Mount = "A";
+            rig.Parts.Add(part);
+        }
+
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-mounts"));
+
+        rig = Simple();
         rig.Parts[0].Parent = 1;
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-loop"));
 
@@ -243,12 +266,13 @@ public sealed class BodyRigRulesTest
 
     /// <summary>A body saved before abilities, skin and frames, or before clothing per slot, still reads.</summary>
     [Test]
-    public void CodecReadsOlderVersions([Values(1, 2)] int version)
+    public void CodecReadsOlderVersions([Values(1, 2, 3)] int version)
     {
         var rig = Simple();
         var bytes = BodyRigCodec.Encode(rig, false);
 
-        // Versions 1 and 2 had one worn part, and 1 had no abilities, skin or frame count: take them out of each part.
+        // Before 4 there were no gear mounts, before 3 one worn part, and 1 had no abilities, skin or frame count: take
+        // them out of each part.
         var old = new System.Collections.Generic.List<byte>(bytes[..10]);
         old[4] = (byte) version;
         var at = 10;
@@ -257,11 +281,15 @@ public sealed class BodyRigRulesTest
             var nameLength = bytes[at];
             var fixedBytes = 1 + nameLength + 4;
             old.AddRange(bytes[at..(at + fixedBytes)]);
-            at += fixedBytes + 3;
+            at += fixedBytes;
+            if (version > 2)
+                old.AddRange(bytes[at..(at + 3)]);
+
+            at += 3;
             if (version > 1)
                 old.AddRange(bytes[at..(at + 2)]);
 
-            at += 2;
+            at += 2 + 1;
             old.AddRange(bytes[at..(at + 8)]);
             at += 8;
             if (version > 1)
@@ -285,7 +313,7 @@ public sealed class BodyRigRulesTest
     {
         var rig = Simple();
         var bytes = BodyRigCodec.Encode(rig, false);
-        var frames = 10 + 1 + bytes[10] + 7 + 2 + 8;
+        var frames = 10 + 1 + bytes[10] + 7 + 2 + 1 + 8;
         Assert.That(bytes[frames], Is.EqualTo(1), "the test should find the first part's frame count");
         bytes[frames] = 2;
         Assert.That(BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read), Is.Null);

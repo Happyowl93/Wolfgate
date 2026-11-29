@@ -46,6 +46,7 @@ wg-character-studio-part-mirrored = { $name } mirrored
 wg-character-studio-part-tooltip = { $name } ({ $kind }). Drag it onto another part to attach it there, or between parts to move it.
 wg-character-studio-chip-holds = holds
 wg-character-studio-chip-moves = moves
+wg-character-studio-chip-mount = mount
 wg-character-studio-chip-behind = behind
 wg-character-studio-chip-front = front
 
@@ -120,10 +121,20 @@ wg-character-studio-moves = Carries the body
 wg-character-studio-moves-tooltip = The character stands and moves on the part, as on a leg. Shoes are set in Clothing mode.
 wg-character-studio-skin = Takes the skin color
 wg-character-studio-skin-tooltip = The part's art is multiplied by the character's skin color, so draw it in light greys.
+wg-character-studio-mount = Gear mount
+wg-character-studio-mount-none = None
+wg-character-studio-mount-tooltip = An inventory slot on this part for gear made for it. Losing the part drops what it carries.
+wg-character-studio-mount-place = Place...
+wg-character-studio-mount-place-tooltip = Place the gear on the part in Anchors mode.
 wg-character-studio-reason-always-holds = A hand always holds items.
 wg-character-studio-reason-always-moves = A leg always carries the body.
 wg-character-studio-reason-kind = Decoration, the torso and the head can't.
 wg-character-studio-reason-max-holds = At most { $max } parts of a body can hold items.
+wg-character-studio-reason-max-mounts = { $max ->
+    [0] Gear mounts are turned off on this server.
+    [one] Only 1 part of a body can have a gear mount.
+   *[other] At most { $max } parts of a body can have a gear mount.
+}
 wg-character-studio-reason-max-moves = At most { $max } parts of a body can carry it.
 
 wg-character-studio-wears-tooltip = Click the part of the human figure whose cloth the limb wears. Click it again for none.
@@ -192,11 +203,13 @@ wg-character-studio-anchor-belt = Belt
 wg-character-studio-anchor-id = ID
 wg-character-studio-anchor-suitstorage = Suit storage
 wg-character-studio-anchor-hand = Held item: { $part }
+wg-character-studio-anchor-mount = Gear on { $part }
 
 ## Preview
 
 wg-character-studio-outfit = Outfit
 wg-character-studio-outfit-none = None
+wg-character-studio-outfit-plain = Plain clothes
 wg-character-studio-slot-tooltip = Show what the outfit has here.
 wg-character-studio-slot-jumpsuit = Uniform
 wg-character-studio-slot-outerclothing = Suit
@@ -221,6 +234,10 @@ wg-character-studio-summary = { $parts ->
     [0] nothing to walk on (moves at its species' speed)
     [one] 1 to walk on
    *[other] { $movers } to walk on
+}, { $mounts ->
+    [0] no mounts
+    [one] 1 mount
+   *[other] { $mounts } mounts
 }, { $head ->
     [0] no head
    *[other] a head

@@ -67,6 +67,7 @@ public static class StudioBody
         var copy = body.Parts[index].Clone();
         copy.Name = name;
         body.Parts.Add(copy);
+        CentreMount(body, body.Parts.Count - 1);
         return body.Parts.Count - 1;
     }
 
@@ -82,11 +83,16 @@ public static class StudioBody
             BodyRigSide.Right => BodyRigSide.Left,
             _ => part.Side,
         };
-        mirror.Wears = Array.ConvertAll(part.Wears, MirrorWear);
+        for (var s = 0; s < mirror.Wears.Length; s++)
+        {
+            mirror.Wears[s] = MirrorWear(part.Wears[s]);
+        }
+
         mirror.Pixels = MirrorPixels(part.Pixels, body.Canvas);
         (mirror.Depth[2], mirror.Depth[3]) = (part.Depth[3], part.Depth[2]);
         (mirror.Order[2], mirror.Order[3]) = (part.Order[3], part.Order[2]);
         body.Parts.Add(mirror);
+        CentreMount(body, body.Parts.Count - 1);
         return body.Parts.Count - 1;
     }
 
@@ -324,13 +330,38 @@ public static class StudioBody
         DropStrayAnchors(body);
     }
 
-    /// <summary>A held item's anchor goes with the part's ability to hold.</summary>
-    private static void DropStrayAnchors(BodyRigData body)
+    /// <summary>Gives a part a gear mount of a type, or none, with the gear in the middle of the part's art.</summary>
+    public static void SetMount(BodyRigData body, int index, string type)
     {
-        body.Anchors.RemoveAll(a => a.Slot == BodyRigAnchorSlot.Hand && !BodyRigRules.Can(body.Parts[a.Part], BodyRigAbility.Holds));
+        body.Parts[index].Mount = type;
+        if (body.GetAnchor(BodyRigAnchorSlot.Mount, index) == null)
+            CentreMount(body, index);
+
+        DropStrayAnchors(body);
     }
 
-    /// <summary>The anchor for a slot or a held item, added if the body has none.</summary>
+    private static void CentreMount(BodyRigData body, int index)
+    {
+        if (body.Parts[index].Mount.Length == 0)
+            return;
+
+        var anchor = Anchor(body, BodyRigAnchorSlot.Mount, index);
+        var frame = new Vector2(body.FrameX, body.FrameY) + new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var offset = (Centre(body, index, f) ?? frame) - frame;
+            anchor.X[f] = (int) MathF.Round(offset.X);
+            anchor.Y[f] = (int) MathF.Round(offset.Y);
+        }
+    }
+
+    /// <summary>A part's anchors go with its ability to hold and its gear mount.</summary>
+    private static void DropStrayAnchors(BodyRigData body)
+    {
+        body.Anchors.RemoveAll(a => BodyRigRules.IsPartAnchor(a.Slot) && !BodyRigRules.TakesAnchor(body.Parts[a.Part], a.Slot));
+    }
+
+    /// <summary>The anchor for a slot, a held item or a gear mount, added if the body has none.</summary>
     public static BodyRigAnchor Anchor(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
         if (body.GetAnchor(slot, part) is { } anchor)

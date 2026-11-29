@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
@@ -25,6 +26,7 @@ public sealed partial class BodyRigSystem
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private MetaDataSystem _meta = default!;
+    [Dependency] private WGGearMountSystem _mounts = default!;
 
     /// <summary>The limbs a species lacking one of its own is given.</summary>
     private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> HumanLimbs = new()
@@ -77,6 +79,7 @@ public sealed partial class BodyRigSystem
 
             RemComp<BodyRigLimbsComponent>(ent);
             RemComp<BodyRigWoundsComponent>(ent);
+            _mounts.SetMounts(ent, new List<WGGearMount>());
             return;
         }
 
@@ -120,6 +123,7 @@ public sealed partial class BodyRigSystem
         limbs.Hash = hash;
         limbs.Parts.Clear();
         limbs.Shows.Clear();
+        limbs.Mounts.Clear();
 
         Fit(uid, torso, rig, BodyPartType.Arm, null, limbs);
         Fit(uid, torso, rig, BodyPartType.Hand, BodyPartType.Arm, limbs);
@@ -176,6 +180,13 @@ public sealed partial class BodyRigSystem
             humanoid.BodyRigPresent = ulong.MaxValue;
             Dirty(uid, humanoid);
         }
+
+        foreach (var mount in _mounts.MountsOf(rig))
+        {
+            limbs.Mounts.Add((mount, BodyRigRules.Chain(rig, mount.Part)));
+        }
+
+        _mounts.SetMounts(uid, limbs.Mounts.Select(m => m.Mount).ToList());
 
         var wounds = EnsureComp<BodyRigWoundsComponent>(uid);
         wounds.Tiers = new List<byte>(new byte[rig.Parts.Count * 2]);
@@ -447,6 +458,8 @@ public sealed partial class BodyRigSystem
 
         humanoid.BodyRigPresent = mask;
         Dirty(ent, humanoid);
+        // A mount goes with its part, and with anything that part hangs from.
+        _mounts.SetMounts(ent, ent.Comp.Mounts.Where(m => (mask & m.Chain) == m.Chain).Select(m => m.Mount).ToList());
     }
 
     public override void Update(float frameTime)

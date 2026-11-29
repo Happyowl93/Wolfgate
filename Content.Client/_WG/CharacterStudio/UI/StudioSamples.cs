@@ -1,9 +1,11 @@
 using System.Numerics;
 using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.GearMounts;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Graphics.RSI;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
 namespace Content.Client._WG.CharacterStudio.UI;
@@ -29,15 +31,31 @@ public sealed class StudioSamples
 
     private readonly IResourceCache _res = IoCManager.Resolve<IResourceCache>();
     private readonly IClickMapManager _clickMap = IoCManager.Resolve<IClickMapManager>();
-    private readonly Dictionary<(BodyRigAnchorSlot, bool, int), Vector2> _middles = new();
+    private readonly IPrototypeManager _proto = IoCManager.Resolve<IPrototypeManager>();
+    private readonly Dictionary<(string, string, int), Vector2> _middles = new();
 
     /// <summary>The item's sprite in a facing and where its middle is in the human frame.</summary>
-    /// <param name="side">The side of the holding part, for a held item.</param>
-    public (Texture? Texture, Vector2 Middle) Get(BodyRigAnchorSlot slot, BodyRigSide side, int facing)
+    /// <param name="part">The part whose held item or gear mount it is, or null.</param>
+    public (Texture? Texture, Vector2 Middle) Get(BodyRigAnchorSlot slot, BodyRigPart? part, int facing)
     {
-        var left = side == BodyRigSide.Left;
-        var (path, name) = slot == BodyRigAnchorSlot.Hand ? (Held, left ? "inhand-left" : "inhand-right") : Items[slot];
         var centre = new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+        string path, name;
+        switch (slot)
+        {
+            case BodyRigAnchorSlot.Hand:
+                (path, name) = (Held, part?.Side == BodyRigSide.Left ? "inhand-left" : "inhand-right");
+                break;
+            case BodyRigAnchorSlot.Mount:
+                if (!_proto.TryIndex<WGGearMountPrototype>(part?.Mount ?? "", out var mount))
+                    return (null, centre);
+
+                (path, name) = (mount.SampleSprite.RsiPath.ToString(), mount.SampleSprite.RsiState);
+                break;
+            default:
+                (path, name) = Items[slot];
+                break;
+        }
+
         if (!_res.TryGetResource<RSIResource>(new ResPath($"/Textures/{path}"), out var resource)
             || !resource.RSI.TryGetState(name, out var state))
         {
@@ -45,8 +63,8 @@ public sealed class StudioSamples
         }
 
         var direction = state.RsiDirections == RsiDirectionType.Dir1 ? RsiDirection.South : (RsiDirection) facing;
-        if (!_middles.TryGetValue((slot, left, facing), out var middle))
-            _middles[(slot, left, facing)] = middle = Middle(resource.RSI, name, direction) ?? centre;
+        if (!_middles.TryGetValue((path, name, facing), out var middle))
+            _middles[(path, name, facing)] = middle = Middle(resource.RSI, name, direction) ?? centre;
 
         return (state.GetFrame(direction, 0), middle);
     }

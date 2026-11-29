@@ -8,6 +8,8 @@ using Content.Client._WG.CustomMarkings.UI;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.GearMounts;
+using Content.Shared.Inventory;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -334,6 +336,60 @@ public sealed class CharacterStudioTest : InteractionTest
         });
     }
 
+    /// <summary>A gear mount starts in the middle of its part, dressed dolls wear gear on it, and the body's cap is kept.</summary>
+    [Test]
+    public async Task PartsHaveGearMounts()
+    {
+        const string type = "WGGearMountPack";
+        await Click("_customButton");
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Clothing));
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
+        await RunTicks(10);
+
+        async Task Give(int part, string mount)
+        {
+            await Pick(StudioPick.Part(part));
+            await Client.WaitPost(() => _window.SetMount(mount));
+            await RunTicks(30);
+        }
+
+        var leg = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Leg);
+        var mount = Control<OptionButton>("_mount");
+        await Give(leg, type);
+        var slot = WGGearMount.SlotName(leg, type);
+        await Client.WaitAssertion(() =>
+        {
+            var inventory = CEntMan.System<InventorySystem>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(mount.SelectedId, Is.Not.Zero);
+                Assert.That(Control<Button>("_placeMount").Visible, Is.True);
+                Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Mount, leg)!.Y, Has.All.GreaterThan(0), "A leg is below the middle.");
+                Assert.That(Control<Button>("_errorButton").Visible, Is.False);
+                Assert.That(inventory.TryGetSlotEntity(Dolls[0]!.Value, slot, out _), Is.True, "The doll shows the gear.");
+            });
+        });
+
+        await Click("_placeMount");
+        Assert.That(Control<OptionButton>("_anchorSlot").ItemCount, Is.GreaterThan(1));
+
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
+        await Give(0, "WGGearMountBand");
+        await Pick(StudioPick.Part(1));
+        Assert.That(mount.Disabled, Is.True, "The body has all the mounts it may.");
+
+        await Give(leg, "");
+        Assert.Multiple(() =>
+        {
+            Assert.That(mount.Disabled, Is.False);
+            Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Mount, leg), Is.Null, "The anchor goes with the mount.");
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.System<InventorySystem>().HasSlot(Dolls[0]!.Value, slot), Is.False);
+        });
+    }
+
     /// <summary>
     /// The window's parts stay inside it, and it fits a 1280x720 screen, whatever is picked. Every layout settles
     /// instead of asking for another one each frame.
@@ -364,7 +420,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 Assert.That(canvas.Size.X, Is.EqualTo(canvas.Size.Y), "The canvas is square.");
                 Assert.That(canvas.Size.X, Is.LessThanOrEqualTo(host.Size.X));
                 Assert.That(canvas.Size.Y, Is.LessThanOrEqualTo(host.Size.Y));
-                Assert.That(canvas.Size.X, Is.GreaterThanOrEqualTo(256), "The canvas has room to draw in.");
+                Assert.That(canvas.Size.X, Is.GreaterThanOrEqualTo(256), $"The canvas has room to draw in, in {mode} with {pick} picked: {host.Size}.");
                 foreach (var view in _window.Contents.Children.SelectMany(Descendants).OfType<StudioDollView>())
                 {
                     Assert.That(view.Parent!.Size.Y, Is.GreaterThanOrEqualTo(128), "The dolls are shown whole.");

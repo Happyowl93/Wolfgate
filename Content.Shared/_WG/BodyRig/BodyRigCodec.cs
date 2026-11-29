@@ -14,13 +14,16 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 3;
+    private const byte Version = 4;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
 
     /// <summary>The version that added those, with one worn human part for every slot.</summary>
     private const byte AbilityVersion = 2;
+
+    /// <summary>The version that added gear mounts.</summary>
+    private const byte MountVersion = 4;
 
     /// <summary>
     /// Frames of art a part may have. Only one until animated parts are built; the count and each frame's time are
@@ -32,7 +35,7 @@ public static class BodyRigCodec
     private const ushort StillFrameTime = 0;
 
     /// <summary>Largest encoded body decoded: every part's sheet raw, and room for its fields.</summary>
-    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 128) + 4096;
+    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256) + 4096;
 
     public static byte[] Encode(BodyRigData rig, bool png)
     {
@@ -61,6 +64,9 @@ public static class BodyRigCodec
 
             stream.WriteByte((byte) part.Abilities);
             stream.WriteByte(part.Skin ? (byte) 1 : (byte) 0);
+            var mount = Encoding.UTF8.GetBytes(part.Mount);
+            stream.WriteByte((byte) mount.Length);
+            stream.Write(mount);
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
                 stream.WriteByte((byte) part.Depth[f]);
@@ -153,6 +159,13 @@ public static class BodyRigCodec
                 {
                     part.Abilities = (BodyRigAbility) bytes[at++];
                     part.Skin = bytes[at++] == 1;
+                }
+
+                if (version >= MountVersion)
+                {
+                    int mountLength = bytes[at++];
+                    part.Mount = Encoding.UTF8.GetString(bytes, at, mountLength);
+                    at += mountLength;
                 }
 
                 for (var f = 0; f < BodyRigRules.Facings; f++)

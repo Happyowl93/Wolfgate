@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client._WG.NeckSuits;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.GearMounts;
 using Content.Shared.Clothing;
 using Content.Shared.DisplacementMap;
 using Content.Shared.Hands;
@@ -19,6 +20,7 @@ public sealed partial class BodyRigSystem
 {
     [Dependency] private WGNeckSuitVisualsSystem _neckSuit = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private WGGearMountSystem _mounts = default!;
 
     private void InitializeClothing()
     {
@@ -58,6 +60,12 @@ public sealed partial class BodyRigSystem
 
         var sprite = new Entity<SpriteComponent?>(ev.Equipee, spriteComp);
         var rig = worn.Variant.Rig;
+        if (worn.Bookmarks.Contains(ev.Slot))
+        {
+            PlaceGear(sprite, worn, ev);
+            return;
+        }
+
         var visualSlot = _neckSuit.GetVisualSlot(item.Value, ev.Slot);
         var warpedIndex = BodyRigRules.WarpedIndex(visualSlot);
         var warped = warpedIndex >= 0;
@@ -98,6 +106,66 @@ public sealed partial class BodyRigSystem
 
             if (anchor != null)
                 Anchor(sprite, worn, key, anchor);
+        }
+    }
+
+    /// <summary>
+    /// Gear on a mount is drawn at the depth its part is, which differs by facing while layers can't move: a copy of it
+    /// goes at each depth the part is drawn at, and the facing decides which is seen.
+    /// </summary>
+    private void PlaceGear(Entity<SpriteComponent?> sprite, Worn worn, EquipmentVisualsUpdatedEvent ev)
+    {
+        var rig = worn.Variant.Rig;
+        var part = -1;
+        foreach (var mount in _mounts.MountsOf(rig))
+        {
+            if (mount.Slot == ev.Slot)
+                part = mount.Part;
+        }
+
+        if (part < 0)
+            return;
+
+        var anchor = rig.GetAnchor(BodyRigAnchorSlot.Mount, part) ?? new BodyRigAnchor { Slot = BodyRigAnchorSlot.Mount, Part = part };
+        foreach (var key in new List<string>(ev.RevealedLayers))
+        {
+            if (!_sprite.LayerMapTryGet(sprite, key, out var index, false) || sprite.Comp![index] is not SpriteComponent.Layer layer)
+                continue;
+
+            worn.Anchored.Remove(key);
+            var origin = layer.Offset;
+            foreach (var depth in new[] { BodyRigDepth.Behind, BodyRigDepth.Front })
+            {
+                var beside = depth == BodyRigDepth.Behind ? BehindKey : FrontKey;
+                if (Array.IndexOf(rig.Parts[part].Depth, depth) < 0 || layer.ActualRsi is not { } rsi
+                    || !_sprite.LayerMapTryGet(sprite, beside, out var at, false))
+                    continue;
+
+                var copy = $"{key}-{depth}";
+                var copyIndex = _sprite.AddRsiLayer(sprite, layer.State, rsi, at + 1);
+                _sprite.LayerMapSet(sprite, copy, copyIndex);
+                _sprite.LayerSetColor(sprite, copyIndex, layer.Color);
+                _sprite.LayerSetScale(sprite, copyIndex, layer.Scale);
+                // Clothing takes off the layers listed here when the item goes.
+                ev.RevealedLayers.Add(copy);
+                worn.Gear[copy] = (part, depth, anchor.Hidden);
+                PlaceAt(sprite, worn, copy, anchor, origin);
+            }
+
+            worn.Gear[key] = (part, BodyRigDepth.Body, anchor.Hidden);
+            PlaceAt(sprite, worn, key, anchor, origin);
+        }
+
+        if (worn.Facing >= 0)
+            ShowGear(sprite, worn);
+    }
+
+    private void ShowGear(Entity<SpriteComponent?> sprite, Worn worn)
+    {
+        foreach (var (key, (part, depth, hidden)) in worn.Gear)
+        {
+            if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
+                _sprite.LayerSetVisible(sprite, index, !hidden && worn.Variant.Rig.Parts[part].Depth[worn.Facing] == depth);
         }
     }
 

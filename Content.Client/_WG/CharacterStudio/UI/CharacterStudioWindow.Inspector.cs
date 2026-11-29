@@ -4,6 +4,7 @@ using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.CustomMarkings;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -44,6 +45,11 @@ public sealed partial class CharacterStudioWindow
     private CheckBox _holds = default!;
     private CheckBox _moves = default!;
     private CheckBox _skin = default!;
+    private OptionButton _mount = default!;
+    private Button _placeMount = default!;
+
+    /// <summary>The mount types listed, by the option's id; none for the first.</summary>
+    private readonly List<string> _mountTypes = new();
 
     private OptionButton _anchorSlot = default!;
     private CheckBox _anchorHidden = default!;
@@ -139,6 +145,28 @@ public sealed partial class CharacterStudioWindow
             on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Moves, on)));
         _skin = Check("wg-character-studio-skin", "wg-character-studio-skin-tooltip", false, on => EditPart(part => part.Skin = on));
 
+        _mount = new OptionButton { HorizontalExpand = true };
+        _mountTypes.Add("");
+        _mount.AddItem(Loc.GetString("wg-character-studio-mount-none"), 0);
+        foreach (var type in _proto.EnumeratePrototypes<WGGearMountPrototype>().OrderBy(type => Loc.GetString(type.Name)))
+        {
+            _mount.AddItem(Loc.GetString(type.Name), _mountTypes.Count);
+            _mountTypes.Add(type.ID);
+        }
+
+        _mount.OnItemSelected += args =>
+        {
+            _mount.SelectId(args.Id);
+            SetMount(_mountTypes[args.Id]);
+        };
+        _placeMount = TextButton("wg-character-studio-mount-place", () =>
+        {
+            var part = _pick.Id;
+            SetMode(StudioMode.Anchors);
+            PickAnchor((BodyRigAnchorSlot.Mount, part));
+        });
+        _placeMount.ToolTip = Loc.GetString("wg-character-studio-mount-place-tooltip");
+
         // One row of four cells, a facing each: where the part draws there and in what order.
         var cells = new GridContainer { Columns = BodyRigRules.Facings, HSeparationOverride = 4 };
         for (var f = 0; f < BodyRigRules.Facings; f++)
@@ -167,7 +195,8 @@ public sealed partial class CharacterStudioWindow
             Field("wg-character-studio-attached", _attached),
             _holds,
             _moves,
-            _skin);
+            _skin,
+            Row(FieldLabel("wg-character-studio-mount"), _mount, _placeMount));
         // Few bodies need these, so they are put away until asked for.
         cells.Visible = false;
         var advanced = new Button
@@ -306,6 +335,7 @@ public sealed partial class CharacterStudioWindow
         _skin.Pressed = part.Skin;
         FillAbility(body, part, _holds, BodyRigAbility.Holds, _bodies.Limits.MaxHolders);
         FillAbility(body, part, _moves, BodyRigAbility.Moves, _bodies.Limits.MaxMovers);
+        FillMount(body, part);
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             _depth[f].SelectId((int) part.Depth[f]);
@@ -330,7 +360,27 @@ public sealed partial class CharacterStudioWindow
         Allow(box, Loc.GetString($"wg-character-studio-{key}-tooltip"), reason);
     }
 
-    /// <summary>Lists what can be anchored: the rigid slots, then a held item for each part that holds.</summary>
+    /// <summary>Gives the picked part a gear mount of a type, or none.</summary>
+    public void SetMount(string type)
+    {
+        EditBody(body => StudioBody.SetMount(body, _pick.Id, type));
+    }
+
+    /// <summary>The part's gear mount. Another can't be given once the body has all it may.</summary>
+    private void FillMount(BodyRigData body, BodyRigPart part)
+    {
+        var known = _mountTypes.IndexOf(part.Mount);
+        _mount.SelectId(Math.Max(0, known));
+        _placeMount.Visible = known > 0;
+        var max = Math.Min(BodyRigRules.MaxMountsCap, _bodies.Limits.MaxMounts);
+        var full = part.Mount.Length == 0 && BodyRigRules.CountMounts(body) >= max;
+        _mount.Disabled = full;
+        _mount.ToolTip = full ? Loc.GetString("wg-character-studio-reason-max-mounts", ("max", max))
+            : _proto.TryIndex<WGGearMountPrototype>(part.Mount, out var type) ? Loc.GetString(type.Description)
+            : Loc.GetString("wg-character-studio-mount-tooltip");
+    }
+
+    /// <summary>Lists what can be anchored: the rigid slots, then each part's held item and gear mount.</summary>
     private void FillAnchors()
     {
         _anchorChoices.Clear();
@@ -340,7 +390,7 @@ public sealed partial class CharacterStudioWindow
 
         foreach (var slot in Enum.GetValues<BodyRigAnchorSlot>())
         {
-            if (slot == BodyRigAnchorSlot.Hand)
+            if (BodyRigRules.IsPartAnchor(slot))
                 continue;
 
             _anchorSlot.AddItem(Loc.GetString($"wg-character-studio-anchor-{slot.ToString().ToLowerInvariant()}"), _anchorChoices.Count);
@@ -349,11 +399,15 @@ public sealed partial class CharacterStudioWindow
 
         for (var i = 0; i < body.Parts.Count; i++)
         {
-            if (!BodyRigRules.Can(body.Parts[i], BodyRigAbility.Holds))
-                continue;
+            foreach (var slot in new[] { BodyRigAnchorSlot.Hand, BodyRigAnchorSlot.Mount })
+            {
+                if (!BodyRigRules.TakesAnchor(body.Parts[i], slot))
+                    continue;
 
-            _anchorSlot.AddItem(Loc.GetString("wg-character-studio-anchor-hand", ("part", PartName(i))), _anchorChoices.Count);
-            _anchorChoices.Add((BodyRigAnchorSlot.Hand, i));
+                _anchorSlot.AddItem(Loc.GetString($"wg-character-studio-anchor-{slot.ToString().ToLowerInvariant()}", ("part", PartName(i))),
+                    _anchorChoices.Count);
+                _anchorChoices.Add((slot, i));
+            }
         }
 
         if (!_anchorChoices.Contains(_pickedAnchor))

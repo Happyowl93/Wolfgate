@@ -32,7 +32,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Icons are shown at their drawn size, so that all of it fits a 1280x720 screen.</summary>
     private const int IconScale = 1;
 
-    private const float LeftWidth = 250;
+    private const float LeftWidth = 232;
     private const float RightWidth = 440;
 
     private static readonly string[] FacingNames =

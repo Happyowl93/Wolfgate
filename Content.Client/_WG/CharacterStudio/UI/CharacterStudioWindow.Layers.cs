@@ -133,6 +133,9 @@ public sealed partial class CharacterStudioWindow
             if (BodyRigRules.Can(part, BodyRigAbility.Moves))
                 chips.Add(Loc.GetString("wg-character-studio-chip-moves"));
 
+            if (part.Mount.Length > 0)
+                chips.Add(Loc.GetString("wg-character-studio-chip-mount"));
+
             if (part.Depth[Facing] != BodyRigDepth.Body)
                 chips.Add(Loc.GetString($"wg-character-studio-chip-{part.Depth[Facing].ToString().ToLowerInvariant()}"));
 

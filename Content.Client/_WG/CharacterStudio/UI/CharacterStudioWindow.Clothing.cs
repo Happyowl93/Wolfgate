@@ -2,6 +2,7 @@ using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Inventory;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -14,9 +15,6 @@ namespace Content.Client._WG.CharacterStudio.UI;
 // they take cloth from, and hatches those that wear nothing of the garment.
 public sealed partial class CharacterStudioWindow
 {
-    /// <summary>The outfit put on the dolls for this mode when they have none.</summary>
-    private const string ClothingOutfit = "Passenger";
-
     private static readonly Color HatchColour = Color.Black.WithAlpha(0.55f);
 
     /// <summary>The garment worked on, an index in <see cref="BodyRigRules.WarpedSlots"/>.</summary>
@@ -83,25 +81,15 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Puts the dolls in an outfit if they have none, so what is set here is seen.</summary>
     private void EnterClothing()
     {
-        if (_outfit.SelectedId != 0)
-            return;
-
-        var outfit = _outfits.FindIndex(job => job?.ID == ClothingOutfit);
-        if (outfit < 0)
-            return;
-
-        _outfit.SelectId(outfit);
-        RebuildDolls();
+        if (_outfit.SelectedId == 0)
+            _outfit.SelectId(PlainOutfit);
     }
 
     /// <summary>Picks the garment the limbs are dressed in.</summary>
     public void SetGarment(int slot)
     {
         _garment = slot;
-        if (_doc.Body is { } body)
-            FillClothing(body);
-
-        UpdateStack();
+        RebuildDolls();
     }
 
     /// <summary>Has the picked limb wear a human part's share of the garment.</summary>
@@ -158,8 +146,11 @@ public sealed partial class CharacterStudioWindow
             return;
 
         var at = Art.Size == body.Canvas ? pixel : pixel + new Vector2i(body.FrameX, body.FrameY);
-        if (CustomMarkingArt.InFrame(at.X, at.Y, body.Canvas) && _clothingPixels.Length == body.Canvas * body.Canvas
-            && _clothingPixels[at.Y * body.Canvas + at.X] is var part && part >= 0)
+        if (!CustomMarkingArt.InFrame(at.X, at.Y, body.Canvas) || _clothingPixels.Length != body.Canvas * body.Canvas)
+            return;
+
+        var part = _clothingPixels[at.Y * body.Canvas + at.X];
+        if (part >= 0)
             Pick(StudioPick.Part(part));
     }
 

@@ -1,0 +1,53 @@
+- type: entity
+  abstract: true
+  parent: [Clothing, RecyclableItemClothBasic]
+  id: WGClothingMountBase
+  components:
+  - type: Sprite
+    state: icon
+  - type: Clothing
+    quickEquip: false
+    slots: [mount]
+    equipSound:
+      path: /Audio/Items/belt_equip.ogg
+
+- type: entity
+  parent: WGClothingMountBase
+  id: WGClothingMountSaddlebags
+  name: saddlebags
+  description: Two leather bags joined by a yoke, for a body with somewhere to hang them.
+  components:
+  - type: Sprite
+    sprite: _WG/GearMounts/saddlebags.rsi
+  - type: Item
+    size: Huge
+  - type: WGMountGear
+    fits: [WGGearMountPack]
+  - type: Storage
+    maxItemSize: Small
+    grid:
+    - 0,0,1,1
+    - 3,0,4,1
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+  - type: UserInterface
+    interfaces:
+      enum.StorageUiKey.Key:
+        type: StorageBoundUserInterface
+  - type: StaticPrice
+    price: 20
+
+- type: entity
+  parent: WGClothingMountBase
+  id: WGClothingMountBand
+  name: brass band
+  description: A wide brass ring, worn around a tail, a horn or whatever else has room for it.
+  components:
+  - type: Sprite
+    sprite: _WG/GearMounts/band.rsi
+  - type: Item
+    size: Small
+  - type: WGMountGear
+    fits: [WGGearMountBand]

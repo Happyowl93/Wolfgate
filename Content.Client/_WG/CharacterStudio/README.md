@@ -11,11 +11,11 @@ body**, which turns the same parts into ones that can be redrawn, reshaped, adde
   markings under that. Dragging a part onto another attaches it there; between two it moves it. The canvas draws
   the same attachments as lines while a part is being drawn or moved.
 - The **canvas** has five modes: Draw, Arrange (move the art), Clothing (which part of the uniform, suit, gloves and
-  shoes each limb wears), Anchors (drag hats, hair, bags and held items) and Frame (where a human's square sits on a 64
+  shoes each limb wears), Anchors (drag hats, hair, bags, held items and mounted gear) and Frame (where a human's square sits on a 64
   canvas), picked with Shift+1 to Shift+5. Ctrl+click picks the part or
   marking under the cursor; the marking editor's other shortcuts are kept.
-- The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, and under
-  Advanced where it draws; a marking's placement and frames.
+- The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
+  mount, and under Advanced where it draws; a marking's placement and frames.
 - The **dolls** at the bottom are the character as the game draws it, in an outfit, and pick the facing. What is
   wrong with the body is said beside them, and clicking that goes to the part at fault.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
@@ -63,6 +63,10 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs)
+
+### Prototypes
+
+- [`Resources/Prototypes/_WG/CharacterStudio/outfits.yml`](../../../Resources/Prototypes/_WG/CharacterStudio/outfits.yml)
 
 ### Localization
 

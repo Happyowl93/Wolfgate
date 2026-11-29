@@ -253,6 +253,7 @@ public sealed class StudioDocument
                 Kind = part.Kind,
                 Abilities = part.Abilities,
                 Skin = part.Skin,
+                Mount = part.Mount,
                 Side = part.Side,
                 Parent = part.Parent,
                 Wears = (BodyRigWear[]) part.Wears.Clone(),

@@ -9,7 +9,7 @@ card. A body starts as the parts of the character's species, tinted by its skin 
 of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
-(a tail to walk on), at most four of each. Anchors move rigid items, hair and held items. Saving stores the body
+(a tail to walk on), at most four of each. Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
 profile names the hash it wears.
 

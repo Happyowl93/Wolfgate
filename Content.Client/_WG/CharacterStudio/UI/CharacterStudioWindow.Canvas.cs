@@ -56,9 +56,14 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
+        var rebuild = mode != _mode && (mode == StudioMode.Clothing || _mode == StudioMode.Clothing);
         _mode = mode;
         if (mode == StudioMode.Clothing)
             EnterClothing();
+
+        // The dolls show the garment worked on only in that mode.
+        if (rebuild)
+            RebuildDolls();
 
         UpdateMode();
         UpdateStack();
@@ -261,9 +266,8 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Where an item's middle sits on the body's canvas, with its offset while it is being dragged.</summary>
     private Vector2 PinOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
-        var side = part >= 0 ? body.Parts[part].Side : BodyRigSide.Middle;
         var anchor = body.GetAnchor(slot, part);
-        var pin = _samples.Get(slot, side, Facing).Middle + new Vector2(body.FrameX, body.FrameY);
+        var pin = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing).Middle + new Vector2(body.FrameX, body.FrameY);
         if (anchor != null)
             pin += new Vector2(anchor.X[Facing], anchor.Y[Facing]);
 
@@ -275,9 +279,8 @@ public sealed partial class CharacterStudioWindow
     {
         foreach (var (slot, part) in _anchorChoices)
         {
-            var side = part >= 0 ? body.Parts[part].Side : BodyRigSide.Middle;
             var hidden = body.GetAnchor(slot, part)?.Hidden ?? false;
-            var (texture, middle) = _samples.Get(slot, side, Facing);
+            var (texture, middle) = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing);
             if (texture == null || hidden)
                 continue;
 

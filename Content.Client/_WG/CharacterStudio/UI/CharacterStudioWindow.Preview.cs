@@ -4,11 +4,14 @@ using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.GearMounts;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Roles;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Timer = Robust.Shared.Timing.Timer;
 
 namespace Content.Client._WG.CharacterStudio.UI;
@@ -23,6 +26,11 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Slots the preview can strip, in the order their toggles show.</summary>
     private static readonly string[] PreviewSlots =
         { "jumpsuit", "outerClothing", "gloves", "shoes", "head", "eyes", "mask", "ears", "neck", "back", "belt", "id" };
+
+    /// <summary>What the plain outfit is made of, and where it is in the list.</summary>
+    private static readonly ProtoId<StartingGearPrototype> PlainGear = "WGStudioPlainGear";
+
+    private const int PlainOutfit = 1;
 
     private readonly EntityUid?[] _dolls = new EntityUid?[BodyRigRules.Facings];
     private readonly StudioDollView[] _views = new StudioDollView[BodyRigRules.Facings];
@@ -79,6 +87,8 @@ public sealed partial class CharacterStudioWindow
         _outfit = new OptionButton { MinWidth = 160 };
         _outfits.Add(null);
         _outfit.AddItem(Loc.GetString("wg-character-studio-outfit-none"), 0);
+        _outfits.Add(null);
+        _outfit.AddItem(Loc.GetString("wg-character-studio-outfit-plain"), PlainOutfit);
         foreach (var job in _proto.EnumeratePrototypes<JobPrototype>()
                      .Where(j => j.SetPreference && j.JobEntity == null && j.JobPreviewEntity == null && j.StartingGear != null)
                      .OrderBy(j => j.LocalizedName))
@@ -187,7 +197,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body is not { } body || ReferenceEquals(body, _localBody))
             return null;
 
-        var limits = BodyRigRules.Limits.Default with { MinPixels = 0, MaxHolders = BodyRigRules.MaxPartsCap, MaxMovers = BodyRigRules.MaxPartsCap };
+        var limits = BodyRigRules.Limits.Default with { MinPixels = 0, MaxHolders = BodyRigRules.MaxPartsCap, MaxMovers = BodyRigRules.MaxPartsCap, MaxMounts = BodyRigRules.MaxMountsCap };
         if (BodyRigRules.Validate(StudioDocument.Copy(body), limits) != null)
             return null;
 
@@ -211,10 +221,23 @@ public sealed partial class CharacterStudioWindow
         var bare = _character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>());
         var job = _outfits[Math.Clamp(_outfit.SelectedId, 0, _outfits.Count - 1)];
         var inventory = _entMan.System<InventorySystem>();
+        // The suit would cover the uniform worked on.
+        var stripped = new HashSet<string>(_stripped);
+        if (_mode == StudioMode.Clothing && BodyRigRules.WarpedSlots[_garment] != "outerClothing")
+            stripped.Add("outerClothing");
+
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             var doll = _lobby.LoadProfileEntity(bare, job, job != null);
-            foreach (var slot in _stripped)
+            if (_outfit.SelectedId == PlainOutfit)
+            {
+                foreach (var (slot, item) in _proto.Index(PlainGear).Equipment)
+                {
+                    inventory.TryEquip(doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot, true, true);
+                }
+            }
+
+            foreach (var slot in stripped)
             {
                 if (inventory.TryUnequip(doll, slot, out var item, silent: true, force: true, reparent: false))
                     _entMan.DeleteEntity(item.Value);
@@ -269,6 +292,35 @@ public sealed partial class CharacterStudioWindow
         humanoid.BodyRig = _doc.Body == null ? null : _localKey;
         humanoid.BodyRigPresent = ulong.MaxValue;
         _bodies.Refresh(doll);
+        if (uid != _body)
+            DressMounts(doll);
+    }
+
+    /// <summary>Puts gear on a doll's mounts, if it wears an outfit to go with it.</summary>
+    private void DressMounts(EntityUid doll)
+    {
+        var mounts = _entMan.System<WGGearMountSystem>();
+        var inventory = _entMan.System<InventorySystem>();
+        var wanted = _doc.Body == null || _localBody == null ? new List<WGGearMount>() : mounts.MountsOf(_localBody);
+        if (_entMan.TryGetComponent<InventoryComponent>(doll, out var worn))
+        {
+            foreach (var slot in worn.WgMountSlots)
+            {
+                if (inventory.TryUnequip(doll, slot.Name, out var old, silent: true, force: true, reparent: false))
+                    _entMan.DeleteEntity(old.Value);
+            }
+        }
+
+        mounts.SetMounts(doll, wanted);
+        if (_outfit.SelectedId == 0)
+            return;
+
+        foreach (var mount in wanted)
+        {
+            var gear = _entMan.SpawnEntity(_proto.Index(mount.Type).Sample, MapCoordinates.Nullspace);
+            if (!inventory.TryEquip(doll, gear, mount.Slot, true, true))
+                _entMan.DeleteEntity(gear);
+        }
     }
 
     /// <summary>What a marking is drawn from: its hash while it is saved as it is, otherwise a draft made of its art.</summary>
@@ -373,12 +425,17 @@ public sealed partial class CharacterStudioWindow
                 ("parts", body.Parts.Count),
                 ("holders", BodyRigRules.Count(body, BodyRigAbility.Holds)),
                 ("movers", BodyRigRules.Count(body, BodyRigAbility.Moves)),
+                ("mounts", BodyRigRules.CountMounts(body)),
                 ("head", BodyRigRules.Count(body, BodyRigKind.Head)));
 
             if (BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits, out _fault) is { } fault)
                 error = Loc.GetString(fault);
             else
-                _fault = -1;
+            {
+                _fault = _entMan.System<WGGearMountSystem>().UnknownMount(body);
+                if (_fault >= 0)
+                    error = Loc.GetString("wg-body-rig-error-mount");
+            }
         }
 
         if (error == null && _erasedTooMuch)

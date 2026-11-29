@@ -51,6 +51,12 @@ public sealed partial class BodyRigSystem
         public readonly HashSet<string> Hidden = new();
 
         public readonly HashSet<string> Wounds = new();
+
+        /// <summary>Layers that mark where gear worn on mounts is drawn.</summary>
+        public readonly List<string> Bookmarks = new();
+
+        /// <summary>Layers of gear worn on mounts, each shown in the facings that draw the part at its depth.</summary>
+        public readonly Dictionary<string, (int Part, BodyRigDepth Depth, bool Hidden)> Gear = new();
     }
 
     private static List<object> BuildHiddenKeys()
@@ -196,6 +202,15 @@ public sealed partial class BodyRigSystem
         _sprite.LayerMapSet(sprite, BodyKey, body);
         _sprite.LayerSetOffset(sprite, body, offset);
 
+        // Clothing is inserted after the layer named like its slot: gear on mounts goes over clothing and under the front.
+        foreach (var mount in _mounts.MountsOf(variant.Rig))
+        {
+            int? at = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var below, false) ? below : null;
+            var bookmark = _sprite.AddLayer(sprite, new PrototypeLayerData { Visible = false }, at);
+            _sprite.LayerMapSet(sprite, mount.Slot, bookmark);
+            worn.Bookmarks.Add(mount.Slot);
+        }
+
         int? frontIndex = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) ? cuffs : null;
         var front = _sprite.AddRsiLayer(sprite, BodyRigVariant.FrontState, variant.Body, frontIndex);
         _sprite.LayerMapSet(sprite, FrontKey, front);
@@ -237,8 +252,20 @@ public sealed partial class BodyRigSystem
 
         UpdateWounds(uid, worn);
         UpdateWorn(uid, worn, true);
-        if (old?.Variant != variant)
+        if (old == null || old.Variant != variant || worn.Bookmarks.Count > 0)
             RefreshClothing(uid);
+        else
+            KeepPlaced(sprite, old, worn);
+    }
+
+    /// <summary>Clothing and held items that aren't drawn again stay at the anchors they were given before.</summary>
+    private void KeepPlaced(Entity<SpriteComponent?> sprite, Worn old, Worn worn)
+    {
+        foreach (var (key, (origin, anchor)) in old.Anchored)
+        {
+            if (!worn.Anchored.ContainsKey(key) && _sprite.LayerMapTryGet(sprite, key, out _, false))
+                PlaceAt(sprite, worn, key, anchor, origin);
+        }
     }
 
     /// <summary>Where the baked layers go so the human frame's centre is the entity's position.</summary>
@@ -261,6 +288,11 @@ public sealed partial class BodyRigSystem
             {
                 _sprite.RemoveLayer(sprite, wound, false);
             }
+
+            foreach (var bookmark in worn.Bookmarks)
+            {
+                _sprite.RemoveLayer(sprite, bookmark, false);
+            }
         }
     }
 
@@ -276,13 +308,17 @@ public sealed partial class BodyRigSystem
         if (!_sprite.LayerMapTryGet(sprite, key, out var index, false) || sprite.Comp![index] is not SpriteComponent.Layer layer)
             return;
 
-        var origin = worn.Anchored.TryGetValue(key, out var known) ? known.Base : layer.Offset;
+        PlaceAt(sprite, worn, key, anchor, worn.Anchored.TryGetValue(key, out var known) ? known.Base : layer.Offset);
+    }
+
+    private void PlaceAt(Entity<SpriteComponent?> sprite, Worn worn, string key, BodyRigAnchor anchor, Vector2 origin)
+    {
         worn.Anchored[key] = (origin, anchor);
         if (anchor.Hidden)
             worn.Hidden.Add(key);
 
         if (worn.Facing >= 0)
-            _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, worn.Facing));
+            _sprite.LayerSetOffset(sprite, key, AnchorOffset(origin, anchor, worn.Facing));
     }
 
     private static Vector2 AnchorOffset(Vector2 origin, BodyRigAnchor anchor, int facing)
@@ -363,6 +399,8 @@ public sealed partial class BodyRigSystem
             if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
                 _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, facing));
         }
+
+        ShowGear(sprite, worn);
     }
 
     private void OnWoundsState(Entity<BodyRigWoundsComponent> ent, ref AfterAutoHandleStateEvent args)

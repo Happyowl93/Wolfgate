@@ -68,6 +68,7 @@ public sealed partial class CharacterStudioWindow
     private CustomMarkingBodySampler _sampler = default!;
     private Label _canvasHeading = default!;
     private RichTextLabel _toolHint = default!;
+    private Control _hintBox = default!;
     private Control _layerBox = default!;
     private WolfgateColorPicker _colour = default!;
     private Slider _opacity = default!;
@@ -178,14 +179,21 @@ public sealed partial class CharacterStudioWindow
         var second = Row(_canvasHeading, layers);
         second.MinHeight = 30;
         // Wrapping text asks for all the width it could use; this leaves it what the canvas has.
-        var hint = new ScrollContainer { HScrollEnabled = false, MinHeight = 58, Children = { _toolHint } };
-        var centre = Column(modes, second, _canvasHost, hint);
+        _hintBox = new ScrollContainer { HScrollEnabled = false, Children = { _toolHint } };
+        var centre = Column(modes, second, _canvasHost, _hintBox);
         centre.HorizontalExpand = true;
         var content = Row(BuildTools(), centre);
         content.SeparationOverride = 8;
         var card = Card(content);
         card.HorizontalExpand = true;
         return card;
+    }
+
+    /// <summary>The hint gets a third line where the window has the height, and otherwise scrolls rather than shrink the canvas.</summary>
+    protected override Vector2 MeasureOverride(Vector2 availableSize)
+    {
+        _hintBox.MinHeight = availableSize.Y < WantedSize.Y - 60 ? 36 : 58;
+        return base.MeasureOverride(availableSize);
     }
 
     /// <summary>Tools, in blocks three wide down the left of the canvas: drawing, what can be done to the facing shown, and the view.</summary>

@@ -60,6 +60,8 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
   inspector. A garment (uniform, suit, gloves, shoes) is picked, the canvas colours each limb as the part of the figure
   it takes cloth from and hatches the ones that wear none, and the inspector says why a limb shows no cloth. What a
   limb wears follows its kind and side until it is set by hand.
+- **A part's gear mount** is picked in its inspector, beside Holds and Carries. Its anchor starts in the middle of the
+  part's art, **Place...** goes to it in Anchors mode, and dressed dolls wear the mount's sample gear.
 - **Depth and order per facing** are behind the part's Advanced button.
 - **Mode keys are Shift+1 to Shift+5.** 1 to 3 already pick the marking's layer, and there is no M1.
 - **Dressed** shows a preview doll on the canvas with what was drawn since it was baked on top, so clothing over the

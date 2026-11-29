@@ -20,6 +20,12 @@ public static class BodyRigRules
 
     public const int HashLength = 64;
 
+    /// <summary>Hard cap on gear mounts, whatever the server's setting.</summary>
+    public const int MaxMountsCap = 4;
+
+    /// <summary>Longest id of a gear mount.</summary>
+    public const int MaxMountLength = 48;
+
     /// <summary>The slots whose clothing is refitted to a body with a displacement map.</summary>
     public static readonly string[] WarpedSlots = { "jumpsuit", "outerClothing", "gloves", "shoes" };
 
@@ -94,6 +100,58 @@ public static class BodyRigRules
     public static BodyRigAnchorSlot? AnchorFor(string slot)
     {
         return SlotAnchors.TryGetValue(slot, out var anchor) ? anchor : null;
+    }
+
+    /// <summary>Whether a slot's anchors are each for one part, rather than for the body.</summary>
+    public static bool IsPartAnchor(BodyRigAnchorSlot slot)
+    {
+        return slot is BodyRigAnchorSlot.Hand or BodyRigAnchorSlot.Mount;
+    }
+
+    /// <summary>Whether a part has what a part's anchor is for.</summary>
+    public static bool TakesAnchor(BodyRigPart part, BodyRigAnchorSlot slot)
+    {
+        return slot == BodyRigAnchorSlot.Mount ? part.Mount.Length > 0 : Can(part, BodyRigAbility.Holds);
+    }
+
+    /// <summary>A part and all it is attached to, as bits: it shows while all of them are present.</summary>
+    public static ulong Chain(BodyRigData rig, int part)
+    {
+        var chain = 0UL;
+        while (part >= 0 && (chain & (1UL << part)) == 0)
+        {
+            chain |= 1UL << part;
+            part = rig.Parts[part].Parent;
+        }
+
+        return chain;
+    }
+
+    /// <summary>How many parts have gear mounts.</summary>
+    public static int CountMounts(BodyRigData rig)
+    {
+        var count = 0;
+        foreach (var part in rig.Parts)
+        {
+            if (part.Mount.Length > 0)
+                count++;
+        }
+
+        return count;
+    }
+
+    private static bool IsValidMount(string? mount)
+    {
+        if (mount == null || mount.Length > MaxMountLength)
+            return false;
+
+        foreach (var c in mount)
+        {
+            if (!char.IsAsciiLetterOrDigit(c))
+                return false;
+        }
+
+        return true;
     }
 
     public static bool IsValidHash(string? hash)
@@ -292,9 +350,9 @@ public static class BodyRigRules
     }
 
     /// <summary>The limits a body is checked against.</summary>
-    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels)
+    public readonly record struct Limits(int MaxCanvas, int MaxParts, int MaxHolders, int MaxMovers, int MinPixels, int MaxMounts)
     {
-        public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60);
+        public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
     }
 
     /// <summary>
@@ -333,6 +391,7 @@ public static class BodyRigRules
                 || !Enum.IsDefined(part.Kind) || !Enum.IsDefined(part.Side)
                 || part.Wears?.Length != WarpedSlots.Length || !Array.TrueForAll(part.Wears, wear => Enum.IsDefined(wear))
                 || (part.Abilities & ~(BodyRigAbility.Holds | BodyRigAbility.Moves)) != 0
+                || !IsValidMount(part.Mount)
                 || part.Parent < -1 || part.Parent >= count || part.Parent == i)
             {
                 return "wg-body-rig-error-invalid";
@@ -387,6 +446,10 @@ public static class BodyRigRules
         if (Count(rig, BodyRigAbility.Moves) > limits.MaxMovers)
             return "wg-body-rig-error-movers";
 
+        fault = rig.Parts.FindLastIndex(p => p.Mount.Length > 0);
+        if (CountMounts(rig) > Math.Min(MaxMountsCap, limits.MaxMounts))
+            return "wg-body-rig-error-mounts";
+
         fault = -1;
         var seen = new HashSet<(BodyRigAnchorSlot, int)>();
         foreach (var anchor in rig.Anchors)
@@ -397,9 +460,9 @@ public static class BodyRigRules
                 return "wg-body-rig-error-invalid";
             }
 
-            if (anchor.Slot == BodyRigAnchorSlot.Hand)
+            if (IsPartAnchor(anchor.Slot))
             {
-                if (anchor.Part < 0 || anchor.Part >= count || !Can(rig.Parts[anchor.Part], BodyRigAbility.Holds))
+                if (anchor.Part < 0 || anchor.Part >= count || !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
                     return "wg-body-rig-error-invalid";
             }
             else
