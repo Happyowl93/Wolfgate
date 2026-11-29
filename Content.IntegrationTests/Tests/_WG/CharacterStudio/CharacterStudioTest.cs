@@ -1432,6 +1432,9 @@ public sealed class CharacterStudioTest : InteractionTest
         await Client.WaitPost(() => browser.Show(StudioLibraryTab.Parts));
         await WaitFor(() => browser.Count > 0);
         Assert.That(browser.Count, Is.Positive);
+        var block = Descendants(browser).OfType<Content.Client.UserInterface.Controls.ConfirmButton>()
+            .Where(b => b.Text == Client.ResolveDependency<ILocalizationManager>().GetString("wg-character-studio-browser-block")).ToList();
+        Assert.That(block, Has.Count.EqualTo(browser.Count), "Blocking asks to be sure.");
         Task<bool> blocking = default!;
         await Server.WaitPost(() => blocking = server.SetBlocked(entry.Hash, true, "test"));
         await WaitFor(() => blocking.IsCompleted);
@@ -1444,6 +1447,31 @@ public sealed class CharacterStudioTest : InteractionTest
         await Client.WaitPost(() => bodies.Delete(entry.Id));
         await RunTicks(10);
         await Client.WaitAssertion(() => Assert.That(browser.IsOpen, Is.True));
+    }
+
+    /// <summary>The checklist goes to the body as it stands, as a frame has neither the modes nor the art a task is about.</summary>
+    [Test]
+    public async Task TasksLeaveTheFrame()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        var leg = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Leg);
+        await Pick(StudioPick.Part(leg));
+        await Click("_makeMotion");
+        foreach (var mode in new[] { StudioMode.Draw, StudioMode.Clothing, StudioMode.Anchors })
+        {
+            await Client.WaitAssertion(() =>
+            {
+                _window.PickPose(0);
+                _window.SetMode(StudioMode.Arrange);
+                Assert.That(typeof(CharacterStudioWindow).GetField("_pose", Private)!.GetValue(_window), Is.Zero);
+                typeof(CharacterStudioWindow).GetMethod("GoTo", Private)!
+                    .Invoke(_window, new object[] { new StudioTask("wg-character-studio-task-empty", false, leg, 0, mode) });
+                Assert.That(typeof(CharacterStudioWindow).GetField("_pose", Private)!.GetValue(_window), Is.EqualTo(-1));
+                Assert.That(typeof(CharacterStudioWindow).GetField("_mode", Private)!.GetValue(_window), Is.EqualTo(mode));
+            });
+            await RunTicks(2);
+        }
     }
 
     /// <summary>A body goes to a file and back.</summary>

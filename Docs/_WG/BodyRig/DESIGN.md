@@ -106,7 +106,11 @@ Where the code differs from the plan below, and why:
 - **No RSI in the resource cache.** The engine can't drop an RSI from the cache, so baked variants are loaded with
   their own `RSIResource` and their click maps are forgotten on eviction (`ClickMapManager.BodyRig.cs`). A
   displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
-  At most 64 variants are kept.
+  At most 64 variants are kept. The files a sprite was loaded from are removed as soon as it is.
+- **Copies.** A clone's limbs are fitted at `CloningEvent`. A polymorph's are fitted when it gets its
+  `PolymorphedEntityComponent`, before the items are handed over, so its mounts and extra hands take what the body
+  carries. Any polymorph that copies the appearance is fitted, forced ones too. A lost limb is there again on the copy,
+  as it is for other bodies.
 - **Hiding the species body.** Sprite layer maps can't be listed from content, so the body hides a fixed list of
   keys (base part layers, genitals, Wolfmed overlays, damage visuals, species markings) every frame, since other
   systems show them again.

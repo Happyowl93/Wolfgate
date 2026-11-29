@@ -93,6 +93,26 @@ public sealed class BodyRigLibraryTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A body can be kept to one character, and a part is every character's.</summary>
+    [Test]
+    public async Task OnlyBodiesAreKeptToACharacter()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var db = pair.Server.ResolveDependency<IServerDbManager>();
+        var user = new NetUserId(Guid.NewGuid());
+        await db.UpdatePlayerRecordAsync(user, $"Slot{user.UserId.ToString("N")[..8]}", System.Net.IPAddress.Loopback, null);
+        await db.InitPrefsAsync(user, Content.Shared.Preferences.HumanoidCharacterProfile.DefaultWithSpecies("Human"), default);
+        var part = (await db.SaveBodyRigAsync(user, 0, "Part", NewHash(), Data, 8, part: true)).Entry!.Id;
+        var body = (await db.SaveBodyRigAsync(user, 0, "Body", NewHash(), Data, 8)).Entry!.Id;
+
+        Assert.That(await db.SetBodyRigSlotAsync(user, part, 0), Is.False);
+        Assert.That(await db.SetBodyRigSlotAsync(user, body, 0), Is.True);
+        var rows = await db.GetBodyRigsAsync(user);
+        Assert.That(rows.Single(row => row.Id == part).Slot, Is.Null);
+        Assert.That(rows.Single(row => row.Id == body).Slot, Is.Zero);
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>What admins take out of the shared library stays out, whoever has it, until they let it back in.</summary>
     [Test]
     public async Task AdminsTakePartsOut()

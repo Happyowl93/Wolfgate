@@ -102,6 +102,7 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
 - **Copies** take along what hangs from the part, draw right under what they copy and are set off from it, so a copy
   can be seen and grabbed.
 - **The checklist** gives nothing for the template of any round-start species; a test holds it to that.
+  Selecting a task leaves the frame of an animation that is picked, as tasks are done on the body as it stands.
 - **Parts and sharing.** A part is stored as a body that is only valid with `Limits.Loose`, so nothing that reads
   worn bodies takes it. Shared entries show as last saved. Nobody but their owner can change them; opening one
   starts a new body.

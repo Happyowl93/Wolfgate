@@ -353,9 +353,19 @@ public sealed partial class CustomMarkingSystem
         int piece)
     {
         var made = new Dictionary<(int, BodyRigPosed?), Shown?>();
-        return (step, posed) => made.TryGetValue((step, posed), out var known)
-            ? known
-            : made[(step, posed)] = ArtForRig(sprite, marking, whole, rig, canvas, piece, step, posed);
+        var evictions = _evictions;
+        return (step, posed) =>
+        {
+            if (evictions != _evictions)
+            {
+                evictions = _evictions;
+                made.Clear();
+            }
+
+            return made.TryGetValue((step, posed), out var known)
+                ? known
+                : made[(step, posed)] = ArtForRig(sprite, marking, whole, rig, canvas, piece, step, posed);
+        };
     }
 
     /// <summary>
@@ -433,6 +443,7 @@ public sealed partial class CustomMarkingSystem
                 return;
 
             // Another picture starts a layer over, and the marking's own animation goes on.
+            NoteShown(rsi);
             var time = shows.AnimationTime;
             _sprite.LayerSetRsi(sprite, index, rsi, CustomMarkingResources.State);
             _sprite.LayerSetAnimationTime(sprite, index, time);

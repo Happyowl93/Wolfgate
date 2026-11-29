@@ -159,6 +159,8 @@ public sealed partial class CustomMarkingSystem : EntitySystem
     {
         base.FrameUpdate(frameTime);
 
+        CheckMade();
+
         while (_toRequest.Count > 0)
         {
             var count = Math.Min(_toRequest.Count, CustomMarkingRules.MaxRequestedArt);
@@ -183,6 +185,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             if (_art.Remove(ev.Hash))
                 RefreshWearers(ev.Hash);
 
+            ForgetMade(ev.Hash);
             return;
         }
 
@@ -268,6 +271,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
 
         var sprite = new Entity<SpriteComponent?>(ent, spriteComp);
         RemoveErase(sprite);
+        _standing.Remove(ent);
         for (var i = 0; i < MaxLayers; i++)
         {
             for (var piece = WholeBody; piece < BodyRigRules.MaxLoopsCap; piece++)
@@ -333,6 +337,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 {
                     var key = OnLoop(LayerKey(i), piece);
                     var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
+                    NoteStanding(ent, shown.Rsi);
                     _sprite.LayerMapSet(sprite, key, layer);
                     _sprite.LayerSetVisible(sprite, layer, visible);
                     if (rig != null)
@@ -346,6 +351,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                 {
                     var key = OnLoop(GlowKey(i), piece);
                     var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Glow, depth);
+                    NoteStanding(ent, shown.Glow);
                     _sprite.LayerMapSet(sprite, key, layer);
                     spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                     _sprite.LayerSetVisible(sprite, layer, visible);

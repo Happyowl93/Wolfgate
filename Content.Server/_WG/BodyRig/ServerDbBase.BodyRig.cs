@@ -245,7 +245,8 @@ public abstract partial class ServerDbBase
         var entry = await db.DbContext.WolfgateBodyRigEntry
             .SingleOrDefaultAsync(e => e.Id == id && e.PlayerUserId == userId, cancel);
 
-        if (entry == null)
+        // A part is every character's.
+        if (entry == null || entry.Part)
             return false;
 
         entry.Slot = await LiveSlot(db.DbContext, userId, slot, cancel);

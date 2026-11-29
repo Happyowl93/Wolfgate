@@ -285,7 +285,6 @@ public sealed partial class BodyRigSystem : EntitySystem
                 Body = LoadRsi($"{name}-body"),
                 Maps = LoadRsi($"{name}-maps"),
                 BodyStates = bodyStates.ConvertAll(s => s.Item1),
-                MapStates = mapStates.ConvertAll(s => s.Item1),
                 LastUsed = ++_useClock,
             };
         }
@@ -294,6 +293,12 @@ public sealed partial class BodyRigSystem : EntitySystem
             Log.Error($"Custom body {key} didn't load: {e.Message}");
             _bodies[key] = null;
             return false;
+        }
+        finally
+        {
+            // The loaded sprites don't read them again.
+            _resources.Remove($"{name}-body", bodyStates.ConvertAll(s => s.Item1));
+            _resources.Remove($"{name}-maps", mapStates.ConvertAll(s => s.Item1));
         }
 
         // Nothing reads what was drawn again.
@@ -459,9 +464,6 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             DropPose(posed);
         }
-
-        _resources.Remove($"{variant.Name}-body", variant.BodyStates);
-        _resources.Remove($"{variant.Name}-maps", variant.MapStates);
     }
 
     private void RefreshWearers(string key)
@@ -507,7 +509,6 @@ public sealed class BodyRigVariant
     public RSI Body = default!;
     public RSI Maps = default!;
     public List<string> BodyStates = new();
-    public List<string> MapStates = new();
 
     /// <summary>The frames of its animations, one animation after another.</summary>
     public readonly List<BodyRigPosed> Poses = new();

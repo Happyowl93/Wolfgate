@@ -380,6 +380,87 @@ public sealed class BodyRigMotionTest : InteractionTest
         });
     }
 
+    /// <summary>Of the sprites made from a worn marking, the ones its body shows and goes back to stay when the others go.</summary>
+    [Test]
+    public async Task WornMarkingsStay([Values] bool whole)
+    {
+        // A lost part has the marking cut as the body stands; without one it is shown whole then.
+        if (!whole)
+        {
+            await Server.WaitPost(() =>
+            {
+                var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+                humanoid.BodyRigPresent &= ~(1UL << _rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm));
+                SEntMan.Dirty(SPlayer, humanoid);
+            });
+            await RunTicks(10);
+        }
+
+        var markings = CEntMan.System<CustomMarkingSystem>();
+        RSI standing = default!;
+        await Client.WaitPost(() => standing = Layer(CustomMarkingSystem.LayerKey(0)).ActualRsi!);
+        var frames = new RSI[2];
+        for (var i = 0; i < 2; i++)
+        {
+            await Show(i);
+            await Client.WaitPost(() => frames[i] = Layer(CustomMarkingSystem.LayerKey(0)).ActualRsi!);
+        }
+
+        Assert.That(new[] { standing, frames[0], frames[1] }, Is.Unique);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Layer(CustomMarkingSystem.LayerKey(0)).ActualRsi, Is.SameAs(frames[1]));
+            Assert.That(new[] { standing, frames[0], frames[1] }.Select(Known), Is.EqualTo(new[] { true, true, true }));
+            typeof(CustomMarkingSystem).GetMethod("EvictMade", Private)!.Invoke(markings, new object[] { 0 });
+            Assert.Multiple(() =>
+            {
+                Assert.That(Known(standing), Is.True, "The body goes back to it.");
+                Assert.That(Known(frames[1]), Is.True, "The body shows it.");
+                Assert.That(Known(frames[0]), Is.False);
+            });
+        });
+
+        // What went is made again when the body comes to it.
+        await Show(0);
+        await Client.WaitAssertion(() =>
+        {
+            var again = Layer(CustomMarkingSystem.LayerKey(0)).ActualRsi!;
+            Assert.That(again, Is.Not.SameAs(frames[0]).And.Not.SameAs(standing));
+            Assert.That(Known(again), Is.True);
+            _bodies.ShowFrames(CPlayer, BodyRigTrigger.Walk);
+        });
+
+        async Task Show(int frame)
+        {
+            await Client.WaitPost(() => _bodies.ShowFrames(CPlayer, BodyRigTrigger.Walk, frame));
+            await RunTicks(10);
+            Assert.That(_bodies.PoseOf(CPlayer)?.Index, Is.EqualTo(frame));
+        }
+
+        bool Known(RSI rsi)
+        {
+            var clicks = Client.ResolveDependency<Content.Client.Clickable.IClickMapManager>();
+            return ((System.Collections.IDictionary) clicks.GetType().GetField("_rsiMaps", Private)!.GetValue(clicks)!).Contains(rsi);
+        }
+    }
+
+    /// <summary>What a body was baked to is in its sprites, so the files they were loaded from are not kept too.</summary>
+    [Test]
+    public async Task BakedFilesAreNotKept()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(_bodies.TryGetWorn(CPlayer, out var variant), Is.True);
+            var resources = Client.ResolveDependency<IResourceCache>();
+            foreach (var rsi in new[] { variant!.Body, variant.Maps })
+            {
+                Assert.That(resources.ContentFileExists(rsi.Path / "meta.json"), Is.False, rsi.Path.ToString());
+            }
+        });
+    }
+
+    private const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
     private static readonly Rgba32 Red = new(255, 0, 0, 255);
     private static readonly Rgba32 Blue = new(0, 0, 255, 255);
 

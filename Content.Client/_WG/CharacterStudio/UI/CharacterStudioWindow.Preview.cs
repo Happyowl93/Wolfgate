@@ -597,6 +597,10 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Goes to where a task is done: its part, mode and facing.</summary>
     private void GoTo(StudioTask task)
     {
+        // Tasks are about the body as it stands; in a frame, the modes and drawing that do them are not offered.
+        if (_pose >= 0)
+            PickPose(-1);
+
         if (task.Part >= 0)
             Pick(StudioPick.Part(task.Part));
 

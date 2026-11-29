@@ -6,6 +6,7 @@ using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Client.Administration.Managers;
 using Content.Client.Stylesheets;
+using Content.Client.UserInterface.Controls;
 using Content.Shared._WG.BodyRig;
 using Robust.Client.Console;
 using Robust.Client.Graphics;
@@ -432,9 +433,10 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
         var row = Row(main, keep);
         if (_admin.CanCommand(BlockCommand))
         {
-            var block = new Button
+            var block = new ConfirmButton
             {
                 Text = Loc.GetString("wg-character-studio-browser-block"),
+                ConfirmationText = Loc.GetString("wg-body-rig-admin-sure"),
                 ToolTip = Loc.GetString("wg-character-studio-browser-block-tooltip"),
                 StyleClasses = { StyleBase.ButtonCaution },
             };

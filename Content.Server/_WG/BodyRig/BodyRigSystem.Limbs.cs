@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._Mono.Body.Systems;
+using Content.Server.Polymorph.Components;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
@@ -10,6 +11,7 @@ using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
+using Content.Shared.Cloning;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
@@ -58,6 +60,9 @@ public sealed partial class BodyRigSystem
         InitializeReattach();
         // Shitmed owns (BodyComponent, ProfileLoadFinishedEvent) and Genitals (HumanoidAppearanceComponent, ...).
         SubscribeLocalEvent<HandsComponent, ProfileLoadFinishedEvent>(OnProfileLoaded);
+        SubscribeLocalEvent<BodyRigLimbsComponent, CloningEvent>(OnCloned);
+        // Before the items are handed over, so the copy has the hands and mounts for them.
+        SubscribeLocalEvent<PolymorphedEntityComponent, ComponentStartup>(OnPolymorphing);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartRemovedEvent>(OnPartRemoved);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartAddedEvent>(OnPartAdded);
         SubscribeLocalEvent<BodyRigLimbsComponent, WolfmedSeverAttemptEvent>(OnSeverAttempt);
@@ -86,6 +91,28 @@ public sealed partial class BodyRigSystem
         }
 
         FitWhenLoaded(ent, hash);
+    }
+
+    private void OnCloned(Entity<BodyRigLimbsComponent> ent, ref CloningEvent args)
+    {
+        FitCopy(ent, args.Target);
+    }
+
+    private void OnPolymorphing(Entity<PolymorphedEntityComponent> ent, ref ComponentStartup args)
+    {
+        if (ent.Comp.Configuration is { TransferHumanoidAppearance: true }
+            && TryComp<BodyRigLimbsComponent>(ent.Comp.Parent, out var limbs))
+            FitCopy((ent.Comp.Parent, limbs), ent);
+    }
+
+    /// <summary>Fits the limbs of a body that is given a copy of another's appearance to the custom body in it.</summary>
+    private void FitCopy(Entity<BodyRigLimbsComponent> from, EntityUid copy)
+    {
+        if (from.Comp.Body is { } rig
+            && HasComp<HumanoidAppearanceComponent>(copy)
+            && TryComp<HumanoidAppearanceComponent>(from, out var humanoid)
+            && humanoid.BodyRig == from.Comp.Hash)
+            FitLimbs(copy, from.Comp.Hash, rig);
     }
 
     /// <summary>Takes back all a custom body gave its wearer but the limbs: abilities, sockets, mounts and poses.</summary>

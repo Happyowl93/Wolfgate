@@ -2,11 +2,15 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Inventory;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Polymorph.Systems;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
+using Content.Shared.Cloning;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
@@ -94,6 +98,80 @@ public sealed class GearMountsTest : InteractionTest
         });
         await RunTicks(10);
         return bags;
+    }
+
+    /// <summary>
+    /// A copy of a body, polymorphed or cloned, has its limbs, mounts and poses too. A polymorph has them in time for
+    /// what the body carries, and gives it back.
+    /// </summary>
+    [Test]
+    public async Task CopiesAreFitted([Values] bool clone)
+    {
+        var bodies = SEntMan.System<SharedBodySystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        EntityUid mob = default;
+        EntityUid copy = default;
+        EntityUid bags = default;
+        EntityUid held = default;
+        await Server.WaitAssertion(() =>
+        {
+            // A third hand, which only the custom body has, and a pose.
+            var rig = _rig.Clone();
+            var hand = rig.Parts[rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Hand)].Clone();
+            rig.Parts.Add(hand);
+            rig.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Nod", Frames = { new BodyRigFrame() } });
+            Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
+            var hash = ServerBodyRigSystem.Hash(rig);
+
+            mob = Spawn("MobHuman");
+            SEntMan.GetComponent<HumanoidAppearanceComponent>(mob).BodyRig = hash;
+            SEntMan.System<ServerBodyRigSystem>().FitLimbs(mob, hash, rig);
+            bags = Spawn(Saddlebags);
+            Assert.That(_inventory.TryEquip(mob, bags, _slot, true, true), Is.True);
+            for (var i = 0; i < 3; i++)
+            {
+                held = Spawn("Crowbar");
+                Assert.That(hands.TryPickupAnyHand(mob, held, checkActionBlocker: false), Is.True);
+            }
+
+            if (clone)
+            {
+                // In the order of CloningSystem.
+                copy = Spawn("MobHuman");
+                SEntMan.System<SharedHumanoidAppearanceSystem>().CloneAppearance(mob, copy);
+                var ev = new CloningEvent(mob, copy);
+                SEntMan.EventBus.RaiseLocalEvent(mob, ref ev);
+            }
+            else
+            {
+                copy = SEntMan.System<PolymorphSystem>().PolymorphEntity(mob, "TestHumanMorph")!.Value;
+            }
+        });
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(bodies.GetBodyChildrenOfType(copy, BodyPartType.Tail).Count(), Is.EqualTo(1));
+                Assert.That(SEntMan.GetComponent<HandsComponent>(copy).Count, Is.EqualTo(3));
+                Assert.That(SEntMan.GetComponent<InventoryComponent>(copy).Slots.Any(s => s.Name == _slot), Is.True);
+                Assert.That(SEntMan.GetComponent<BodyRigPosesComponent>(copy).Poses, Has.Count.EqualTo(1));
+                Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(copy).BodyRigPresent, Is.EqualTo(ulong.MaxValue));
+            });
+
+            if (!clone)
+            {
+                Carries(copy);
+                SEntMan.System<PolymorphSystem>().Revert(copy);
+                Carries(mob);
+            }
+        });
+
+        void Carries(EntityUid body)
+        {
+            Assert.That(_inventory.TryGetSlotEntity(body, _slot, out var worn) && worn == bags, Is.True, "It wears its gear.");
+            Assert.That(hands.EnumerateHeld(body).Count(), Is.EqualTo(3), "It holds what it held.");
+        }
     }
 
     private SlotDefinition[] Slots(bool server)

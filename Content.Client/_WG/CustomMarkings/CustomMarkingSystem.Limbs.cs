@@ -7,7 +7,6 @@ using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
-using Robust.Client.ResourceManagement;
 using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Utility;
 
@@ -384,30 +383,7 @@ public sealed partial class CustomMarkingSystem
         return new Shown(cut.SamePixels(art) ? whole : Derived(hash, cut), null, cut.Solid());
     }
 
-    /// <summary>The sprite of art made from fetched art, stored the first time it is needed. Null when it doesn't load.</summary>
-    private RSI? Derived(string hash, CustomMarkingArt art)
-    {
-        // Named after itself, so the same art is one RSI however it was reached, on this connection or the last.
-        var name = $"{hash}-{art.Fingerprint()}";
-        if (!_resources.Has(name))
-            _resources.Store(name, art.ToPng(), art.GetFrameTimes(), pingPong: art.PingPongs);
 
-        if (_drafts.TryGetValue(hash, out var made))
-        {
-            made.Add(name);
-            return LoadDraft(name);
-        }
-
-        try
-        {
-            return _resCache.GetResource<RSIResource>(CustomMarkingResources.PathFor(name), false).RSI;
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Custom marking art {name} didn't load: {e.Message}");
-            return null;
-        }
-    }
 
     /// <summary>
     /// Where a mirror stands to split a body down its middle in one facing, read off the torso: the sum of its
