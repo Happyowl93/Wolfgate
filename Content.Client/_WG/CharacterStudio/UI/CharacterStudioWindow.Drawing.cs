@@ -665,6 +665,7 @@ public sealed partial class CharacterStudioWindow
         if (_body is { } body)
             _bodies.SetFacing(body, Directions[facing]);
 
+        FaceOutfitDolls();
         Changed(false);
     }
 

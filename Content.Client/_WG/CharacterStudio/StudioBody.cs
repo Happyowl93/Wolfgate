@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Shared._WG.BodyRig;
 
@@ -11,8 +12,11 @@ public enum StudioDressing : byte
     /// <summary>Worn, but not in the facings where the part draws behind the body or over clothing.</summary>
     Partly,
 
-    /// <summary>An earlier part wears the same cloth, so this one only wears what lies next to it.</summary>
-    Near,
+    /// <summary>Worn, as another part does too: each has the whole cloth.</summary>
+    Shared,
+
+    /// <summary>The cloth of the garment's legs is wrapped around it.</summary>
+    Wrapped,
 
     /// <summary>The garment has nothing on the human part this wears.</summary>
     Uncovered,
@@ -251,7 +255,7 @@ public static class StudioBody
             };
             for (var s = 0; s < part.Wears.Length; s++)
             {
-                part.Wears[s] = MirrorWear(part.Wears[s]);
+                part.Wears[s] = BodyRigRules.OtherSide(part.Wears[s]);
             }
 
             part.Pixels = MirrorPixels(part.Pixels, body);
@@ -391,22 +395,6 @@ public static class StudioBody
         }
 
         return true;
-    }
-
-    private static BodyRigWear MirrorWear(BodyRigWear wear)
-    {
-        return wear switch
-        {
-            BodyRigWear.RArm => BodyRigWear.LArm,
-            BodyRigWear.LArm => BodyRigWear.RArm,
-            BodyRigWear.RLeg => BodyRigWear.LLeg,
-            BodyRigWear.LLeg => BodyRigWear.RLeg,
-            BodyRigWear.RFoot => BodyRigWear.LFoot,
-            BodyRigWear.LFoot => BodyRigWear.RFoot,
-            BodyRigWear.RHand => BodyRigWear.LHand,
-            BodyRigWear.LHand => BodyRigWear.RHand,
-            _ => wear,
-        };
     }
 
     /// <summary>
@@ -625,17 +613,103 @@ public static class StudioBody
         if (!BodyRigRules.Covers(slot, wear))
             return StudioDressing.Uncovered;
 
+        if (wear == BodyRigWear.Wrap)
+            return StudioDressing.Wrapped;
+
         if (Twin(body, index, slot) >= 0)
-            return StudioDressing.Near;
+            return StudioDressing.Shared;
 
         return Array.TrueForAll(part.Depth, depth => depth == BodyRigDepth.Body) ? StudioDressing.Worn : StudioDressing.Partly;
     }
 
-    /// <summary>The earlier part that wears the same cloth, or -1.</summary>
+    /// <summary>Another part that wears the same cloth, or -1.</summary>
     public static int Twin(BodyRigData body, int index, int slot)
     {
-        return body.Parts.FindIndex(0, index, other => other.Wears[slot] == body.Parts[index].Wears[slot]
-                                                       && Array.Exists(other.Depth, depth => depth == BodyRigDepth.Body));
+        var part = body.Parts[index];
+        return body.Parts.FindIndex(other => other != part && other.Wears[slot] == part.Wears[slot]
+                                             && Array.Exists(other.Depth, depth => depth == BodyRigDepth.Body));
+    }
+
+    /// <summary>
+    /// Dresses a part in every garment at once, and the hands and feet on it with it: those of the limb it is dressed
+    /// as, or none when it goes bare or under.
+    /// </summary>
+    public static void Dress(BodyRigData body, int index, BodyRigWear wear)
+    {
+        body.Parts[index].WearAll(wear);
+        BodyRigWear? tips = wear switch
+        {
+            BodyRigWear.LArm => BodyRigWear.LHand,
+            BodyRigWear.RArm => BodyRigWear.RHand,
+            BodyRigWear.LLeg => BodyRigWear.LFoot,
+            BodyRigWear.RLeg => BodyRigWear.RFoot,
+            BodyRigWear.None or BodyRigWear.Under => wear,
+            _ => null,
+        };
+
+        foreach (var tip in Tips(body, index))
+        {
+            if (tips is { } worn)
+                body.Parts[tip].WearAll(worn);
+        }
+    }
+
+    /// <summary>Dresses a part, and the hands and feet on it, as a human's of their kind and side.</summary>
+    public static void DressByKind(BodyRigData body, int index)
+    {
+        foreach (var part in Tips(body, index).Append(index))
+        {
+            body.Parts[part].WearAll(BodyRigRules.DefaultWear(body.Parts[part].Kind, body.Parts[part].Side));
+        }
+    }
+
+    /// <summary>Dresses every part as a human's of its kind and side. Decoration stays as it is.</summary>
+    public static void DressAll(BodyRigData body)
+    {
+        foreach (var part in body.Parts)
+        {
+            if (part.Kind != BodyRigKind.None)
+                part.WearAll(BodyRigRules.DefaultWear(part.Kind, part.Side));
+        }
+    }
+
+    /// <summary>What a part and the hands and feet on it wear in every garment, if they are dressed as one.</summary>
+    public static BodyRigWear? DressedAs(BodyRigData body, int index)
+    {
+        var part = body.Parts[index];
+        if (Array.Exists(part.Wears, wear => wear != part.Wears[0]))
+            return null;
+
+        var copy = StudioDocument.Copy(body);
+        Dress(copy, index, part.Wears[0]);
+        return Tips(body, index).Append(index).All(i => copy.Parts[i].Wears.SequenceEqual(body.Parts[i].Wears)) ? part.Wears[0] : null;
+    }
+
+    /// <summary>The hands and feet that end a limb: those that hang from it with no other limb in between.</summary>
+    private static List<int> Tips(BodyRigData body, int index)
+    {
+        return Enumerable.Range(0, body.Parts.Count)
+            .Where(i => body.Parts[i].Kind is BodyRigKind.Hand or BodyRigKind.Foot && BodyRigRules.Bearer(body, i) == index)
+            .ToList();
+    }
+
+    /// <summary>The middle of all that is drawn in a facing, at the height of the canvas' own; null for nothing.</summary>
+    public static Vector2? Middle(BodyRigData body, int facing)
+    {
+        int left = body.Canvas, right = -1;
+        foreach (var part in body.Parts)
+        {
+            for (var i = 0; i < body.Canvas * body.Canvas; i++)
+            {
+                if (!BodyRigRules.Opaque(part, body.Canvas, facing, i % body.Canvas, i / body.Canvas))
+                    continue;
+
+                left = Math.Min(left, i % body.Canvas);
+                right = Math.Max(right, i % body.Canvas);
+            }
+        }
+
+        return right < 0 ? null : new Vector2((left + right + 1) / 2, body.Canvas / 2f);
     }
 
     public static void SetAbility(BodyRigData body, int index, BodyRigAbility ability, bool on)

@@ -12,8 +12,8 @@ taken away.
   markings under that. Dragging a part onto another attaches it there; between two it moves it. The canvas draws
   the same attachments as lines while a part is being drawn or moved.
 - The **canvas** has five modes: Draw, Arrange (move the art, in every facing and with what hangs from it unless
-  turned off), Clothing (which part of the uniform, suit, gloves and
-  shoes each limb wears), Anchors (drag hats, hair, bags, held items and mounted gear) and Frame (where a human's square sits on a 64
+  turned off), Clothing (what each limb is dressed as,
+  in all garments or one by one), Anchors (drag hats, hair, bags, held items and mounted gear) and Frame (where a human's square sits on a 64
   canvas), picked with Shift+1 to Shift+5. Ctrl+click picks the part or
   marking under the cursor; the marking editor's other shortcuts are kept.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear

@@ -35,6 +35,7 @@ public sealed partial class StudioWearsFigure : Control
         Color.FromHex("#6EE0E6"),
         Color.FromHex("#6F7BE8"),
         Color.FromHex("#8A8F99"),
+        Color.FromHex("#B98B5E"),
     };
 
     [Dependency] private IResourceCache _res = default!;
@@ -46,7 +47,7 @@ public sealed partial class StudioWearsFigure : Control
     /// <summary>The part picked now.</summary>
     public BodyRigWear Wears;
 
-    /// <summary>The garment, an index in <see cref="BodyRigRules.WarpedSlots"/>.</summary>
+    /// <summary>The garment, an index in <see cref="BodyRigRules.WarpedSlots"/>, or -1 for all of them.</summary>
     public int Slot;
 
     /// <summary>No limb is picked to dress.</summary>
@@ -78,7 +79,7 @@ public sealed partial class StudioWearsFigure : Control
             // Once a limb is picked, what it doesn't wear fades.
             var wear = (BodyRigWear) (i + 1);
             var colour = Uncovered;
-            if (BodyRigRules.Covers(Slot, wear))
+            if (Covers(wear))
             {
                 colour = ColourOf(wear);
                 if (wear == _hover)
@@ -89,6 +90,11 @@ public sealed partial class StudioWearsFigure : Control
 
             handle.DrawTextureRect(state.GetFrame(RsiDirection.South, 0), PixelSizeBox, colour);
         }
+    }
+
+    private bool Covers(BodyRigWear wear)
+    {
+        return Slot < 0 || BodyRigRules.Covers(Slot, wear);
     }
 
     /// <summary>The colour a human part is shown in, here and on the limbs that wear its clothing.</summary>
@@ -106,7 +112,7 @@ public sealed partial class StudioWearsFigure : Control
         var pixel = new Vector2i((int) (position.X / Zoom), (int) (position.Y / Zoom));
         for (var i = BodyRigHuman.Parts - 1; i >= 0; i--)
         {
-            if (BodyRigRules.Covers(Slot, (BodyRigWear) (i + 1))
+            if (Covers((BodyRigWear) (i + 1))
                 && _clickMap.IsOpaque(_rsi, BodyRigHuman.States[i], RsiDirection.South, 0, pixel))
                 return (BodyRigWear) (i + 1);
         }

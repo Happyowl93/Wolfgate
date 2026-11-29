@@ -10,7 +10,9 @@ markings, tinted by its skin and eye colour. Each part has four facings
 of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
-is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. No hit cuts off what the torso or
+is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. Clothing hangs over it, and is
+wrapped around it if the garment has legs: coats and skirts end where it begins. Limbs that wear the same human limb's
+clothing each wear all of it. No hit cuts off what the torso or
 the head is drawn on.
 **Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
@@ -43,7 +45,7 @@ the limits.
 Entry points:
 
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
-  stored form), `BodyRigBaker` (composites, part masks and clothing maps; a port of `build_map` in
+  stored form), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSurgerySystem` and
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
@@ -54,7 +56,7 @@ Entry points:
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
   custom one starts from), `.Rsi` (reads sprites' pixels, packed ones too), `.Sprite` (hides the
   species' body and draws the composites, wounds and anchors), `.Clothing` (maps and anchors for worn and held
-  items) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
+  items), `.Wrap` (which garments are long enough to wrap) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
 
 `Tools/_WG/BodyRig/rig.py` and `bodies.py` are the offline experiment the design rests on; `wounds.py` makes the
 tiling wound textures.
@@ -121,6 +123,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs)
 - [`Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs)
 - [`Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs)
 

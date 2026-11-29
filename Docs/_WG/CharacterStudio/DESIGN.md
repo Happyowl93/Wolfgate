@@ -57,9 +57,12 @@ Steps 0 to 4 are built. Where the code differs from the plan below, and why:
 - **Layout.** Tools are left of the canvas and colours above the inspector, so the inspector alone scrolls. The
   dolls pick the facing, so there are no facing tiles. The window is at least 1240x690, for a 1280x720 screen.
 - **Clothing is a mode of its own**, next to Draw and Arrange, and the wears figure moved there from the part's
-  inspector. A garment (uniform, suit, gloves, shoes) is picked, the canvas colours each limb as the part of the figure
-  it takes cloth from and hatches the ones that wear none, and the inspector says why a limb shows no cloth. What a
-  limb wears follows its kind and side until it is set by hand.
+  inspector. A limb is dressed in all garments at once, with the hand or foot on it: as a part of the figure, wrapped,
+  under clothing or bare, or by its kind. With no limb picked, **All by kind** dresses the whole body. A choice per limb
+  and garment, which it was at first, is seventeen times four on a taur; that is behind **Garment by garment**, with a
+  note on why a limb shows no cloth. The canvas colours each limb as the part of the figure it takes cloth from and
+  hatches the ones that wear none. Four more dolls wear a uniform, armor, a hardsuit and a coat, as a choice that suits
+  one may look wrong in another. What a limb wears follows its kind and side until it is set by hand.
 - **A part's gear mount** is picked in its inspector, beside Holds and Carries. Its anchor starts in the middle of the
   part's art, **Place...** goes to it in Anchors mode, and dressed dolls wear the mount's sample gear.
 - **Depth and order per facing** are behind the part's Advanced button.

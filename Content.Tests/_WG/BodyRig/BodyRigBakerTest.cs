@@ -209,6 +209,106 @@ public sealed class BodyRigBakerTest
         }
     }
 
+    /// <summary>Of several limbs in the same cloth each has the whole of it, in side views too, where one of a human's is hidden.</summary>
+    [Test]
+    public void LimbsShareCloth()
+    {
+        var rig = LargeHuman();
+        var legs = rig.Parts.Where(p => p.Kind == BodyRigKind.Leg).ToList();
+        foreach (var leg in legs)
+        {
+            var hind = leg.Clone();
+            hind.Pixels = Shift(hind.Pixels, 14, 0, rig.Canvas);
+            rig.Parts.Add(hind);
+        }
+
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default), Is.Null);
+        var baked = BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig));
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            for (var i = 0; i < rig.Parts.Count; i++)
+            {
+                if (rig.Parts[i].Kind == BodyRigKind.Leg)
+                    Assert.That(Clothed(rig, baked.Maps[0], f, i), Is.GreaterThan(0.9), $"{rig.Parts[i].Name} {i} facing {f}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Clothing hangs over a segment from the torso it is on, and garments with legs are wrapped around it. Shorter
+    /// ones leave it and the legs on it bare.
+    /// </summary>
+    [Test]
+    public void SegmentsAreWrapped()
+    {
+        var rig = LargeHuman();
+        var without = BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig));
+        Assert.That(without.ShortMaps, Has.All.Null);
+
+        var barrel = rig.Parts.Count;
+        var segment = new BodyRigPart { Kind = BodyRigKind.Segment, Parent = 0, Pixels = new byte[BodyRigRules.SheetBytes(rig.Canvas)] };
+        segment.WearAll(BodyRigRules.DefaultWear(segment.Kind, segment.Side));
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            segment.Order[f] = 3;
+            for (var i = 0; i < 30 * 10; i++)
+            {
+                var o = BodyRigRules.PixelIndex(rig.Canvas, f, 10 + i % 30, 49 + i / 30);
+                segment.Pixels[o] = segment.Pixels[o + 1] = segment.Pixels[o + 2] = segment.Pixels[o + 3] = 255;
+            }
+        }
+
+        rig.Parts.Add(segment);
+        var leg = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Leg);
+        rig.Parts[leg].Parent = barrel;
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default), Is.Null);
+
+        var baked = BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig));
+        Assert.That(baked.ShortMaps.Select(m => m != null), Is.EqualTo(new[] { true, true, false, false }), "Gloves and shoes don't wrap.");
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            Assert.That(Clothed(rig, baked.Maps[0], f, barrel), Is.GreaterThan(0.9), $"Barrel facing {f}");
+            Assert.That(Clothed(rig, baked.ShortMaps[0]!, f, leg), Is.Zero, $"Leg facing {f}");
+            Assert.That(Clothed(rig, baked.Maps[3], f, barrel), Is.Zero, $"Shoes facing {f}");
+        }
+
+        // The shirt keeps all it had on the torso, also where the barrel is drawn over it.
+        foreach (var map in new[] { baked.Maps[0], baked.ShortMaps[0]! })
+        {
+            Assert.That(Covered(map, barrel), Is.GreaterThan(0));
+            Assert.That(Covered(map, barrel), Is.EqualTo(Covered(without.Maps[0], barrel)));
+        }
+
+        segment.WearAll(BodyRigWear.None);
+        var bare = BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig));
+        Assert.That(bare.ShortMaps, Has.All.Null);
+        Assert.That(Covered(bare.Maps[0], barrel), Is.EqualTo(Covered(without.Maps[0], barrel)), "Clothing hangs over a bare one too.");
+        Assert.That(Clothed(rig, bare.Maps[0], 0, barrel), Is.LessThan(0.5));
+
+        // Pixels of cloth from the front where the barrel is over the torso and nothing else is.
+        int Covered(byte[] map, int over)
+        {
+            var count = 0;
+            for (var i = 0; i < rig.Canvas * rig.Canvas; i++)
+            {
+                int x = i % rig.Canvas, y = i / rig.Canvas;
+                var parts = Enumerable.Range(0, rig.Parts.Count).Where(p => BodyRigRules.Opaque(rig.Parts[p], rig.Canvas, 0, x, y));
+                if (parts.SequenceEqual(new[] { 0, over }) && map[BodyRigRules.PixelIndex(rig.Canvas, 0, x, y) + 3] > 0)
+                    count++;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>The share of a part's pixels in sight that a map puts cloth on; all of it when none is in sight.</summary>
+    private static double Clothed(BodyRigData rig, byte[] map, int facing, int part)
+    {
+        var top = TopParts(rig, BodyRigRules.Showing(rig, BodyRigRules.AllPresent(rig)))[facing];
+        var pixels = Enumerable.Range(0, top.Length).Where(i => top[i] == part).ToList();
+        return pixels.Count == 0 ? 1 : pixels.Average(i => map[BodyRigRules.PixelIndex(rig.Canvas, facing, i % rig.Canvas, i / rig.Canvas) + 3] > 0 ? 1.0 : 0.0);
+    }
+
     /// <summary>The part drawn on top at each canvas pixel among those at body depth, per facing.</summary>
     private static int[][] TopParts(BodyRigData rig, bool[] showing)
     {
@@ -245,9 +345,8 @@ public sealed class BodyRigBakerTest
         return top;
     }
 
-    private static byte[] Shift(byte[] pixels, int dx, int dy)
+    private static byte[] Shift(byte[] pixels, int dx, int dy, int size = BodyRigRules.FrameSize)
     {
-        const int size = BodyRigRules.FrameSize;
         var shifted = new byte[pixels.Length];
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
@@ -257,7 +356,7 @@ public sealed class BodyRigBakerTest
                 {
                     var tx = x + dx;
                     var ty = y + dy;
-                    if (tx is < 0 or >= size || ty is < 0 or >= size)
+                    if (tx < 0 || tx >= size || ty < 0 || ty >= size)
                         continue;
 
                     System.Array.Copy(pixels, BodyRigRules.PixelIndex(size, f, x, y), shifted, BodyRigRules.PixelIndex(size, f, tx, ty), 4);

@@ -110,7 +110,8 @@ public sealed partial class CharacterStudioWindow
             RebuildDolls();
         };
 
-        var slots = new GridContainer { Columns = 6, HSeparationOverride = 18, VSeparationOverride = 2 };
+        // Both separations are the same: GridContainer measures with them and then arranges with them swapped.
+        var slots = new GridContainer { Columns = 6, HSeparationOverride = 6, VSeparationOverride = 6 };
         foreach (var slot in PreviewSlots)
         {
             slots.AddChild(Check($"wg-character-studio-slot-{slot.ToLowerInvariant()}", "wg-character-studio-slot-tooltip", true, on =>
@@ -186,7 +187,7 @@ public sealed partial class CharacterStudioWindow
         }
 
         var old = RegisterBody();
-        foreach (var doll in _dolls)
+        foreach (var doll in _dolls.Concat(_outfitDolls))
         {
             Dress(doll, null);
         }
@@ -236,19 +237,14 @@ public sealed partial class CharacterStudioWindow
         var inventory = _entMan.System<InventorySystem>();
         // The suit would cover the uniform worked on.
         var stripped = new HashSet<string>(_stripped);
-        if (_mode == StudioMode.Clothing && BodyRigRules.WarpedSlots[_garment] != "outerClothing")
+        if (_mode == StudioMode.Clothing && _perGarment && BodyRigRules.WarpedSlots[_garment] != "outerClothing")
             stripped.Add("outerClothing");
 
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             var doll = _lobby.LoadProfileEntity(bare, job, job != null);
             if (_outfit.SelectedId == PlainOutfit)
-            {
-                foreach (var (slot, item) in _proto.Index(PlainGear).Equipment)
-                {
-                    inventory.TryEquip(doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot, true, true);
-                }
-            }
+                EquipGear(doll, PlainGear);
 
             foreach (var slot in stripped)
             {
@@ -262,6 +258,7 @@ public sealed partial class CharacterStudioWindow
             _bodies.SetFacing(doll, Directions[f]);
         }
 
+        MakeOutfitDolls(bare);
         _body = _lobby.LoadProfileEntity(bare, null, false);
         DressBody();
         _bodies.SetFacing(_body.Value, Directions[Facing]);
@@ -275,6 +272,15 @@ public sealed partial class CharacterStudioWindow
         UpdateDrawing();
         if (_doc.Body is { } body)
             FillClothing(body);
+    }
+
+    private void EquipGear(EntityUid doll, ProtoId<StartingGearPrototype> gear)
+    {
+        var inventory = _entMan.System<InventorySystem>();
+        foreach (var (slot, item) in _proto.Index(gear).Equipment)
+        {
+            inventory.TryEquip(doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot, true, true);
+        }
     }
 
     /// <summary>Has the canvas' doll wear what it should while this layer is picked.</summary>
@@ -380,6 +386,7 @@ public sealed partial class CharacterStudioWindow
             _views[f].Doll = null;
         }
 
+        DeleteOutfitDolls();
         var body = _body;
         _body = null;
         UpdateBody();
@@ -405,7 +412,8 @@ public sealed partial class CharacterStudioWindow
             SetUpPreview(preview);
         }
 
-        foreach (var view in _views)
+        FaceOutfitDolls();
+        foreach (var view in _views.Concat(_outfitViews))
         {
             view.Canvas = _doc.Body?.Canvas ?? BodyRigRules.FrameSize;
             view.Frame = _doc.Body is { } body ? new Vector2i(body.FrameX, body.FrameY) : Vector2i.Zero;

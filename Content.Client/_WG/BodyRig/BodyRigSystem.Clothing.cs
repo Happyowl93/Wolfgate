@@ -22,6 +22,9 @@ public sealed partial class BodyRigSystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private WGGearMountSystem _mounts = default!;
 
+    /// <summary>What ends the key of a clothing layer's displacement map.</summary>
+    private const string DisplacementSuffix = "-displacement";
+
     private void InitializeClothing()
     {
         SubscribeLocalEvent<EquipmentVisualsUpdatedEvent>(OnEquipmentVisuals);
@@ -69,10 +72,11 @@ public sealed partial class BodyRigSystem
         var visualSlot = _neckSuit.GetVisualSlot(item.Value, ev.Slot);
         var warpedIndex = BodyRigRules.WarpedIndex(visualSlot);
         var warped = warpedIndex >= 0;
+        var map = warped ? MapState(worn.Variant, warpedIndex, spriteComp, ev.RevealedLayers) : string.Empty;
         var anchor = BodyRigRules.AnchorFor(visualSlot) is { } slotAnchor ? rig.GetAnchor(slotAnchor) : null;
         foreach (var key in ev.RevealedLayers)
         {
-            if (key.EndsWith("-displacement")
+            if (key.EndsWith(DisplacementSuffix)
                 || !_sprite.LayerMapTryGet(sprite, key, out var index, false)
                 || spriteComp[index] is not SpriteComponent.Layer layer)
             {
@@ -92,7 +96,7 @@ public sealed partial class BodyRigSystem
 
                 // The layer was added with the stand-in map; this body's own replaces it.
                 if (_sprite.LayerMapTryGet(sprite, $"{key}-displacement", out var mapIndex, false))
-                    _sprite.LayerSetRsi(sprite, mapIndex, worn.Variant.Maps, BodyRigRules.WarpedSlots[warpedIndex]);
+                    _sprite.LayerSetRsi(sprite, mapIndex, worn.Variant.Maps, map);
 
                 continue;
             }

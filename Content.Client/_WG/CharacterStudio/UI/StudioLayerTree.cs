@@ -155,6 +155,41 @@ public sealed class StudioLayerTree : BoxContainer
     }
 }
 
+/// <summary>A row's name and the notes after it, which get only the width the name leaves.</summary>
+public sealed class StudioRowText : Control
+{
+    private const float Gap = 4;
+
+    private readonly Control _name;
+    private readonly Control _notes;
+
+    public StudioRowText(Control name, Control notes)
+    {
+        _name = name;
+        _notes = notes;
+        RectClipContent = true;
+        AddChild(name);
+        AddChild(notes);
+    }
+
+    protected override Vector2 MeasureOverride(Vector2 availableSize)
+    {
+        _name.Measure(Vector2Helpers.Infinity);
+        _notes.Measure(Vector2Helpers.Infinity);
+        // Asks for no width of its own, so a long name doesn't stretch the list.
+        return new Vector2(0, MathF.Max(_name.DesiredSize.Y, _notes.DesiredSize.Y));
+    }
+
+    protected override Vector2 ArrangeOverride(Vector2 finalSize)
+    {
+        var name = MathF.Min(_name.DesiredSize.X, finalSize.X);
+        var notes = MathF.Max(0, finalSize.X - name - Gap);
+        _name.Arrange(UIBox2.FromDimensions(Vector2.Zero, new Vector2(name, finalSize.Y)));
+        _notes.Arrange(UIBox2.FromDimensions(new Vector2(finalSize.X - notes, 0), new Vector2(notes, finalSize.Y)));
+        return finalSize;
+    }
+}
+
 /// <summary>One row of the layer list.</summary>
 public sealed class StudioLayerRow : ContainerButton
 {
@@ -204,14 +239,15 @@ public sealed class StudioLayerRow : ContainerButton
             row.AddChild(_shown);
         }
 
-        _name = new Label { ClipText = true, HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
+        _name = new Label { VerticalAlignment = VAlignment.Center };
         _chips = new Label
         {
+            ClipText = true,
+            Align = Label.AlignMode.Right,
             VerticalAlignment = VAlignment.Center,
             StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel },
         };
-        row.AddChild(_name);
-        row.AddChild(_chips);
+        row.AddChild(new StudioRowText(_name, _chips) { HorizontalExpand = true });
         AddChild(row);
     }
 

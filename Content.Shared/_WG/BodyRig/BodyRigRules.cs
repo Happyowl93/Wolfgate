@@ -268,6 +268,9 @@ public static class BodyRigRules
         return count;
     }
 
+    /// <summary>The share of a human's legs a garment must cover to be wrapped around parts. Less is a coat or a skirt.</summary>
+    public const float WrapCover = 0.6f;
+
     /// <summary>The human part a limb of a kind and side wears the clothing of unless it is told otherwise.</summary>
     public static BodyRigWear DefaultWear(BodyRigKind kind, BodyRigSide side)
     {
@@ -283,14 +286,61 @@ public static class BodyRigRules
             (BodyRigKind.Leg, BodyRigSide.Right) => BodyRigWear.RLeg,
             (BodyRigKind.Foot, BodyRigSide.Left) => BodyRigWear.LFoot,
             (BodyRigKind.Foot, BodyRigSide.Right) => BodyRigWear.RFoot,
+            (BodyRigKind.Segment, _) => BodyRigWear.Wrap,
             _ => BodyRigWear.None,
         };
     }
 
-    /// <summary>Whether a warped slot's clothing has anything on a human part.</summary>
+    /// <summary>Whether a warped slot's clothing has anything on a human part, or anything to wrap around a part.</summary>
     public static bool Covers(int slot, BodyRigWear wear)
     {
-        return Array.IndexOf(SlotWears[slot], wear) >= 0;
+        // Boots and gloves reach onto legs and arms too, but only what is made for the torso wraps.
+        return Array.IndexOf(SlotWears[slot], wear == BodyRigWear.Wrap ? BodyRigWear.Torso : wear) >= 0;
+    }
+
+    /// <summary>Whether a part wears a human part's clothing, rather than nothing or what is wrapped around it.</summary>
+    public static bool IsHuman(BodyRigWear wear)
+    {
+        return wear is not (BodyRigWear.None or BodyRigWear.Under or BodyRigWear.Wrap);
+    }
+
+    /// <summary>The same limb of the other side, or the part itself if it has none.</summary>
+    public static BodyRigWear OtherSide(BodyRigWear wear)
+    {
+        return wear switch
+        {
+            BodyRigWear.RArm => BodyRigWear.LArm,
+            BodyRigWear.LArm => BodyRigWear.RArm,
+            BodyRigWear.RLeg => BodyRigWear.LLeg,
+            BodyRigWear.LLeg => BodyRigWear.RLeg,
+            BodyRigWear.RFoot => BodyRigWear.LFoot,
+            BodyRigWear.LFoot => BodyRigWear.RFoot,
+            BodyRigWear.RHand => BodyRigWear.LHand,
+            BodyRigWear.LHand => BodyRigWear.RHand,
+            _ => wear,
+        };
+    }
+
+    /// <summary>Whether any part has a warped slot's clothing wrapped around it.</summary>
+    public static bool Wraps(BodyRigData rig, int slot)
+    {
+        return Covers(slot, BodyRigWear.Wrap) && rig.Parts.Exists(part => part.Wears[slot] == BodyRigWear.Wrap);
+    }
+
+    /// <summary>The limb a part is drawn on, past any decoration in between, or -1.</summary>
+    public static int Bearer(BodyRigData rig, int part)
+    {
+        var at = rig.Parts[part].Parent;
+        for (var steps = 0; at >= 0 && rig.Parts[at].Kind == BodyRigKind.None; steps++)
+        {
+            // Parts not validated yet may form a loop.
+            if (steps > rig.Parts.Count)
+                return -1;
+
+            at = rig.Parts[at].Parent;
+        }
+
+        return at;
     }
 
     /// <summary>Every part's present bit set.</summary>

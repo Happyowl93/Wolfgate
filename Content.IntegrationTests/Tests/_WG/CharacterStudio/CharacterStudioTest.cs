@@ -6,6 +6,7 @@ using Content.Client._WG.BodyRig.Admin;
 using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings.UI;
+using Content.Client.Inventory;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.EUI;
 using Content.Shared._WG.BodyRig;
@@ -16,6 +17,7 @@ using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
 using Content.Shared.Preferences;
+using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
@@ -303,8 +305,8 @@ public sealed class CharacterStudioTest : InteractionTest
     }
 
     /// <summary>
-    /// Clothing mode dresses a limb garment by garment: the dolls get an outfit, the others keep what they wear, and
-    /// a kind's and side's own clothing follows them until it is changed.
+    /// Clothing mode dresses a limb with its hand or foot, in all garments or one by one: the dolls get an outfit, the
+    /// other limbs keep what they wear, and a kind's and side's own clothing follows them until it is changed.
     /// </summary>
     [Test]
     public async Task ClothingModeDressesLimbs()
@@ -321,20 +323,59 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(StudioBody.Dressing(Doc.Body!, leg, 0), Is.EqualTo(StudioDressing.Worn));
         Assert.That(StudioBody.Dressing(Doc.Body!, leg, 2), Is.EqualTo(StudioDressing.Uncovered), "Gloves have no legs.");
 
+        // A limb is dressed in everything at once, and the foot on it with it.
+        var foot = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Foot && p.Side == BodyRigSide.Left);
+        Assert.That(StudioBody.DressedAs(Doc.Body!, leg), Is.EqualTo(BodyRigWear.LLeg));
         await Click("_clothingBare");
-        Assert.That(Doc.Body!.Parts[leg].Wears, Is.EqualTo(new[] { BodyRigWear.None, BodyRigWear.LLeg, BodyRigWear.LLeg, BodyRigWear.LLeg }),
-            "Only the garment worked on changes.");
-        Assert.That(StudioBody.Dressing(Doc.Body!, leg, 0), Is.EqualTo(StudioDressing.Bare));
-
+        Assert.That(Doc.Body!.Parts[leg].Wears, Has.All.EqualTo(BodyRigWear.None));
+        Assert.That(Doc.Body!.Parts[foot].Wears, Has.All.EqualTo(BodyRigWear.None));
+        Assert.That(Control<Button>("_clothingBare").Pressed, Is.True);
         await Client.WaitPost(() => _window.SetWear(BodyRigWear.RLeg));
         await RunTicks(5);
-        var other = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Leg && p.Side == BodyRigSide.Right);
-        Assert.That(StudioBody.Dressing(Doc.Body!, System.Math.Max(leg, other), 0), Is.EqualTo(StudioDressing.Near), "The earlier leg gets what hangs loose.");
+        Assert.That(Doc.Body!.Parts[leg].Wears, Has.All.EqualTo(BodyRigWear.RLeg));
+        Assert.That(Doc.Body!.Parts[foot].Wears, Has.All.EqualTo(BodyRigWear.RFoot));
+        Assert.That(StudioBody.Dressing(Doc.Body!, leg, 0), Is.EqualTo(StudioDressing.Shared), "The other leg wears it as well.");
+        await Click("_clothingWrap");
+        Assert.That(StudioBody.Dressing(Doc.Body!, leg, 0), Is.EqualTo(StudioDressing.Wrapped));
+        Assert.That(Doc.Body!.Parts[foot].Wears, Has.All.EqualTo(BodyRigWear.RFoot), "A foot doesn't wrap with the leg.");
+        await Click("_clothingAuto");
+        Assert.That(Doc.Body!.Parts[leg].Wears, Has.All.EqualTo(BodyRigWear.LLeg));
+        Assert.That(Doc.Body!.Parts[foot].Wears, Has.All.EqualTo(BodyRigWear.LFoot));
 
+        // With none picked, all of them are, but for decoration.
+        await Click("_clothingBare");
+        var eyes = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.None);
+        await Pick(StudioPick.Body);
+        await Click("_clothingAuto");
+        Assert.That(Doc.Body!.Parts[leg].Wears, Has.All.EqualTo(BodyRigWear.LLeg));
+        Assert.That(Doc.Body!.Parts[eyes].Wears, Has.All.EqualTo(BodyRigWear.Under));
+        await Pick(StudioPick.Part(leg));
+
+        // Garment by garment, only the one worked on changes.
+        Assert.That(Control<Control>("_garments").Visible, Is.False);
+        await Client.WaitPost(() => _window.SetPerGarment(true));
+        await RunTicks(5);
+        Assert.That(Control<Control>("_garments").Visible, Is.True);
+        await Click("_clothingBare");
+        Assert.That(Doc.Body!.Parts[leg].Wears, Is.EqualTo(new[] { BodyRigWear.None, BodyRigWear.LLeg, BodyRigWear.LLeg, BodyRigWear.LLeg }));
+        Assert.That(StudioBody.Dressing(Doc.Body!, leg, 0), Is.EqualTo(StudioDressing.Bare));
+        Assert.That(StudioBody.DressedAs(Doc.Body!, leg), Is.Null);
+        await Client.WaitPost(() => _window.SetWear(BodyRigWear.RLeg));
+        await RunTicks(5);
         await Click("_clothingAuto");
         Assert.That(Doc.Body!.Parts[leg].Wears, Has.All.EqualTo(BodyRigWear.LLeg));
         await Click("_undoButton");
         Assert.That(Doc.Body!.Parts[leg].Wears[0], Is.EqualTo(BodyRigWear.RLeg));
+        await Client.WaitPost(() => _window.SetGarment(3));
+        await RunTicks(5);
+        Assert.That(Control<Button>("_clothingWrap").Disabled, Is.True, "Shoes don't wrap.");
+
+        // Dolls in other outfits stand by, in the body, until the mode is left.
+        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        Assert.That(others.All(d => d != null && CEntMan.System<ClientBodyRigSystem>().IsWorn(d.Value)), Is.True);
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
+        Assert.That(others.All(d => d == null), Is.True);
+
         await Client.WaitAssertion(() =>
         {
             var body = StudioDocument.Copy(Doc.Body!);
@@ -346,6 +387,82 @@ public sealed class CharacterStudioTest : InteractionTest
 
             body.Parts[leg].Depth = new[] { BodyRigDepth.Front, BodyRigDepth.Front, BodyRigDepth.Behind, BodyRigDepth.Front };
             Assert.That(StudioBody.Dressing(body, leg, 1), Is.EqualTo(StudioDressing.Unreachable));
+        });
+    }
+
+    /// <summary>A uniform and a hardsuit are wrapped around a segment, and a coat ends where it begins.</summary>
+    [Test]
+    public async Task LongGarmentsWrapSegments()
+    {
+        await Click("_customButton");
+        await Pick(StudioPick.Part(0));
+        await Click("_addPart");
+        var segment = Doc.Body!.Parts.Count - 1;
+        await Client.WaitPost(() =>
+        {
+            typeof(CharacterStudioWindow).GetMethod("EditBody", Private)!.Invoke(_window, new object[]
+            {
+                (System.Action<BodyRigData>) (body => StudioBody.SetKind(body, segment, BodyRigKind.Segment)),
+            });
+            _window.SetMode(StudioMode.Clothing);
+        });
+        await RunTicks(15);
+        Assert.That(Doc.Body!.Parts[segment].Wears, Has.All.EqualTo(BodyRigWear.Wrap), "A segment is wrapped unless told otherwise.");
+
+        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Map(0, "jumpsuit"), Is.EqualTo("jumpsuit"), "uniform");
+            Assert.That(Map(1, "outerClothing"), Is.EqualTo("outerClothing-short"), "armor");
+            Assert.That(Map(2, "outerClothing"), Is.EqualTo("outerClothing"), "hardsuit");
+            Assert.That(Map(3, "outerClothing"), Is.EqualTo("outerClothing-short"), "coat");
+            Assert.That(Map(0, "shoes"), Is.EqualTo("shoes"));
+        });
+
+        string? Map(int doll, string slot)
+        {
+            var sprite = CEntMan.GetComponent<SpriteComponent>(others[doll]!.Value);
+            var keys = CEntMan.GetComponent<InventorySlotsComponent>(others[doll]!.Value).VisualLayerKeys[slot];
+            return sprite.LayerGetState(sprite.LayerMapGet(keys.First(key => key.EndsWith("-displacement")))).Name;
+        }
+    }
+
+    /// <summary>What the preview lists doesn't overlap, and a layer's name is shown before the notes on it.</summary>
+    [Test]
+    public async Task TextIsNotCovered()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var rows = Control<Label>("_summary").Parent!.Children.Where(c => c.Visible).ToList();
+            var bottom = float.MinValue;
+            foreach (var row in rows)
+            {
+                Assert.That(row.Position.Y, Is.GreaterThanOrEqualTo(bottom), $"{row} is covered by what is above it.");
+                // What is in it may reach below it.
+                bottom = row.Children.Select(c => row.Position.Y + c.Position.Y + c.Height).Append(row.Position.Y + row.Height).Max() - 1;
+            }
+
+            var texts = new List<StudioRowText>();
+            Find(_window, texts);
+            Assert.That(texts, Has.Count.GreaterThan(10));
+            foreach (var text in texts)
+            {
+                var name = (Label) text.GetChild(0);
+                Assert.That(name.Width, Is.GreaterThanOrEqualTo(System.Math.Min(name.DesiredSize.X, text.Width) - 1), name.Text);
+            }
+
+            static void Find(Control at, List<StudioRowText> found)
+            {
+                if (at is StudioRowText text)
+                    found.Add(text);
+
+                foreach (var child in at.Children)
+                {
+                    Find(child, found);
+                }
+            }
         });
     }
 
@@ -434,9 +551,13 @@ public sealed class CharacterStudioTest : InteractionTest
                 Assert.That(canvas.Size.X, Is.LessThanOrEqualTo(host.Size.X));
                 Assert.That(canvas.Size.Y, Is.LessThanOrEqualTo(host.Size.Y));
                 Assert.That(canvas.Size.X, Is.GreaterThanOrEqualTo(256), $"The canvas has room to draw in, in {mode} with {pick} picked: {host.Size}.");
-                foreach (var view in _window.Contents.Children.SelectMany(Descendants).OfType<StudioDollView>())
+                var views = _window.Contents.Children.SelectMany(Descendants).OfType<StudioDollView>().Where(v => v.VisibleInTree).ToList();
+                var dolls = (StudioDollView[]) typeof(CharacterStudioWindow).GetField("_views", Private)!.GetValue(_window)!;
+                Assert.That(dolls.Select(v => v.Parent!.Size.Y), Has.All.GreaterThanOrEqualTo(128), "The dolls are shown whole.");
+                Assert.That(dolls, Is.SubsetOf(views));
+                foreach (var view in views)
                 {
-                    Assert.That(view.Parent!.Size.Y, Is.GreaterThanOrEqualTo(128), "The dolls are shown whole.");
+                    Assert.That(view.Parent!.Size.Y, Is.GreaterThanOrEqualTo(view.MinSize.Y), "The outfits are shown whole.");
                 }
 
                 foreach (var field in new[] { "_undoButton", "_wearButton", "_addMarking", "_errorButton", "_status", "_partName", "_colour" })

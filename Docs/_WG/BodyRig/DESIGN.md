@@ -89,9 +89,20 @@ Where the code differs from the plan below, and why:
 - **Whole bodies, not part art.** A body is stored and sent as one blob (the codec in `BodyRigCodec`, PNG-packed),
   hashed with SHA-256 over its raw form. Parts used twice are stored twice; a body is at most a few hundred
   kilobytes. A library entry belongs to one character slot or to all of them, as a marking's does.
-- **Extras keep their own pixels in every slot.** An extra part reaches 1 pixel in a slot that dresses its human
-  part and 0 elsewhere, like a part that wears nothing. The experiment gave it no reach there, so a sleeve could
-  spill over an extra hand. `rig.py` is changed to match.
+- **No extras where the slot dresses the part.** Of several parts in the same cloth the first used to have all of it
+  and the others what lay right on them, so a second pair of legs wore rags. Each now wears the whole of it and reaches
+  `SharedReach` for what hangs loose. In a slot with nothing for that human part, all but the first keep only their own
+  pixels, so a sleeve doesn't spill over an extra hand. `rig.py` still has extras.
+- **A limb borrows the other side's cloth.** In a side view a human's far leg is hidden, so a leg copying it found no
+  cloth. A part of which less than three quarters finds its own takes the other side's if that does better. It never
+  happens to a human's own parts, which find all of theirs.
+- **Clothing hangs over segments.** A segment drawn over the limb it is on cut that limb's clothing away, so a barrel
+  left half a shirt. Where both are, the pixel is the limb's in a slot that dresses it. Every other part still cuts.
+- **Segments are wrapped.** `BodyRigWear.Wrap` lays the cloth of the legs along a part: the leg seen best in the facing,
+  turned a quarter where the part is wider than tall in a side view. It is what a segment wears unless told otherwise,
+  and needs nothing of the garment but that it has legs, so a slot that wraps has two maps. The client takes the second
+  (`ShortMaps`), in which wrapped parts and the legs on them are bare, for an item whose worn states cover less than
+  `WrapCover` of a human's legs by their click maps: coats, skirts, vests. The plan's palette shader isn't needed.
 - **No RSI in the resource cache.** The engine can't drop an RSI from the cache, so baked variants are loaded with
   their own `RSIResource` and their click maps are forgotten on eviction (`ClickMapManager.BodyRig.cs`). A
   displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
@@ -152,9 +163,10 @@ A **body** is immutable and stored under a hash of its contents, like custom mar
   for hair, an offset per facing from where a human wears it, or hidden. Each hand part has one for the held item,
   and each part with a gear mount one for the gear.
 
-Several parts may wear the same human part of a slot. The first in the list is the **primary** and wears everything near it;
-the others are **extras** and wear only the cloth that lies on that human part (a second pair of arms gets sleeves
-and gloves, not a second backpack).
+Several parts may wear the same human part of a slot. Where the slot dresses that human part they **share** it: each
+wears the whole of it and what hangs loose close by. Elsewhere the first in the list is the **primary** and wears
+everything near it, and the others are **extras** and wear only what lies on them. A part may also be **wrapped** in
+the cloth of the legs, in the uniform and the suit.
 
 Warped slots are `jumpsuit`, `outerClothing`, `gloves` and `shoes`. All others are rigid.
 
@@ -190,7 +202,8 @@ In-hand sprites are moved by the hand part's anchor, in the client `HandsSystem`
 
 ## Making a map
 
-This is `build_map` in `Tools/_WG/BodyRig/rig.py`; port it, don't reinvent it. For one facing and one warped slot:
+This began as `build_map` in `Tools/_WG/BodyRig/rig.py`. `BodyRigBaker` has since gone further: sharing, borrowing,
+hanging and wrapping ("As built") are not in `rig.py`. For one facing and one warped slot:
 
 **Human reference** (the same for every body, so compute once). The ten base layers of
 `Mobs/Species/Human/parts.rsi` in draw order: `torso_m`, `head_m`, `r_arm`, `l_arm`, `r_leg`, `l_leg`, `l_foot`,
@@ -211,10 +224,13 @@ the earlier part winning a tie.
 
 1. Take the body's parts that are present and at `body` depth in this facing, in draw order. `shown` is the top
    part at each canvas pixel.
+   A segment's pixels that lie over the limb it is on are that limb's, in a slot that dresses the limb.
+   In a map of a body that wraps, steps 2 to 5 also give the second map, without the wrapped parts and the legs on
+   them.
 2. **Claim.** Every canvas pixel goes to the part whose shown pixels are nearest (Euclidean; the earlier part keeps a
    tie), within the part's reach: a part that wears nothing reaches 0, so it keeps only its own pixels and clothing
-   is cut away there; an extra reaches 1 pixel, and only in a slot that dresses the human part it wears; a primary
-   reaches everywhere.
+   is cut away there, and so does a wrapped one; of several wearing the same human part each reaches 3 in a slot that
+   dresses it, and in others all but the first 0; a primary reaches everywhere.
 3. **Fit.** For each part that wears something, reshape the human part's full silhouette (placed at the frame) into
    the part's full silhouette: rows are spread over rows, ends meeting ends, and each row's span over the matching
    row's span. A pixel outside the silhouette keeps its distance from the edge, so loose cloth follows the part.
@@ -222,8 +238,11 @@ the earlier part winning a tie.
    is `floor(x + 0.5)`).
 4. **Check.** A claimed pixel is drawn only if its garment pixel is inside the frame and belongs to the same human
    part (`cell`), so a sleeve never picks up chest cloth. For an extra it must also lie within 1 pixel of that human
-   part's shown pixels. For a primary whose garment pixel lies on the human part but is hidden behind another one
+   part's shown pixels. For any other whose garment pixel lies on the human part but is hidden behind another one
    (a sleeve over the chest in a side view), take that part's nearest shown pixel instead, if it is within 4.
+   A part that is not an extra and finds cloth of its own for less than three quarters of its shown pixels wears the
+   other side's if that gives more. A wrapped one wears the leg that gives more, fitted with rows and columns swapped
+   when it lies down in a side view.
 5. **Write.** Red is `128 + sx - gx` and green `128 + sy - gy`, alpha 255, where `(sx, sy)` is the garment pixel and
    `(gx, gy)` the garment texel this map pixel covers before displacement: the map pixel itself at scale 1,
    `floor((p + 0.5) / 2)` at scale 2. Everything else stays transparent.

@@ -277,6 +277,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         for (var s = 0; s < BodyRigRules.WarpedSlots.Length; s++)
         {
             mapStates.Add((BodyRigRules.WarpedSlots[s], baked.Maps[s]));
+            if (baked.ShortMaps[s] is { } shortMap)
+                mapStates.Add((BodyRigVariant.ShortState(s), shortMap));
         }
 
         _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
@@ -294,6 +296,7 @@ public sealed partial class BodyRigSystem : EntitySystem
                 Body = LoadRsi($"{name}-body"),
                 Maps = LoadRsi($"{name}-maps"),
                 BodyStates = bodyStates.ConvertAll(s => s.Item1),
+                MapStates = mapStates.ConvertAll(s => s.Item1),
                 LastUsed = ++_useClock,
             };
         }
@@ -400,7 +403,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
 
         _resources.Remove($"{variant.Name}-body", variant.BodyStates);
-        _resources.Remove($"{variant.Name}-maps", BodyRigRules.WarpedSlots);
+        _resources.Remove($"{variant.Name}-maps", variant.MapStates);
     }
 
     private void RefreshWearers(string key)
@@ -426,6 +429,12 @@ public sealed class BodyRigVariant
         return $"wound-{part}-{type}";
     }
 
+    /// <summary>The map of a warped slot for garments too short to wrap around parts.</summary>
+    public static string ShortState(int slot)
+    {
+        return $"{BodyRigRules.WarpedSlots[slot]}-short";
+    }
+
     public string Name = "";
     public string Key = "";
     public ulong Present;
@@ -434,6 +443,7 @@ public sealed class BodyRigVariant
     public RSI Body = default!;
     public RSI Maps = default!;
     public List<string> BodyStates = new();
+    public List<string> MapStates = new();
     public long LastUsed;
 
     public int Canvas => Rig.Canvas;
