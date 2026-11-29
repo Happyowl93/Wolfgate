@@ -117,7 +117,7 @@ public sealed class StudioDraft
             draft.Time = new DateTime((long) high << 32 | (uint) ReadInt(bytes, ref at), DateTimeKind.Utc);
             if (ReadBytes(bytes, ref at) is { } body)
             {
-                draft.Body = BodyRigCodec.Decode(body, BodyRigPixels.Read);
+                draft.Body = BodyRigCodec.Decode(body, BodyRigPixels.Read, true);
                 if (draft.Body == null || !Holds(draft.Body))
                     return null;
             }
@@ -204,12 +204,14 @@ public sealed class StudioDraft
         if (body.Anchors.Exists(anchor => !Holds(body, anchor)))
             return false;
 
-        if (BodyRigRules.CheckAnimations(StudioDocument.Copy(body), BodyRigRules.MaxFramesCap) != null)
+        // How much new art there is is checked last too.
+        if (BodyRigRules.CheckAnimations(StudioDocument.Copy(body), BodyRigRules.MaxFramesCap) is not (null or "wg-body-rig-error-redrawn"))
             return false;
 
         var fault = BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest);
         return body.Parts.Count == 0 || fault is "wg-body-rig-error-torso" or "wg-body-rig-error-head"
-            or "wg-body-rig-error-segments" or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" || BodyRigRules.IsDrawable(fault);
+            or "wg-body-rig-error-segments" or "wg-body-rig-error-mounts" or "wg-body-rig-error-small"
+            or "wg-body-rig-error-redrawn" || BodyRigRules.IsDrawable(fault);
     }
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)
@@ -228,8 +230,6 @@ public sealed class StudioDraft
 
         return true;
     }
-
-
 
     private static void WriteInt(MemoryStream stream, int value)
     {

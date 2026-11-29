@@ -120,7 +120,7 @@ public sealed partial class WolfmedSyntheticHudSystem : EntitySystem
         foreach (var (part, bodyPart) in _body.GetBodyChildren(hud.Owner))
         {
             if (!TryComp(part, out WoundableComponent? woundable) ||
-                _body.GetTargetBodyPart(bodyPart.PartType, bodyPart.Symmetry) is not { } target)
+                _targets.GetZone(bodyPart) is not { } target)
                 continue;
 
             var share = bodyPart.PartType is BodyPartType.Torso or BodyPartType.Head ? 2f : 1f;

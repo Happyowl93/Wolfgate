@@ -21,6 +21,7 @@ public sealed partial class WGGearMountSystem : EntitySystem
 
         // A new entity's state arrives before its inventory is set up, so the slots are made again at startup.
         SubscribeLocalEvent<WGGearMountsComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<WGGearMountsComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGGearMountsComponent, AfterAutoHandleStateEvent>(OnState);
         SubscribeLocalEvent<WGGearMountsComponent, IsEquippingAttemptEvent>(OnEquipAttempt);
         SubscribeLocalEvent<WGGearMountsComponent, ContainerIsInsertingAttemptEvent>(OnInsertAttempt);
@@ -29,6 +30,13 @@ public sealed partial class WGGearMountSystem : EntitySystem
     private void OnStartup(Entity<WGGearMountsComponent> ent, ref ComponentStartup args)
     {
         UpdateSlots(ent);
+    }
+
+    /// <summary>The slots go with the component, and what they hold is dropped.</summary>
+    private void OnShutdown(Entity<WGGearMountsComponent> ent, ref ComponentShutdown args)
+    {
+        if (!TerminatingOrDeleted(ent))
+            SetSlots(ent, new List<WGGearMount>());
     }
 
     private void OnState(Entity<WGGearMountsComponent> ent, ref AfterAutoHandleStateEvent args)
@@ -84,8 +92,13 @@ public sealed partial class WGGearMountSystem : EntitySystem
 
     private void UpdateSlots(Entity<WGGearMountsComponent> ent)
     {
+        SetSlots(ent, ent.Comp.Mounts);
+    }
+
+    private void SetSlots(EntityUid uid, List<WGGearMount> mounts)
+    {
         // Where the server decides what is in the slots, the client only follows.
-        _inventory.WgSetMountSlots(ent.Owner, ent.Comp.Mounts, _net.IsServer || IsClientSide(ent.Owner));
+        _inventory.WgSetMountSlots(uid, mounts, _net.IsServer || IsClientSide(uid));
     }
 
     private static bool TryGetMount(Entity<WGGearMountsComponent> ent, string slot, out WGGearMount mount)

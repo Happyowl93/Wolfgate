@@ -57,17 +57,19 @@ public abstract partial class ServerDbBase
             return BodyRigSaveResult.Fail(part ? "wg-body-rig-error-full-parts" : "wg-body-rig-error-full");
         }
 
+        var unlisted = false;
         if (hash != null && data != null)
         {
-            var blocked = await ctx.WolfgateBodyRig
+            var stored = await ctx.WolfgateBodyRig
                 .Where(b => b.Hash == hash)
-                .Select(b => (bool?) b.Blocked)
+                .Select(b => new { b.Blocked, b.Unlisted })
                 .SingleOrDefaultAsync(cancel);
 
-            if (blocked == true)
+            if (stored is { Blocked: true })
                 return BodyRigSaveResult.Fail("wg-body-rig-error-blocked");
 
-            if (blocked == null)
+            unlisted = stored is { Unlisted: true };
+            if (stored == null)
             {
                 // Working on what the library holds already takes no room in it, so it doesn't count.
                 if (dailyLimit > 0 && entry == null)
@@ -102,6 +104,10 @@ public abstract partial class ServerDbBase
 
         if (hash != null)
             entry.BodyHash = hash;
+
+        // A shared entry saved over with a body that is out of the gallery is no longer shared.
+        if (unlisted)
+            entry.PublishedAt = null;
 
         entry.Name = name;
         entry.UpdatedAt = DateTime.UtcNow;
@@ -277,7 +283,7 @@ public abstract partial class ServerDbBase
             .SingleOrDefaultAsync(cancel);
     }
 
-    public async Task<Guid?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default)
+    public async Task<(Guid Uploader, List<Guid> Owners)?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default)
     {
         await using var db = await GetDb(cancel);
 
@@ -286,8 +292,16 @@ public abstract partial class ServerDbBase
             return null;
 
         body.Blocked = blocked;
+        var entries = await db.DbContext.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
+        foreach (var entry in entries)
+        {
+            // Let back in, it is for its owners to share again.
+            if (blocked)
+                entry.PublishedAt = null;
+        }
+
         await db.DbContext.SaveChangesAsync(cancel);
-        return body.UploaderUserId;
+        return (body.UploaderUserId, entries.ConvertAll(e => e.PlayerUserId));
     }
 
     public async Task<(int Found, int Deleted)> PurgeUnusedBodyRigsAsync(TimeSpan keep, CancellationToken cancel = default)

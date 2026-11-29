@@ -31,6 +31,15 @@ public sealed partial class BodyRigSystem
         SubscribeLocalEvent<HeldVisualsUpdatedEvent>(OnHeldVisuals);
     }
 
+    /// <summary>
+    /// Whether an item in a slot is refitted to the custom body its wearer has. It is drawn as for a human then, which
+    /// is what the body's maps are made for, rather than as for the wearer's species.
+    /// </summary>
+    public bool Refits(EntityUid wearer, EntityUid item, string slot)
+    {
+        return IsWorn(wearer) && BodyRigRules.WarpedIndex(_neckSuit.GetVisualSlot(item, slot)) >= 0;
+    }
+
     /// <summary>The displacement map a slot uses on this wearer, given the one it would use otherwise.</summary>
     public DisplacementData? GetDisplacement(EntityUid wearer, EntityUid item, string slot, DisplacementData? current)
     {
@@ -89,7 +98,7 @@ public sealed partial class BodyRigSystem
             var frameSized = layer.ActualRsi is not { } rsi || rsi.Size.X == BodyRigRules.FrameSize && rsi.Size.Y == BodyRigRules.FrameSize;
             if (warped && frameSized)
             {
-                // A state drawn for the species has no map, and stays as it is.
+                // Art there is only for the species has no map, and stays as it is.
                 if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
                     continue;
 
@@ -109,7 +118,9 @@ public sealed partial class BodyRigSystem
             if (warped && _sprite.LayerMapTryGet(sprite, $"{key}-displacement", out _, false))
             {
                 _sprite.RemoveLayer(sprite, $"{key}-displacement", false);
-                spriteComp.LayerSetShader(index, (ShaderInstance?) null);
+                // The map was under the layer, which moved down into its place.
+                if (_sprite.LayerMapTryGet(sprite, key, out index, false))
+                    spriteComp.LayerSetShader(index, (ShaderInstance?) null);
             }
 
             if (anchor != null)

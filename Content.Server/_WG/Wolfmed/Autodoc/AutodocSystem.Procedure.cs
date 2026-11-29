@@ -129,7 +129,7 @@ public sealed partial class AutodocSystem
         var result = new List<AutodocProcedureEntry>();
         foreach (var (partId, part) in _body.GetBodyChildren(body))
         {
-            if (_body.GetTargetBodyPart(part.PartType, part.Symmetry) is not { } target)
+            if (_targets.GetZone(part) is not { } target)
                 continue;
 
             foreach (var surgery in _surgery.AllSurgeries)
@@ -906,7 +906,7 @@ public sealed partial class AutodocSystem
         var any = false;
         foreach (var (part, partComp) in _body.GetBodyChildren(body))
         {
-            if (_body.GetTargetBodyPart(partComp) != target || !TryComp(part, out WoundableComponent? woundable))
+            if (_targets.GetZone(partComp) != target || !TryComp(part, out WoundableComponent? woundable))
                 continue;
 
             foreach (var wound in _wounds.GetWounds((part, woundable)))
@@ -1744,7 +1744,7 @@ public sealed partial class AutodocSystem
         foreach (var (partId, part) in _body.GetBodyChildren(body))
         {
             if (part.PartType is BodyPartType.Torso or BodyPartType.Head or BodyPartType.Other ||
-                _body.GetTargetBodyPart(part.PartType, part.Symmetry) is not { } target ||
+                _targets.GetZone(part) is not { } target ||
                 !_surgery.WolfmedSurgeryValid(body, partId, "SurgeryRemovePart"))
                 continue;
 

@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Linq;
 using Content.Client.Clothing;
+using Content.Client.Hands.Systems;
 using Content.Client.Humanoid;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Genitals;
@@ -24,6 +26,7 @@ public sealed partial class BodyRigSystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IEyeManager _eye = default!;
     [Dependency] private ClientClothingSystem _clothing = default!;
+    [Dependency] private HandsSystem _handVisuals = default!;
     [Dependency] private MarkingManager _markings = default!;
 
     public const string BehindKey = "wg-body-rig-behind";
@@ -49,6 +52,12 @@ public sealed partial class BodyRigSystem
 
         /// <summary>Layers this body hides beyond <see cref="HiddenKeys"/>: species markings, and slots anchored hidden.</summary>
         public readonly HashSet<string> Hidden = new();
+
+        /// <summary>All layers of the sprite when <see cref="Covered"/> was last looked up.</summary>
+        public readonly List<ISpriteLayer> Layers = new();
+
+        /// <summary>Those of them that are under <see cref="HiddenKeys"/>.</summary>
+        public readonly List<int> Covered = new();
 
         /// <summary>Layers of wounds, each with the part it is on.</summary>
         public readonly Dictionary<string, int> Wounds = new();
@@ -346,6 +355,8 @@ public sealed partial class BodyRigSystem
     {
         if (TryComp<InventoryComponent>(uid, out var inventory))
             _clothing.InitClothing(uid, inventory);
+
+        _handVisuals.WgRefreshHands(uid);
     }
 
     /// <summary>Places a layer at an anchor from now on, remembering where it was.</summary>
@@ -456,13 +467,10 @@ public sealed partial class BodyRigSystem
     {
         var spriteComp = Comp<SpriteComponent>(uid);
         var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
-        foreach (var key in HiddenKeys)
+        FindCovered(sprite, worn);
+        foreach (var index in worn.Covered)
         {
-            var found = key is Enum e
-                ? _sprite.LayerMapTryGet(sprite, e, out var index, false)
-                : _sprite.LayerMapTryGet(sprite, (string) key, out index, false);
-
-            if (found && spriteComp[index].Visible)
+            if (spriteComp[index].Visible)
                 _sprite.LayerSetVisible(sprite, index, false);
         }
 
@@ -481,6 +489,36 @@ public sealed partial class BodyRigSystem
         ShowSlices(sprite, worn);
         PlaceAll(sprite, worn);
         ShowGear(sprite, worn);
+    }
+
+    /// <summary>
+    /// Finds the layers under <see cref="HiddenKeys"/>. There are some 200 keys, so they are looked up only once the
+    /// sprite's layers aren't the ones they were.
+    /// </summary>
+    private void FindCovered(Entity<SpriteComponent?> sprite, Worn worn)
+    {
+        var count = sprite.Comp!.AllLayers.Count();
+        var same = count == worn.Layers.Count;
+        for (var i = 0; i < count && same; i++)
+        {
+            same = ReferenceEquals(sprite.Comp[i], worn.Layers[i]);
+        }
+
+        if (same)
+            return;
+
+        worn.Layers.Clear();
+        worn.Layers.AddRange(sprite.Comp.AllLayers);
+        worn.Covered.Clear();
+        foreach (var key in HiddenKeys)
+        {
+            var found = key is Enum e
+                ? _sprite.LayerMapTryGet(sprite, e, out var index, false)
+                : _sprite.LayerMapTryGet(sprite, (string) key, out index, false);
+
+            if (found)
+                worn.Covered.Add(index);
+        }
     }
 
     /// <summary>Places all that sits at anchors, and the wounds, for the facing and the frame shown.</summary>

@@ -109,9 +109,9 @@ public partial class SharedBodySystem
         {
             // WOLFGATE(BodyRig) START: its own hand, as a custom body may have several arms on a side
             // var hand = GetBodyChildrenOfType(partEnt.Comp.Body.Value, BodyPartType.Hand, symmetry: partEnt.Comp.Symmetry).FirstOrDefault();
-            var hand = WgHandOf(partEnt);
+            // if (hand != default)
+            foreach (var hand in WgHandsOf(partEnt).Where(WgHandWorks))
             // WOLFGATE END
-            if (hand != default)
             {
                 var ev = new BodyPartEnabledEvent(hand);
                 RaiseLocalEvent(partEnt.Comp.Body.Value, ref ev);
@@ -154,9 +154,9 @@ public partial class SharedBodySystem
         {
             // WOLFGATE(BodyRig) START: its own hand, as a custom body may have several arms on a side
             // var hand = GetBodyChildrenOfType(partEnt.Comp.Body.Value, BodyPartType.Hand, symmetry: partEnt.Comp.Symmetry).FirstOrDefault();
-            var hand = WgHandOf(partEnt);
+            // if (hand != default)
+            foreach (var hand in WgHandsOf(partEnt))
             // WOLFGATE END
-            if (hand != default)
             {
                 var ev = new BodyPartDisabledEvent(hand);
                 RaiseLocalEvent(partEnt.Comp.Body.Value, ref ev);

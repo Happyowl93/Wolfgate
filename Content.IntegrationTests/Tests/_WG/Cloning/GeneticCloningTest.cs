@@ -1,7 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Server._Mono.Cloning;
+using Content.Server._WG.BodyRig;
 using Content.Server._WG.EmoteVoices;
+using Content.Server.Database;
+using Content.Shared._WG.BodyRig;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
 using Content.Server.Cloning.Components;
 using Content.Server.Materials;
 using Content.Server.Medical.Components;
@@ -121,6 +126,64 @@ public sealed class GeneticCloningTest
             entMan.DeleteEntity(mind);
         });
 
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A clone grows the custom body of the record and its limbs, unless it has been blocked since.</summary>
+    [Test]
+    public async Task CloneHasTheCustomBody([Values] bool blocked)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var bodies = entMan.System<BodyRigSystem>();
+        var db = server.ResolveDependency<IServerDbManager>();
+
+        BodyRigData rig = default!;
+        await pair.Client.WaitPost(() => rig = pair.Client.EntMan.System<Content.Client._WG.BodyRig.BodyRigSystem>().Template("Human", Sex.Male)!.Clone());
+        rig.Parts.Add(new BodyRigPart { Name = $"{Guid.NewGuid().ToString("N")[..8]}", Kind = BodyRigKind.Tail, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
+        var hash = BodyRigSystem.Hash(rig);
+        Assert.That((await db.SaveBodyRigAsync(Guid.NewGuid(), 0, "cloned", hash, BodyRigCodec.Encode(rig, true), 8)).Error, Is.Null);
+        if (blocked)
+            await db.SetBodyRigBlockedAsync(hash, true);
+
+        EntityUid clone = default;
+        await server.WaitAssertion(() =>
+        {
+            var cloning = entMan.System<GeneticCloningSystem>();
+            var minds = entMan.System<SharedMindSystem>();
+            var source = entMan.Spawn("MobHuman", map.MapCoords);
+            var humanoid = entMan.GetComponent<HumanoidAppearanceComponent>(source);
+            humanoid.BodyRig = hash;
+            humanoid.MarkingGlow = new List<string> { "Glowing" };
+            bodies.FitLimbs(source, hash, rig);
+            var session = server.PlayerMan.Sessions.First();
+            var mind = minds.CreateMind(session.UserId, "Tester");
+            minds.TransferTo(mind, source, mind: mind.Comp);
+            minds.SetUserId(mind, session.UserId, mind.Comp);
+            var record = cloning.CreateRecord(source, out var failReason);
+            Assert.That(record, Is.Not.Null, failReason);
+            entMan.DeleteEntity(source);
+            var pod = entMan.Spawn("CloningPod", map.MapCoords);
+            var podComp = entMan.GetComponent<CloningPodComponent>(pod);
+            entMan.System<MaterialStorageSystem>().TryChangeMaterialAmount(pod, podComp.RequiredMaterial, 100000);
+            Assert.That(cloning.TryCloning(pod, record!, podComp), Is.True);
+            clone = podComp.BodyContainer.ContainedEntity!.Value;
+        });
+        for (var i = 0; i < 40 && entMan.HasComponent<BodyRigLimbsComponent>(clone) == blocked; i++)
+        {
+            await pair.RunTicksSync(5);
+        }
+
+        await pair.RunTicksSync(10);
+        await server.WaitAssertion(() =>
+        {
+            var humanoid = entMan.GetComponent<HumanoidAppearanceComponent>(clone);
+            Assert.That(humanoid.MarkingGlow, Is.EqualTo(new[] { "Glowing" }));
+            Assert.That(humanoid.BodyRig, Is.EqualTo(blocked ? null : hash));
+            Assert.That(entMan.System<SharedBodySystem>().GetBodyChildrenOfType(clone, BodyPartType.Tail).Count(), Is.EqualTo(blocked ? 0 : 1));
+        });
         await pair.CleanReturnAsync();
     }
 

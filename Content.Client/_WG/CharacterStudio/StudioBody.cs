@@ -183,7 +183,13 @@ public static partial class StudioBody
         }
 
         var on = limb >= 0 ? limb : Math.Max(0, body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso));
-        var under = new List<BodyRigPart> { body.Parts[on] };
+        // A body without any parts has none to put it on yet.
+        if (body.Parts.Count == 0)
+            on = -1;
+
+        var under = new List<BodyRigPart>();
+        if (on >= 0)
+            under.Add(body.Parts[on]);
         if (marking.Legs)
             under.AddRange(body.Parts.FindAll(part => part.Kind is BodyRigKind.Leg or BodyRigKind.Foot));
 
@@ -198,7 +204,7 @@ public static partial class StudioBody
                 part.Order[f] *= step;
             }
 
-            top[f] = under.Max(part => part.Order[f]);
+            top[f] = under.Count > 0 ? under.Max(part => part.Order[f]) : 0;
         }
 
         cut = false;

@@ -7,7 +7,15 @@ using Content.Server._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Humanoid.Events;
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Consciousness;
+using Content.Server.Database;
+using Content.Server.Station.Systems;
+using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared._WG.Biotype;
+using Content.Shared.Preferences;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -350,6 +358,303 @@ public sealed class BodyRigLimbsTest : InteractionTest
                 Assert.That(SEntMan.System<StandingStateSystem>().IsDown(SPlayer), Is.False, "It doesn't fall for good.");
             });
         });
+    }
+
+    private async Task<BodyRigData> Human()
+    {
+        BodyRigData rig = default!;
+        await Client.WaitPost(() => rig = CEntMan.System<ClientBodyRigSystem>().Template("Human", Sex.Male)!.Clone());
+        return rig;
+    }
+
+    private static int AddPart(BodyRigData rig, BodyRigKind kind, int parent = 0)
+    {
+        rig.Parts.Add(new BodyRigPart { Name = $"own {kind}", Kind = kind, Parent = parent, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
+        return rig.Parts.Count - 1;
+    }
+
+    private void Fit(EntityUid uid, BodyRigData rig)
+    {
+        var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(uid);
+        humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
+        SEntMan.Dirty(uid, humanoid);
+        SEntMan.System<ServerBodyRigSystem>().FitLimbs(uid, humanoid.BodyRig, rig);
+    }
+
+    /// <summary>
+    /// A body that lies there since its only carrier went gets up at its own speed when the body comes off: at once, or
+    /// if it has lain there long enough to be downed, when that is over.
+    /// </summary>
+    [Test]
+    public async Task TakingTheBodyOffStandsTheFallenUp([Values] bool downed)
+    {
+        var bodies = SEntMan.System<SharedBodySystem>();
+        var standing = SEntMan.System<StandingStateSystem>();
+        var rig = await Human();
+        for (var i = rig.Parts.Count - 1; i >= 0; i--)
+        {
+            if (rig.Parts[i].Kind is BodyRigKind.Leg or BodyRigKind.Foot)
+                StudioBody.Remove(rig, i);
+        }
+
+        var tail = AddPart(rig, BodyRigKind.Tail);
+        rig.Parts[tail].Abilities = BodyRigAbility.Moves;
+        var speed = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            Fit(SPlayer, rig);
+            speed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).BaseSprintSpeed;
+            Assert.That(speed, Is.GreaterThan(2f));
+            // Let it be as it was for a while, so it is known to have had something to stand on.
+        });
+        await RunSeconds(1);
+        await Server.WaitAssertion(() =>
+        {
+            // Switched off rather than cut off, which might leave it in too much pain to get up.
+            var off = new BodyPartEnableChangedEvent(false);
+            SEntMan.EventBus.RaiseLocalEvent(bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id, ref off);
+            Assert.That(standing.IsDown(SPlayer), Is.True, "Nothing carries it.");
+            if (!downed)
+                TakeOff();
+        });
+
+        if (downed)
+        {
+            await RunSeconds(1);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SEntMan.HasComponent<WolfmedDownedComponent>(SPlayer), Is.True);
+                TakeOff();
+            });
+            await RunSeconds(4);
+            await Server.WaitAssertion(AssertUp);
+        }
+
+        void TakeOff()
+        {
+            var arm = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            var plain = SEntMan.GetComponent<MetaDataComponent>(arm).EntityPrototype!.Name;
+            Assert.That(SEntMan.HasComponent<WGLimbComponent>(arm), Is.True);
+            SEntMan.System<MetaDataSystem>().SetEntityName(arm, "own arm");
+            SEntMan.System<ServerBodyRigSystem>().TakeOff((SPlayer, SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer)));
+            Assert.Multiple(() =>
+            {
+                if (!downed)
+                    AssertUp();
+                Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).RequiredLegs, Is.Zero);
+                Assert.That(SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).BaseSprintSpeed, Is.EqualTo(speed).Within(0.01f));
+                Assert.That(SEntMan.HasComponent<WGLimbComponent>(arm), Is.False);
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(arm).EntityName, Is.EqualTo(plain));
+            });
+        }
+
+        void AssertUp()
+        {
+            Assert.That(standing.IsDown(SPlayer), Is.False);
+        }
+    }
+
+    /// <summary>An arm with two hands loses and regains both, and one that is switched off itself stays off.</summary>
+    [Test]
+    public async Task EveryHandOfAnArmGoesWithIt()
+    {
+        var bodies = SEntMan.System<SharedBodySystem>();
+        var rig = await Human();
+        var hand = rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Hand);
+        var extra = rig.Parts[hand].Clone();
+        extra.Name = "second";
+        rig.Parts.Add(extra);
+        await Server.WaitAssertion(() =>
+        {
+            Fit(SPlayer, rig);
+            var shows = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows;
+            var arm = shows[rig.Parts[hand].Parent];
+            int Hands() => SEntMan.GetComponent<HandsComponent>(SPlayer).Count;
+
+            void Enable(EntityUid part, bool enabled)
+            {
+                var ev = new BodyPartEnableChangedEvent(enabled);
+                SEntMan.EventBus.RaiseLocalEvent(part, ref ev);
+            }
+
+            Assert.That(Hands(), Is.EqualTo(3));
+            Enable(arm, false);
+            Assert.That(Hands(), Is.EqualTo(1), "One of its hands still works.");
+            Enable(arm, true);
+            Assert.That(Hands(), Is.EqualTo(3), "One of its hands doesn't work again.");
+
+            Enable(shows[rig.Parts.Count - 1], false);
+            Assert.That(Hands(), Is.EqualTo(2));
+            Enable(arm, false);
+            Enable(arm, true);
+            Assert.That(Hands(), Is.EqualTo(2), "A hand that is off came back with its arm.");
+        });
+    }
+
+    /// <summary>Which of a zone's limbs is which is decided on the client as on the server.</summary>
+    [Test]
+    public async Task ClientsKnowTheLimbs()
+    {
+        var rig = FourArms(await Human());
+        await Server.WaitPost(() => Fit(SPlayer, rig));
+        await RunTicks(10);
+        var limbs = new System.Collections.Generic.List<(NetEntity, int, float)>();
+        await Server.WaitPost(() =>
+        {
+            foreach (var part in SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows.Values)
+            {
+                var limb = SEntMan.GetComponent<WGLimbComponent>(part);
+                limbs.Add((SEntMan.GetNetEntity(part), limb.Order, limb.Size));
+            }
+        });
+        Assert.That(limbs, Has.Count.EqualTo(rig.Parts.Count));
+        await Client.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            foreach (var (part, order, size) in limbs)
+            {
+                var limb = CEntMan.GetComponent<WGLimbComponent>(CEntMan.GetEntity(part));
+                Assert.That((limb.Order, limb.Size), Is.EqualTo((order, size)));
+            }
+        }));
+    }
+
+    /// <summary>A body that is just a torso is a custom one like any other, so nothing it has no place for goes on it.</summary>
+    [Test]
+    public async Task TorsosHaveSockets()
+    {
+        var rig = await Human();
+        rig.Parts.RemoveRange(1, rig.Parts.Count - 1);
+        rig.Parts[0].Parent = -1;
+        await Server.WaitAssertion(() =>
+        {
+            Fit(SPlayer, rig);
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            var torso = SEntMan.GetComponent<BodyComponent>(SPlayer).RootContainer.ContainedEntity!.Value;
+            Assert.That(SEntMan.TryGetComponent<BodyRigSocketsComponent>(torso, out var sockets), Is.True);
+            Assert.That(sockets!.Open, Is.Empty);
+        });
+    }
+
+    /// <summary>What a chassis is given to go with its custom body is a chassis' too.</summary>
+    [Test]
+    public async Task ChassisGetChassisLimbs()
+    {
+        var rig = await Human();
+        AddPart(rig, BodyRigKind.Tail);
+        var segment = AddPart(rig, BodyRigKind.Segment);
+        rig.Parts.Where(part => part.Kind == BodyRigKind.Leg).ToList().ForEach(leg => leg.Parent = segment);
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default), Is.Null);
+        EntityUid synthetic = default;
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.RandomWithSpecies("Human").WithBiotype(WGBiotype.Synthetic);
+            synthetic = SEntMan.System<StationSpawningSystem>()
+                .SpawnPlayerMob(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates, null, profile, null);
+            var traits = SEntMan.System<WolfmedWoundTraitSystem>();
+            Fit(synthetic, rig);
+            Fit(SPlayer, rig);
+            foreach (var (uid, chassis) in new[] { (synthetic, true), (SPlayer, false) })
+            {
+                var limbs = SEntMan.System<SharedBodySystem>().GetBodyChildren(uid).ToList();
+                Assert.That(limbs.Select(l => l.Component.PartType), Is.SupersetOf(new[] { BodyPartType.Tail, BodyPartType.Segment }));
+                Assert.That(limbs.Select(l => traits.IsMechanical(l.Id)), Has.All.EqualTo(chassis));
+            }
+
+            SEntMan.DeleteEntity(synthetic);
+        });
+    }
+
+    /// <summary>A body that is refused costs its sender the wait between two, as checking it is the work.</summary>
+    [Test]
+    public async Task RefusedSavesCount()
+    {
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var answers = new System.Collections.Generic.List<string>();
+        void Answered(BodyRigSaveResultEvent ev) => answers.Add(ev.Error);
+
+        await Client.WaitPost(() =>
+        {
+            client.SaveAnswered += Answered;
+            client.Save(0, "bad", new BodyRigData());
+            client.Save(0, "bad", new BodyRigData());
+        });
+        for (var i = 0; i < 40 && answers.Count < 2; i++)
+        {
+            await RunTicks(5);
+        }
+
+        await Client.WaitPost(() => client.SaveAnswered -= Answered);
+        Assert.That(answers, Has.Count.EqualTo(2));
+        Assert.That(answers.Count(a => a == "wg-body-rig-error-cooldown"), Is.EqualTo(1), string.Join(", ", answers));
+        Assert.That(answers, Has.None.Null);
+    }
+
+    /// <summary>What was looked up before it was saved is found after, a blocked one isn't, and comes off paused bodies too.</summary>
+    [Test]
+    public async Task BodiesAreReadAnew()
+    {
+        var server = SEntMan.System<ServerBodyRigSystem>();
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var rig = await Human();
+        AddPart(rig, BodyRigKind.Tail);
+        rig.Parts[^1].Name = Guid.NewGuid().ToString("N")[..8];
+        var hash = ServerBodyRigSystem.Hash(rig);
+
+        async Task<T> Run<T>(Func<Task<T>> start)
+        {
+            Task<T> task = default!;
+            await Server.WaitPost(() => task = start());
+            for (var i = 0; i < 80 && !task.IsCompleted; i++)
+            {
+                await RunTicks(5);
+            }
+
+            return await task;
+        }
+
+        Assert.That(await Run(() => server.GetBody(hash)), Is.Null);
+        string error = "unanswered";
+        void Answered(BodyRigSaveResultEvent ev) => error = ev.Error;
+        await Client.WaitPost(() =>
+        {
+            client.SaveAnswered += Answered;
+            client.Save(0, "read anew", rig);
+        });
+        for (var i = 0; i < 80 && error == "unanswered"; i++)
+        {
+            await RunTicks(5);
+        }
+
+        await Client.WaitPost(() => client.SaveAnswered -= Answered);
+        Assert.That(error, Is.Null);
+        Assert.That(await Run(() => server.GetBody(hash)), Is.Not.Null, "It is still thought not to be there.");
+
+        EntityUid paused = default;
+        MapId map = default;
+        await Server.WaitPost(() =>
+        {
+            var maps = SEntMan.System<SharedMapSystem>();
+            maps.CreateMap(out map);
+            paused = SEntMan.SpawnEntity("MobHuman", new MapCoordinates(0, 0, map));
+            SEntMan.GetComponent<HumanoidAppearanceComponent>(paused).BodyRig = hash;
+            maps.SetPaused(map, true);
+        });
+        Assert.That(await Run(() => server.SetBlocked(hash, true, "test")), Is.True);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(paused).EntityPaused, Is.True);
+            Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(paused).BodyRig, Is.Null);
+        });
+        Assert.That(await Run(() => server.GetBody(hash)), Is.Null, "A blocked body is still given out.");
+        await Run(() => server.SetBlocked(hash, false, "test"));
+        Assert.That(await Run(() => server.GetBody(hash)), Is.Not.Null);
+        await Server.WaitPost(() => SEntMan.System<SharedMapSystem>().DeleteMap(map));
+        var entry = client.Library!.Single(e => e.Hash == hash);
+        await Client.WaitPost(() => client.Delete(entry.Id));
+        await RunTicks(10);
     }
 
     /// <summary>Every species gives a body the server would accept, whatever its own art looks like.</summary>

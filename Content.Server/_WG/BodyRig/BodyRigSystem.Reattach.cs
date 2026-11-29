@@ -38,13 +38,15 @@ public sealed partial class BodyRigSystem
             }
         }
 
+        ent.Comp.Fitted = true;
         UpdateSockets(ent);
     }
 
     /// <summary>Lists on each part of the body the limbs missing from it. A head goes back on by its own surgery.</summary>
     private void UpdateSockets(Entity<BodyRigLimbsComponent> ent)
     {
-        if (ent.Comp.Places.Count == 0 || TerminatingOrDeleted(ent))
+        // A body that has no limbs takes none either, so it lists nothing missing on its torso.
+        if (!ent.Comp.Fitted || TerminatingOrDeleted(ent))
             return;
 
         var open = _body.GetBodyChildren(ent)
@@ -64,10 +66,12 @@ public sealed partial class BodyRigSystem
         foreach (var (part, missing) in open)
         {
             var sockets = EnsureComp<BodyRigSocketsComponent>(part);
-            if (sockets.Open.SequenceEqual(missing))
+            var core = ent.Comp.Parts.TryGetValue(part, out var index) && (ent.Comp.Core & 1UL << index) != 0;
+            if (sockets.Open.SequenceEqual(missing) && sockets.Core == core)
                 continue;
 
             sockets.Open = missing;
+            sockets.Core = core;
             Dirty(part, sockets);
         }
     }

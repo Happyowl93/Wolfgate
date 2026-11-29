@@ -4,12 +4,16 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.BodyRig;
 
-/// <summary>A body part of a custom body: where limbs it has lost go back on it.</summary>
+/// <summary>A body part of a custom body: where limbs it has lost go back on it, and whether it can come off.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class BodyRigSocketsComponent : Component
 {
     [ViewVariables, AutoNetworkedField]
     public List<BodyRigSocket> Open = new();
+
+    /// <summary>Whether the torso or head is drawn on it, so that it stays.</summary>
+    [ViewVariables, AutoNetworkedField]
+    public bool Core;
 }
 
 /// <summary>The slot of a lost limb, and what limb goes in it.</summary>

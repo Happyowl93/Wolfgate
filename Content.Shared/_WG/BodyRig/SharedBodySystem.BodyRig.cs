@@ -42,10 +42,28 @@ public partial class SharedBodySystem
         return TryCreatePartSlotAndAttach(parent, slot, part, comp.PartType);
     }
 
-    /// <summary>The hand on an arm, if it has one.</summary>
-    private (EntityUid Id, BodyPartComponent Component) WgHandOf(EntityUid arm)
+    /// <summary>The hands that hang from an arm, on it or on arms that do.</summary>
+    private List<Entity<BodyPartComponent>> WgHandsOf(EntityUid arm)
     {
-        return GetBodyPartChildren(arm).FirstOrDefault(part => part.Component.PartType == BodyPartType.Hand && GetParentPartOrNull(part.Id) == arm);
+        return GetBodyPartChildren(arm)
+            .Where(part => part.Component.PartType == BodyPartType.Hand)
+            .Select(part => new Entity<BodyPartComponent>(part.Id, part.Component))
+            .ToList();
+    }
+
+    /// <summary>Whether a hand can be used: it works, and so does every arm it hangs from.</summary>
+    private bool WgHandWorks(Entity<BodyPartComponent> hand)
+    {
+        if (!hand.Comp.Enabled)
+            return false;
+
+        for (var on = GetParentPartOrNull(hand); on is { } part; on = GetParentPartOrNull(part))
+        {
+            if (TryComp(part, out BodyPartComponent? comp) && comp.PartType == BodyPartType.Arm && !comp.Enabled)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

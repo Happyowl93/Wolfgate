@@ -277,15 +277,8 @@ public sealed partial class BodyRigSystem
     private void DropPose(BodyRigPosed posed)
     {
         _baked.Remove(posed);
-        if (_clickMaps is ClickMapManager clickMaps)
-        {
-            if (posed.Body != null)
-                clickMaps.Forget(posed.Body);
-
-            if (posed.Maps != null)
-                clickMaps.Forget(posed.Maps);
-        }
-
+        Forget(posed.Body);
+        Forget(posed.Maps);
         posed.Body = null;
         posed.Maps = null;
     }
@@ -335,6 +328,8 @@ public sealed partial class BodyRigSystem
         catch (Exception e)
         {
             Log.Error($"Frame {posed.Index} of custom body {variant.Key} didn't load: {e.Message}");
+            Forget(posed.Maps);
+            posed.Maps = null;
             posed.Failed = true;
         }
 

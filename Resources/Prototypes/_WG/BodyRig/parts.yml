@@ -42,3 +42,47 @@
       Piercing: 12
       Heat: 15
       Blunt: 10
+
+# The same for a body whose torso is a chassis. The chassis parents come first, as they do for IPC limbs.
+- type: entity
+  id: WGBodyRigTailIPC
+  name: chassis tail
+  parent: [WGWolfmedPartIpcLeg, PartIPCBase, BaseEdibleCyberneticLimb, MajorLimb]
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/reptilian_parts.rsi
+    state: tail_smooth
+  - type: Icon
+    sprite: Mobs/Customization/reptilian_parts.rsi
+    state: tail_smooth
+  - type: BodyPart
+    partType: Tail
+    toolName: "a tail"
+
+# As much weaker than a segment of flesh as an IPC leg is than one of flesh.
+- type: entity
+  id: WGBodyRigSegmentIPC
+  name: chassis segment
+  parent: [WGWolfmedPartIpcLeg, PartIPCBase, BaseEdibleCyberneticLimb, MajorLimb]
+  components:
+  - type: Sprite
+    sprite: Mobs/Species/Human/parts.rsi
+    state: torso_m
+  - type: Icon
+    sprite: Mobs/Species/Human/parts.rsi
+    state: torso_m
+  - type: BodyPart
+    partType: Segment
+    toolName: "a body segment"
+  - type: WolfmedBodyPart
+    maxDamage: 150
+    aimSize: 0.22
+    amputationThresholds:
+      Slash: 80
+      Piercing: 140
+      Blunt: 140
+      Heat: 140
+    dismembermentFinishingDamage:
+      Piercing: 12
+      Heat: 15
+      Blunt: 10

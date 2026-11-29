@@ -73,6 +73,17 @@ public sealed partial class BodyRigSystem : EntitySystem
         InitializeLibrary();
     }
 
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        // Click maps are kept for the whole run of the game, and would keep the bodies of this server with them.
+        foreach (var key in new List<(string, ulong, ulong)>(_variants.Keys))
+        {
+            Evict(key);
+        }
+    }
+
     /// <summary>Keeps a body made in the builder under a key only this client knows, for the preview doll to wear.</summary>
     public string RegisterLocal(BodyRigData rig)
     {
@@ -273,8 +284,10 @@ public sealed partial class BodyRigSystem : EntitySystem
         _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
         _resources.Store($"{name}-maps", rig.Canvas, mapStates, false);
 
+        RSI? body = null;
         try
         {
+            body = LoadRsi($"{name}-body");
             variant = new BodyRigVariant
             {
                 Name = name,
@@ -282,7 +295,7 @@ public sealed partial class BodyRigSystem : EntitySystem
                 Present = present,
                 Rig = rig,
                 Baked = baked,
-                Body = LoadRsi($"{name}-body"),
+                Body = body,
                 Maps = LoadRsi($"{name}-maps"),
                 BodyStates = bodyStates.ConvertAll(s => s.Item1),
                 LastUsed = ++_useClock,
@@ -291,6 +304,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         catch (Exception e)
         {
             Log.Error($"Custom body {key} didn't load: {e.Message}");
+            Forget(body);
             _bodies[key] = null;
             return false;
         }
@@ -454,16 +468,19 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (!_variants.Remove(key, out var variant))
             return;
 
-        if (_clickMaps is ClickMapManager clickMaps)
-        {
-            clickMaps.Forget(variant.Body);
-            clickMaps.Forget(variant.Maps);
-        }
-
+        Forget(variant.Body);
+        Forget(variant.Maps);
         foreach (var posed in variant.Poses)
         {
             DropPose(posed);
         }
+    }
+
+    /// <summary>Lets go of an RSI's click maps, which would keep it.</summary>
+    private void Forget(RSI? rsi)
+    {
+        if (rsi != null && _clickMaps is ClickMapManager clickMaps)
+            clickMaps.Forget(rsi);
     }
 
     private void RefreshWearers(string key)

@@ -30,6 +30,10 @@ public sealed partial class BodyRigLimbsComponent : Component
     [ViewVariables]
     public Dictionary<int, BodyRigPlace> Places = new();
 
+    /// <summary>Whether the limbs are all in place, as opposed to coming and going to fit the body.</summary>
+    [ViewVariables]
+    public bool Fitted;
+
     /// <summary>Limbs given abilities their kind lacks, such as a tail that holds items.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, BodyRigGrant> Granted = new();

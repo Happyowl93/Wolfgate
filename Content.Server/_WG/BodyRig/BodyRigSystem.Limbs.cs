@@ -8,6 +8,7 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -18,7 +19,9 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Rejuvenate;
+using Content.Shared.Standing;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.BodyRig;
@@ -34,6 +37,9 @@ public sealed partial class BodyRigSystem
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private WGGearMountSystem _mounts = default!;
     [Dependency] private BodyRigPoseSystem _poses = default!;
+    [Dependency] private MovementSpeedModifierSystem _movement = default!;
+    [Dependency] private StandingStateSystem _standing = default!;
+    [Dependency] private WolfmedWoundTraitSystem _traits = default!;
 
     /// <summary>The limbs a species lacking one of its own is given.</summary>
     private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> HumanLimbs = new()
@@ -48,6 +54,21 @@ public sealed partial class BodyRigSystem
         [(BodyPartType.Foot, BodyPartSymmetry.Right)] = "RightFootHuman",
         [(BodyPartType.Tail, BodyPartSymmetry.None)] = "WGBodyRigTail",
         [(BodyPartType.Segment, BodyPartSymmetry.None)] = "WGBodyRigSegment",
+    };
+
+    /// <summary>The same for a body whose torso is a chassis.</summary>
+    private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> SyntheticLimbs = new()
+    {
+        [(BodyPartType.Arm, BodyPartSymmetry.Left)] = "LeftArmIPC",
+        [(BodyPartType.Arm, BodyPartSymmetry.Right)] = "RightArmIPC",
+        [(BodyPartType.Hand, BodyPartSymmetry.Left)] = "LeftHandIPC",
+        [(BodyPartType.Hand, BodyPartSymmetry.Right)] = "RightHandIPC",
+        [(BodyPartType.Leg, BodyPartSymmetry.Left)] = "LeftLegIPC",
+        [(BodyPartType.Leg, BodyPartSymmetry.Right)] = "RightLegIPC",
+        [(BodyPartType.Foot, BodyPartSymmetry.Left)] = "LeftFootIPC",
+        [(BodyPartType.Foot, BodyPartSymmetry.Right)] = "RightFootIPC",
+        [(BodyPartType.Tail, BodyPartSymmetry.None)] = "WGBodyRigTailIPC",
+        [(BodyPartType.Segment, BodyPartSymmetry.None)] = "WGBodyRigSegmentIPC",
     };
 
     /// <summary>Damage of a group on one part at which its wounds show at each tier.</summary>
@@ -77,15 +98,6 @@ public sealed partial class BodyRigSystem
 
         if (humanoid.BodyRig is not { } hash)
         {
-            if (TryComp<BodyRigLimbsComponent>(ent, out var limbs))
-            {
-                foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
-                {
-                    RemComp<WGLimbComponent>(part);
-                    Rename(part, null);
-                }
-            }
-
             GiveUpBody(ent);
             return;
         }
@@ -115,13 +127,35 @@ public sealed partial class BodyRigSystem
             FitLimbs(copy, from.Comp.Hash, rig);
     }
 
-    /// <summary>Takes back all a custom body gave its wearer but the limbs: abilities, sockets, mounts and poses.</summary>
+    /// <summary>
+    /// Fits a body made from a stored appearance to the custom body in it, and takes that off if there is none to use.
+    /// </summary>
+    public async void FitStored(EntityUid uid)
+    {
+        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) || humanoid.BodyRig is not { } hash)
+            return;
+
+        var rig = await GetBody(hash);
+        if (TerminatingOrDeleted(uid) || humanoid.BodyRig != hash)
+            return;
+
+        if (rig == null)
+            TakeOff((uid, humanoid));
+        else
+            FitLimbs(uid, hash, rig);
+    }
+
+    /// <summary>
+    /// Takes back all a custom body gave its wearer but the limbs: abilities, names, sockets, mounts and poses.
+    /// </summary>
     private void GiveUpBody(EntityUid uid)
     {
         if (TryComp<BodyRigLimbsComponent>(uid, out var limbs))
         {
+            var fallen = TryComp<BodyComponent>(uid, out var body) && body.LegEntities.Count == 0 && body.RequiredLegs > 0;
+
             // Only legs carry it from now on. A body that has none, and went on a tail, must not fall for good.
-            if (limbs.Body is { } rig && TryComp<BodyComponent>(uid, out var body))
+            if (limbs.Body is { } rig && body != null)
                 _body.WgSetRequiredLegs((uid, body), rig.Parts.Count(p => (BodyRigRules.Innate(p.Kind) & BodyRigAbility.Moves) != 0));
 
             foreach (var part in limbs.Granted.Keys)
@@ -133,13 +167,34 @@ public sealed partial class BodyRigSystem
             foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
             {
                 RemComp<BodyRigSocketsComponent>(part);
+                RemComp<WGLimbComponent>(part);
+                Rename(part, null);
             }
+
+            if (body != null && !TerminatingOrDeleted(uid))
+                StandUnfitted((uid, body), limbs, fallen);
         }
 
         RemComp<BodyRigLimbsComponent>(uid);
         RemComp<BodyRigWoundsComponent>(uid);
         _mounts.SetMounts(uid, new List<WGGearMount>());
         _poses.SetPoses(uid, null);
+    }
+
+    /// <summary>How a body moves once only its legs carry it. With none that it needs, it neither crawls nor lies there.</summary>
+    private void StandUnfitted(Entity<BodyComponent> body, BodyRigLimbsComponent limbs, bool fallen)
+    {
+        if (body.Comp.RequiredLegs > 0)
+        {
+            _body.UpdateMovementSpeed(body, body.Comp);
+            return;
+        }
+
+        var speed = Speed(limbs);
+        _movement.ChangeBaseSpeed(body, speed.WalkSpeed, speed.SprintSpeed, speed.Acceleration);
+        _movement.RefreshMovementSpeedModifiers(body);
+        if (fallen)
+            _standing.Stand(body, force: !HasComp<LayingDownComponent>(body));
     }
 
     private async void FitWhenLoaded(EntityUid uid, string hash)
@@ -182,6 +237,7 @@ public sealed partial class BodyRigSystem
         limbs.Parts.Clear();
         limbs.Shows.Clear();
         limbs.Places.Clear();
+        limbs.Fitted = false;
         limbs.Mounts.Clear();
 
         // The torso and head stand for the custom body's own; with no head part, head wounds show on the torso.
@@ -258,6 +314,7 @@ public sealed partial class BodyRigSystem
         var limb = EnsureComp<WGLimbComponent>(entity);
         limb.Order = index;
         limb.Size = Math.Max(1, BodyRigRules.OpaquePixels(rig.Parts[index]));
+        Dirty(entity, limb);
         if (rig.Parts[index].Kind is not (BodyRigKind.Torso or BodyRigKind.Head))
             Rename(entity, rig.Parts[index].Name);
     }
@@ -329,6 +386,8 @@ public sealed partial class BodyRigSystem
     /// </summary>
     private void FitParts(EntityUid uid, EntityUid torso, BodyRigData rig, BodyRigLimbsComponent limbs)
     {
+        var defaults = _traits.IsMechanical(torso) ? SyntheticLimbs : HumanLimbs;
+
         // Read before any limb goes, so a species that loses some of its own is given the same again.
         var templates = new Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId>();
         foreach (var (id, part) in _body.GetBodyChildren(uid))
@@ -391,7 +450,7 @@ public sealed partial class BodyRigSystem
                 RemoveQuietly(limb);
             }
 
-            var added = Spawn(templates.GetValueOrDefault((type, side), HumanLimbs[(type, side)]), Transform(uid).Coordinates);
+            var added = Spawn(templates.GetValueOrDefault((type, side), defaults[(type, side)]), Transform(uid).Coordinates);
             var comp = Comp<BodyPartComponent>(added);
             comp.Symmetry = side;
             var carrier = ParentOf(uid, torso, rig, limbs, part, type, side, null);

@@ -450,7 +450,8 @@ public static class BodyRigBaker
         // A limb that hangs from a wrapped part: a hem that doesn't reach around that part doesn't reach its limbs.
         bool BelowWrapped(int index, int slot)
         {
-            for (var at = rig.Parts[index].Parent; at >= 0; at = rig.Parts[at].Parent)
+            var steps = rig.Parts.Count;
+            for (var at = rig.Parts[index].Parent; at >= 0 && steps-- > 0; at = rig.Parts[at].Parent)
             {
                 if (rig.Parts[at].Wears[slot] == BodyRigWear.Wrap)
                     return rig.Parts[index].Wears[slot] is BodyRigWear.RLeg or BodyRigWear.LLeg or BodyRigWear.RFoot or BodyRigWear.LFoot;

@@ -341,7 +341,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     _sprite.LayerMapSet(sprite, key, layer);
                     _sprite.LayerSetVisible(sprite, layer, visible);
                     if (rig != null)
-                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Rsi, poses!, posed => posed.Rsi, piece);
+                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Rsi, poses!, posed => posed.Rsi, piece, visible);
 
                     depth = layer + 1;
                 }
@@ -356,7 +356,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                     _sprite.LayerSetVisible(sprite, layer, visible);
                     if (rig != null)
-                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Glow, poses!, posed => posed.Glow, piece);
+                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Glow, poses!, posed => posed.Glow, piece, visible);
 
                     depth = layer + 1;
                 }

@@ -77,7 +77,7 @@ Where the code differs from the plan below, and why:
   body part, so it is lost with it; a hand or foot drawn straight on the torso still goes on an arm or leg of its
   side. The species' own limbs are moved there rather than made anew, all but hands, which are known by their slot.
   The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but no hit cuts it
-  off. A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
+  off, and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
   leaves their sockets on the torso empty: rejuvenation fills them, so it is followed by another fit, and the synthetic
   HUD reports a missing limb of a custom body only when its zone has none.
 - **One surgery puts any of them back.** The ordinary reattach surgeries know one arm, leg, hand or foot of a side, and
@@ -107,7 +107,8 @@ Where the code differs from the plan below, and why:
   their own `RSIResource` and their click maps are forgotten on eviction (`ClickMapManager.BodyRig.cs`). A
   displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
   At most 64 variants are kept. The files a sprite was loaded from are removed as soon as it is.
-- **Copies.** A clone's limbs are fitted at `CloningEvent`. A polymorph's are fitted when it gets its
+- **Copies.** A clone's limbs are fitted at `CloningEvent`, and one grown from a genetic record once the record is
+  applied (`FitStored`): its body is read anew, so a clone of somebody whose body was blocked since has none. A polymorph's are fitted when it gets its
   `PolymorphedEntityComponent`, before the items are handed over, so its mounts and extra hands take what the body
   carries. Any polymorph that copies the appearance is fitted, forced ones too. A lost limb is there again on the copy,
   as it is for other bodies.
@@ -157,8 +158,15 @@ Where the code differs from the plan below, and why:
   depth hold. A run's steps are states of the standing body's RSI, made once. No picture of the rest of the body is
   made for a loop, so loops, the walk and poses run side by side without multiplying.
 - **A part plays one loop with a button at a time.** Starting another puts out the action of the one before it.
-- **A body taken off by an admin** leaves its limbs. Abilities, sockets and mounts go with it, and only its own legs
-  carry the wearer, who needs none if the body had none.
+- **A body taken off by an admin** leaves its limbs. Abilities, names, sockets and mounts go with it, and only its own
+  legs carry the wearer. One whose body had none needs none: it gets up and goes at its own speed.
+- **Chassis get chassis limbs.** What a body needs and the species has none of is made like the torso: `SyntheticLimbs`
+  for a mechanical one, `HumanLimbs` for flesh.
+- **Checking, encoding and decoding a body** is done off the main thread. The wait between two saves starts when one is
+  asked for, whether it is accepted or not. A body that is saved or blocked while it is being read is read again.
+- **Refitted clothing is drawn as for a human**, whatever the wearer's species has drawn for it: the maps are made from
+  the human's. It is the species' art only where there is no other. Hats and the like aren't refitted, and stay as the
+  species has them.
 - **Stored bodies are read against `Limits.Widest`**, the most any settings allow: what a save accepted stays wearable
   when the settings change. Settings are checked when a body is saved.
 - **Which loop shows** is read on each client. Of one part's loops, that started with its button goes first, then one
@@ -178,8 +186,9 @@ Where the code differs from the plan below, and why:
   them (`BodyRigPose.Carrier`), and markings pixel by pixel with the part under them. Wounds shift with their part.
 - **Gaps in frames.** Things in slots without an anchor, cuffs and sprites too large for a warped slot stay where they
   are. A part keeps its depth and order.
-- **Known gaps.** A species with its own clothing states (such as Vox) keeps them on a custom body, and their map
-  is skipped. Several hands on one side share the upstream in-hand layer keys.
+- **Off the canvas.** A marking in a frame that moves all of it off the canvas isn't drawn until it is back.
+- **Known gaps.** Clothing a species alone has art for isn't refitted. Several hands on one side share the upstream
+  in-hand layer keys.
 
 ## The model
 
@@ -307,7 +316,7 @@ The character keeps its species' body prototype, organs and Biotype. After that 
   head part, head wounds show on the torso part.
 - **Arms and hands, legs and feet, tails**: surplus limbs are removed quietly (as `WgRebuildBody` does it, with no
   injury events), missing ones are spawned from the species' own limb prototypes and attached under new slot ids.
-  A species with no such limb takes the human one.
+  A species with no such limb takes the human one, and a chassis the IPC's.
 - **Hands** follow from the hand parts through `HandsSystem.TryAddHand`. Grep for the hard-coded `"left hand"` and
   `"right hand"` hand names and make each of them cope with a body that lacks that hand.
 - **Legs**: `RequiredLegs` is set to the body's leg count, so a four-legged body loses a quarter of its speed per

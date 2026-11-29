@@ -1,6 +1,8 @@
 using System;
+using Content.Client._WG.BodyRig;
 using Content.Client._WG.CharacterStudio;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
 using NUnit.Framework;
 using Robust.Shared.Maths;
 using Color = Robust.Shared.Maths.Color;
@@ -70,6 +72,68 @@ public sealed class BodyRigAnimationTest
     private static string? Check(BodyRigData rig, int maxFrames = BodyRigRules.MaxFramesCap)
     {
         return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default with { MaxFrames = maxFrames });
+    }
+
+    /// <summary>A part kept from a large canvas moves no further than the one it is put on is wide.</summary>
+    [Test]
+    public void GraftedFramesStayInBounds()
+    {
+        var large = Body();
+        StudioBody.Resize(large, BodyRigRules.MaxCanvas);
+        var loop = new BodyRigAnimation { Trigger = BodyRigTrigger.Loop, Name = "Sway", Part = Foot };
+        loop.Frames.Add(new BodyRigFrame
+        {
+            Parts = { new BodyRigFramePart { Part = Foot, X = new[] { 60, -60, 0, 1 }, Y = new[] { -60, 60, 0, 1 } } },
+        });
+        large.Animations.Add(loop);
+        var body = Body();
+        StudioBody.Graft(body, StudioBody.Extract(large, Foot), Leg);
+        var moved = body.Animations[^1].Frames[0].Parts[0];
+        Assert.That(moved.X, Is.EqualTo(new[] { 32, -32, 0, 1 }));
+        Assert.That(moved.Y, Is.EqualTo(new[] { -32, 32, 0, 1 }));
+        Assert.That(BodyRigRules.Validate(body, BodyRigRules.Limits.Widest), Is.Null);
+    }
+
+    /// <summary>A species marking goes on a body that has no parts yet.</summary>
+    [Test]
+    public void MarkingsGoOnNothing()
+    {
+        var loose = new BodyRigData();
+        loose.Parts.Add(Block(BodyRigKind.None, -1, 10, 6, 4, 4));
+        var marking = new BodyRigMarking(loose, BodyRigKind.Torso, BodyRigSide.Middle, Sheet(10, 6, 12, 10), true);
+        var body = new BodyRigData();
+        Assert.That(StudioBody.AddMarking(body, marking, -1, out _), Is.Zero);
+        Assert.That(body.Parts, Has.Count.EqualTo(1));
+        Assert.That(body.Parts[0].Parent, Is.EqualTo(-1));
+    }
+
+    /// <summary>What is opened without a step is there before and after every other, and is kept through undo and redo.</summary>
+    [Test]
+    public void OpenedMarkingsOutliveSteps()
+    {
+        var doc = new StudioDocument();
+        doc.NewBody(Body(), "Body");
+        doc.EditBody(body => body.Parts[Leg].Name = "edited");
+        doc.EditBody(body => body.Parts[Leg].Name = "again");
+        doc.Undo();
+        doc.AddMarking(new StudioMarking { Name = "opened" }, false);
+        doc.Undo();
+        Assert.That(doc.Markings, Has.Count.EqualTo(1));
+        doc.Redo();
+        doc.Redo();
+        Assert.That(doc.Body!.Parts[Leg].Name, Is.EqualTo("again"));
+        Assert.That(doc.Markings, Has.Count.EqualTo(1));
+    }
+
+    /// <summary>A marking whose library entry was deleted has to be saved, unless the character wears it as it is.</summary>
+    [Test]
+    public void DeletedMarkingsAreUnsaved()
+    {
+        var marking = new StudioMarking { Hash = "a", Name = "Own", Placement = CustomMarkingPlacement.Skin };
+        Assert.That(marking.Unsaved, Is.True);
+        var worn = marking with { Worn = new CustomMarking("a", CustomMarkingPlacement.Skin) };
+        Assert.That(worn.Unsaved, Is.False);
+        Assert.That((worn with { Placement = CustomMarkingPlacement.Skin + 1 }).Unsaved, Is.True);
     }
 
     [Test]

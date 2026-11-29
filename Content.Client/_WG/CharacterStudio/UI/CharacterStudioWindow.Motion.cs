@@ -183,6 +183,10 @@ public sealed partial class CharacterStudioWindow
         var count = MotionFrames?.Count ?? 0;
         var shows = _doc.Body != null && PickedMarking == null && _mode is StudioMode.Draw or StudioMode.Arrange;
         _posePanel.Visible = shows && (MaxPoseFrames > 0 || _doc.Body!.Animations.Count > 0);
+        // There is nothing to stop it with while the panel is away.
+        if (!_posePanel.Visible && _playingMotion)
+            SetPlayingMotion(false);
+
         _makeMotion.Visible = count == 0;
         _poseControls.Visible = count > 0;
         FillPose();
@@ -217,6 +221,13 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Why no frame can be added to the animation worked on, if so.</summary>
     private string? FullReason()
     {
+        // A new frame is a copy of the one picked, with the art drawn for it.
+        if (PoseFrame is { } copied && BodyRigRules.CountRedrawn(copied) is var more and > 0
+            && BodyRigRules.CountRedrawn(_doc.Body!) + more > BodyRigRules.MaxRedrawn)
+        {
+            return Loc.GetString("wg-body-rig-error-redrawn");
+        }
+
         return FullReason(_motion.Trigger == BodyRigTrigger.Loop);
     }
 
@@ -392,6 +403,13 @@ public sealed partial class CharacterStudioWindow
 
         LoadSketch();
         Changed(false);
+    }
+
+    /// <summary>Goes back to the standing body, which is what most settings are about: a frame doesn't offer them.</summary>
+    private void LeaveFrame()
+    {
+        if (_pose >= 0)
+            PickPose(-1);
     }
 
     /// <summary>Goes a frame on or back, round from the last to the first.</summary>

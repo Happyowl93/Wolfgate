@@ -2,7 +2,7 @@
 
 Wolfgate's fixes on top of the genetic database cloning in `_Mono/Cloning`. A body scanner console stores a genetic
 record; a clone made from that record later keeps the character's speech voice, emote voices, message sound and
-genital template, even if the body is gone by then. Stations and ships with a cloning pod have a genetic database and
+genital template, and its custom body (`BodyRig`) unless that is blocked by then, even if the body is gone. Stations and ships with a cloning pod have a genetic database and
 a linked body scanner console mapped in.
 
 Entry points: `WGCloneTemplateSystem` (capture at scan, apply at clone) and `WGCloneTemplate` (the stored data), used

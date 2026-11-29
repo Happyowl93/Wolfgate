@@ -113,6 +113,45 @@ public sealed class BodyRigLibraryTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A body that is blocked, or saved over with one taken out of the library, stops being shared for good.</summary>
+    [Test]
+    public async Task WhatIsTakenOutIsNotSharedAgain()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var db = pair.Server.ResolveDependency<IServerDbManager>();
+        var user = Guid.NewGuid();
+        var keeper = Guid.NewGuid();
+        var hash = NewHash();
+        var unlisted = NewHash();
+
+        async Task<bool> Shared(Guid of, int id) => (await db.GetBodyRigsAsync(of)).Single(row => row.Id == id).PublishedAt != null;
+
+        var made = (await db.SaveBodyRigAsync(user, 0, "One", hash, Data, 8)).Entry!.Id;
+        var kept = (await db.SaveBodyRigAsync(keeper, 0, "One", hash, Data, 8)).Entry!.Id;
+        await db.SetBodyRigPublishedAsync(user, made, true);
+        await db.SetBodyRigPublishedAsync(keeper, kept, true);
+        var stored = await db.SetBodyRigBlockedAsync(hash, true);
+        Assert.That(stored?.Uploader, Is.EqualTo(user));
+        Assert.That(stored?.Owners, Is.EquivalentTo(new[] { user, keeper }));
+        await db.SetBodyRigBlockedAsync(hash, false);
+        Assert.That(await Shared(user, made), Is.False);
+        Assert.That(await Shared(keeper, kept), Is.False);
+
+        var other = (await db.SaveBodyRigAsync(keeper, 0, "Two", unlisted, Data, 8)).Entry!.Id;
+        await db.SetBodyRigUnlistedAsync(unlisted, true);
+        await db.SetBodyRigPublishedAsync(user, made, true);
+        Assert.That((await db.SaveBodyRigAsync(user, made, "One", NewHash(), Data, 8)).Error, Is.Null);
+        Assert.That(await Shared(user, made), Is.True, "A shared entry stays shared when it is worked on.");
+        Assert.That((await db.SaveBodyRigAsync(user, made, "One", unlisted, Data, 8)).Error, Is.Null);
+        Assert.That(await Shared(user, made), Is.False, "It is saved over what is shared.");
+
+        await db.SetBodyRigUnlistedAsync(unlisted, false);
+        await db.DeleteBodyRigAsync(user, made);
+        await db.DeleteBodyRigAsync(keeper, kept);
+        await db.DeleteBodyRigAsync(keeper, other);
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>What admins take out of the shared library stays out, whoever has it, until they let it back in.</summary>
     [Test]
     public async Task AdminsTakePartsOut()

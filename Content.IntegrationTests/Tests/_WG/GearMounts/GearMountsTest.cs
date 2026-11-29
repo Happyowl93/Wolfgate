@@ -305,6 +305,22 @@ public sealed class GearMountsTest : InteractionTest
         await Equip();
     }
 
+    /// <summary>Whatever takes the mounts off, their slots go and what they hold is dropped.</summary>
+    [Test]
+    public async Task MountsTakeTheirSlotsAlong()
+    {
+        var bags = await Equip();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.RemoveComponent<WGGearMountsComponent>(SPlayer), Is.True);
+            Assert.That(_inventory.HasSlot(SPlayer, _slot), Is.False);
+            Assert.That(_inventory.TryGetContainingSlot(bags, out _), Is.False);
+            Assert.That(SEntMan.EntityExists(bags), Is.True);
+        });
+        await RunTicks(10);
+        Assert.That(Slots(false).Any(s => s.Name == _slot), Is.False);
+    }
+
     [Test]
     public async Task GivingTheBodyUpTakesItsMounts()
     {

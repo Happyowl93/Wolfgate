@@ -55,6 +55,9 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
     private Guid _owner;
     private int _searches;
 
+    /// <summary>What the details show, so they are only made anew when that changes.</summary>
+    private (BodyRigAdminRow? Row, bool Here, BodyRigData? Body)? _detailed;
+
     /// <summary>Asks for a page.</summary>
     public event Action<BodyRigAdminFilter, bool, string, int>? OnSearch;
 
@@ -163,10 +166,24 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
 
     public void SetState(BodyRigAdminEuiState state)
     {
+        if (_closed.IsCancellationRequested)
+            return;
+
         // What is listed stays until the next page is here, so nothing jumps while something is done about a row.
         var rows = state.Loading ? _state.Rows : state.Rows;
         _state = state;
         _state.Rows = rows;
+
+        // The server sends what left the page again if it is back on one.
+        if (!state.Loading)
+        {
+            foreach (var gone in new List<string>(_bodies.Keys))
+            {
+                if (!rows.Exists(row => row.Hash == gone))
+                    _bodies.Remove(gone);
+            }
+        }
+
         Fill();
     }
 
@@ -262,12 +279,20 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
         }
 
         _detail.Clear();
+        _detailed = null;
     }
 
     private void FillPicked()
     {
+        var current = Current;
+        BodyRigData? known = null;
+        var here = current != null && _bodies.TryGetValue(current.Hash, out known);
+        if (_detailed == (current, here, known))
+            return;
+
         ClearPicked();
-        if (Current is not { } row)
+        _detailed = (current, here, known);
+        if (current is not { } row)
         {
             _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-pick")));
             return;
@@ -284,13 +309,13 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
             row.Blocked ? Act("unblock-art", BodyRigAdminAction.Unblock, row, false) : Act("block-art", BodyRigAdminAction.Block, row, true),
             row.Banned ? Act("unban", BodyRigAdminAction.Unban, row, false) : Act("ban", BodyRigAdminAction.Ban, row, true)));
 
-        if (!_bodies.TryGetValue(row.Hash, out var body))
+        if (!here)
         {
             _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-loading")));
             return;
         }
 
-        if (body == null)
+        if (known is not { } body)
         {
             _picked.AddChild(Text(Loc.GetString("wg-body-rig-admin-missing")));
             return;

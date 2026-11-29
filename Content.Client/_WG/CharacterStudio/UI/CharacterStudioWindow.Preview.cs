@@ -183,6 +183,7 @@ public sealed partial class CharacterStudioWindow
         }
 
         _drafts.Clear();
+        ForgetOldDrafts();
     }
 
     /// <summary>Has the dolls catch up with the document shortly, together with the edits made until then.</summary>
@@ -302,7 +303,7 @@ public sealed partial class CharacterStudioWindow
         var inventory = _entMan.System<InventorySystem>();
         foreach (var (slot, item) in _proto.Index(gear).Equipment)
         {
-            inventory.TryEquip(doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot, true, true);
+            Equip(inventory, doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot);
         }
     }
 
@@ -350,8 +351,15 @@ public sealed partial class CharacterStudioWindow
             if (_entMan.HasComponent<ModPartComponent>(raised))
                 _entMan.System<SharedAppearanceSystem>().SetData(raised, ModSuitVisuals.Sealed, true);
 
-            inventory.TryEquip(doll, raised, slot, true, true);
+            Equip(inventory, doll, raised, slot);
         }
+    }
+
+    /// <summary>Puts an item made for a doll on it, or deletes it when it doesn't go on.</summary>
+    private void Equip(InventorySystem inventory, EntityUid doll, EntityUid item, string slot)
+    {
+        if (!inventory.TryEquip(doll, item, slot, true, true))
+            _entMan.DeleteEntity(item);
     }
 
     /// <summary>Has the canvas' doll wear what it should while this layer is picked.</summary>
@@ -597,9 +605,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Goes to where a task is done: its part, mode and facing.</summary>
     private void GoTo(StudioTask task)
     {
-        // Tasks are about the body as it stands; in a frame, the modes and drawing that do them are not offered.
-        if (_pose >= 0)
-            PickPose(-1);
+        LeaveFrame();
 
         if (task.Part >= 0)
             Pick(StudioPick.Part(task.Part));

@@ -53,8 +53,11 @@ public partial interface IServerDbManager
     /// <summary>The encoded body stored under a hash, or null when there is none or it is blocked.</summary>
     Task<byte[]?> GetBodyRigDataAsync(string hash, CancellationToken cancel = default);
 
-    /// <summary>Blocks or unblocks a body. Returns who first saved it, or null when none has this hash.</summary>
-    Task<Guid?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default);
+    /// <summary>
+    /// Blocks or unblocks a body; one blocked is no longer shared. Returns who first saved it and whose libraries hold
+    /// it, or null when none has this hash.
+    /// </summary>
+    Task<(Guid Uploader, List<Guid> Owners)?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default);
 
     /// <summary>Stored bodies or parts of all players, newest first, whose name, owner or hash has a text in it.</summary>
     Task<List<BodyRigAdminRow>> GetBodyRigAdminRowsAsync(
@@ -143,7 +146,7 @@ public sealed partial class ServerDbManager
         return RunDbCommand(() => _db.GetBodyRigDataAsync(hash, cancel));
     }
 
-    public Task<Guid?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default)
+    public Task<(Guid Uploader, List<Guid> Owners)?> SetBodyRigBlockedAsync(string hash, bool blocked, CancellationToken cancel = default)
     {
         DbWriteOpsMetric.Inc();
         return RunDbCommand(() => _db.SetBodyRigBlockedAsync(hash, blocked, cancel));

@@ -21,7 +21,7 @@ public sealed partial class BodyRigAdminEui : BaseEui
 
     private readonly BodyRigSystem _bodyRig;
 
-    /// <summary>What the client has been sent the art of.</summary>
+    /// <summary>What on the page the client has been sent the art of; it drops the rest.</summary>
     private readonly HashSet<string> _sent = new();
 
     private BodyRigAdminEuiState _state = new();
@@ -112,6 +112,7 @@ public sealed partial class BodyRigAdminEui : BaseEui
         };
         StateDirty();
 
+        _sent.IntersectWith(_state.Rows.ConvertAll(row => row.Hash));
         foreach (var row in _state.Rows.ToArray())
         {
             if (_sent.Contains(row.Hash))

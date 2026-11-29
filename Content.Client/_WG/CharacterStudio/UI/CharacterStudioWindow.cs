@@ -242,7 +242,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Opens a marking to draw on: one the character wears, or one added to what it wears.</summary>
     /// <param name="entry">Its library entry, or null for a new one.</param>
     /// <param name="replacing">What the character wears of it when the library doesn't hold it.</param>
-    public void OpenMarking(CustomMarkingEntry? entry, CustomMarkingArt art, string name, CustomMarking? replacing = null)
+    /// <param name="step">Whether it can be undone, as what is added here can; what the studio was opened on can't.</param>
+    public void OpenMarking(CustomMarkingEntry? entry, CustomMarkingArt art, string name, CustomMarking? replacing = null, bool step = false)
     {
         var worn = replacing ?? (entry is { } known ? new CustomMarking(known.Hash, known.Placement) : null);
         foreach (var marking in _doc.Markings)
@@ -265,7 +266,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             Art = art.Clone(),
             Hash = entry?.Hash,
             Slot = _slot,
-        }, false);
+        }, step);
         SchedulePreview();
         Pick(StudioPick.Marking(key));
     }

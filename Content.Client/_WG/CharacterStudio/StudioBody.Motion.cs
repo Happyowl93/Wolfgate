@@ -234,6 +234,13 @@ public static partial class StudioBody
         {
             var copy = part.Clone();
             copy.Part += first;
+            // What was made on a larger canvas may move further than this one is wide.
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                copy.X[f] = Math.Clamp(copy.X[f], -body.Canvas, body.Canvas);
+                copy.Y[f] = Math.Clamp(copy.Y[f], -body.Canvas, body.Canvas);
+            }
+
             if (copy.Pixels != null)
                 copy.Pixels = Shift(copy.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
 

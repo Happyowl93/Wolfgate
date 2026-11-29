@@ -431,6 +431,7 @@ wg-character-studio-reason-canvas = You cannot change the canvas size of a saved
 wg-character-studio-error-worn = A character can wear a maximum of { $max } markings. Remove some markings first.
 wg-character-studio-error-pick = Click to select the part with this problem.
 wg-character-studio-error-import = The image must be a PNG of { $size }x{ $size } pixels. It contains four canvases: front and back at the top, right and left at the bottom.
+wg-character-studio-error-import-moved = You selected something different. Select the layer and import the file again.
 wg-character-studio-error-read = The game cannot read the image.
 wg-character-studio-error-import-body = The game cannot read a body or a part from this file.
 wg-character-studio-error-export-body = The game cannot save the file.

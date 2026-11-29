@@ -13,8 +13,8 @@ and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
 is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. Clothing hangs over it, and is
 wrapped around it if the garment has legs: coats and skirts end where it begins. Limbs that wear the same human limb's
-clothing each wear all of it. No hit cuts off what the torso or
-the head is drawn on.
+clothing each wear all of it. No hit or surgery cuts off what the torso or
+the head is drawn on. The autodoc treats every limb, and a synthetic is given limbs of a chassis.
 **Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
 side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
@@ -48,7 +48,8 @@ four sides and part by part, and can be
 
 - removed from the shared library: no copy of it is shared, and nobody can share it again until it is let back in.
   Those who have it keep it;
-- blocked: it comes off every character and is refused from then on;
+- blocked: it comes off every character, is no longer shared and is refused from then on. Unblocked, it is for its
+  owners to share again;
 - answered for by its player: they share nothing any more, until they are let to again.
 
 A part added to a body is in that body, which is stored by itself: blocking the part leaves such bodies as they are.
@@ -146,6 +147,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs)
 - [`Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs)
+- [`Content.Client/_WG/BodyRig/HandsSystem.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HandsSystem.BodyRig.cs)
 - [`Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs)
 
 ### Integration tests
@@ -192,7 +194,12 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ## Non-modular edits
 
-- [`Content.Client/Clothing/ClientClothingSystem.cs`](../../../Content.Client/Clothing/ClientClothingSystem.cs): a custom body's own maps, none for rigid slots
+- [`Content.Client/Clothing/ClientClothingSystem.cs`](../../../Content.Client/Clothing/ClientClothingSystem.cs)
+  - clothing refitted to a custom body is drawn as for a human
+  - was inventory.SpeciesId
+  - refitted clothing that has only the species' art is drawn with that
+  - a custom body's own maps, none for rigid slots
+  - refitted clothing is drawn as for a human
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - a custom body takes the species' place
   - a custom body replaces the species' layers just rebuilt
@@ -216,5 +223,6 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - the profile's custom body
   - a loaded body has all its parts
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs)
+- [`Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml`](../../../Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml): what a custom body's torso or head is drawn on stays
 
 <!-- WOLFGATE-GENERATED END -->

@@ -3,14 +3,14 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._WG.LimbTargeting;
 
 /// <summary>A limb of a body whose zones may hold several: its place among them and how easily it is hit.</summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class WGLimbComponent : Component
 {
     /// <summary>Limbs of one zone are numbered in this order.</summary>
-    [ViewVariables]
+    [ViewVariables, AutoNetworkedField]
     public int Order;
 
     /// <summary>A hit on a zone lands on one of its limbs by this weight.</summary>
-    [ViewVariables]
+    [ViewVariables, AutoNetworkedField]
     public float Size = 1f;
 }

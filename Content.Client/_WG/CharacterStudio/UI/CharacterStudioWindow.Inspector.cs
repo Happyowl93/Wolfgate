@@ -184,6 +184,7 @@ public sealed partial class CharacterStudioWindow
         _placeMount = TextButton("wg-character-studio-mount-place", () =>
         {
             var part = _pick.Id;
+            LeaveFrame();
             SetMode(StudioMode.Anchors);
             PickAnchor((BodyRigAnchorSlot.Mount, part));
         });
@@ -237,7 +238,11 @@ public sealed partial class CharacterStudioWindow
         same.ToolTip = Loc.GetString("wg-character-studio-depth-same-tooltip");
         same.Visible = false;
         advanced.OnToggled += args => cells.Visible = same.Visible = args.Pressed;
-        var clothing = TextButton("wg-character-studio-clothing-open", () => SetMode(StudioMode.Clothing));
+        var clothing = TextButton("wg-character-studio-clothing-open", () =>
+        {
+            LeaveFrame();
+            SetMode(StudioMode.Clothing);
+        });
         clothing.ToolTip = Loc.GetString("wg-character-studio-mode-clothing-tooltip");
         return Column(
             _partTitle,
@@ -537,11 +542,19 @@ public sealed partial class CharacterStudioWindow
             return;
 
         _busy = true;
+        var target = (_pick, _pose, _motion, _doc.BodyKey);
         try
         {
             await using var file = await _dialog.OpenFile(new FileDialogFilters(new FileDialogFilters.Group("png")));
             if (file == null || Disposed || _closed.IsCancellationRequested)
                 return;
+
+            // The studio goes on while a file is picked, and what was to get the art may not be picked any more.
+            if (target != (_pick, _pose, _motion, _doc.BodyKey))
+            {
+                SetStatus(Loc.GetString("wg-character-studio-error-import-moved"), true);
+                return;
+            }
 
             var canvas = _doc.Body?.Canvas ?? CustomMarkingRules.FrameSize;
             if (PickedPart != null)

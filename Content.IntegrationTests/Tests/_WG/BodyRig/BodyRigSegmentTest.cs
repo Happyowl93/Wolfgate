@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.BodyRig;
+using Content.Server._WG.Wolfmed.Autodoc;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Wolfmed.Autodoc;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
@@ -309,7 +311,37 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Head).Count(), Is.EqualTo(1));
 
             var arm = Limbs.Shows[Of(rig, BodyRigKind.Arm)[0]];
+            var surgery = SEntMan.System<Content.Server._Shitmed.Medical.Surgery.SurgerySystem>();
+            _server.Update(1f);
+            Assert.That(surgery.WolfmedSurgeryValid(SPlayer, Limbs.Shows[neck], "SurgeryRemovePart"), Is.False, "Surgeons don't cut it off either.");
+            Assert.That(surgery.WolfmedSurgeryValid(SPlayer, arm, "SurgeryRemovePart"), Is.True);
             Assert.That(CutOff(arm), Is.True, "Other limbs are still lost.");
+        });
+    }
+
+    /// <summary>An autodoc treats tails and segments as it does any limb.</summary>
+    [Test]
+    public async Task AutodocsTreatThem()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = LongBody(out var front, out _);
+            rig.Parts.Add(new BodyRigPart { Name = "tail", Kind = BodyRigKind.Tail, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
+            Fit(rig);
+            var uid = SEntMan.SpawnEntity("WolfmedTestAutodoc", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var pod = new Entity<AutodocComponent>(uid, SEntMan.GetComponent<AutodocComponent>(uid));
+            var autodoc = SEntMan.System<AutodocSystem>();
+            Assert.That(autodoc.TryInsert(pod, SPlayer), Is.True);
+            var listed = autodoc.GetAvailable(pod, SPlayer).Select(entry => entry.Part).ToHashSet();
+            var zones = SEntMan.System<WoundTargetResolver>();
+            foreach (var part in new[] { front, rig.Parts.Count - 1 })
+            {
+                var zone = zones.GetZone(SEntMan.GetComponent<BodyPartComponent>(Limbs.Shows[part]));
+                Assert.That(zone, Is.Not.Null);
+                Assert.That(listed, Does.Contain(zone!.Value));
+            }
+
+            SEntMan.DeleteEntity(uid);
         });
     }
 

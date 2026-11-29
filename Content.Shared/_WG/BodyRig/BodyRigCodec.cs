@@ -40,12 +40,15 @@ public static class BodyRigCodec
     /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
     private const int PartFrames = 1;
 
+    /// <summary>Room a sheet and its fields may take beyond its raw size, as a PNG of noise does.</summary>
+    private const int SheetRoom = 1024;
+
     /// <summary>The time a part's single frame is stored with, in milliseconds.</summary>
     private const ushort StillFrameTime = 0;
 
     /// <summary>Largest encoded body decoded: every part's sheet and every redrawn one raw, and room for their fields.</summary>
-    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + 256)
-                                          + BodyRigRules.MaxRedrawn * BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)
+    public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + SheetRoom)
+                                          + BodyRigRules.MaxRedrawn * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + SheetRoom)
                                           + BodyRigRules.MaxTotalFrames * 2 * BodyRigRules.MaxPartsCap * 16
                                           + 4096;
 
@@ -176,9 +179,13 @@ public static class BodyRigCodec
     public delegate byte[] PixelReader(Image<Rgba32> image);
 
     /// <summary>A body from <see cref="Encode"/>'s bytes, or null when they aren't well formed. Not validated.</summary>
-    public static BodyRigData? Decode(byte[]? bytes, PixelReader read)
+    /// <param name="unfinished">
+    /// Whether it may have more new art than a body can be saved with, as one still worked on does. Only for what this
+    /// client wrote itself: its size isn't checked either.
+    /// </param>
+    public static BodyRigData? Decode(byte[]? bytes, PixelReader read, bool unfinished = false)
     {
-        if (bytes == null || bytes.Length < 11 || bytes.Length > MaxBytes)
+        if (bytes == null || bytes.Length < 11 || bytes.Length > MaxBytes && !unfinished)
             return null;
 
         try
@@ -278,7 +285,7 @@ public static class BodyRigCodec
                 rig.Anchors.Add(anchor);
             }
 
-            if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, version, read))
+            if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, version, read, unfinished))
                 return null;
 
             return at == bytes.Length ? rig : null;
@@ -307,7 +314,7 @@ public static class BodyRigCodec
         return sheet?.Length == BodyRigRules.SheetBytes(canvas) ? sheet : null;
     }
 
-    private static bool ReadAnimations(byte[] bytes, ref int at, BodyRigData rig, bool png, byte version, PixelReader read)
+    private static bool ReadAnimations(byte[] bytes, ref int at, BodyRigData rig, bool png, byte version, PixelReader read, bool unfinished)
     {
         var redrawn = 0;
         var total = 0;
@@ -352,7 +359,7 @@ public static class BodyRigCodec
 
                     if (drawn)
                     {
-                        if (++redrawn > BodyRigRules.MaxRedrawn || ReadSheet(bytes, ref at, rig.Canvas, png, read) is not { } sheet)
+                        if (++redrawn > BodyRigRules.MaxRedrawn && !unfinished || ReadSheet(bytes, ref at, rig.Canvas, png, read) is not { } sheet)
                             return false;
 
                         part.Pixels = sheet;

@@ -37,6 +37,9 @@ public sealed class BodyRigLoopsTest : InteractionTest
     private const string Marking = "4b2c1e044b2c1e044b2c1e044b2c1e044b2c1e044b2c1e044b2c1e044b2c1e04";
     private const string Animated = "4b2c1e054b2c1e054b2c1e054b2c1e054b2c1e054b2c1e054b2c1e054b2c1e05";
 
+    private const string OnTail = "4b2c1e064b2c1e064b2c1e064b2c1e064b2c1e064b2c1e064b2c1e064b2c1e06";
+    private const string OnTailAnimated = "4b2c1e074b2c1e074b2c1e074b2c1e074b2c1e074b2c1e074b2c1e074b2c1e07";
+
     private static readonly string Slice = ClientBodyRigSystem.SliceKey(ClientBodyRigSystem.BehindKey, 1);
 
     private ClientBodyRigSystem _bodies = default!;
@@ -77,7 +80,7 @@ public sealed class BodyRigLoopsTest : InteractionTest
         await AddGravity();
     }
 
-    private static CustomMarkingArt Covering(int frames)
+    private static CustomMarkingArt Covering(int frames, int left = 0, int top = 0, int width = 99, int height = 99)
     {
         var art = new CustomMarkingArt();
         while (art.Frames < frames)
@@ -89,7 +92,9 @@ public sealed class BodyRigLoopsTest : InteractionTest
         {
             for (var i = 0; i < art.Size * art.Size * CustomMarkingRules.Facings; i++)
             {
-                art.SetPixel(frame, i / (art.Size * art.Size), i % art.Size, i / art.Size % art.Size, new Rgba32(255, (byte) (frame * 99), 0, 255));
+                var (x, y) = (i % art.Size, i / art.Size % art.Size);
+                if (x >= left && x < left + width && y >= top && y < top + height)
+                    art.SetPixel(frame, i / (art.Size * art.Size), x, y, new Rgba32(255, (byte) (frame * 99), 0, 255));
             }
         }
 
@@ -541,9 +546,9 @@ public sealed class BodyRigLoopsTest : InteractionTest
         });
     }
 
-    /// <summary>On a body of 64 pixels, clothing that is drawn for the wearer's species isn't warped and stays its size.</summary>
+    /// <summary>Clothing is refitted from what is drawn for humans, whatever the wearer's species has drawn for it.</summary>
     [Test]
-    public async Task SpeciesClothingKeepsItsSize()
+    public async Task SpeciesClothingIsRefitted()
     {
         _rig = _rig.Clone();
         _rig.Animations.Clear();
@@ -564,12 +569,9 @@ public sealed class BodyRigLoopsTest : InteractionTest
                 var keys = CEntMan.GetComponent<InventorySlotsComponent>(CPlayer).VisualLayerKeys["outerClothing"];
                 var key = keys.First(k => !k.EndsWith("-displacement"));
                 var layer = Layer(key);
-                var drawn = species == "vox";
-                Assert.That(keys.Contains($"{key}-displacement"), Is.EqualTo(!drawn));
-                Assert.That(layer.State.ToString()!.EndsWith("vox"), Is.EqualTo(drawn));
-                Assert.That(layer.Scale, Is.EqualTo(drawn ? Vector2.One : new Vector2(2, 2)));
-                if (drawn)
-                    Assert.That(layer.Offset, Is.EqualTo(Vector2.Zero));
+                Assert.That(keys.Contains($"{key}-displacement"), Is.True, species);
+                Assert.That(layer.State.ToString(), Is.EqualTo("equipped-OUTERCLOTHING"), species);
+                Assert.That(layer.Scale, Is.EqualTo(new Vector2(2, 2)), species);
             });
             await Server.WaitPost(() =>
             {
@@ -578,6 +580,108 @@ public sealed class BodyRigLoopsTest : InteractionTest
             });
             await RunTicks(5);
         }
+    }
+
+    /// <summary>Clothing too large to be refitted loses its map and shader, and what is drawn over it keeps its own.</summary>
+    [Test]
+    public async Task LargeClothingLeavesOtherShaders()
+    {
+        _rig = _rig.Clone();
+        StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
+        await Wear(Array.Empty<string>());
+        await Server.WaitAssertion(() =>
+        {
+            var vest = SEntMan.SpawnEntity("ClothingOuterArmorReflective", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(SPlayer, vest, "outerClothing", true, true), Is.True);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            const string key = "wg-test-large";
+            var body = Layer(ClientBodyRigSystem.BodyKey);
+            foreach (var name in new[] { $"{key}-displacement", key, "wg-test-over" })
+            {
+                var index = _sprites.AddRsiLayer((CPlayer, Sprite), body.State, body.ActualRsi!);
+                _sprites.LayerMapSet((CPlayer, Sprite), name, index);
+                Sprite.LayerSetShader(index, "StencilDraw");
+            }
+
+            CEntMan.EventBus.RaiseEvent(EventSource.Local, new Content.Shared.Clothing.EquipmentVisualsUpdatedEvent(CPlayer, "outerClothing", new HashSet<string> { $"{key}-displacement", key }));
+            Assert.That(HasLayer($"{key}-displacement"), Is.False);
+            Assert.That(Layer(key).Shader, Is.Null);
+            Assert.That(Layer("wg-test-over").Shader, Is.Not.Null, "Another layer's shader was taken.");
+            _sprites.RemoveLayer((CPlayer, Sprite), key);
+            _sprites.RemoveLayer((CPlayer, Sprite), "wg-test-over");
+        });
+    }
+
+    /// <summary>What is held goes to where the body's hand is when the body comes, and back when it goes.</summary>
+    [Test]
+    public async Task HeldItemsFollowTheBody()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var tool = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickupAnyHand(SPlayer, tool, checkActionBlocker: false), Is.True);
+        });
+        await RunTicks(10);
+        for (var shift = 1; shift < 3; shift++)
+        {
+            _rig = _rig.Clone();
+            _rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Hand);
+            for (var i = 0; i < _rig.Parts.Count; i++)
+            {
+                if (_rig.Parts[i].Kind != BodyRigKind.Hand)
+                    continue;
+
+                var anchor = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = i };
+                Array.Fill(anchor.Y, -3 * shift);
+                _rig.Anchors.Add(anchor);
+            }
+
+            await Wear(Array.Empty<string>());
+            await Held(3f * shift / 32);
+        }
+
+        await Server.WaitPost(() =>
+        {
+            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+            SEntMan.System<ServerBodyRigSystem>().TakeOff((SPlayer, humanoid));
+        });
+        await RunTicks(20);
+        await Held(0);
+
+        async Task Held(float expected)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var keys = CEntMan.GetComponent<Content.Shared.Hands.Components.HandsComponent>(CPlayer).RevealedLayers.Values
+                    .SelectMany(k => k).Where(k => !k.EndsWith("-displacement")).ToList();
+                Assert.That(keys, Is.Not.Empty);
+                foreach (var key in keys)
+                {
+                    Assert.That(Math.Abs(Layer(key).Offset.Y), Is.EqualTo(expected).Within(0.001f), key);
+                }
+            });
+        }
+    }
+
+    /// <summary>In a frame that moves a part off the canvas, what is drawn on it is gone too, until it is back.</summary>
+    [Test]
+    public async Task MarkingsGoOffTheCanvas([Values] bool animated)
+    {
+        await Client.WaitPost(() => CustomMarkingResources.For(Client.ResolveDependency<IResourceCache>())
+            .Store(animated ? OnTailAnimated : OnTail, Covering(animated ? 2 : 1, 2, 20, 2, 4).ToPng(), animated ? new[] { 400, 400 } : null));
+        await Wear(new[] { animated ? OnTailAnimated : OnTail },
+            new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Away", Frames = { Moved(_tail, -_rig.Canvas, 0) } });
+        var key = CustomMarkingSystem.LayerKey(0);
+        await Client.WaitAssertion(() => Assert.That(Layer(key).Visible, Is.True));
+        await Client.WaitPost(() => _bodies.ShowFrames(CPlayer, BodyRigTrigger.Pose, 0, 0));
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(Layer(key).Visible, Is.False, "It stays where the body stood."));
+        await Client.WaitPost(() => _bodies.Stand(CPlayer));
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(Layer(key).Visible, Is.True));
     }
 
     /// <summary>The head is elsewhere in each pose, and so is what is drawn on it.</summary>

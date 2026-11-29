@@ -28,10 +28,11 @@ public sealed record StudioMarking
     /// <summary>The character slot a new one is offered to, or null for every character.</summary>
     public int? Slot { get; init; }
 
-    /// <summary>Whether the library or the character doesn't have it as it is here.</summary>
+    /// <summary>Whether neither the library nor the character has it as it is here.</summary>
     public bool Unsaved => Hash == null
-                           || Entry is { } entry && (entry.Name != Name || entry.Placement != Placement)
-                           || Entry == null && Worn is { } worn && worn.Placement != Placement;
+                           || (Entry is { } entry
+                               ? entry.Name != Name || entry.Placement != Placement
+                               : Worn is not { } worn || worn.Placement != Placement);
 }
 
 /// <summary>
@@ -71,6 +72,9 @@ public sealed class StudioDocument
 
     /// <summary>What the body was last saved under, whatever changed since; null for a new one.</summary>
     public string? SourceHash => _state.Source.Hash;
+
+    /// <summary>What the body was called when it was opened or last saved.</summary>
+    public string SourceName => _state.Source.Name;
 
     /// <summary>What the body is called. Renaming it is no step.</summary>
     public string BodyName
@@ -185,13 +189,19 @@ public sealed class StudioDocument
     /// <param name="step">Whether it can be undone; what the character wears already isn't.</param>
     public int AddMarking(StudioMarking marking, bool step = true)
     {
+        var added = marking with { Key = ++_lastKey };
         if (step)
             Push();
+        else
+            EachStep(Add);
 
-        var added = marking with { Key = ++_lastKey };
-        var markings = new List<StudioMarking>(_state.Markings) { added };
-        _state = _state with { Markings = markings };
+        _state = Add(_state);
         return added.Key;
+
+        State Add(State state)
+        {
+            return state with { Markings = new List<StudioMarking>(state.Markings) { added } };
+        }
     }
 
     public void RemoveMarking(int key)

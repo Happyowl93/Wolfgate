@@ -713,6 +713,17 @@ public static class BodyRigRules
         return rig.Animations.Where(animation => (animation.Trigger == BodyRigTrigger.Loop) == loops).Sum(animation => animation.Frames.Count);
     }
 
+    /// <summary>The sheets drawn anew for a body's frames.</summary>
+    public static int CountRedrawn(BodyRigData rig)
+    {
+        return rig.Animations.Sum(animation => animation.Frames.Sum(CountRedrawn));
+    }
+
+    public static int CountRedrawn(BodyRigFrame frame)
+    {
+        return frame.Parts.Count(part => part.Pixels != null);
+    }
+
     /// <summary>
     /// Checks a body's animations and tidies them: what changes nothing is dropped and the rest put in order. Returns
     /// the Fluent id of what is wrong, or null when they are good.

@@ -6,6 +6,10 @@ namespace Content.Shared._WG.BodyRig;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class BodyRigReattachConditionComponent : Component;
 
+/// <summary>A surgery that isn't done on the parts a custom body's torso and head are drawn on.</summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class BodyRigNotCoreConditionComponent : Component;
+
 /// <summary>A surgery step that puts the held limb back on the part it is missing from.</summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class BodyRigReattachStepComponent : Component;

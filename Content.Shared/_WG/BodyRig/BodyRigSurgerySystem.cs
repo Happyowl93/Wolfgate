@@ -19,6 +19,7 @@ public sealed partial class BodyRigSurgerySystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<BodyRigReattachConditionComponent, SurgeryValidEvent>(OnValid);
+        SubscribeLocalEvent<BodyRigNotCoreConditionComponent, SurgeryValidEvent>(OnNotCoreValid);
         SubscribeLocalEvent<BodyRigReattachStepComponent, SurgeryCanPerformStepEvent>(OnCanReattach);
         SubscribeLocalEvent<BodyRigReattachStepComponent, SurgeryStepCompleteCheckEvent>(OnReattachCheck);
         SubscribeLocalEvent<BodyRigAffixStepComponent, SurgeryStepCompleteCheckEvent>(OnAffixCheck);
@@ -35,6 +36,12 @@ public sealed partial class BodyRigSurgerySystem : EntitySystem
         {
             args.Cancelled = true;
         }
+    }
+
+    private void OnNotCoreValid(Entity<BodyRigNotCoreConditionComponent> ent, ref SurgeryValidEvent args)
+    {
+        if (TryComp<BodyRigSocketsComponent>(args.Part, out var sockets) && sockets.Core)
+            args.Cancelled = true;
     }
 
     /// <summary>Refuses a limb the body has no place for before the surgeon spends time on it.</summary>

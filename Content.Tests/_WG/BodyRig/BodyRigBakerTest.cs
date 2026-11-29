@@ -85,6 +85,53 @@ public sealed class BodyRigBakerTest
         return rig;
     }
 
+    /// <summary>Parts that hang from each other, as an edit may have them for a moment, are no reason to bake forever.</summary>
+    [Test]
+    public void BakesLoops()
+    {
+        var rig = BodyRigHuman.Template(_sheets);
+        rig.Parts[2].Parent = 3;
+        rig.Parts[3].Parent = 2;
+        rig.Parts[0].WearAll(BodyRigWear.Wrap);
+        Assert.That(System.Threading.Tasks.Task.Run(() => BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig))).Wait(20000), Is.True);
+    }
+
+    /// <summary>The largest body there can be is let through, in PNGs of noise too, which are larger than what they hold.</summary>
+    [Test]
+    public void LargestBodyDecodes()
+    {
+        var noise = new byte[BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas)];
+        new System.Random(1).NextBytes(noise);
+        for (var i = 3; i < noise.Length; i += 4)
+        {
+            noise[i] = 255;
+        }
+
+        var rig = new BodyRigData { Canvas = BodyRigRules.MaxCanvas };
+        for (var i = 0; i < BodyRigRules.MaxPartsCap; i++)
+        {
+            rig.Parts.Add(new BodyRigPart { Kind = i == 0 ? BodyRigKind.Torso : BodyRigKind.None, Parent = i == 0 ? -1 : 0, Pixels = noise });
+        }
+
+        var walk = new BodyRigAnimation();
+        rig.Animations.Add(walk);
+        for (var i = 0; i < BodyRigRules.MaxRedrawn; i++)
+        {
+            if (i % 8 == 0)
+                walk.Frames.Add(new BodyRigFrame());
+
+            walk.Frames[^1].Parts.Add(new BodyRigFramePart { Part = i % 8, Pixels = noise });
+        }
+
+        Assert.That(BodyRigCodec.Decode(BodyRigCodec.Encode(rig, true), BodyRigTestPixels.Read), Is.Not.Null);
+
+        // What isn't finished yet may have more of it.
+        walk.Frames.Add(new BodyRigFrame { Parts = { new BodyRigFramePart { Part = 0, Pixels = noise } } });
+        var over = BodyRigCodec.Encode(rig, true);
+        Assert.That(BodyRigCodec.Decode(over, BodyRigTestPixels.Read), Is.Null);
+        Assert.That(BodyRigCodec.Decode(over, BodyRigTestPixels.Read, true), Is.Not.Null);
+    }
+
     [Test]
     public void TemplateIsValid()
     {

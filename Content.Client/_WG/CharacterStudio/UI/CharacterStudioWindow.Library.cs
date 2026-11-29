@@ -184,7 +184,8 @@ public sealed partial class CharacterStudioWindow
                     if (entry.Hash != marking.Hash || entry.Placement != marking.Placement || !entry.OfferedTo(_slot))
                         continue;
 
-                    _doc.UpdateMarking(marking.Key, m => m with { Entry = entry, Name = entry.Name });
+                    // One that was named here keeps that name.
+                    _doc.UpdateMarking(marking.Key, m => m with { Entry = entry, Name = m.Name.Length > 0 ? m.Name : entry.Name });
                     break;
                 }
             }
@@ -195,11 +196,13 @@ public sealed partial class CharacterStudioWindow
             if (_doc.BodyEntry != 0 && bodies.All(e => e.Id != _doc.BodyEntry))
                 _doc.BodyEntryGone();
 
-            // The body the character wears may be one of these; it gets its saved name.
+            // The body the character wears may be one of these; it gets its saved name, unless it was renamed here.
             if (_doc.BodyEntry == 0 && _doc.BodyHash is { } hash && bodies.FirstOrDefault(e => !e.Part && e.Hash == hash && e.OfferedTo(_slot)) is { } worn)
             {
+                var renamed = _doc.BodyName != _doc.SourceName;
                 _doc.BodySaved(_doc.BodyKey, body, worn.Id, worn.Hash, worn.Name);
-                _doc.BodyName = worn.Name;
+                if (!renamed)
+                    _doc.BodyName = worn.Name;
             }
         }
 
@@ -219,7 +222,7 @@ public sealed partial class CharacterStudioWindow
         else if (item.Marking is { } marking)
         {
             if (ReadArt(marking.Hash) is { } art)
-                OpenMarking(marking, art, marking.Name);
+                OpenMarking(marking, art, marking.Name, step: true);
             else
                 SetStatus(Loc.GetString("wg-custom-marking-reason-loading"), false);
         }

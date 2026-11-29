@@ -416,8 +416,10 @@ public sealed partial class CustomMarkingSystem
         RSI standing,
         Func<int, BodyRigPosed?, Shown?> poses,
         Func<Shown, RSI?> art,
-        int piece)
+        int piece,
+        bool visible)
     {
+        var gone = false;
         var offset = CanvasOffset(sprite.Owner, canvas);
         _sprite.LayerSetOffset(sprite, layer, offset);
         if (piece == WholeBody)
@@ -435,9 +437,19 @@ public sealed partial class CustomMarkingSystem
                 return;
 
             var shown = step == 0 && posed == null ? null : poses(step, posed);
-            var rsi = shown == null ? standing : art(shown) ?? standing;
             if (piece != WholeBody)
                 _sprite.LayerSetOffset(sprite, index, offset + move);
+
+            // A frame that moves all of it off the canvas leaves nothing to show.
+            var rsi = shown == null ? standing : art(shown);
+            if (gone != (rsi == null))
+            {
+                gone = rsi == null;
+                _sprite.LayerSetVisible(sprite, index, visible && !gone);
+            }
+
+            if (rsi == null)
+                return;
 
             if (shows.ActualRsi == rsi)
                 return;

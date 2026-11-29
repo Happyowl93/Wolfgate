@@ -1,3 +1,4 @@
+using Content.Server._WG.BodyRig;
 using Content.Server._WG.EmoteVoices;
 using Content.Server._WG.Genitals;
 using Content.Server._WG.Voice;
@@ -10,6 +11,7 @@ namespace Content.Server._WG.Cloning;
 /// <summary>Stores Wolfgate's per-character data at scan time and restores it on the clone.</summary>
 public sealed class WGCloneTemplateSystem : EntitySystem
 {
+    [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private EmoteVoiceSystem _emoteVoice = default!;
     [Dependency] private GenitalOrganSystem _genitals = default!;
 
@@ -57,5 +59,7 @@ public sealed class WGCloneTemplateSystem : EntitySystem
 
         if (template.HasGenitals)
             _genitals.ApplyCloneTemplate(clone, template.Genitals);
+
+        _bodyRig.FitStored(clone);
     }
 }
