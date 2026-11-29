@@ -18,7 +18,7 @@ taken away.
   marking under the cursor; the marking editor's other shortcuts are kept.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
   mount, and under Advanced where it draws; a marking's placement and frames.
-- The **dolls** at the bottom are the character as the game draws it, in an outfit, and pick the facing. What is
+- The **dolls** at the bottom are the character as the game draws it, in an outfit, with its helmet up if wanted, and pick the facing. What is
   wrong with the body is said beside them, and clicking that goes to the part at fault.
 - **Left to do**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
   facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.

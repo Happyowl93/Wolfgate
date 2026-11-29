@@ -11,6 +11,7 @@ using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.EUI;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.Modsuits.Components;
 using Content.Shared._WG.GearMounts;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
@@ -370,6 +371,47 @@ public sealed class CharacterStudioTest : InteractionTest
         await RunTicks(5);
         Assert.That(Control<Button>("_clothingWrap").Disabled, Is.True, "Shoes don't wrap.");
 
+        // Wrapping the uniform wraps the suit that would hide it, and what differs is said, with the fold closed too.
+        await Click("_clothingAuto");
+        await Client.WaitPost(() => _window.SetGarment(0));
+        await RunTicks(5);
+        await Click("_clothingWrap");
+        Assert.That(Doc.Body!.Parts[leg].Wears, Is.EqualTo(new[] { BodyRigWear.Wrap, BodyRigWear.Wrap, BodyRigWear.LLeg, BodyRigWear.LLeg }));
+        await Client.WaitPost(() => _window.SetGarment(1));
+        await RunTicks(5);
+        await Click("_clothingBare");
+        Assert.That(Doc.Body!.Parts[leg].Wears[0], Is.EqualTo(BodyRigWear.Wrap), "Only wrapping goes for both.");
+        foreach (var each in new[] { true, false })
+        {
+            await Client.WaitPost(() => _window.SetPerGarment(each));
+            await RunTicks(5);
+            Assert.That(Control<RichTextLabel>("_clothingMixed").Visible, Is.True);
+            Assert.That(Control<RichTextLabel>("_clothingMixed").GetMessage(), Does.Contain("Uniform: Wrapped, Suit: Bare, Shoes: left leg"));
+        }
+
+        await Click("_clothingAuto");
+        Assert.That(Control<RichTextLabel>("_clothingMixed").Visible, Is.False);
+        await Client.WaitAssertion(() =>
+        {
+            var part = StudioDocument.Copy(Doc.Body!).Parts[leg];
+            part.Kind = BodyRigKind.Segment;
+            part.WearAll(BodyRigWear.None);
+            StudioBody.DressGarment(part, 1, BodyRigRules.DefaultWear(part.Kind, part.Side));
+            Assert.That(part.Wears, Is.EqualTo(new[] { BodyRigWear.Wrap, BodyRigWear.Wrap, BodyRigWear.None, BodyRigWear.None }));
+            Assert.That(StudioBody.MixedGarments(part), Is.Empty, "Gloves and shoes have nothing for it.");
+            part.Wears[1] = BodyRigWear.None;
+            Assert.That(StudioBody.MixedGarments(part), Is.EqualTo(new[] { 0, 1 }));
+            part.WearAll(BodyRigWear.None);
+            Assert.That(StudioBody.MixedGarments(part), Is.Empty);
+        });
+        await Client.WaitPost(() =>
+        {
+            _window.SetPerGarment(true);
+            _window.SetGarment(0);
+            _window.SetWear(BodyRigWear.RLeg);
+        });
+        await RunTicks(5);
+
         // Dolls in other outfits stand by, in the body, until the mode is left.
         var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
         Assert.That(others.All(d => d != null && CEntMan.System<ClientBodyRigSystem>().IsWorn(d.Value)), Is.True);
@@ -424,6 +466,77 @@ public sealed class CharacterStudioTest : InteractionTest
             var sprite = CEntMan.GetComponent<SpriteComponent>(others[doll]!.Value);
             var keys = CEntMan.GetComponent<InventorySlotsComponent>(others[doll]!.Value).VisualLayerKeys[slot];
             return sprite.LayerGetState(sprite.LayerMapGet(keys.First(key => key.EndsWith("-displacement")))).Name;
+        }
+    }
+
+    /// <summary>Helmet up puts a suit's helmet on the dolls instead of a hat, and takes it off again with the suit.</summary>
+    [Test]
+    public async Task HelmetsGoUp()
+    {
+        await Click("_customButton");
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Clothing));
+        await RunTicks(10);
+        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        Assert.That(await Head(2), Is.Null, "It starts down.");
+
+        await Click("_hat");
+        await Click("_raised");
+        await RunTicks(10);
+        Assert.That(Control<CheckBox>("_hat").Pressed, Is.True, "The helmet goes where the hat is.");
+        Assert.That(await Head(2), Is.EqualTo("ClothingHeadHelmetHardsuitEngineering"));
+        Assert.That(await Head(0), Is.Null, "A uniform has no helmet.");
+        await Client.WaitAssertion(() =>
+        {
+            var doll = others[2]!.Value;
+            var sprite = CEntMan.GetComponent<SpriteComponent>(doll);
+            var keys = CEntMan.GetComponent<InventorySlotsComponent>(doll).VisualLayerKeys["head"];
+            Assert.That(keys, Is.Not.Empty, "It is drawn.");
+            Assert.That(keys.All(key => sprite.LayerMapTryGet(key, out _)), Is.True);
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            // A modsuit is on the back, and a hat makes way for its helmet.
+            var raise = typeof(CharacterStudioWindow).GetMethod("Raise", Private)!;
+            var inventory = CEntMan.System<InventorySystem>();
+            foreach (var (item, slot) in new[] { ("ClothingOuterHardsuitM86", "outerClothing"), ("ClothingModsuitRogue", "back") })
+            {
+                var doll = others[0]!.Value;
+                inventory.TryUnequip(doll, "head", silent: true, force: true, reparent: false);
+                var hat = CEntMan.SpawnEntity("ClothingHeadHatBeret", Robust.Shared.Map.MapCoordinates.Nullspace);
+                Assert.That(inventory.TryEquip(doll, hat, "head", true, true), Is.True);
+                Assert.That(inventory.TryEquip(doll, CEntMan.SpawnEntity(item, Robust.Shared.Map.MapCoordinates.Nullspace), slot, true, true), Is.True, item);
+                raise.Invoke(_window, new object?[] { doll, null });
+                Assert.That(CEntMan.Deleted(hat), Is.True, item);
+                Assert.That(inventory.TryGetSlotEntity(doll, "head", out _), Is.True, item);
+                if (slot == "back")
+                {
+                    foreach (var part in new[] { "head", "gloves", "shoes", "outerClothing" })
+                    {
+                        Assert.That(inventory.TryGetSlotEntity(doll, part, out var worn), Is.True, part);
+                        Assert.That(CEntMan.HasComponent<ModPartComponent>(worn), Is.True, part);
+                        var keys = CEntMan.GetComponent<InventorySlotsComponent>(doll).VisualLayerKeys[part];
+                        Assert.That(keys.Any(key => key.Contains("sealed")), Is.True, $"{part} is drawn sealed");
+                    }
+                }
+
+                inventory.TryUnequip(doll, slot, silent: true, force: true, reparent: false);
+            }
+        });
+
+        await Click("_raised");
+        await RunTicks(10);
+        Assert.That(await Head(2), Is.Null);
+
+        async Task<string?> Head(int doll)
+        {
+            string? worn = null;
+            await Client.WaitPost(() =>
+            {
+                if (CEntMan.System<InventorySystem>().TryGetSlotEntity(others[doll]!.Value, "head", out var item))
+                    worn = CEntMan.GetComponent<MetaDataComponent>(item.Value).EntityPrototype?.ID;
+            });
+            return worn;
         }
     }
 

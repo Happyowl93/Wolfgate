@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
@@ -48,6 +49,7 @@ public sealed partial class CharacterStudioWindow
     private Control _coloursCard = default!;
     private Label _clothingLimb = default!;
     private RichTextLabel _clothingNote = default!;
+    private RichTextLabel _clothingMixed = default!;
     private RichTextLabel _clothingUnworn = default!;
     private StudioWearsFigure _figure = default!;
     private Button _clothingWrap = default!;
@@ -80,6 +82,7 @@ public sealed partial class CharacterStudioWindow
         _garments = garments;
         _clothingLimb = new Label { ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorHeading } };
         _clothingNote = new RichTextLabel { HorizontalExpand = true };
+        _clothingMixed = new RichTextLabel { HorizontalExpand = true };
         _clothingUnworn = new RichTextLabel { HorizontalExpand = true };
         _figure = new StudioWearsFigure { ToolTip = Loc.GetString("wg-character-studio-wears-tooltip") };
         _figure.Picked += SetWear;
@@ -125,6 +128,7 @@ public sealed partial class CharacterStudioWindow
             _figure,
             Row(_clothingWrap, _clothingUnder, _clothingBare, _clothingAuto),
             _clothingNote,
+            _clothingMixed,
             outfits,
             _clothingEach,
             garments,
@@ -161,7 +165,7 @@ public sealed partial class CharacterStudioWindow
     {
         var slot = _garment;
         if (_perGarment)
-            EditPart(part => part.Wears[slot] = wear);
+            EditPart(part => StudioBody.DressGarment(part, slot, wear));
         else if (PickedPart != null)
             EditBody(body => StudioBody.Dress(body, _pick.Id, wear));
     }
@@ -173,7 +177,7 @@ public sealed partial class CharacterStudioWindow
         if (PickedPart == null)
             EditBody(StudioBody.DressAll);
         else if (_perGarment)
-            EditPart(part => part.Wears[slot] = BodyRigRules.DefaultWear(part.Kind, part.Side));
+            EditPart(part => StudioBody.DressGarment(part, slot, BodyRigRules.DefaultWear(part.Kind, part.Side)));
         else
             EditBody(body => StudioBody.DressByKind(body, _pick.Id));
     }
@@ -231,6 +235,10 @@ public sealed partial class CharacterStudioWindow
             _clothingNote.SetMessage(FormattedMessage.FromUnformatted(_perGarment ? GarmentNote(body, garment) : LimbNote(body, part, wears)));
         }
 
+        var mixed = part == null ? string.Empty : MixedNote(part);
+        _clothingMixed.Visible = mixed.Length > 0;
+        _clothingMixed.SetMessage(FormattedMessage.FromUnformatted(mixed));
+
         // What nobody wears can't be seen on the dolls.
         var worn = _dolls[0] is { } doll && _entMan.EntityExists(doll)
                    && _entMan.System<InventorySystem>().TryGetSlotEntity(doll, slot, out _);
@@ -257,12 +265,32 @@ public sealed partial class CharacterStudioWindow
 
         return wears switch
         {
+            null when StudioBody.MixedGarments(part).Count == 0 => Loc.GetString("wg-character-studio-dressed-tips",
+                ("parts", string.Join(", ", StudioBody.OddTips(body, _pick.Id).Select(PartName)))),
             null => Loc.GetString("wg-character-studio-dressed-mixed"),
             BodyRigWear.Wrap => Loc.GetString("wg-character-studio-dressed-wrap"),
             BodyRigWear.Under => Loc.GetString("wg-character-studio-dressed-under"),
             BodyRigWear.None => Loc.GetString("wg-character-studio-dressed-bare"),
             _ => Loc.GetString("wg-character-studio-dressed-as", ("area", WearName(wears.Value))),
         };
+    }
+
+    /// <summary>What a part wears of each garment, if it isn't the same of all.</summary>
+    private static string MixedNote(BodyRigPart part)
+    {
+        return string.Join(", ", StudioBody.MixedGarments(part).Select(s =>
+        {
+            var wear = part.Wears[s] switch
+            {
+                BodyRigWear.Wrap => Loc.GetString("wg-character-studio-clothing-wrap"),
+                BodyRigWear.Under => Loc.GetString("wg-character-studio-clothing-under"),
+                BodyRigWear.None => Loc.GetString("wg-character-studio-clothing-bare"),
+                var area => WearName(area),
+            };
+            return Loc.GetString("wg-character-studio-dressed-garment",
+                ("garment", Loc.GetString($"wg-character-studio-slot-{BodyRigRules.WarpedSlots[s].ToLowerInvariant()}")),
+                ("wear", wear));
+        }));
     }
 
     private static string WearName(BodyRigWear wear)
@@ -280,6 +308,9 @@ public sealed partial class CharacterStudioWindow
         {
             var doll = _lobby.LoadProfileEntity(bare, null, false);
             EquipGear(doll, Outfits[i].Gear);
+            if (_raised.Pressed)
+                Raise(doll);
+
             _outfitDolls[i] = doll;
             _outfitViews[i].Doll = doll;
             Dress(doll, null);

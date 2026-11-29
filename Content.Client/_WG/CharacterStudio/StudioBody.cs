@@ -676,13 +676,54 @@ public static class StudioBody
     /// <summary>What a part and the hands and feet on it wear in every garment, if they are dressed as one.</summary>
     public static BodyRigWear? DressedAs(BodyRigData body, int index)
     {
-        var part = body.Parts[index];
-        if (Array.Exists(part.Wears, wear => wear != part.Wears[0]))
-            return null;
+        return MixedGarments(body.Parts[index]).Count == 0 && OddTips(body, index).Count == 0 ? MainWear(body.Parts[index]) : null;
+    }
 
+    /// <summary>The hands and feet on a part that dressing it as it is now would change.</summary>
+    public static List<int> OddTips(BodyRigData body, int index)
+    {
         var copy = StudioDocument.Copy(body);
-        Dress(copy, index, part.Wears[0]);
-        return Tips(body, index).Append(index).All(i => copy.Parts[i].Wears.SequenceEqual(body.Parts[i].Wears)) ? part.Wears[0] : null;
+        Dress(copy, index, MainWear(body.Parts[index]));
+        return Tips(body, index).FindAll(i => !copy.Parts[i].Wears.SequenceEqual(body.Parts[i].Wears));
+    }
+
+    /// <summary>The garments to tell apart on a part that wears them differently, none if it doesn't.</summary>
+    public static List<int> MixedGarments(BodyRigPart part)
+    {
+        var garments = Garments(part);
+        return garments.Exists(s => part.Wears[s] != part.Wears[garments[0]]) ? garments : new List<int>();
+    }
+
+    /// <summary>
+    /// Dresses a part in one garment. What wraps it does so in every garment that can, as the part would be naked in
+    /// a suit that hides the uniform wrapped around it.
+    /// </summary>
+    public static void DressGarment(BodyRigPart part, int slot, BodyRigWear wear)
+    {
+        part.Wears[slot] = wear;
+        if (wear != BodyRigWear.Wrap || !BodyRigRules.Covers(slot, wear))
+            return;
+
+        for (var s = 0; s < part.Wears.Length; s++)
+        {
+            if (BodyRigRules.Covers(s, wear))
+                part.Wears[s] = wear;
+        }
+    }
+
+    private static BodyRigWear MainWear(BodyRigPart part)
+    {
+        return part.Wears[Garments(part)[0]];
+    }
+
+    /// <summary>The garments that have something for a part of its kind or as it is dressed, or that it goes under; all if none do.</summary>
+    private static List<int> Garments(BodyRigPart part)
+    {
+        var usual = BodyRigRules.DefaultWear(part.Kind, part.Side);
+        var all = Enumerable.Range(0, part.Wears.Length).ToList();
+        var some = all.FindAll(s =>
+            part.Wears[s] == BodyRigWear.Under || BodyRigRules.Covers(s, usual) || BodyRigRules.Covers(s, part.Wears[s]));
+        return some.Count > 0 ? some : all;
     }
 
     /// <summary>The hands and feet that end a limb: those that hang from it with no other limb in between.</summary>

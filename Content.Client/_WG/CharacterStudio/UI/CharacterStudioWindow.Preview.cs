@@ -5,6 +5,8 @@ using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.GearMounts;
+using Content.Shared._WG.Modsuits.Components;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Roles;
@@ -42,6 +44,8 @@ public sealed partial class CharacterStudioWindow
     private readonly Dictionary<int, (CustomMarkingArt Art, string? Key)> _drafts = new();
 
     private OptionButton _outfit = default!;
+    private CheckBox _raised = default!;
+    private CheckBox _hat = default!;
     private Label _summary = default!;
     private Button _errorButton = default!;
     private Button _tasksButton = default!;
@@ -110,11 +114,23 @@ public sealed partial class CharacterStudioWindow
             RebuildDolls();
         };
 
+        _raised = Check("wg-character-studio-raised", "wg-character-studio-raised-tooltip", false, on =>
+        {
+            // It goes where the hat is.
+            if (on)
+            {
+                _hat.Pressed = true;
+                _stripped.Remove("head");
+            }
+
+            RebuildDolls();
+        });
+
         // Both separations are the same: GridContainer measures with them and then arranges with them swapped.
         var slots = new GridContainer { Columns = 6, HSeparationOverride = 6, VSeparationOverride = 6 };
         foreach (var slot in PreviewSlots)
         {
-            slots.AddChild(Check($"wg-character-studio-slot-{slot.ToLowerInvariant()}", "wg-character-studio-slot-tooltip", true, on =>
+            var check = Check($"wg-character-studio-slot-{slot.ToLowerInvariant()}", "wg-character-studio-slot-tooltip", true, on =>
             {
                 if (on)
                     _stripped.Remove(slot);
@@ -122,7 +138,10 @@ public sealed partial class CharacterStudioWindow
                     _stripped.Add(slot);
 
                 RebuildDolls();
-            }));
+            });
+            slots.AddChild(check);
+            if (slot == "head")
+                _hat = check;
         }
 
         _summary = new Label { ClipText = true, HorizontalExpand = true };
@@ -139,7 +158,7 @@ public sealed partial class CharacterStudioWindow
         });
         _status = new Label { ClipText = true, HorizontalExpand = true };
         var side = Column(
-            Row(FieldLabel("wg-character-studio-outfit"), _outfit, _tasksButton),
+            Row(FieldLabel("wg-character-studio-outfit"), _outfit, _raised, _tasksButton),
             slots,
             _summary,
             _errorButton,
@@ -252,6 +271,9 @@ public sealed partial class CharacterStudioWindow
                     _entMan.DeleteEntity(item.Value);
             }
 
+            if (_raised.Pressed)
+                Raise(doll, stripped);
+
             _dolls[f] = doll;
             _views[f].Doll = doll;
             Dress(doll, null);
@@ -280,6 +302,54 @@ public sealed partial class CharacterStudioWindow
         foreach (var (slot, item) in _proto.Index(gear).Equipment)
         {
             inventory.TryEquip(doll, _entMan.SpawnEntity(item, MapCoordinates.Nullspace), slot, true, true);
+        }
+    }
+
+    /// <summary>
+    /// Puts up what a doll's clothing has folded away, such as a hardsuit's helmet, in place of what is worn there. A
+    /// doll's clothing has none of it, as only the server makes it.
+    /// </summary>
+    private void Raise(EntityUid doll, HashSet<string>? without = null)
+    {
+        var inventory = _entMan.System<InventorySystem>();
+        var pieces = new Dictionary<string, EntProtoId>();
+        var worn = inventory.GetSlotEnumerator(doll);
+        while (worn.NextItem(out var item, out var slot))
+        {
+            if (_entMan.TryGetComponent<ModSuitComponent>(item, out var mod) && slot.Name == "back")
+            {
+                foreach (var (at, piece) in mod.Parts)
+                {
+                    pieces[at] = piece;
+                }
+            }
+
+            if (!_entMan.TryGetComponent<ToggleableClothingComponent>(item, out var toggle) || (slot.SlotFlags & toggle.RequiredFlags) == 0)
+                continue;
+
+            foreach (var (at, piece) in toggle.ClothingPrototypes)
+            {
+                pieces[at] = piece;
+            }
+
+            if (toggle.ClothingPrototype is { } single && toggle.Slot.Length > 0)
+                pieces.TryAdd(toggle.Slot, single);
+        }
+
+        foreach (var (slot, piece) in pieces)
+        {
+            if (without?.Contains(slot) == true)
+                continue;
+
+            if (inventory.TryUnequip(doll, slot, out var old, silent: true, force: true, reparent: false))
+                _entMan.DeleteEntity(old.Value);
+
+            var raised = _entMan.SpawnEntity(piece, MapCoordinates.Nullspace);
+            // A modsuit's parts are drawn sealed, as they are in use.
+            if (_entMan.HasComponent<ModPartComponent>(raised))
+                _entMan.System<SharedAppearanceSystem>().SetData(raised, ModSuitVisuals.Sealed, true);
+
+            inventory.TryEquip(doll, raised, slot, true, true);
         }
     }
 
