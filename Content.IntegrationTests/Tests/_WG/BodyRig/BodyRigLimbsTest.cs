@@ -1,5 +1,8 @@
 using System.Linq;
+using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared._WG.GearMounts;
+using Content.Shared.Inventory;
 using Content.Server._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._Shitmed.Body.Events;
@@ -276,6 +279,75 @@ public sealed class BodyRigLimbsTest : InteractionTest
                 Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Does.Not.Contain(tail));
                 Assert.That(hands.TryGetHand(SPlayer, "body_part_slot_tail", out _), Is.False);
                 Assert.That(SEntMan.HasComponent<BodyRigLimbsComponent>(SPlayer), Is.False);
+            });
+        });
+    }
+
+    /// <summary>A body an admin takes off leaves nothing behind that would never be taken back, and its wearer on its feet.</summary>
+    [Test]
+    public async Task TakingTheBodyOffTakesItsAbilitiesBack([Values] bool legs)
+    {
+        var server = SEntMan.System<ServerBodyRigSystem>();
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var bodies = SEntMan.System<SharedBodySystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+
+        BodyRigData rig = default!;
+        await Client.WaitPost(() => rig = client.Template("Human", Sex.Male)!.Clone());
+        if (!legs)
+        {
+            for (var i = rig.Parts.Count - 1; i >= 0; i--)
+            {
+                if (rig.Parts[i].Kind is BodyRigKind.Leg or BodyRigKind.Foot)
+                    StudioBody.Remove(rig, i);
+            }
+        }
+
+        rig.Parts.Add(new BodyRigPart
+        {
+            Name = "tail",
+            Kind = BodyRigKind.Tail,
+            Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds,
+            Parent = 0,
+            Mount = "WGGearMountPack",
+            Pixels = (byte[]) rig.Parts[4].Pixels.Clone(),
+        });
+        var slot = WGGearMount.SlotName(rig.Parts.Count - 1, "WGGearMountPack");
+
+        EntityUid tail = default;
+        await Server.WaitAssertion(() =>
+        {
+            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
+            server.FitLimbs(SPlayer, humanoid.BodyRig, rig);
+            tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
+            Assert.That(SEntMan.System<InventorySystem>().HasSlot(SPlayer, slot), Is.True);
+            Assert.That(hands.TryGetHand(SPlayer, "body_part_slot_tail", out _), Is.True);
+            // A lost arm leaves a socket open.
+            var arm = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            SEntMan.System<SharedTransformSystem>().DetachEntity(arm, SEntMan.GetComponent<TransformComponent>(arm));
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(bodies.GetBodyChildren(SPlayer).Any(part => SEntMan.HasComponent<BodyRigSocketsComponent>(part.Id)), Is.True);
+            server.TakeOff((SPlayer, SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer)));
+        });
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+        {
+            var body = SEntMan.GetComponent<BodyComponent>(SPlayer);
+            Assert.Multiple(() =>
+            {
+                Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer).BodyRig, Is.Null);
+                Assert.That(SEntMan.EntityExists(tail), Is.True, "The limbs stay.");
+                Assert.That(body.LegEntities, Does.Not.Contain(tail));
+                Assert.That(body.RequiredLegs, Is.EqualTo(legs ? 2 : 0));
+                Assert.That(hands.TryGetHand(SPlayer, "body_part_slot_tail", out _), Is.False);
+                Assert.That(SEntMan.System<InventorySystem>().HasSlot(SPlayer, slot), Is.False);
+                Assert.That(bodies.GetBodyChildren(SPlayer).Any(part => SEntMan.HasComponent<BodyRigSocketsComponent>(part.Id)), Is.False);
+                Assert.That(SEntMan.HasComponent<BodyRigLimbsComponent>(SPlayer), Is.False);
+                Assert.That(SEntMan.System<StandingStateSystem>().IsDown(SPlayer), Is.False, "It doesn't fall for good.");
             });
         });
     }

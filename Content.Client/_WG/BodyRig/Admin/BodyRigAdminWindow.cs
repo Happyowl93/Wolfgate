@@ -176,7 +176,7 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
             return;
 
         var body = BodyRigCodec.Decode(data, BodyRigPixels.Read);
-        var limits = BodyRigRules.Limits.Default with { MinPixels = 0 };
+        var limits = BodyRigRules.Limits.Widest;
         if (body != null && BodyRigRules.Validate(body, limits with { Loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0 }) != null)
             body = null;
 

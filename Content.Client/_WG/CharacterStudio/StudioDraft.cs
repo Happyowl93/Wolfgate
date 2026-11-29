@@ -207,9 +207,9 @@ public sealed class StudioDraft
         if (BodyRigRules.CheckAnimations(StudioDocument.Copy(body), BodyRigRules.MaxFramesCap) != null)
             return false;
 
-        var fault = BodyRigRules.Validate(StudioDocument.Copy(body), Unfinished);
+        var fault = BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest);
         return body.Parts.Count == 0 || fault is "wg-body-rig-error-torso" or "wg-body-rig-error-head"
-            or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" || BodyRigRules.IsDrawable(fault);
+            or "wg-body-rig-error-segments" or "wg-body-rig-error-mounts" or "wg-body-rig-error-small" || BodyRigRules.IsDrawable(fault);
     }
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)
@@ -229,14 +229,7 @@ public sealed class StudioDraft
         return true;
     }
 
-    /// <summary>What a body may be while it is worked on.</summary>
-    private static readonly BodyRigRules.Limits Unfinished = BodyRigRules.Limits.Default with
-    {
-        MinPixels = 0,
-        MaxHolders = BodyRigRules.MaxPartsCap,
-        MaxMovers = BodyRigRules.MaxPartsCap,
-        MaxMounts = BodyRigRules.MaxMountsCap,
-    };
+
 
     private static void WriteInt(MemoryStream stream, int value)
     {

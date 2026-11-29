@@ -90,7 +90,7 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
                 continue;
 
             if (animation.When == BodyRigWhen.Button && loop < mostLoops)
-                loops.Add(new BodyRigLoopInfo(name, loop, ends));
+                loops.Add(new BodyRigLoopInfo(name, loop, animation.Part, ends));
 
             loop++;
         }
@@ -215,6 +215,13 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
     {
         if (ent.Comp.Playing[loop] != null == plays)
             return;
+
+        // A part shows one loop at a time, so its other actions are put out.
+        for (var i = 0; i < ent.Comp.Loops.Count && plays; i++)
+        {
+            if (i != loop && ent.Comp.Loops[i].Part == ent.Comp.Loops[loop].Part)
+                SetLoop(ent, i, false);
+        }
 
         ent.Comp.Playing[loop] = plays ? _timing.CurTime : null;
         Dirty(ent);

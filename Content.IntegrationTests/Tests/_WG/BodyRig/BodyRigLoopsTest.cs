@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.BodyRig;
+using Content.Client._WG.CharacterStudio;
+using Content.Client.Inventory;
+using Content.Shared.Hands;
+using Content.Shared.Inventory;
 using Content.Client._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.BodyRig;
@@ -302,6 +306,17 @@ public sealed class BodyRigLoopsTest : InteractionTest
         Toggled(false, false, false);
         Assert.That(await Watch(10), Is.EquivalentTo(new[] { 1 }));
 
+        // A part plays one of its loops at a time, so the other's action goes out.
+        await Use(1);
+        await Use(2);
+        Toggled(false, false, true);
+        Assert.That(await Watch(5), Is.EquivalentTo(new[] { 4 }));
+        await Use(1);
+        Toggled(false, true, false);
+        Assert.That(await Watch(40), Is.EquivalentTo(new[] { 2, 3 }));
+        await Use(1);
+        Toggled(false, false, false);
+
         // Death ends it.
         await Use(1);
         await Server.WaitPost(() => SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, MobState.Dead));
@@ -503,7 +518,69 @@ public sealed class BodyRigLoopsTest : InteractionTest
         }
 
         Assert.That(seen, Is.SupersetOf(new[] { 1, 2 }));
-    }    /// <summary>The head is elsewhere in each pose, and so is what is drawn on it.</summary>
+    }    /// <summary>An item held is placed from where it is drawn, not from where the one before it was.</summary>
+    [Test]
+    public async Task HeldItemsStartAnew()
+    {
+        await Wear(Array.Empty<string>(), Loop("Sway", BodyRigWhen.Button, Moved(_tail, 0, 1)));
+        await Client.WaitAssertion(() =>
+        {
+            const string key = "wg-test-inhand-left";
+            Vector2 Hold(Vector2 drawn)
+            {
+                var index = _sprites.LayerMapReserve((CPlayer, Sprite), key);
+                _sprites.LayerSetOffset((CPlayer, Sprite), index, drawn);
+                CEntMan.EventBus.RaiseEvent(EventSource.Local, new HeldVisualsUpdatedEvent(CPlayer, new HashSet<string> { key }));
+                var shown = Layer(key).Offset;
+                _sprites.RemoveLayer((CPlayer, Sprite), key);
+                return shown;
+            }
+
+            Assert.That(Hold(Vector2.One) - Vector2.One, Is.EqualTo(Vector2.Zero));
+            Assert.That(Hold(Vector2.Zero), Is.EqualTo(Vector2.Zero));
+        });
+    }
+
+    /// <summary>On a body of 64 pixels, clothing that is drawn for the wearer's species isn't warped and stays its size.</summary>
+    [Test]
+    public async Task SpeciesClothingKeepsItsSize()
+    {
+        _rig = _rig.Clone();
+        _rig.Animations.Clear();
+        StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
+        await Wear(Array.Empty<string>());
+        foreach (var species in new[] { "vox", "human" })
+        {
+            await Client.WaitPost(() => typeof(InventoryComponent).GetProperty("SpeciesId")!.SetValue(CEntMan.GetComponent<InventoryComponent>(CPlayer), species));
+            EntityUid vest = default;
+            await Server.WaitAssertion(() =>
+            {
+                vest = SEntMan.SpawnEntity("ClothingOuterArmorReflective", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+                Assert.That(SEntMan.System<InventorySystem>().TryEquip(SPlayer, vest, "outerClothing", true, true), Is.True);
+            });
+            await RunTicks(10);
+            await Client.WaitAssertion(() =>
+            {
+                var keys = CEntMan.GetComponent<InventorySlotsComponent>(CPlayer).VisualLayerKeys["outerClothing"];
+                var key = keys.First(k => !k.EndsWith("-displacement"));
+                var layer = Layer(key);
+                var drawn = species == "vox";
+                Assert.That(keys.Contains($"{key}-displacement"), Is.EqualTo(!drawn));
+                Assert.That(layer.State.ToString()!.EndsWith("vox"), Is.EqualTo(drawn));
+                Assert.That(layer.Scale, Is.EqualTo(drawn ? Vector2.One : new Vector2(2, 2)));
+                if (drawn)
+                    Assert.That(layer.Offset, Is.EqualTo(Vector2.Zero));
+            });
+            await Server.WaitPost(() =>
+            {
+                SEntMan.System<InventorySystem>().TryUnequip(SPlayer, "outerClothing", true, true);
+                SEntMan.DeleteEntity(vest);
+            });
+            await RunTicks(5);
+        }
+    }
+
+    /// <summary>The head is elsewhere in each pose, and so is what is drawn on it.</summary>
     [Test]
     public async Task MarkingsTellPosesApart()
     {

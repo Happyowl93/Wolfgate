@@ -231,8 +231,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body is not { } body || ReferenceEquals(body, _localBody))
             return null;
 
-        var limits = BodyRigRules.Limits.Default with { MinPixels = 0, MaxHolders = BodyRigRules.MaxPartsCap, MaxMovers = BodyRigRules.MaxPartsCap, MaxMounts = BodyRigRules.MaxMountsCap };
-        if (!BodyRigRules.IsDrawable(BodyRigRules.Validate(StudioDocument.Copy(body), limits)))
+        if (!BodyRigRules.IsDrawable(BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest)))
             return null;
 
         var old = _localKey;

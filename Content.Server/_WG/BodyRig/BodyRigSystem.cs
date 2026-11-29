@@ -418,7 +418,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             _decoded.Clear();
 
         var rig = BodyRigCodec.Decode(data, BodyRigPixels.Read);
-        if (rig != null && BodyRigRules.Validate(rig, BodyRigRules.Limits.Default with { MinPixels = 0 }) != null)
+        if (rig != null && BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest) != null)
             rig = null;
 
         return _decoded[hash] = rig;
@@ -457,9 +457,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     {
         ent.Comp.BodyRig = null;
         ent.Comp.BodyRigPresent = ulong.MaxValue;
-        RemComp<BodyRigLimbsComponent>(ent);
-        RemComp<BodyRigWoundsComponent>(ent);
-        _poses.SetPoses(ent, null);
+        GiveUpBody(ent);
         Dirty(ent);
     }
 

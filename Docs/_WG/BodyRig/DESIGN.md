@@ -152,6 +152,11 @@ Where the code differs from the plan below, and why:
   from there on are runs of parts on layers of their own (`BodyRigSlice`), every other one a looping part, so order and
   depth hold. A run's steps are states of the standing body's RSI, made once. No picture of the rest of the body is
   made for a loop, so loops, the walk and poses run side by side without multiplying.
+- **A part plays one loop with a button at a time.** Starting another puts out the action of the one before it.
+- **A body taken off by an admin** leaves its limbs. Abilities, sockets and mounts go with it, and only its own legs
+  carry the wearer, who needs none if the body had none.
+- **Stored bodies are read against `Limits.Widest`**, the most any settings allow: what a save accepted stays wearable
+  when the settings change. Settings are checked when a body is saved.
 - **Which loop shows** is read on each client. Of one part's loops, that started with its button goes first, then one
   for standing or moving, then one that always plays. A frame of the walk or a pose that changes the part itself shows
   it as drawn there; one that only carries it along shifts its layers. Only the living loop. A loop with a button is

@@ -210,7 +210,8 @@ the frames of an animation turned out to belong to the body, which version 5 add
   same for both, so there is no separate animator. Arrange moves the part and what hangs from it. Draw makes the part
   its own art in that frame.
 - Clothing, anchors, the human frame, order and attachments are the same in all frames. Those modes ask for Standing.
-- Moves are kept apart from the art, so a part moved off the canvas and back loses nothing. Moving the standing art
+- Moves are kept apart from the art, so a part moved off the canvas and back loses nothing. One drawn again in
+  that frame does lose what leaves the canvas, as standing art does. Moving the standing art
   moves what was drawn again with it. Taking a part out leaves its move to what hung from it, and a twin moves as seen
   in a mirror.
 - A part taken from another body brings its moves only where both have an animation of that name and as many frames. A part kept in the library by

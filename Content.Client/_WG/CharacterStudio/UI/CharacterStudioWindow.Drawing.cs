@@ -416,7 +416,9 @@ public sealed partial class CharacterStudioWindow
         {
             var moved = _movedBy;
             _movedBy = null;
-            if (Art.SamePixels(_committed))
+            // A part moved off the canvas in a frame shows nothing to change, and is moved back all the same.
+            var moves = PoseFrame != null && moved is { } step && step != Vector2i.Zero;
+            if (Art.SamePixels(_committed) && !moves)
                 return;
 
             var pixels = (byte[]) Art.Pixels.Clone();

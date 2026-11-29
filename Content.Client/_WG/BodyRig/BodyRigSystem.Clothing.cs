@@ -89,6 +89,10 @@ public sealed partial class BodyRigSystem
             var frameSized = layer.ActualRsi is not { } rsi || rsi.Size.X == BodyRigRules.FrameSize && rsi.Size.Y == BodyRigRules.FrameSize;
             if (warped && frameSized)
             {
+                // A state drawn for the species has no map, and stays as it is.
+                if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
+                    continue;
+
                 var scale = worn.Variant.Baked.Scale;
                 if (scale != 1)
                     _sprite.LayerSetScale(sprite, index, layer.Scale * scale);
@@ -96,12 +100,8 @@ public sealed partial class BodyRigSystem
                 _sprite.LayerSetOffset(sprite, index, layer.Offset + BodyOffset(rig));
 
                 // The layer was added with the stand-in map; this body's own replaces it.
-                if (_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
-                {
-                    _sprite.LayerSetRsi(sprite, mapIndex, worn.Posed?.Maps ?? worn.Variant.Maps, map);
-                    worn.Warped[$"{key}{DisplacementSuffix}"] = map;
-                }
-
+                _sprite.LayerSetRsi(sprite, mapIndex, worn.Posed?.Maps ?? worn.Variant.Maps, map);
+                worn.Warped[$"{key}{DisplacementSuffix}"] = map;
                 continue;
             }
 
@@ -192,6 +192,9 @@ public sealed partial class BodyRigSystem
                 : key.Contains("right") ? BodyRigSide.Right
                 : BodyRigSide.Middle;
 
+            // The layer is new, and the item before it may have been drawn elsewhere.
+            worn.Anchored.Remove(key);
+            worn.Hidden.Remove(key);
             if (HandAnchor(worn.Variant.Rig, side) is { } anchor)
                 Anchor(sprite, worn, key, anchor);
         }

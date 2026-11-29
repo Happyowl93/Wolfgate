@@ -130,7 +130,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Files a body under its hash, or a part among those. False for one that is neither.</summary>
     private bool Keep(string hash, BodyRigData rig)
     {
-        var limits = BodyRigRules.Limits.Default with { MinPixels = 0 };
+        var limits = BodyRigRules.Limits.Widest;
         if (BodyRigRules.Validate(rig, limits) == null)
         {
             _bodies[hash] = rig;

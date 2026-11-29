@@ -1074,6 +1074,15 @@ public sealed class CharacterStudioTest : InteractionTest
 
         Assert.That(seen, Does.Contain(0).And.Contain(1));
 
+        // Moved off the canvas, the leg can be moved back, where it isn't drawn again.
+        await Client.WaitPost(() => _window.PickPose(0));
+        var kept = (byte[]) Canvas().Clone();
+        await Call("ArrangeBy", new Vector2i(0, 32));
+        Assert.That(Canvas(), Has.All.Zero);
+        await Call("ArrangeBy", new Vector2i(0, -32));
+        Assert.That(Canvas(), Is.EqualTo(kept));
+        await Client.WaitPost(() => _window.PickPose(1));
+
         // Standing again, and with the frames moved about and taken out.
         await Click("_poseEarlier");
         Assert.That(Picked(), Is.Zero);
@@ -1537,6 +1546,18 @@ public sealed class CharacterStudioTest : InteractionTest
                     body.Parts[i].Mount = "A";
                 }
             });
+            // Nor are more segments.
+            var many = StudioDocument.Copy(Doc.Body!);
+            for (var i = 0; i <= BodyRigRules.MaxSegments; i++)
+            {
+                many.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Segment, Parent = 0, Pixels = (byte[]) many.Parts[0].Pixels.Clone() });
+            }
+
+            Assert.That(BodyRigRules.Validate(StudioDocument.Copy(many), BodyRigRules.Limits.Widest), Is.EqualTo("wg-body-rig-error-segments"));
+            var before = Doc.Body!;
+            Doc.EditBody(body => body.Parts.AddRange(many.Parts.Skip(before.Parts.Count)));
+            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body?.Parts, Has.Count.EqualTo(many.Parts.Count));
+            Doc.Undo();
             _window.Abandon();
             _window = Open();
             Assert.That(_window.Recoverable, Is.Not.Null, "A lost connection took the work along.");
@@ -1569,6 +1590,64 @@ public sealed class CharacterStudioTest : InteractionTest
             Discard();
             Assert.That(_window.Recoverable, Is.Null);
         });
+    }
+
+    /// <summary>What a server's settings let players save, it also lets them wear.</summary>
+    [Test]
+    public async Task RaisedLimitsHoldForSavedBodies()
+    {
+        var server = SEntMan.System<Content.Server._WG.BodyRig.BodyRigSystem>();
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        var mounts = Server.CfgMan.GetCVar(BodyRigCVars.MaxMounts);
+        var holders = Server.CfgMan.GetCVar(BodyRigCVars.MaxHolders);
+        try
+        {
+            await Server.WaitPost(() =>
+            {
+                Server.CfgMan.SetCVar(BodyRigCVars.MaxMounts, 4);
+                Server.CfgMan.SetCVar(BodyRigCVars.MaxHolders, 6);
+            });
+            await RunTicks(10);
+            await Click("_customButton");
+            await Client.WaitPost(() =>
+            {
+                Doc.BodyName = "Raised";
+                Doc.EditBody(body =>
+                {
+                    for (var i = 0; i < 4; i++)
+                    {
+                        body.Parts[i].Mount = "WGGearMountPack";
+                        body.Parts.Add(new BodyRigPart
+                        {
+                            Kind = BodyRigKind.Tail, Parent = 0, Abilities = BodyRigAbility.Holds, Pixels = (byte[]) body.Parts[0].Pixels.Clone(),
+                        });
+                    }
+                });
+                _window.Save(false, false);
+            });
+            await WaitFor(() => bodies.Library?.Any(e => e.Name == "Raised") == true);
+            var entry = bodies.Library!.Single(e => e.Name == "Raised");
+            Task<BodyRigData?> read = default!;
+            await Server.WaitPost(() => read = server.GetBody(entry.Hash));
+            await WaitFor(() => read.IsCompleted);
+            Assert.That((await read)?.Parts.Count(p => p.Mount.Length > 0), Is.EqualTo(4));
+            await Client.WaitAssertion(() =>
+            {
+                var keep = typeof(ClientBodyRigSystem).GetMethod("Keep", Private)!;
+                Assert.That(keep.Invoke(bodies, new object[] { entry.Hash, StudioDocument.Copy(Doc.Body!) }), Is.True);
+                Assert.That(bodies.TryGetBody(entry.Hash, out _), Is.True);
+                bodies.Delete(entry.Id);
+            });
+            await RunTicks(10);
+        }
+        finally
+        {
+            await Server.WaitPost(() =>
+            {
+                Server.CfgMan.SetCVar(BodyRigCVars.MaxMounts, mounts);
+                Server.CfgMan.SetCVar(BodyRigCVars.MaxHolders, holders);
+            });
+        }
     }
 
     /// <summary>A save that is answered after another body was opened is about the body it was sent for.</summary>

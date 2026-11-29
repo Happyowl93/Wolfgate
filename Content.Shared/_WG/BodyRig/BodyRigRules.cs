@@ -489,6 +489,9 @@ public static class BodyRigRules
         int MaxLoops = MaxLoopsCap)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
+
+        /// <summary>The most any server's settings allow, for bodies that were accepted when they were saved.</summary>
+        public static readonly Limits Widest = new(BodyRigRules.MaxCanvas, MaxPartsCap, MaxPartsCap, MaxPartsCap, 0, MaxMountsCap);
     }
 
     /// <summary>

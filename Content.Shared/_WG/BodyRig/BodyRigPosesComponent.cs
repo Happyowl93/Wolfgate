@@ -47,9 +47,10 @@ public readonly record struct BodyRigPoseInfo(string Name, bool Stays, TimeSpan?
 /// <summary>What the game needs to know of a loop with an action.</summary>
 /// <param name="Name">What its player calls it, without what would be markup.</param>
 /// <param name="Number">Its place among all the body's loops.</param>
+/// <param name="Part">The part it belongs to, which plays one of its loops at a time.</param>
 /// <param name="Ends">How long after it was played it stops by itself; null for never.</param>
 [Serializable, NetSerializable]
-public readonly record struct BodyRigLoopInfo(string Name, int Number, TimeSpan? Ends);
+public readonly record struct BodyRigLoopInfo(string Name, int Number, int Part, TimeSpan? Ends);
 
 /// <summary>Strikes a pose of the body, or drops it if it is held already; for the loops the same.</summary>
 public sealed partial class BodyRigPoseActionEvent : InstantActionEvent

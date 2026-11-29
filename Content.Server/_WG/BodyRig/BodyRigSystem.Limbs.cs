@@ -74,27 +74,45 @@ public sealed partial class BodyRigSystem
         {
             if (TryComp<BodyRigLimbsComponent>(ent, out var limbs))
             {
-                foreach (var part in limbs.Granted.Keys)
-                {
-                    Revoke((ent, limbs), part);
-                }
-
                 foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
                 {
                     RemComp<WGLimbComponent>(part);
-                    RemComp<BodyRigSocketsComponent>(part);
                     Rename(part, null);
                 }
             }
 
-            RemComp<BodyRigLimbsComponent>(ent);
-            RemComp<BodyRigWoundsComponent>(ent);
-            _mounts.SetMounts(ent, new List<WGGearMount>());
-            _poses.SetPoses(ent, null);
+            GiveUpBody(ent);
             return;
         }
 
         FitWhenLoaded(ent, hash);
+    }
+
+    /// <summary>Takes back all a custom body gave its wearer but the limbs: abilities, sockets, mounts and poses.</summary>
+    private void GiveUpBody(EntityUid uid)
+    {
+        if (TryComp<BodyRigLimbsComponent>(uid, out var limbs))
+        {
+            // Only legs carry it from now on. A body that has none, and went on a tail, must not fall for good.
+            if (limbs.Body is { } rig && TryComp<BodyComponent>(uid, out var body))
+                _body.WgSetRequiredLegs((uid, body), rig.Parts.Count(p => (BodyRigRules.Innate(p.Kind) & BodyRigAbility.Moves) != 0));
+
+            foreach (var part in limbs.Granted.Keys)
+            {
+                Revoke((uid, limbs), part);
+                RemComp<BodyRigGrantedPartComponent>(part);
+            }
+
+            foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
+            {
+                RemComp<BodyRigSocketsComponent>(part);
+            }
+        }
+
+        RemComp<BodyRigLimbsComponent>(uid);
+        RemComp<BodyRigWoundsComponent>(uid);
+        _mounts.SetMounts(uid, new List<WGGearMount>());
+        _poses.SetPoses(uid, null);
     }
 
     private async void FitWhenLoaded(EntityUid uid, string hash)
