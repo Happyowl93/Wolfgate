@@ -305,6 +305,8 @@ A 64 marking is offset like the composites, so the frame's centre is the entity'
   - **Species body**: the tree shows the species' parts locked, with one action: **Make custom body**. It builds
     the species template and keeps the markings worn.
 - **Canvas**: the character as the game draws it, in the shown facing, at the largest whole zoom that fits.
+  - The mouse wheel zooms in from there around the cursor, and dragging with the middle button moves the view. Other
+    art of the same size keeps the zoom.
   - The picked layer is drawn editable and the rest as they are. An Isolate toggle dims the rest.
   - The canvas grows out of `CustomMarkingCanvas`: it already draws the real body under the art. Generalise it to a
     canvas size and to editing a part's art inside a body.

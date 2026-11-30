@@ -54,6 +54,7 @@ public sealed partial class CustomMarkingCanvas : Control
     private bool _alt;
     private bool _shift;
     private bool _ctrl;
+    private Vector2? _panned;
 
     public CustomMarkingArt? Art;
 
@@ -131,6 +132,9 @@ public sealed partial class CustomMarkingCanvas : Control
     public event Action<CustomMarkingStroke>? Stroke;
 
     public event Action? StrokeEnded;
+
+    /// <summary>Raised with how far, in screen pixels, the mouse was moved with its middle button held.</summary>
+    public event Action<Vector2>? Panned;
 
     /// <param name="scale">Size of one art pixel. Zero for a canvas that only shows.</param>
     public CustomMarkingCanvas(int scale, bool interactive)
@@ -530,6 +534,14 @@ public sealed partial class CustomMarkingCanvas : Control
     {
         base.MouseMove(args);
 
+        // Read off the key: which of the functions bound to the middle button gets here depends on where one is.
+        var at = args.GlobalPixelPosition.Position;
+        var panning = !_drawing && _input.IsKeyDown(Keyboard.Key.MouseMiddle);
+        if (panning && _panned is { } from)
+            Panned?.Invoke(at - from);
+
+        _panned = panning ? at : null;
+
         var pixel = PixelAt(args.RelativePixelPosition);
         Hover = MouseFilter == MouseFilterMode.Stop && CustomMarkingArt.InFrame(pixel.X, pixel.Y, Size) ? pixel : null;
         if (_drawing)
@@ -540,6 +552,7 @@ public sealed partial class CustomMarkingCanvas : Control
     {
         base.MouseExited();
         Hover = null;
+        _panned = null;
     }
 
     /// <summary>What was made to draw erased layers goes when the canvas leaves the screen; it is made again if needed.</summary>

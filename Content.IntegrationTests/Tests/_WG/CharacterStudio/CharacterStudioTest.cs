@@ -135,6 +135,67 @@ public sealed class CharacterStudioTest : InteractionTest
         }
     }
 
+    /// <summary>The canvas zooms in around a point of it, can be moved about but not away, and zooms out to fit again.</summary>
+    [Test]
+    public async Task CanvasZooms()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        var canvas = Control<CustomMarkingCanvas>("_canvas");
+        var host = Control<StudioCanvasHost>("_canvasHost");
+        var whole = canvas.PixelSize.X;
+        Vector2 at = host.PixelSize / 3;
+
+        // Within the rounding of one screen pixel.
+        Vector2 ArtAt() => (at - canvas.PixelPosition) * canvas.Size / canvas.PixelSize.X;
+        async Task Zoom(bool closer, int steps)
+        {
+            for (var i = 0; i < steps; i++)
+            {
+                await Client.WaitPost(() => host.Zoom(closer, at));
+                await RunTicks(1);
+            }
+        }
+
+        void Covers()
+        {
+            Assert.That(canvas.PixelPosition.X, Is.LessThanOrEqualTo(0));
+            Assert.That(canvas.PixelPosition.Y, Is.LessThanOrEqualTo(0));
+            Assert.That(canvas.PixelPosition.X + canvas.PixelSize.X, Is.GreaterThanOrEqualTo(host.PixelSize.X - 1));
+            Assert.That(canvas.PixelPosition.Y + canvas.PixelSize.Y, Is.GreaterThanOrEqualTo(host.PixelSize.Y - 1));
+        }
+
+        // Until it covers the view it stays in the middle of it.
+        await Zoom(true, 1);
+        Assert.That(canvas.PixelSize.X, Is.GreaterThan(whole));
+        for (var i = 0; i < 20 && canvas.PixelSize.X < host.PixelSize.X * 1.5f; i++)
+        {
+            await Zoom(true, 1);
+        }
+
+        var before = ArtAt();
+        await Zoom(true, 1);
+        Assert.That(canvas.PixelSize.X % canvas.Size, Is.Zero, "Art pixels differ in size.");
+        Assert.That(ArtAt().X, Is.EqualTo(before.X).Within(0.5f));
+        Assert.That(ArtAt().Y, Is.EqualTo(before.Y).Within(0.5f));
+        Covers();
+
+        await Zoom(true, 50);
+        var closest = canvas.PixelSize.X;
+        await Client.WaitPost(() => host.Pan(new Vector2(100000, 100000)));
+        await RunTicks(1);
+        Covers();
+        Assert.That(canvas.PixelPosition, Is.EqualTo(Vector2i.Zero));
+        await Client.WaitPost(() => host.Pan(new Vector2(-100000, -100000)));
+        await RunTicks(1);
+        Covers();
+        Assert.That(canvas.PixelSize.X, Is.EqualTo(closest));
+
+        await Zoom(false, 60);
+        Assert.That(canvas.PixelSize.X, Is.EqualTo(whole));
+        Assert.That(canvas.PixelPosition.X, Is.EqualTo((host.PixelSize.X - whole) / 2).Within(1));
+    }
+
     [Test]
     public async Task BuildDrawSaveAndWear()
     {
