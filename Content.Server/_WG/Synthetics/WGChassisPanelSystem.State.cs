@@ -143,7 +143,7 @@ public sealed partial class WGChassisPanelSystem
         entry.Pain = softCap > FixedPoint2.Zero && TryComp(attached, out PainComponent? pain)
             ? Math.Clamp(pain.Value.Float() / softCap.Float(), 0f, 1f)
             : 0f;
-        entry.CanDetach = WGChassisIsolationSystem.CanIsolate(attached.Comp);
+        entry.CanDetach = WGChassisIsolationSystem.CanIsolate(attached.Comp) && _wolfmedBody.MayDetach(attached);
         return entry;
     }
 

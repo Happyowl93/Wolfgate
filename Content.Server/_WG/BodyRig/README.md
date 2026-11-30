@@ -13,13 +13,13 @@ and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
 is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. Clothing hangs over it, and is
 wrapped around it if the garment has legs: coats and skirts end where it begins. Limbs that wear the same human limb's
-clothing each wear all of it. No hit or surgery cuts off what the torso or
+clothing each wear all of it. Nothing cuts or tears off what the torso or
 the head is drawn on. The autodoc treats every limb, and a synthetic is given limbs of a chassis.
 **Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
 side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
-(a tail to walk on), at most four of each. Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
+(a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
 profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
 replaced only the last ten bodies stay stored until the cleanup.
@@ -131,8 +131,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/WoundDamageRoutingSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/WoundDamageRoutingSystem.BodyRig.cs)
 
 ### Client
 
@@ -220,12 +222,17 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Server/_Mono/Body/Systems/BodyRejuvenateSystem.cs`](../../_Mono/Body/Systems/BodyRejuvenateSystem.cs): a custom body fits its own limbs
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
 - [`Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs`](../../../Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs): a custom body has only the feet it was made with, and notes the ones it lost
+- [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs): spare limbs don't shield a custom body's torso
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs): nothing is worn on a tail or a segment, and no slots at all can't be asked for
 - [`Content.Shared/Body/Part/BodyPartType.cs`](../../../Content.Shared/Body/Part/BodyPartType.cs): a large part of a custom body that is neither a limb nor the torso
-- [`Content.Shared/Body/Systems/SharedBodySystem.Body.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Body.cs): no gloves without hands, no shoes without feet
+- [`Content.Shared/Body/Systems/SharedBodySystem.Body.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Body.cs)
+  - no gloves without hands, no shoes with nothing to stand on
+  - whatever holds items takes gloves, whatever carries it shoes
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): its own hand, as a custom body may have several arms on a side
-- [`Content.Shared/Cuffs/SharedCuffableSystem.cs`](../../../Content.Shared/Cuffs/SharedCuffableSystem.cs): no hands is not the same as all hands cuffed
+- [`Content.Shared/Cuffs/SharedCuffableSystem.cs`](../../../Content.Shared/Cuffs/SharedCuffableSystem.cs)
+  - one pair binds every hand of a custom body
+  - no hands is not the same as all hands cuffed
 - [`Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs`](../../../Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs): a custom body may be made without hands and still climbs out
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - copies have the same custom body

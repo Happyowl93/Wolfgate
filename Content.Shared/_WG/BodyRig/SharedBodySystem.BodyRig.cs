@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
+using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
 
 namespace Content.Shared.Body.Systems;
@@ -58,6 +59,47 @@ public partial class SharedBodySystem
     private bool WgHasCustomBody(EntityUid uid)
     {
         return CompOrNull<HumanoidAppearanceComponent>(uid)?.BodyRig != null;
+    }
+
+    /// <summary>Whether a custom body has something that does what hands or feet do, though it is neither.</summary>
+    private bool WgServesAs(Entity<BodyComponent> body, BodyPartType type)
+    {
+        if (!WgHasCustomBody(body))
+            return false;
+
+        return type switch
+        {
+            BodyPartType.Hand => CompOrNull<HandsComponent>(body)?.Count > 0,
+            BodyPartType.Foot => body.Comp.LegEntities.Count > 0 || GetBodyChildrenOfType(body, BodyPartType.Leg, body.Comp).Any(),
+            _ => false,
+        };
+    }
+
+    /// <summary>The parts a body holds items with that aren't the hand of an arm, such as a tail. Null if there are none.</summary>
+    public HashSet<EntityUid>? WgGraspers(Entity<BodyComponent> body)
+    {
+        if (!WgHasCustomBody(body) || !TryComp(body, out HandsComponent? hands))
+            return null;
+
+        HashSet<EntityUid>? graspers = null;
+        foreach (var (part, comp) in GetBodyChildren(body, body.Comp))
+        {
+            // Every hand is named after the slot of its part.
+            if (comp.ParentSlot is not { } slot || hands.Hands.Keys.All(hand => hand != GetPartSlotContainerId(slot.Id)))
+                continue;
+
+            if (comp.PartType == BodyPartType.Hand
+                && GetParentPartOrNull(part) is { } on
+                && CompOrNull<BodyPartComponent>(on)?.PartType == BodyPartType.Arm)
+            {
+                continue;
+            }
+
+            graspers ??= new HashSet<EntityUid>();
+            graspers.Add(part);
+        }
+
+        return graspers;
     }
 
     /// <summary>The hands that hang from an arm, on it or on arms that do.</summary>

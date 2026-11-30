@@ -22,11 +22,14 @@ using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
+using Content.Shared._Onyx.Targeting;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Armor;
+using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -92,6 +95,17 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             }
         }
 
+        Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
+        return rig;
+    }
+
+    /// <summary>The human without its legs and feet, which are its last limbs.</summary>
+    private BodyRigData Legless()
+    {
+        var rig = _human.Clone();
+        rig.Parts.RemoveAll(p => p.Kind == BodyRigKind.Foot);
+        rig.Parts.RemoveAll(p => p.Kind == BodyRigKind.Leg);
+        Assert.That(BodyRigRules.Count(rig, BodyRigAbility.Moves), Is.Zero);
         Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
         return rig;
     }
@@ -297,7 +311,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         });
     }
 
-    /// <summary>A custom body without hands or feet takes no gloves or shoes, but what is put on it by force.</summary>
+    /// <summary>Gloves need something that holds and shoes something to stand on, be it hands and feet or not. Force needs neither.</summary>
     [Test]
     public async Task NoGlovesWithoutHands()
     {
@@ -329,10 +343,160 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             footless.Parts.RemoveAll(p => p.Kind == BodyRigKind.Foot);
             Fit(footless);
             Assert.That(Fits(gloves, "gloves"), Is.True);
+            Assert.That(Fits(shoes, "shoes"), Is.True, "Hooves are shod.");
+
+            var grasping = Armless();
+            grasping.Parts[Add(grasping, BodyRigKind.Tail, 0)].Abilities = BodyRigAbility.Holds;
+            Fit(grasping);
+            Assert.That(Fits(gloves, "gloves"), Is.True, "What holds items takes gloves.");
+
+            Fit(Legless());
+            Assert.That(Fits(gloves, "gloves"), Is.True);
             Assert.That(Fits(shoes, "shoes"), Is.False);
 
             // A modsuit's boots have to go on for it to seal.
             Assert.That(inventory.TryEquip(SPlayer, shoes, "shoes", silent: true, force: true), Is.True);
+        });
+    }
+
+    /// <summary>A body that nothing carries is slower than one with legs, until it has some again.</summary>
+    [Test]
+    public async Task LeglessIsSlower()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<MovementSpeedModifierSystem>();
+            system.RefreshMovementSpeedModifiers(SPlayer);
+            var full = Sprint;
+            var share = Server.CfgMan.GetCVar(BodyRigCVars.LeglessSpeed);
+            Assert.That(share, Is.LessThan(1f));
+
+            for (var i = 0; i < 2; i++)
+            {
+                Fit(Legless());
+                Assert.That(Sprint, Is.EqualTo(full * share).Within(0.01f), "Fitted again it is no slower still.");
+            }
+
+            Fit(_human.Clone());
+            Assert.That(Sprint, Is.EqualTo(full).Within(0.01f));
+        });
+    }
+
+    /// <summary>With its legs gone, a body drags itself on what it holds items with, but not on a tail that holds nothing.</summary>
+    [Test]
+    public async Task GraspingTailsDrag([Values] bool grasps)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Armless();
+            var tail = Add(rig, BodyRigKind.Tail, 0);
+            rig.Parts[tail].Abilities = grasps ? BodyRigAbility.Holds : BodyRigAbility.None;
+            Fit(rig);
+            foreach (var (leg, _) in _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Leg).ToList())
+            {
+                SEntMan.DeleteEntity(leg);
+            }
+
+            SEntMan.EnsureComponent<WolfmedDownedComponent>(SPlayer);
+            var floor = new WolfmedSpeedFloorEvent(1f, 1f, 0f, 0f);
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref floor);
+            Assert.That(floor.Sprint, grasps ? Is.GreaterThan(0f) : Is.Zero);
+        });
+    }
+
+    /// <summary>Spare limbs take nothing of a blast from the torso.</summary>
+    [Test]
+    public async Task SpareLimbsShieldNothing()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            float Torso(BodyRigData rig)
+            {
+                Fit(rig);
+                foreach (var (part, _) in _bodies.GetBodyChildren(SPlayer))
+                {
+                    SEntMan.System<DamageableSystem>().SetAllDamage(part, SEntMan.GetComponent<DamageableComponent>(part), 0);
+                }
+
+                var slash = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Slash"), 34);
+                SEntMan.System<WoundDamageRoutingSystem>().TryApplyDistributedDamage(SPlayer, slash, TargetBodyPart.All,
+                    DamageDistribution.SplitByPartWeight, ignoreResistances: true);
+                return SEntMan.GetComponent<DamageableComponent>(Only(BodyPartType.Torso)).TotalDamage.Float();
+            }
+
+            var human = Torso(_human.Clone());
+            Assert.That(human, Is.GreaterThan(1f));
+
+            var spare = _human.Clone();
+            while (spare.Parts.Count < BodyRigRules.MaxPartsCap)
+            {
+                Add(spare, BodyRigKind.Arm, 0);
+            }
+
+            Assert.That(Torso(spare), Is.EqualTo(human).Within(0.1f));
+        });
+    }
+
+    /// <summary>One pair of cuffs binds three or four hands, stays on when one of them goes, and comes off whole.</summary>
+    [Test]
+    public async Task OnePairBindsEveryHand([Values(1, 2)] int tails)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            for (var i = 0; i < tails; i++)
+            {
+                rig.Parts[Add(rig, BodyRigKind.Tail, 0)].Abilities = BodyRigAbility.Holds;
+            }
+
+            Fit(rig);
+            var hands = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            Assert.That(hands.Count, Is.EqualTo(2 + tails));
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var held = SEntMan.SpawnEntity("Crowbar", at);
+            var inHands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(inHands.TryPickup(SPlayer, held, hands.Hands.Values.Last(), checkActionBlocker: false), Is.True);
+
+            var system = SEntMan.System<SharedCuffableSystem>();
+            var cuffs = SEntMan.SpawnEntity("Handcuffs", at);
+            var more = SEntMan.SpawnEntity("Handcuffs", at);
+            var cuffable = SEntMan.GetComponent<CuffableComponent>(SPlayer);
+            Assert.That(system.TryAddNewCuffs(SPlayer, SPlayer, cuffs), Is.True);
+            typeof(HandcuffComponent).GetField(nameof(HandcuffComponent.Used))!.SetValue(SEntMan.GetComponent<HandcuffComponent>(cuffs), true);
+            Assert.That(cuffable.CanStillInteract, Is.False);
+            Assert.That(system.IsCuffed((SPlayer, cuffable)), Is.True);
+            Assert.That(hands.Hands.Values.Any(hand => hand.HeldEntity == held), Is.False, "It let go of what it held.");
+            Assert.That(system.TryAddNewCuffs(SPlayer, SPlayer, more), Is.False, "A second pair has nothing to bind.");
+
+            SEntMan.DeleteEntity(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).First().Id);
+            Assert.That(hands.Count, Is.EqualTo(1 + tails));
+            Assert.That(cuffable.CuffedHandCount, Is.EqualTo(2), "Losing a hand of several doesn't free it.");
+            Assert.That(cuffable.CanStillInteract, Is.False);
+
+            system.Uncuff(SPlayer, null, cuffs);
+            Assert.That(cuffable.CuffedHandCount, Is.Zero);
+            Assert.That(cuffable.CanStillInteract, Is.True);
+        });
+
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Values.Select(hand => hand.HeldEntity), Has.All.Null));
+    }
+
+    /// <summary>A tail or a segment alone hurts no more than an arm or a leg does.</summary>
+    [Test]
+    public async Task TailsAndSegmentsHurtLikeLimbs()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            Add(rig, BodyRigKind.Tail, 0);
+            Add(rig, BodyRigKind.Segment, 0);
+            Fit(rig);
+            float Cap(BodyPartType type) => SEntMan.GetComponent<PainComponent>(_bodies.GetBodyChildrenOfType(SPlayer, type).First().Id).SoftPainCap.Float();
+            Assert.That(Cap(BodyPartType.Tail), Is.EqualTo(Cap(BodyPartType.Arm)));
+            Assert.That(Cap(BodyPartType.Segment), Is.EqualTo(Cap(BodyPartType.Leg)));
+            Assert.That(Cap(BodyPartType.Segment), Is.LessThan(Cap(BodyPartType.Torso)));
         });
     }
 

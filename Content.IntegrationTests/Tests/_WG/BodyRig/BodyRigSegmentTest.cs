@@ -3,10 +3,12 @@ using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.Wolfmed.Autodoc;
+using Content.Server._WG.Wolfmed.Explosion;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Wolfmed.Autodoc;
+using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
@@ -15,6 +17,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Rejuvenate;
 using Content.Shared.Standing;
@@ -318,6 +321,81 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(surgery.WolfmedSurgeryValid(SPlayer, Limbs.Shows[neck], "SurgeryRemovePart"), Is.False, "Surgeons don't cut it off either.");
             Assert.That(surgery.WolfmedSurgeryValid(SPlayer, arm, "SurgeryRemovePart"), Is.True);
             Assert.That(CutOff(arm), Is.True, "Other limbs are still lost.");
+        });
+    }
+
+    /// <summary>What the torso is drawn on isn't torn off either, with the limbs on it; those are taken in its stead.</summary>
+    [Test]
+    public async Task WhatTheTorsoIsDrawnOnStays()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = LongBody(out var front, out var rear);
+            rig.Parts[front].Parent = -1;
+            rig.Parts[rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso)].Parent = front;
+            Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
+            Fit(rig);
+            var barrel = Limbs.Shows[front];
+            var loose = Limbs.Shows[rear];
+            var bodies = SEntMan.System<WolfmedBodySystem>();
+            var amputation = SEntMan.System<AmputationSystem>();
+            Assert.That(bodies.MayDetach(barrel), Is.False);
+            Assert.That(bodies.TryDetachPart(barrel), Is.False);
+            Assert.That(amputation.TryAmputate(SPlayer, barrel), Is.False);
+            Assert.That(bodies.MayDetach(loose), Is.True);
+
+            // Blasts until they have nothing left to take.
+            var explosions = SEntMan.System<WolfmedExplosionSystem>();
+            var blast = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 1000);
+            explosions.ForcedRoll = 0f;
+            try
+            {
+                for (var i = 0; i < 40; i++)
+                {
+                    explosions.TryBlastDismember(SPlayer, blast);
+                }
+            }
+            finally
+            {
+                explosions.ForcedRoll = null;
+            }
+
+            var left = _bodies.GetBodyChildren(SPlayer).Select(part => part.Id).ToList();
+            Assert.That(left, Does.Contain(barrel));
+            Assert.That(left, Does.Not.Contain(loose));
+            Assert.That(left.Select(part => SEntMan.GetComponent<BodyPartComponent>(part).PartType),
+                Is.EquivalentTo(new[] { BodyPartType.Torso, BodyPartType.Head, BodyPartType.Segment }));
+        });
+    }
+
+    /// <summary>Armour that keeps limbs on through blasts does so on every body, whichever roll the blast takes them by.</summary>
+    [Test]
+    public async Task BlastLinersKeepLimbsOn([Values] bool lined)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var suit = SEntMan.SpawnEntity(lined ? "ClothingOuterHardsuitMaxim" : "ClothingOuterHardsuitEngineering", at);
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(_attacker, suit, "outerClothing", silent: true, force: true), Is.True);
+
+            var arms = _bodies.GetBodyChildrenOfType(_attacker, BodyPartType.Arm).Count();
+            var explosions = SEntMan.System<WolfmedExplosionSystem>();
+            var blast = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 1000);
+            explosions.ForcedRoll = 0f;
+            try
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    explosions.TryBlastDismember(_attacker, blast);
+                }
+            }
+            finally
+            {
+                explosions.ForcedRoll = null;
+            }
+
+            Assert.That(_bodies.GetBodyChildrenOfType(_attacker, BodyPartType.Arm).Count(), lined ? Is.EqualTo(arms) : Is.Zero);
         });
     }
 

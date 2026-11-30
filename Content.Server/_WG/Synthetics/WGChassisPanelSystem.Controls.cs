@@ -180,7 +180,7 @@ public sealed partial class WGChassisPanelSystem
     public bool TryDetach(EntityUid body, EntityUid part, EntityUid user)
     {
         if (!TryComp(part, out BodyPartComponent? bodyPart) || bodyPart.Body != body ||
-            !WGChassisIsolationSystem.CanIsolate(bodyPart))
+            !WGChassisIsolationSystem.CanIsolate(bodyPart) || !_wolfmedBody.MayDetach(part))
         {
             _popup.PopupEntity(Loc.GetString("wg-chassis-detach-refuse"), body, user);
             return false;

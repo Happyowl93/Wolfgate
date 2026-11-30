@@ -289,6 +289,7 @@ public sealed partial class WGMawSystem : EntitySystem
 
         var limbs = _body.GetBodyChildrenOfType(victim, BodyPartType.Arm, body)
             .Concat(_body.GetBodyChildrenOfType(victim, BodyPartType.Leg, body))
+            .Where(part => _wolfmedBody.MayDetach(part.Id))
             .ToList();
 
         if (limbs.Count == 0)

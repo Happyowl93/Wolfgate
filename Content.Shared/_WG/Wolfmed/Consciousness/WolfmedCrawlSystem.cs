@@ -92,8 +92,8 @@ public sealed partial class WolfmedCrawlSystem : EntitySystem
         var legs = HasWorkingLimb(ent, BodyPartType.Leg, body.LegEntities);
         if (!legs)
         {
-            // Arms only: exactly the floor, or nothing with no arm to pull with.
-            var arms = HasWorkingLimb(ent, BodyPartType.Arm);
+            // Arms only, or what a custom body grasps with: exactly the floor, or nothing with none to pull with.
+            var arms = HasWorkingLimb(ent, BodyPartType.Arm, _body.WgGraspers((ent, body)));
             var (walk, sprint) = arms ? Floor(ent, downed) : (0f, 0f);
             args.Walk = walk / args.BaseWalk;
             args.Sprint = sprint / args.BaseSprint;

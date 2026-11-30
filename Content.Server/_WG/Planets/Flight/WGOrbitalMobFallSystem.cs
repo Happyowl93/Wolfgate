@@ -10,6 +10,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._WG.Planets.Parachute;
 using Content.Shared._WG.Planets;
+using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
@@ -26,6 +27,7 @@ public sealed partial class WGOrbitalMobFallSystem : EntitySystem
 {
     [Dependency] private CESharedZLevelsSystem _zLevels = default!;
     [Dependency] private SharedBodySystem _body = default!;
+    [Dependency] private WolfmedBodySystem _wolfBody = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -131,7 +133,7 @@ public sealed partial class WGOrbitalMobFallSystem : EntitySystem
 
     private void SeverOne(EntityUid uid, BodyPartType type, bool wounds)
     {
-        var parts = _body.GetBodyChildrenOfType(uid, type).Where(p => p.Component.CanSever).ToArray();
+        var parts = _body.GetBodyChildrenOfType(uid, type).Where(p => p.Component.CanSever && _wolfBody.MayDetach(p.Id)).ToArray();
         if (parts.Length == 0)
             return;
         var part = _random.Pick(parts).Id;

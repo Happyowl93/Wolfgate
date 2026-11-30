@@ -7,6 +7,7 @@ using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
+using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
@@ -86,7 +87,7 @@ public sealed partial class BodyRigSystem
         SubscribeLocalEvent<PolymorphedEntityComponent, ComponentStartup>(OnPolymorphing);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartRemovedEvent>(OnPartRemoved);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyPartAddedEvent>(OnPartAdded);
-        SubscribeLocalEvent<BodyRigLimbsComponent, WolfmedSeverAttemptEvent>(OnSeverAttempt);
+        SubscribeLocalEvent<BodyRigLimbsComponent, WolfmedDetachAttemptEvent>(OnDetachAttempt);
         SubscribeLocalEvent<BodyRigLimbsComponent, RejuvenateEvent>(OnRejuvenate, after: new[] { typeof(BodyRejuvenateSystem) });
         SubscribeLocalEvent<BodyRigGrantedPartComponent, BodyPartComponentsModifyEvent>(OnPartToggled);
     }
@@ -273,8 +274,17 @@ public sealed partial class BodyRigSystem
         }
 
         // Every part that carries the body counts; losing them all must not knock down a body that never had any.
-        _body.WgSetRequiredLegs((uid, body), BodyRigRules.Count(rig, BodyRigAbility.Moves));
+        var movers = BodyRigRules.Count(rig, BodyRigAbility.Moves);
+        _body.WgSetRequiredLegs((uid, body), movers);
         _body.UpdateMovementSpeed(uid, body);
+
+        // Nothing it stands on can be shot from under it, and it pays for that in speed.
+        if (movers == 0 && limbs.Speed is { } own)
+        {
+            var share = Math.Clamp(_cfg.GetCVar(BodyRigCVars.LeglessSpeed), 0f, 1f);
+            _movement.ChangeBaseSpeed(uid, own.Walk * share, own.Sprint * share, own.Acceleration);
+            _movement.RefreshMovementSpeedModifiers(uid);
+        }
 
         // What aiming at a zone with several limbs goes by, and what examining and the health analyzer call them.
         foreach (var (entity, index) in limbs.Parts)
@@ -504,7 +514,7 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>What the torso or head is drawn on stays: without it they would be drawn nowhere.</summary>
-    private void OnSeverAttempt(Entity<BodyRigLimbsComponent> ent, ref WolfmedSeverAttemptEvent args)
+    private void OnDetachAttempt(Entity<BodyRigLimbsComponent> ent, ref WolfmedDetachAttemptEvent args)
     {
         if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Core & 1UL << part) != 0)
             args.Cancelled = true;

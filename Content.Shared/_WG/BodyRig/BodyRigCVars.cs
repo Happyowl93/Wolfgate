@@ -26,6 +26,10 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> MaxMovers =
         CVarDef.Create("wg.body_rig.max_movers", 4, CVar.SERVER | CVar.REPLICATED);
 
+    /// <summary>Speed of a body that nothing carries, as a share of its species'.</summary>
+    public static readonly CVarDef<float> LeglessSpeed =
+        CVarDef.Create("wg.body_rig.legless_speed", 0.7f, CVar.SERVER);
+
     /// <summary>Most parts of one body that have a gear mount.</summary>
     public static readonly CVarDef<int> MaxMounts =
         CVarDef.Create("wg.body_rig.max_mounts", 2, CVar.SERVER | CVar.REPLICATED);

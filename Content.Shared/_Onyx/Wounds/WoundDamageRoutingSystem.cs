@@ -336,6 +336,7 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
 
         var weights = new float[parts.Count];
         var totalWeight = 0f;
+        var wgLimbShare = WgLimbShare((body, host)); // WOLFGATE(BodyRig): spare limbs don't shield a custom body's torso
         for (var i = 0; i < parts.Count; i++)
         {
             var weight = 1f;
@@ -343,6 +344,8 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
                 weight = host.TargetWeights.GetValueOrDefault(part.PartType, 1f);
             if (!float.IsFinite(weight) || weight <= 0f)
                 weight = 1f;
+            if (mode != DamageDistribution.SplitEvenly && TryComp(parts[i], out BodyPartComponent? wgPart) && IsWgLimb(wgPart)) // WOLFGATE(BodyRig)
+                weight *= wgLimbShare; // WOLFGATE(BodyRig)
             if (mode == DamageDistribution.SplitWithVariation && variation > 0f)
                 weight *= _random.NextFloat() * variation + 1f;
             weights[i] = weight;
@@ -539,6 +542,7 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
 
         var candidates = new List<(EntityUid Part, float Weight)>();
         var totalWeight = 0f;
+        var wgLimbShare = WgLimbShare((body, host)); // WOLFGATE(BodyRig): spare limbs don't shield a custom body's torso
         foreach (var (part, component) in _body.GetBodyChildren(body))
         {
             if (!HasComp<WoundableComponent>(part))
@@ -547,6 +551,9 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
             var weight = host.TargetWeights.GetValueOrDefault(component.PartType, 1f);
             if (weight <= 0f)
                 continue;
+
+            if (IsWgLimb(component)) // WOLFGATE(BodyRig)
+                weight *= wgLimbShare; // WOLFGATE(BodyRig)
 
             candidates.Add((part, weight));
             totalWeight += weight;

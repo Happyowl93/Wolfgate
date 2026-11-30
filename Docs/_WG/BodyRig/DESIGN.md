@@ -76,10 +76,14 @@ Where the code differs from the plan below, and why:
   groin zone, wounded, cut off, with no organs. Every limb now hangs from the nearest part it is drawn on that is a
   body part, so it is lost with it; a hand or foot drawn straight on the torso still goes on an arm or leg of its
   side. The species' own limbs are moved there rather than made anew, all but hands, which are known by their slot.
-  The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but no hit cuts it
-  off, and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
+  The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but nothing takes it
+  off: no hit, blast, fall or machine (`WolfmedDetachAttemptEvent`, asked by `WolfmedBodySystem.TryDetachPart`), and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
   leaves their sockets on the torso empty: rejuvenation leaves those alone (`BodyRigSystem.Restores`) and fits the body
   again if a limb is missing, and the synthetic HUD reports a missing limb of a custom body only when its zone has none.
+- **Shapes that would pay.** A custom body's limbs together weigh no more than a human's in a blast or a hit with no
+  aim (`WgLimbShare`), and a blast picks the kind of limb it takes before the limb, so spare limbs shield nothing. A
+  body nothing carries can't be crippled and moves at `wg.body_rig.legless_speed` of its species' speed. One pair of
+  cuffs binds every hand. A tail holds an arm's pain at most, a segment a leg's.
 - **What other systems make of an odd body.** A foot counts as lost, and slows, only if the body was made with it
   (`BodyRigSocketsComponent.Open`). Armour for the torso protects tails and segments and hides their wounds
   (`WolfmedPartArmorSystem.Includes`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
@@ -129,8 +133,8 @@ Where the code differs from the plan below, and why:
   (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
 - **Gameplay** follows the body at profile load: arms, hands, legs and feet are added from the species' or the
   human prototypes or removed without injury events, `RequiredLegs` is the leg count, and a lost part clears its
-  bit so the variant without it is drawn. Gloves and shoes are refused without hands and feet, as the check Shitmed
-  has for it never matches a humanoid's slots; what is put on by force (a modsuit, spawn gear) still goes on. Other
+  bit so the variant without it is drawn. Gloves are refused when nothing holds items and shoes when nothing carries the body, as the check Shitmed
+  has for it never matches a humanoid's slots; a hoof takes shoes and a grasping tail gloves; what is put on by force (a modsuit, spawn gear) still goes on. Other
   warped slots are not closed. A part joins the body only in a slot whose name contains its own ("left arm"), and a
   hand is named after its slot, so further limbs of a side go in numbered slots ("left arm 1", "left hand 1").
 - **Pixels are read by each side.** The sandbox lets shared code write an image's pixels but not read them, so
@@ -331,7 +335,7 @@ The character keeps its species' body prototype, organs and Biotype. After that 
 - **Hands** follow from the hand parts through `HandsSystem.TryAddHand`. Grep for the hard-coded `"left hand"` and
   `"right hand"` hand names and make each of them cope with a body that lacks that hand.
 - **Legs**: `RequiredLegs` is set to the body's leg count, so a four-legged body loses a quarter of its speed per
-  lost leg and a legless body moves at the base speed and never falls for lack of legs.
+  lost leg and a legless body moves more slowly and never falls for lack of legs.
 - **Slots**: a warped slot that no present part wears is closed. There is no slot-disabling API, so cancel the
   equip attempt and show the slot as blocked; a loadout item for a closed slot goes to the bag or the floor. A body
   with no feet therefore has no magboots, which is a real cost and needs no extra rule.
