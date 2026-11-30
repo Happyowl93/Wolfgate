@@ -272,17 +272,13 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         var sprite = new Entity<SpriteComponent?>(ent, spriteComp);
         RemoveErase(sprite);
         _standing.Remove(ent);
-        for (var i = 0; i < MaxLayers; i++)
+        foreach (var key in ent.Comp.ClientCustomMarkingLayers)
         {
-            for (var piece = WholeBody; piece < BodyRigRules.MaxLoopsCap; piece++)
-            {
-                foreach (var key in new[] { OnLoop(LayerKey(i), piece), OnLoop(GlowKey(i), piece) })
-                {
-                    _bodyRig.ReleaseLayer(ent, key);
-                    _sprite.RemoveLayer(sprite, key, false);
-                }
-            }
+            _bodyRig.ReleaseLayer(ent, key);
+            _sprite.RemoveLayer(sprite, key, false);
         }
+
+        ent.Comp.ClientCustomMarkingLayers.Clear();
 
         // On a custom body the body's parts own the art, and erase masks don't apply.
         var rig = RigOf(ent);
@@ -339,6 +335,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
                     NoteStanding(ent, shown.Rsi);
                     _sprite.LayerMapSet(sprite, key, layer);
+                    ent.Comp.ClientCustomMarkingLayers.Add(key);
                     _sprite.LayerSetVisible(sprite, layer, visible);
                     if (rig != null)
                         PlaceOnRig(sprite, marking, canvas, key, layer, shown.Rsi, poses!, posed => posed.Rsi, piece, visible);
@@ -353,6 +350,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Glow, depth);
                     NoteStanding(ent, shown.Glow);
                     _sprite.LayerMapSet(sprite, key, layer);
+                    ent.Comp.ClientCustomMarkingLayers.Add(key);
                     spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                     _sprite.LayerSetVisible(sprite, layer, visible);
                     if (rig != null)

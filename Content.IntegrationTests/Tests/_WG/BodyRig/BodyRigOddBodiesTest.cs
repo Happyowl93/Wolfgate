@@ -32,6 +32,7 @@ using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Armor;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Wounds;
+using Robust.Client.GameObjects;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -115,6 +116,91 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
     private float Sprint => SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
 
     private EntityUid Only(BodyPartType type) => _bodies.GetBodyChildrenOfType(SPlayer, type).Single().Id;
+
+    /// <summary>A foot a leg is drawn on, and a hand an arm is, aren't put on that leg or arm.</summary>
+    [Test]
+    public async Task NothingHangsFromItself()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            foreach (var side in new[] { BodyRigSide.Left, BodyRigSide.Right })
+            {
+                foreach (var (end, limb) in new[] { (BodyRigKind.Foot, BodyRigKind.Leg), (BodyRigKind.Hand, BodyRigKind.Arm) })
+                {
+                    var first = rig.Parts.FindIndex(p => p.Kind == end && p.Side == side);
+                    var second = rig.Parts.FindIndex(p => p.Kind == limb && p.Side == side);
+                    rig.Parts[first].Parent = 0;
+                    rig.Parts[second].Parent = first;
+                }
+            }
+
+            Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
+            foreach (var body in new[] { rig, _human.Clone(), rig })
+            {
+                Fit(body);
+                var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+                Assert.That(limbs.Shows, Has.Count.EqualTo(limbs.Parts.Count));
+                for (var i = 0; i < body.Parts.Count; i++)
+                {
+                    if (body.Parts[i].Kind is not (BodyRigKind.Arm or BodyRigKind.Hand or BodyRigKind.Leg or BodyRigKind.Foot))
+                        continue;
+
+                    Assert.That(_bodies.BodyHasChild(SPlayer, limbs.Shows[i]), Is.True, body.Parts[i].Name);
+                    Assert.That(_bodies.GetParentPartOrNull(limbs.Shows[i]), Is.EqualTo(limbs.Shows[body.Parts[i].Parent]), body.Parts[i].Name);
+                }
+            }
+
+            // Refused before anything is taken off.
+            var arm = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            var hand = _bodies.GetParentPartOrNull(arm)!.Value;
+            Assert.That(_bodies.WgMovePart(hand, arm, "left hand 9"), Is.False);
+            Assert.That(_bodies.BodyHasChild(SPlayer, hand), Is.True);
+        });
+    }
+
+    /// <summary>What was drawn on the species' body shows again when the custom one is taken off.</summary>
+    [Test]
+    public async Task WoundsShowWhenTheBodyComesOff()
+    {
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var hash = ServerBodyRigSystem.Hash(_human);
+        await Server.WaitPost(() =>
+        {
+            var slash = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Slash"), 40);
+            SEntMan.System<WoundDamageRoutingSystem>().TryApplyPartDamage(SPlayer, Only(BodyPartType.Torso), slash, ignoreResistances: true);
+        });
+        await RunTicks(30);
+
+        HashSet<string> Shown()
+        {
+            var sprite = CEntMan.GetComponent<SpriteComponent>(CPlayer);
+            return new[] { "ChestBrute", "WolfmedWoundChest" }
+                .Where(key => sprite.LayerMapTryGet(key, out var index) && sprite[index].Visible)
+                .ToHashSet();
+        }
+
+        var before = new HashSet<string>();
+        await Client.WaitPost(() => before = Shown());
+        Assert.That(before, Is.Not.Empty, "The wound isn't drawn at all.");
+        await Client.WaitPost(() => client.Remember(hash, _human));
+        await Server.WaitPost(() => Fit(_human));
+        await RunTicks(30);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(client.IsWorn(CPlayer), Is.True);
+            Assert.That(Shown(), Is.Empty);
+        });
+
+        // Here only, as more damage would draw the wound anew by itself.
+        await Client.WaitAssertion(() =>
+        {
+            CEntMan.GetComponent<HumanoidAppearanceComponent>(CPlayer).BodyRig = null;
+            client.Refresh(CPlayer);
+            Assert.That(client.IsWorn(CPlayer), Is.False);
+            Assert.That(Shown(), Is.SupersetOf(before));
+        });
+    }
 
     /// <summary>Feet a custom body never had don't slow it; one it loses does, until it is back.</summary>
     [Test]

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Numerics;
 using Content.Shared._WG.CustomMarkings;
+using Content.Shared._WG.MappingMode;
 using Robust.Client.Utility;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -66,17 +67,13 @@ public static class CustomMarkingPng
             : CustomMarkingRules.FrameSize;
     }
 
-    /// <summary>The width and height in a PNG's header.</summary>
+    /// <summary>The width and height in a PNG's header; false for what isn't a PNG, which must not be decoded.</summary>
     private static bool TryGetSize(byte[] png, out uint width, out uint height)
     {
-        width = height = 0;
-        // The signature, then IHDR's length and type, then its width and height.
-        if (png.Length < 24 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R')
-            return false;
-
-        width = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16));
-        height = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20));
-        return true;
+        var read = WGMappingPngHeader.TryReadSize(png, out var w, out var h);
+        width = (uint) w;
+        height = (uint) h;
+        return read;
     }
 
     /// <summary>Reads a PNG saved in another colour space at full depth and brings its pixels to sRGB.</summary>

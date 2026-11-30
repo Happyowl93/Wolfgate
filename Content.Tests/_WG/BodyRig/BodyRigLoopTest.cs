@@ -16,6 +16,29 @@ public sealed class BodyRigLoopTest
 {
     private const int Size = BodyRigRules.FrameSize;
 
+    /// <summary>A part taken off the one that loops takes nothing of the loop along.</summary>
+    [Test]
+    public void LoopsLetGoOfDetachedParts()
+    {
+        var document = new StudioDocument();
+        var body = _template.Clone();
+        var root = StudioBody.Add(body, 0, "Ear");
+        var tip = StudioBody.Add(body, root, "Tip");
+        body.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Loop, Part = root, Name = "Twitch" });
+        var frame = new BodyRigFrame();
+        frame.Ensure(root).X[0] = 1;
+        frame.Ensure(tip).X[0] = 2;
+        body.Animations[^1].Frames.Add(frame);
+        document.NewBody(body, "Body");
+
+        document.EditBody(edited => edited.Parts[tip].Name = "Still on it");
+        Assert.That(document.Body!.Animations[^1].Frames[0].Parts, Has.Count.EqualTo(2));
+        document.EditBody(edited => edited.Parts[tip].Parent = 0);
+        Assert.That(document.Body!.Animations[^1].Frames[0].Parts.Select(p => p.Part), Is.EqualTo(new[] { root }));
+        document.Undo();
+        Assert.That(document.Body!.Animations[^1].Frames[0].Parts, Has.Count.EqualTo(2));
+    }
+
     private static readonly int[] Up = { -1, -1, -1, -1 };
 
     private BodyRigHuman _human = default!;

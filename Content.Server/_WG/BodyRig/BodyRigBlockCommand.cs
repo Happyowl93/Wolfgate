@@ -25,7 +25,12 @@ public sealed partial class BodyRigBlockCommand : LocalizedEntityCommands
             return;
         }
 
-        var found = await _bodyRig.SetBlocked(args[0], blocked, shell.Player?.Name ?? "Server");
+        if (await _bodyRig.TrySetBlocked(args[0], blocked, shell.Player?.Name ?? "Server") is not { } found)
+        {
+            shell.WriteError(Loc.GetString("cmd-bodyrigblock-failed"));
+            return;
+        }
+
         shell.WriteLine(Loc.GetString(!found ? "cmd-bodyrigblock-unknown"
             : blocked ? "cmd-bodyrigblock-blocked"
             : "cmd-bodyrigblock-unblocked"));

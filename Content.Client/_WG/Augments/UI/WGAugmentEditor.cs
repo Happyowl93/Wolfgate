@@ -628,7 +628,8 @@ public sealed partial class WGAugmentEditor : BoxContainer
     /// <summary>The part's implants, each toggled on or off, greyed when the part can't take it.</summary>
     private void AddImplants(WGAugmentPlace host, List<WGAugmentPrototype> implants)
     {
-        var slots = WGAugmentRules.ImplantSlots(host, _choices, _claimed, _proto);
+        WGAugmentPlace? above = _body == null ? null : WGAugmentLayout.Above(_body.Rig, _body.Parts, host);
+        var slots = WGAugmentRules.ImplantSlots(host, _choices, _claimed, _proto, _body != null, above);
         var synthetic = WGAugmentRules.Synthetic(_profile!.Species,
             host,
             _choices,
@@ -637,7 +638,7 @@ public sealed partial class WGAugmentEditor : BoxContainer
             _factory,
             _profile.Biotype,
             _body != null,
-            _body == null ? null : WGAugmentLayout.Above(_body.Rig, _body.Parts, host));
+            above);
         var used = implants.Count(i => _implants.Contains(new WGAugmentPick(i.ID, host.Index)));
         _part.AddChild(_theme.Section(Loc.GetString("wg-augments-implants", ("used", used), ("slots", slots)), new Pips(used, slots, _theme.Accent, _theme.Faint)));
 

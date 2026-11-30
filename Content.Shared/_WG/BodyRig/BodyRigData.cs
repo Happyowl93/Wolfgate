@@ -199,6 +199,10 @@ public sealed class BodyRigPart
     /// </summary>
     public byte[] Pixels = Array.Empty<byte>();
 
+    /// <summary>How many of its pixels show, where the server keeps a body without its art.</summary>
+    [NonSerialized]
+    public int? Area;
+
     public BodyRigKind Kind;
 
     public BodyRigAbility Abilities;

@@ -89,15 +89,21 @@ public sealed partial class CharacterStudioWindow
             StudioMode.Anchors when AnchorChoices(_doc.Body!).Count == 0 => Loc.GetString("wg-character-studio-reason-loop-items"),
             StudioMode.Clothing or StudioMode.Frame when PoseFrame != null => Loc.GetString("wg-character-studio-reason-standing"),
             StudioMode.Frame when _doc.Body!.Canvas == BodyRigRules.FrameSize => Loc.GetString("wg-character-studio-reason-frame"),
+            StudioMode.Frame when Art.Size != _doc.Body!.Canvas => Loc.GetString("wg-character-studio-reason-frame-canvas"),
             _ => null,
         };
     }
 
-    private void UpdateMode()
+    /// <summary>Goes back to drawing when the mode has nothing to work on any more.</summary>
+    private void CheckMode()
     {
         if (ModeReason(_mode) != null)
             _mode = StudioMode.Draw;
+    }
 
+    private void UpdateMode()
+    {
+        CheckMode();
         foreach (var (mode, button) in _modeButtons)
         {
             button.Pressed = mode == _mode;
@@ -422,6 +428,20 @@ public sealed partial class CharacterStudioWindow
         _sketch.Change(art => MoveArt(art, by));
         Commit();
         UpdateDrawing();
+    }
+
+    /// <summary>Whether moving a part that shows nothing in this facing moves something all the same.</summary>
+    private bool MovesMore(int index)
+    {
+        if (_doc.Body is not { } body)
+            return false;
+
+        var part = body.Parts[index];
+        return body.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Get(index)?.Pixels != null))
+               || _withAttached.Pressed
+               && (StudioBody.Subtree(body, index).Count > 1
+                   || BodyRigRules.TakesAnchor(part, BodyRigAnchorSlot.Hand)
+                   || BodyRigRules.TakesAnchor(part, BodyRigAnchorSlot.Mount));
     }
 
     /// <summary>Moves what hangs from a part whose art was moved, and the items and gear on them.</summary>

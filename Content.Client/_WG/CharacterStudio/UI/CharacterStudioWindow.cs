@@ -276,6 +276,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     {
         EndStroke();
         StopPlaying();
+        if (pick != _pick)
+            _lineEnd = null;
+
         _pick = pick;
         CheckPick();
         LoadSketch();
@@ -296,6 +299,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <param name="edited">Whether the character looks different now, so the dolls have to catch up.</param>
     private void Changed(bool edited = true)
     {
+        // Before the inspector, which shows what goes with the mode.
+        var dressing = _mode == StudioMode.Clothing;
+        CheckMode();
         _filling = true;
         try
         {
@@ -316,6 +322,10 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         ShowPoses();
         if (edited)
             SchedulePreview();
+
+        // The dolls show the garment worked on only in that mode.
+        if (dressing && _mode != StudioMode.Clothing)
+            RebuildDolls();
     }
 
     /// <summary>Runs an edit of the body, unless the controls are only being filled in from it.</summary>

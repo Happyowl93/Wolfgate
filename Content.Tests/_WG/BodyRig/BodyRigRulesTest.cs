@@ -270,6 +270,75 @@ public sealed class BodyRigRulesTest
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small"));
     }
 
+    /// <summary>A body whose art is nearly all on what can be cut off would be unseen without it.</summary>
+    [TestCase(BodyRigKind.Arm, false)]
+    [TestCase(BodyRigKind.Tail, false)]
+    [TestCase(BodyRigKind.Segment, false)]
+    [TestCase(BodyRigKind.None, true)]
+    public void CoreIsSeen(BodyRigKind kind, bool valid)
+    {
+        var rig = Simple();
+        rig.Parts[0] = Block("torso", BodyRigKind.Torso, -1, rig.Canvas, 12, 14, 3, 3);
+        rig.Parts[1] = Block("head", BodyRigKind.Head, 0, rig.Canvas, 12, 6, 3, 3);
+        rig.Parts.Add(Block("rest", kind, 0, rig.Canvas, 8, 16, 14, 12));
+        Assert.That(Check(rig), valid ? Is.Null : Is.EqualTo("wg-body-rig-error-small-core"));
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest), Is.Null, "One that was saved is still worn.");
+
+        // What hangs from a limb goes with it.
+        rig.Parts.Add(Block("cloak", BodyRigKind.None, 2, rig.Canvas, 8, 2, 14, 12));
+        Assert.That(Check(rig), valid ? Is.Null : Is.EqualTo("wg-body-rig-error-small-core"));
+        rig.Parts[3].Parent = 0;
+        Assert.That(Check(rig), Is.Null);
+
+        // The torso is kept on by the segment, which then stays too.
+        if (kind != BodyRigKind.Segment)
+            return;
+
+        rig.Parts.RemoveAt(3);
+        rig.Parts[2].Parent = -1;
+        rig.Parts[0].Parent = 2;
+        Assert.That(Check(rig), Is.Null);
+    }
+
+    /// <summary>Anchors listed in another order are the same body.</summary>
+    [Test]
+    public void AnchorOrderIsNothing()
+    {
+        BodyRigData Anchored(params BodyRigAnchorSlot[] slots)
+        {
+            var rig = Simple();
+            foreach (var slot in slots)
+            {
+                rig.Anchors.Add(new BodyRigAnchor { Slot = slot, X = { [0] = (int) slot } });
+            }
+
+            Assert.That(Check(rig), Is.Null);
+            return rig;
+        }
+
+        var one = Anchored(BodyRigAnchorSlot.Back, BodyRigAnchorSlot.Hair, BodyRigAnchorSlot.Mask);
+        var other = Anchored(BodyRigAnchorSlot.Mask, BodyRigAnchorSlot.Back, BodyRigAnchorSlot.Hair);
+        Assert.That(BodyRigCodec.Encode(one, false), Is.EqualTo(BodyRigCodec.Encode(other, false)));
+    }
+
+    /// <summary>Only a PNG is decoded: another format's header could say any size.</summary>
+    [Test]
+    public void SheetsArePngs()
+    {
+        var png = BodyRigCodec.ToPng(Simple().Parts[0].Pixels, BodyRigRules.FrameSize);
+        var side = BodyRigRules.FrameSize * 2;
+        Assert.That(BodyRigCodec.HasSize(png, side, side), Is.True);
+        Assert.That(BodyRigCodec.HasSize(png, side, side * 2), Is.False);
+        Assert.That(BodyRigCodec.HasSize(png[..20], side, side), Is.False);
+        foreach (var at in new[] { 0, 1, 7, 11, 12 })
+        {
+            var broken = (byte[]) png.Clone();
+            broken[at] ^= 1;
+            Assert.That(BodyRigCodec.HasSize(broken, side, side), Is.False, $"Byte {at} isn't looked at.");
+            Assert.That(BodyRigCodec.FromPng(broken, BodyRigRules.FrameSize, BodyRigTestPixels.Read), Is.Null);
+        }
+    }
+
     /// <summary>A 64 canvas counts only what lies inside the frame towards the minimum size.</summary>
     [Test]
     public void SizeCountsOnlyTheFrame()

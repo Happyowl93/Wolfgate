@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using Content.Shared._WG.MappingMode;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -492,13 +493,12 @@ public static class BodyRigCodec
         return pixels;
     }
 
-    /// <summary>Whether a PNG's header gives this size, read before decoding so no other size is allocated.</summary>
+    /// <summary>
+    /// Whether these bytes are a PNG of this size, read before decoding so that no other size is allocated and no
+    /// other format is decoded.
+    /// </summary>
     public static bool HasSize(byte[] png, int width, int height)
     {
-        if (png.Length < 24 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R')
-            return false;
-
-        return BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16)) == width
-               && BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20)) == height;
+        return WGMappingPngHeader.TryReadSize(png, out var w, out var h) && w == width && h == height;
     }
 }

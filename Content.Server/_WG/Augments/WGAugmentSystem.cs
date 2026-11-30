@@ -87,9 +87,13 @@ public sealed partial class WGAugmentSystem : EntitySystem
                 case WGAugmentKind.Missing:
                     if (FindLimb(ent, slot) is { } missing)
                     {
-                        if (TryComp<BodyRigLimbsComponent>(ent, out var limbs))
-                            _bodyRig.Lose((ent, limbs), missing.Id);
+                        TryComp<BodyRigLimbsComponent>(ent, out var limbs);
+                        if (limbs != null && !_bodyRig.Lose((ent, limbs), missing.Id))
+                            break;
+
                         CutLoose(ent, missing, keepHands: false);
+                        if (limbs != null)
+                            _bodyRig.Lost((ent, limbs));
                     }
                     break;
                 case WGAugmentKind.Organ when augment.Organ is { } organ:

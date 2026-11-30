@@ -38,6 +38,32 @@ public abstract partial class ServerDbBase
         IReadOnlyCollection<string>? worn = null,
         CancellationToken cancel = default)
     {
+        Task<BodyRigSaveResult> Save() => SaveBodyRigOnce(userId, id, name, hash, data, limit, dailyLimit, slot, part, worn, cancel);
+
+        try
+        {
+            return await Save();
+        }
+        catch (DbUpdateException)
+        {
+            // Somebody else saved the same body, or it was cleared out, in between. The second time that is known.
+            return await Save();
+        }
+    }
+
+    private async Task<BodyRigSaveResult> SaveBodyRigOnce(
+        Guid userId,
+        int id,
+        string name,
+        string? hash,
+        byte[]? data,
+        int limit,
+        int dailyLimit,
+        int? slot,
+        bool part,
+        IReadOnlyCollection<string>? worn,
+        CancellationToken cancel)
+    {
         await using var db = await GetDb(cancel);
         var ctx = db.DbContext;
 
@@ -287,11 +313,18 @@ public abstract partial class ServerDbBase
     {
         await using var db = await GetDb(cancel);
 
-        var body = await db.DbContext.WolfgateBodyRig.SingleOrDefaultAsync(b => b.Hash == hash, cancel);
-        if (body == null)
+        // Without its art, which can be large.
+        var uploader = await db.DbContext.WolfgateBodyRig
+            .Where(b => b.Hash == hash)
+            .Select(b => (Guid?) b.UploaderUserId)
+            .SingleOrDefaultAsync(cancel);
+        if (uploader == null)
             return null;
 
-        body.Blocked = blocked;
+        await db.DbContext.WolfgateBodyRig
+            .Where(b => b.Hash == hash)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.Blocked, blocked), cancel);
+
         var entries = await db.DbContext.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
         foreach (var entry in entries)
         {
@@ -301,7 +334,7 @@ public abstract partial class ServerDbBase
         }
 
         await db.DbContext.SaveChangesAsync(cancel);
-        return (body.UploaderUserId, entries.ConvertAll(e => e.PlayerUserId));
+        return (uploader.Value, entries.ConvertAll(e => e.PlayerUserId));
     }
 
     public async Task<(int Found, int Deleted)> PurgeUnusedBodyRigsAsync(TimeSpan keep, CancellationToken cancel = default)

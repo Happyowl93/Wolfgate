@@ -149,6 +149,8 @@ public sealed partial class BodyRigSystem : EntitySystem
             catch (InvalidOperationException) when (attempt < 60)
             {
                 await Task.Delay(50);
+                if (session.Status == SessionStatus.Disconnected)
+                    return;
             }
             catch (Exception e)
             {
@@ -381,7 +383,17 @@ public sealed partial class BodyRigSystem : EntitySystem
             if (!BodyRigRules.IsValidHash(hash) || !Spend(_requestBudgetFull, session, RequestRefill, RequestBudget))
                 continue;
 
-            var data = Enabled ? await GetData(hash) : null;
+            byte[]? data = null;
+            if (Enabled)
+            {
+                var reading = GetData(hash);
+                data = await reading;
+
+                // Blocked or saved while it was read.
+                if (_data.GetValueOrDefault(hash) != reading)
+                    data = await GetData(hash);
+            }
+
             if (session.Status == SessionStatus.Disconnected)
                 return;
 
@@ -431,7 +443,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
     }
 
-    /// <summary>The decoded body for a hash, or null when there is none to use.</summary>
+    /// <summary>The decoded body for a hash, without its art, or null when there is none to use.</summary>
     public async Task<BodyRigData?> GetBody(string hash)
     {
         for (var attempt = 0; attempt < MaxReads; attempt++)
@@ -459,7 +471,37 @@ public sealed partial class BodyRigSystem : EntitySystem
     private static BodyRigData? Decode(byte[]? data)
     {
         var rig = BodyRigCodec.Decode(data, BodyRigPixels.Read);
-        return rig != null && BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest) == null ? rig : null;
+        if (rig == null || BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest) != null)
+            return null;
+
+        // Only clients draw it, and the art of many bodies is a lot to keep.
+        foreach (var part in rig.Parts)
+        {
+            part.Area = BodyRigRules.OpaquePixels(part);
+            part.Pixels = Array.Empty<byte>();
+        }
+
+        foreach (var part in rig.Animations.SelectMany(animation => animation.Frames).SelectMany(frame => frame.Parts))
+        {
+            if (part.Pixels != null)
+                part.Pixels = Array.Empty<byte>();
+        }
+
+        return rig;
+    }
+
+    /// <summary>As <see cref="SetBlocked"/>, for callers nothing waits for; what goes wrong is logged. Null when something did.</summary>
+    public async Task<bool?> TrySetBlocked(string hash, bool blocked, string actor)
+    {
+        try
+        {
+            return await SetBlocked(hash, blocked, actor);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"{(blocked ? "Blocking" : "Unblocking")} custom body {hash} threw: {e}");
+            return null;
+        }
     }
 
     /// <summary>
@@ -535,7 +577,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             Category = VerbCategory.Admin,
             Impact = LogImpact.High,
             ConfirmationPopup = true,
-            Act = async () => await SetBlocked(hash, true, admin),
+            Act = async () => await TrySetBlocked(hash, true, admin),
         });
     }
 

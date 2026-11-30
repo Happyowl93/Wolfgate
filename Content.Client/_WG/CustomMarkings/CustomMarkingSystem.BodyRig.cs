@@ -93,16 +93,13 @@ public sealed partial class CustomMarkingSystem
     /// <summary>An index moved past the markings' layers already there, so later markings go over earlier ones.</summary>
     private int OverMarkings(Entity<SpriteComponent?> sprite, int index)
     {
-        for (var i = 0; i < MaxLayers; i++)
-        {
-            for (var looped = WholeBody; looped < BodyRigRules.MaxLoopsCap; looped++)
-            {
-                if (_sprite.LayerMapTryGet(sprite, OnLoop(LayerKey(i), looped), out var lit, false) && lit == index)
-                    index++;
+        if (!TryComp<HumanoidAppearanceComponent>(sprite, out var humanoid))
+            return index;
 
-                if (_sprite.LayerMapTryGet(sprite, OnLoop(GlowKey(i), looped), out var glow, false) && glow == index)
-                    index++;
-            }
+        foreach (var key in humanoid.ClientCustomMarkingLayers)
+        {
+            if (_sprite.LayerMapTryGet(sprite, key, out var layer, false) && layer == index)
+                index++;
         }
 
         return index;
@@ -301,6 +298,10 @@ public sealed partial class CustomMarkingSystem
 
         var looped = new List<int>(PiecesOf(rig, marking.Placement, canvas));
         key.Append('|').Append(piece).Append('|').Append(step);
+        // The same art is drawn another way there, even on a body without a hair anchor, whose map is the same.
+        if (IsHairAnchored(marking.Placement, canvas))
+            key.Append("|hair");
+
         if (posed != null)
             key.Append('|').Append(posed.Trigger).Append('|').Append(posed.Number).Append('|').Append(posed.Index);
 

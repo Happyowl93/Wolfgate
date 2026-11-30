@@ -152,7 +152,11 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Shows a frame on the canvas, without touching whether the frames are playing.</summary>
     private void ShowFrame(int frame)
     {
-        _frame = Math.Clamp(frame, 0, Art.Frames - 1);
+        frame = Math.Clamp(frame, 0, Art.Frames - 1);
+        if (frame != _frame)
+            _lineEnd = null;
+
+        _frame = frame;
         _canvas.ArtFrame = _frame;
     }
 

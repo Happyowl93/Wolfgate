@@ -55,6 +55,7 @@ choice), `WGLimbComponent` (a limb's order and size, set by `BodyRigSystem.FitLi
 
 - [`Content.Client/_Shitmed/UserInterface/Systems/Targeting/TargetingUIController.cs`](../../../Content.Client/_Shitmed/UserInterface/Systems/Targeting/TargetingUIController.cs)
   - which of the zone's limbs
+  - the server's answer to the last pick may not be here yet
   - any of the zone's limbs
   - the same zone again is the next of its limbs
 - [`Content.Server/_Onyx/Medical/Tourniquet/TourniquetSystem.cs`](../../_Onyx/Medical/Tourniquet/TourniquetSystem.cs): of several limbs in the zone, the one picked or the worst that bleeds

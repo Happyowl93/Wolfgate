@@ -9,6 +9,7 @@ using Content.Shared._WG.Modsuits.Components;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
+using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -58,6 +59,9 @@ public sealed partial class CharacterStudioWindow
     private string? _localKey;
 
     private BodyRigData? _localBody;
+
+    /// <summary>The character the dolls were made of.</summary>
+    private HumanoidCharacterProfile? _dollsOf;
 
     /// <summary>Whether the dolls were made with a custom body.</summary>
     private bool _dollsCustom;
@@ -213,6 +217,17 @@ public sealed partial class CharacterStudioWindow
         }
 
         DressBody();
+        // Only a doll that wears a custom body can be turned, which these may do from now on.
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (_dolls[f] is { } doll)
+                _bodies.SetFacing(doll, Directions[f]);
+        }
+
+        if (_body is { } shown)
+            _bodies.SetFacing(shown, Directions[Facing]);
+
+        FaceOutfitDolls();
         if (old != null)
             _bodies.ForgetLocal(old);
 
@@ -229,7 +244,15 @@ public sealed partial class CharacterStudioWindow
     /// </summary>
     private string? RegisterBody()
     {
-        if (_doc.Body is not { } body || ReferenceEquals(body, _localBody))
+        if (_doc.Body is not { } body)
+        {
+            var gone = _localKey;
+            _localKey = null;
+            _localBody = null;
+            return gone;
+        }
+
+        if (ReferenceEquals(body, _localBody))
             return null;
 
         if (!BodyRigRules.IsDrawable(BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest)))
@@ -249,6 +272,7 @@ public sealed partial class CharacterStudioWindow
         if (_character == null)
             return;
 
+        _dollsOf = _character;
         var old = RegisterBody();
         _dollsCustom = _doc.Body != null;
         // The studio puts its own body and markings on them.

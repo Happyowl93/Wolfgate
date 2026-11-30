@@ -73,6 +73,7 @@ public sealed partial class CharacterStudioWindow
     private WolfgateColorPicker _colour = default!;
     private Slider _opacity = default!;
     private FloatSpinBox _opacityValue = default!;
+    private BoxContainer _ownColours = default!;
     private BoxContainer _usedColours = default!;
     private Label _noUsedColours = default!;
     private CustomMarkingIconButton _symmetry = default!;
@@ -278,21 +279,9 @@ public sealed partial class CharacterStudioWindow
         _opacity.OnValueChanged += _ => _opacityValue.Value = MathF.Round(_opacity.Value);
         _opacityValue.OnValueChanged += args => _opacity.Value = args.Value;
 
-        var strength = Row();
-        if (_character is { } character)
-        {
-            foreach (var (colour, name) in new[]
-                     {
-                         (character.Appearance.SkinColor, "skin"),
-                         (character.Appearance.HairColor, "hair"),
-                         (character.Appearance.FacialHairColor, "facial-hair"),
-                         (character.Appearance.EyeColor, "eyes"),
-                     })
-            {
-                strength.AddChild(Swatch(colour, Loc.GetString($"wg-custom-marking-editor-colour-{name}")));
-            }
-        }
-
+        _ownColours = Row();
+        FillOwnColours();
+        var strength = Row(_ownColours);
         strength.AddChild(FieldLabel("wg-custom-marking-editor-opacity"));
         strength.AddChild(_opacity);
         strength.AddChild(_opacityValue);
@@ -310,6 +299,25 @@ public sealed partial class CharacterStudioWindow
         };
         colours.AddChild(Row(FieldLabel("wg-character-studio-used-colours"), _usedColours, _noUsedColours));
         return colours;
+    }
+
+    /// <summary>Offers the character's own colours to draw in.</summary>
+    private void FillOwnColours()
+    {
+        _ownColours.RemoveAllChildren();
+        if (_character is not { } character)
+            return;
+
+        foreach (var (colour, name) in new[]
+                 {
+                     (character.Appearance.SkinColor, "skin"),
+                     (character.Appearance.HairColor, "hair"),
+                     (character.Appearance.FacialHairColor, "facial-hair"),
+                     (character.Appearance.EyeColor, "eyes"),
+                 })
+        {
+            _ownColours.AddChild(Swatch(colour, Loc.GetString($"wg-custom-marking-editor-colour-{name}")));
+        }
     }
 
     /// <summary>A block of icon buttons, three to a row.</summary>
@@ -387,12 +395,17 @@ public sealed partial class CharacterStudioWindow
             _canvasHost.InvalidateArrange();
         }
 
-        if (PickedMarking == null || _layer == ArtLayer.Erase && _doc.Body != null)
+        if (PickedMarking == null || _layer == ArtLayer.Erase && EraseReason != null)
             _layer = ArtLayer.Drawing;
 
         CollectOthers();
         UpdateBody();
     }
+
+    /// <summary>Why nothing can be erased with the art picked, or null when it can: masks are only for a species body.</summary>
+    private string? EraseReason => _doc.Body != null ? Loc.GetString("wg-character-studio-reason-erase")
+        : Art.Size != CustomMarkingRules.FrameSize ? Loc.GetString("wg-character-studio-reason-erase-canvas")
+        : null;
 
     /// <summary>What the character's other markings erase and draw over, which counts towards how much may be erased.</summary>
     private void CollectOthers()
@@ -417,7 +430,7 @@ public sealed partial class CharacterStudioWindow
             var moved = _movedBy;
             _movedBy = null;
             // A part moved off the canvas in a frame shows nothing to change, and is moved back all the same.
-            var moves = PoseFrame != null && moved is { } step && step != Vector2i.Zero;
+            var moves = moved is { } step && step != Vector2i.Zero && (PoseFrame != null || MovesMore(_pick.Id));
             if (Art.SamePixels(_committed) && !moves)
                 return;
 
@@ -630,6 +643,9 @@ public sealed partial class CharacterStudioWindow
             && (PickedMarking == null || !_layerButtons.TryGetValue(layer, out var button) || button.Disabled))
             return;
 
+        if (layer != _layer)
+            _lineEnd = null;
+
         _layer = layer;
         if (layer == ArtLayer.Erase && _tool == Tool.Fill)
             _tool = Tool.Pencil;
@@ -780,7 +796,7 @@ public sealed partial class CharacterStudioWindow
             button.Pressed = layer == _layer;
             // A custom body's parts are edited themselves, so it has nothing to erase.
             var tooltip = Loc.GetString($"wg-custom-marking-layer-{layer.ToString().ToLowerInvariant()}-tooltip", ("percent", CustomMarkingErase.MinKeptPercent));
-            Allow(button, tooltip, layer == ArtLayer.Erase && _doc.Body != null ? Loc.GetString("wg-character-studio-reason-erase") : null);
+            Allow(button, tooltip, layer == ArtLayer.Erase ? EraseReason : null);
         }
 
         _canvas.ShowErase = _layer == ArtLayer.Erase;
@@ -933,5 +949,16 @@ public sealed partial class CharacterStudioWindow
         Play(args.DeltaSeconds);
         if (!_released && _profile() is { } character && character != _regularOf)
             FillLayers();
+
+        // The creator is open beside the studio, and the dolls and colours here are the character's.
+        if (_character == _dollsOf || _character is not { } now || _dollsOf is not { } before)
+            return;
+
+        _dollsOf = now;
+        if (now.Species == before.Species && now.Sex == before.Sex && now.Appearance.MemberwiseEquals(before.Appearance))
+            return;
+
+        FillOwnColours();
+        RebuildDolls();
     }
 }

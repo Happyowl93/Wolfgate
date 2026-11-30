@@ -630,7 +630,13 @@ public sealed class BodyRigLimbsTest : InteractionTest
 
         await Client.WaitPost(() => client.SaveAnswered -= Answered);
         Assert.That(error, Is.Null);
-        Assert.That(await Run(() => server.GetBody(hash)), Is.Not.Null, "It is still thought not to be there.");
+        var stored = await Run(() => server.GetBody(hash));
+        Assert.That(stored, Is.Not.Null, "It is still thought not to be there.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored!.Parts.Select(p => p.Area), Is.EqualTo(rig.Parts.Select(BodyRigRules.OpaquePixels)));
+            Assert.That(stored.Parts.Select(p => p.Pixels), Has.All.Empty, "The server keeps art it never draws.");
+        });
 
         EntityUid paused = default;
         MapId map = default;
@@ -649,6 +655,22 @@ public sealed class BodyRigLimbsTest : InteractionTest
             Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(paused).BodyRig, Is.Null);
         });
         Assert.That(await Run(() => server.GetBody(hash)), Is.Null, "A blocked body is still given out.");
+
+        // Nobody is left wearing what they can't be given.
+        EntityUid late = default;
+        await Server.WaitPost(() =>
+        {
+            late = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.System<SharedHumanoidAppearanceSystem>()
+                .LoadProfile(late, HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBodyRig(hash));
+        });
+        for (var i = 0; i < 80 && SEntMan.GetComponent<HumanoidAppearanceComponent>(late).BodyRig != null; i++)
+        {
+            await RunTicks(5);
+        }
+
+        Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(late).BodyRig, Is.Null);
+        await Server.WaitPost(() => SEntMan.DeleteEntity(late));
         await Run(() => server.SetBlocked(hash, false, "test"));
         Assert.That(await Run(() => server.GetBody(hash)), Is.Not.Null);
         await Server.WaitPost(() => SEntMan.System<SharedMapSystem>().DeleteMap(map));

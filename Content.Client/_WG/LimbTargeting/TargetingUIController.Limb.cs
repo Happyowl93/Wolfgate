@@ -24,11 +24,12 @@ public sealed partial class TargetingUIController
             || !_entManager.TryGetComponent<TargetingComponent>(user, out var targeting))
             return;
 
-        if (targeting.Target != part)
+        if (targeting.Target != part || _wgAimed.Part != part)
             CycleTarget(part);
 
+        // A body saved before zones were limited can have limbs past the ones that can be told apart: any of them, then.
         if (WGLimbTargeting.HasLimbs(part))
-            WgSetLimb(part, limb);
+            WgSetLimb(part, limb > WGLimbTargeting.MaxLimb ? (byte) 0 : limb);
     }
 
     private void WgSetLimb(TargetBodyPart part, byte limb)

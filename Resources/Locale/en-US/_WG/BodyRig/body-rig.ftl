@@ -43,6 +43,7 @@ wg-body-rig-error-abilities = A decoration, the torso or the head cannot hold it
 wg-body-rig-error-anchor = An anchor is too far from its initial position.
 wg-body-rig-error-blank = The part has no art.
 wg-body-rig-error-small = Each facing must show a minimum of 60 pixels in the frame. Do not count pixels with an opacity of less than 50%.
+wg-body-rig-error-small-core = Without the limbs, each facing must show a minimum of 30 pixels in the frame.
 wg-body-rig-error-small-frame = In each frame of the animation, each facing must show a minimum of 60 pixels.
 wg-body-rig-error-frames = The animation has too many frames for this server.
 wg-body-rig-error-frames-off = Animations are off on this server. Remove the frames.
@@ -78,6 +79,7 @@ cmd-bodyrigblock-desc = Blocks a custom body by its hash and removes it from all
 cmd-bodyrigblock-help = Usage: { $command } <hash> [blocked: true/false]
 cmd-bodyrigblock-invalid-args = Give a body hash from the admin log. You can also give true or false.
 cmd-bodyrigblock-unknown = No body has that hash.
+cmd-bodyrigblock-failed = The database did not accept the change. The log gives the cause.
 cmd-bodyrigblock-blocked = Body blocked.
 cmd-bodyrigblock-unblocked = Body unblocked.
 

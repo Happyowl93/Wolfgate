@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Server.Popups;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Events;
+using Content.Shared._Shitmed.BodyEffects.Subsystems;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
 using Content.Shared._WG.BodyRig;
@@ -148,9 +149,14 @@ public sealed partial class BodyRigSystem
                 continue;
             }
 
+            var stock = HoldStock(args.Body, tool);
             if (!_body.TryCreatePartSlotAndAttach(args.Part, socket.Slot, tool, socket.Type))
+            {
+                stock?.Active = false;
                 continue;
+            }
 
+            GiveStock(tool, stock);
             EnsureComp<BodyPartReattachedComponent>(tool);
             var attached = new BodyPartAttachedEvent((tool, limb));
             RaiseLocalEvent(args.Body, ref attached);
@@ -158,6 +164,43 @@ public sealed partial class BodyRigSystem
         }
 
         _popup.PopupEntity(Loc.GetString("wg-body-rig-surgery-misfit"), args.Body, args.User);
+    }
+
+    /// <summary>
+    /// Keeps a limb about to be put on a fitted body from making itself a hand or foot: the body says what hangs from
+    /// it, and a slot that limb would make isn't one of the body's.
+    /// </summary>
+    /// <returns>What the limb would have made one with, for <see cref="GiveStock"/>.</returns>
+    public GenerateChildPartComponent? HoldStock(EntityUid body, EntityUid limb)
+    {
+        if (!IsFitted(body) || !TryComp<GenerateChildPartComponent>(limb, out var stock) || stock.Active)
+            return null;
+
+        stock.Active = true;
+        return stock;
+    }
+
+    /// <summary>Puts the hand or foot a limb comes with where the body lacks one on it, if it does.</summary>
+    public void GiveStock(EntityUid limb, GenerateChildPartComponent? stock)
+    {
+        if (stock == null || !TryComp<BodyRigSocketsComponent>(limb, out var sockets))
+            return;
+
+        var made = Spawn(stock.Id, Transform(limb).Coordinates);
+        foreach (var socket in sockets.Open)
+        {
+            if (!TryComp<BodyPartComponent>(made, out var part)
+                || !socket.Takes(part)
+                || !_body.TryCreatePartSlotAndAttach(limb, socket.Slot, made, socket.Type))
+            {
+                continue;
+            }
+
+            stock.ChildPart = made;
+            return;
+        }
+
+        Del(made);
     }
 
     /// <summary>The place a limb goes on a part: its own if that is free, else the first that takes one like it.</summary>

@@ -150,14 +150,28 @@ public sealed partial class BodyRigSystem
         return null;
     }
 
-    /// <summary>Notes that a limb of a fitted body is being taken off without it reading as an injury.</summary>
-    public void Lose(Entity<BodyRigLimbsComponent> ent, EntityUid limb)
+    /// <summary>
+    /// Notes that a limb of a fitted body is being taken off without it reading as an injury. False for one that can't
+    /// come off, as the torso or the head is drawn on it.
+    /// </summary>
+    public bool Lose(Entity<BodyRigLimbsComponent> ent, EntityUid limb)
     {
+        if (ent.Comp.Parts.TryGetValue(limb, out var index) && (ent.Comp.Core & 1UL << index) != 0)
+            return false;
+
         foreach (var (part, _) in _body.GetBodyPartChildren(limb))
         {
             SetPresent(ent, part, false);
             Revoke(ent, part);
         }
+
+        return true;
+    }
+
+    /// <summary>Lists what a fitted body lacks after a limb was taken off without it reading as an injury.</summary>
+    public void Lost(Entity<BodyRigLimbsComponent> ent)
+    {
+        UpdateSockets(ent);
     }
 
     /// <summary>The limbs a body is built with, by type and side.</summary>

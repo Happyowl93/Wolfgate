@@ -70,6 +70,8 @@ public static class StudioChecklist
         {
             if (BodyRigRules.FramePixels(body, f) < limits.MinPixels)
                 tasks.Add(new StudioTask("wg-character-studio-task-small", true, -1, limits.MinPixels, UI.StudioMode.Draw, f));
+            else if (BodyRigRules.CorePixels(body, f) < BodyRigRules.CoreMinimum(limits.MinPixels))
+                tasks.Add(new StudioTask("wg-character-studio-task-small-core", true, -1, BodyRigRules.CoreMinimum(limits.MinPixels), UI.StudioMode.Draw, f));
         }
 
         void Over(string loc, List<int> parts, int max)

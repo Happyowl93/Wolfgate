@@ -317,7 +317,17 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             if (!CustomMarkingRules.IsValidHash(hash) || !Spend(_artBudgetFull, session, ArtRequestRefill, ArtRequestBudget))
                 continue;
 
-            var art = Enabled ? await GetArt(hash) : null;
+            CustomMarkingStoredArt? art = null;
+            if (Enabled)
+            {
+                var reading = GetArt(hash);
+                art = await reading;
+
+                // Blocked while it was read.
+                if (_art.GetValueOrDefault(hash) != reading)
+                    art = await GetArt(hash);
+            }
+
             if (session.Status == SessionStatus.Disconnected)
                 return;
 
@@ -406,6 +416,20 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         return true;
     }
 
+    /// <summary>As <see cref="SetBlocked"/>, for callers nothing waits for; what goes wrong is logged. Null when something did.</summary>
+    public async Task<bool?> TrySetBlocked(string hash, bool blocked, string actor)
+    {
+        try
+        {
+            return await SetBlocked(hash, blocked, actor);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"{(blocked ? "Blocking" : "Unblocking")} custom marking art {hash} threw: {e}");
+            return null;
+        }
+    }
+
     private void OnGetVerbs(GetVerbsEvent<Verb> args)
     {
         if (!TryComp<HumanoidAppearanceComponent>(args.Target, out var humanoid)
@@ -449,7 +473,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
 
                 foreach (var hash in body.CustomMarkings.Select(marking => marking.Hash).Distinct().ToArray())
                 {
-                    await SetBlocked(hash, true, admin);
+                    await TrySetBlocked(hash, true, admin);
                 }
             },
         });

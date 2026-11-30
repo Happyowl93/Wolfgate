@@ -1094,6 +1094,8 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.HasKey("Id")
                         .HasName("PK_profile");
 
+                    b.HasIndex("BodyRig");
+
                     b.HasIndex("PreferenceId")
                         .HasDatabaseName("IX_profile_preference_id");
 

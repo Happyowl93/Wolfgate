@@ -83,6 +83,7 @@ public sealed partial class BodyRigSystem
         var warped = warpedIndex >= 0;
         var map = warped ? MapState(worn.Variant, warpedIndex, spriteComp, ev.RevealedLayers) : string.Empty;
         var anchor = BodyRigRules.AnchorFor(visualSlot) is { } slotAnchor ? AnchorOf(rig, slotAnchor) : null;
+        var removed = new List<string>();
         foreach (var key in ev.RevealedLayers)
         {
             if (key.EndsWith(DisplacementSuffix)
@@ -118,6 +119,7 @@ public sealed partial class BodyRigSystem
             if (warped && _sprite.LayerMapTryGet(sprite, $"{key}-displacement", out _, false))
             {
                 _sprite.RemoveLayer(sprite, $"{key}-displacement", false);
+                removed.Add($"{key}-displacement");
                 // The map was under the layer, which moved down into its place.
                 if (_sprite.LayerMapTryGet(sprite, key, out index, false))
                     spriteComp.LayerSetShader(index, (ShaderInstance?) null);
@@ -126,6 +128,9 @@ public sealed partial class BodyRigSystem
             if (anchor != null)
                 Anchor(sprite, worn, key, anchor);
         }
+
+        // Clothing takes off the layers listed here when the item goes.
+        ev.RevealedLayers.ExceptWith(removed);
     }
 
     /// <summary>

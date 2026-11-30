@@ -214,6 +214,8 @@ public sealed partial class BodyRigSystem
 
         if (rig != null && humanoid.BodyRig == hash)
             FitLimbs(uid, hash, rig);
+        else if (humanoid.BodyRig == hash)
+            TakeOff((uid, humanoid));
 
         var ev = new BodyRigFittedEvent();
         RaiseLocalEvent(uid, ref ev);
@@ -337,7 +339,7 @@ public sealed partial class BodyRigSystem
     {
         var limb = EnsureComp<WGLimbComponent>(entity);
         limb.Order = index;
-        limb.Size = Math.Max(1, BodyRigRules.OpaquePixels(rig.Parts[index]));
+        limb.Size = Math.Max(1, rig.Parts[index].Area ?? BodyRigRules.OpaquePixels(rig.Parts[index]));
         Dirty(entity, limb);
         if (rig.Parts[index].Kind is not (BodyRigKind.Torso or BodyRigKind.Head))
             Rename(entity, rig.Parts[index].Name);
@@ -491,7 +493,21 @@ public sealed partial class BodyRigSystem
         if (carrier is not { } carrierType)
             return torso;
 
-        var carriers = _body.GetBodyChildrenOfType(uid, carrierType, symmetry: side).Select(c => c.Id).ToList();
+        // Not on one that ends up on a hand or foot, which may be this one or be on what is on it.
+        var ends = 0UL;
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            if (rig.Parts[i].Kind is BodyRigKind.Hand or BodyRigKind.Foot)
+                ends |= 1UL << i;
+        }
+
+        var under = limb is { } moved ? _body.GetBodyPartChildren(moved).Select(c => c.Id).ToHashSet() : new HashSet<EntityUid>();
+        var carriers = _body.GetBodyChildrenOfType(uid, carrierType, symmetry: side)
+            .Select(c => c.Id)
+            .Where(c => !under.Contains(c)
+                        && limbs.Parts.TryGetValue(c, out var index)
+                        && (BodyRigRules.Chain(rig, index) & ends) == 0)
+            .ToList();
         var current = limb is { } existing ? _body.GetParentPartOrNull(existing) : null;
         if (current is { } own && (own == torso || carriers.Contains(own)))
             return own;

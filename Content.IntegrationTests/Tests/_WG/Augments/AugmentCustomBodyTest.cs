@@ -46,6 +46,16 @@ public sealed class AugmentCustomBodyTest
     private const string Hand = "WGAugmentDexLeftHand";
     private const string Style = "WGAugmentStyleCyborg";
 
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: wgAugment
+  id: WGTestCustomMissingLeftArm
+  name: wg-augment-cyber-arm
+  description: wg-augment-cyber-arm-desc
+  slot: LeftArm
+  kind: Missing
+";
+
     private static readonly WGAugmentPlace Second = new(WGAugmentSlot.LeftArm, 1);
     private static readonly WGAugmentPlace SecondHand = new(WGAugmentSlot.LeftHand, 1);
 
@@ -184,6 +194,41 @@ public sealed class AugmentCustomBodyTest
             Assert.That(augments.Unfitted(natural, flesh), Is.EquivalentTo(new WGAugmentPick[] { new(Tool, 1) }));
             entities.DeleteEntity(natural);
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>An arm a character starts without has a place it can be put in.</summary>
+    [Test]
+    public async Task MissingArmsCanBePutOn()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var rigs = server.System<BodyRigSystem>();
+        var map = await pair.CreateTestMap();
+        var (hash, rig) = await Stored(pair);
+        var profile = Character(hash).WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice>
+        {
+            [Second] = new("WGTestCustomMissingLeftArm", null),
+        });
+
+        // With the body there when it spawns, and fetched.
+        for (var i = 0; i < 2; i++)
+        {
+            var mob = await Spawn(pair, map.GridCoords, profile);
+            await server.WaitAssertion(() =>
+            {
+                var limbs = entities.GetComponent<BodyRigLimbsComponent>(mob);
+                Assert.That(rigs.LimbAt((mob, limbs), BodyPartType.Arm, BodyPartSymmetry.Left, 0), Is.Not.Null);
+                Assert.That(rigs.LimbAt((mob, limbs), BodyPartType.Arm, BodyPartSymmetry.Left, 1), Is.Null);
+                var torso = entities.GetComponent<BodyComponent>(mob).RootContainer.ContainedEntity!.Value;
+                var open = entities.GetComponent<BodyRigSocketsComponent>(torso).Open;
+                Assert.That(open.Select(s => (s.Type, s.Side)), Is.EqualTo(new[] { (BodyPartType.Arm, BodyPartSymmetry.Left) }));
+                Assert.That(entities.GetComponent<HandsComponent>(mob).Count, Is.EqualTo(3));
+                entities.DeleteEntity(mob);
+            });
+        }
 
         await pair.CleanReturnAsync();
     }

@@ -1,3 +1,4 @@
+using Content.Server._WG.BodyRig;
 using Content.Server.Medical;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Body.Events;
@@ -32,6 +33,7 @@ public sealed partial class WGSyntheticLimbSystem : SharedWGSyntheticsSystem
 {
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedBodySystem _body = default!;
+    [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -205,9 +207,14 @@ public sealed partial class WGSyntheticLimbSystem : SharedWGSyntheticsSystem
 
         // AttachPart's BodyPartAddedEvent brings back the sprite and markings (PartAppearance), the hands, and the
         // limb's wounds and closed stump (WolfmedBodyPartLifecycleSystem).
+        var stock = _bodyRig.HoldStock(body, limb);
         if (!_body.AttachPart(parent, slot, limb, part: part))
+        {
+            stock?.Active = false;
             return false;
+        }
 
+        _bodyRig.GiveStock(limb, stock);
         var enable = new BodyPartEnableChangedEvent(true);
         RaiseLocalEvent(limb, ref enable);
         var attached = new BodyPartAttachedEvent((limb, part));

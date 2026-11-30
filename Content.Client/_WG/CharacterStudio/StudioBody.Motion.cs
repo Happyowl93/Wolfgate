@@ -144,6 +144,23 @@ public static partial class StudioBody
         }
     }
 
+    /// <summary>Drops what loops do to parts that are no longer on the one they play on, as saving would.</summary>
+    public static void PruneLoops(BodyRigData body)
+    {
+        foreach (var loop in body.Animations)
+        {
+            if (loop.Trigger != BodyRigTrigger.Loop || loop.Part < 0 || loop.Part >= body.Parts.Count)
+                continue;
+
+            var under = Subtree(body, loop.Part);
+            foreach (var frame in loop.Frames)
+            {
+                frame.Parts.RemoveAll(part => !under.Contains(part.Part));
+                frame.Anchors.RemoveAll(anchor => !BodyRigLoops.Carries(body, loop, anchor.Slot, anchor.Part));
+            }
+        }
+    }
+
     private static IEnumerable<BodyRigFrame> Frames(BodyRigData body)
     {
         foreach (var animation in body.Animations)

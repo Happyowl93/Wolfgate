@@ -139,6 +139,16 @@ public sealed class AugmentRulesTest
             Assert.That(armless.Keys, Is.EquivalentTo(new WGAugmentPlace[] { WGAugmentSlot.LeftArm }));
             Assert.That(WGAugmentRules.ImplantSlots(WGAugmentSlot.LeftHand, armless, unclaimed, proto), Is.Zero);
 
+            // On a custom body the first hand need not be on the first arm.
+            var custom = WGAugmentRules.Validate("Human", new Dictionary<WGAugmentPlace, WGAugmentChoice>
+            {
+                [WGAugmentSlot.LeftArm] = new("WGTestRulesMissingLeftArm", null),
+                [WGAugmentSlot.LeftHand] = new("WGAugmentCyberLeftHand", "WGAugmentStyleCyborg"),
+            }, none, proto, factory, customBody: true);
+            Assert.That(custom.Keys, Is.EquivalentTo(new WGAugmentPlace[] { WGAugmentSlot.LeftArm, WGAugmentSlot.LeftHand }));
+            Assert.That(WGAugmentRules.ImplantSlots(WGAugmentSlot.LeftHand, armless, unclaimed, proto, true), Is.EqualTo(1));
+            Assert.That(WGAugmentRules.ImplantSlots(WGAugmentSlot.LeftHand, armless, unclaimed, proto, true, WGAugmentSlot.LeftArm), Is.Zero);
+
             foreach (var claim in proto.EnumeratePrototypes<WGAugmentTraitSlotsPrototype>())
                 Assert.That(proto.HasIndex<TraitPrototype>(claim.ID), $"{claim.ID} claims slots for a trait that doesn't exist.");
 

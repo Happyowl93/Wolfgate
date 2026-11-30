@@ -520,6 +520,10 @@ namespace Content.Server.Database
             // What players share is listed newest first.
             modelBuilder.Entity<WolfgateBodyRigEntry>()
                 .HasIndex(e => new { e.Part, e.PublishedAt });
+
+            // Looked up by body, to tell which ones a saved character still has.
+            modelBuilder.Entity<Profile>()
+                .HasIndex(p => p.BodyRig);
             // WOLFGATE END
 
             // WOLFGATE(Feedback) START: counted by who sent it and when for the daily limit, and listed by status

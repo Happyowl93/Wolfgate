@@ -396,12 +396,12 @@ Modelled on CustomMarkings; share code only where it is already general.
   body hash, character slot or all characters). The profile stores the body's hash. Migrations are named
   `WolfgateBodyRig`.
 - Clients upload raw pixels and plain numbers; the server validates, hashes and encodes. Art travels on request by
-  hash, a part at a time.
+  hash, a part at a time. The server keeps no decoded art: it reads each limb's area once and drops the pixels.
 - `HumanoidCharacterProfile.BodyRig` and `HumanoidAppearanceComponent.BodyRig` (partials in the module), applied in
   `LoadProfile`, so cloning and polymorphs carry it.
 - Validation, in shared code: canvas and frame in range; part count; one torso; parents form a tree; hands and legs
   within the caps; every facing shows at least `wg.body_rig.min_pixels` (60) at least half opaque pixels inside the frame, so no
-  body is invisible or a speck.
+  body is invisible or a speck. With the fairness rules on, half of that must stay when every limb but the head is off.
 - Admin: saves are logged under the Identity log type with the hash; a verb and a command block a body or a part's
   art by hash; `wg.body_rig.enabled`, a daily upload limit and an unused-art lifetime, as CustomMarkings has.
 

@@ -30,6 +30,10 @@ public partial class SharedBodySystem
             return false;
         }
 
+        // Nothing hangs from itself, nor from what hangs from it.
+        if (GetBodyPartChildren(part, comp).Any(child => child.Id == parent))
+            return false;
+
         WgCuttingLoose = true;
         try
         {

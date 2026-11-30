@@ -722,6 +722,9 @@ public static class BodyRigRules
         if (CheckAnchors(rig, rig.Anchors) is { } misplaced)
             return misplaced;
 
+        // Their order means nothing, so equal bodies store equal bytes.
+        rig.Anchors.Sort((a, b) => (a.Slot, a.Part).CompareTo((b.Slot, b.Part)));
+
         if (CheckAnimations(rig, limits.MaxFrames, limits.MaxPoses, limits.MaxLoops) is { } broken)
             return broken;
 
@@ -738,6 +741,9 @@ public static class BodyRigRules
         {
             if (FramePixels(rig, f) < limits.MinPixels)
                 return "wg-body-rig-error-small";
+
+            if (limits.Fair && CorePixels(rig, f) < CoreMinimum(limits.MinPixels))
+                return "wg-body-rig-error-small-core";
         }
 
         var looped = BodyRigLoops.Of(rig);
@@ -978,17 +984,38 @@ public static class BodyRigRules
         return true;
     }
 
+    /// <summary>How many of the pixels a facing must show have to stay when every limb is off.</summary>
+    public static int CoreMinimum(int pixels)
+    {
+        return pixels / 2;
+    }
+
+    /// <summary>How many pixels of a facing show in the human frame with all that can be cut off gone, but for the head.</summary>
+    public static int CorePixels(BodyRigData rig, int facing)
+    {
+        var stays = Core(rig);
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            if (rig.Parts[i].Kind is BodyRigKind.None or BodyRigKind.Torso or BodyRigKind.Head)
+                stays |= 1UL << i;
+        }
+
+        return FramePixels(rig, facing, Showing(rig, stays));
+    }
+
     /// <summary>How many pixels of a facing show something solid inside the human frame.</summary>
-    public static int FramePixels(BodyRigData rig, int facing)
+    /// <param name="showing">The parts that show; all of them if left out.</param>
+    public static int FramePixels(BodyRigData rig, int facing, bool[]? showing = null)
     {
         var shown = 0;
         for (var y = rig.FrameY; y < rig.FrameY + FrameSize; y++)
         {
             for (var x = rig.FrameX; x < rig.FrameX + FrameSize; x++)
             {
-                foreach (var part in rig.Parts)
+                for (var i = 0; i < rig.Parts.Count; i++)
                 {
-                    if (part.Pixels[PixelIndex(rig.Canvas, facing, x, y) + 3] < SolidAlpha)
+                    if (showing is { } shows && !shows[i]
+                        || rig.Parts[i].Pixels[PixelIndex(rig.Canvas, facing, x, y) + 3] < SolidAlpha)
                         continue;
 
                     shown++;

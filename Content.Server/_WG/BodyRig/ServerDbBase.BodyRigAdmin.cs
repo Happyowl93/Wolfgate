@@ -115,6 +115,19 @@ public abstract partial class ServerDbBase
 
     public async Task<bool> SetBodyRigSharingBanAsync(Guid userId, bool banned, string actor, CancellationToken cancel = default)
     {
+        try
+        {
+            return await SetBodyRigSharingBanOnce(userId, banned, actor, cancel);
+        }
+        catch (DbUpdateException)
+        {
+            // Another admin did the same in between. The second time that is known.
+            return await SetBodyRigSharingBanOnce(userId, banned, actor, cancel);
+        }
+    }
+
+    private async Task<bool> SetBodyRigSharingBanOnce(Guid userId, bool banned, string actor, CancellationToken cancel)
+    {
         await using var db = await GetDb(cancel);
         var ctx = db.DbContext;
 

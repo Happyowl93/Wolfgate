@@ -286,14 +286,18 @@ public static class WGAugmentRules
     /// <summary>
     /// How many implants the slot's part holds with these choices: the picked limb's count, plating's if it holds
     /// more than the natural part, none for a missing one or a hand or foot whose limb is missing, one in a trait's
-    /// limb, else the natural part's.
+    /// limb, else the natural part's. On a custom body, <paramref name="above"/> is the limb a hand or foot is drawn on.
     /// </summary>
     public static int ImplantSlots(WGAugmentPlace place,
         IReadOnlyDictionary<WGAugmentPlace, WGAugmentChoice> choices,
         IReadOnlyDictionary<WGAugmentSlot, ProtoId<TraitPrototype>> claimed,
-        IPrototypeManager proto)
+        IPrototypeManager proto,
+        bool customBody = false,
+        WGAugmentPlace? above = null)
     {
         var slot = place.Slot;
+        if (!customBody && LimbAbove(slot) is { } carrier)
+            above = new WGAugmentPlace(carrier, place.Index);
         if (Claims(claimed, place))
             return 1;
         if (choices.TryGetValue(place, out var choice) && proto.TryIndex(choice.Augment, out var augment))
@@ -305,8 +309,8 @@ public static class WGAugmentRules
             if (augment.Kind == WGAugmentKind.Missing)
                 return 0;
         }
-        else if (LimbAbove(slot) is { } above
-                 && choices.TryGetValue(new WGAugmentPlace(above, place.Index), out var limb)
+        else if (above is { } on
+                 && choices.TryGetValue(on, out var limb)
                  && proto.TryIndex(limb.Augment, out var limbAugment)
                  && limbAugment.Kind == WGAugmentKind.Missing)
         {
@@ -433,7 +437,7 @@ public static class WGAugmentRules
             if (implant.SpeciesBlacklist.Contains(species)
                 || !PlaceAvailable(species, place, proto, factory, biotype, customBody)
                 || !unknown && !HostFits(implant, Synthetic(species, place, choices, claimed, proto, factory, biotype, customBody))
-                || used.GetValueOrDefault(place) >= ImplantSlots(place, choices, claimed, proto)
+                || used.GetValueOrDefault(place) >= ImplantSlots(place, choices, claimed, proto, customBody)
                 || implant.Exclusive is { } group && !groups.Add(group))
                 continue;
 
@@ -509,6 +513,10 @@ public static class WGAugmentRules
 
             valid[place] = new WGAugmentChoice(augment.ID, style);
         }
+
+        // Which limb a custom body's hand or foot is on is only known when it spawns.
+        if (customBody)
+            return valid;
 
         // A hand or foot can't go on a limb that isn't there.
         foreach (var place in valid.Keys.ToList())

@@ -13,6 +13,11 @@ public sealed partial class CharacterStudioWindow
 {
     private static readonly TimeSpan DraftDelay = TimeSpan.FromSeconds(5);
 
+    private static readonly TimeSpan PromptDelay = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>How many times that the player's library is waited for: five seconds in all.</summary>
+    private const int MaxPromptDelays = 100;
+
     private bool _draftDue;
 
     /// <summary>The work of before, while it hasn't been taken up or thrown away.</summary>
@@ -63,13 +68,23 @@ public sealed partial class CharacterStudioWindow
                 _recoverPrompt = null;
         };
         _recoverPrompt = prompt;
-        // Over the studio, which opens after this.
-        Timer.Spawn(TimeSpan.FromMilliseconds(50), () =>
+        // Over the studio, which opens after this, and once what it recovers can be told from what is saved already.
+        Timer.Spawn(PromptDelay, () => OpenPrompt(0), _closed.Token);
+
+        void OpenPrompt(int tries)
         {
-            if (_recoverPrompt == prompt)
+            if (_recoverPrompt != prompt || _draft != draft)
+                return;
+
+            if (!LibrariesAreHere && tries < MaxPromptDelays)
+                Timer.Spawn(PromptDelay, () => OpenPrompt(tries + 1), _closed.Token);
+            else
                 prompt.OpenCentered();
-        }, _closed.Token);
+        }
     }
+
+    /// <summary>Whether the server sent what the player has saved.</summary>
+    private bool LibrariesAreHere => _markings.Library != null && (!BodiesEnabled || _bodies.Library != null);
 
     /// <summary>
     /// Each character has a draft of its own, on each server and for each account; those not saved yet share one.

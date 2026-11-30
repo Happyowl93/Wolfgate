@@ -219,10 +219,10 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Doc.BodyUnsaved, Is.False);
         Assert.That(Doc.Markings[0].Unsaved, Is.False);
 
-        Task<BodyRigData?> loading = default!;
-        await Server.WaitPost(() => loading = server.GetBody(_profile.BodyRig!));
+        Task<byte[]?> loading = default!;
+        await Server.WaitPost(() => loading = server.GetData(_profile.BodyRig!));
         await WaitFor(() => loading.IsCompleted);
-        var stored = await loading;
+        var stored = BodyRigCodec.Decode(await loading, Content.Server._WG.BodyRig.BodyRigPixels.Read);
         Assert.That(stored, Is.Not.Null, "The server can't load the saved body.");
         Assert.Multiple(() =>
         {
@@ -1922,6 +1922,170 @@ public sealed class CharacterStudioTest : InteractionTest
                 Server.CfgMan.SetCVar(BodyRigCVars.MaxHolders, holders);
             });
         }
+    }
+
+    /// <summary>Moving a part that shows nothing in this facing moves what hangs from it, and nothing to move is no step.</summary>
+    [Test]
+    public async Task ArrangeMovesWhatHangsFromAnEmptyPart()
+    {
+        await Click("_customButton");
+        var arm = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm && p.Side == BodyRigSide.Right);
+        var hand = Doc.Body!.Parts.FindIndex(p => p.Parent == arm && p.Kind == BodyRigKind.Hand);
+        await Client.WaitPost(() => Doc.EditBody(body => body.Parts[arm].Pixels = new byte[body.Parts[arm].Pixels.Length]));
+        await Pick(StudioPick.Part(arm));
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Arrange));
+        var before = StudioBody.Centre(Doc.Body!, hand, 0)!.Value;
+
+        async Task Arrow() => await Client.WaitPost(() =>
+            typeof(CharacterStudioWindow).GetMethod("Arrow", Private)!.Invoke(_window, new object[] { -1, 0 }));
+
+        await Arrow();
+        Assert.That(StudioBody.Centre(Doc.Body!, hand, 0)!.Value.X, Is.EqualTo(before.X - 1).Within(0.01f));
+        await Client.WaitPost(() => Control<CheckBox>("_withAttached").Pressed = false);
+        var body = Doc.Body;
+        await Arrow();
+        Assert.That(Doc.Body, Is.SameAs(body), "Nothing moved, and it is a step all the same.");
+    }
+
+    /// <summary>The inspector follows when the mode can't be kept, and the modes and layers say what they can't do.</summary>
+    [Test]
+    public async Task ModesFollowWhatIsPicked()
+    {
+        await Click("_addMarking");
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Art = new CustomMarkingArt(BodyRigRules.MaxCanvas) }));
+        await Pick(StudioPick.Marking(Doc.Markings[0].Key));
+        var layers = (System.Collections.IDictionary) Value("_layerButtons")!;
+        Button Erase() => layers.Keys.Cast<object>().Where(k => k.ToString() == "Erase").Select(k => (Button) layers[k]!).Single();
+        Assert.That(Erase().Disabled, Is.True, "Masks are for 32 pixel markings.");
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Art = new CustomMarkingArt() }));
+        await Pick(StudioPick.Marking(Doc.Markings[0].Key));
+        Assert.That(Erase().Disabled, Is.False);
+
+        await Client.WaitPost(() => _window.Pick(StudioPick.Body));
+        await Click("_customButton");
+        await Client.WaitPost(() =>
+        {
+            Doc.EditBody(body => StudioBody.Resize(body, BodyRigRules.MaxCanvas));
+            _window.Pick(StudioPick.Part(0));
+            _window.SetMode(StudioMode.Frame);
+        });
+        var modes = (Dictionary<StudioMode, Button>) Value("_modeButtons")!;
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Frame));
+        await Pick(StudioPick.Marking(Doc.Markings[0].Key));
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw), "The frame can't be told from the small marking's canvas.");
+        Assert.That(modes[StudioMode.Frame].Disabled, Is.True);
+
+        // Clothing is for the standing body, so a new frame leaves it, and all that shows of it.
+        await Pick(StudioPick.Part(0));
+        await Click("_newPose");
+        await Client.WaitPost(() =>
+        {
+            _window.PickPose(-1);
+            _window.SetMode(StudioMode.Clothing);
+        });
+        Assert.That(Control<Control>("_clothingPanel").Visible, Is.True);
+        Assert.That(((EntityUid?[]) Value("_outfitDolls")!)[0], Is.Not.Null);
+        await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddPose", Private)!.Invoke(_window, null));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));
+            Assert.That(Control<Control>("_clothingPanel").Visible, Is.False);
+            Assert.That(Control<Control>("_partPanel").Visible, Is.True);
+            Assert.That((EntityUid?[]) Value("_outfitDolls")!, Has.All.Null);
+        });
+
+        await Client.WaitPost(() => _window.PickPose(-1));
+        await Pick(StudioPick.Body);
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
+        Assert.That(Control<Control>("_anchorPanel").Visible, Is.True);
+        await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("MakeSpecies", Private)!.Invoke(_window, null));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));
+            Assert.That(Control<Control>("_anchorPanel").Visible, Is.False);
+            Assert.That(Control<Control>("_speciesPanel").Visible, Is.True);
+            Assert.That(Value("_localKey"), Is.Null, "The body nobody wears is kept.");
+        });
+    }
+
+    /// <summary>Dolls made while the body couldn't be drawn are turned once it can be.</summary>
+    [Test]
+    public async Task DollsTurnOnceTheBodyCanBeDrawn()
+    {
+        await Click("_customButton");
+        await Client.WaitPost(() =>
+        {
+            Doc.EditBody(body => body.Parts[0].Kind = BodyRigKind.None);
+            _window.KeepDraft();
+        });
+        var before = _window;
+        await Client.WaitPost(() =>
+        {
+            _window = Open();
+            _window.Recover();
+        });
+        await RunTicks(10);
+        await Client.WaitPost(() =>
+        {
+            Doc.EditBody(body => body.Parts[0].Kind = BodyRigKind.Torso);
+            _window.Pick(StudioPick.Part(0));
+            typeof(CharacterStudioWindow).GetMethod("RefreshPreview", Private)!.Invoke(_window, null);
+            Assert.That(Dolls.Select(d => CEntMan.GetComponent<SpriteComponent>(d!.Value).DirectionOverride),
+                Is.EqualTo(new[] { Direction.South, Direction.North, Direction.East, Direction.West }));
+            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(before, true);
+            before.Close();
+        });
+    }
+
+    /// <summary>A marking whose drawing isn't here is renamed without it, and one that needs it isn't saved without.</summary>
+    [Test]
+    public async Task MarkingsSaveWithoutTheirArt()
+    {
+        await Click("_addMarking");
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Name = "Without art" }));
+        await Click("_saveButton");
+        await WaitFor(() => !Doc.Markings[0].Unsaved);
+        var key = Doc.Markings[0].Key;
+        var hash = Doc.Markings[0].Hash;
+        Assert.That(hash, Is.Not.Null);
+
+        await Client.WaitPost(() => Doc.UpdateMarking(key, m => m with { Art = null, Name = "Renamed" }));
+        await Click("_saveButton");
+        // The wait between two saves is in real time, which ticks here outrun.
+        await WaitFor(() => !Doc.Markings[0].Unsaved && Value("_saving") is false, 1500);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Doc.Markings[0].Entry?.Name, Is.EqualTo("Renamed"), Control<Label>("_status").Text);
+            Assert.That(Doc.Markings[0].Hash, Is.EqualTo(hash));
+        });
+
+        await Client.WaitPost(() =>
+        {
+            Doc.UpdateMarking(key, m => m with { Hash = null, Art = null });
+            _window.Save(false, true);
+        });
+        Assert.That(_window.IsOpen, Is.True);
+        Assert.That(Value("_saving"), Is.False);
+        Assert.That(Control<Label>("_status").Text, Does.Contain("Renamed"));
+        await Client.WaitPost(() => CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().Delete(Doc.Markings[0].Entry!.Value.Id));
+        await RunTicks(10);
+    }
+
+    /// <summary>The dolls and the colours to draw in follow the character as the creator changes it.</summary>
+    [Test]
+    public async Task DollsFollowTheCharacter()
+    {
+        await RunTicks(5);
+        var doll = Dolls[0];
+        var skin = new Color(0.3f, 0.2f, 0.1f);
+        await Client.WaitPost(() => _profile = _profile.WithCharacterAppearance(_profile.Appearance.WithSkinColor(skin)));
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Dolls[0], Is.Not.EqualTo(doll));
+            Assert.That(CEntMan.GetComponent<HumanoidAppearanceComponent>(Dolls[0]!.Value).SkinColor, Is.EqualTo(_profile.Appearance.SkinColor));
+        });
     }
 
     /// <summary>A save that is answered after another body was opened is about the body it was sent for.</summary>

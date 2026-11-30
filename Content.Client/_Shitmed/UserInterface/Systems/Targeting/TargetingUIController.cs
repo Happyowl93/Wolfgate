@@ -80,7 +80,7 @@ public sealed partial class TargetingUIController : UIController, IOnStateEntere
             return;
 
         var player = _entManager.GetNetEntity(user);
-        if (bodyPart != targetingComponent.Target)
+        if (bodyPart != targetingComponent.Target || _wgAimed.Part != bodyPart) // WOLFGATE(LimbTargeting): the server's answer to the last pick may not be here yet
         {
             var msg = new TargetChangeEvent(player, bodyPart);
             _net.SendSystemNetworkMessage(msg);

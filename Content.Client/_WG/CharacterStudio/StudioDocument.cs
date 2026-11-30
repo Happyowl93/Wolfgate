@@ -170,6 +170,7 @@ public sealed class StudioDocument
 
         var copy = Copy(Body);
         edit(copy);
+        StudioBody.PruneLoops(copy);
         Push();
         _state = _state with { Body = copy };
     }

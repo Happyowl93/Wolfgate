@@ -33,6 +33,7 @@ public sealed class BodyRigReattachTest : InteractionTest
     private static readonly EntProtoId AttachLeftArm = "SurgeryAttachLeftArm";
     private static readonly EntProtoId AttachLeftLeg = "SurgeryAttachLeftLeg";
     private static readonly EntProtoId LeftArm = "LeftArmHuman";
+    private static readonly EntProtoId CyberArm = "JawsOfLifeLeftArm";
     private static readonly EntProtoId Tool = "OmnimedTool";
     private static readonly ProtoId<DamageTypePrototype> Slash = "Slash";
 
@@ -278,6 +279,45 @@ public sealed class BodyRigReattachTest : InteractionTest
             CutOff(other);
             SEntMan.EventBus.RaiseLocalEvent(SPlayer, new RejuvenateEvent());
             Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(4));
+        });
+    }
+
+    /// <summary>An arm that comes with a hand brings it where the body lacks one, and nowhere else.</summary>
+    [Test]
+    public async Task ArmsBringTheirHand()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var part = Find(rig, BodyRigKind.Arm, BodyRigSide.Left, 1);
+            var hand = rig.Parts.FindIndex(p => p.Parent == part);
+            var names = SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Keys.ToList();
+            int Slots() => _bodies.GetBodyChildren(SPlayer).Sum(p => p.Component.Children.Count);
+            var slots = Slots();
+            CutOff(Limbs.Shows[part]);
+
+            var arm = SEntMan.SpawnEntity(CyberArm, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            PutBack(Torso, arm);
+            Assert.Multiple(() =>
+            {
+                Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Keys, Is.EquivalentTo(names));
+                Assert.That(_bodies.GetParentPartOrNull(Limbs.Shows[hand]), Is.EqualTo(arm));
+                Assert.That(_bodies.GetBodyPartChildren(arm).Count(p => p.Component.PartType == BodyPartType.Hand), Is.EqualTo(1));
+                Assert.That(Slots(), Is.EqualTo(slots), "A slot was made that is none of the body's.");
+            });
+        });
+        await RunTicks(5);
+
+        // An arm of a body that has no hand there has none.
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            var part = Find(rig, BodyRigKind.Arm, BodyRigSide.Left);
+            rig.Parts[rig.Parts.FindIndex(p => p.Parent == part && p.Kind == BodyRigKind.Hand)].Kind = BodyRigKind.None;
+            Fit(rig);
+            CutOff(Limbs.Shows[part]);
+            PutBack(Torso, SEntMan.SpawnEntity(CyberArm, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+            Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(1));
         });
     }
 

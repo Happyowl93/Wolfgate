@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Linq;
 using Content.Client.Atmos.EntitySystems;
 using Content.Client.Clothing;
+using Content.Client.Damage;
 using Content.Client.Hands.Systems;
 using Content.Client.Humanoid;
 using Content.Shared._WG.BodyRig;
@@ -25,6 +26,8 @@ public sealed partial class BodyRigSystem
 {
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private AppearanceSystem _appearance = default!;
+    [Dependency] private DamageVisualsSystem _damageVisuals = default!;
     [Dependency] private IEyeManager _eye = default!;
     [Dependency] private ClientClothingSystem _clothing = default!;
     [Dependency] private HandsSystem _handVisuals = default!;
@@ -241,7 +244,10 @@ public sealed partial class BodyRigSystem
         if (humanoid.BodyRig is not { } key || !TryGetVariant(key, humanoid.BodyRigPresent, humanoid.SkinColor, humanoid.EyeColor, out var variant))
         {
             if (old != null)
+            {
                 RefreshClothing(uid);
+                ShowOverlays(uid);
+            }
 
             return;
         }
@@ -377,6 +383,14 @@ public sealed partial class BodyRigSystem
 
             UnfitFire(sprite, worn);
         }
+    }
+
+    /// <summary>Has what draws on the species' body show it again: wounds, dressings and the like, which were hidden.</summary>
+    private void ShowOverlays(EntityUid uid)
+    {
+        _damageVisuals.WgRefresh(uid);
+        if (TryComp<AppearanceComponent>(uid, out var appearance))
+            _appearance.QueueUpdate(uid, appearance);
     }
 
     private void RefreshClothing(EntityUid uid)
@@ -525,6 +539,16 @@ public sealed partial class BodyRigSystem
             UpdateMotion(uid, worn, frameTime);
             UpdateWorn(uid, worn, false);
             UpdateLoops(uid, worn, frameTime);
+        }
+
+        // Dolls that wear no custom body are among these.
+        foreach (var uid in _shown.Keys)
+        {
+            if (!TerminatingOrDeleted(uid))
+                continue;
+
+            gone ??= new List<EntityUid>();
+            gone.Add(uid);
         }
 
         if (gone == null)

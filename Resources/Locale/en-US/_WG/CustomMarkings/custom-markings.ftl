@@ -195,6 +195,7 @@ cmd-custommarkingblock-desc = Blocks custom marking art by hash, taking it off e
 cmd-custommarkingblock-help = Usage: { $command } <hash> [blocked: true/false]
 cmd-custommarkingblock-invalid-args = Expected an art hash from the admin log, and optionally true or false.
 cmd-custommarkingblock-unknown = No art has that hash.
+cmd-custommarkingblock-failed = The database did not accept the change. The log gives the cause.
 cmd-custommarkingblock-blocked = Art blocked.
 cmd-custommarkingblock-unblocked = Art unblocked.
 

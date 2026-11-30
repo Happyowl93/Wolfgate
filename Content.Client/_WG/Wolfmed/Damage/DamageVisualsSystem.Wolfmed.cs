@@ -28,6 +28,18 @@ public sealed partial class DamageVisualsSystem
     /// <summary>Re-runs the damage visuals when a wound host's per-part damage projection changes.</summary>
     private void OnPartDamageVisualsState(Entity<PartDamageVisualsComponent> ent, ref AfterAutoHandleStateEvent args)
     {
+        WgRefresh(ent);
+    }
+
+    /// <summary>Draws a wound host's damage, dressings and wounds anew, whatever hid or showed their layers since.</summary>
+    public void WgRefresh(EntityUid uid)
+    {
+        if (TryComp(uid, out PartDamageVisualsComponent? damage))
+            UpdatePartVisuals((uid, damage));
+    }
+
+    private void UpdatePartVisuals(Entity<PartDamageVisualsComponent> ent)
+    {
         if (TryComp(ent, out DamageVisualsComponent? visuals) && TryComp(ent, out AppearanceComponent? appearance))
             HandleDamage(ent, appearance, visuals);
 

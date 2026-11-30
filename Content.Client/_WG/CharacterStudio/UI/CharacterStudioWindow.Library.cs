@@ -148,13 +148,13 @@ public sealed partial class CharacterStudioWindow
             none ?? (item!.Value.Slot == null && _slot == null ? Loc.GetString("wg-custom-marking-reason-unsaved-character") : null));
         var confirming = item != null && _confirmingDelete == item;
         _deleteButton.Text = Loc.GetString(confirming ? "wg-custom-marking-library-delete-confirm" : "wg-character-studio-delete");
-        Allow(_deleteButton, Loc.GetString("wg-character-studio-delete-tooltip"), none);
+        var busy = _saving ? Loc.GetString("wg-character-studio-saving") : null;
+        Allow(_deleteButton, Loc.GetString("wg-character-studio-delete-tooltip"), none ?? busy);
 
         Allow(_browseButton, Loc.GetString("wg-character-studio-browse-tooltip"),
             BodiesEnabled ? null : Loc.GetString("wg-body-rig-error-disabled"));
         _undoButton.Disabled = !_doc.CanUndo;
         _redoButton.Disabled = !_doc.CanRedo;
-        var busy = _saving ? Loc.GetString("wg-character-studio-saving") : null;
         Allow(_saveButton, Loc.GetString("wg-character-studio-save-tooltip"), busy);
         Allow(_wearButton, Loc.GetString("wg-character-studio-wear-tooltip"),
             busy ?? (_released ? Loc.GetString("wg-character-studio-reason-released") : null));
@@ -350,6 +350,13 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
+        // Unchanged art is kept by the server, but what it doesn't have can't be sent before it is here.
+        if (_doc.Markings.FirstOrDefault(m => m.Unsaved && !IsEmpty(m) && m.Art == null && SendsArt(m)) is { } missing)
+        {
+            SetStatus(Loc.GetString("wg-character-studio-error-art", ("name", MarkingName(missing))), true);
+            return;
+        }
+
         _queue.Clear();
         _sentBody = null;
         if (_doc.BodyUnsaved)
@@ -415,9 +422,15 @@ public sealed partial class CharacterStudioWindow
         _nextBodySave = _timing.RealTime + BodyPause;
     }
 
+    /// <summary>Whether saving a marking takes its art: its entry has other art, or it has none.</summary>
+    private static bool SendsArt(StudioMarking marking)
+    {
+        return marking.Entry == null || marking.Hash != marking.Entry.Value.Hash;
+    }
+
     private void SendMarking(int key)
     {
-        if (_doc.Marking(key) is not { Art: { } art } marking)
+        if (_doc.Marking(key) is not { } marking || marking.Art == null && SendsArt(marking))
         {
             SaveNext();
             return;
@@ -425,9 +438,8 @@ public sealed partial class CharacterStudioWindow
 
         // Unchanged art isn't sent again: the server keeps what the entry has.
         _sentMarking = marking;
-        var changed = marking.Entry == null || marking.Hash != marking.Entry.Value.Hash;
         _markingRequest = _markings.Save(marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(marking.Name), marking.Placement,
-            changed ? art : null, marking.Slot);
+            SendsArt(marking) ? marking.Art : null, marking.Slot);
         _nextMarkingSave = _timing.RealTime + MarkingPause;
     }
 
@@ -457,7 +469,7 @@ public sealed partial class CharacterStudioWindow
 
     private void OnMarkingSaved(CustomMarkingSaveResultEvent ev)
     {
-        if (ev.Request != _markingRequest || _sentMarking is not { Art: { } art } sent)
+        if (ev.Request != _markingRequest || _sentMarking is not { } sent)
             return;
 
         _markingRequest = -1;
@@ -469,7 +481,9 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        _markings.Remember(saved.Hash, art);
+        if (sent.Art != null)
+            _markings.Remember(saved.Hash, sent.Art);
+
         var worn = new CustomMarking(saved.Hash, saved.Placement);
         if (sent.Worn is { } old && old != worn)
             _swapped[old] = worn;
@@ -479,7 +493,7 @@ public sealed partial class CharacterStudioWindow
         {
             Entry = saved,
             Name = marking.Name == sent.Name ? saved.Name : marking.Name,
-            Hash = ReferenceEquals(marking.Art, art) ? saved.Hash : marking.Hash,
+            Hash = ReferenceEquals(marking.Art, sent.Art) ? saved.Hash : marking.Hash,
             Worn = marking.Worn == null ? null : worn,
         });
         SaveNext();
