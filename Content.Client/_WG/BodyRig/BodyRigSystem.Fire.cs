@@ -40,6 +40,7 @@ public sealed partial class BodyRigSystem
                 continue;
 
             worn.Flames[key] = (layer.Scale, layer.Offset);
+            worn.Refitted.Add(layer);
             _sprite.LayerSetScale(sprite, index, layer.Scale * worn.Variant.Baked.Scale);
             _sprite.LayerSetOffset(sprite, index, layer.Offset + BodyOffset(worn.Variant.Rig));
             sprite.Comp.LayerSetShader(index, FireShader);

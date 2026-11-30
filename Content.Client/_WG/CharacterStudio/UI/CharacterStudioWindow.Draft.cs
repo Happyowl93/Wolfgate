@@ -211,7 +211,7 @@ public sealed partial class CharacterStudioWindow
         _draft = null;
         _recoverPrompt?.Close();
         EndStroke();
-        _loading = null;
+        StopLoading();
         _hidden.Clear();
         // An entry that changed since, or that is another server's, isn't saved over.
         var entry = _bodies.Library?.FirstOrDefault(e => e.Id == draft.BodyEntry && e.Hash == draft.BodyHash);

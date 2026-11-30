@@ -140,7 +140,7 @@ public sealed partial class WGChassisIsolationSystem : EntitySystem
     {
         for (var on = _body.GetParentPartOrNull(part); on is { } carrier; on = _body.GetParentPartOrNull(carrier))
         {
-            if (TryComp(carrier, out BodyPartComponent? comp) && Carries(comp) && HasComp<WGIsolatedPartComponent>(carrier))
+            if (TryComp(carrier, out BodyPartComponent? comp) && Carries(comp) && IsUserIsolated(carrier))
                 return carrier;
         }
 
@@ -205,7 +205,7 @@ public sealed partial class WGChassisIsolationSystem : EntitySystem
         {
             if (part.Body == null)
                 stale.Add(uid);
-            else if (Carries(part))
+            else if (Carries(part) && IsUserIsolated(uid)) // low power says itself what it cuts
                 carriers.Add((uid, part));
         }
 

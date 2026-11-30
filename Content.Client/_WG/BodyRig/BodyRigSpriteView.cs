@@ -10,7 +10,8 @@ namespace Content.Client._WG.BodyRig;
 /// A sprite view that may show somebody who is elsewhere, turned some other way. What a custom body has at anchors is
 /// placed for the facing its wearer has there, so it is placed for the one shown while this draws.
 /// </summary>
-public sealed class BodyRigSpriteView : SpriteView
+[Virtual]
+public class BodyRigSpriteView : SpriteView
 {
     public BodyRigSpriteView()
     {

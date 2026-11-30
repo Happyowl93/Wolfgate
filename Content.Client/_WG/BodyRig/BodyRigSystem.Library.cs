@@ -78,7 +78,9 @@ public sealed partial class BodyRigSystem
         _cfg.GetCVar(BodyRigCVars.MaxMounts),
         MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames),
         MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses),
-        MaxLoops: _cfg.GetCVar(BodyRigCVars.MaxLoops));
+        MaxLoops: _cfg.GetCVar(BodyRigCVars.MaxLoops),
+        Budget: _cfg.GetCVar(BodyRigCVars.Budget),
+        Costs: BodyRigCostPrototype.Read(_proto));
 
     public void Delete(int id)
     {

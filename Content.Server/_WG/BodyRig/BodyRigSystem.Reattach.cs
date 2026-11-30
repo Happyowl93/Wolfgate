@@ -23,6 +23,22 @@ public sealed partial class BodyRigSystem
     {
         SubscribeLocalEvent<BodyRigReattachStepComponent, SurgeryStepEvent>(OnReattachStep);
         SubscribeLocalEvent<BodyRigAffixStepComponent, SurgeryStepEvent>(OnAffixStep);
+        SubscribeLocalEvent<BodyRigLimbsComponent, BodyRigAttachingEvent>(OnAttaching);
+        SubscribeLocalEvent<BodyRigLimbsComponent, BodyRigAttachedEvent>(OnAttached);
+    }
+
+    /// <summary>The ordinary surgeries give a limb a hand or foot of its own only where the body lacks one, too.</summary>
+    private void OnAttaching(Entity<BodyRigLimbsComponent> ent, ref BodyRigAttachingEvent args)
+    {
+        args.Stock ??= HoldStock(ent, args.Limb);
+    }
+
+    private void OnAttached(Entity<BodyRigLimbsComponent> ent, ref BodyRigAttachedEvent args)
+    {
+        if (args.Attached)
+            GiveStock(args.Limb, args.Stock);
+        else
+            args.Stock.Active = false;
     }
 
     /// <summary>Notes where each limb is, for it or another like it to be put back there.</summary>

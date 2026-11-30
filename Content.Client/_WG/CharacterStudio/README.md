@@ -30,7 +30,8 @@ under the layer list, makes a decoration part of one, on its limb and in the col
 - **Tasks**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
   facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
-  everything open on the character.
+  everything open on the character. Save as new makes a new item of the picked marking, or else of the body. A save that
+  is refused goes to the part at fault. Saving the creator leaves a studio open on the same character as it is.
 - **Browse...** opens the library window: the player's bodies and parts, and those other players share, with a
   picture of each. A part is kept with **Keep part** in its inspector, and added to a body from there. Bodies and
   parts can also go to a `.wgbody` file in the CharacterStudio folder of the game data, and be imported from one.

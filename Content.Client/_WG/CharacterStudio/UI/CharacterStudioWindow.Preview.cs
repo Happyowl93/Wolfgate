@@ -554,7 +554,12 @@ public sealed partial class CharacterStudioWindow
                 ("holders", BodyRigRules.Count(body, BodyRigAbility.Holds)),
                 ("movers", BodyRigRules.Count(body, BodyRigAbility.Moves)),
                 ("mounts", BodyRigRules.CountMounts(body)),
-                ("head", BodyRigRules.Count(body, BodyRigKind.Head)));
+                ("head", BodyRigRules.Count(body, BodyRigKind.Head)),
+                ("max", MaxParts),
+                ("redrawn", BodyRigRules.CountRedrawn(body)),
+                ("maxredrawn", BodyRigRules.MaxRedrawn),
+                ("cost", BodyRigRules.Cost(body, _bodies.Limits.Costs)),
+                ("budget", Math.Max(0, _bodies.Limits.Budget)));
 
             _taskList = StudioChecklist.Of(body, _bodies.Limits);
             var unknown = _entMan.System<WGGearMountSystem>().UnknownMount(body);
@@ -578,6 +583,7 @@ public sealed partial class CharacterStudioWindow
         if (error == null && _doc.Markings.Count > MaxWorn)
             error = Loc.GetString("wg-character-studio-error-worn", ("max", MaxWorn));
 
+        _summary.ToolTip = _summary.Text;
         _errorButton.Visible = error != null;
         _errorButton.Text = error ?? string.Empty;
         _errorButton.ToolTip = _fault is { Part: >= 0 } ? Loc.GetString("wg-character-studio-error-pick") : error;
@@ -620,7 +626,7 @@ public sealed partial class CharacterStudioWindow
 
     private string TaskText(StudioTask task)
     {
-        return Loc.GetString(task.Loc,
+        return _bodies.ErrorText(task.Loc,
             ("part", task.Part >= 0 && _doc.Body is { } body && task.Part < body.Parts.Count ? PartName(task.Part) : string.Empty),
             ("number", task.Number),
             ("facing", task.Facing >= 0 ? Loc.GetString(FacingNames[task.Facing]) : string.Empty));

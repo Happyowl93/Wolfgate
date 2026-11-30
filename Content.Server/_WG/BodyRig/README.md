@@ -27,6 +27,11 @@ under its hash in the player's library (`wg.body_rig.library_limit`), for one ch
 profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
 replaced only the last ten bodies stay stored until the cleanup.
 
+What a body may cost in points is `wg.body_rig.budget` (0: anything), and what hands, legs and the large canvas cost is
+`Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most 512 KB, and
+its loops take at most 128 sheets. A client is sent at most 16 MB of bodies at once and 250 KB a second after that; what
+it doesn't get it asks for again. It keeps 192 MB of baked bodies and 128 MB of poses, and bakes one body a frame.
+
 A body can have a walking animation, up to `wg.body_rig.max_frames` frames (8; 0 turns animations off) which the player makes
 in the studio: in each, parts are moved or drawn again. Clients play it while the character walks or runs, with
 clothing refitted to each frame. Nothing is animated unless its player made frames.
@@ -107,6 +112,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.cs`](BodyRigSystem.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Limbs.cs`](BodyRigSystem.Limbs.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Reattach.cs`](BodyRigSystem.Reattach.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigSystem.Species.cs`](BodyRigSystem.Species.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Swap.cs`](BodyRigSystem.Swap.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRig.cs`](ServerDbBase.BodyRig.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRigAdmin.cs`](ServerDbBase.BodyRigAdmin.cs)
@@ -117,7 +123,9 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigAdmin.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAdmin.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigAnimation.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAnimation.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigBaker.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBaker.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigBodyEvents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBodyEvents.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCodec.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCodec.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigCostPrototype.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCostPrototype.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigCVars.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCVars.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigData.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigData.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigDistance.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigDistance.cs)
@@ -129,6 +137,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPosesComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigPoseSystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigPoseSystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigRules.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigRules.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigSeveredComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSeveredComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs)
@@ -140,6 +149,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/SharedMechSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedMechSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedSurgerySystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/WoundDamageRoutingSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/WoundDamageRoutingSystem.BodyRig.cs)
 
@@ -151,13 +161,16 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigResources.cs`](../../../Content.Client/_WG/BodyRig/BodyRigResources.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSpriteView.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSpriteView.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Copies.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Copies.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Errors.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Errors.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Fire.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Fire.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Overlays.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Overlays.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Severed.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Severed.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs)
@@ -167,6 +180,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs)
@@ -185,6 +199,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/BodyRig/costs.yml`](../../../Resources/Prototypes/_WG/BodyRig/costs.yml)
 - [`Resources/Prototypes/_WG/BodyRig/parts.yml`](../../../Resources/Prototypes/_WG/BodyRig/parts.yml)
 - [`Resources/Prototypes/_WG/BodyRig/poses.yml`](../../../Resources/Prototypes/_WG/BodyRig/poses.yml)
 - [`Resources/Prototypes/_WG/BodyRig/recipes.yml`](../../../Resources/Prototypes/_WG/BodyRig/recipes.yml)
@@ -214,13 +229,18 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ## Non-modular edits
 
 - [`Content.Client/_Shitmed/Medical/Surgery/SurgeryBui.cs`](../../../Content.Client/_Shitmed/Medical/Surgery/SurgeryBui.cs): reattaching names the limbs that are missing
+- [`Content.Client/Administration/Systems/KillSignSystem.cs`](../../../Content.Client/Administration/Systems/KillSignSystem.cs): a custom body's canvas is larger than what is drawn on it
+- [`Content.Client/Clickable/ClickableSystem.cs`](../../../Content.Client/Clickable/ClickableSystem.cs): what is refitted to a custom body isn't drawn where its art has it
 - [`Content.Client/Clothing/ClientClothingSystem.cs`](../../../Content.Client/Clothing/ClientClothingSystem.cs)
   - clothing refitted to a custom body is drawn as for a human
   - was inventory.SpeciesId
   - refitted clothing that has only the species' art is drawn with that
   - a custom body's own maps, none for rigid slots
   - refitted clothing is drawn as for a human
-- [`Content.Client/ContextMenu/UI/ContextMenuElement.xaml`](../../../Content.Client/ContextMenu/UI/ContextMenuElement.xaml): a view that places a custom body's hair and items for the facing it shows, with its xmlns
+- [`Content.Client/ContextMenu/UI/ContextMenuElement.xaml`](../../../Content.Client/ContextMenu/UI/ContextMenuElement.xaml)
+  - the bodyRig xmlns, for the sprite view below
+  - a view that places a custom body's hair and items for the facing it shows, with its xmlns
+- [`Content.Client/DoAfter/DoAfterOverlay.cs`](../../../Content.Client/DoAfter/DoAfterOverlay.cs): a custom body's canvas is larger than what is drawn on it
 - [`Content.Client/Examine/ExamineSystem.cs`](../../../Content.Client/Examine/ExamineSystem.cs): places a custom body's hair and items for the facing it shows
 - [`Content.Client/Hands/Systems/HandsSystem.cs`](../../../Content.Client/Hands/Systems/HandsSystem.cs)
   - a side's layers may be another hand's; a hand takes its own off as it goes
@@ -228,23 +248,34 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - a custom body's middle hand holds items as a right one, as they have no art for it
   - hands on one side don't draw over each other's items
   - what a lost hand held is no longer drawn, whatever part it was
+- [`Content.Client/Holopad/HolopadSystem.cs`](../../../Content.Client/Holopad/HolopadSystem.cs)
+  - what a custom body wears at anchors is copied as it is from the front
+  - the flames fitted to a custom body keep their map too
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - a custom body takes the species' place
   - a custom body replaces the species' layers just rebuilt
   - the doll has the profile's custom body
+- [`Content.Client/Interaction/DragDropSystem.cs`](../../../Content.Client/Interaction/DragDropSystem.cs): what a custom body wears at anchors is where it is in the facing copied
 - [`Content.Client/Lobby/LobbyUIController.cs`](../../../Content.Client/Lobby/LobbyUIController.cs): its own bodies go to every character
+- [`Content.Client/Lobby/UI/CharacterPickerButton.xaml`](../../../Content.Client/Lobby/UI/CharacterPickerButton.xaml): a view that places what a custom body wears at anchors (xmlns:bodyRig above)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml)
   - opens the custom body builder (HumanoidProfileEditor.BodyRig.cs)
   - says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs): a custom body's anchors follow the preview's facing
 - [`Content.Client/RoundEnd/RoundEndSummaryWindow.cs`](../../../Content.Client/RoundEnd/RoundEndSummaryWindow.cs): places a custom body's hair and items for the facing it shows
-- [`Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml`](../../../Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml): a view that places a custom body's hair and items for the facing it shows, with its xmlns
+- [`Content.Client/Toggleable/ToggleableVisualsSystem.cs`](../../../Content.Client/Toggleable/ToggleableVisualsSystem.cs): clothing refitted to a custom body is drawn as for a human
+- [`Content.Client/UserInterface/Controls/SlotControl.cs`](../../../Content.Client/UserInterface/Controls/SlotControl.cs): what somebody held wears at anchors is drawn for the facing shown
+- [`Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml`](../../../Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml)
+  - the bodyRig xmlns, for the sprite view below
+  - a view that places a custom body's hair and items for the facing it shows, with its xmlns
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - player-made bodies and each player's library of them
   - a library entry points at its body, which outlives it
   - hash of the character's custom body; empty for the species' own.
 - [`Content.Server/_Mono/Body/Systems/BodyRejuvenateSystem.cs`](../../_Mono/Body/Systems/BodyRejuvenateSystem.cs): a custom body fits its own limbs
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
+- [`Content.Server/Hands/Systems/HandsSystem.cs`](../../Hands/Systems/HandsSystem.cs): only an arm that is off takes its hand along, so no other carrier that is keeps one from going on
+- [`Content.Shared/_Goobstation/DoAfter/DoAfterDelayMultiplierSystem.cs`](../../../Content.Shared/_Goobstation/DoAfter/DoAfterDelayMultiplierSystem.cs): each hand multiplies, so a custom body's many count together as two
 - [`Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs`](../../../Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs)
   - a custom body may be carried by any part
   - a custom body has only the feet it was made with, and notes the ones it lost
@@ -254,7 +285,9 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - spare limbs don't shield a custom body's torso
   - the hand in use itself, as a custom body may have several on a side or one in the middle
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
-- [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs): nothing is worn on a tail or a segment, and no slots at all can't be asked for
+- [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs)
+  - nothing is worn on a tail or a segment, and no slots at all can't be asked for
+  - a limb's own hand or foot goes on a custom body only where it lacks one
 - [`Content.Shared/Body/Part/BodyPartType.cs`](../../../Content.Shared/Body/Part/BodyPartType.cs): a large part of a custom body that is neither a limb nor the torso
 - [`Content.Shared/Body/Systems/SharedBodySystem.Body.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Body.cs)
   - no gloves without hands, no shoes with nothing to stand on
@@ -262,15 +295,20 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs)
   - its own hand, as a custom body may have several arms on a side
   - a custom body's gloves go with the last part that holds, its shoes with the last that carries
+  - a single better leg doesn't count for two
 - [`Content.Shared/Cuffs/SharedCuffableSystem.cs`](../../../Content.Shared/Cuffs/SharedCuffableSystem.cs)
   - one pair binds every hand of a custom body
   - no hands is not the same as all hands cuffed
-- [`Content.Shared/Damage/Systems/DamageOnInteractSystem.cs`](../../../Content.Shared/Damage/Systems/DamageOnInteractSystem.cs): the hand that touched it, as a custom body may have several on a side or one in the middle
+- [`Content.Shared/Damage/Systems/DamageOnInteractSystem.cs`](../../../Content.Shared/Damage/Systems/DamageOnInteractSystem.cs)
+  - the hand that touched it, as a custom body may have several on a side or one in the middle
+  - the hand that touched it
 - [`Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs`](../../../Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs): a custom body may be made without hands and still climbs out
+- [`Content.Shared/Ensnaring/SharedEnsnareableSystem.cs`](../../../Content.Shared/Ensnaring/SharedEnsnareableSystem.cs): a custom body without hands still wriggles out
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - copies have the same custom body
   - the profile's custom body
   - a loaded body has all its parts
+- [`Content.Shared/Mech/EntitySystems/SharedMechSystem.cs`](../../../Content.Shared/Mech/EntitySystems/SharedMechSystem.cs): a mech takes every hand of a custom body
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs)
 - [`Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml`](../../../Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml): limbs only custom bodies have
 - [`Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml`](../../../Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml): what a custom body's torso or head is drawn on stays

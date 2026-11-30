@@ -63,7 +63,7 @@ public partial class SharedBodySystem
     }
 
     /// <summary>Whether a body is drawn as a custom one, and so has that one's limbs rather than its species'.</summary>
-    private bool WgHasCustomBody(EntityUid uid)
+    public bool WgHasCustomBody(EntityUid uid)
     {
         return CompOrNull<HumanoidAppearanceComponent>(uid)?.BodyRig != null;
     }
@@ -304,8 +304,60 @@ public partial class SharedBodySystem
             .ToList();
     }
 
+    /// <summary>
+    /// The parts that can come off a body: every one but its torso and head, and what the head or torso of a custom body
+    /// is drawn on.
+    /// </summary>
+    public List<(EntityUid Id, BodyPartComponent Component)> WgSeverable(Entity<BodyComponent?> body)
+    {
+        var parts = new List<(EntityUid Id, BodyPartComponent Component)>();
+        if (!Resolve(body, ref body.Comp, logMissing: false))
+            return parts;
+
+        foreach (var part in GetBodyChildren(body, body.Comp))
+        {
+            if (part.Component.PartType is not (BodyPartType.Torso or BodyPartType.Head or BodyPartType.Other)
+                && CompOrNull<BodyRigSocketsComponent>(part.Id)?.Core != true)
+            {
+                parts.Add(part);
+            }
+        }
+
+        return parts;
+    }
+
+    /// <summary>Whether a body has no hands to do to itself what needs one, as a custom body can be made.</summary>
+    public bool WgIsHandless(EntityUid uid)
+    {
+        return WgHasCustomBody(uid) && CompOrNull<HandsComponent>(uid) is not { Count: > 0 };
+    }
+
+    /// <summary>
+    /// The power to raise to what each hand multiplies something by, so that all of a custom body's hands make as much
+    /// of a difference as a human's two.
+    /// </summary>
+    public float WgHandShare(EntityUid uid)
+    {
+        if (!WgHasCustomBody(uid))
+            return 1;
+
+        var hands = GetBodyChildrenOfType(uid, BodyPartType.Hand).Count();
+        return hands > BodyRigRules.HumanHands ? (float) BodyRigRules.HumanHands / hands : 1;
+    }
+
+    /// <summary>What a custom body goes at on the one leg it was made with.</summary>
+    private void WgGoOnOneLeg(EntityUid uid, BodyComponent body, ref float walk, ref float sprint, ref float acceleration)
+    {
+        if (body.RequiredLegs != 1 || !WgHasCustomBody(uid))
+            return;
+
+        var ev = new BodyRigOneLegEvent(walk, sprint, acceleration);
+        RaiseLocalEvent(uid, ref ev);
+        (walk, sprint, acceleration) = (ev.Walk, ev.Sprint, ev.Acceleration);
+    }
+
     /// <summary>Whether a hand can be used: it works, and so does every arm it hangs from.</summary>
-    private bool WgHandWorks(Entity<BodyPartComponent> hand)
+    public bool WgHandWorks(Entity<BodyPartComponent> hand)
     {
         if (!hand.Comp.Enabled)
             return false;

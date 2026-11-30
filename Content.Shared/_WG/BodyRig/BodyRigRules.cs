@@ -14,6 +14,11 @@ public static class BodyRigRules
 
     public const int MaxCanvas = 64;
 
+    /// <summary>What a body pays for beyond, and what bonuses that each hand or leg gives are made for.</summary>
+    public const int HumanHands = 2;
+
+    public const int HumanLegs = 2;
+
     public const int Facings = 4;
 
     /// <summary>Hard cap on parts, whatever the server's setting; present parts are a bitmask.</summary>
@@ -51,6 +56,12 @@ public static class BodyRigRules
 
     /// <summary>The most art drawn anew for frames a body can have, a sheet each, over all its animations.</summary>
     public const int MaxRedrawn = 48;
+
+    /// <summary>
+    /// The most sheets a body's runs of parts can take, over all the steps of its loops. They are all baked as soon as
+    /// the body is seen, and parts of different depths and orders can make many runs of a few loops.
+    /// </summary>
+    public const int MaxLoopSheets = 128;
 
     /// <summary>Longest id of a gear mount.</summary>
     public const int MaxMountLength = 48;
@@ -584,6 +595,8 @@ public static class BodyRigRules
     /// <param name="MaxPoses">Most poses it may have.</param>
     /// <param name="MaxLoops">Most loops it may have.</param>
     /// <param name="Fair">Whether it is refused limbs that can't be cut off or aimed at; not for bodies that were accepted when they were saved.</param>
+    /// <param name="Budget">Most points it may cost; 0 or less for any.</param>
+    /// <param name="Costs">What its parts cost.</param>
     public readonly record struct Limits(
         int MaxCanvas,
         int MaxParts,
@@ -595,7 +608,9 @@ public static class BodyRigRules
         int MaxFrames = MaxFramesCap,
         int MaxPoses = MaxPosesCap,
         int MaxLoops = MaxLoopsCap,
-        bool Fair = true)
+        bool Fair = true,
+        int Budget = 0,
+        BodyRigCosts Costs = default)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
 
@@ -700,6 +715,12 @@ public static class BodyRigRules
         fault = rig.Parts.FindLastIndex(p => Can(p, BodyRigAbility.Moves));
         if (Count(rig, BodyRigAbility.Moves) > limits.MaxMovers)
             return "wg-body-rig-error-movers";
+
+        if (!limits.Loose && limits.Budget > 0 && Cost(rig, limits.Costs) > limits.Budget)
+        {
+            fault = -1;
+            return "wg-body-rig-error-budget";
+        }
 
         fault = rig.Parts.FindLastIndex(p => p.Mount.Length > 0);
         if (CountMounts(rig) > Math.Min(MaxMountsCap, limits.MaxMounts))
@@ -854,7 +875,18 @@ public static class BodyRigRules
                 return wrong;
         }
 
-        return null;
+        fault = -1;
+        return BodyRigLoops.CountSheets(rig) > MaxLoopSheets ? "wg-body-rig-error-loop-sheets" : null;
+    }
+
+    /// <summary>What a body's parts cost in points beyond a human's; one that lacks some of a human's has points back.</summary>
+    public static int Cost(BodyRigData rig, BodyRigCosts costs)
+    {
+        var holders = Count(rig, BodyRigAbility.Holds) - HumanHands;
+        var movers = Count(rig, BodyRigAbility.Moves) - HumanLegs;
+        return (holders > 0 ? holders * costs.ExtraHolder : holders * costs.MissingHolder)
+               + (movers > 0 ? movers * costs.ExtraMover : movers * costs.MissingMover)
+               + (rig.Canvas > FrameSize ? costs.LargeCanvas : 0);
     }
 
     /// <summary>Whether an animation is named by its player.</summary>

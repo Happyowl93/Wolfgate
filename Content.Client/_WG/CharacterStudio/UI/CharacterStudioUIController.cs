@@ -15,6 +15,12 @@ public sealed partial class CharacterStudioUIController : UIController
     /// <summary>The studio open now, if any.</summary>
     public CharacterStudioWindow? Studio => _studio is { IsOpen: true } ? _studio : null;
 
+    /// <summary>Whether the studio is open on a slot's character, and hasn't been left by the creator since.</summary>
+    public bool IsOn(int? slot)
+    {
+        return slot != null && Studio is { Released: false } studio && studio.Slot == slot;
+    }
+
     public override void Initialize()
     {
         base.Initialize();

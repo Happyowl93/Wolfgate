@@ -87,7 +87,7 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
         foreach (var (hand, _) in _body.GetBodyChildrenOfType(body, BodyPartType.Hand).ToList())
             _isolation.TryRestorePower(hand);
 
-        foreach (var (arm, _) in _body.GetBodyChildrenOfType(body, BodyPartType.Arm).ToList())
+        foreach (var (arm, _) in _body.GetBodyChildren(body).ToList())
             _isolation.TryRestorePower(arm);
 
         RemComp<WGLowPowerComponent>(body);
@@ -98,8 +98,7 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
     /// <summary>Routes the power to another arm, once the last switch has settled.</summary>
     public bool TrySwitchArm(Entity<WGLowPowerComponent?> body, EntityUid arm)
     {
-        if (!Resolve(body, ref body.Comp, false) || body.Comp.PoweredArm == arm ||
-            CompOrNull<BodyPartComponent>(arm) is not { PartType: BodyPartType.Arm } part || part.Body != body.Owner)
+        if (!Resolve(body, ref body.Comp, false) || body.Comp.PoweredArm == arm || Arms(body).All(own => own.Id != arm))
             return false;
 
         if (_timing.CurTime < body.Comp.NextSwitch)
@@ -116,10 +115,23 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
         return true;
     }
 
+    /// <summary>
+    /// What there is to power on a body: its arms, and all else that holds things without hanging from one, such as a
+    /// custom body's tail or the hand on its torso. A part that is cut holds nothing, and is told by that.
+    /// </summary>
+    private List<(EntityUid Id, BodyPartComponent Component)> Arms(EntityUid body)
+    {
+        var holders = _body.WgHolders(body).Select(holder => holder.Id).ToHashSet();
+        return _body.GetBodyChildren(body)
+            .Where(part => part.Component.PartType == BodyPartType.Arm
+                || (holders.Contains(part.Id) || HasComp<WGLowPowerPartComponent>(part.Id)) && ArmOf(part.Id) == null)
+            .ToList();
+    }
+
     /// <summary>The arm whose hand is active, else the first arm with a hand, else the first arm.</summary>
     private EntityUid? PickArm(EntityUid body)
     {
-        var arms = _body.GetBodyChildrenOfType(body, BodyPartType.Arm).ToList();
+        var arms = Arms(body);
         if (arms.Count == 0)
             return null;
 
@@ -138,6 +150,10 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
                     return own;
             }
 
+            // Or it is the hand, or whatever else holds things, itself.
+            if (_body.WgPartOf(body, active.Name) is { } holder && arms.Any(arm => arm.Id == holder))
+                return holder;
+
             var side = active.Location switch
             {
                 HandLocation.Left => BodyPartSymmetry.Left,
@@ -154,6 +170,9 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
 
         foreach (var (arm, part) in arms)
         {
+            if (part.PartType != BodyPartType.Arm)
+                return arm;
+
             if (_body.GetBodyPartChildren(arm, part).Any(child => child.Component.PartType == BodyPartType.Hand && ArmOf(child.Id) == arm))
                 return arm;
         }
@@ -179,7 +198,7 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
     /// </summary>
     private void Reconcile(Entity<WGLowPowerComponent> ent)
     {
-        var arms = _body.GetBodyChildrenOfType(ent, BodyPartType.Arm).ToList();
+        var arms = Arms(ent);
         if (ent.Comp.PoweredArm is not { } powered || arms.All(arm => arm.Id != powered))
         {
             ent.Comp.PoweredArm = PickArm(ent);
@@ -192,9 +211,17 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
             carriers.Add(carrier);
         }
 
+        // It has power through whatever else it hangs from too.
+        for (var on = ent.Comp.PoweredArm is { } part ? _body.GetParentPartOrNull(part) : null; on is { } carrier; on = _body.GetParentPartOrNull(carrier))
+        {
+            carriers.Add(carrier);
+        }
+
         // Hands go back on before their arms go off, so that those take them along, and off once their arms are on.
         var changed = false;
-        var hands = _body.GetBodyChildrenOfType(ent, BodyPartType.Hand).ToLookup(hand => ArmOf(hand.Id) is { } own && carriers.Contains(own));
+        var hands = _body.GetBodyChildrenOfType(ent, BodyPartType.Hand)
+            .Where(hand => arms.All(arm => arm.Id != hand.Id))
+            .ToLookup(hand => ArmOf(hand.Id) is { } own && own != ent.Comp.PoweredArm && carriers.Contains(own));
         foreach (var (hand, _) in hands[false])
         {
             changed |= _isolation.TryRestorePower(hand);
@@ -247,7 +274,7 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
         if (args.User != ent.Owner || !args.CanInteract)
             return;
 
-        foreach (var (arm, _) in _body.GetBodyChildrenOfType(ent, BodyPartType.Arm))
+        foreach (var (arm, _) in Arms(ent))
         {
             if (arm == ent.Comp.PoweredArm)
                 continue;

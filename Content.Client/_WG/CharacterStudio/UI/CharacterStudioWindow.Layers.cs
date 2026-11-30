@@ -263,6 +263,8 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
+        StopLoading();
+        SetStatus(string.Empty, false);
         _hidden.Clear();
         _doc.NewBody(body, Loc.GetString("wg-character-studio-body-default"));
         _pick = StudioPick.Part(0);
@@ -294,6 +296,8 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
+        StopLoading();
+        _unread = null;
         _hidden.Clear();
         _doc.NewBody(null, string.Empty);
         AfterEdit();

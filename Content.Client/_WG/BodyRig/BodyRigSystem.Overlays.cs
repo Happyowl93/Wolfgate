@@ -88,6 +88,9 @@ public sealed partial class BodyRigSystem
 
         if (AnchorOf(worn.Variant.Rig, slot) is { } anchor)
             PlaceAt(sprite, worn, key, anchor, overlay.Base);
+
+        // One whose anchor is hidden is veiled: its owner's say over whether it shows comes back as the body comes off.
+        worn.Hidden.Remove(key);
     }
 
     /// <summary>Puts every overlay of a humanoid back as its owner drew it, for a body that is coming off.</summary>

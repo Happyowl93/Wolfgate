@@ -761,6 +761,211 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(_profile.CustomMarkings, Is.Empty);
     }
 
+    private async Task AssertStatus(string loc)
+    {
+        await Client.WaitAssertion(() => Assert.That(Control<Label>("_status").Text, Is.EqualTo(Loc.GetString(loc))));
+    }
+
+    /// <summary>A body that the server doesn't have neither holds up what is made in its place, nor comes off unasked.</summary>
+    [Test]
+    public async Task MissingBodiesHoldUpNothing()
+    {
+        var lost = new string('e', BodyRigRules.HashLength);
+        await Client.WaitPost(() =>
+        {
+            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
+            _window.Close();
+            _profile = _profile.WithBodyRig(lost);
+            _window = Open();
+        });
+        Assert.That(Value("_loading"), Is.Not.Null);
+        await WaitFor(() => Value("_loading") == null);
+        await RunTicks(5);
+        await AssertStatus("wg-body-rig-error-missing");
+
+        await Click("_wearButton");
+        await RunTicks(5);
+        Assert.That(_profile.BodyRig, Is.EqualTo(lost), "It was taken off, though nobody chose so.");
+
+        await Click("_customButton");
+        await Click("_wearButton");
+        await WaitFor(() => !Doc.BodyUnsaved && Value("_saving") is false, 400);
+        Assert.That(_profile.BodyRig, Is.EqualTo(Doc.BodyHash).And.Not.EqualTo(lost), Control<Label>("_status").Text);
+        await AssertStatus("wg-character-studio-worn");
+        await Client.WaitPost(() => CEntMan.System<ClientBodyRigSystem>().Delete(Doc.BodyEntry));
+        await RunTicks(10);
+    }
+
+    /// <summary>What is put on only once the server has it isn't said to be worn when the creator has moved on meanwhile.</summary>
+    [Test]
+    public async Task LeftBehindIsNotWorn()
+    {
+        await Click("_customButton");
+        await Client.WaitPost(() =>
+        {
+            _window.Save(true, false);
+            _window.Release();
+        });
+        await WaitFor(() => Value("_saving") is false, 400);
+        Assert.That(_profile.BodyRig, Is.Null);
+        await AssertStatus("wg-character-studio-saved");
+        await Client.WaitPost(() => CEntMan.System<ClientBodyRigSystem>().Delete(Doc.BodyEntry));
+        await RunTicks(10);
+    }
+
+    /// <summary>Anchors stay within the canvas, however far off they are typed, so that the draft can be opened again.</summary>
+    [Test]
+    public async Task TypedNumbersStayInBounds()
+    {
+        await Click("_customButton");
+        await Client.WaitAssertion(() =>
+        {
+            _window.SetMode(StudioMode.Anchors);
+            foreach (var field in new[] { "_anchorX", "_anchorY" })
+            {
+                Control<SpinBox>(field).Value = BodyRigRules.MaxCanvas;
+                Control<SpinBox>(field).Value = -BodyRigRules.MaxCanvas - 1;
+            }
+
+            var anchor = Doc.Body!.Anchors.Single();
+            Assert.That((anchor.X[0], anchor.Y[0]), Is.EqualTo((Doc.Body.Canvas, Doc.Body.Canvas)));
+
+            _window.SetMode(StudioMode.Draw);
+            _window.Pick(StudioPick.Part(1));
+            var order = Doc.Body.Parts[1].Order[0];
+            var box = ((SpinBox[]) Value("_order")!)[0];
+            foreach (var value in new[] { -1, 256, 1000 })
+            {
+                box.Value = value;
+            }
+
+            Assert.That(Doc.Body.Parts[1].Order[0], Is.EqualTo(order));
+            Assert.That(BodyRigRules.Validate(StudioDocument.Copy(Doc.Body), BodyRigRules.Limits.Default), Is.Null);
+            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body, Is.Not.Null);
+        });
+    }
+
+    /// <summary>A drawing taken back to what it was before it was saved isn't saved as it is, and is open only once.</summary>
+    [Test]
+    public async Task UndoneSavesAreUnsaved()
+    {
+        await Click("_addMarking");
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Name = "Undone" }));
+        await Click("_saveButton");
+        await WaitFor(() => Value("_saving") is false && !Doc.Markings[0].Unsaved, 400);
+        var entry = Doc.Markings[0].Entry!.Value;
+        await Client.WaitAssertion(() =>
+        {
+            // Drawn on, and saved over what it was.
+            var key = Doc.Markings[0].Key;
+            var later = entry with { Hash = new string('a', CustomMarkingRules.HashLength) };
+            var art = Doc.Markings[0].Art!.Clone();
+            Doc.EditMarking(key, m => m with { Art = art, Hash = later.Hash });
+            Doc.UpdateMarking(key, m => m with { Entry = later });
+            Assert.That(Doc.Markings[0].Unsaved, Is.False);
+            Doc.Undo();
+            Assert.That(Doc.Markings[0].Hash, Is.EqualTo(entry.Hash));
+            Assert.That(Doc.Markings[0].Unsaved, Is.True, "The library has the later drawing.");
+            Doc.UpdateMarking(key, m => m with { Entry = entry });
+
+            // Drawn on since, it is open all the same.
+            Doc.EditMarking(key, m => m with { Art = art, Hash = null, Worn = null });
+            _window.OpenMarking(entry, art, "Again");
+            Assert.That(Doc.Markings, Has.Count.EqualTo(1));
+            Assert.That(_window.Picked, Is.EqualTo(StudioPick.Marking(key)));
+        });
+        await Client.WaitPost(() => CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().Delete(entry.Id));
+        await RunTicks(10);
+    }
+
+    /// <summary>A body saved as new leaves the one it was opened from in the library as it was.</summary>
+    [Test]
+    public async Task SavesAsNew()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await Click("_customButton");
+        await Client.WaitPost(() => Doc.BodyName = "Kept");
+        await Click("_saveButton");
+        await WaitFor(() => Value("_saving") is false, 400);
+        var (first, hash) = (Doc.BodyEntry, Doc.BodyHash);
+        Assert.That(first, Is.Not.Zero, Control<Label>("_status").Text);
+
+        await Client.WaitPost(() =>
+        {
+            Doc.EditBody(body => body.Parts[1].Name = "Changed");
+            Press(Control<Button>("_saveNewButton"));
+        });
+        await WaitFor(() => Value("_saving") is false && Doc.BodyEntry != first, 1500);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Doc.BodyEntry, Is.Not.EqualTo(first).And.Not.Zero, Control<Label>("_status").Text);
+            Assert.That(Doc.BodyUnsaved, Is.False);
+            var kept = bodies.Library!.Single(entry => entry.Id == first);
+            var made = bodies.Library!.Single(entry => entry.Id == Doc.BodyEntry);
+            Assert.That((kept.Name, kept.Hash), Is.EqualTo(("Kept", hash)));
+            Assert.That(made.Name, Is.Not.EqualTo("Kept"));
+            Assert.That(made.Hash, Is.EqualTo(Doc.BodyHash).And.Not.EqualTo(hash));
+            bodies.Delete(first);
+            bodies.Delete(Doc.BodyEntry);
+        });
+        await RunTicks(10);
+    }
+
+    /// <summary>A save that is refused goes to the part at fault, and errors give this server's limits.</summary>
+    [Test]
+    public async Task RefusedSavesGoToTheFault()
+    {
+        await Click("_customButton");
+        await Client.WaitAssertion(() =>
+        {
+            var torso = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
+            Doc.EditBody(body =>
+            {
+                body.Parts[torso].Tint = BodyRigTint.Skin;
+                for (var i = 0; i < 3; i++)
+                {
+                    var tail = StudioBody.Add(body, torso, $"Tail {i}");
+                    Assert.That(body.Parts[tail].Tint, Is.EqualTo(BodyRigTint.Skin), "A new part is of the skin it grows out of.");
+                    body.Parts[tail].Pixels = (byte[]) body.Parts[torso].Pixels.Clone();
+                    StudioBody.SetKind(body, tail, BodyRigKind.Tail);
+                    StudioBody.SetAbility(body, tail, BodyRigAbility.Holds, true);
+                }
+            });
+            _window.Pick(StudioPick.Body);
+            _window.Save(false, false);
+            Assert.That(Value("_saving"), Is.False);
+            Assert.That(_window.Picked, Is.EqualTo(StudioPick.Part(Doc.Body!.Parts.Count - 1)));
+            Assert.That(Control<Label>("_status").Text, Does.Contain("Tail 2").And.Contain("4"));
+            Assert.That(Control<Label>("_summary").Text, Does.Contain($"{Doc.Body.Parts.Count} of 24"));
+
+            var bodies = CEntMan.System<ClientBodyRigSystem>();
+            foreach (var error in new[] { "parts", "holders", "segments", "movers", "budget", "crowded", "small", "small-core",
+                         "small-frame", "total-frames", "total-loop-frames", "loop-sheets", "small-loop", "redrawn", "size" })
+            {
+                Assert.That(bodies.ErrorText($"wg-body-rig-error-{error}"), Does.Not.Contain("{").And.Not.Contain("wg-body-rig"), error);
+            }
+        });
+    }
+
+    /// <summary>Saving the creator loads its character again, which the studio open on it outlives; another character doesn't keep it.</summary>
+    [Test]
+    public async Task StudioOutlivesTheCreatorsSave()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<CharacterStudioUIController>();
+            controller.OpenBody(() => _profile, _ => { }, _ => { }, 0);
+            Assert.That(controller.IsOn(0), Is.True);
+            Assert.That(controller.IsOn(1), Is.False);
+            Assert.That(controller.IsOn(null), Is.False);
+            controller.Studio!.Release();
+            Assert.That(controller.IsOn(0), Is.False);
+            controller.Close();
+            Assert.That(controller.Studio, Is.Null);
+        });
+    }
+
     /// <summary>Whatever the species, a new custom body is what the character looked like, and nothing is left to do on it.</summary>
     [Test]
     public async Task TemplateKeepsLooks()

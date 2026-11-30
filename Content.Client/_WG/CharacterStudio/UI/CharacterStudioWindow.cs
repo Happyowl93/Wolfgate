@@ -82,6 +82,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Set while controls are filled in from the document, which is not the player changing it.</summary>
     private bool _filling;
 
+    /// <summary>The body that the character wears and that couldn't be opened; it stays on until it is replaced by choice.</summary>
+    private string? _unread;
+
     private CustomMarkingCloseWindow? _closePrompt;
 
     /// <summary>Set once the edits are saved or discarded, so closing no longer asks.</summary>
@@ -138,6 +141,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         _bodies.SaveAnswered += OnBodySaved;
         _bodies.LibraryUpdated += OnLibraryUpdated;
         _bodies.BodyLoaded += OnBodyLoaded;
+        _bodies.BodyMissing += OnBodyMissing;
         _cfg.OnValueChanged(CustomMarkingCVars.BodyReach, OnBodyReachChanged);
         _input.FirstChanceOnKeyEvent += OnKey;
         OnClose += Shutdown;
@@ -175,6 +179,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Whether the creator moved on to another character, so this one's is no longer the one edited.</summary>
     public bool Released => _released;
 
+    /// <summary>The slot of the character it was opened for, or null for one not saved yet.</summary>
+    public int? Slot => _slot;
+
     private void Shutdown()
     {
         _closePrompt?.Close();
@@ -187,6 +194,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         _bodies.SaveAnswered -= OnBodySaved;
         _bodies.LibraryUpdated -= OnLibraryUpdated;
         _bodies.BodyLoaded -= OnBodyLoaded;
+        _bodies.BodyMissing -= OnBodyMissing;
         _cfg.UnsubValueChanged(CustomMarkingCVars.BodyReach, OnBodyReachChanged);
         _input.FirstChanceOnKeyEvent -= OnKey;
         ShutdownPreview();
@@ -248,7 +256,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         var worn = replacing ?? (entry is { } known ? new CustomMarking(known.Hash, known.Placement) : null);
         foreach (var marking in _doc.Markings)
         {
-            if (worn == null || marking.Worn != worn)
+            var open = entry is { } one && marking.Entry is { } other && one.Id == other.Id;
+            if (!open && (worn == null || marking.Worn != worn))
                 continue;
 
             if (marking.Art == null)
@@ -464,7 +473,12 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     {
         var box = new SpinBox { IsValid = value => value >= min && value <= max };
         box.InitDefaultButtons();
-        box.ValueChanged += args => changed(args.Value);
+        box.ValueChanged += args =>
+        {
+            // The box says so of values it doesn't take, too.
+            if (args.Value >= min && args.Value <= max)
+                changed(args.Value);
+        };
         return box;
     }
 

@@ -611,6 +611,28 @@ public sealed class BodyRigRulesTest
         }
     }
 
+    /// <summary>What is more than a human has costs points and what is less gives some back; without a budget nothing is refused.</summary>
+    [Test]
+    public void PartsCostPoints()
+    {
+        var costs = new BodyRigCosts(3, 2, 1, 1, 4);
+        var rig = Simple();
+        Assert.That(BodyRigRules.Cost(rig, costs), Is.EqualTo(-4), "No hands and no legs.");
+        for (var i = 0; i < 4; i++)
+        {
+            rig.Parts.Add(Block("hand", BodyRigKind.Hand, 0, rig.Canvas, 4 + i * 4, 12, 3, 3));
+        }
+
+        Assert.That(BodyRigRules.Cost(rig, costs), Is.EqualTo(2 * 3 - 2));
+        Assert.That(BodyRigRules.Cost(Simple(BodyRigRules.MaxCanvas), costs), Is.EqualTo(-4 + 4));
+
+        var limits = BodyRigRules.Limits.Default with { Costs = costs };
+        Assert.That(BodyRigRules.Validate(rig.Clone(), limits), Is.Null);
+        Assert.That(BodyRigRules.Validate(rig.Clone(), limits with { Budget = 4 }), Is.Null);
+        Assert.That(BodyRigRules.Validate(rig.Clone(), limits with { Budget = 3 }), Is.EqualTo("wg-body-rig-error-budget"));
+        Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Widest), Is.Null, "A body that was saved before there was a budget.");
+    }
+
     [Test]
     public void HashesAreHex()
     {

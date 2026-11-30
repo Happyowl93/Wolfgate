@@ -96,7 +96,11 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
         if (!TryComp<BodyPartComponent>(part, out var partComp))
             return;
 
-        _wgTargets.Exact = part; // WOLFGATE(LimbTargeting): the limb operated on, not another of its zone
+        // WOLFGATE(LimbTargeting) START: the limb operated on, not another of its zone
+        _wgTargets.Exact = part;
+        try
+        {
+            // WOLFGATE END
         _damageable.TryChangeDamage(body,
             damage,
             true,
@@ -104,7 +108,13 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
             canSever: false,
             partMultiplier: partMultiplier,
             targetPart: _body.GetTargetBodyPart(partComp));
-        _wgTargets.Exact = null; // WOLFGATE(LimbTargeting)
+            // WOLFGATE(LimbTargeting) START: the limb operated on, not another of its zone
+        }
+        finally
+        {
+            _wgTargets.Exact = null;
+        }
+        // WOLFGATE END
     }
 
     private void AttemptStartSurgery(Entity<SurgeryToolComponent> ent, EntityUid user, EntityUid target)

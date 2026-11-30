@@ -1,3 +1,4 @@
+<!-- WOLFGATE(BodyRig): the bodyRig xmlns, for the sprite view below -->
 <windows:CharacterWindow
     xmlns="https://spacestation14.io"
     xmlns:cc="clr-namespace:Content.Client.UserInterface.Controls"

@@ -53,6 +53,10 @@ public static partial class StudioBody
             part.Order[f] = Math.Min(MaxOrder, body.Parts.Count == 0 ? 0 : MaxOf(body, f) + 1);
         }
 
+        // What grows out of skin is skin, until it is told otherwise.
+        if (part.Parent >= 0 && body.Parts[part.Parent].Tint == BodyRigTint.Skin)
+            part.Tint = BodyRigTint.Skin;
+
         part.WearAll(BodyRigRules.DefaultWear(part.Kind, part.Side));
 
         body.Parts.Add(part);

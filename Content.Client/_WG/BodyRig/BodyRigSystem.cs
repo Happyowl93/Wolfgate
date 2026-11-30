@@ -27,8 +27,13 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>The stored RSI of identity maps that displacement layers load before they get a body's own.</summary>
     public const string PlaceholderMaps = "maps";
 
-    /// <summary>Most baked variants kept; the least recently used goes first.</summary>
+    /// <summary>Most baked variants kept, and the most bytes of art in them; the least recently used that nobody in sight wears goes first.</summary>
     private const int MaxVariants = 64;
+
+    private const long MaxVariantBytes = 192 * 1024 * 1024;
+
+    /// <summary>How long an answer is waited for before the server is asked again: it answers nothing when it is asked for too much.</summary>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     private const int MaxRequested = 16;
 
@@ -50,8 +55,18 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Parts kept to add to bodies, by hash, which can't be worn as they are.</summary>
     private readonly Dictionary<string, BodyRigData> _loose = new();
 
-    private readonly HashSet<string> _requested = new();
+    /// <summary>The bodies asked for, and when.</summary>
+    private readonly Dictionary<string, TimeSpan> _requested = new();
+
     private readonly List<string> _toRequest = new();
+
+    /// <summary>Wearers whose body is baked in a later frame, as another was in this one.</summary>
+    private readonly List<EntityUid> _waiting = new();
+
+    /// <summary>Whether a body was baked since the screen was last drawn.</summary>
+    private bool _bakedVariant;
+
+    private long _variantBytes;
     private readonly Dictionary<(string Key, ulong Present, ulong Tint), BodyRigVariant> _variants = new();
     private int _localCount;
     private int _variantCount;
@@ -59,6 +74,9 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     /// <summary>Raised when a body's data arrives, by hash.</summary>
     public event Action<string>? BodyLoaded;
+
+    /// <summary>Raised when the server says that it has no body to show for a hash.</summary>
+    public event Action<string>? BodyMissing;
 
     public override void Initialize()
     {
@@ -71,6 +89,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         InitializeClothing();
         InitializeMotion();
         InitializeLibrary();
+        InitializeSevered();
     }
 
     public override void Shutdown()
@@ -126,10 +145,35 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (!BodyRigRules.IsValidHash(key))
             return false;
 
-        if (_requested.Add(key))
-            _toRequest.Add(key);
+        if (!_requested.ContainsKey(key))
+            Request(key);
 
         return false;
+    }
+
+    private void Request(string hash)
+    {
+        _requested[hash] = _timing.RealTime;
+        _toRequest.Add(hash);
+    }
+
+    /// <summary>Asks again for the bodies that no answer came for.</summary>
+    private void RequestAgain()
+    {
+        List<string>? unanswered = null;
+        foreach (var (hash, asked) in _requested)
+        {
+            if (_timing.RealTime - asked >= RequestTimeout)
+                (unanswered ??= new List<string>()).Add(hash);
+        }
+
+        unanswered?.ForEach(Request);
+    }
+
+    /// <summary>Whether the server said that it has no body to show for a hash, nor a part.</summary>
+    public bool IsMissing(string hash)
+    {
+        return _bodies.TryGetValue(hash, out var known) && known == null && !_loose.ContainsKey(hash);
     }
 
     /// <summary>A body or a part by hash, to add to another, if it is here. Otherwise asks the server for it, once.</summary>
@@ -176,6 +220,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     {
         base.FrameUpdate(frameTime);
 
+        RequestAgain();
         while (_toRequest.Count > 0)
         {
             var count = Math.Min(_toRequest.Count, MaxRequested);
@@ -184,13 +229,35 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
 
         _bakedPose = false;
+        _poseFull = false;
+        _bakedVariant = false;
+        while (_waiting.Count > 0 && !_bakedVariant)
+        {
+            var uid = _waiting[0];
+            _waiting.RemoveAt(0);
+            if (!TerminatingOrDeleted(uid) && HasComp<HumanoidAppearanceComponent>(uid))
+                Refresh(uid);
+        }
+
         UpdateSprites(frameTime);
+        UpdateSevered();
     }
 
     private void OnArt(BodyRigArtEvent ev)
     {
         if (!BodyRigRules.IsValidHash(ev.Hash))
             return;
+
+        if (ev.Changed)
+        {
+            if (!IsMissing(ev.Hash))
+                return;
+
+            _bodies.Remove(ev.Hash);
+            RefreshWearers(ev.Hash);
+            RefreshSevered(ev.Hash);
+            return;
+        }
 
         var asked = _requested.Remove(ev.Hash);
         if (ev.Data == null)
@@ -204,7 +271,9 @@ public sealed partial class BodyRigSystem : EntitySystem
                     Evict(variant);
             }
 
+            BodyMissing?.Invoke(ev.Hash);
             RefreshWearers(ev.Hash);
+            RefreshSevered(ev.Hash);
             return;
         }
 
@@ -215,11 +284,13 @@ public sealed partial class BodyRigSystem : EntitySystem
         {
             _bodies[ev.Hash] = null;
             Log.Error($"Custom body {ev.Hash} didn't decode.");
+            BodyMissing?.Invoke(ev.Hash);
             return;
         }
 
         BodyLoaded?.Invoke(ev.Hash);
         RefreshWearers(ev.Hash);
+        RefreshSevered(ev.Hash);
     }
 
     /// <summary>The tiling wound textures, read once from the shipped wound sprites.</summary>
@@ -250,14 +321,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             return false;
 
         present &= BodyRigRules.AllPresent(rig);
-        // Only the colours some part takes tell variants apart.
-        var tint = 0UL;
-        if (BodyRigRules.Takes(rig, BodyRigTint.Skin))
-            tint |= (uint) skin.ToArgb();
-
-        if (BodyRigRules.Takes(rig, BodyRigTint.Eyes))
-            tint |= (ulong) (uint) eyes.ToArgb() << 32;
-
+        var tint = TintOf(rig, skin, eyes);
         if (_variants.TryGetValue((key, present, tint), out variant))
         {
             variant.LastUsed = ++_useClock;
@@ -269,17 +333,8 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         var baked = BodyRigBaker.Bake(rig, human, present);
         var name = $"v{++_variantCount}";
+        _bakedVariant = true;
         var bodyStates = BodyStates(baked);
-        var textures = GetWoundTextures();
-        foreach (var (part, mask) in baked.Masks)
-        {
-            for (var t = 0; t < WoundTypes.Length; t++)
-            {
-                if (textures[t] is { } texture)
-                    bodyStates.Add((BodyRigVariant.WoundState(part, t), Wound(mask, texture, rig.Canvas)));
-            }
-        }
-
         var mapStates = MapStates(baked);
         _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
         _resources.Store($"{name}-maps", rig.Canvas, mapStates, false);
@@ -297,8 +352,8 @@ public sealed partial class BodyRigSystem : EntitySystem
                 Baked = baked,
                 Body = body,
                 Maps = LoadRsi($"{name}-maps"),
-                BodyStates = bodyStates.ConvertAll(s => s.Item1),
                 LastUsed = ++_useClock,
+                Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(rig.Canvas),
             };
         }
         catch (Exception e)
@@ -316,13 +371,117 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
 
         // Nothing reads what was drawn again.
-        baked.Slices.ForEach(slice => slice.Sheets.Clear());
+        KeepOwners(variant);
+        Discard(baked);
         AddPoses(variant);
         _variants[(key, present, tint)] = variant;
-        if (_variants.Count > MaxVariants)
-            EvictOldest();
+        _variantBytes += variant.Bytes;
+        while ((_variants.Count > MaxVariants || _variantBytes > MaxVariantBytes) && EvictOldest(variant))
+        {
+        }
 
         return true;
+    }
+
+    /// <summary>Whether a body has to be baked to be shown, which is put off when another was since the screen was last drawn.</summary>
+    private bool MustWait(EntityUid uid, string key, ulong present, Color skin, Color eyes)
+    {
+        // A body that is made in the studio is shown at once.
+        if (!_bakedVariant || !BodyRigRules.IsValidHash(key) || !TryGetBody(key, out var rig)
+            || _variants.ContainsKey((key, present & BodyRigRules.AllPresent(rig), TintOf(rig, skin, eyes))))
+        {
+            return false;
+        }
+
+        if (!_waiting.Contains(uid))
+            _waiting.Add(uid);
+
+        return true;
+    }
+
+    /// <summary>The wearer's colours that some part takes, as only those tell variants apart.</summary>
+    private static ulong TintOf(BodyRigData rig, Color skin, Color eyes)
+    {
+        var tint = 0UL;
+        if (BodyRigRules.Takes(rig, BodyRigTint.Skin))
+            tint |= (uint) skin.ToArgb();
+
+        if (BodyRigRules.Takes(rig, BodyRigTint.Eyes))
+            tint |= (ulong) (uint) eyes.ToArgb() << 32;
+
+        return tint;
+    }
+
+    /// <summary>Notes which part shows at each pixel, for wounds, and how high the body reaches.</summary>
+    private static void KeepOwners(BodyRigVariant variant)
+    {
+        var canvas = variant.Canvas;
+        variant.Owners = new byte[BodyRigRules.SheetBytes(canvas) / 4];
+        foreach (var (part, mask) in variant.Baked.Masks)
+        {
+            variant.WoundParts.Add(part);
+            for (var i = 0; i < variant.Owners.Length; i++)
+            {
+                if (mask[i * 4 + 3] != 0)
+                    variant.Owners[i] = (byte) (part + 1);
+            }
+        }
+
+        var top = canvas;
+        foreach (var sheet in new[] { variant.Baked.Behind, variant.Baked.Body, variant.Baked.Front })
+        {
+            for (var i = 0; i < variant.Owners.Length; i++)
+            {
+                if (sheet[i * 4 + 3] != 0 || variant.Owners[i] != 0)
+                    top = Math.Min(top, i / (canvas * 2) % canvas);
+            }
+        }
+
+        variant.Top = (canvas / 2f - top) / EyeManager.PixelsPerMeter + BodyOffset(variant.Rig).Y;
+    }
+
+    /// <summary>Lets go of what a body was drawn out as, which nothing reads again once it is loaded.</summary>
+    private static void Discard(BodyRigBaked baked)
+    {
+        baked.Slices.ForEach(slice => slice.Sheets.Clear());
+        baked.Masks.Clear();
+        baked.Behind = Array.Empty<byte>();
+        baked.Body = Array.Empty<byte>();
+        baked.Front = Array.Empty<byte>();
+        baked.Fire = Array.Empty<byte>();
+        for (var s = 0; s < baked.Maps.Length; s++)
+        {
+            baked.Maps[s] = Array.Empty<byte>();
+            // That there is one is still asked.
+            if (baked.ShortMaps[s] != null)
+                baked.ShortMaps[s] = Array.Empty<byte>();
+        }
+    }
+
+    /// <summary>The art of a part's wounds, made the first time it is hurt; null if it couldn't be.</summary>
+    private RSI? WoundArt(BodyRigVariant variant, int part, int type)
+    {
+        if (variant.Wounds.TryGetValue((part, type), out var known))
+            return known;
+
+        if (GetWoundTextures()[type] is not { } texture)
+            return variant.Wounds[(part, type)] = null;
+
+        var state = BodyRigVariant.WoundState(part, type);
+        var name = $"{variant.Name}-{state}";
+        _resources.Store(name, variant.Canvas, new List<(string, byte[])> { (state, Wound(variant, part, texture)) }, true);
+        try
+        {
+            variant.Wounds[(part, type)] = LoadRsi(name);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"The wounds of custom body {variant.Key} didn't load: {e.Message}");
+            variant.Wounds[(part, type)] = null;
+        }
+
+        _resources.Remove(name, new List<string> { state });
+        return variant.Wounds[(part, type)];
     }
 
     /// <summary>Lists a body's frames, each to be baked when it is first shown.</summary>
@@ -419,10 +578,11 @@ public sealed partial class BodyRigSystem : EntitySystem
         _resources.Store(PlaceholderMaps, BodyRigRules.FrameSize, states, false);
     }
 
-    /// <summary>A tiling texture cut to a part's mask, every facing taking a different part of the tile.</summary>
-    private static byte[] Wound(byte[] mask, byte[] texture, int canvas)
+    /// <summary>A tiling texture cut to where a part shows, every facing taking a different part of the tile.</summary>
+    private static byte[] Wound(BodyRigVariant variant, int part, byte[] texture)
     {
-        var sheet = new byte[mask.Length];
+        var canvas = variant.Canvas;
+        var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
         var half = WoundSize / 2;
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
@@ -431,7 +591,7 @@ public sealed partial class BodyRigSystem : EntitySystem
                 for (var x = 0; x < canvas; x++)
                 {
                     var at = BodyRigRules.PixelIndex(canvas, f, x, y);
-                    if (mask[at + 3] == 0)
+                    if (variant.Owners[at / 4] != part + 1)
                         continue;
 
                     var tx = (x + f * 17) % WoundSize;
@@ -448,21 +608,39 @@ public sealed partial class BodyRigSystem : EntitySystem
         return sheet;
     }
 
-    private void EvictOldest()
+    /// <summary>Lets go of the variant that was used least recently. False when all are worn by somebody in sight.</summary>
+    /// <param name="made">One just made, which nobody wears yet.</param>
+    private bool EvictOldest(BodyRigVariant made)
     {
+        var used = new HashSet<BodyRigVariant> { made };
+        foreach (var (uid, worn) in _worn)
+        {
+            if (IsInSight(uid))
+                used.Add(worn.Variant);
+        }
+
         (string, ulong, ulong)? oldest = null;
         long time = long.MaxValue;
         foreach (var (key, variant) in _variants)
         {
-            if (variant.LastUsed >= time || IsWorn(variant))
+            if (variant.LastUsed >= time || used.Contains(variant))
                 continue;
 
             time = variant.LastUsed;
             oldest = key;
         }
 
-        if (oldest is { } evict)
-            Evict(evict);
+        if (oldest is not { } evict)
+            return false;
+
+        Evict(evict);
+        return true;
+    }
+
+    /// <summary>Whether the server tells this client about an entity now, or it is one of the client's own.</summary>
+    private bool IsInSight(EntityUid uid)
+    {
+        return TryComp(uid, out MetaDataComponent? meta) && (meta.Flags & MetaDataFlags.Detached) == 0;
     }
 
     private void Evict((string, ulong, ulong) key)
@@ -470,8 +648,15 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (!_variants.Remove(key, out var variant))
             return;
 
+        variant.Evicted = true;
+        _variantBytes -= variant.Bytes;
         Forget(variant.Body);
         Forget(variant.Maps);
+        foreach (var wound in variant.Wounds.Values)
+        {
+            Forget(wound);
+        }
+
         foreach (var posed in variant.Poses)
         {
             DropPose(posed);
@@ -530,7 +715,24 @@ public sealed class BodyRigVariant
     public BodyRigBaked Baked = default!;
     public RSI Body = default!;
     public RSI Maps = default!;
-    public List<string> BodyStates = new();
+
+    /// <summary>The parts that show wounds of their own.</summary>
+    public readonly List<int> WoundParts = new();
+
+    /// <summary>Per pixel of a sheet, the part that shows there plus one; 0 for none.</summary>
+    public byte[] Owners = Array.Empty<byte>();
+
+    /// <summary>The art of the wounds that were shown, by part and type; null where it couldn't be made.</summary>
+    public readonly Dictionary<(int Part, int Type), RSI?> Wounds = new();
+
+    /// <summary>How far above its wearer's position the body reaches, in metres.</summary>
+    public float Top;
+
+    /// <summary>The size of its art.</summary>
+    public long Bytes;
+
+    /// <summary>Whether it was let go of. Whoever still wears it, as nobody in sight did, has it made again.</summary>
+    public bool Evicted;
 
     /// <summary>The frames of its animations, one animation after another.</summary>
     public readonly List<BodyRigPosed> Poses = new();

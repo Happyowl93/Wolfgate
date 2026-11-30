@@ -236,7 +236,7 @@ public sealed partial class CharacterStudioWindow
         if (PoseFrame is { } copied && BodyRigRules.CountRedrawn(copied) is var more and > 0
             && BodyRigRules.CountRedrawn(_doc.Body!) + more > BodyRigRules.MaxRedrawn)
         {
-            return Loc.GetString("wg-body-rig-error-redrawn");
+            return _bodies.ErrorText("wg-body-rig-error-redrawn");
         }
 
         return FullReason(_motion.Trigger == BodyRigTrigger.Loop);
@@ -246,7 +246,7 @@ public sealed partial class CharacterStudioWindow
     private string? FullReason(bool loops)
     {
         return _doc.Body is { } body && BodyRigRules.CountFrames(body, loops) >= BodyRigRules.MaxTotalFrames
-            ? Loc.GetString(loops ? "wg-body-rig-error-total-loop-frames" : "wg-body-rig-error-total-frames")
+            ? _bodies.ErrorText(loops ? "wg-body-rig-error-total-loop-frames" : "wg-body-rig-error-total-frames")
             : null;
     }
 
@@ -259,7 +259,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body!.Count(BodyRigTrigger.Loop) >= MaxLoops)
             return Loc.GetString("wg-character-studio-reason-max-loops", ("max", MaxLoops));
 
-        return BodyRigLoops.Fault(_doc.Body, _pick.Id, out _) is { } fault ? Loc.GetString(fault) : FullReason(true);
+        return BodyRigLoops.Fault(_doc.Body, _pick.Id, out _) is { } fault ? _bodies.ErrorText(fault) : FullReason(true);
     }
 
     /// <summary>Fills in the list of animations, and what is set for the pose worked on.</summary>

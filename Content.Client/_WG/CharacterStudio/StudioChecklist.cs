@@ -62,6 +62,9 @@ public static class StudioChecklist
         Over("wg-character-studio-task-holders", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Holds)), limits.MaxHolders);
         Over("wg-character-studio-task-movers", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Moves)), limits.MaxMovers);
         Over("wg-character-studio-task-mounts", Parts(body, p => p.Mount.Length > 0), Math.Min(limits.MaxMounts, BodyRigRules.MaxMountsCap));
+        if (limits.Budget > 0 && BodyRigRules.Cost(body, limits.Costs) > limits.Budget)
+            tasks.Add(new StudioTask("wg-body-rig-error-budget", true));
+
         tasks.AddRange(BodyRigRules.Misused(body).Select(part => new StudioTask("wg-character-studio-task-core", true, part)));
         tasks.AddRange(BodyRigRules.Crowded(body)
             .Select(part => new StudioTask("wg-character-studio-task-crowded", true, part, WGLimbTargeting.MaxLimb)));

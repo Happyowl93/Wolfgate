@@ -204,6 +204,34 @@ public static class BodyRigLoops
         return slices;
     }
 
+    /// <summary>How many sheets the runs of parts over a body's composites take, over all the steps they show.</summary>
+    public static int CountSheets(BodyRigData rig)
+    {
+        var looped = Of(rig);
+        if (looped.Count == 0)
+            return 0;
+
+        var showing = new bool[rig.Parts.Count];
+        Array.Fill(showing, true);
+        var sheets = 0;
+        foreach (var slice in Slices(rig, looped, showing))
+        {
+            if (slice.Index == 0)
+                continue;
+
+            var steps = 1;
+            foreach (var owner in slice.Owner)
+            {
+                if (owner >= 0)
+                    steps = Math.Max(steps, looped[owner].Steps);
+            }
+
+            sheets += steps;
+        }
+
+        return sheets;
+    }
+
     /// <summary>
     /// The body with only those pixels of its looping parts that show in every step, which is what can be counted on:
     /// clothing is cut around them, and a body needs enough of them.

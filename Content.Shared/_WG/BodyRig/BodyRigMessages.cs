@@ -130,8 +130,11 @@ public sealed class BodyRigArtRequestEvent(List<string> hashes) : EntityEventArg
 /// is also sent unasked when an admin blocks one.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class BodyRigArtEvent(string hash, byte[]? data) : EntityEventArgs
+public sealed class BodyRigArtEvent(string hash, byte[]? data, bool changed = false) : EntityEventArgs
 {
     public readonly string Hash = hash;
     public readonly byte[]? Data = data;
+
+    /// <summary>Sent unasked when there may be a body now where there was none: who wants it asks again.</summary>
+    public readonly bool Changed = changed;
 }

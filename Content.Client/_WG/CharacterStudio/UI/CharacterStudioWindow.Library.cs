@@ -37,6 +37,7 @@ public sealed partial class CharacterStudioWindow
     private Button _sharedButton = default!;
     private Button _deleteButton = default!;
     private Button _saveButton = default!;
+    private Button _saveNewButton = default!;
     private Button _wearButton = default!;
     private CustomMarkingIconButton _undoButton = default!;
     private CustomMarkingIconButton _redoButton = default!;
@@ -60,6 +61,9 @@ public sealed partial class CharacterStudioWindow
     private (int Key, BodyRigData Body, int Entry, string? Hash, string Name, bool Changed)? _sentBody;
 
     private StudioMarking? _sentMarking;
+
+    /// <summary>The marking that is saved as a new one, beside the one it was opened from.</summary>
+    private int? _freshMarking;
 
     /// <summary>What the character wears that has been saved as something else, from what it was.</summary>
     private readonly Dictionary<CustomMarking, CustomMarking> _swapped = new();
@@ -89,12 +93,13 @@ public sealed partial class CharacterStudioWindow
         _undoButton = Command("undo", "wg-custom-marking-editor-undo", Undo);
         _redoButton = Command("redo", "wg-custom-marking-editor-redo", Redo);
         _saveButton = TextButton("wg-character-studio-save", () => Save(false, false));
+        _saveNewButton = TextButton("wg-character-studio-save-new", SaveAsNew);
         _wearButton = TextButton("wg-character-studio-wear", () => Save(true, false));
         _wearButton.AddStyleClass(StyleWolfgate.StyleClassCreatorPrimary);
         return Row(
             FieldLabel("wg-character-studio-library"), _library, _loadButton, _sharedButton, _deleteButton, _browseButton,
             new Control { HorizontalExpand = true },
-            _undoButton, _redoButton, new Control { MinWidth = 8 }, _saveButton, _wearButton);
+            _undoButton, _redoButton, new Control { MinWidth = 8 }, _saveButton, _saveNewButton, _wearButton);
     }
 
     private LibraryItem? SelectedItem =>
@@ -156,6 +161,8 @@ public sealed partial class CharacterStudioWindow
         _undoButton.Disabled = !_doc.CanUndo;
         _redoButton.Disabled = !_doc.CanRedo;
         Allow(_saveButton, Loc.GetString("wg-character-studio-save-tooltip"), busy);
+        Allow(_saveNewButton, Loc.GetString("wg-character-studio-save-new-tooltip"),
+            busy ?? (PickedMarking == null && _doc.Body == null ? Loc.GetString("wg-character-studio-reason-save-new") : null));
         Allow(_wearButton, Loc.GetString("wg-character-studio-wear-tooltip"),
             busy ?? (_released ? Loc.GetString("wg-character-studio-reason-released") : null));
     }
@@ -234,12 +241,22 @@ public sealed partial class CharacterStudioWindow
     {
         if (!_bodies.TryGetBody(hash, out var body))
         {
+            StopLoading();
             _loading = (hash, entry, name, step);
+            if (_bodies.IsMissing(hash))
+            {
+                OnBodyMissing(hash);
+                return;
+            }
+
             SetStatus(Loc.GetString("wg-character-studio-loading"), false);
             return;
         }
 
-        _loading = null;
+        StopLoading();
+        if (!step)
+            _unread = null;
+
         SetStatus(string.Empty, false);
         _hidden.Clear();
         if (name.Length == 0)
@@ -252,6 +269,29 @@ public sealed partial class CharacterStudioWindow
 
         _pick = StudioPick.Body;
         AfterEdit();
+    }
+
+    /// <summary>
+    /// No longer waits for a body: something else was opened in its place. The one the character wears stays on it
+    /// until another is put on.
+    /// </summary>
+    private void StopLoading()
+    {
+        if (_loading is { Step: false } worn)
+            _unread = worn.Hash;
+
+        _loading = null;
+    }
+
+    /// <summary>The server has no such body to show, or an admin blocked it.</summary>
+    private void OnBodyMissing(string hash)
+    {
+        if (_loading is not { } loading || loading.Hash != hash)
+            return;
+
+        StopLoading();
+        SetStatus(Loc.GetString("wg-body-rig-error-missing"), true);
+        FillTopBar();
     }
 
     private void OnBodyLoaded(string hash)
@@ -339,7 +379,7 @@ public sealed partial class CharacterStudioWindow
         EndStroke();
         if (_doc.Body is { } body && BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits) is { } error)
         {
-            SetStatus(Loc.GetString(error), true);
+            ShowFault(error);
             return;
         }
 
@@ -359,6 +399,7 @@ public sealed partial class CharacterStudioWindow
 
         _queue.Clear();
         _sentBody = null;
+        _freshMarking = null;
         if (_doc.BodyUnsaved)
         {
             // A body that is only renamed isn't sent again.
@@ -372,6 +413,82 @@ public sealed partial class CharacterStudioWindow
                 _queue.Enqueue(marking.Key);
         }
 
+        StartSaving(wear, close);
+    }
+
+    /// <summary>
+    /// Saves the layer worked on as a new item and goes on with that one; what it was opened from stays in the library
+    /// as it is.
+    /// </summary>
+    public void SaveAsNew()
+    {
+        if (_saving || _keeping)
+        {
+            SetStatus(Loc.GetString("wg-character-studio-saving"), false);
+            return;
+        }
+
+        EndStroke();
+        if (PickedMarking is { } marking)
+        {
+            if (marking.Art == null)
+            {
+                SetStatus(Loc.GetString("wg-character-studio-error-art", ("name", MarkingName(marking))), true);
+                return;
+            }
+
+            _queue.Clear();
+            _sentBody = null;
+            _freshMarking = marking.Key;
+            if (marking.Entry is { } entry && entry.Name == marking.Name)
+            {
+                var name = CustomMarkingRules.CleanName(Loc.GetString("wg-character-studio-part-copied", ("name", MarkingName(marking))));
+                _doc.UpdateMarking(marking.Key, m => m with { Name = name });
+            }
+
+            _queue.Enqueue(marking.Key);
+        }
+        else if (_doc.Body is { } body)
+        {
+            if (BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits) is { } error)
+            {
+                ShowFault(error);
+                return;
+            }
+
+            _queue.Clear();
+            _freshMarking = null;
+            if (_doc.BodyEntry != 0 && _doc.BodyName == _doc.SourceName)
+                _doc.BodyName = BodyRigRules.CleanName(Loc.GetString("wg-character-studio-part-copied", ("name", _doc.BodyName)));
+
+            _sentBody = (_doc.BodyKey, body, 0, _doc.SourceHash, _doc.BodyName, true);
+            _queue.Enqueue(null);
+        }
+        else
+        {
+            return;
+        }
+
+        StartSaving(false, false);
+    }
+
+    /// <summary>Says why a body can't be saved, and goes to the part that has to change.</summary>
+    private void ShowFault(string error)
+    {
+        UpdateErrors();
+        if (_fault is { } task)
+        {
+            var text = TaskText(task);
+            GoTo(task);
+            SetStatus(text, true);
+            return;
+        }
+
+        SetStatus(_bodies.ErrorText(error), true);
+    }
+
+    private void StartSaving(bool wear, bool close)
+    {
         _wearAfter = wear;
         _closeAfter = close;
         _retries = 0;
@@ -438,8 +555,9 @@ public sealed partial class CharacterStudioWindow
 
         // Unchanged art isn't sent again: the server keeps what the entry has.
         _sentMarking = marking;
-        _markingRequest = _markings.Save(marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(marking.Name), marking.Placement,
-            SendsArt(marking) ? marking.Art : null, marking.Slot);
+        var fresh = _freshMarking == key;
+        _markingRequest = _markings.Save(fresh ? 0 : marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(marking.Name), marking.Placement,
+            fresh || SendsArt(marking) ? marking.Art : null, marking.Slot);
         _nextMarkingSave = _timing.RealTime + MarkingPause;
     }
 
@@ -523,15 +641,17 @@ public sealed partial class CharacterStudioWindow
         _saving = false;
         // What was saved before it is, and the character goes on wearing what that became.
         PutOn(false);
-        SetStatus(Loc.GetString(error), true);
+        SetStatus(_bodies.ErrorText(error), true);
         Changed(false);
     }
 
     private void FinishSaving()
     {
         _saving = false;
-        PutOn(_wearAfter);
-        SetStatus(Loc.GetString(_wearAfter ? "wg-character-studio-worn" : "wg-character-studio-saved"), false);
+        var status = !PutOn(_wearAfter) || !_wearAfter ? "wg-character-studio-saved"
+            : _loading != null ? "wg-character-studio-worn-loading"
+            : "wg-character-studio-worn";
+        SetStatus(Loc.GetString(status), false);
         Changed();
         KeepDraft();
         if (_closeAfter)
@@ -540,12 +660,12 @@ public sealed partial class CharacterStudioWindow
 
     /// <summary>
     /// Has the character wear everything open here, or only swaps what it wears for what that was saved as.
-    /// Markings put on elsewhere while the studio was open stay on.
+    /// Markings put on elsewhere while the studio was open stay on. False when the creator is on another character.
     /// </summary>
-    private void PutOn(bool everything)
+    private bool PutOn(bool everything)
     {
         if (_released || _profile() is not { } character)
-            return;
+            return false;
 
         var worn = new List<CustomMarking>();
         if (everything)
@@ -585,7 +705,7 @@ public sealed partial class CharacterStudioWindow
         if (BodiesEnabled && _loading == null)
         {
             // A new body opened while the one before was being saved isn't there to be worn.
-            var body = everything ? _doc.Body == null ? null : _doc.SourceHash ?? character.BodyRig
+            var body = everything ? _doc.Body == null ? character.BodyRig == _unread ? _unread : null : _doc.SourceHash ?? character.BodyRig
                 : _swappedBody is { } change && change.Old == character.BodyRig ? change.New
                 : character.BodyRig;
             if (body != character.BodyRig)
@@ -594,6 +714,7 @@ public sealed partial class CharacterStudioWindow
 
         _swappedBody = null;
         ReadCharacter();
+        return true;
     }
 
     #endregion

@@ -101,6 +101,7 @@ public sealed class CustomMarkingBodyRigTest
 
             // The arm is lost: the art on it goes, and the art on the torso stays.
             humanoid.BodyRigPresent &= ~(1UL << LeftArm);
+            NextFrame();
             bodyRig.Refresh(doll);
             var cut = Read(Shown(0));
             Assert.Multiple(() =>
@@ -129,17 +130,25 @@ public sealed class CustomMarkingBodyRigTest
             });
 
             humanoid.BodyRigPresent &= ~(1UL << LeftArm);
+            NextFrame();
             bodyRig.Refresh(doll);
             Assert.That(Read(Shown(0)).GetPixel(0, CustomMarkingArt.South, arm.X, arm.Y).A, Is.Zero);
 
             entMan.DeleteEntity(doll);
             return;
 
+            // One body is baked a frame.
+            void NextFrame()
+            {
+                bodyRig.FrameUpdate(0f);
+            }
+
             void Wear(CustomMarking marking)
             {
                 humanoids.LoadProfile(doll, profile.WithCustomMarkings(new List<CustomMarking> { marking }));
                 humanoid.BodyRig = rigHash;
                 humanoid.BodyRigPresent = ulong.MaxValue;
+                NextFrame();
                 bodyRig.Refresh(doll);
             }
 

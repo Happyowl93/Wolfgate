@@ -35,6 +35,12 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private const int MaxCached = 512;
 
+    /// <summary>The most bytes of encoded bodies kept; past it all are read anew.</summary>
+    private const long MaxCachedBytes = 64 * 1024 * 1024;
+
+    /// <summary>The most a body may take up encoded, which is what everyone who sees it downloads.</summary>
+    public const int MaxEncodedBytes = 512 * 1024;
+
     /// <summary>How often a body is read when it changes while it is.</summary>
     private const int MaxReads = 3;
     private static readonly TimeSpan SaveCooldown = TimeSpan.FromSeconds(2);
@@ -42,6 +48,10 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Body requests a session may have outstanding; one comes back every <see cref="RequestRefill"/>.</summary>
     private const int RequestBudget = 256;
     private static readonly TimeSpan RequestRefill = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Kilobytes of bodies a session may be sent at once; one comes back every <see cref="ByteRefill"/>.</summary>
+    private const int ByteBudget = 16 * 1024;
+    private static readonly TimeSpan ByteRefill = TimeSpan.FromMilliseconds(4);
 
     private const int MaxRequested = 16;
 
@@ -56,11 +66,15 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Encoded bodies by hash as read from the database; null where it has none to show.</summary>
     private readonly Dictionary<string, Task<byte[]?>> _data = new();
 
+    /// <summary>The bytes read since <see cref="_data"/> was last empty.</summary>
+    private long _dataBytes;
+
     /// <summary>Decoded bodies by hash, for fitting limbs.</summary>
     private readonly Dictionary<string, BodyRigData?> _decoded = new();
 
     private readonly Dictionary<ICommonSession, TimeSpan> _nextSave = new();
     private readonly Dictionary<ICommonSession, TimeSpan> _requestBudgetFull = new();
+    private readonly Dictionary<ICommonSession, TimeSpan> _byteBudgetFull = new();
     private readonly Dictionary<ICommonSession, TimeSpan> _libraryBudgetFull = new();
 
     public override void Initialize()
@@ -127,7 +141,9 @@ public sealed partial class BodyRigSystem : EntitySystem
         _cfg.GetCVar(BodyRigCVars.MaxMounts),
         MaxFrames: _cfg.GetCVar(BodyRigCVars.MaxFrames),
         MaxPoses: _cfg.GetCVar(BodyRigCVars.MaxPoses),
-        MaxLoops: _cfg.GetCVar(BodyRigCVars.MaxLoops));
+        MaxLoops: _cfg.GetCVar(BodyRigCVars.MaxLoops),
+        Budget: _cfg.GetCVar(BodyRigCVars.Budget),
+        Costs: BodyRigCostPrototype.Read(_prototypes));
 
     private async void OnLibraryRequest(BodyRigLibraryRequestEvent msg, EntitySessionEventArgs args)
     {
@@ -253,7 +269,8 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (BodyRigRules.Validate(body, limits) is { } error)
             return (error, null, null);
 
-        return (null, Hash(body), BodyRigCodec.Encode(body, true));
+        var data = BodyRigCodec.Encode(body, true);
+        return data.Length > MaxEncodedBytes ? ("wg-body-rig-error-size", null, null) : (null, Hash(body), data);
     }
 
     /// <summary>The bodies somebody in the round has, paused and stored ones included.</summary>
@@ -378,10 +395,14 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (msg.Hashes is not { Count: > 0 and <= MaxRequested } hashes)
             return;
 
-        foreach (var hash in hashes)
+        // A client asks again for what it got no answer to, so what is over budget only comes later.
+        foreach (var hash in hashes.ToHashSet())
         {
-            if (!BodyRigRules.IsValidHash(hash) || !Spend(_requestBudgetFull, session, RequestRefill, RequestBudget))
+            if (!BodyRigRules.IsValidHash(hash))
                 continue;
+
+            if (!Spend(_requestBudgetFull, session, RequestRefill, RequestBudget))
+                return;
 
             byte[]? data = null;
             if (Enabled)
@@ -391,25 +412,35 @@ public sealed partial class BodyRigSystem : EntitySystem
 
                 // Blocked or saved while it was read.
                 if (_data.GetValueOrDefault(hash) != reading)
-                    data = await GetData(hash);
+                {
+                    reading = GetData(hash);
+                    data = await reading;
+                }
+
+                // It couldn't be read, which doesn't mean that there is none.
+                if (data == null && _data.GetValueOrDefault(hash) != reading)
+                    continue;
             }
 
             if (session.Status == SessionStatus.Disconnected)
+                return;
+
+            if (data != null && !Spend(_byteBudgetFull, session, ByteRefill, ByteBudget, data.Length / 1024 + 1))
                 return;
 
             RaiseNetworkEvent(new BodyRigArtEvent(hash, data), session);
         }
     }
 
-    /// <summary>Takes one request out of a session's budget. False when it is spent.</summary>
-    private bool Spend(Dictionary<ICommonSession, TimeSpan> full, ICommonSession session, TimeSpan refill, int budget)
+    /// <summary>Takes one request, or any other amount, out of a session's budget. False when it is spent.</summary>
+    private bool Spend(Dictionary<ICommonSession, TimeSpan> full, ICommonSession session, TimeSpan refill, int budget, int amount = 1)
     {
         var now = _timing.RealTime;
         var at = full.GetValueOrDefault(session);
         if (at < now)
             at = now;
 
-        at += refill;
+        at += refill * amount;
         if (at - now > refill * budget)
             return false;
 
@@ -423,8 +454,11 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (_data.TryGetValue(hash, out var known))
             return known;
 
-        if (_data.Count >= MaxCached)
+        if (_data.Count >= MaxCached || _dataBytes >= MaxCachedBytes)
+        {
             _data.Clear();
+            _dataBytes = 0;
+        }
 
         return _data[hash] = ReadData(hash);
     }
@@ -433,7 +467,9 @@ public sealed partial class BodyRigSystem : EntitySystem
     {
         try
         {
-            return await _db.GetBodyRigDataAsync(hash);
+            var data = await _db.GetBodyRigDataAsync(hash);
+            _dataBytes += data?.Length ?? 0;
+            return data;
         }
         catch (Exception e)
         {
@@ -519,7 +555,12 @@ public sealed partial class BodyRigSystem : EntitySystem
             $"{actor} {(blocked ? "blocked" : "unblocked")} custom body {hash}, first saved by {stored.Uploader}");
 
         if (!blocked)
+        {
+            // Clients that were told there is none ask again.
+            RaiseNetworkEvent(new BodyRigArtEvent(hash, null, true));
+            await SendLibraries(stored.Owners);
             return true;
+        }
 
         var query = AllEntityQuery<HumanoidAppearanceComponent>();
         while (query.MoveNext(out var uid, out var humanoid))
@@ -584,6 +625,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
         _data.Clear();
+        _dataBytes = 0;
         _decoded.Clear();
     }
 
@@ -594,6 +636,7 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         _nextSave.Remove(args.Session);
         _requestBudgetFull.Remove(args.Session);
+        _byteBudgetFull.Remove(args.Session);
         _libraryBudgetFull.Remove(args.Session);
     }
 }

@@ -217,8 +217,14 @@ public sealed partial class WolfmedIvDripSystem : EntitySystem
             var damage = new DamageSpecifier { DamageDict = { [Piercing] = FixedPoint2.New(_ripDamage) } };
             // The limb picked, not another of its zone.
             _targets.Exact = hitPart.IsValid() ? hitPart : null;
-            _damageable.TryChangeDamage(patient, damage, origin: ent.Owner, targetPart: where, canSever: false);
-            _targets.Exact = null;
+            try
+            {
+                _damageable.TryChangeDamage(patient, damage, origin: ent.Owner, targetPart: where, canSever: false);
+            }
+            finally
+            {
+                _targets.Exact = null;
+            }
 
             // The wound the needle tore: new on the part, or grown by the hit.
             if (hitPart.IsValid() && _ripSeverity > 0f)

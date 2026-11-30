@@ -111,6 +111,7 @@ public sealed partial class BodyRigSystem
                 if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
                     continue;
 
+                worn.Refitted.Add(layer);
                 var scale = worn.Variant.Baked.Scale;
                 if (scale != 1)
                     _sprite.LayerSetScale(sprite, index, layer.Scale * scale);

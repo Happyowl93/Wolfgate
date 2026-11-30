@@ -214,7 +214,7 @@ public sealed class StudioDraft
         var fault = BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest);
         return body.Parts.Count == 0 || fault is "wg-body-rig-error-torso" or "wg-body-rig-error-head"
             or "wg-body-rig-error-segments" or "wg-body-rig-error-mounts" or "wg-body-rig-error-small"
-            or "wg-body-rig-error-redrawn" || BodyRigRules.IsDrawable(fault);
+            or "wg-body-rig-error-redrawn" or "wg-body-rig-error-loop-sheets" || BodyRigRules.IsDrawable(fault);
     }
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)

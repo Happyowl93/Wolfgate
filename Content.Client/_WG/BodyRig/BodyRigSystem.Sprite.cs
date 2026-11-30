@@ -83,8 +83,11 @@ public sealed partial class BodyRigSystem
 
         public int UnplacedFrames;
 
-        /// <summary>Layers of wounds, each with the part it is on.</summary>
-        public readonly Dictionary<string, int> Wounds = new();
+        /// <summary>Layers of wounds, each with the part it is on and whether it shows where that is drawn over clothing, or where it isn't.</summary>
+        public readonly Dictionary<string, (int Part, bool Front)> Wounds = new();
+
+        /// <summary>Layers refitted to the body. What they are clicked by is where a human has them, so it isn't asked.</summary>
+        public readonly HashSet<ISpriteLayer> Refitted = new();
 
         /// <summary>Layers that mark where gear worn on mounts is drawn.</summary>
         public readonly List<string> Bookmarks = new();
@@ -205,15 +208,19 @@ public sealed partial class BodyRigSystem
             worn.Hidden.Remove(key);
     }
 
-    private bool IsWorn(BodyRigVariant variant)
+    /// <summary>Whether a layer of a humanoid's sprite is refitted to its custom body, and so isn't drawn where its art has it.</summary>
+    public bool IsRefitted(EntityUid uid, ISpriteLayer layer)
     {
-        foreach (var worn in _worn.Values)
-        {
-            if (worn.Variant == variant)
-                return true;
-        }
+        return _worn.TryGetValue(uid, out var worn) && worn.Refitted.Contains(layer);
+    }
 
-        return false;
+    /// <summary>How far above its position a sprite reaches, for what is drawn over it; a canvas is larger than the body on it.</summary>
+    public float TopOf(Entity<SpriteComponent?> ent)
+    {
+        if (_worn.TryGetValue(ent, out var worn))
+            return worn.Variant.Top;
+
+        return ent.Comp is { } sprite ? _sprite.GetLocalBounds((ent, sprite)).Height / 2f : 0f;
     }
 
     /// <summary>
@@ -243,6 +250,14 @@ public sealed partial class BodyRigSystem
     public void Apply(EntityUid uid, HumanoidAppearanceComponent humanoid, SpriteComponent spriteComp)
     {
         var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
+        var drawn = _worn.GetValueOrDefault(uid)?.Variant.Key;
+        if (humanoid.BodyRig is { } wanted
+            && (drawn == null || drawn == wanted)
+            && MustWait(uid, wanted, humanoid.BodyRigPresent, humanoid.SkinColor, humanoid.EyeColor))
+        {
+            return;
+        }
+
         RemoveLayers(sprite);
         _worn.Remove(uid, out var old);
         if (old != null)
@@ -350,6 +365,8 @@ public sealed partial class BodyRigSystem
         {
             worn.Veiled.TryAdd(key, veil);
         }
+
+        worn.Refitted.UnionWith(old.Refitted);
 
         foreach (var (key, (origin, anchor)) in old.Anchored)
         {
@@ -544,6 +561,13 @@ public sealed partial class BodyRigSystem
                 continue;
             }
 
+            // Somebody out of sight may hold a move key forever, as nothing is heard of them.
+            if (!IsInSight(uid))
+                continue;
+
+            if (worn.Variant.Evicted && !_waiting.Contains(uid))
+                _waiting.Add(uid);
+
             UpdateMotion(uid, worn, frameTime);
             UpdateWorn(uid, worn, false);
             UpdateLoops(uid, worn, frameTime);
@@ -605,6 +629,7 @@ public sealed partial class BodyRigSystem
         ShowSlices(sprite, worn);
         PlaceAll(sprite, worn);
         ShowGear(sprite, worn);
+        ShowWounds(sprite, worn);
     }
 
     /// <summary>
@@ -672,7 +697,7 @@ public sealed partial class BodyRigSystem
         if (worn.Variant.Poses.Count == 0 && worn.Steps.Length == 0)
             return;
 
-        foreach (var (key, part) in worn.Wounds)
+        foreach (var (key, (part, _)) in worn.Wounds)
         {
             if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
                 _sprite.LayerSetOffset(sprite, index, BodyOffset(worn.Variant.Rig) + MoveOffset(worn, part));
@@ -690,36 +715,59 @@ public sealed partial class BodyRigSystem
     {
         var sprite = new Entity<SpriteComponent?>(uid, Comp<SpriteComponent>(uid));
         TryComp<BodyRigWoundsComponent>(uid, out var wounds);
-        var variant = worn.Variant;
-        foreach (var part in variant.Baked.Masks.Keys)
+        foreach (var part in worn.Variant.WoundParts)
         {
             for (var type = 0; type < WoundTypes.Length; type++)
             {
-                var key = $"wg-body-rig-wound-{part}-{type}";
                 var tier = wounds != null && part * 2 + type < wounds.Tiers.Count ? wounds.Tiers[part * 2 + type] : 0;
-                var state = BodyRigVariant.WoundState(part, type);
-                if (tier == 0 || !variant.BodyStates.Contains(state))
-                {
-                    if (worn.Wounds.Remove(key))
-                        _sprite.RemoveLayer(sprite, key, false);
-
-                    continue;
-                }
-
-                if (!_sprite.LayerMapTryGet(sprite, key, out var index, false))
-                {
-                    if (!TryGetTop(sprite, BodyKey, out var body))
-                        return;
-
-                    index = _sprite.AddRsiLayer(sprite, state, variant.Body, body + 1);
-                    _sprite.LayerMapSet(sprite, key, index);
-                    _sprite.LayerSetOffset(sprite, index, BodyOffset(variant.Rig) + MoveOffset(worn, part));
-                    worn.Wounds.Add(key, part);
-                }
-
-                var alpha = WoundAlpha[Math.Clamp(tier, 1, WoundAlpha.Length) - 1];
-                _sprite.LayerSetColor(sprite, index, Color.White.WithAlpha(alpha));
+                UpdateWound(sprite, worn, part, type, tier, false);
+                UpdateWound(sprite, worn, part, type, tier, true);
             }
+        }
+
+        ShowWounds(sprite, worn);
+    }
+
+    /// <summary>Shows or hides the wounds of a part in the facings that draw it over clothing, or in the others.</summary>
+    private void UpdateWound(Entity<SpriteComponent?> sprite, Worn worn, int part, int type, int tier, bool front)
+    {
+        var variant = worn.Variant;
+        var key = $"wg-body-rig-wound-{part}-{type}{(front ? "-front" : "")}";
+        if (tier == 0
+            || !Array.Exists(variant.Rig.Parts[part].Depth, depth => depth == BodyRigDepth.Front == front)
+            || WoundArt(variant, part, type) is not { } art)
+        {
+            if (worn.Wounds.Remove(key))
+                _sprite.RemoveLayer(sprite, key, false);
+
+            return;
+        }
+
+        if (!_sprite.LayerMapTryGet(sprite, key, out var index, false))
+        {
+            if (!TryGetTop(sprite, front ? FrontKey : BodyKey, out var top))
+                return;
+
+            index = _sprite.AddRsiLayer(sprite, BodyRigVariant.WoundState(part, type), art, top + 1);
+            _sprite.LayerMapSet(sprite, key, index);
+            _sprite.LayerSetOffset(sprite, index, BodyOffset(variant.Rig) + MoveOffset(worn, part));
+            worn.Wounds.Add(key, (part, front));
+        }
+
+        var alpha = WoundAlpha[Math.Clamp(tier, 1, WoundAlpha.Length) - 1];
+        _sprite.LayerSetColor(sprite, index, Color.White.WithAlpha(alpha));
+    }
+
+    /// <summary>Of a part's wounds shows those at the depth it is drawn at in the facing shown.</summary>
+    private void ShowWounds(Entity<SpriteComponent?> sprite, Worn worn)
+    {
+        if (worn.Facing < 0)
+            return;
+
+        foreach (var (key, (part, front)) in worn.Wounds)
+        {
+            if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
+                _sprite.LayerSetVisible(sprite, index, worn.Variant.Rig.Parts[part].Depth[worn.Facing] == BodyRigDepth.Front == front);
         }
     }
 }

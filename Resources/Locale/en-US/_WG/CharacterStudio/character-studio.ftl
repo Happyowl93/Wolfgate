@@ -12,11 +12,15 @@ wg-character-studio-delete = Delete
 wg-character-studio-delete-tooltip = Delete the selected item from your library. If the item is open, it stays open.
 wg-character-studio-save = Save
 wg-character-studio-save-tooltip = Save the changes to your library. Your character gets the changes to the items that it wears.
+wg-character-studio-save-new = Save as new
+wg-character-studio-save-new-tooltip = Save the selected marking, or the body, as a new item. The item that you opened stays in your library without changes.
+wg-character-studio-reason-save-new = Select a marking, or make a custom body.
 wg-character-studio-wear = Save and wear
 wg-character-studio-wear-tooltip = Save the changes. Your character then wears this body and all the markings in the list.
 wg-character-studio-saving = Save in progress...
 wg-character-studio-saved = Saved.
 wg-character-studio-worn = Saved. Your character wears the changes.
+wg-character-studio-worn-loading = Saved. Your character wears the markings. The body is not loaded yet, thus your character does not wear it.
 wg-character-studio-loading = Load in progress...
 wg-character-studio-reason-library = Your library is empty.
 wg-character-studio-reason-released = You selected a different character. Use Save to keep this work in your library.
@@ -380,9 +384,12 @@ wg-character-studio-slot-neck = Neck
 wg-character-studio-slot-back = Back
 wg-character-studio-slot-belt = Belt
 wg-character-studio-slot-id = ID
-wg-character-studio-summary = { $parts ->
-    [one] 1 part
-   *[other] { $parts } parts
+wg-character-studio-summary = { $parts } of { $max } parts{ $redrawn ->
+    [0] { "" }
+   *[other] , { $redrawn } of { $maxredrawn } parts drawn again
+}{ $budget ->
+    [0] { "" }
+   *[other] , { $cost } of { $budget } points
 }, { $holders ->
     [0] no hands
     [one] 1 hand

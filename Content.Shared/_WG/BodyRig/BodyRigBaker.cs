@@ -167,7 +167,7 @@ public static class BodyRigBaker
     }
 
     /// <summary>The showing parts at a depth in a facing, back to front.</summary>
-    internal static List<int> Ordered(BodyRigData rig, bool[] showing, int facing, BodyRigDepth depth)
+    public static List<int> Ordered(BodyRigData rig, bool[] showing, int facing, BodyRigDepth depth)
     {
         var parts = new List<int>();
         for (var i = 0; i < rig.Parts.Count; i++)

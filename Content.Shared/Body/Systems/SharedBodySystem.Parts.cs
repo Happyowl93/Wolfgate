@@ -834,6 +834,8 @@ public partial class SharedBodySystem
         if (woundHost && walkSpeed <= 0f)
             (walkSpeed, sprintSpeed, acceleration) = Content.Shared._WG.Wolfmed.Consciousness.WolfmedCrawlSystem.LeglessBase;
 
+        WgGoOnOneLeg(bodyId, body, ref walkSpeed, ref sprintSpeed, ref acceleration); // WOLFGATE(BodyRig): a single better leg doesn't count for two
+
         Movement.ChangeBaseSpeed(bodyId, walkSpeed, sprintSpeed, acceleration, movement);
         if (woundHost) // WOLFGATE(Wolfmed): playtest 2
             Movement.RefreshMovementSpeedModifiers(bodyId, movement);

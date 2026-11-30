@@ -198,6 +198,16 @@ Where the code differs from the plan below, and why:
 - **A part plays one loop with a button at a time.** Starting another puts out the action of the one before it.
 - **A body taken off by an admin** leaves its limbs. Abilities, names, sockets and mounts go with it, and only its own
   legs carry the wearer. One whose body had none needs none: it gets up and goes at its own speed.
+- **A body replaced by none** (a DNA scrambler, or any other profile that names no body) gives its wearer the species'
+  limbs back: the species' body prototype is fitted like a custom body, without the limbs the wearer had lost. What has
+  no species body to go back to is left as when an admin takes the body off.
+- **A limb that comes off** shows its own art with that of what is still on it (`BodyRigSeveredComponent`, which gives
+  the body's hash and the parts). It is made on each client from the body's data, so nothing more is sent.
+- **Bonuses count as a human's.** What each hand multiplies do-afters by is raised to 2 / hands, so four fast hands are
+  as fast as two. A body made with one leg gains half of what a better leg gives. A mech takes every hand.
+- **Low power** goes by what holds things. The choice is of arms, and of every other holder that has no arm above it:
+  a tail, or a hand on the torso. What the powered one hangs from has power too.
+- **A stump** has the slot it was left in, so putting one of several like limbs back closes its own.
 - **Added limbs are the species' own** (`NaturalLimbs`, from the body prototype), not copies of the ones worn, so a
   cybernetic arm is never given again. Augments go in after the fit (`BodyRigFittedEvent`), in the limb they were picked
   for: `ReplaceLimb` puts the new one in the same slot, moves what hangs from the old one and keeps its part, so nothing
@@ -383,8 +393,8 @@ The character keeps its species' body prototype, organs and Biotype. After that 
   normal hitbox. This is accepted.
 - **Budget**: parts beyond a human's cost points and parts fewer than a human's give some back, from a prototype
   the designers tune (`wgBodyRigCost`: extra hand, extra leg, the 64 canvas, missing hand, missing leg). The numbers
-  are the project owner's to set; ship it with every cost at zero and a cap on hands (`wg.body_rig.max_hands`, 4)
-  and legs (8) until they do.
+  are the project owner's to set; it ships with every cost at zero (`costs.yml`) and no budget (`wg.body_rig.budget`,
+  0). `BodyRigRules.Cost` is checked when a body is saved, so a budget set later takes no saved body away.
 
 Each part with a role is tied to one body part entity; a networked component on the mob holds that table and the
 bitmask of parts present. Until step 4 the table ties roles to the species' ordinary limbs in order, and parts that

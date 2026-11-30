@@ -26,8 +26,14 @@ public sealed partial class BodyRigSystem
 
     [Dependency] private IGameTiming _timing = default!;
 
-    /// <summary>Most frames kept baked over all bodies, beyond those shown; the least recently wanted goes first.</summary>
-    private const int MaxPoses = 192;
+    /// <summary>The most bytes of frames kept baked over all bodies; the least recently wanted goes first.</summary>
+    private const long MaxPoseBytes = 128 * 1024 * 1024;
+
+    /// <summary>
+    /// How long a frame is kept for whoever wanted it, in seconds. With more of them wanted than fit, some bodies go
+    /// without walking, as all of them would be made over and over otherwise.
+    /// </summary>
+    private const float PoseRest = 2;
 
     /// <summary>How long a doll waits before it plays a pose that ends again, in milliseconds.</summary>
     private const float Pause = 1000;
@@ -49,6 +55,11 @@ public sealed partial class BodyRigSystem
 
     /// <summary>Whether a frame was baked since the screen was last drawn.</summary>
     private bool _bakedPose;
+
+    /// <summary>Whether no frame could make place for another since the screen was last drawn.</summary>
+    private bool _poseFull;
+
+    private long _poseBytes;
 
     private void InitializeMotion()
     {
@@ -276,43 +287,48 @@ public sealed partial class BodyRigSystem
     /// <summary>Lets go of a frame's art; it is made again when it is needed.</summary>
     private void DropPose(BodyRigPosed posed)
     {
-        _baked.Remove(posed);
+        if (_baked.Remove(posed))
+            _poseBytes -= posed.Bytes;
+
         Forget(posed.Body);
         Forget(posed.Maps);
         posed.Body = null;
         posed.Maps = null;
     }
 
-    /// <summary>Lets go of the frame nobody wanted for longest, unless all are shown.</summary>
-    private void DropOldestPose()
+    /// <summary>Lets go of the frame nobody wanted for longest. False when all were wanted a moment ago.</summary>
+    private bool DropOldestPose()
     {
-        var shown = new HashSet<BodyRigPosed>();
-        foreach (var worn in _worn.Values)
-        {
-            if (worn.Posed != null)
-                shown.Add(worn.Posed);
-        }
-
         BodyRigPosed? oldest = null;
         foreach (var posed in _baked)
         {
-            if (!shown.Contains(posed) && (oldest == null || posed.LastUsed < oldest.LastUsed))
+            if (oldest == null || posed.LastUsed < oldest.LastUsed)
                 oldest = posed;
         }
 
-        if (oldest != null)
-            DropPose(oldest);
+        if (oldest == null || (_timing.RealTime - oldest.Wanted).TotalSeconds < PoseRest)
+            return false;
+
+        DropPose(oldest);
+        return true;
     }
 
     /// <summary>Whether a frame's art is here, making it unless another was made since the screen was last drawn.</summary>
     private bool BakePose(BodyRigVariant variant, BodyRigPosed posed)
     {
         posed.LastUsed = ++_useClock;
+        posed.Wanted = _timing.RealTime;
         if (posed.Body != null)
             return true;
 
-        if (_bakedPose || posed.Failed || GetHuman() is not { } human)
+        if (_bakedPose || _poseFull || posed.Failed || GetHuman() is not { } human)
             return false;
+
+        if (_poseBytes >= MaxPoseBytes && !DropOldestPose())
+        {
+            _poseFull = true;
+            return false;
+        }
 
         _bakedPose = true;
         var baked = BodyRigBaker.Bake(variant.Rig, human, variant.Present, posed.Frame);
@@ -339,10 +355,9 @@ public sealed partial class BodyRigSystem
         if (posed.Body == null)
             return false;
 
+        posed.Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(variant.Canvas);
         _baked.Add(posed);
-        if (_baked.Count > MaxPoses)
-            DropOldestPose();
-
+        _poseBytes += posed.Bytes;
         return true;
     }
 }
@@ -374,6 +389,11 @@ public sealed class BodyRigPosed
 
     /// <summary>When it was last wanted, for dropping the least recently used.</summary>
     public long LastUsed;
+
+    public TimeSpan Wanted;
+
+    /// <summary>The size of its art.</summary>
+    public long Bytes;
 
     /// <summary>Whether its art couldn't be loaded.</summary>
     public bool Failed;

@@ -494,4 +494,33 @@ public sealed class BodyRigLoopTest
         TestContext.Out.WriteLine($"32 steps on a 64 canvas baked in {watch.ElapsedMilliseconds} ms");
         Assert.That(watch.ElapsedMilliseconds, Is.LessThan(1500));
     }
+
+    /// <summary>A few loops whose parts lie between each other's take a layer for each part, which are only so many.</summary>
+    [TestCase(3, false)]
+    [TestCase(14, true)]
+    public void SheetsAreLimited(int parts, bool refused)
+    {
+        var rig = _template.Clone();
+        var roots = new int[2];
+        for (var i = 0; i < parts; i++)
+        {
+            if (i < 2)
+                roots[i] = rig.Parts.Count;
+
+            var part = Block($"Part {i}", BodyRigKind.None, i < 2 ? _torso : roots[i % 2], 20, 18, 6, 3, 120);
+            Array.Fill(part.Order, 100 + i);
+            rig.Parts.Add(part);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var root = roots[i % 2];
+            rig.Animations.Add(Loop(root, $"Loop {i}", BodyRigWhen.Always, Enumerable.Range(0, 8).Select(_ => Moved(root)).ToArray()));
+        }
+
+        Assert.That(BodyRigLoops.CountSheets(rig) > BodyRigRules.MaxLoopSheets, Is.EqualTo(refused));
+        Assert.That(Check(rig), Is.EqualTo(refused ? "wg-body-rig-error-loop-sheets" : null));
+        var slices = BodyRigLoops.Slices(rig, BodyRigLoops.Of(rig), Enumerable.Repeat(true, rig.Parts.Count).ToArray());
+        Assert.That(slices.Count(slice => slice.Loops), Is.EqualTo(parts));
+    }
 }

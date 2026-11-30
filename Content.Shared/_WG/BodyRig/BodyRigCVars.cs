@@ -73,7 +73,10 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> UnusedDays =
         CVarDef.Create("wg.body_rig.unused_days", 30, CVar.SERVER);
 
-    /// <summary>Points a body's parts may cost beyond a human's (wgBodyRigCost); 0 or less for no limit.</summary>
+    /// <summary>
+    /// Points a body's parts may cost beyond a human's, at the prices of <see cref="BodyRigCostPrototype"/>; 0 or less
+    /// for no limit.
+    /// </summary>
     public static readonly CVarDef<int> Budget =
         CVarDef.Create("wg.body_rig.budget", 0, CVar.SERVER | CVar.REPLICATED);
 }

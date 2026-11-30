@@ -174,13 +174,12 @@ public sealed partial class WGCrewMedicSystem
     private WGCrewMedicAction? BleedOutsideTheCut(EntityUid patient, out EntityUid? part)
     {
         part = null;
-        foreach (var (id, bodyPart) in _body.GetBodyChildren(patient))
+        foreach (var (id, _) in _body.WgSeverable(patient))
         {
             if (HasComp<IncisionOpenComponent>(id))
                 continue;
 
-            if (bodyPart.PartType is BodyPartType.Arm or BodyPartType.Leg or BodyPartType.Hand or BodyPartType.Foot
-                && _bleeding.HasUndressableBleed(id) && !_bleeding.IsTiedOff(id))
+            if (_bleeding.HasUndressableBleed(id) && !_bleeding.IsTiedOff(id))
             {
                 part = id;
                 return WGCrewMedicAction.Tourniquet;

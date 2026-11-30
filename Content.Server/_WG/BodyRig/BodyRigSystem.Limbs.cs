@@ -91,6 +91,7 @@ public sealed partial class BodyRigSystem
         SubscribeLocalEvent<BodyRigLimbsComponent, WolfmedDetachAttemptEvent>(OnDetachAttempt);
         SubscribeLocalEvent<BodyRigLimbsComponent, RejuvenateEvent>(OnRejuvenate, after: new[] { typeof(BodyRejuvenateSystem) });
         SubscribeLocalEvent<BodyRigGrantedPartComponent, BodyPartComponentsModifyEvent>(OnPartToggled);
+        SubscribeLocalEvent<BodyRigLimbsComponent, BodyRigOneLegEvent>(OnOneLeg);
     }
 
     private void OnProfileLoaded(Entity<HandsComponent> ent, ref ProfileLoadFinishedEvent args)
@@ -100,7 +101,7 @@ public sealed partial class BodyRigSystem
 
         if (humanoid.BodyRig is not { } hash)
         {
-            GiveUpBody(ent);
+            RestoreSpecies(ent);
             return;
         }
 
@@ -233,16 +234,15 @@ public sealed partial class BodyRigSystem
         _poses.SetPoses(uid, rig);
         var limbs = EnsureComp<BodyRigLimbsComponent>(uid);
         limbs.Speed ??= speed;
+
+        // Nothing is required while limbs come and go, so swapping legs for a tail doesn't knock the body down.
+        _body.WgSetRequiredLegs((uid, body), 0);
         foreach (var part in limbs.Granted.Keys)
         {
             Revoke((uid, limbs), part);
         }
 
         limbs.Granted.Clear();
-
-        // Nothing is required while limbs come and go, so swapping legs for a tail doesn't knock the body down.
-        _body.WgSetRequiredLegs((uid, body), 0);
-
         limbs.Hash = hash;
         limbs.Body = rig;
         limbs.Parts.Clear();
@@ -586,6 +586,7 @@ public sealed partial class BodyRigSystem
     {
         if (_swapping)
             return;
+        Sever(ent, args.Part);
         SetPresent(ent, args.Part.Owner, false);
         Revoke(ent, args.Part.Owner);
         RemComp<BodyRigSocketsComponent>(args.Part);
@@ -596,6 +597,7 @@ public sealed partial class BodyRigSystem
     {
         if (_swapping)
             return;
+        RemComp<BodyRigSeveredComponent>(args.Part);
         Adopt(ent, args.Part);
 
         // One that is no part of this body must not answer to the number it had on another.
@@ -689,6 +691,58 @@ public sealed partial class BodyRigSystem
             (speed.WalkSpeed, speed.SprintSpeed, speed.Acceleration) = own;
 
         return speed;
+    }
+
+    /// <summary>What goes on a single leg gains half of what a better one gives, as if its other were its species'.</summary>
+    private void OnOneLeg(Entity<BodyRigLimbsComponent> ent, ref BodyRigOneLegEvent args)
+    {
+        if (ent.Comp.Speed is not { } own)
+            return;
+
+        args.Walk = Math.Min(args.Walk, (args.Walk + own.Walk) / 2);
+        args.Sprint = Math.Min(args.Sprint, (args.Sprint + own.Sprint) / 2);
+        args.Acceleration = Math.Min(args.Acceleration, (args.Acceleration + own.Acceleration) / 2);
+    }
+
+    /// <summary>Has a limb that comes off show its own art, with that of all that is still on it.</summary>
+    private void Sever(Entity<BodyRigLimbsComponent> ent, EntityUid limb)
+    {
+        if (!ent.Comp.Parts.TryGetValue(limb, out var index)
+            || ent.Comp.Body is not { } rig
+            || rig.Parts.Count > 64
+            || TerminatingOrDeleted(limb)
+            || !TryComp<HumanoidAppearanceComponent>(ent, out var humanoid)
+            || humanoid.BodyRig != ent.Comp.Hash)
+        {
+            return;
+        }
+
+        // Of the limbs drawn on it those that go with it, and all that isn't a limb.
+        var gone = Enumerable.Range(0, rig.Parts.Count).Where(ent.Comp.Places.ContainsKey).ToHashSet();
+        foreach (var (part, _) in _body.GetBodyPartChildren(limb))
+        {
+            if (ent.Comp.Parts.TryGetValue(part, out var below))
+                gone.Remove(below);
+        }
+
+        var lost = gone.Aggregate(ent.Comp.Core, (mask, part) => mask | 1UL << part);
+        var present = 0UL;
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            if (BodyRigLoops.IsUnder(rig, i, index)
+                && (BodyRigRules.Chain(rig, i) & ~BodyRigRules.Chain(rig, index) & lost) == 0)
+            {
+                present |= 1UL << i;
+            }
+        }
+
+        var severed = EnsureComp<BodyRigSeveredComponent>(limb);
+        severed.Hash = ent.Comp.Hash;
+        severed.Part = index;
+        severed.Present = present | 1UL << index;
+        severed.Skin = humanoid.SkinColor;
+        severed.Eyes = humanoid.EyeColor;
+        Dirty(limb, severed);
     }
 
     /// <summary>The speeds of the body's first leg, if it has one.</summary>

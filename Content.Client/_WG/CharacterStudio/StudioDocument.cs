@@ -31,7 +31,7 @@ public sealed record StudioMarking
     /// <summary>Whether neither the library nor the character has it as it is here.</summary>
     public bool Unsaved => Hash == null
                            || (Entry is { } entry
-                               ? entry.Name != Name || entry.Placement != Placement
+                               ? entry.Name != Name || entry.Placement != Placement || entry.Hash != Hash
                                : Worn is not { } worn || worn.Placement != Placement);
 }
 

@@ -475,7 +475,10 @@ public abstract partial class SharedSurgerySystem
                     ? $"{removedComp.Symmetry?.ToString().ToLower()} {removedComp.Part.ToString().ToLower()}"
                     : removedComp.Part.ToString().ToLower();
                 _body.TryCreatePartSlot(args.Part, slotName, partComp.PartType, out var _);
-                _body.AttachPart(args.Part, slotName, tool);
+                // WOLFGATE(BodyRig) START: a limb's own hand or foot goes on a custom body only where it lacks one
+                // _body.AttachPart(args.Part, slotName, tool);
+                WgAttach(args.Body, args.Part, slotName, tool);
+                // WOLFGATE END
                 EnsureComp<BodyPartReattachedComponent>(tool);
                 var ev = new BodyPartAttachedEvent((tool, partComp));
                 RaiseLocalEvent(args.Body, ref ev);

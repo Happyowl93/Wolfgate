@@ -52,7 +52,7 @@ public sealed class WGAugmentDoll : Control
         SetSize = size;
         MouseFilter = MouseFilterMode.Stop;
 
-        _view = new SpriteView
+        _view = new Content.Client._WG.BodyRig.BodyRigSpriteView
         {
             SetSize = size,
             Stretch = SpriteView.StretchMode.None,

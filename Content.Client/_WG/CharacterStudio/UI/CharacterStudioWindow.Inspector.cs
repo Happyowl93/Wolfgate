@@ -215,7 +215,12 @@ public sealed partial class CharacterStudioWindow
             _order[f] = new SpinBox { IsValid = value => value is >= 0 and <= 255, ToolTip = Loc.GetString("wg-character-studio-order-tooltip") };
             _order[f].AddLeftButton(-1, "-");
             _order[f].AddRightButton(1, "+");
-            _order[f].ValueChanged += args => EditPart(part => part.Order[facing] = args.Value);
+            _order[f].ValueChanged += args =>
+            {
+                // The box says so of values it doesn't take, too.
+                if (args.Value is >= 0 and <= 255)
+                    EditPart(part => part.Order[facing] = args.Value);
+            };
             var name = FieldLabel(FacingNames[f]);
             name.ClipText = true;
             name.Align = Label.AlignMode.Center;
@@ -540,25 +545,21 @@ public sealed partial class CharacterStudioWindow
             if (PoseFrame == null || edited.Slot == BodyRigAnchorSlot.Hand)
                 StudioBody.Anchor(body, edited.Slot, edited.Part);
 
-            if (PoseFrame == null)
-            {
-                edit(body, StudioBody.Anchor(body, edited.Slot, edited.Part));
-                return;
-            }
-
-            var frame = FramesOf(body)![_pose];
-            edit(body, frame.EnsureAnchor(edited.Slot, edited.Part));
-            frame.Anchors.RemoveAll(anchor => anchor.IsEmpty);
+            var frame = PoseFrame == null ? null : FramesOf(body)![_pose];
+            var changed = frame == null ? StudioBody.Anchor(body, edited.Slot, edited.Part) : frame.EnsureAnchor(edited.Slot, edited.Part);
+            edit(body, changed);
+            // The boxes take the largest canvas, which this body's may not be.
+            changed.Clamp(body.Canvas);
+            frame?.Anchors.RemoveAll(anchor => anchor.IsEmpty);
         });
     }
 
     private void MoveAnchor((BodyRigAnchorSlot Slot, int Part) moved, Vector2i by)
     {
-        EditAnchor(moved, (body, anchor) =>
+        EditAnchor(moved, (_, anchor) =>
         {
             anchor.X[Facing] += by.X;
             anchor.Y[Facing] += by.Y;
-            anchor.Clamp(body.Canvas);
         });
     }
 

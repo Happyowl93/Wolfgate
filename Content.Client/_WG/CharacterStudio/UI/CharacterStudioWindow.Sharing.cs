@@ -58,7 +58,7 @@ public sealed partial class CharacterStudioWindow
     private void OpenCopy(BodyRigData body, string name)
     {
         EndStroke();
-        _loading = null;
+        StopLoading();
         _hidden.Clear();
         _doc.NewBody(StudioDocument.Copy(body), name);
         _pick = StudioPick.Body;
@@ -128,7 +128,7 @@ public sealed partial class CharacterStudioWindow
         body = StudioDocument.Copy(body);
         if (BodyRigRules.Validate(body, _bodies.Limits with { Loose = part }) is { } error)
         {
-            SetStatus(Loc.GetString(error), true);
+            SetStatus(_bodies.ErrorText(error), true);
             return;
         }
 
@@ -158,7 +158,7 @@ public sealed partial class CharacterStudioWindow
         if (ev.Entry is { } entry)
             SetStatus(Loc.GetString("wg-character-studio-kept", ("name", entry.Name)), false);
         else
-            SetStatus(Loc.GetString(ev.Error ?? "wg-body-rig-error-failed"), true);
+            SetStatus(_bodies.ErrorText(ev.Error ?? "wg-body-rig-error-failed"), true);
 
         return true;
     }
@@ -240,7 +240,7 @@ public sealed partial class CharacterStudioWindow
             : BodyRigRules.Validate(body, _bodies.Limits with { Loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0, MinPixels = 0, Fair = false });
         if (body == null || error != null)
         {
-            SetStatus(Loc.GetString(error!), true);
+            SetStatus(_bodies.ErrorText(error!), true);
             return false;
         }
 

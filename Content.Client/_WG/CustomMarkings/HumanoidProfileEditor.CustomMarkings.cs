@@ -26,7 +26,13 @@ public sealed partial class HumanoidProfileEditor
     /// <summary>Syncs the button with the loaded profile and closes a library or studio opened for the previous one.</summary>
     private void UpdateCustomMarkings()
     {
-        CloseCustomMarkings();
+        // Saving the creator loads the character again, which the studio open on it can go on with.
+        var studio = UserInterfaceManager.GetUIController<CharacterStudioUIController>();
+        if (studio.IsOn(CharacterSlot) && Profile != null && SavedProfile() is { } saved && Profile.MemberwiseEquals(saved))
+            CloseCustomMarkingLibrary();
+        else
+            CloseCustomMarkings();
+
         CustomMarkingsCard.Visible = _cfgManager.GetCVar(CustomMarkingCVars.Enabled);
         UpdateCustomMarkingsButton();
         _customMarkingList?.SetWorn(Profile?.CustomMarkings ?? new List<CustomMarking>());
@@ -73,6 +79,11 @@ public sealed partial class HumanoidProfileEditor
     private void CloseCustomMarkings()
     {
         UserInterfaceManager.GetUIController<CharacterStudioUIController>().Close();
+        CloseCustomMarkingLibrary();
+    }
+
+    private void CloseCustomMarkingLibrary()
+    {
         _customMarkingWindow?.Close();
         _customMarkingWindow = null;
     }

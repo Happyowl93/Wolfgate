@@ -14,6 +14,19 @@ public abstract partial class SharedSurgerySystem
         return WolfmedStumpBlocksAttachment(part);
     }
 
+    /// <summary>Attaches a limb, which brings a custom body no hand or foot that isn't one of the body's.</summary>
+    private void WgAttach(EntityUid body, EntityUid part, string slot, EntityUid limb)
+    {
+        var attaching = new BodyRigAttachingEvent(limb);
+        RaiseLocalEvent(body, ref attaching);
+        var done = _body.AttachPart(part, slot, limb);
+        if (attaching.Stock is not { } stock)
+            return;
+
+        var attached = new BodyRigAttachedEvent(limb, stock, done);
+        RaiseLocalEvent(body, ref attached);
+    }
+
     /// <summary>
     /// Whether a custom body's part has no place for what a surgery attaches. Limbs that moved leave the slots their
     /// species had them in behind, and one attached there would belong to no part of the body.
