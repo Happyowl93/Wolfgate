@@ -198,14 +198,14 @@ public sealed partial class WGBiotypeSystem : SharedWGBiotypeSystem
         }
     }
 
-    /// <summary>Body-part hands the new body has no part for are removed; what they held drops at the mob's feet.</summary>
+    /// <summary>Hands the new body has nothing to hold with for are removed; what they held drops at the mob's feet.</summary>
     private void DropStaleHands(EntityUid mob)
     {
         if (!TryComp(mob, out HandsComponent? hands))
             return;
 
         var kept = new HashSet<string>();
-        foreach (var (part, _) in _body.GetBodyChildrenOfType(mob, BodyPartType.Hand))
+        foreach (var (part, _) in _body.WgHolders(mob))
         {
             if (_containers.TryGetContainingContainer((part, null, null), out var container))
                 kept.Add(container.ID);

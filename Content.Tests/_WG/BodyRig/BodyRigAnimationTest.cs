@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Content.Client._WG.BodyRig;
 using Content.Client._WG.CharacterStudio;
 using Content.Shared._WG.BodyRig;
@@ -377,6 +378,26 @@ public sealed class BodyRigAnimationTest
         var first = StudioBody.Graft(other, StudioBody.Extract(Poser(), Foot), Leg);
         Assert.That(BodyRigPose.Moves(other, other.Frames(BodyRigTrigger.Pose, 1)![0])[first][0], Is.EqualTo(Vector2i.Zero));
         Assert.That(Check(other), Is.Null);
+    }
+
+    /// <summary>What a part holds goes with it when it is moved, though another holds on its side before it.</summary>
+    [Test]
+    public void HeldItemsGoWithEveryHand()
+    {
+        var rig = Body();
+        rig.Parts.Add(Block(BodyRigKind.Hand, Torso, 20, 12, 3, 3));
+        rig.Parts.Add(Block(BodyRigKind.Hand, Torso, 20, 16, 3, 3));
+        var by = new Vector2i[BodyRigRules.Facings];
+        Array.Fill(by, new Vector2i(2, 1));
+        StudioBody.Move(rig, new List<int> { Foot, 4 }, by);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.GetAnchor(BodyRigAnchorSlot.Hand, 4)?.X, Is.EqualTo(new[] { 2, 2, 2, 2 }));
+            Assert.That(rig.GetAnchor(BodyRigAnchorSlot.Hand, 4)?.Y, Is.EqualTo(new[] { 1, 1, 1, 1 }));
+            Assert.That(rig.GetAnchor(BodyRigAnchorSlot.Hand, 3), Is.Null, "A hand that wasn't moved holds as it did.");
+            Assert.That(rig.GetAnchor(BodyRigAnchorSlot.Hand, Foot), Is.Null, "A foot holds nothing.");
+            Assert.That(Check(rig), Is.Null);
+        });
     }
 
     [Test]

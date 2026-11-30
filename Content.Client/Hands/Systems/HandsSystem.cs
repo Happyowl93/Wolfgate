@@ -357,9 +357,9 @@ namespace Content.Client.Hands.Systems
                 return;
             }
 
-            var ev = new GetInhandVisualsEvent(uid, hand.Location);
+            var ev = new GetInhandVisualsEvent(uid, WgArtSide(uid, hand)); // WOLFGATE(BodyRig): a custom body's middle hand holds items as a right one, as they have no art for it
             RaiseLocalEvent(held, ev);
-            WgOwnKeys(handComp, hand, ev.Layers); // WOLFGATE(BodyRig): hands on one side don't draw over each other's items
+            WgOwnKeys(uid, handComp, hand, ev.Layers); // WOLFGATE(BodyRig): hands on one side don't draw over each other's items
 
             if (ev.Layers.Count == 0)
             {

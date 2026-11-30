@@ -418,9 +418,8 @@ public static partial class StudioBody
     /// <summary>Moves where a part holds items and carries gear.</summary>
     public static void MoveAnchors(BodyRigData body, int index, Vector2i[] by)
     {
-        // Items go to the first anchor on their side, so a further hand gets none that would take them from the first.
-        var side = body.Parts[index].Side;
-        if (body.Parts.FindIndex(p => p.Side == side && BodyRigRules.Can(p, BodyRigAbility.Holds)) == index)
+        // A part with no anchor holds items where a human's hand does, so they are moved from there.
+        if (BodyRigRules.TakesAnchor(body.Parts[index], BodyRigAnchorSlot.Hand))
             Anchor(body, BodyRigAnchorSlot.Hand, index);
 
         foreach (var anchor in body.Anchors)

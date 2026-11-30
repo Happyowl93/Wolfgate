@@ -6,8 +6,9 @@ using Robust.Shared.Serialization.Manager;
 
 namespace Content.Client.Hands.Systems;
 
-// A custom body may have several hands on a side. Each hand remembers the layers of what it holds, and has keys of
-// its own for them while another hand is on its side, so that one item's art neither replaces nor removes another's.
+// A custom body may have several hands on a side, and hands in the middle. Each hand remembers the layers of what it
+// holds, and has keys of its own for them while another hand draws with the same side's art, so that one item's art
+// neither replaces nor removes another's.
 public sealed partial class HandsSystem
 {
     [Dependency] private ISerializationManager _wgSerialization = default!;
@@ -50,12 +51,22 @@ public sealed partial class HandsSystem
     }
 
     /// <summary>
-    /// Gives the layers of what a hand holds keys of their own while another hand is on its side, which would use the
-    /// same ones.
+    /// The side whose art a hand's item is drawn with. Items have none for the middle, so a custom body's hand there,
+    /// such as a tail, uses the right side's.
     /// </summary>
-    private void WgOwnKeys(HandsComponent hands, Hand hand, List<(string, PrototypeLayerData)> layers)
+    private HandLocation WgArtSide(EntityUid uid, Hand hand)
     {
-        if (!hands.Hands.Values.Any(other => other != hand && other.Location == hand.Location))
+        return hand.Location == HandLocation.Middle && WgSharesSides(uid) ? HandLocation.Right : hand.Location;
+    }
+
+    /// <summary>
+    /// Gives the layers of what a hand holds keys of their own while another hand draws with its side's art, which
+    /// would use the same ones.
+    /// </summary>
+    private void WgOwnKeys(EntityUid uid, HandsComponent hands, Hand hand, List<(string, PrototypeLayerData)> layers)
+    {
+        var side = WgArtSide(uid, hand);
+        if (!hands.Hands.Values.Any(other => other != hand && WgArtSide(uid, other) == side))
             return;
 
         for (var i = 0; i < layers.Count; i++)

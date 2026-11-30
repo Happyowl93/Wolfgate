@@ -390,7 +390,6 @@ One pull request each. Stop after each for review.
 5. **Later, each on its own:**
    - bandages and treatments on custom bodies;
    - species clothing states (Vox) on custom bodies;
-   - separate in-hand layers for several hands on one side;
    - pivots for lying down, and seat anchors.
 
 ## Traps

@@ -92,7 +92,9 @@ public sealed partial class BodyRigSystem
         var removed = new List<string>();
         foreach (var key in ev.RevealedLayers)
         {
+            // What another system draws along with the item goes as it says.
             if (key.EndsWith(DisplacementSuffix)
+                || IsOverlay(ev.Equipee, key)
                 || !_sprite.LayerMapTryGet(sprite, key, out var index, false)
                 || spriteComp[index] is not SpriteComponent.Layer layer)
             {

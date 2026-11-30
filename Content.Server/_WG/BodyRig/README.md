@@ -156,6 +156,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Overlays.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Overlays.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
@@ -224,6 +225,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/Hands/Systems/HandsSystem.cs`](../../../Content.Client/Hands/Systems/HandsSystem.cs)
   - a side's layers may be another hand's; a hand takes its own off as it goes
   - each hand has its own layers, as several may be on a side
+  - a custom body's middle hand holds items as a right one, as they have no art for it
   - hands on one side don't draw over each other's items
   - what a lost hand held is no longer drawn, whatever part it was
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)

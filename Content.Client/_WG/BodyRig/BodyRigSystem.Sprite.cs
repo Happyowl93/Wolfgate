@@ -245,6 +245,8 @@ public sealed partial class BodyRigSystem
         var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
         RemoveLayers(sprite);
         _worn.Remove(uid, out var old);
+        if (old != null)
+            RestOverlays(sprite, old);
 
         if (humanoid.BodyRig is not { } key || !TryGetVariant(key, humanoid.BodyRigPresent, humanoid.SkinColor, humanoid.EyeColor, out var variant))
         {
@@ -328,6 +330,7 @@ public sealed partial class BodyRigSystem
 
         UpdateWounds(uid, worn);
         UpdateWorn(uid, worn, true);
+        PlaceOverlays(sprite, worn);
         if (old == null || old.Variant != variant || worn.Bookmarks.Count > 0)
             RefreshClothing(uid);
         else
@@ -546,6 +549,8 @@ public sealed partial class BodyRigSystem
             UpdateLoops(uid, worn, frameTime);
             PlaceHeld(uid, worn);
         }
+
+        ForgetOverlays();
 
         // Dolls that wear no custom body are among these.
         foreach (var uid in _shown.Keys)

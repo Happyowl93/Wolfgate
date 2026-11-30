@@ -2,9 +2,11 @@ using System.Linq;
 using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
+using Content.Shared.Body.Prototypes;
 using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
+using Content.Shared._WG.BodyRig;
 
 namespace Content.Shared.Body.Systems;
 
@@ -164,6 +166,133 @@ public partial class SharedBodySystem
         }
 
         return graspers;
+    }
+
+    // What a body has, asked by what its parts do rather than by what they are: a custom body may hold with a tail,
+    // go on one, and have any number of limbs. These answer the same for a body of two arms and two legs.
+
+    /// <summary>The parts a body holds items with: its hands, and whatever else a custom body holds with.</summary>
+    public List<(EntityUid Id, BodyPartComponent Component)> WgHolders(Entity<BodyComponent?> body)
+    {
+        var holders = new List<(EntityUid Id, BodyPartComponent Component)>();
+        if (!Resolve(body, ref body.Comp, logMissing: false))
+            return holders;
+
+        var graspers = WgGraspers((body, body.Comp));
+        foreach (var part in GetBodyChildren(body, body.Comp))
+        {
+            if (part.Component.PartType == BodyPartType.Hand || graspers != null && graspers.Contains(part.Id))
+                holders.Add(part);
+        }
+
+        return holders;
+    }
+
+    /// <summary>The parts that carry a body: its legs, and whatever else a custom body goes on.</summary>
+    public List<(EntityUid Id, BodyPartComponent Component)> WgCarriers(Entity<BodyComponent?> body)
+    {
+        var carriers = new List<(EntityUid Id, BodyPartComponent Component)>();
+        if (!Resolve(body, ref body.Comp, logMissing: false))
+            return carriers;
+
+        foreach (var part in GetBodyChildren(body, body.Comp))
+        {
+            if (part.Component.PartType == BodyPartType.Leg || body.Comp.LegEntities.Contains(part.Id))
+                carriers.Add(part);
+        }
+
+        return carriers;
+    }
+
+    /// <summary>Whether a body has as many parts to carry it as it needs to go at full speed, and at least one.</summary>
+    public bool WgCarriedWhole(Entity<BodyComponent?> body)
+    {
+        return Resolve(body, ref body.Comp, logMissing: false)
+            && WgCarriers(body).Count >= Math.Max(1, body.Comp.RequiredLegs);
+    }
+
+    /// <summary>
+    /// The limbs of a body: what hangs from its torso or from a segment, but its head. A hand on an arm and a foot on a
+    /// leg are of that limb, not limbs themselves.
+    /// </summary>
+    public List<(EntityUid Id, BodyPartComponent Component)> WgLimbs(Entity<BodyComponent?> body)
+    {
+        var limbs = new List<(EntityUid Id, BodyPartComponent Component)>();
+        if (!Resolve(body, ref body.Comp, logMissing: false))
+            return limbs;
+
+        foreach (var part in GetBodyChildren(body, body.Comp))
+        {
+            if (part.Component.PartType is BodyPartType.Torso or BodyPartType.Head or BodyPartType.Segment or BodyPartType.Other)
+                continue;
+
+            if (GetParentPartOrNull(part.Id) is { } on && WgIsTrunk(CompOrNull<BodyPartComponent>(on)))
+                limbs.Add(part);
+        }
+
+        return limbs;
+    }
+
+    /// <summary>Whether a part, or anything that hangs from it, holds items.</summary>
+    public bool WgHolds(Entity<BodyComponent?> body, EntityUid part)
+    {
+        var holders = WgHolders(body);
+        return GetBodyPartChildren(part).Any(below => holders.Exists(holder => holder.Id == below.Id));
+    }
+
+    /// <summary>Whether a part, or anything that hangs from it, carries the body.</summary>
+    public bool WgCarries(Entity<BodyComponent?> body, EntityUid part)
+    {
+        var carriers = WgCarriers(body);
+        return GetBodyPartChildren(part).Any(below => carriers.Exists(carrier => carrier.Id == below.Id));
+    }
+
+    /// <summary>
+    /// How many limbs a body has lost: those a custom body was made with, or the arms and legs its kind has. What hung
+    /// from a lost limb is lost with it, and isn't counted again.
+    /// </summary>
+    public int WgLostLimbs(Entity<BodyComponent?> body)
+    {
+        if (!Resolve(body, ref body.Comp, logMissing: false))
+            return 0;
+
+        var custom = WgHasCustomBody(body);
+        BodyPrototype? kind = null;
+        if (!custom && body.Comp.Prototype is { } id)
+            Prototypes.TryIndex(id, out kind);
+
+        var lost = 0;
+        foreach (var (part, comp) in GetBodyChildren(body, body.Comp))
+        {
+            if (!WgIsTrunk(comp))
+                continue;
+
+            if (custom)
+            {
+                lost += CompOrNull<BodyRigSocketsComponent>(part)?.Open.Count ?? 0;
+                continue;
+            }
+
+            foreach (var (slot, socket) in comp.Children)
+            {
+                // A slot its kind leaves empty is not a loss.
+                if (socket.Type is BodyPartType.Arm or BodyPartType.Leg
+                    && kind?.Slots.ContainsKey(slot) != false
+                    && Containers.TryGetContainer(part, GetPartSlotContainerId(slot), out var container)
+                    && container.Count == 0)
+                {
+                    lost++;
+                }
+            }
+        }
+
+        return lost;
+    }
+
+    /// <summary>Whether limbs hang from a part: the torso, or a segment of a custom body.</summary>
+    private static bool WgIsTrunk(BodyPartComponent? part)
+    {
+        return part?.PartType is BodyPartType.Torso or BodyPartType.Segment;
     }
 
     /// <summary>The hands that hang from an arm, on it or on arms that do.</summary>

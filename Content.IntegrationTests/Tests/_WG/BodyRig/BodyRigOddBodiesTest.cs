@@ -798,6 +798,159 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         });
     }
 
+    private void Sever(EntityUid part)
+    {
+        var ev = new AmputateAttemptEvent(part);
+        SEntMan.EventBus.RaiseLocalEvent(part, ref ev);
+        Assert.That(SEntMan.GetComponent<BodyPartComponent>(part).Body, Is.Null, "The part wasn't cut off.");
+    }
+
+    /// <summary>A human is what it was to those who ask by what its parts do: its hands, its legs, its arms and legs.</summary>
+    [Test]
+    public async Task HumansAnswerByWhatPartsDo()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            // The test's player has one hand.
+            List<EntityUid> Of(params BodyPartType[] types)
+            {
+                return types.SelectMany(type => _bodies.GetBodyChildrenOfType(SPlayer, type)).Select(p => p.Id).ToList();
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Of(BodyPartType.Hand), Is.Not.Empty);
+                Assert.That(_bodies.WgHolders(SPlayer).Select(p => p.Id), Is.EquivalentTo(Of(BodyPartType.Hand)));
+                Assert.That(_bodies.WgCarriers(SPlayer).Select(p => p.Id), Is.EquivalentTo(Of(BodyPartType.Leg)));
+                Assert.That(_bodies.WgLimbs(SPlayer).Select(p => p.Component.PartType),
+                    Is.EquivalentTo(new[] { BodyPartType.Arm, BodyPartType.Arm, BodyPartType.Leg, BodyPartType.Leg }));
+                Assert.That(_bodies.WgCarriedWhole(SPlayer), Is.True);
+                Assert.That(_bodies.WgLostLimbs(SPlayer), Is.Zero);
+            });
+
+            var arm = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            var leg = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Leg).First().Id;
+            Assert.Multiple(() =>
+            {
+                Assert.That(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).Count(p => _bodies.WgHolds(SPlayer, p.Id)), Is.EqualTo(Of(BodyPartType.Hand).Count));
+                Assert.That(_bodies.WgCarries(SPlayer, arm), Is.False);
+                Assert.That(_bodies.WgCarries(SPlayer, leg), Is.True);
+                Assert.That(_bodies.WgHolds(SPlayer, leg), Is.False);
+            });
+
+            Sever(arm);
+            Sever(leg);
+            Assert.Multiple(() =>
+            {
+                Assert.That(_bodies.WgLostLimbs(SPlayer), Is.EqualTo(2));
+                Assert.That(_bodies.WgLimbs(SPlayer), Has.Count.EqualTo(2));
+                Assert.That(_bodies.WgHolders(SPlayer).Select(p => p.Id), Is.EquivalentTo(Of(BodyPartType.Hand)));
+                Assert.That(_bodies.WgCarriedWhole(SPlayer), Is.False);
+            });
+        });
+    }
+
+    /// <summary>A body that holds with a tail and goes on it answers with the tail, though it is neither a hand nor a leg.</summary>
+    [Test]
+    public async Task OddBodiesAnswerByWhatPartsDo()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Legless();
+            var index = Add(rig, BodyRigKind.Tail, 0);
+            rig.Parts[index].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+            Fit(rig);
+
+            var tail = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows[index];
+            var arm = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            Assert.Multiple(() =>
+            {
+                Assert.That(_bodies.WgHolders(SPlayer).Select(p => p.Id), Does.Contain(tail));
+                Assert.That(_bodies.WgHolders(SPlayer), Has.Count.EqualTo(3));
+                Assert.That(_bodies.WgCarriers(SPlayer).Select(p => p.Id), Is.EquivalentTo(new[] { tail }));
+                Assert.That(_bodies.WgLimbs(SPlayer).Select(p => p.Component.PartType),
+                    Is.EquivalentTo(new[] { BodyPartType.Arm, BodyPartType.Arm, BodyPartType.Tail }));
+                Assert.That(_bodies.WgHolds(SPlayer, tail), Is.True);
+                Assert.That(_bodies.WgCarries(SPlayer, tail), Is.True);
+                Assert.That(_bodies.WgCarries(SPlayer, arm), Is.False);
+                Assert.That(_bodies.WgCarriedWhole(SPlayer), Is.True, "It was made to go on a tail alone.");
+                Assert.That(_bodies.WgLostLimbs(SPlayer), Is.Zero, "It never had legs to lose.");
+            });
+
+            Sever(tail);
+            Assert.Multiple(() =>
+            {
+                Assert.That(_bodies.WgLostLimbs(SPlayer), Is.EqualTo(1));
+                Assert.That(_bodies.WgCarriers(SPlayer), Is.Empty);
+                Assert.That(_bodies.WgCarriedWhole(SPlayer), Is.False);
+                Assert.That(_bodies.WgHolders(SPlayer), Has.Count.EqualTo(2));
+            });
+        });
+    }
+
+    /// <summary>The layers of what a hand of the player holds, on the client.</summary>
+    private List<string> Drawn(string hand)
+    {
+        return CEntMan.GetComponent<HandsComponent>(CPlayer).WgHeldLayers
+            .Where(held => held.Key == hand)
+            .SelectMany(held => held.Value)
+            .Where(key => !key.EndsWith("-displacement"))
+            .ToList();
+    }
+
+    private SpriteComponent.Layer? Layer(string key)
+    {
+        var sprite = CEntMan.GetComponent<SpriteComponent>(CPlayer);
+        return sprite.LayerMapTryGet(key, out var index) ? (SpriteComponent.Layer) sprite[index] : null;
+    }
+
+    /// <summary>A hand in the middle, which items have no art for, draws what it holds as a right hand does.</summary>
+    [Test]
+    public async Task MiddleHandsDrawItems()
+    {
+        var rig = _human.Clone();
+        var tail = Add(rig, BodyRigKind.Tail, 0);
+        rig.Parts[tail].Abilities = BodyRigAbility.Holds;
+        Assert.That(rig.Parts[tail].Side, Is.EqualTo(BodyRigSide.Middle));
+        var right = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Hand && p.Side == BodyRigSide.Right);
+
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var hash = ServerBodyRigSystem.Hash(rig);
+        await Client.WaitPost(() => client.Remember(hash, rig));
+
+        var names = new List<string>();
+        await Server.WaitAssertion(() =>
+        {
+            Fit(rig);
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            foreach (var part in new[] { tail, right })
+            {
+                var slot = SEntMan.GetComponent<BodyPartComponent>(limbs.Shows[part]).ParentSlot!.Value.Id;
+                names.Add(SharedBodySystem.GetPartSlotContainerId(slot));
+                Assert.That(comp.Hands.Values.Single(h => h.Name == names[^1]).Location,
+                    Is.EqualTo(part == tail ? HandLocation.Middle : HandLocation.Right));
+                var item = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+                Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(SPlayer, item, comp.Hands[names[^1]], checkActionBlocker: false, animate: false), Is.True);
+            }
+        });
+        await RunTicks(30);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(client.IsWorn(CPlayer), Is.True);
+            var inTail = Drawn(names[0]);
+            var inHand = Drawn(names[1]);
+            Assert.That(inTail, Is.Not.Empty, "What the tail holds isn't drawn.");
+            Assert.That(inHand, Is.Not.Empty);
+            Assert.That(inTail.Intersect(inHand), Is.Empty);
+            foreach (var key in inTail.Concat(inHand))
+            {
+                Assert.That(Layer(key), Is.Not.Null, key);
+                Assert.That(Layer(key)!.State.Name, Is.EqualTo("inhand-right"), key);
+            }
+        });
+    }
+
     /// <summary>Two hands on a side each draw what they hold, at their own anchor, and take off only their own.</summary>
     [Test]
     public async Task HandsOnASideDrawTheirOwn()
@@ -838,21 +991,6 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             }
         });
         await RunTicks(30);
-
-        List<string> Drawn(string name)
-        {
-            return CEntMan.GetComponent<HandsComponent>(CPlayer).WgHeldLayers
-                .Where(held => held.Key == name)
-                .SelectMany(held => held.Value)
-                .Where(key => !key.EndsWith("-displacement"))
-                .ToList();
-        }
-
-        SpriteComponent.Layer? Layer(string key)
-        {
-            var sprite = CEntMan.GetComponent<SpriteComponent>(CPlayer);
-            return sprite.LayerMapTryGet(key, out var index) ? (SpriteComponent.Layer) sprite[index] : null;
-        }
 
         var second = new List<string>();
         await Client.WaitAssertion(() =>

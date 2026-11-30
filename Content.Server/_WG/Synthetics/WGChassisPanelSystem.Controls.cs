@@ -374,7 +374,7 @@ public sealed partial class WGChassisPanelSystem
         }
     }
 
-    /// <summary>One overclock tick: extra drain on the cell, heat in the legs and torso, and what the heat does.</summary>
+    /// <summary>One overclock tick: extra drain on the cell, heat in the torso and what carries the body, and what the heat does.</summary>
     private void Strain(EntityUid body)
     {
         if (TryGetCell(body, out var cell))
@@ -387,9 +387,10 @@ public sealed partial class WGChassisPanelSystem
             _battery.ChangeCharge(cell.Value.Owner, -drain, cell.Value.Comp);
         }
 
+        var carriers = _body.WgCarriers(body);
         foreach (var (part, bodyPart) in _body.GetBodyChildren(body))
         {
-            if (bodyPart.PartType is BodyPartType.Leg or BodyPartType.Torso)
+            if (bodyPart.PartType == BodyPartType.Torso || carriers.Exists(carrier => carrier.Id == part))
                 _wounds.CreateOrMergeWound(part, OverheatingWound, OverclockHeat);
         }
 

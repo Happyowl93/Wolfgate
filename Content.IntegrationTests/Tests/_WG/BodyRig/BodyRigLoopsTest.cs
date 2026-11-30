@@ -548,6 +548,61 @@ public sealed class BodyRigLoopsTest : InteractionTest
         });
     }
 
+    /// <summary>What other systems draw on a humanoid goes where the body has it, and is as it was once the body is off.</summary>
+    [Test]
+    public async Task OverlaysFollowTheBody()
+    {
+        const string placed = "wg-test-overlay";
+        const string hidden = "wg-test-overlay-hidden";
+        var drawn = new Vector2(0.25f, 0f);
+        _rig = _rig.Clone();
+        _rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Back);
+        var back = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back };
+        Array.Fill(back.Y, -3);
+        _rig.Anchors.Add(back);
+
+        // Said before any body is worn, as by a system that knows nothing of one.
+        await Client.WaitPost(() =>
+        {
+            foreach (var key in new[] { placed, hidden })
+            {
+                var index = _sprites.LayerMapReserve((CPlayer, Sprite), key);
+                _sprites.LayerSetOffset((CPlayer, Sprite), index, drawn);
+            }
+
+            _bodies.FollowBody(CPlayer, placed, BodyRigAnchorSlot.Back);
+            _bodies.FollowBody(CPlayer, hidden, null);
+        });
+        await Wear(Array.Empty<string>());
+
+        void AssertPlaced()
+        {
+            Assert.That((Layer(placed).Offset - drawn).Length(), Is.EqualTo(3f / 32).Within(0.001f));
+            Assert.That(Layer(placed).CopyToShaderParameters, Is.Null);
+            Assert.That(Layer(hidden).CopyToShaderParameters, Is.Not.Null, "The layer a body doesn't draw is drawn.");
+        }
+
+        await Client.WaitAssertion(AssertPlaced);
+
+        // Drawn anew, as on any change to the humanoid, it isn't moved a second time.
+        await Client.WaitPost(() => _bodies.Refresh(CPlayer));
+        await RunTicks(5);
+        await Client.WaitAssertion(AssertPlaced);
+
+        await Server.WaitPost(() =>
+        {
+            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+            SEntMan.System<ServerBodyRigSystem>().TakeOff((SPlayer, humanoid));
+        });
+        await RunTicks(20);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(_bodies.IsWorn(CPlayer), Is.False);
+            Assert.That(Layer(placed).Offset, Is.EqualTo(drawn));
+            Assert.That(Layer(hidden).CopyToShaderParameters, Is.Null);
+        });
+    }
+
     /// <summary>Clothing is refitted from what is drawn for humans, whatever the wearer's species has drawn for it.</summary>
     [Test]
     public async Task SpeciesClothingIsRefitted()

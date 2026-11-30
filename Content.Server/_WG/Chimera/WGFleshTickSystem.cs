@@ -4,6 +4,7 @@ using Content.Shared._CE.ZLevels.Damage;
 using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry;
@@ -67,6 +68,7 @@ public sealed partial class WGFleshTickSystem : EntitySystem
     [Dependency] private ReactiveSystem _reactive = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedBodySystem _body = default!;
+    [Dependency] private WoundTargetResolver _targets = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
@@ -436,8 +438,8 @@ public sealed partial class WGFleshTickSystem : EntitySystem
 
     private bool HasBodyPart(EntityUid host, TargetBodyPart target, BodyComponent? body = null)
     {
-        var (type, symmetry) = _body.ConvertTargetBodyPart(target);
-        return _body.GetBodyChildrenOfType(host, type, body, symmetry).Any();
+        // As a hit lands: a custom body may have a limb in the middle, which is of both sides.
+        return _targets.GetLimbs(host, target).Count > 0;
     }
 
     private void Detach(Entity<WGFleshTickComponent> tick)

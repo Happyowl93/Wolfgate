@@ -229,8 +229,18 @@ Where the code differs from the plan below, and why:
 - **Gaps in frames.** Things in slots without an anchor, cuffs and sprites too large for a warped slot stay where they
   are. A part keeps its depth and order.
 - **Off the canvas.** A marking in a frame that moves all of it off the canvas isn't drawn until it is back.
-- **Known gaps.** Clothing a species alone has art for isn't refitted. A hand in the middle asks items for
-  `inhand-middle` art, which few have.
+- **Asking a body what it has.** Other systems ask by what parts do, not by what they are, so the answer holds for a
+  body that holds with a tail or goes on one (`SharedBodySystem.BodyRig`): `WgHolders` (what holds items), `WgCarriers`
+  and `WgCarriedWhole` (what carries it, and whether that is all it needs), `WgLimbs` (what hangs from the torso or a
+  segment, but the head), `WgHolds` and `WgCarries` (of a limb and what hangs from it), `WgLostLimbs`, and `WgPartOf`
+  (the part a hand is). They answer the same as a count of arms and legs for a body that has two of each. A zone of
+  the targeting doll is asked of `WoundTargetResolver` (`GetLimbs`, `Aimed`), not by a type and a side.
+- **Overlays.** What another system draws on a humanoid for the human frame is given to `FollowBody` once its layer is
+  made: with a slot it is placed at that slot's anchor as clothing there is, and with none it isn't drawn on a custom
+  body. It is as its owner drew it once the body is off. The suit storage tank goes by the suit storage anchor, the
+  shoulder cannon by the back's, and the MOD ash coat isn't drawn. Cuffs and bolas stay where they are, as do
+  overlays on the chest (an anomaly host's glow, a burst), which are at the human frame the body is drawn around.
+- **Known gaps.** Clothing a species alone has art for isn't refitted.
 
 ## The model
 
@@ -296,7 +306,9 @@ maps and species clothing states; a body always wears the plain state):
 - A garment whose RSI is not 32x32 is treated as rigid.
 - NeckSuits draws a suit worn in the neck slot as outer clothing; decide warped or rigid from the slot it draws as.
 
-In-hand sprites are moved by the hand part's anchor, in the client `HandsSystem` next to its displacement code.
+In-hand sprites are moved by the anchor of the hand's own part. Each hand has its own layers, with keys of its own
+while another hand draws with the same side's art. A hand in the middle draws items with their right-hand art, as
+items have none for the middle and the studio's sample is drawn the same way.
 
 ## Making a map
 

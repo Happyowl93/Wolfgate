@@ -108,8 +108,8 @@ public sealed partial class WGOrbitalMobFallSystem : EntitySystem
         var wounds = HasComp<WoundHostComponent>(ent);
         if (!wounds)
             _audio.PlayPvs(Splat, ent);
-        SeverOne(ent, BodyPartType.Arm, wounds);
-        SeverOne(ent, BodyPartType.Leg, wounds);
+        SeverOne(ent, wounds, holds: true);
+        SeverOne(ent, wounds, holds: false);
 
         // Where consciousness decides the state, a damage total means nothing: the impact knocks the faller out instead.
         if (_consciousness.OwnsMobState(ent))
@@ -131,9 +131,12 @@ public sealed partial class WGOrbitalMobFallSystem : EntitySystem
         }
     }
 
-    private void SeverOne(EntityUid uid, BodyPartType type, bool wounds)
+    /// <summary>Takes off a limb it holds items with, or one that carries it: an arm and a leg, of a body that has those.</summary>
+    private void SeverOne(EntityUid uid, bool wounds, bool holds)
     {
-        var parts = _body.GetBodyChildrenOfType(uid, type).Where(p => p.Component.CanSever && _wolfBody.MayDetach(p.Id)).ToArray();
+        var parts = _body.WgLimbs(uid)
+            .Where(p => (holds ? _body.WgHolds(uid, p.Id) : _body.WgCarries(uid, p.Id)) && p.Component.CanSever && _wolfBody.MayDetach(p.Id))
+            .ToArray();
         if (parts.Length == 0)
             return;
         var part = _random.Pick(parts).Id;
