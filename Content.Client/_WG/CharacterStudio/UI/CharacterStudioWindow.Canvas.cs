@@ -197,8 +197,17 @@ public sealed partial class CharacterStudioWindow
         if (_dolls[Facing] is { } doll && _entMan.EntityExists(doll))
         {
             var middle = (FrameCorner + new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2) * cell;
-            _entMan.System<SpriteSystem>().ForceUpdate(doll);
+            var sprites = _entMan.System<SpriteSystem>();
+            sprites.ForceUpdate(doll);
+
+            // Art at the hair anchor is drawn on upright, so the doll lies as it does from there.
+            var hair = _markings.HairPlace(doll, Placement, Art.Size, Facing);
+            middle += BodyRigPose.Turned(-(Vector2) hair.Move, -hair.Turn) * cell;
+            var sprite = _entMan.GetComponent<SpriteComponent>(doll);
+            var rotation = sprite.Rotation;
+            sprites.SetRotation((doll, sprite), rotation + Angle.FromDegrees(hair.Turn));
             handle.DrawEntity(doll, middle, new Vector2(cell, cell), Angle.Zero, Angle.Zero, Directions[Facing]);
+            sprites.SetRotation((doll, sprite), rotation);
         }
 
         if (!CanDraw || Art.Size != _bakedArt.Size)

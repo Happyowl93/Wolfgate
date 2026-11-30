@@ -5,8 +5,8 @@ using Robust.Client.Graphics;
 
 namespace Content.Client._WG.BodyRig;
 
-// Limbs that came off a custom body: each shows the art it had there, with that of what is still on it. Until the body's
-// art is here, and if the server has none to show, it looks like any limb of its kind.
+// Limbs that came off a custom body: each shows the art it had there. Until the body's art is here, and if the server
+// has none to show, it looks like any limb of its kind.
 public sealed partial class BodyRigSystem
 {
     private const string SeveredKey = "wg-body-rig-severed";

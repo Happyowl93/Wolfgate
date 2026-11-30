@@ -510,6 +510,7 @@ public sealed partial class CharacterStudioWindow
         _sampler.Body = shown;
         _sampler.Erase = erase;
         _sampler.HideHair = hideHair;
+        _sampler.Placement = Placement;
         foreach (var preview in _frameStrip.Previews)
         {
             SetUpPreview(preview);

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Robust.Client.Input;
 using Robust.Client.GameObjects;
@@ -169,9 +170,10 @@ public sealed partial class CustomMarkingCanvas : Control
             var brush = EraseBrush(body, sprite);
             var left = LeftOut(body, sprite);
             var origin = _system.CanvasOffset(body, Size);
-            DrawBody(handle, sprite, Facing, 0, depth, PixelSize, brush, _erasable, left, Size, origin);
+            var hair = _system.HairPlace(body, Placement, Size, Facing);
+            DrawBody(handle, sprite, Facing, 0, depth, PixelSize, brush, _erasable, left, Size, origin, hair);
             DrawArt(handle, cell);
-            DrawBody(handle, sprite, Facing, depth, int.MaxValue, PixelSize, brush, _erasable, left, Size, origin);
+            DrawBody(handle, sprite, Facing, depth, int.MaxValue, PixelSize, brush, _erasable, left, Size, origin, hair);
         }
         else
         {
@@ -414,6 +416,7 @@ public sealed partial class CustomMarkingCanvas : Control
     /// <param name="leftOut">The indices of layers not to draw at all.</param>
     /// <param name="canvas">How many art pixels <paramref name="size"/> spans.</param>
     /// <param name="origin">Where the middle of the canvas is from the entity's position, as a layer offset.</param>
+    /// <param name="hair">Where the hair anchor takes the art. The body is drawn as it lies from there, so the art stays upright.</param>
     internal static void DrawBody(
         DrawingHandleScreen handle,
         SpriteComponent sprite,
@@ -425,10 +428,19 @@ public sealed partial class CustomMarkingCanvas : Control
         HashSet<int>? erasable = null,
         HashSet<int>? leftOut = null,
         int canvas = Frame,
-        Vector2 origin = default)
+        Vector2 origin = default,
+        BodyRigPlace hair = default)
     {
         var cell = size.X / canvas;
         var index = -1;
+        var before = handle.GetTransform();
+        if (hair.Move != Vector2i.Zero || hair.Turn != 0)
+        {
+            handle.SetTransform(Matrix3x2.CreateTranslation(-size / 2f - (Vector2) hair.Move * cell)
+                * Matrix3Helpers.CreateTransform(size / 2f, -Angle.FromDegrees(hair.Turn))
+                * before);
+        }
+
         foreach (var spriteLayer in sprite.AllLayers)
         {
             index++;
@@ -455,6 +467,8 @@ public sealed partial class CustomMarkingCanvas : Control
             if (erased)
                 handle.UseShader(null);
         }
+
+        handle.SetTransform(before);
     }
 
     /// <summary>Draws a texture in a box turned clockwise about its middle.</summary>

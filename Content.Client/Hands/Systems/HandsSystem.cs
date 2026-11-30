@@ -391,6 +391,11 @@ namespace Content.Client.Hands.Systems
 
                 _sprite.LayerSetData((uid, sprite), index, layerData);
 
+                // WOLFGATE(BodyRig) START: those are for its species' hands, which a custom body doesn't have
+                if (_wgBodies.IsWorn(uid))
+                    continue;
+                // WOLFGATE END
+
                 //Add displacement maps
                 if (hand.Location == HandLocation.Left && handComp.LeftHandDisplacement is not null)
                     _displacement.TryAddDisplacement(handComp.LeftHandDisplacement, sprite, index, key, revealedLayers);

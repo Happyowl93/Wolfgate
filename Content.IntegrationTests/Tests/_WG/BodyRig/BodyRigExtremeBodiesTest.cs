@@ -8,6 +8,7 @@ using Content.Server.Mech.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared._Goobstation.DoAfter;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Starlight.Movement.Components;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Synthetics;
@@ -15,15 +16,18 @@ using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
+using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Ensnaring;
 using Content.Shared.Ensnaring.Components;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Mech.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
 using Robust.Client.GameObjects;
@@ -293,6 +297,161 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
         });
     }
 
+    /// <summary>Only one made without hands is helped out of things. One that lost them all is not.</summary>
+    [Test]
+    public async Task AmputeesAreNotHandless()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            Fit(Make(Extreme.TorsoHands));
+            foreach (var (hand, _) in _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Hand).ToList())
+            {
+                var (on, slot) = _bodies.GetParentPartAndSlotOrNull(hand)!.Value;
+                Assert.That(_bodies.DetachPart(on, slot, hand), Is.True);
+            }
+
+            Assert.That(Hands.Count, Is.Zero);
+            Assert.That(_bodies.WgIsHandless(SPlayer), Is.False);
+            Fit(Make(Extreme.Stump));
+            Assert.That(_bodies.WgIsHandless(SPlayer), Is.True);
+        });
+
+        await RunTicks(5);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.System<SharedBodySystem>().WgIsHandless(CPlayer), Is.True));
+    }
+
+    /// <summary>What is held stays in hand when the hands are made anew, as far as there are hands for it.</summary>
+    [Test]
+    [TestCase(Extreme.Stump, 0)]
+    [TestCase(Extreme.TorsoHands, 2)]
+    [TestCase(Extreme.Tail, 1)]
+    [TestCase(Extreme.LeftArms, 2)]
+    public async Task HeldItemsStayHeld(Extreme extreme, int kept)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var human = SEntMan.SpawnEntity(PlayerPrototype, at);
+            var items = new[] { "Wrench", "Crowbar" }.Select(item => SEntMan.SpawnEntity(item, at)).ToList();
+            foreach (var item in items)
+            {
+                Assert.That(hands.TryPickupAnyHand(human, item, checkActionBlocker: false, animate: false), Is.True);
+            }
+
+            Fit(Make(extreme), human);
+            Assert.That(hands.EnumerateHeld(human).Count(items.Contains), Is.EqualTo(kept));
+            foreach (var item in items)
+            {
+                SEntMan.DeleteEntity(item);
+            }
+
+            SEntMan.DeleteEntity(human);
+        });
+    }
+
+    /// <summary>The one foot left of two on a side is its species' foot again, and the body goes at full speed.</summary>
+    [Test]
+    public async Task LimbsGoBackToTheirOwnSlots()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var human = SEntMan.SpawnEntity(PlayerPrototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var movement = SEntMan.System<MovementSpeedModifierSystem>();
+            var move = SEntMan.GetComponent<MovementSpeedModifierComponent>(human);
+            movement.RefreshMovementSpeedModifiers(human);
+            var sprint = move.CurrentSprintSpeed;
+            var rig = _human.Clone();
+            var leg = rig.Parts.FindIndex(part => part is { Kind: BodyRigKind.Leg, Side: BodyRigSide.Left });
+            Add(rig, BodyRigKind.Foot, leg, BodyRigSide.Left);
+            Fit(rig, human);
+
+            var feet = _bodies.GetBodyChildrenOfType(human, BodyPartType.Foot, symmetry: BodyPartSymmetry.Left).ToList();
+            Assert.That(feet, Has.Count.EqualTo(2));
+            var lost = feet.Single(foot => _bodies.GetParentPartAndSlotOrNull(foot.Id)!.Value.Slot == "left foot").Id;
+            var (on, slot) = _bodies.GetParentPartAndSlotOrNull(lost)!.Value;
+            Assert.That(_bodies.DetachPart(on, slot, lost), Is.True);
+
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(human, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            movement.RefreshMovementSpeedModifiers(human);
+            var foot = _bodies.GetBodyChildrenOfType(human, BodyPartType.Foot, symmetry: BodyPartSymmetry.Left).Single().Id;
+            Assert.Multiple(() =>
+            {
+                Assert.That(_bodies.GetParentPartAndSlotOrNull(foot), Is.EqualTo((on, "left foot")));
+                Assert.That(SEntMan.GetComponent<BodyPartComponent>(on).Children.Keys, Has.None.EqualTo("left foot 1"));
+                Assert.That(SEntMan.GetComponent<BodyComponent>(human).RequiredLegs, Is.EqualTo(2));
+                Assert.That(move.CurrentSprintSpeed, Is.EqualTo(sprint).Within(0.01f));
+            });
+            SEntMan.DeleteEntity(human);
+        });
+    }
+
+    /// <summary>A body that draws no head shows the wounds of the one it has on its torso.</summary>
+    [Test]
+    public async Task HeadWoundsShowOnTheTorso()
+    {
+        var rig = Make(Extreme.Stump);
+        var head = rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Head);
+        rig.Parts.RemoveAt(head);
+        foreach (var part in rig.Parts.Where(part => part.Parent >= head))
+        {
+            part.Parent = part.Parent == head ? TorsoOf(rig) : part.Parent - 1;
+        }
+
+        List<byte> Tiers() => SEntMan.GetComponent<BodyRigWoundsComponent>(SPlayer).Tiers;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
+            Fit(rig);
+            Assert.That(Tiers()[TorsoOf(rig) * 2], Is.Zero);
+            var real = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Head).Single().Id;
+            var damage = new DamageSpecifier { DamageDict = { ["Slash"] = 40 } };
+            SEntMan.System<DamageableSystem>().SetDamage(real, SEntMan.GetComponent<DamageableComponent>(real), damage);
+        });
+
+        await RunTicks(120);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Tiers()[TorsoOf(rig) * 2], Is.EqualTo(2));
+            Assert.That(Tiers()[TorsoOf(rig) * 2 + 1], Is.Zero);
+        });
+    }
+
+    /// <summary>Shoes on many legs hinder no more than shoes on two.</summary>
+    [Test]
+    public async Task ShoesHinderByTheHumanShare()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var human = SEntMan.SpawnEntity(PlayerPrototype, at);
+            var rig = _human.Clone();
+            foreach (var side in new[] { BodyRigSide.Left, BodyRigSide.Right })
+            {
+                Add(rig, BodyRigKind.Leg, TorsoOf(rig), side);
+            }
+
+            Fit(rig, human);
+            var legs = SEntMan.GetComponent<BodyComponent>(human).LegEntities;
+            Assert.That(legs, Has.Count.EqualTo(4));
+            var movement = SEntMan.System<MovementSpeedModifierSystem>();
+            var move = SEntMan.GetComponent<MovementSpeedModifierComponent>(human);
+            movement.RefreshMovementSpeedModifiers(human);
+            var shoes = SEntMan.SpawnEntity("ClothingShoesColorBlack", at);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(human, shoes, "shoes", silent: true, force: true), Is.True);
+            movement.RefreshMovementSpeedModifiers(human);
+            var sprint = move.SprintSpeedModifier;
+            foreach (var leg in legs)
+            {
+                SEntMan.EnsureComponent<MovementBodyPartHinderedByShoesComponent>(leg).HinderModifier = 0.1f;
+            }
+
+            movement.RefreshMovementSpeedModifiers(human);
+            Assert.That(move.SprintSpeedModifier, Is.EqualTo(sprint * 0.8f).Within(0.001f));
+            SEntMan.DeleteEntity(human);
+        });
+    }
+
     /// <summary>A mech takes every hand, however many there are, and gives them back.</summary>
     [Test]
     public async Task MechsTakeEveryHand()
@@ -441,7 +600,10 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
             Assert.That(_bodies.DetachPart(on, slot, arm), Is.True);
             var severed = SEntMan.GetComponent<BodyRigSeveredComponent>(arm);
             var hand = rig.Parts.FindIndex(part => part.Parent == severed.Part);
-            Assert.That(severed.Present, Is.EqualTo(1UL << severed.Part | 1UL << hand), "Its hand is still on it.");
+            Assert.That(severed.Present, Is.EqualTo(1UL << severed.Part), "Its hand comes off by itself.");
+            var dropped = SEntMan.EntityQuery<BodyRigSeveredComponent>().Where(limb => limb.Part == hand).ToList();
+            Assert.That(dropped, Has.Count.EqualTo(1));
+            Assert.That(dropped[0].Present, Is.EqualTo(1UL << hand));
             SEntMan.System<SharedTransformSystem>().SetCoordinates(arm, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
         });
 

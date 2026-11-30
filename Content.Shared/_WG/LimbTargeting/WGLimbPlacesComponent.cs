@@ -11,6 +11,10 @@ public sealed partial class WGLimbPlacesComponent : Component
     /// <summary>In the order they are numbered in.</summary>
     [ViewVariables, AutoNetworkedField]
     public List<WGLimbPlace> Places = new();
+
+    /// <summary>Whether none of them holds anything, so that having no hands is no loss.</summary>
+    [ViewVariables, AutoNetworkedField]
+    public bool Handless;
 }
 
 /// <summary>One limb of a custom body: its <see cref="WGLimbComponent.Order"/>, and that of what it hangs from.</summary>

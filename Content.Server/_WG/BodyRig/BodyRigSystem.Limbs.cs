@@ -19,6 +19,7 @@ using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Movement.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Movement.Systems;
@@ -229,6 +230,8 @@ public sealed partial class BodyRigSystem
         if (!TryComp<BodyComponent>(uid, out var body) || body.RootContainer.ContainedEntity is not { } torso)
             return;
 
+        var held = Held(uid);
+
         // Read before the legs may go, and kept, so a body later refitted to other legs still moves at its species' speed.
         var speed = LegSpeed((uid, body));
         _poses.SetPoses(uid, rig);
@@ -284,6 +287,8 @@ public sealed partial class BodyRigSystem
             Grant((uid, limbs), entity);
         }
 
+        Hold(uid, held);
+
         // Every part that carries the body counts; losing them all must not knock down a body that never had any.
         var movers = BodyRigRules.Count(rig, BodyRigAbility.Moves);
         _body.WgSetRequiredLegs((uid, body), movers);
@@ -322,6 +327,32 @@ public sealed partial class BodyRigSystem
         var wounds = EnsureComp<BodyRigWoundsComponent>(uid);
         wounds.Tiers = new List<byte>(new byte[rig.Parts.Count * 2]);
         Dirty(uid, wounds);
+    }
+
+    /// <summary>What a body holds, and on which side.</summary>
+    private List<(EntityUid Item, HandLocation Side)> Held(EntityUid uid)
+    {
+        return _hands.EnumerateHands(uid)
+            .Where(hand => hand.HeldEntity is { } item && !HasComp<VirtualItemComponent>(item))
+            .Select(hand => (hand.HeldEntity!.Value, hand.Location))
+            .ToList();
+    }
+
+    /// <summary>Gives back what was dropped from hands that were made anew, on the same side where there is one free.</summary>
+    private void Hold(EntityUid uid, List<(EntityUid Item, HandLocation Side)> held)
+    {
+        foreach (var (item, side) in held)
+        {
+            if (TerminatingOrDeleted(item) || _hands.IsHolding(uid, item, out _))
+                continue;
+
+            var hand = _hands.EnumerateHands(uid)
+                .Where(hand => hand.HeldEntity == null)
+                .OrderBy(hand => hand.Location != side)
+                .FirstOrDefault();
+            if (hand != null)
+                _hands.TryPickup(uid, item, hand, checkActionBlocker: false, animate: false);
+        }
     }
 
     /// <summary>Records the abilities the custom body gives a limb beyond its kind's.</summary>
@@ -704,7 +735,7 @@ public sealed partial class BodyRigSystem
         args.Acceleration = Math.Min(args.Acceleration, (args.Acceleration + own.Acceleration) / 2);
     }
 
-    /// <summary>Has a limb that comes off show its own art, with that of all that is still on it.</summary>
+    /// <summary>Has a limb that comes off show its own art. The limbs on it come off by themselves, and show theirs.</summary>
     private void Sever(Entity<BodyRigLimbsComponent> ent, EntityUid limb)
     {
         if (!ent.Comp.Parts.TryGetValue(limb, out var index)
@@ -717,15 +748,10 @@ public sealed partial class BodyRigSystem
             return;
         }
 
-        // Of the limbs drawn on it those that go with it, and all that isn't a limb.
-        var gone = Enumerable.Range(0, rig.Parts.Count).Where(ent.Comp.Places.ContainsKey).ToHashSet();
-        foreach (var (part, _) in _body.GetBodyPartChildren(limb))
-        {
-            if (ent.Comp.Parts.TryGetValue(part, out var below))
-                gone.Remove(below);
-        }
-
-        var lost = gone.Aggregate(ent.Comp.Core, (mask, part) => mask | 1UL << part);
+        // With it goes what is drawn on it and isn't a limb.
+        var lost = Enumerable.Range(0, rig.Parts.Count)
+            .Where(ent.Comp.Places.ContainsKey)
+            .Aggregate(ent.Comp.Core, (mask, part) => mask | 1UL << part);
         var present = 0UL;
         for (var i = 0; i < rig.Parts.Count; i++)
         {
@@ -792,6 +818,7 @@ public sealed partial class BodyRigSystem
 
             limbs.NextWoundUpdate = now + WoundUpdate;
             var changed = false;
+            var headless = limbs.Body is { } rig && BodyRigRules.Count(rig, BodyRigKind.Head) == 0;
             for (var i = 0; i * 2 + 1 < wounds.Tiers.Count; i++)
             {
                 byte brute = 0, burn = 0;
@@ -799,6 +826,18 @@ public sealed partial class BodyRigSystem
                 {
                     brute = Tier(damage.DamagePerGroup.GetValueOrDefault("Brute"));
                     burn = Tier(damage.DamagePerGroup.GetValueOrDefault("Burn"));
+                }
+
+                if (headless && limbs.Body!.Parts[i].Kind == BodyRigKind.Torso)
+                {
+                    foreach (var (head, _) in _body.GetBodyChildrenOfType(uid, BodyPartType.Head))
+                    {
+                        if (!TryComp(head, out damage))
+                            continue;
+
+                        brute = Math.Max(brute, Tier(damage.DamagePerGroup.GetValueOrDefault("Brute")));
+                        burn = Math.Max(burn, Tier(damage.DamagePerGroup.GetValueOrDefault("Burn")));
+                    }
                 }
 
                 if (wounds.Tiers[i * 2] == brute && wounds.Tiers[i * 2 + 1] == burn)

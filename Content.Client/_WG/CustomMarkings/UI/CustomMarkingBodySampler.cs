@@ -44,6 +44,9 @@ public sealed partial class CustomMarkingBodySampler : Control
     /// <summary>Whether the body is read without its hair and facial hair, as the canvas shows it then.</summary>
     public bool HideHair;
 
+    /// <summary>Where the art read for goes, as the canvas draws the body for it.</summary>
+    public CustomMarkingPlacement Placement = CustomMarkingPlacement.Skin;
+
     /// <summary>Whether to keep the sample fresh. Off, nothing is drawn or read.</summary>
     public bool Active;
 
@@ -83,6 +86,7 @@ public sealed partial class CustomMarkingBodySampler : Control
         var facing = Facing;
         var system = _entMan.System<CustomMarkingSystem>();
         var origin = system.CanvasOffset(body, size);
+        var hair = system.HairPlace(body, Placement, size, facing);
         CustomMarkingEraseBrush? brush = null;
         if (Erase != null && system.RigOf(body) == null)
         {
@@ -104,7 +108,7 @@ public sealed partial class CustomMarkingBodySampler : Control
         handle.RenderInRenderTarget(_target, () =>
         {
             handle.SetTransform(Matrix3x2.Identity);
-            CustomMarkingCanvas.DrawBody(handle, sprite, facing, 0, int.MaxValue, new Vector2(size, size), brush, _erasable, leftOut, size, origin);
+            CustomMarkingCanvas.DrawBody(handle, sprite, facing, 0, int.MaxValue, new Vector2(size, size), brush, _erasable, leftOut, size, origin, hair);
         }, Color.Transparent);
 
         _target.CopyPixelsToMemory<Rgba32>(image =>

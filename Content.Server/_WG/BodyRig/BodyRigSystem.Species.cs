@@ -23,6 +23,7 @@ public sealed partial class BodyRigSystem
         }
 
         FitLimbs(uid, string.Empty, shape);
+        ToOwnSlots((uid, body));
         GiveUpBody(uid);
 
         // A leg it had lost is still lost, and it goes as one of its species does without.
@@ -33,6 +34,38 @@ public sealed partial class BodyRigSystem
         _body.UpdateMovementSpeed(uid, body);
         if (body.RequiredLegs > 0 && body.LegEntities.Count == 0)
             _standing.Down(uid);
+    }
+
+    /// <summary>
+    /// Moves limbs that were one of several into the slots their species has for them. Without a number to a slot, one
+    /// that is lost later finds its way back.
+    /// </summary>
+    private void ToOwnSlots(Entity<BodyComponent> ent)
+    {
+        // Nothing is required meanwhile, so moving a leg doesn't knock the body down.
+        var required = ent.Comp.RequiredLegs;
+        _body.WgSetRequiredLegs(ent, 0);
+        foreach (var (part, comp) in _body.GetBodyChildren(ent, ent.Comp).ToList())
+        {
+            // A hand is known by the slot it is in.
+            if (comp.PartType is BodyPartType.Torso or BodyPartType.Head or BodyPartType.Hand or BodyPartType.Other
+                || _body.GetParentPartAndSlotOrNull(part) is not { } at
+                || !TryComp<BodyPartComponent>(at.Parent, out var parent))
+            {
+                continue;
+            }
+
+            var name = _body.GetSlotFromBodyPart(comp);
+            if (at.Slot == name || FreeSlot(ent, comp) != name)
+                continue;
+
+            if (_body.WgMovePart(part, at.Parent, name))
+                _body.WgRemoveSlot((at.Parent, parent), at.Slot);
+            else
+                Log.Error($"Could not move {ToPrettyString(part)} of {ToPrettyString(ent)} to its own slot");
+        }
+
+        _body.WgSetRequiredLegs(ent, required);
     }
 
     /// <summary>The body a species is built with, as parts without art; without the limbs a wearer has lost and has none left of.</summary>

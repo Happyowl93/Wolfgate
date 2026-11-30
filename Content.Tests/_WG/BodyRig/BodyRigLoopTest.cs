@@ -242,6 +242,16 @@ public sealed class BodyRigLoopTest
         Assert.That(Check(rig), Is.Null);
         rig.Animations[0].Frames.Add(new BodyRigFrame { Parts = { new BodyRigFramePart { Part = 1, Pixels = new byte[BodyRigRules.SheetBytes(Size)] } } });
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small-loop"));
+
+        // Nor by fading it.
+        var faint = (byte[]) rig.Parts[1].Pixels.Clone();
+        for (var i = 3; i < faint.Length; i += 4)
+        {
+            faint[i] = Math.Min(faint[i], (byte) 1);
+        }
+
+        rig.Animations[0].Frames[1] = new BodyRigFrame { Parts = { new BodyRigFramePart { Part = 1, Pixels = faint } } };
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small-loop"));
         rig.Animations[0].Frames[1] = new BodyRigFrame { Parts = { new BodyRigFramePart { Part = 1, X = new[] { 0, 32, 0, 0 } } } };
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small-loop"));
 

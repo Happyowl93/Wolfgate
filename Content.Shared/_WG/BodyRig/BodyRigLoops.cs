@@ -278,14 +278,15 @@ public static class BodyRigLoops
         return steady;
     }
 
-    /// <summary>A sheet with only the pixels that show in another too.</summary>
+    /// <summary>A sheet with only the pixels that show in another too, each as faint as it is in the fainter of them.</summary>
     private static byte[] Common(byte[] pixels, byte[] other)
     {
         var common = (byte[]) pixels.Clone();
         for (var i = 0; i < common.Length; i += 4)
         {
-            if (other[i + 3] == 0)
-                common[i] = common[i + 1] = common[i + 2] = common[i + 3] = 0;
+            common[i + 3] = Math.Min(common[i + 3], other[i + 3]);
+            if (common[i + 3] == 0)
+                common[i] = common[i + 1] = common[i + 2] = 0;
         }
 
         return common;

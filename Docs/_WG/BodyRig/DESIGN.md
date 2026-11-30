@@ -201,8 +201,9 @@ Where the code differs from the plan below, and why:
 - **A body replaced by none** (a DNA scrambler, or any other profile that names no body) gives its wearer the species'
   limbs back: the species' body prototype is fitted like a custom body, without the limbs the wearer had lost. What has
   no species body to go back to is left as when an admin takes the body off.
-- **A limb that comes off** shows its own art with that of what is still on it (`BodyRigSeveredComponent`, which gives
-  the body's hash and the parts). It is made on each client from the body's data, so nothing more is sent.
+- **A limb that comes off** shows its own art, with that of what is drawn on it and isn't a limb
+  (`BodyRigSeveredComponent`, which gives the body's hash and the parts). The limbs on it come off too, each by itself.
+  It is made on each client from the body's data, so nothing more is sent.
 - **Bonuses count as a human's.** What each hand multiplies do-afters by is raised to 2 / hands, so four fast hands are
   as fast as two. A body made with one leg gains half of what a better leg gives. A mech takes every hand.
 - **Low power** goes by what holds things. The choice is of arms, and of every other holder that has no arm above it:

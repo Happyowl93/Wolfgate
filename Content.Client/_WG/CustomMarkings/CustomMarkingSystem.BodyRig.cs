@@ -429,6 +429,16 @@ public sealed partial class CustomMarkingSystem
         return placement == CustomMarkingPlacement.Hair && canvas == CustomMarkingRules.FrameSize;
     }
 
+    /// <summary>Where a custom body's hair anchor takes art there in a facing, which is nowhere for art elsewhere.</summary>
+    internal BodyRigPlace HairPlace(EntityUid uid, CustomMarkingPlacement placement, int canvas, int facing)
+    {
+        var place = new BodyRigPlace();
+        if (IsHairAnchored(placement, canvas) && RigOf(uid) is { } rig)
+            place.Add(rig.Rig.GetAnchor(BodyRigAnchorSlot.Hair), facing);
+
+        return place;
+    }
+
     /// <summary>
     /// Puts a marking's layer where it sits on a custom body, offset with the composites or at the hair anchor, and has
     /// it follow the body's animations.

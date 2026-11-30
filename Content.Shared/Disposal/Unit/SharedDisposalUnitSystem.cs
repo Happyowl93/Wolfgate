@@ -205,9 +205,11 @@ public abstract partial class SharedDisposalUnitSystem : EntitySystem
     }
 
     // WOLFGATE(BodyRig) START: a custom body may be made without hands and still climbs out
+    [Dependency] private Content.Shared.Body.Systems.SharedBodySystem _wgBody = default!;
+
     private bool IsHandlessByDesign(EntityUid uid)
     {
-        return TryComp(uid, out Content.Shared.Humanoid.HumanoidAppearanceComponent? humanoid) && humanoid.BodyRig != null;
+        return _wgBody.WgIsHandless(uid);
     }
     // WOLFGATE END
 

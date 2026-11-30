@@ -247,6 +247,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - each hand has its own layers, as several may be on a side
   - a custom body's middle hand holds items as a right one, as they have no art for it
   - hands on one side don't draw over each other's items
+  - those are for its species' hands, which a custom body doesn't have
   - what a lost hand held is no longer drawn, whatever part it was
 - [`Content.Client/Holopad/HolopadSystem.cs`](../../../Content.Client/Holopad/HolopadSystem.cs)
   - what a custom body wears at anchors is copied as it is from the front
@@ -288,6 +289,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs)
   - nothing is worn on a tail or a segment, and no slots at all can't be asked for
   - a limb's own hand or foot goes on a custom body only where it lacks one
+- [`Content.Shared/_Starlight/Movement/MovementHinderedByShoesSystem.cs`](../../../Content.Shared/_Starlight/Movement/MovementHinderedByShoesSystem.cs): shoes hinder a body of many legs no more than one of two
 - [`Content.Shared/Body/Part/BodyPartType.cs`](../../../Content.Shared/Body/Part/BodyPartType.cs): a large part of a custom body that is neither a limb nor the torso
 - [`Content.Shared/Body/Systems/SharedBodySystem.Body.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Body.cs)
   - no gloves without hands, no shoes with nothing to stand on

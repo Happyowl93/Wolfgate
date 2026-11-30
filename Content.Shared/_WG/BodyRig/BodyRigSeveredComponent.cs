@@ -14,7 +14,7 @@ public sealed partial class BodyRigSeveredComponent : Component
     [ViewVariables, AutoNetworkedField]
     public int Part;
 
-    /// <summary>That part and those still on it.</summary>
+    /// <summary>That part and those on it that aren't limbs.</summary>
     [ViewVariables, AutoNetworkedField]
     public ulong Present;
 

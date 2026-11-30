@@ -7,6 +7,7 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.LimbTargeting;
 
 namespace Content.Shared.Body.Systems;
 
@@ -326,10 +327,13 @@ public partial class SharedBodySystem
         return parts;
     }
 
-    /// <summary>Whether a body has no hands to do to itself what needs one, as a custom body can be made.</summary>
+    /// <summary>
+    /// Whether a body was made without hands to do to itself what needs one, as a custom body can be. One that lost them
+    /// is as helpless as any other.
+    /// </summary>
     public bool WgIsHandless(EntityUid uid)
     {
-        return WgHasCustomBody(uid) && CompOrNull<HandsComponent>(uid) is not { Count: > 0 };
+        return CompOrNull<WGLimbPlacesComponent>(uid)?.Handless == true && CompOrNull<HandsComponent>(uid) is not { Count: > 0 };
     }
 
     /// <summary>
@@ -343,6 +347,15 @@ public partial class SharedBodySystem
 
         var hands = GetBodyChildrenOfType(uid, BodyPartType.Hand).Count();
         return hands > BodyRigRules.HumanHands ? (float) BodyRigRules.HumanHands / hands : 1;
+    }
+
+    /// <summary>
+    /// What to multiply something each leg adds by, so that all of a custom body's legs make as much of a difference as
+    /// a human's two.
+    /// </summary>
+    public float WgLegShare(EntityUid uid, BodyComponent body)
+    {
+        return body.RequiredLegs > 0 && WgHasCustomBody(uid) ? (float) BodyRigRules.HumanLegs / body.RequiredLegs : 1;
     }
 
     /// <summary>What a custom body goes at on the one leg it was made with.</summary>

@@ -550,12 +550,17 @@ public sealed partial class WGAugmentEditor : BoxContainer
     private void AddLeftBehind(WGAugmentPlace region)
     {
         _part.AddChild(_theme.Wrapped(Loc.GetString("wg-augments-not-on-body"), _theme.Bad));
-        if (_choices.TryGetValue(region, out var choice) && _proto.TryIndex(choice.Augment, out var picked))
-            Add(picked, () => _choices.Remove(region));
+        var slots = WGAugmentRegions.Slots(region);
+        foreach (var slot in slots)
+        {
+            var place = new WGAugmentPlace(slot, region.Index);
+            if (_choices.TryGetValue(place, out var choice) && _proto.TryIndex(choice.Augment, out var picked))
+                Add(picked, () => _choices.Remove(place));
+        }
 
         foreach (var pick in _implants.Where(pick => pick.Index == region.Index).ToList())
         {
-            if (_proto.TryIndex(pick.Augment, out var implant) && implant.Slot == region.Slot)
+            if (_proto.TryIndex(pick.Augment, out var implant) && slots.Contains(implant.Slot))
                 Add(implant, () => _implants.Remove(pick));
         }
 

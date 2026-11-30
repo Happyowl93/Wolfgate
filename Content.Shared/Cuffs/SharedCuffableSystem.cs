@@ -451,8 +451,12 @@ namespace Content.Shared.Cuffs
                 EnsureComp<UnremoveableComponent>(virtItem2.Value);
 
             // WOLFGATE(BodyRig) START: one pair binds every hand of a custom body
-            while (WgBindsAll(uid) && _virtualItem.TrySpawnVirtualItemInHand(handcuff, uid, out var wgItem))
-                EnsureComp<UnremoveableComponent>(wgItem.Value);
+            // No more than it has: an item that doesn't go in leaves its hand empty.
+            for (var wgLeft = WgBindsAll(uid) ? handsComponent.Count - 2 : 0; wgLeft > 0; wgLeft--)
+            {
+                if (_virtualItem.TrySpawnVirtualItemInHand(handcuff, uid, out var wgItem))
+                    EnsureComp<UnremoveableComponent>(wgItem.Value);
+            }
             // WOLFGATE END
         }
 

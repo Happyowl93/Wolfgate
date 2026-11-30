@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._WG.BodyRig;
 using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
 using Robust.Client.GameObjects;
@@ -11,6 +12,7 @@ namespace Content.Client.Hands.Systems;
 // neither replaces nor removes another's.
 public sealed partial class HandsSystem
 {
+    [Dependency] private BodyRigSystem _wgBodies = default!;
     [Dependency] private ISerializationManager _wgSerialization = default!;
 
     /// <summary>Draws what somebody holds anew, for a body it has another place on.</summary>

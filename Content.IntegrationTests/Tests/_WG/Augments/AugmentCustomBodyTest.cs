@@ -505,6 +505,18 @@ public sealed class AugmentCustomBodyTest
                 Assert.That(Cards(editor), Has.Count.EqualTo(2), "What is picked for an arm a human lacks isn't listed.");
                 Assert.That(changed, Is.Null);
 
+                // The eyes are picked with the head, so what is in them can be taken off a body that draws none.
+                var headless = rig.Clone();
+                headless.Parts.Find(part => part.Kind == BodyRigKind.Head)!.Kind = BodyRigKind.None;
+                client.System<ClientBodyRigSystem>().Remember(BodyRigSystem.Hash(headless), headless);
+                doll.Selected = WGAugmentSlot.Head;
+                editor.SetProfile(Character(BodyRigSystem.Hash(headless)).WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice>
+                {
+                    [WGAugmentSlot.Eyes] = new("WGAugmentCyberEyes", null),
+                }));
+                Assert.That(doll.Selected, Is.EqualTo(new WGAugmentPlace(WGAugmentSlot.Head)));
+                Assert.That(Cards(editor), Has.Count.EqualTo(1));
+
                 // By its art: every limb can be found on the doll.
                 var shape = new WGAugmentBodyShape(rig);
                 Assert.That(shape.Masks, Has.Count.EqualTo(rig.Parts.Count));

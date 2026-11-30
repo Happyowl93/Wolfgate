@@ -671,13 +671,21 @@ public sealed partial class CharacterStudioWindow
                 else
                     SetStatus(Loc.GetString("wg-character-studio-error-import", ("size", side)), true);
             }
-            else if (PickedMarking != null)
+            else if (PickedMarking is { } picked)
             {
                 var png = file.Length <= CustomMarkingPng.MaxFileBytesFor(canvas) ? file.CopyToArray() : null;
                 if (png != null && CustomMarkingPng.Read(png, Math.Min(canvas, CustomMarkingPng.CanvasOf(png))) is { } art)
-                    EditMarking(marking => marking with { Art = art, Hash = null });
+                {
+                    // A saved marking's art keeps the size it was saved with.
+                    if ((picked.Entry != null || picked.Worn != null) && art.Size != Art.Size)
+                        SetStatus(Loc.GetString("wg-character-studio-reason-canvas"), true);
+                    else
+                        EditMarking(marking => marking with { Art = art, Hash = null });
+                }
                 else
+                {
                     SetStatus(Loc.GetString("wg-custom-marking-error-import"), true);
+                }
             }
         }
         catch (Exception e)
