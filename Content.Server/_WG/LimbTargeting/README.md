@@ -6,15 +6,22 @@ so on; the doll names the choice ("Left leg 2"). Aiming at any hits one of the z
 often, up to three times as often. Aiming at a number the body lacks hits the last one it has. Tails and body segments
 are in the groin zone, with the torso.
 
+A limb keeps its number while others are off (`WGLimbPlacesComponent`). Aiming at one that is off hits, or treats, what
+it hung from. Where a body was made without arms on a side, aiming at that arm hits its hands there, and with no hands
+either whatever holds items; the same goes for legs, feet and what carries the body. A part in the middle is on both
+sides. While a custom body is under the cursor, the doll names what the aim lands on: "Left arm, Left foreleg".
+
 Treatments (bandages, splints, tourniquets, cautery, relocating, pulling things out) are given to the limb aimed at,
 or with any to the worst hurt one they can treat. The health analyzer lists every limb, by the name its custom body
 gives it, and a click on its card aims at it. The status dolls show the worst limb of a zone.
 
-Not told apart: the autodoc and the NPC medic work through a zone's limbs one after another, the chassis panel and the
-synthetic HUD show one limb per zone, and neither the autodoc nor the NPC medic treats tails or segments.
+The chassis panel and the synthetic HUD list every limb by name (`NamedLimbs`), and report as missing those the body was
+made with and nothing else.
+
+Not told apart: the autodoc and the NPC medic work through a zone's limbs one after another.
 
 Entry points: `WoundTargetResolver.Limbs` (which limb a hit or a treatment is for), `TargetingComponent.Limb` (the
-choice), `WGLimbComponent` (a limb's order and size, set by `BodyRigSystem.FitLimbs`),
+choice), `WGLimbPlacesComponent` (the limbs a body was made with and their zones, set by `BodyRigSystem.Aim`), `WGLimbComponent` (a limb's order and size, set by `BodyRigSystem.FitLimbs`),
 `SharedBodySystem.LimbTargeting` (status dolls), and the `TargetingUIController` and `TargetingControl` partials.
 
 <!-- WOLFGATE-GENERATED START -->
@@ -33,6 +40,7 @@ choice), `WGLimbComponent` (a limb's order and size, set by `BodyRigSystem.FitLi
 - [`Content.Shared/_WG/LimbTargeting/TargetingSnapshotComponent.Limb.cs`](../../../Content.Shared/_WG/LimbTargeting/TargetingSnapshotComponent.Limb.cs)
 - [`Content.Shared/_WG/LimbTargeting/WGLimbComponent.cs`](../../../Content.Shared/_WG/LimbTargeting/WGLimbComponent.cs)
 - [`Content.Shared/_WG/LimbTargeting/WGLimbDiagnostic.cs`](../../../Content.Shared/_WG/LimbTargeting/WGLimbDiagnostic.cs)
+- [`Content.Shared/_WG/LimbTargeting/WGLimbPlacesComponent.cs`](../../../Content.Shared/_WG/LimbTargeting/WGLimbPlacesComponent.cs)
 - [`Content.Shared/_WG/LimbTargeting/WGLimbTargeting.cs`](../../../Content.Shared/_WG/LimbTargeting/WGLimbTargeting.cs)
 - [`Content.Shared/_WG/LimbTargeting/WGTargetLimbEvent.cs`](../../../Content.Shared/_WG/LimbTargeting/WGTargetLimbEvent.cs)
 - [`Content.Shared/_WG/LimbTargeting/WoundTargetResolver.Limbs.cs`](../../../Content.Shared/_WG/LimbTargeting/WoundTargetResolver.Limbs.cs)

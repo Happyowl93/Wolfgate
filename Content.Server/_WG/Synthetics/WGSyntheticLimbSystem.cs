@@ -137,6 +137,13 @@ public sealed partial class WGSyntheticLimbSystem : SharedWGSyntheticsSystem
         parent = default;
         slot = SlotId(limb.Comp);
 
+        // With both left legs off, each goes back where it was.
+        if (_bodyRig.OwnPlace(body, limb) is { } own)
+        {
+            (parent, slot) = own;
+            return true;
+        }
+
         // A custom body's parts know what they lost; a limb of it can hang from anything.
         var custom = false;
         foreach (var (candidate, _) in _body.GetBodyChildren(body))

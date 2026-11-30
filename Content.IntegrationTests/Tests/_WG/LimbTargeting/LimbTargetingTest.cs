@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._Shitmed.UserInterface.Systems.Targeting;
+using Content.Client._Shitmed.UserInterface.Systems.Targeting.Widgets;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server._WG.BodyRig;
 using Content.Server.Medical;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
@@ -12,6 +15,7 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Humanoid;
+using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
@@ -37,6 +41,8 @@ public sealed class LimbTargetingTest : InteractionTest
     private EntityUid _second;
     private EntityUid _tail;
 
+    private BodyRigData _rig = default!;
+
     public override async Task Setup()
     {
         await base.Setup();
@@ -49,7 +55,7 @@ public sealed class LimbTargetingTest : InteractionTest
         BodyRigData human = default!;
         await Client.WaitPost(() => human = client.Template("Human", Sex.Male)!);
         Assert.That(human, Is.Not.Null, "The client couldn't read the human art.");
-        var rig = human.Clone();
+        var rig = _rig = human.Clone();
         foreach (var side in new[] { BodyRigSide.Left, BodyRigSide.Right })
         {
             var leg = rig.Parts.First(p => p.Kind == BodyRigKind.Leg && p.Side == side);
@@ -193,6 +199,172 @@ public sealed class LimbTargetingTest : InteractionTest
             var damage = SEntMan.GetComponent<TargetingComponent>(SPlayer).BodyStatus;
             Assert.That(damage[TargetBodyPart.LeftLeg], Is.EqualTo(_bodies.GetBodyPartStatus(SPlayer)[TargetBodyPart.LeftLeg]),
                 "The status doll shows the worst of the limbs, also after a hit on the other.");
+        });
+    }
+
+    private HashSet<EntityUid> Hits(TargetBodyPart zone, byte limb = 0)
+    {
+        var hit = new HashSet<EntityUid>();
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.That(_targets.TryResolve(SPlayer, zone, null, out var part, limb), Is.True);
+            hit.Add(part);
+        }
+
+        return hit;
+    }
+
+    private EntityUid Torso => _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Torso).Single().Id;
+
+    /// <summary>A limb keeps its number when another is lost, and fire on the lost one doesn't move on to the next.</summary>
+    [Test]
+    public async Task NumbersStay()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            _bodies.DetachPart(_bodies.GetParentPartAndSlotOrNull(_first)!.Value.Parent, _bodies.GetParentPartAndSlotOrNull(_first)!.Value.Slot, _first);
+            Hurt(_second, "Slash", 12);
+            Aim(TargetBodyPart.LeftLeg, 1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Hits(TargetBodyPart.LeftLeg), Is.EquivalentTo(new[] { _second }));
+                Assert.That(Hits(TargetBodyPart.LeftLeg, 1), Is.EquivalentTo(new[] { Torso }), "What it hung from.");
+                Assert.That(Hits(TargetBodyPart.LeftLeg, 2), Is.EquivalentTo(new[] { _second }));
+                Assert.That(_targets.TryResolveTreatment(SPlayer, SPlayer, null, out var stump), Is.True);
+                Assert.That(stump, Is.EqualTo(Torso));
+                Assert.That(_targets.NumberOf(SPlayer, _second, TargetBodyPart.LeftLeg), Is.EqualTo(2));
+                Assert.That(SEntMan.System<HealthAnalyzerSystem>().BuildWoundDiagnostics(SPlayer)!.Limbs!
+                    .Single(l => l.Zone == TargetBodyPart.LeftLeg).Limb, Is.EqualTo(2));
+            });
+        });
+
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<TargetingUIController>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.LeftLeg, 1), Is.EqualTo("front Left leg is off: Torso"));
+                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.LeftLeg, 2), Is.EqualTo("rear boldLeft leg"));
+                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.RightLeg, 0), Is.EqualTo("front Right leg\nrear boldRight leg"));
+                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.Head, 0), Is.EqualTo("Head"));
+            });
+
+            // Written over the doll while the body is under the cursor, and not otherwise.
+            var doll = new TargetingControl();
+            doll.WgShowAim(TargetBodyPart.LeftLeg, 2, "rear");
+            Assert.That(doll.WgText, Is.EqualTo("Left leg 2\nrear"));
+            doll.WgShowAim(TargetBodyPart.LeftLeg, 0, null);
+            Assert.That(doll.WgText, Is.Empty);
+            doll.WgShowAim(TargetBodyPart.LeftArm, 0, "foreleg");
+            Assert.That(doll.WgText, Is.EqualTo("Left arm\nforeleg"));
+        });
+    }
+
+    /// <summary>Where a body has no arms or legs, aiming at them hits what holds things or carries it on that side.</summary>
+    [Test]
+    public async Task LimbsAnswerForWhatTheyDo()
+    {
+        var server = SEntMan.System<ServerBodyRigSystem>();
+        await Server.WaitAssertion(() =>
+        {
+            // No arms, and forelegs that hold; the tail in the middle holds too, and is on both sides.
+            var rig = _rig.Clone();
+            foreach (var part in rig.Parts)
+            {
+                if (part.Kind is BodyRigKind.Arm or BodyRigKind.Hand)
+                    part.Kind = BodyRigKind.None;
+                else if (part.Name.StartsWith("front") || part.Kind == BodyRigKind.Tail)
+                    part.Abilities = BodyRigAbility.Holds;
+            }
+
+            server.FitLimbs(SPlayer, ServerBodyRigSystem.Hash(rig), rig);
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            EntityUid Limb(string name) => limbs.Shows[rig.Parts.FindIndex(p => p.Name == name)];
+            var left = Limb("front Left leg");
+            var right = Limb("front Right leg");
+            var tail = Limb("tail");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Hits(TargetBodyPart.LeftArm), Is.EquivalentTo(new[] { left, tail }));
+                Assert.That(Hits(TargetBodyPart.LeftHand), Is.EquivalentTo(new[] { left, tail }));
+                Assert.That(Hits(TargetBodyPart.RightArm, 1), Is.EquivalentTo(new[] { right }));
+                Assert.That(Hits(TargetBodyPart.RightArm, 2), Is.EquivalentTo(new[] { tail }));
+                Assert.That(Hits(TargetBodyPart.LeftLeg), Is.EquivalentTo(new[] { left, Limb("rear [bold]Left leg") }));
+                Assert.That(Hits(TargetBodyPart.Groin, 1), Is.EquivalentTo(new[] { tail }));
+                Assert.That(Hits(TargetBodyPart.Torso), Is.EquivalentTo(new[] { Torso }));
+            });
+
+            // Treatments and the status doll follow.
+            Hurt(left, "Blunt", 40);
+            Aim(TargetBodyPart.LeftArm);
+            Assert.That(_targets.TryResolveTreatment(SPlayer, SPlayer, null, out var treated), Is.True);
+            Assert.That(treated, Is.EqualTo(left));
+            var status = SEntMan.GetComponent<TargetingComponent>(SPlayer).BodyStatus;
+            Assert.That(status[TargetBodyPart.LeftArm], Is.EqualTo(status[TargetBodyPart.LeftLeg]));
+
+            foreach (var limb in new[] { left, tail })
+            {
+                var at = _bodies.GetParentPartAndSlotOrNull(limb)!.Value;
+                _bodies.DetachPart(at.Parent, at.Slot, limb);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(status[TargetBodyPart.LeftArm], Is.EqualTo(TargetIntegrity.Severed));
+                Assert.That(Hits(TargetBodyPart.LeftArm), Is.EquivalentTo(new[] { Torso }));
+                Assert.That(Hits(TargetBodyPart.RightArm), Is.EquivalentTo(new[] { right }));
+            });
+        });
+
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            // With arms, they alone are the arms; with no legs, the tail that carries the body is.
+            var rig = _rig.Clone();
+            foreach (var part in rig.Parts)
+            {
+                if (part.Kind is BodyRigKind.Leg or BodyRigKind.Foot)
+                    part.Kind = BodyRigKind.None;
+                else if (part.Kind == BodyRigKind.Tail)
+                    part.Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+            }
+
+            server.FitLimbs(SPlayer, ServerBodyRigSystem.Hash(rig), rig);
+            var tail = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
+            var arm = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
+            Assert.Multiple(() =>
+            {
+                Assert.That(Hits(TargetBodyPart.LeftArm), Is.EquivalentTo(new[] { arm }));
+                Assert.That(Hits(TargetBodyPart.LeftLeg), Is.EquivalentTo(new[] { tail }));
+                Assert.That(Hits(TargetBodyPart.RightFoot), Is.EquivalentTo(new[] { tail }));
+            });
+
+            // Arms are gone with nothing in their place, and the hands left are hit where they would be.
+            rig = _rig.Clone();
+            foreach (var part in rig.Parts.Where(p => p.Kind == BodyRigKind.Arm))
+            {
+                part.Kind = BodyRigKind.None;
+            }
+
+            server.FitLimbs(SPlayer, ServerBodyRigSystem.Hash(rig), rig);
+            var hand = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Hand, symmetry: BodyPartSymmetry.Left).Single().Id;
+            Assert.That(Hits(TargetBodyPart.LeftArm), Is.EquivalentTo(new[] { hand }));
+        });
+    }
+
+    /// <summary>A limb of one custom body put on another doesn't answer to the number it had there.</summary>
+    [Test]
+    public async Task StrayLimbsHaveNoNumber()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var at = _bodies.GetParentPartAndSlotOrNull(_first)!.Value;
+            _bodies.DetachPart(at.Parent, at.Slot, _first);
+            var stray = SEntMan.SpawnEntity("LeftArmHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.EnsureComponent<WGLimbComponent>(stray).Order = SEntMan.GetComponent<WGLimbComponent>(_first).Order;
+            Assert.That(_bodies.TryCreatePartSlotAndAttach(Torso, "left arm 7", stray, BodyPartType.Arm), Is.True);
+            Assert.That(Hits(TargetBodyPart.LeftLeg, 1), Is.EquivalentTo(new[] { Torso }));
         });
     }
 

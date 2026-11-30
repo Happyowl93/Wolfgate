@@ -118,6 +118,10 @@
   - WGSynthAvaliLeftFoot
   - WGSynthAvaliRightFoot
   # WOLFGATE END
+  # WOLFGATE(BodyRig) START: limbs only custom bodies have
+  - WGSynthTail
+  - WGSynthSegment
+  # WOLFGATE END
 
 # Shitmed
 - type: latheRecipePack

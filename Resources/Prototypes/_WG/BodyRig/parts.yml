@@ -100,3 +100,16 @@
       Piercing: 12
       Heat: 15
       Blunt: 10
+
+# What the biofabricator makes in their place.
+- type: entity
+  parent: WGBodyRigTail
+  id: WGBioSynthTail
+  name: bio-synthetic tail
+  description: This tail can be transplanted into any living organism that has lost one, and it will adapt to its recipient.
+
+- type: entity
+  parent: WGBodyRigSegment
+  id: WGBioSynthSegment
+  name: bio-synthetic body segment
+  description: This body segment can be transplanted into any living organism that has lost one, and it will adapt to its recipient. The limbs that were on it must be attached to it again.

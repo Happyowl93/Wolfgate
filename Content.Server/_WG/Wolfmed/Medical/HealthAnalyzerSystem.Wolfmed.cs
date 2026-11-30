@@ -222,7 +222,7 @@ public sealed partial class HealthAnalyzerSystem
     private WGLimbDiagnostic LimbDiagnostic(EntityUid body, EntityUid part, TargetBodyPart zone, HealthAnalyzerWoundDiagnostic diagnostic)
     {
         var limbs = _wgTargets.GetLimbs(body, zone);
-        var number = limbs.Count > 1 ? limbs.IndexOf(part) + 1 : 0;
+        var number = _wgTargets.NumberOf(body, part, zone);
         var name = Name(part);
         if (limbs.Count(limb => Name(limb) == name) > 1)
             name = Loc.GetString("wg-limb-targeting-limb", ("part", name), ("limb", number));

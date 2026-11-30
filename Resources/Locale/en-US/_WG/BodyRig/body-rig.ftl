@@ -138,5 +138,26 @@ wg-body-rig-admin-frame-part = { $name }, drawn again in { $animation }, frame {
 wg-body-rig-admin-part-name = { $name } ({ $kind })
 
 wg-body-rig-surgery-misfit = This limb does not fit on the patient.
+wg-body-rig-surgery-misfit-missing = This limb does not fit. The patient needs: { $limbs }.
+wg-body-rig-surgery-missing = { $surgery }: { $limbs }
+wg-body-rig-limb = { $name } ({ $kind })
+wg-body-rig-limb-kind = { $side ->
+    [left] left { $kind ->
+        [arm] arm
+        [hand] hand
+        [leg] leg
+       *[foot] foot
+    }
+    [right] right { $kind ->
+        [arm] arm
+        [hand] hand
+        [leg] leg
+       *[foot] foot
+    }
+   *[none] { $kind ->
+        [tail] tail
+       *[segment] body segment
+    }
+}
 surgery-popup-step-WGSurgeryStepReattachLimb = {$user} attaches a limb to {$target}'s {$part}!
 surgery-popup-step-WGSurgeryStepSealLimb = {$user} seals the wounds on {$target}'s {$part}.

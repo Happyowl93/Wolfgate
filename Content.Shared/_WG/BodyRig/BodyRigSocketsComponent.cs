@@ -16,9 +16,9 @@ public sealed partial class BodyRigSocketsComponent : Component
     public bool Core;
 }
 
-/// <summary>The slot of a lost limb, and what limb goes in it.</summary>
+/// <summary>The slot of a lost limb, what limb goes in it, and what its body calls the one that was there.</summary>
 [Serializable, NetSerializable]
-public readonly record struct BodyRigSocket(string Slot, BodyPartType Type, BodyPartSymmetry Side)
+public readonly record struct BodyRigSocket(string Slot, BodyPartType Type, BodyPartSymmetry Side, string Name)
 {
     public bool Takes(BodyPartComponent limb)
     {

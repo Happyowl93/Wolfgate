@@ -54,17 +54,20 @@ public sealed partial class BodyRigSurgerySystem : EntitySystem
         if (limbs.Count == 0)
             return;
 
+        var missing = new List<BodyRigSocket>();
         foreach (var (part, _) in _body.GetBodyChildren(args.Body))
         {
-            if (TryComp<BodyRigSocketsComponent>(part, out var sockets)
-                && sockets.Open.Any(socket => limbs.Any(socket.Takes)))
-            {
+            if (!TryComp<BodyRigSocketsComponent>(part, out var sockets))
+                continue;
+
+            if (sockets.Open.Any(socket => limbs.Any(socket.Takes)))
                 return;
-            }
+
+            missing.AddRange(sockets.Open);
         }
 
         args.Invalid = StepInvalidReason.MissingTool;
-        args.Popup = Loc.GetString("wg-body-rig-surgery-misfit");
+        args.Popup = Misfit(missing);
     }
 
     private void OnReattachCheck(Entity<BodyRigReattachStepComponent> ent, ref SurgeryStepCompleteCheckEvent args)
@@ -77,6 +80,37 @@ public sealed partial class BodyRigSurgerySystem : EntitySystem
     {
         if (Loose(args.Part).Any())
             args.Cancelled = true;
+    }
+
+    /// <summary>What a surgery is called on a part: the reattach one names the limbs that go back on it.</summary>
+    public string SurgeryName(EntityUid surgery, EntityUid? part, string name)
+    {
+        return HasComp<BodyRigReattachConditionComponent>(surgery)
+               && TryComp<BodyRigSocketsComponent>(part, out var sockets)
+               && sockets.Open.Count > 0
+            ? Loc.GetString("wg-body-rig-surgery-missing", ("surgery", name), ("limbs", Describe(sockets.Open)))
+            : name;
+    }
+
+    /// <summary>Says that a limb fits in none of the places, and what would.</summary>
+    public string Misfit(List<BodyRigSocket> missing)
+    {
+        return missing.Count == 0
+            ? Loc.GetString("wg-body-rig-surgery-misfit")
+            : Loc.GetString("wg-body-rig-surgery-misfit-missing", ("limbs", Describe(missing)));
+    }
+
+    private string Describe(List<BodyRigSocket> missing)
+    {
+        return string.Join(", ", missing.Select(socket =>
+        {
+            var kind = Loc.GetString("wg-body-rig-limb-kind",
+                ("side", socket.Side.ToString().ToLowerInvariant()),
+                ("kind", socket.Type.ToString().ToLowerInvariant()));
+            return string.Equals(kind, socket.Name, StringComparison.CurrentCultureIgnoreCase)
+                ? socket.Name
+                : Loc.GetString("wg-body-rig-limb", ("name", socket.Name), ("kind", kind));
+        }));
     }
 
     /// <summary>The limbs put on a part that are yet to be sealed to it.</summary>

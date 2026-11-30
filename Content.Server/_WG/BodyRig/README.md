@@ -18,7 +18,9 @@ nothing then cuts or tears off. Injuries of whatever carries the body slow it, a
 with it. Flames burn in the shape of the body. A side has at most four limbs of a kind, and a body four tails and segments, so each can be aimed at. The autodoc treats every limb, and a synthetic is given limbs of a chassis.
 **Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
-side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
+side takes the place of one that is gone, abilities, name and art included. The surgery's button and its refusal name
+the limbs that are missing. The biofabricator and the robotics fabricator make tails and segments; what hung from a lost
+segment is put back on it limb by limb. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
 (a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn and hide rigid items, hair, held items and mounted gear, per facing and per frame. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
@@ -66,7 +68,7 @@ Entry points:
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
   match the body and hung from what they are drawn on, what abilities give and take back, `RequiredLegs`, wound tiers
-  per part), `BodyRigSystem.Reattach` (where lost limbs go back), `BodyRigSystem.Swap` (other
+  per part), `BodyRigSystem.Reattach` (where lost limbs go back), `BodyRigSystem.Aim` (the zones each limb is hit in), `BodyRigSystem.Swap` (other
   limbs in place of its own, as augments put in after the fit), `BodyRigSystem.Admin` and
   `BodyRigAdminEui` (the admin library), `ServerDbBase.BodyRig`.
   The limbs are named as the body's parts are, and `LimbTargeting` tells them apart when several share a zone.
@@ -101,6 +103,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Server/_WG/BodyRig/BodyRigPixels.cs`](BodyRigPixels.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSaveResult.cs`](BodyRigSaveResult.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Admin.cs`](BodyRigSystem.Admin.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigSystem.Aim.cs`](BodyRigSystem.Aim.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.cs`](BodyRigSystem.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Limbs.cs`](BodyRigSystem.Limbs.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Reattach.cs`](BodyRigSystem.Reattach.cs)
@@ -182,6 +185,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Resources/Prototypes/_WG/BodyRig/parts.yml`](../../../Resources/Prototypes/_WG/BodyRig/parts.yml)
 - [`Resources/Prototypes/_WG/BodyRig/poses.yml`](../../../Resources/Prototypes/_WG/BodyRig/poses.yml)
+- [`Resources/Prototypes/_WG/BodyRig/recipes.yml`](../../../Resources/Prototypes/_WG/BodyRig/recipes.yml)
 - [`Resources/Prototypes/_WG/BodyRig/shaders.yml`](../../../Resources/Prototypes/_WG/BodyRig/shaders.yml)
 - [`Resources/Prototypes/_WG/BodyRig/surgery.yml`](../../../Resources/Prototypes/_WG/BodyRig/surgery.yml)
 
@@ -207,6 +211,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ## Non-modular edits
 
+- [`Content.Client/_Shitmed/Medical/Surgery/SurgeryBui.cs`](../../../Content.Client/_Shitmed/Medical/Surgery/SurgeryBui.cs): reattaching names the limbs that are missing
 - [`Content.Client/Clothing/ClientClothingSystem.cs`](../../../Content.Client/Clothing/ClientClothingSystem.cs)
   - clothing refitted to a custom body is drawn as for a human
   - was inventory.SpeciesId
@@ -254,6 +259,8 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - the profile's custom body
   - a loaded body has all its parts
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs)
+- [`Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml`](../../../Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml): limbs only custom bodies have
 - [`Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml`](../../../Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml): what a custom body's torso or head is drawn on stays
+- [`Resources/Prototypes/Recipes/Lathes/Packs/medical.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/medical.yml): limbs only custom bodies have
 
 <!-- WOLFGATE-GENERATED END -->

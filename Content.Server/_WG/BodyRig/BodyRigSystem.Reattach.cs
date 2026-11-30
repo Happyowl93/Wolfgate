@@ -35,11 +35,12 @@ public sealed partial class BodyRigSystem
                 && _body.GetParentPartAndSlotOrNull(limb) is { } at
                 && ent.Comp.Parts.TryGetValue(at.Parent, out var on))
             {
-                ent.Comp.Places[part] = new BodyRigPlace(on, new BodyRigSocket(at.Slot, comp.PartType, comp.Symmetry));
+                ent.Comp.Places[part] = new BodyRigPlace(on, new BodyRigSocket(at.Slot, comp.PartType, comp.Symmetry, Name(limb)));
             }
         }
 
         ent.Comp.Fitted = true;
+        NoteAim(ent);
         UpdateSockets(ent);
     }
 
@@ -163,7 +164,7 @@ public sealed partial class BodyRigSystem
             return;
         }
 
-        _popup.PopupEntity(Loc.GetString("wg-body-rig-surgery-misfit"), args.Body, args.User);
+        _popup.PopupEntity(_reattach.Misfit(sockets.Open), args.Body, args.User);
     }
 
     /// <summary>
@@ -201,6 +202,19 @@ public sealed partial class BodyRigSystem
         }
 
         Del(made);
+    }
+
+    /// <summary>Where a limb was on a body it came off, while that place is free and on the body.</summary>
+    public (EntityUid Parent, string Slot)? OwnPlace(EntityUid body, EntityUid limb)
+    {
+        return TryComp<BodyRigLimbsComponent>(body, out var limbs)
+               && limbs.Parts.TryGetValue(limb, out var part)
+               && limbs.Places.TryGetValue(part, out var place)
+               && limbs.Shows.TryGetValue(place.On, out var on)
+               && TryComp<BodyRigSocketsComponent>(on, out var sockets)
+               && sockets.Open.Contains(place.Socket)
+            ? (on, place.Socket.Slot)
+            : null;
     }
 
     /// <summary>The place a limb goes on a part: its own if that is free, else the first that takes one like it.</summary>

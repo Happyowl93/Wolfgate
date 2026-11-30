@@ -13,6 +13,7 @@ public partial class SharedBodySystem
     {
         var worst = new Dictionary<TargetBodyPart, TargetIntegrity>();
         var custom = false;
+        var places = CompOrNull<WGLimbPlacesComponent>(body)?.Places;
         foreach (var (id, part) in GetBodyChildren(body))
         {
             if (id == lost || !TryComp<DamageableComponent>(id, out var damageable))
@@ -23,12 +24,31 @@ public partial class SharedBodySystem
             if ((GetTargetBodyPart(part) ?? WGLimbTargeting.ExtraZone(part.PartType)) is { } zone)
                 Add(zone, integrity);
 
+            // A zone the body has no limb for shows what does that limb's work.
+            if (TryComp<WGLimbComponent>(id, out var limb) && places?.Find(place => place.Order == limb.Order) is { Zones: var zones })
+            {
+                foreach (var other in SharedTargetingSystem.GetValidParts())
+                {
+                    if ((zones & other) != 0)
+                        Add(other, integrity);
+                }
+            }
+
             if (part.PartType == BodyPartType.Torso)
                 Add(TargetBodyPart.Groin, integrity);
         }
 
         if (!custom)
             return;
+
+        foreach (var place in places ?? new List<WGLimbPlace>())
+        {
+            foreach (var zone in SharedTargetingSystem.GetValidParts())
+            {
+                if ((place.Zones & zone) != 0 && !worst.ContainsKey(zone))
+                    status[zone] = TargetIntegrity.Severed;
+            }
+        }
 
         foreach (var (zone, integrity) in worst)
         {

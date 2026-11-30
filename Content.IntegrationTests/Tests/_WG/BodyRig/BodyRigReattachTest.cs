@@ -4,6 +4,7 @@ using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._Shitmed.Medical.Surgery;
 using Content.Server._WG.BodyRig;
+using Content.Server._WG.Synthetics;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.BodyRig;
@@ -279,6 +280,91 @@ public sealed class BodyRigReattachTest : InteractionTest
             CutOff(other);
             SEntMan.EventBus.RaiseLocalEvent(SPlayer, new RejuvenateEvent());
             Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(4));
+        });
+    }
+
+    /// <summary>The surgery and its refusal say which limbs are missing, by name and by what would do.</summary>
+    [Test]
+    public async Task MissingLimbsAreNamed()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var surgeries = SEntMan.System<BodyRigSurgerySystem>();
+            var surgery = _surgery.GetSingleton(Reattach)!.Value;
+            Assert.That(surgeries.SurgeryName(surgery, Torso, "Reattach"), Is.EqualTo("Reattach"));
+
+            var part = Find(rig, BodyRigKind.Leg, BodyRigSide.Left, 1);
+            var rear = Limbs.Shows[Index(rig, "Rear")];
+            CutOff(Limbs.Shows[part]);
+            CutOff(Limbs.Shows[Index(rig, "Tail")]);
+            Assert.Multiple(() =>
+            {
+                Assert.That(surgeries.SurgeryName(surgery, rear, "Reattach"), Is.EqualTo($"Reattach: {rig.Parts[part].Name} (left leg)"));
+                Assert.That(surgeries.SurgeryName(surgery, Torso, "Reattach"), Is.EqualTo("Reattach: Tail"), "A name that says it all stands alone.");
+                Assert.That(surgeries.SurgeryName(_surgery.GetSingleton(TreatStump)!.Value, rear, "Treat"), Is.EqualTo("Treat"));
+                Assert.That(surgeries.Misfit(SEntMan.GetComponent<BodyRigSocketsComponent>(rear).Open),
+                    Is.EqualTo($"This limb does not fit. The patient needs: {rig.Parts[part].Name} (left leg)."));
+            });
+        });
+    }
+
+    /// <summary>Tails and segments the fabricators make stand for lost ones, and the limbs on a lost segment go on the new one.</summary>
+    [TestCase("WGBioSynthTail", "WGBioSynthSegment")]
+    [TestCase("WGBodyRigTailIPC", "WGBodyRigSegmentIPC")]
+    public async Task MadeLimbsFit(string tail, string segment)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var index = Index(rig, "Rear");
+            var leg = Find(rig, BodyRigKind.Leg, BodyRigSide.Left, 1);
+            var lost = Limbs.Shows[leg];
+            var front = Limbs.Shows[Index(rig, "Front")];
+            CutOff(Limbs.Shows[Index(rig, "Tail")]);
+            CutOff(Limbs.Shows[index]);
+            Assert.That(Attached(lost), Is.False);
+
+            PutBack(Torso, SEntMan.SpawnEntity(tail, at));
+            var made = SEntMan.SpawnEntity(segment, at);
+            PutBack(front, made);
+            PutBack(made, lost);
+            Assert.Multiple(() =>
+            {
+                Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(4), "The tail doesn't hold.");
+                Assert.That(Limbs.Shows[index], Is.EqualTo(made));
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(made).EntityName, Is.EqualTo("Rear"));
+                Assert.That(Humanoid.BodyRigPresent & 1UL << leg, Is.Not.Zero);
+            });
+        });
+    }
+
+    /// <summary>A chassis limb clicked back on goes where it was, though another place for its kind is free.</summary>
+    [Test]
+    public async Task ClickedLimbsGoBackWhereTheyWere()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var limbs = SEntMan.System<WGSyntheticLimbSystem>();
+            var legs = new[] { 0, 1 }.Select(n => Limbs.Shows[Find(rig, BodyRigKind.Leg, BodyRigSide.Left, n)]).ToList();
+            var places = legs.ToDictionary(leg => leg, leg => _bodies.GetParentPartAndSlotOrNull(leg)!.Value);
+            Assert.That(places[legs[0]].Parent, Is.Not.EqualTo(places[legs[1]].Parent));
+            foreach (var leg in legs)
+            {
+                CutOff(leg);
+            }
+
+            foreach (var leg in legs)
+            {
+                Assert.That(limbs.TryFindSocket(SPlayer, (leg, SEntMan.GetComponent<BodyPartComponent>(leg)), out var parent, out var slot), Is.True);
+                Assert.That((parent, slot), Is.EqualTo((places[leg].Parent, places[leg].Slot)));
+            }
+
+            // A limb that was never its own takes the first that is free.
+            var other = SEntMan.SpawnEntity("LeftLegIPC", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(limbs.TryFindSocket(SPlayer, (other, SEntMan.GetComponent<BodyPartComponent>(other)), out _, out _), Is.True);
         });
     }
 

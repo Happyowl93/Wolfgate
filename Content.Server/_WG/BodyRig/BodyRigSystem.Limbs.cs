@@ -182,6 +182,7 @@ public sealed partial class BodyRigSystem
 
         RemComp<BodyRigLimbsComponent>(uid);
         RemComp<BodyRigWoundsComponent>(uid);
+        RemComp<WGLimbPlacesComponent>(uid);
         _mounts.SetMounts(uid, new List<WGGearMount>());
         _poses.SetPoses(uid, null);
     }
@@ -596,6 +597,14 @@ public sealed partial class BodyRigSystem
         if (_swapping)
             return;
         Adopt(ent, args.Part);
+
+        // One that is no part of this body must not answer to the number it had on another.
+        if (ent.Comp.Fitted
+            && !(ent.Comp.Parts.TryGetValue(args.Part, out var index) && ent.Comp.Shows.GetValueOrDefault(index) == args.Part.Owner))
+        {
+            RemComp<WGLimbComponent>(args.Part);
+        }
+
         SetPresent(ent, args.Part.Owner, true);
         if (args.Part.Comp.Enabled)
             Grant(ent, args.Part.Owner);

@@ -79,7 +79,7 @@ Where the code differs from the plan below, and why:
   The torso and head never move, as they hold the organs; a segment either is drawn on can be hurt but nothing takes it
   off: no hit, blast, fall or machine (`WolfmedDetachAttemptEvent`, asked by `WolfmedBodySystem.TryDetachPart`), and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
   leaves their sockets on the torso empty: rejuvenation leaves those alone (`BodyRigSystem.Restores`) and fits the body
-  again if a limb is missing, and the synthetic HUD reports a missing limb of a custom body only when its zone has none.
+  again if a limb is missing, and the synthetic HUD and chassis panel go by the limbs the body was made with.
 - **Shapes that would pay.** A custom body's limbs together weigh no more than a human's in a blast or a hit with no
   aim (`WgLimbShare`), and a blast picks the kind of limb it takes before the limb, so spare limbs shield nothing. A
   body nothing carries can't be crippled and moves at `wg.body_rig.legless_speed` of its species' speed. One pair of
@@ -105,6 +105,11 @@ Where the code differs from the plan below, and why:
   puts the limb in hand into its own place, or else the first that takes one of its kind and side. The ordinary
   surgeries stay, and a limb they or anything else put in a place stands for that part as well. A stump is treated
   first, as for those. The autodoc leaves it to people.
+- **Aim is fixed at the fit.** Numbers counted the limbs still on, so with one cut off, fire on it moved to the next
+  unnoticed. And a quadruped's forelegs were legs only: aiming at the arms of a body that has none hit its torso, the
+  largest target, and nothing disarmed it. A fit now notes every limb with its number and zones, and a zone the body
+  has no limb for is that of the limbs that do its work. It is decided by the body, not by what is left of it: a human
+  shape that loses an arm gives its torso, as ever, and not its other limbs.
 - **Whole bodies, not part art.** A body is stored and sent as one blob (the codec in `BodyRigCodec`, PNG-packed),
   hashed with SHA-256 over its raw form. Parts used twice are stored twice; a body is at most a few hundred
   kilobytes. A library entry belongs to one character slot or to all of them, as a marking's does.
