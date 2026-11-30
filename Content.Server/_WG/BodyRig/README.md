@@ -19,7 +19,7 @@ the head is drawn on. The autodoc treats every limb, and a synthetic is given li
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
 side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
-(a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move rigid items, hair, held items and mounted gear. Saving stores the body
+(a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn and hide rigid items, hair, held items and mounted gear, per facing and per frame. Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
 profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
 replaced only the last ten bodies stay stored until the cleanup.

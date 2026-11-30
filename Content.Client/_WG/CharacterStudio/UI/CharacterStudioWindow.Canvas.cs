@@ -86,7 +86,8 @@ public sealed partial class CharacterStudioWindow
         {
             StudioMode.Arrange when !CanDraw => NothingPicked,
             StudioMode.Clothing or StudioMode.Anchors or StudioMode.Frame when _doc.Body == null => Loc.GetString("wg-character-studio-reason-custom"),
-            StudioMode.Clothing or StudioMode.Anchors or StudioMode.Frame when PoseFrame != null => Loc.GetString("wg-character-studio-reason-standing"),
+            StudioMode.Anchors when AnchorChoices(_doc.Body!).Count == 0 => Loc.GetString("wg-character-studio-reason-loop-items"),
+            StudioMode.Clothing or StudioMode.Frame when PoseFrame != null => Loc.GetString("wg-character-studio-reason-standing"),
             StudioMode.Frame when _doc.Body!.Canvas == BodyRigRules.FrameSize => Loc.GetString("wg-character-studio-reason-frame"),
             _ => null,
         };
@@ -275,12 +276,38 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Where an item's middle sits on the body's canvas, with its offset while it is being dragged.</summary>
     private Vector2 PinOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
-        var anchor = body.GetAnchor(slot, part);
-        var pin = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing).Middle + new Vector2(body.FrameX, body.FrameY);
-        if (anchor != null)
-            pin += new Vector2(anchor.X[Facing], anchor.Y[Facing]);
-
+        var place = PlaceOf(body, slot, part);
+        var pin = FromMiddle(body, slot, part, place.Turn) + HumanMiddle(body) + (Vector2) place.Move;
         return _dragAnchor == (slot, part) ? pin + _dragged : pin;
+    }
+
+    /// <summary>The middle of the human frame, which items turn about.</summary>
+    private static Vector2 HumanMiddle(BodyRigData body)
+    {
+        return new Vector2(body.FrameX, body.FrameY) + new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+    }
+
+    /// <summary>Where the middle of an item's art is from the middle of its sprite, turned so far.</summary>
+    private Vector2 FromMiddle(BodyRigData body, BodyRigAnchorSlot slot, int part, int turn)
+    {
+        var middle = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing).Middle;
+        return BodyRigPose.Turned(middle - new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2, turn);
+    }
+
+    /// <summary>How an item sits in the facing and the frame shown, moved along with the part it is on.</summary>
+    private BodyRigPlace PlaceOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
+    {
+        var place = new BodyRigPlace();
+        place.Add(body.GetAnchor(slot, part), Facing);
+        if (PoseFrame is not { } frame)
+            return place;
+
+        place.Add(frame.GetAnchor(slot, part), Facing);
+        var carrier = BodyRigPose.Carrier(body, slot, part);
+        if (carrier >= 0)
+            place.Move += PosedMoves(body, frame)[carrier][Facing];
+
+        return place;
     }
 
     /// <summary>Every slot's everyday item where its anchor puts it, with a pin in its middle to drag.</summary>
@@ -288,13 +315,17 @@ public sealed partial class CharacterStudioWindow
     {
         foreach (var (slot, part) in _anchorChoices)
         {
-            var hidden = body.GetAnchor(slot, part)?.Hidden ?? false;
+            var place = PlaceOf(body, slot, part);
             var (texture, middle) = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing);
-            if (texture == null || hidden)
+            if (texture == null || place.Hidden)
                 continue;
 
-            var corner = FromBody(PinOf(body, slot, part) - middle) * cell;
-            handle.DrawTextureRect(texture, UIBox2.FromDimensions(corner, (Vector2) texture.Size * cell), Color.White.WithAlpha(0.85f));
+            // The sprite's own middle, which it is turned about, from that of its art.
+            var off = BodyRigPose.Turned((Vector2) texture.Size / 2 - middle, place.Turn);
+            var box = UIBox2.FromDimensions(
+                FromBody(PinOf(body, slot, part) + off - (Vector2) texture.Size / 2) * cell,
+                (Vector2) texture.Size * cell);
+            CustomMarkingCanvas.DrawTurned(handle, texture, box, Angle.FromDegrees(place.Turn), Color.White.WithAlpha(0.85f));
         }
 
         foreach (var (slot, part) in _anchorChoices)

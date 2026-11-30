@@ -14,7 +14,7 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 7;
+    private const byte Version = 8;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -37,6 +37,18 @@ public static class BodyRigCodec
     /// <summary>The version that added loops. Likewise only written for bodies with any.</summary>
     private const byte LoopVersion = 7;
 
+    /// <summary>
+    /// The version that added turned items, items hidden in some facings and what frames do to items. Likewise only
+    /// written for bodies with any.
+    /// </summary>
+    private const byte TurnVersion = 8;
+
+    /// <summary>The most anchors a frame can have: one for each slot, and each part's two.</summary>
+    private const int MaxFrameAnchors = 16 + BodyRigRules.MaxPartsCap * 2;
+
+    /// <summary>The size of an anchor as it is written.</summary>
+    private const int AnchorBytes = 3 + BodyRigRules.Facings * 4;
+
     /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
     private const int PartFrames = 1;
 
@@ -49,14 +61,15 @@ public static class BodyRigCodec
     /// <summary>Largest encoded body decoded: every part's sheet and every redrawn one raw, and room for their fields.</summary>
     public static readonly int MaxBytes = BodyRigRules.MaxPartsCap * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + SheetRoom)
                                           + BodyRigRules.MaxRedrawn * (BodyRigRules.SheetBytes(BodyRigRules.MaxCanvas) + SheetRoom)
-                                          + BodyRigRules.MaxTotalFrames * 2 * BodyRigRules.MaxPartsCap * 16
+                                          + BodyRigRules.MaxTotalFrames * 2 * (BodyRigRules.MaxPartsCap * 16 + MaxFrameAnchors * AnchorBytes)
                                           + 4096;
 
     public static byte[] Encode(BodyRigData rig, bool png)
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        var version = rig.Count(BodyRigTrigger.Loop) > 0 ? LoopVersion
+        var version = Turns(rig) ? TurnVersion
+            : rig.Count(BodyRigTrigger.Loop) > 0 ? LoopVersion
             : rig.Count(BodyRigTrigger.Pose) > 0 ? PoseVersion
             : rig.Animations.Count > 0 ? AnimationVersion
             : MountVersion;
@@ -105,20 +118,64 @@ public static class BodyRigCodec
         stream.WriteByte((byte) rig.Anchors.Count);
         foreach (var anchor in rig.Anchors)
         {
-            stream.WriteByte((byte) anchor.Slot);
-            stream.WriteByte((byte) (anchor.Part + 1));
-            stream.WriteByte(anchor.Hidden ? (byte) 1 : (byte) 0);
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                stream.WriteByte(unchecked((byte) (sbyte) anchor.X[f]));
-                stream.WriteByte(unchecked((byte) (sbyte) anchor.Y[f]));
-            }
+            WriteAnchor(stream, anchor, version);
         }
 
-        if (rig.Animations.Count > 0)
+        if (version >= AnimationVersion)
             WriteAnimations(stream, rig, png, version);
 
         return stream.ToArray();
+    }
+
+    /// <summary>Whether a body has anything that only <see cref="TurnVersion"/> can hold.</summary>
+    private static bool Turns(BodyRigData rig)
+    {
+        return rig.Anchors.Exists(anchor => anchor.IsTurnedOrPartlyHidden)
+               || rig.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Anchors.Count > 0));
+    }
+
+    private static void WriteAnchor(MemoryStream stream, BodyRigAnchor anchor, byte version)
+    {
+        stream.WriteByte((byte) anchor.Slot);
+        stream.WriteByte((byte) (anchor.Part + 1));
+        var hides = 0;
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (anchor.Hides[f])
+                hides |= 1 << f;
+        }
+
+        stream.WriteByte((byte) (version >= TurnVersion ? hides : Math.Min(hides, 1)));
+        var turn = new byte[2];
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            stream.WriteByte(unchecked((byte) (sbyte) anchor.X[f]));
+            stream.WriteByte(unchecked((byte) (sbyte) anchor.Y[f]));
+            if (version < TurnVersion)
+                continue;
+
+            BinaryPrimitives.WriteUInt16LittleEndian(turn, (ushort) BodyRigAnchor.CleanTurn(anchor.Turn[f]));
+            stream.Write(turn);
+        }
+    }
+
+    private static BodyRigAnchor ReadAnchor(byte[] bytes, ref int at, byte version)
+    {
+        var anchor = new BodyRigAnchor { Slot = (BodyRigAnchorSlot) bytes[at++], Part = bytes[at++] - 1 };
+        var hides = bytes[at++];
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            anchor.Hides[f] = version >= TurnVersion ? (hides & 1 << f) != 0 : hides == 1;
+            anchor.X[f] = unchecked((sbyte) bytes[at++]);
+            anchor.Y[f] = unchecked((sbyte) bytes[at++]);
+            if (version < TurnVersion)
+                continue;
+
+            anchor.Turn[f] = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(at, 2));
+            at += 2;
+        }
+
+        return anchor;
     }
 
     private static void WriteAnimations(MemoryStream stream, BodyRigData rig, bool png, byte version)
@@ -167,6 +224,15 @@ public static class BodyRigCodec
                     BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
                     stream.Write(length);
                     stream.Write(data);
+                }
+
+                if (version < TurnVersion)
+                    continue;
+
+                stream.WriteByte((byte) frame.Anchors.Count);
+                foreach (var anchor in frame.Anchors)
+                {
+                    WriteAnchor(stream, anchor, version);
                 }
             }
         }
@@ -269,20 +335,7 @@ public static class BodyRigCodec
             var anchors = bytes[at++];
             for (var i = 0; i < anchors; i++)
             {
-                var anchor = new BodyRigAnchor
-                {
-                    Slot = (BodyRigAnchorSlot) bytes[at++],
-                    Part = bytes[at++] - 1,
-                    Hidden = bytes[at++] == 1,
-                };
-
-                for (var f = 0; f < BodyRigRules.Facings; f++)
-                {
-                    anchor.X[f] = unchecked((sbyte) bytes[at++]);
-                    anchor.Y[f] = unchecked((sbyte) bytes[at++]);
-                }
-
-                rig.Anchors.Add(anchor);
+                rig.Anchors.Add(ReadAnchor(bytes, ref at, version));
             }
 
             if (version >= AnimationVersion && !ReadAnimations(bytes, ref at, rig, png, version, read, unfinished))
@@ -366,6 +419,12 @@ public static class BodyRigCodec
                     }
 
                     frame.Parts.Add(part);
+                }
+
+                var anchors = version >= TurnVersion ? bytes[at++] : 0;
+                for (var a = 0; a < anchors; a++)
+                {
+                    frame.Anchors.Add(ReadAnchor(bytes, ref at, version));
                 }
 
                 animation.Frames.Add(frame);

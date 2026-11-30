@@ -204,6 +204,9 @@ public sealed class StudioDraft
         if (body.Anchors.Exists(anchor => !Holds(body, anchor)))
             return false;
 
+        if (body.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Anchors.Exists(anchor => !Holds(body, anchor)))))
+            return false;
+
         // How much new art there is is checked last too.
         if (BodyRigRules.CheckAnimations(StudioDocument.Copy(body), BodyRigRules.MaxFramesCap) is not (null or "wg-body-rig-error-redrawn"))
             return false;
@@ -216,7 +219,8 @@ public sealed class StudioDraft
 
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)
     {
-        if (!Enum.IsDefined(anchor.Slot) || anchor.X.Length != BodyRigRules.Facings || anchor.Y.Length != BodyRigRules.Facings)
+        if (!Enum.IsDefined(anchor.Slot) || anchor.X.Length != BodyRigRules.Facings || anchor.Y.Length != BodyRigRules.Facings
+            || anchor.Turn.Length != BodyRigRules.Facings || anchor.Hides.Length != BodyRigRules.Facings)
             return false;
 
         if (BodyRigRules.IsPartAnchor(anchor.Slot) && (anchor.Part < 0 || anchor.Part >= body.Parts.Count))

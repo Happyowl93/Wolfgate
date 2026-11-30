@@ -666,6 +666,100 @@ public sealed class BodyRigLoopsTest : InteractionTest
         }
     }
 
+    /// <summary>
+    /// Items are turned, moved and hidden as their anchors, the frame shown and the loop on their part have it, and are
+    /// as they were when the body stands again.
+    /// </summary>
+    [Test]
+    public async Task ItemsTurnInFrames()
+    {
+        const string hair = "wg-test-hair";
+        _rig.Anchors.RemoveAll(anchor => anchor.Slot is BodyRigAnchorSlot.Hair or BodyRigAnchorSlot.Hand);
+        var standing = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hair };
+        Array.Fill(standing.Turn, 90);
+        _rig.Anchors.Add(standing);
+        var lie = Moved(_head, 0, 4);
+        Array.Fill(lie.EnsureAnchor(BodyRigAnchorSlot.Hair).Turn, 30);
+        Array.Fill(lie.EnsureAnchor(BodyRigAnchorSlot.Hair).X, 2);
+        var hide = new BodyRigFrame();
+        hide.EnsureAnchor(BodyRigAnchorSlot.Hair).Hidden = true;
+        await Wear(Array.Empty<string>(),
+            new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Lie", Frames = { lie } },
+            new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Hide", Frames = { hide } });
+        await Client.WaitAssertion(() =>
+        {
+            var body = Layer(ClientBodyRigSystem.BodyKey);
+            var index = _sprites.AddRsiLayer((CPlayer, Sprite), body.State, body.ActualRsi!);
+            _sprites.LayerMapSet((CPlayer, Sprite), hair, index);
+            _sprites.LayerSetOffset((CPlayer, Sprite), index, new System.Numerics.Vector2(0, 1));
+            Assert.That(_bodies.AnchorLayer(CPlayer, hair, BodyRigAnchorSlot.Hair), Is.True);
+        });
+
+        // Its own offset turns along: what was above is to the right.
+        await Sits(90, 1, 0, false);
+        await Pose(0);
+        var turned = -Robust.Shared.Maths.Angle.FromDegrees(120);
+        var offset = turned.RotateVec(new System.Numerics.Vector2(0, 1));
+        await Sits(120, offset.X + 2f / 32, offset.Y - 4f / 32, false);
+        await Pose(1);
+        await Sits(90, 1, 0, true);
+        await Client.WaitAssertion(() => Assert.That(Layer(hair).Visible, Is.True, "Whether it is visible is for others to say."));
+        await Client.WaitPost(() => _bodies.Stand(CPlayer));
+        await RunTicks(10);
+        await Sits(90, 1, 0, false);
+        await Client.WaitPost(() =>
+        {
+            _bodies.ReleaseLayer(CPlayer, hair);
+            _sprites.RemoveLayer((CPlayer, Sprite), hair);
+        });
+
+        // A loop turns what its own part carries.
+        _rig.Parts[_tail].Abilities = BodyRigAbility.Holds;
+        _rig.Parts[_tail].Side = BodyRigSide.Right;
+        foreach (var part in _rig.Parts.Where(part => part.Kind == BodyRigKind.Hand && part.Side == BodyRigSide.Right))
+        {
+            part.Kind = BodyRigKind.None;
+        }
+
+        await Client.WaitPost(() => _bodies.ShowFrames(CPlayer, BodyRigTrigger.Loop, 0, 0));
+        var sway = Moved(_tail, 1, 0);
+        Array.Fill(sway.EnsureAnchor(BodyRigAnchorSlot.Hand, _tail).Turn, 45);
+        _rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = _tail });
+        await Wear(Array.Empty<string>(), Loop("Sway", BodyRigWhen.Always, sway));
+        await Server.WaitAssertion(() =>
+        {
+            var tool = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickup(SPlayer, tool, "body_part_slot_tail", checkActionBlocker: false), Is.True);
+        });
+        await RunTicks(30);
+        await Client.WaitAssertion(() =>
+        {
+            var keys = CEntMan.GetComponent<Content.Shared.Hands.Components.HandsComponent>(CPlayer).RevealedLayers.Values
+                .SelectMany(k => k).Where(k => !k.EndsWith("-displacement")).ToList();
+            Assert.That(keys, Is.Not.Empty);
+            Assert.That(keys.Select(key => Layer(key).Rotation.Degrees), Has.All.EqualTo(-45).Within(0.01));
+        });
+
+        async Task Pose(int number)
+        {
+            await Client.WaitPost(() => _bodies.ShowFrames(CPlayer, BodyRigTrigger.Pose, 0, number));
+            await RunTicks(10);
+        }
+
+        async Task Sits(int degrees, float x, float y, bool hidden)
+        {
+            await Client.WaitAssertion(() =>
+            {
+                var layer = Layer(hair);
+                Assert.That(layer.Rotation.Degrees, Is.EqualTo(-degrees).Within(0.01));
+                Assert.That(layer.Offset.X, Is.EqualTo(x).Within(0.001f));
+                Assert.That(layer.Offset.Y, Is.EqualTo(y).Within(0.001f));
+                Assert.That(_sprites.IsVisible(layer), Is.EqualTo(!hidden));
+                Assert.That(() => _sprites.GetLocalBounds((CPlayer, Sprite)), Throws.Nothing);
+            });
+        }
+    }
+
     /// <summary>In a frame that moves a part off the canvas, what is drawn on it is gone too, until it is back.</summary>
     [Test]
     public async Task MarkingsGoOffTheCanvas([Values] bool animated)

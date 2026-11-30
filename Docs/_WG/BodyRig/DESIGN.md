@@ -128,6 +128,14 @@ Where the code differs from the plan below, and why:
 - **Anchors follow the facing.** A layer has one offset, so anchored layers are moved whenever the shown facing
   changes. The creator's preview and the studio's dolls set the sprite's own direction override, because a
   `SpriteView`'s override is invisible to systems.
+- **Turned items.** An item turns by whole degrees about the middle of its sprite; the studio moves the anchor along so
+  that it seems to turn about the middle of its art. The engine's bounds of a turned layer have room for any angle, 45
+  pixels for a 32 pixel sprite, so its wearer may be drawn over someone up to 7 pixels further down.
+- **Items hidden in a facing or a frame** are made layers that copy to a shader, which the engine doesn't draw, rather
+  than invisible, as other systems hide and show the same layers (hair under a helmet) and would be overruled.
+- **Anchors in frames** are what the frame adds, so an untouched item keeps following its part. A redrawn part isn't
+  known to have moved, so its items are placed by hand. A loop's frames only have those of items its parts carry.
+  Stored in version 8, written only for a body that turns an item, hides one in some facings or has anchors in frames.
 - **Wounds** are drawn by the module from two shipped tiling textures (`wounds.rsi`, `wounds.py`), baked per part
   into the body RSI and shown at three alpha tiers from the part entity's brute and burn damage
   (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
@@ -229,8 +237,9 @@ A **body** is immutable and stored under a hash of its contents, like custom mar
   - **Mount**: the gear mount it has (`GearMounts`), or none. Any kind may have one, decoration too; it is there while
     the part and all it is attached to are.
 - **Anchors**: for each rigid slot (`head`, `eyes`, `mask`, `ears`, `neck`, `back`, `belt`, `id`, `suitstorage`) and
-  for hair, an offset per facing from where a human wears it, or hidden. Each hand part has one for the held item,
-  and each part with a gear mount one for the gear.
+  for hair, an offset and an angle per facing from where a human wears it, or hidden in that facing. Each hand part has
+  one for the held item, and each part with a gear mount one for the gear. A frame may have anchors of its own, which
+  come on top of the standing body's and of the move of the part that carries the item.
 
 Several parts may wear the same human part of a slot. Where the slot dresses that human part they **share** it: each
 wears the whole of it and what hangs loose close by. Elsewhere the first in the list is the **primary** and wears

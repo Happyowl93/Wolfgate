@@ -270,7 +270,10 @@ public sealed class BodyRigPart
     }
 }
 
-/// <summary>An offset per facing, in pixels, from where a human wears a slot; or the slot hidden.</summary>
+/// <summary>
+/// How far, per facing, what sits in a slot is from where a human wears it, in pixels, and how far it is turned about
+/// the middle of its sprite; or that it is hidden. In a frame of an animation, all that comes on top of the standing body's.
+/// </summary>
 [Serializable, NetSerializable]
 public sealed class BodyRigAnchor
 {
@@ -279,13 +282,70 @@ public sealed class BodyRigAnchor
     /// <summary>The part a held item's or gear mount's anchor is for; -1 otherwise.</summary>
     public int Part = -1;
 
-    public bool Hidden;
-
     /// <summary>Right, per facing.</summary>
     public int[] X = new int[BodyRigRules.Facings];
 
     /// <summary>Down, per facing.</summary>
     public int[] Y = new int[BodyRigRules.Facings];
+
+    /// <summary>Degrees clockwise as seen, per facing.</summary>
+    public int[] Turn = new int[BodyRigRules.Facings];
+
+    /// <summary>Whether it isn't drawn, per facing.</summary>
+    public bool[] Hides = new bool[BodyRigRules.Facings];
+
+    /// <summary>Whether it isn't drawn at all.</summary>
+    public bool Hidden
+    {
+        get => Array.TrueForAll(Hides, hides => hides);
+        set => Array.Fill(Hides, value);
+    }
+
+    /// <summary>Whether it turns anything, or hides it in some facings only.</summary>
+    public bool IsTurnedOrPartlyHidden => Array.Exists(Turn, turn => turn != 0) || !Hidden && Array.Exists(Hides, hides => hides);
+
+    /// <summary>Whether it changes nothing.</summary>
+    public bool IsEmpty => Array.TrueForAll(X, x => x == 0) && Array.TrueForAll(Y, y => y == 0)
+                           && Array.TrueForAll(Turn, turn => turn == 0) && !Array.Exists(Hides, hides => hides);
+
+    /// <summary>Degrees as they are stored: from 0 up to a full turn.</summary>
+    public static int CleanTurn(int degrees)
+    {
+        return (degrees % 360 + 360) % 360;
+    }
+
+    /// <summary>Keeps its moves on a canvas.</summary>
+    public void Clamp(int canvas)
+    {
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            X[f] = Math.Clamp(X[f], -canvas, canvas);
+            Y[f] = Math.Clamp(Y[f], -canvas, canvas);
+        }
+    }
+
+    /// <summary>Copies what it does in one facing to another, flipped left to right if wanted.</summary>
+    public void CopyFacing(int from, int to, bool flip)
+    {
+        X[to] = flip ? -X[from] : X[from];
+        Y[to] = Y[from];
+        Turn[to] = CleanTurn(flip ? -Turn[from] : Turn[from]);
+        Hides[to] = Hides[from];
+    }
+
+    /// <summary>Flips it left to right, with east and west swapped.</summary>
+    public void Mirror()
+    {
+        var from = Clone();
+        int[] facings = { 0, 1, 3, 2 };
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            X[f] = -from.X[facings[f]];
+            Y[f] = from.Y[facings[f]];
+            Turn[f] = CleanTurn(-from.Turn[facings[f]]);
+            Hides[f] = from.Hides[facings[f]];
+        }
+    }
 
     public BodyRigAnchor Clone()
     {
@@ -293,9 +353,10 @@ public sealed class BodyRigAnchor
         {
             Slot = Slot,
             Part = Part,
-            Hidden = Hidden,
             X = (int[]) X.Clone(),
             Y = (int[]) Y.Clone(),
+            Turn = (int[]) Turn.Clone(),
+            Hides = (bool[]) Hides.Clone(),
         };
     }
 }

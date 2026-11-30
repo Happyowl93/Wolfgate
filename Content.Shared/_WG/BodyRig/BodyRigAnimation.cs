@@ -128,6 +128,25 @@ public sealed class BodyRigFrame
     /// <summary>The parts that differ from how they stand; a part not listed moves along with its parent.</summary>
     public List<BodyRigFramePart> Parts = new();
 
+    /// <summary>What it does to worn and held items besides moving them along with the parts they are on.</summary>
+    public List<BodyRigAnchor> Anchors = new();
+
+    public BodyRigAnchor? GetAnchor(BodyRigAnchorSlot slot, int part = -1)
+    {
+        return Anchors.Find(anchor => anchor.Slot == slot && anchor.Part == part);
+    }
+
+    /// <summary>The entry of an item, added if it has none.</summary>
+    public BodyRigAnchor EnsureAnchor(BodyRigAnchorSlot slot, int part = -1)
+    {
+        if (GetAnchor(slot, part) is { } known)
+            return known;
+
+        var added = new BodyRigAnchor { Slot = slot, Part = part };
+        Anchors.Add(added);
+        return added;
+    }
+
     public BodyRigFramePart? Get(int part)
     {
         return Parts.Find(changed => changed.Part == part);
@@ -146,7 +165,12 @@ public sealed class BodyRigFrame
 
     public BodyRigFrame Clone()
     {
-        return new BodyRigFrame { Time = Time, Parts = Parts.ConvertAll(part => part.Clone()) };
+        return new BodyRigFrame
+        {
+            Time = Time,
+            Parts = Parts.ConvertAll(part => part.Clone()),
+            Anchors = Anchors.ConvertAll(anchor => anchor.Clone()),
+        };
     }
 }
 

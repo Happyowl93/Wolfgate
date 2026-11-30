@@ -291,6 +291,73 @@ public sealed class BodyRigRulesTest
         Assert.That(((byte) BodyRigKind.Tail, (byte) BodyRigKind.Segment), Is.EqualTo(((byte) 7, (byte) 8)), "Stored bodies hold kinds by number.");
     }
 
+    /// <summary>Turned items, items hidden in some facings and what frames do to items are stored; other bodies are stored as they were.</summary>
+    [Test]
+    public void TurnedItemsAreStored([Values] bool png)
+    {
+        var rig = Simple();
+        rig.Parts.Add(Block("tail", BodyRigKind.Tail, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [1] = -3 }, Hidden = true });
+        rig.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Sit", Frames = { new BodyRigFrame() } });
+        rig.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Loop, Name = "Wag", Part = 2, Frames = { new BodyRigFrame() } });
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(BodyRigCodec.Encode(rig, png)[4], Is.EqualTo(7), "Its hash would change.");
+
+        rig.Anchors[0].Hidden = false;
+        rig.Anchors[0].Hides[2] = true;
+        rig.Anchors[0].Turn[3] = -90;
+        var frame = rig.Animations[0].Frames[0];
+        frame.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hair, Turn = { [0] = 405 }, Y = { [0] = 6 }, Hides = { [1] = true } });
+        frame.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Belt });
+        // A loop of the tail does nothing to what is on the back.
+        rig.Animations[1].Frames[0].Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [0] = 1 } });
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(frame.Anchors, Has.Count.EqualTo(1), "What changes nothing isn't kept.");
+        Assert.That(rig.Animations[1].Frames[0].Anchors, Is.Empty);
+
+        var bytes = BodyRigCodec.Encode(rig, png);
+        var read = BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read)!;
+        Assert.That(BodyRigCodec.Encode(read, png), Is.EqualTo(bytes));
+        Assert.That(read.Anchors[0].Turn, Is.EqualTo(new[] { 0, 0, 0, 270 }));
+        Assert.That(read.Anchors[0].Hides, Is.EqualTo(new[] { false, false, true, false }));
+        var hair = read.Animations[0].Frames[0].GetAnchor(BodyRigAnchorSlot.Hair)!;
+        Assert.That((hair.Turn[0], hair.Y[0], hair.Hides[1]), Is.EqualTo((45, 6, true)));
+
+        // A body may turn items and have no animations.
+        rig.Animations.Clear();
+        Assert.That(BodyRigCodec.Decode(BodyRigCodec.Encode(rig, png), BodyRigTestPixels.Read), Is.Not.Null);
+    }
+
+    [Test]
+    public void BrokenFrameAnchorsAreRejected()
+    {
+        foreach (var anchor in new[]
+                 {
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, X = { [0] = 40 } },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = 1, X = { [0] = 1 } },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Mount, Part = 9, X = { [0] = 1 } },
+                     new BodyRigAnchor { Slot = (BodyRigAnchorSlot) 99, X = { [0] = 1 } },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Turn = new int[1] },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Hides = null! },
+                 })
+        {
+            var rig = Simple();
+            rig.Animations.Add(new BodyRigAnimation { Frames = { new BodyRigFrame { Anchors = { anchor } } } });
+            Assert.That(Check(rig), Is.Not.Null);
+        }
+    }
+
+    /// <summary>Right angles are exact, and turning goes clockwise with down positive.</summary>
+    [Test]
+    public void PointsAreTurned()
+    {
+        var point = new System.Numerics.Vector2(1, 0);
+        Assert.That(BodyRigPose.Turned(point, 90), Is.EqualTo(new System.Numerics.Vector2(0, 1)));
+        Assert.That(BodyRigPose.Turned(point, -180), Is.EqualTo(new System.Numerics.Vector2(-1, 0)));
+        Assert.That(BodyRigPose.Turned(point, 630), Is.EqualTo(new System.Numerics.Vector2(0, -1)));
+        Assert.That(BodyRigPose.Turned(point, 45).X, Is.EqualTo(0.7071f).Within(0.001f));
+    }
+
     /// <summary>A body saved before abilities, skin and frames, or before clothing per slot, still reads.</summary>
     [Test]
     public void CodecReadsOlderVersions([Values(1, 2, 3)] int version)

@@ -1,4 +1,29 @@
+using System.Numerics;
+
 namespace Content.Shared._WG.BodyRig;
+
+/// <summary>How an item sits on a body in one facing.</summary>
+public struct BodyRigPlace
+{
+    /// <summary>Right and down of where a human wears it.</summary>
+    public Vector2i Move;
+
+    /// <summary>Degrees clockwise.</summary>
+    public int Turn;
+
+    public bool Hidden;
+
+    /// <summary>Puts what an anchor does to the item on top.</summary>
+    public void Add(BodyRigAnchor? anchor, int facing)
+    {
+        if (anchor == null)
+            return;
+
+        Move += new Vector2i(anchor.X[facing], anchor.Y[facing]);
+        Turn += anchor.Turn[facing];
+        Hidden |= anchor.Hides[facing];
+    }
+}
 
 /// <summary>Puts a body in a frame of an animation.</summary>
 public static class BodyRigPose
@@ -59,6 +84,26 @@ public static class BodyRigPose
             return head;
 
         return rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
+    }
+
+    /// <summary>A point turned clockwise about the origin, with down positive.</summary>
+    public static Vector2 Turned(Vector2 point, int degrees)
+    {
+        degrees = BodyRigAnchor.CleanTurn(degrees);
+        // Right angles are exact, so that they keep the pixels.
+        if (degrees % 90 == 0)
+        {
+            return (degrees / 90) switch
+            {
+                1 => new Vector2(-point.Y, point.X),
+                2 => -point,
+                3 => new Vector2(point.Y, -point.X),
+                _ => point,
+            };
+        }
+
+        var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
+        return new Vector2(point.X * cos - point.Y * sin, point.X * sin + point.Y * cos);
     }
 
     /// <summary>Moves each facing of a sheet by its own offset. What leaves the canvas is lost.</summary>

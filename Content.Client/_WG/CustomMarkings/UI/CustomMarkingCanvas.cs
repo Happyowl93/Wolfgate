@@ -451,10 +451,25 @@ public sealed partial class CustomMarkingCanvas : Control
             if (erased)
                 handle.UseShader(erase!.For(texture.Size));
 
-            handle.DrawTextureRect(texture, UIBox2.FromDimensions(centre - drawn / 2f, drawn), layer.Color * sprite.Color);
+            DrawTurned(handle, texture, UIBox2.FromDimensions(centre - drawn / 2f, drawn), -layer.Rotation, layer.Color * sprite.Color);
             if (erased)
                 handle.UseShader(null);
         }
+    }
+
+    /// <summary>Draws a texture in a box turned clockwise about its middle.</summary>
+    internal static void DrawTurned(DrawingHandleScreen handle, Texture texture, UIBox2 box, Angle turn, Color color)
+    {
+        if (turn == Angle.Zero)
+        {
+            handle.DrawTextureRect(texture, box, color);
+            return;
+        }
+
+        var before = handle.GetTransform();
+        handle.SetTransform(Matrix3Helpers.CreateTransform(box.Center, turn) * before);
+        handle.DrawTextureRect(texture, UIBox2.FromDimensions(-box.Size / 2, box.Size), color);
+        handle.SetTransform(before);
     }
 
     /// <summary>The screen box of a square of art pixels, with edges rounded so neighbours never leave a seam.</summary>

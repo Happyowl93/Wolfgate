@@ -41,17 +41,32 @@ public sealed partial class BodyRigSystem
 
     private readonly Dictionary<EntityUid, Worn> _worn = new();
 
+    /// <summary>How a layer is drawn without its anchor.</summary>
+    private readonly record struct Rest(Vector2 Offset, Angle Rotation)
+    {
+        public static Rest Of(SpriteComponent.Layer layer)
+        {
+            return new Rest(layer.Offset, layer.Rotation);
+        }
+    }
+
     /// <summary>A humanoid drawn with a custom body.</summary>
     private sealed class Worn
     {
         public BodyRigVariant Variant = default!;
         public int Facing = -1;
 
-        /// <summary>Layers placed at an anchor: their offset without it, and the anchor.</summary>
-        public readonly Dictionary<string, (Vector2 Base, BodyRigAnchor Anchor)> Anchored = new();
+        /// <summary>Layers placed at an anchor: how they are without it, and the anchor.</summary>
+        public readonly Dictionary<string, (Rest Base, BodyRigAnchor Anchor)> Anchored = new();
 
         /// <summary>Layers this body hides beyond <see cref="HiddenKeys"/>: species markings, and slots anchored hidden.</summary>
         public readonly HashSet<string> Hidden = new();
+
+        /// <summary>
+        /// Layers their anchor hides in the facing or the frame shown, made to copy to shaders, which isn't drawn. Other
+        /// systems hide and show the same layers as they please, so their visibility is left alone.
+        /// </summary>
+        public readonly Dictionary<string, SpriteComponent.CopyToShaderParameters> Veiled = new();
 
         /// <summary>All layers of the sprite when <see cref="Covered"/> was last looked up.</summary>
         public readonly List<ISpriteLayer> Layers = new();
@@ -311,6 +326,11 @@ public sealed partial class BodyRigSystem
             SetArt(sprite, key, worn.Variant.Maps, state);
         }
 
+        foreach (var (key, veil) in old.Veiled)
+        {
+            worn.Veiled.TryAdd(key, veil);
+        }
+
         foreach (var (key, (origin, anchor)) in old.Anchored)
         {
             if (!worn.Anchored.ContainsKey(key) && _sprite.LayerMapTryGet(sprite, key, out _, false))
@@ -365,17 +385,17 @@ public sealed partial class BodyRigSystem
         if (!_sprite.LayerMapTryGet(sprite, key, out var index, false) || sprite.Comp![index] is not SpriteComponent.Layer layer)
             return;
 
-        PlaceAt(sprite, worn, key, anchor, worn.Anchored.TryGetValue(key, out var known) ? known.Base : layer.Offset);
+        PlaceAt(sprite, worn, key, anchor, worn.Anchored.TryGetValue(key, out var known) ? known.Base : Rest.Of(layer));
     }
 
-    private void PlaceAt(Entity<SpriteComponent?> sprite, Worn worn, string key, BodyRigAnchor anchor, Vector2 origin)
+    private void PlaceAt(Entity<SpriteComponent?> sprite, Worn worn, string key, BodyRigAnchor anchor, Rest origin)
     {
         worn.Anchored[key] = (origin, anchor);
         if (anchor.Hidden)
             worn.Hidden.Add(key);
 
-        if (worn.Facing >= 0)
-            _sprite.LayerSetOffset(sprite, key, AnchorOffset(origin, anchor, worn));
+        if (worn.Facing >= 0 && _sprite.LayerMapTryGet(sprite, key, out var index, false))
+            Place(sprite, worn, key, index, anchor, origin);
     }
 
     /// <summary>
@@ -387,12 +407,59 @@ public sealed partial class BodyRigSystem
         return rig.GetAnchor(slot, part) ?? (rig.Animations.Count > 0 ? new BodyRigAnchor { Slot = slot, Part = part } : null);
     }
 
-    private static Vector2 AnchorOffset(Vector2 origin, BodyRigAnchor anchor, Worn worn)
+    /// <summary>Puts a layer where its anchor, the frame shown and the loops that play on its part have it in the facing shown.</summary>
+    private void Place(Entity<SpriteComponent?> sprite, Worn worn, string key, int index, BodyRigAnchor anchor, Rest origin)
     {
-        var offset = origin + new Vector2(anchor.X[worn.Facing], -anchor.Y[worn.Facing]) / EyeManager.PixelsPerMeter;
-        return worn.Posed == null && worn.Steps.Length == 0
-            ? offset
-            : offset + MoveOffset(worn, BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part));
+        var place = PlaceOf(worn, anchor);
+        var turn = -Angle.FromDegrees(place.Turn);
+        var offset = turn.RotateVec(origin.Offset) + ToOffset(place.Move);
+        if (worn.Posed != null || worn.Steps.Length > 0)
+            offset += MoveOffset(worn, BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part));
+
+        _sprite.LayerSetOffset(sprite, index, offset);
+        _sprite.LayerSetRotation(sprite, index, origin.Rotation + turn);
+        if (sprite.Comp![index] is SpriteComponent.Layer layer)
+            Veil(worn, key, layer, place.Hidden);
+    }
+
+    private void Veil(Worn worn, string key, SpriteComponent.Layer layer, bool hidden)
+    {
+        if (hidden && layer.CopyToShaderParameters == null)
+        {
+            // To itself and nothing at all, so the key is there for as long as the layer is.
+            worn.Veiled[key] = layer.CopyToShaderParameters = new SpriteComponent.CopyToShaderParameters(key);
+        }
+        else if (!hidden && worn.Veiled.Remove(key, out var veil) && layer.CopyToShaderParameters == veil)
+        {
+            layer.CopyToShaderParameters = null;
+        }
+        else
+        {
+            return;
+        }
+
+        // The sprite's bounds count what is drawn, and are measured again only once a setter is used.
+        _sprite.LayerSetVisible(layer, !layer.Visible);
+        _sprite.LayerSetVisible(layer, !layer.Visible);
+    }
+
+    private static BodyRigPlace PlaceOf(Worn worn, BodyRigAnchor anchor)
+    {
+        var place = new BodyRigPlace();
+        place.Add(anchor, worn.Facing);
+        place.Add(worn.Posed?.Frame.GetAnchor(anchor.Slot, anchor.Part), worn.Facing);
+        if (worn.Steps.Length == 0)
+            return place;
+
+        var carrier = BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part);
+        var looped = worn.Variant.Baked.Looped;
+        for (var i = 0; i < looped.Count; i++)
+        {
+            if (carrier >= 0 && looped[i].Parts[carrier] && worn.Steps[i] > 0)
+                place.Add(looped[i].Frames[worn.Steps[i] - 1].GetAnchor(anchor.Slot, anchor.Part), worn.Facing);
+        }
+
+        return place;
     }
 
     /// <summary>How far the frame shown and the part's loop move what is on a part.</summary>
@@ -527,7 +594,7 @@ public sealed partial class BodyRigSystem
         foreach (var (key, (origin, anchor)) in worn.Anchored)
         {
             if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
-                _sprite.LayerSetOffset(sprite, index, AnchorOffset(origin, anchor, worn));
+                Place(sprite, worn, key, index, anchor, origin);
         }
 
         foreach (var (key, (looped, change)) in worn.LoopFollowers)

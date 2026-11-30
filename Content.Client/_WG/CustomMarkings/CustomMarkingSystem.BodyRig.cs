@@ -226,19 +226,34 @@ public sealed partial class CustomMarkingSystem
         var limbs = data.Parts.Count;
         return _sections[body] = CustomMarkingSections.Build(limbs, facing => counts[facing], extras.Count, (part, facing, x, y) =>
         {
-            var atX = x + corner.X + (anchored ? hairAnchor!.X[facing] : 0);
-            var atY = y + corner.Y + (anchored ? hairAnchor!.Y[facing] : 0);
+            var at = anchored ? OnHair(x, y, facing, true) : new Vector2i(x, y);
+            var atX = at.X + corner.X;
+            var atY = at.Y + corner.Y;
             if (part < limbs)
             {
                 return atX >= 0 && atY >= 0 && atX < rig.Canvas && atY < rig.Canvas
                        && BodyRigRules.Opaque(data.Parts[orders[facing][part]], rig.Canvas, facing, atX, atY);
             }
 
-            // Hair is drawn in the human frame, moved by the hair anchor.
-            var frameX = atX - data.FrameX - (hairAnchor?.X[facing] ?? 0);
-            var frameY = atY - data.FrameY - (hairAnchor?.Y[facing] ?? 0);
-            return extras[part - limbs].IsOpaque(_clickMap, facing, frameX, frameY);
+            // Hair is drawn in the human frame, as the hair anchor has it.
+            var hair = anchored ? new Vector2i(x, y) : OnHair(atX - data.FrameX, atY - data.FrameY, facing, false);
+            return extras[part - limbs].IsOpaque(_clickMap, facing, hair.X, hair.Y);
         }, canvas);
+
+        // Where the hair anchor takes a pixel of the human frame, or which one it takes there.
+        Vector2i OnHair(int x, int y, int facing, bool there)
+        {
+            if (hairAnchor == null)
+                return new Vector2i(x, y);
+
+            var by = new Vector2(hairAnchor.X[facing], hairAnchor.Y[facing]);
+            var middle = new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+            var from = new Vector2(x + 0.5f, y + 0.5f) - middle;
+            var to = there
+                ? BodyRigPose.Turned(from, hairAnchor.Turn[facing]) + by
+                : BodyRigPose.Turned(from - by, -hairAnchor.Turn[facing]);
+            return (to + middle).Floored();
+        }
     }
 
     /// <summary>
@@ -308,6 +323,9 @@ public sealed partial class CustomMarkingSystem
         var head = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Hair, -1);
         // Art at the hair anchor is moved with the hair already.
         var anchored = IsHairAnchored(marking.Placement, canvas);
+        // Such art lies turned as the hair is, so what its pixels move by is turned back.
+        var hairAnchor = anchored ? rig.Rig.GetAnchor(BodyRigAnchorSlot.Hair) : null;
+        var hairFrame = anchored ? posed?.Frame.GetAnchor(BodyRigAnchorSlot.Hair) : null;
         var moves = posed?.Moves ?? (step > 0 ? rig.Baked.Looped[piece].Moves[step - 1] : null);
         return _cut[cutKey] = CutBy(marking.Hash, whole, Gone, moves == null ? null : Move);
 
@@ -339,7 +357,14 @@ public sealed partial class CustomMarkingSystem
             int owner = sections[CustomMarkingSections.Index(facing, x, y, canvas)];
             var part = owner == CustomMarkingSections.None ? torso : owner <= limbs ? orders[facing][owner - 1] : head;
             var by = part < 0 ? Vector2i.Zero : moves![part][facing];
-            return (anchored && head >= 0 ? by - moves![head][facing] : by, owner);
+            if (anchored && head >= 0)
+            {
+                var turn = (hairAnchor?.Turn[facing] ?? 0) + (hairFrame?.Turn[facing] ?? 0);
+                var moved = BodyRigPose.Turned(by - moves![head][facing], -turn);
+                by = new Vector2i((int) MathF.Round(moved.X), (int) MathF.Round(moved.Y));
+            }
+
+            return (by, owner);
         }
     }
 

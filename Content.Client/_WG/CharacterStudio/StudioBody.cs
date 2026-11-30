@@ -147,12 +147,7 @@ public static partial class StudioBody
 
             var copy = anchor.Clone();
             copy.Part += first;
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                copy.X[f] = Math.Clamp(copy.X[f], -body.Canvas, body.Canvas);
-                copy.Y[f] = Math.Clamp(copy.Y[f], -body.Canvas, body.Canvas);
-            }
-
+            copy.Clamp(body.Canvas);
             body.Anchors.Add(copy);
         }
 
@@ -367,12 +362,7 @@ public static partial class StudioBody
                 if (anchor.Part != twin)
                     continue;
 
-                (anchor.X[2], anchor.X[3]) = (anchor.X[3], anchor.X[2]);
-                (anchor.Y[2], anchor.Y[3]) = (anchor.Y[3], anchor.Y[2]);
-                for (var f = 0; f < BodyRigRules.Facings; f++)
-                {
-                    anchor.X[f] = -anchor.X[f];
-                }
+                anchor.Mirror();
             }
         }
 
@@ -617,11 +607,7 @@ public static partial class StudioBody
         ResizeFrames(body, canvas, frameX - body.FrameX, frameY - body.FrameY);
         foreach (var anchor in body.Anchors)
         {
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                anchor.X[f] = Math.Clamp(anchor.X[f], -canvas, canvas);
-                anchor.Y[f] = Math.Clamp(anchor.Y[f], -canvas, canvas);
-            }
+            anchor.Clamp(canvas);
         }
 
         body.Canvas = canvas;
@@ -893,7 +879,13 @@ public static partial class StudioBody
     /// <summary>A part's anchors go with its ability to hold and its gear mount.</summary>
     private static void DropStrayAnchors(BodyRigData body)
     {
-        body.Anchors.RemoveAll(a => BodyRigRules.IsPartAnchor(a.Slot) && !BodyRigRules.TakesAnchor(body.Parts[a.Part], a.Slot));
+        bool IsStray(BodyRigAnchor a) => BodyRigRules.IsPartAnchor(a.Slot) && !BodyRigRules.TakesAnchor(body.Parts[a.Part], a.Slot);
+
+        body.Anchors.RemoveAll(IsStray);
+        foreach (var frame in Frames(body))
+        {
+            frame.Anchors.RemoveAll(IsStray);
+        }
     }
 
     /// <summary>The anchor for a slot, a held item or a gear mount, added if the body has none.</summary>

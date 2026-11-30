@@ -650,37 +650,14 @@ public static class BodyRigRules
             return "wg-body-rig-error-mounts";
 
         fault = -1;
-        var seen = new HashSet<(BodyRigAnchorSlot, int)>();
-        foreach (var anchor in rig.Anchors)
-        {
-            if (anchor?.X == null || anchor.Y == null || anchor.X.Length != Facings || anchor.Y.Length != Facings
-                || !Enum.IsDefined(anchor.Slot))
-            {
-                return "wg-body-rig-error-invalid";
-            }
-
-            if (IsPartAnchor(anchor.Slot))
-            {
-                if (anchor.Part < 0 || anchor.Part >= count || !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
-                    return "wg-body-rig-error-invalid";
-            }
-            else
-            {
-                anchor.Part = -1;
-            }
-
-            if (!seen.Add((anchor.Slot, anchor.Part)))
-                return "wg-body-rig-error-invalid";
-
-            for (var f = 0; f < Facings; f++)
-            {
-                if (anchor.X[f] < -rig.Canvas || anchor.X[f] > rig.Canvas || anchor.Y[f] < -rig.Canvas || anchor.Y[f] > rig.Canvas)
-                    return "wg-body-rig-error-anchor";
-            }
-        }
+        if (CheckAnchors(rig, rig.Anchors) is { } misplaced)
+            return misplaced;
 
         if (CheckAnimations(rig, limits.MaxFrames, limits.MaxPoses, limits.MaxLoops) is { } broken)
             return broken;
+
+        if (CheckFrameAnchors(rig) is { } astray)
+            return astray;
 
         if (limits.Loose)
         {
@@ -711,6 +688,64 @@ public static class BodyRigRules
             return "wg-body-rig-error-small-loop";
 
         return CheckLoops(rig, out fault) ?? (HasNames(rig) ? null : PoseNameError);
+    }
+
+    /// <summary>What is wrong with where items sit, standing or in a frame, if anything. Puts them in the form they are stored in.</summary>
+    private static string? CheckAnchors(BodyRigData rig, List<BodyRigAnchor> anchors)
+    {
+        var seen = new HashSet<(BodyRigAnchorSlot, int)>();
+        foreach (var anchor in anchors)
+        {
+            if (anchor?.X?.Length != Facings || anchor.Y?.Length != Facings || anchor.Turn?.Length != Facings
+                || anchor.Hides?.Length != Facings || !Enum.IsDefined(anchor.Slot))
+            {
+                return "wg-body-rig-error-invalid";
+            }
+
+            if (IsPartAnchor(anchor.Slot))
+            {
+                if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count || !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
+                    return "wg-body-rig-error-invalid";
+            }
+            else
+            {
+                anchor.Part = -1;
+            }
+
+            if (!seen.Add((anchor.Slot, anchor.Part)))
+                return "wg-body-rig-error-invalid";
+
+            for (var f = 0; f < Facings; f++)
+            {
+                if (anchor.X[f] < -rig.Canvas || anchor.X[f] > rig.Canvas || anchor.Y[f] < -rig.Canvas || anchor.Y[f] > rig.Canvas)
+                    return "wg-body-rig-error-anchor";
+
+                anchor.Turn[f] = BodyRigAnchor.CleanTurn(anchor.Turn[f]);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>What is wrong with what frames do to items, if anything. What changes nothing is dropped.</summary>
+    public static string? CheckFrameAnchors(BodyRigData rig)
+    {
+        foreach (var animation in rig.Animations)
+        {
+            foreach (var frame in animation.Frames)
+            {
+                if (frame.Anchors == null)
+                    return "wg-body-rig-error-invalid";
+
+                if (CheckAnchors(rig, frame.Anchors) is { } error)
+                    return error;
+
+                frame.Anchors.RemoveAll(anchor => anchor.IsEmpty || !BodyRigLoops.Carries(rig, animation, anchor.Slot, anchor.Part));
+                frame.Anchors.Sort((a, b) => (a.Slot, a.Part).CompareTo((b.Slot, b.Part)));
+            }
+        }
+
+        return null;
     }
 
     private static bool IsSmall(BodyRigData rig, int pixels)

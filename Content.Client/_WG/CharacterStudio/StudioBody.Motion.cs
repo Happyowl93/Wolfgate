@@ -173,6 +173,12 @@ public static partial class StudioBody
                 {
                     part.Part = parts.IndexOf(part.Part);
                 }
+
+                frame.Anchors.RemoveAll(anchor => !BodyRigRules.IsPartAnchor(anchor.Slot) || !parts.Contains(anchor.Part));
+                foreach (var anchor in frame.Anchors)
+                {
+                    anchor.Part = parts.IndexOf(anchor.Part);
+                }
             }
 
             loose.Animations.Add(copy);
@@ -246,6 +252,17 @@ public static partial class StudioBody
 
             to.Parts.Add(copy);
         }
+
+        foreach (var anchor in from.Anchors)
+        {
+            if (!BodyRigRules.IsPartAnchor(anchor.Slot))
+                continue;
+
+            var copy = anchor.Clone();
+            copy.Part += first;
+            copy.Clamp(body.Canvas);
+            to.Anchors.Add(copy);
+        }
     }
 
     /// <summary>Flips what the frames do to a twin, as its art and anchors are flipped.</summary>
@@ -253,6 +270,12 @@ public static partial class StudioBody
     {
         foreach (var frame in Frames(body))
         {
+            foreach (var anchor in frame.Anchors)
+            {
+                if (anchor.Part == twin)
+                    anchor.Mirror();
+            }
+
             if (frame.Get(twin) is not { } changed)
                 continue;
 
@@ -302,6 +325,13 @@ public static partial class StudioBody
                 if (part.Part > index)
                     part.Part--;
             }
+
+            frame.Anchors.RemoveAll(anchor => anchor.Part == index);
+            foreach (var anchor in frame.Anchors)
+            {
+                if (anchor.Part > index)
+                    anchor.Part--;
+            }
         }
     }
 
@@ -317,6 +347,12 @@ public static partial class StudioBody
             foreach (var part in frame.Parts)
             {
                 part.Part = order.IndexOf(part.Part);
+            }
+
+            foreach (var anchor in frame.Anchors)
+            {
+                if (anchor.Part >= 0)
+                    anchor.Part = order.IndexOf(anchor.Part);
             }
         }
     }
@@ -336,6 +372,11 @@ public static partial class StudioBody
                     part.X[f] = Math.Clamp(part.X[f], -canvas, canvas);
                     part.Y[f] = Math.Clamp(part.Y[f], -canvas, canvas);
                 }
+            }
+
+            foreach (var anchor in frame.Anchors)
+            {
+                anchor.Clamp(canvas);
             }
         }
     }

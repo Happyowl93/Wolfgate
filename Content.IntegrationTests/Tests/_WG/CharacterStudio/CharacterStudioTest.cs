@@ -654,6 +654,7 @@ public sealed class CharacterStudioTest : InteractionTest
                  {
                      (StudioPick.Body, StudioMode.Draw), (StudioPick.Part(0), StudioMode.Draw), (StudioPick.Part(5), StudioMode.Draw),
                      (marking, StudioMode.Draw), (StudioPick.Part(5), StudioMode.Clothing), (StudioPick.Part(5), StudioMode.Arrange),
+                     (StudioPick.Part(5), StudioMode.Anchors),
                  })
         {
             await Pick(pick);
@@ -696,7 +697,7 @@ public sealed class CharacterStudioTest : InteractionTest
                     }
 
                     Assert.That(Control<Control>("_resetPose").VisibleInTree, Is.True);
-                    foreach (var control in Descendants(panel).Where(c => c.VisibleInTree))
+                    foreach (var control in Descendants(panel).Concat(Descendants(Control<Control>("_anchorPanel"))).Where(c => c.VisibleInTree))
                     {
                         var right = control.GlobalPosition.X - scroll.GlobalPosition.X + control.Size.X;
                         Assert.That(right, Is.LessThanOrEqualTo(scroll.Size.X + 0.5f), $"{control} {control.ToolTip} is cut off.");
@@ -1034,7 +1035,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         // The modes that set what all frames share aren't open in one.
         Assert.That(Control<Button>("_makeMotion").Visible, Is.False);
-        await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Clothing));
         Assert.That(typeof(CharacterStudioWindow).GetField("_mode", Private)!.GetValue(_window), Is.EqualTo(StudioMode.Arrange));
 
         // Drawn on in a frame, a part gets art of its own there.
@@ -1106,6 +1107,100 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Doc.Body!.Animations, Is.Empty);
         Assert.That(Picked(), Is.EqualTo(-1));
         Assert.That(Control<Control>("_poseControls").Visible, Is.False);
+    }
+
+    /// <summary>A player turns an item about its middle and hides it in one facing, and does more to it in a frame.</summary>
+    [Test]
+    public async Task TurnsItems()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        await Pick(StudioPick.Body);
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
+        await Call("PickAnchor", (BodyRigAnchorSlot.Back, -1));
+        var pin = Pin();
+        foreach (var degrees in new[] { 90, 180, 10, 33, 77, -120, 0 })
+        {
+            await Call("TurnAnchor", degrees);
+            Assert.That((Pin() - pin).Length(), Is.LessThan(0.72f), $"Its middle stays at {degrees}.");
+        }
+
+        Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Back)!.IsEmpty, Is.True, "Turned back it is where it was.");
+        await Call("TurnAnchor", -90);
+        var standing = Doc.Body!.GetAnchor(BodyRigAnchorSlot.Back)!;
+        Assert.That(standing.Turn, Is.EqualTo(new[] { 270, 0, 0, 0 }));
+        Assert.That(Control<SpinBox>("_anchorTurn").Value, Is.EqualTo(-90));
+        Assert.That(Control<Button>("_anchorReset").Visible, Is.False);
+
+        // What a frame does comes on top, in that frame only.
+        await Click("_newPose");
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Anchors), "Items are placed in frames too.");
+        Assert.That(Control<Control>("_posePanel").Visible, Is.True);
+        Assert.That(Control<SpinBox>("_anchorTurn").Value, Is.Zero);
+        pin = Pin();
+        await Call("TurnAnchor", 45);
+        Assert.That((Pin() - pin).Length(), Is.LessThan(0.72f));
+        await Call("Arrow", 3, -2);
+        await Call("EditAnchor", (Action<BodyRigAnchor>) (anchor => anchor.Hides[1] = true));
+        var added = Frame().GetAnchor(BodyRigAnchorSlot.Back)!;
+        Assert.That(added.Turn[0], Is.EqualTo(45));
+        Assert.That(added.Hides, Is.EqualTo(new[] { false, true, false, false }));
+        Assert.That((Pin() - pin - new Vector2(3, -2)).Length(), Is.LessThan(0.72f));
+        Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Back)!.Turn, Is.EqualTo(standing.Turn));
+
+        // It moves along with its part besides, and a copied frame keeps it.
+        var before = Pin();
+        var torso = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
+        await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Ensure(torso).Y[0] = 4));
+        Assert.That(Pin() - before, Is.EqualTo(new Vector2(0, 4)));
+        await Click("_addPose");
+        Assert.That(Frame().GetAnchor(BodyRigAnchorSlot.Back)!.Turn[0], Is.EqualTo(45));
+        Assert.That(Control<Button>("_errorButton").Visible, Is.False, Control<Button>("_errorButton").Text);
+        Assert.That(BodyRigRules.Validate(StudioDocument.Copy(Doc.Body!), BodyRigRules.Limits.Default), Is.Null);
+        var draft = StudioDraft.Decode(StudioDraft.Of(Doc, "Turner").Encode());
+        Assert.That(draft?.Body?.Frames(BodyRigTrigger.Pose)?[0].GetAnchor(BodyRigAnchorSlot.Back)?.Turn[0], Is.EqualTo(45));
+        await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Anchors.Clear()));
+        Assert.That(Frame().Anchors, Is.Empty);
+
+        BodyRigFrame Frame() => Doc.Body!.Frames(BodyRigTrigger.Pose)![(int) Value("_pose")!];
+        Vector2 Pin() => (Vector2) typeof(CharacterStudioWindow).GetMethod("PinOf", Private)!
+            .Invoke(_window, new object[] { Doc.Body!, BodyRigAnchorSlot.Back, -1 })!;
+
+        async Task Call(string method, params object[] arguments)
+        {
+            await Client.WaitPost(() =>
+            {
+                var types = arguments.Select(argument => argument.GetType()).ToArray();
+                typeof(CharacterStudioWindow).GetMethod(method, Private, types)!.Invoke(_window, arguments);
+            });
+            await RunTicks(2);
+        }
+    }
+
+    /// <summary>What a frame does to an item a part carries goes along when parts are copied, mirrored, moved and taken away.</summary>
+    [Test]
+    public async Task FrameAnchorsFollowTheirParts()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var body = StudioDocument.Copy(Doc.Body!);
+            var hand = body.Parts.FindIndex(p => p.Kind == BodyRigKind.Hand && p.Side == BodyRigSide.Right);
+            var frame = new BodyRigFrame();
+            frame.EnsureAnchor(BodyRigAnchorSlot.Hand, hand).Turn[2] = 30;
+            body.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Wave", Frames = { frame } });
+
+            var twin = StudioBody.Mirror(body, hand, name => name + " 2");
+            Assert.That(frame.GetAnchor(BodyRigAnchorSlot.Hand, twin)!.Turn, Is.EqualTo(new[] { 0, 0, 0, 330 }));
+            var moved = StudioBody.Reorder(body, twin, 0);
+            Assert.That(frame.GetAnchor(BodyRigAnchorSlot.Hand, moved)!.Turn[3], Is.EqualTo(330));
+            StudioBody.Remove(body, moved);
+            Assert.That(frame.Anchors, Has.Count.EqualTo(1));
+            Assert.That(frame.Anchors[0].Part, Is.EqualTo(hand));
+            StudioBody.SetKind(body, hand, BodyRigKind.None);
+            Assert.That(frame.Anchors, Is.Empty, "It holds nothing any more.");
+        });
     }
 
     /// <summary>A player gives a part a loop: frames that change nothing but that part, played when they want.</summary>

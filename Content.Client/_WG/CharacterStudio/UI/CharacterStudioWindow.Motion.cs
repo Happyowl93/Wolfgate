@@ -57,6 +57,9 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The body in the frame it was last put in, kept while neither changes.</summary>
     private (BodyRigData Body, BodyRigFrame Frame, BodyRigData Posed)? _posed;
 
+    /// <summary>How far that frame moves each part, kept likewise.</summary>
+    private (BodyRigData Body, BodyRigFrame Frame, Vector2i[][] Moves)? _posedMoves;
+
     /// <summary>The frame before the one picked, drawn faintly over the body.</summary>
     private OwnedTexture? _ghost;
 
@@ -94,6 +97,14 @@ public sealed partial class CharacterStudioWindow
 
             return known.Posed;
         }
+    }
+
+    private Vector2i[][] PosedMoves(BodyRigData body, BodyRigFrame frame)
+    {
+        if (_posedMoves is not { } known || !ReferenceEquals(known.Body, body) || !ReferenceEquals(known.Frame, frame))
+            _posedMoves = known = (body, frame, BodyRigPose.Moves(body, frame));
+
+        return known.Moves;
     }
 
     /// <summary>Most frames the server lets an animation have.</summary>
@@ -181,7 +192,7 @@ public sealed partial class CharacterStudioWindow
     private void FillPoses()
     {
         var count = MotionFrames?.Count ?? 0;
-        var shows = _doc.Body != null && PickedMarking == null && _mode is StudioMode.Draw or StudioMode.Arrange;
+        var shows = _doc.Body != null && PickedMarking == null && _mode is StudioMode.Draw or StudioMode.Arrange or StudioMode.Anchors;
         _posePanel.Visible = shows && (MaxPoseFrames > 0 || _doc.Body!.Animations.Count > 0);
         // There is nothing to stop it with while the panel is away.
         if (!_posePanel.Visible && _playingMotion)

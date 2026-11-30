@@ -152,7 +152,7 @@ public sealed partial class BodyRigSystem
                 continue;
 
             worn.Anchored.Remove(key);
-            var origin = layer.Offset;
+            var origin = Rest.Of(layer);
             foreach (var depth in new[] { BodyRigDepth.Behind, BodyRigDepth.Front })
             {
                 var beside = depth == BodyRigDepth.Behind ? BehindKey : FrontKey;

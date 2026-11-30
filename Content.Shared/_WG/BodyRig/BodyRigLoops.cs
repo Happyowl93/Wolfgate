@@ -67,6 +67,13 @@ public static class BodyRigLoops
         return false;
     }
 
+    /// <summary>Whether an animation plays on the part an item is on: those that aren't loops play on all of them.</summary>
+    public static bool Carries(BodyRigData rig, BodyRigAnimation animation, BodyRigAnchorSlot slot, int part)
+    {
+        return animation.Trigger != BodyRigTrigger.Loop
+               || BodyRigPose.Carrier(rig, slot, part) is var carrier and >= 0 && IsUnder(rig, carrier, animation.Part);
+    }
+
     /// <summary>Why loops can't play on a part, as a Fluent id, or null when they can.</summary>
     /// <param name="fault">The part in the way.</param>
     public static string? Fault(BodyRigData rig, int root, out int fault)
