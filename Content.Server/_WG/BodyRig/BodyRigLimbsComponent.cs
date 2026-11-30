@@ -14,9 +14,13 @@ public sealed partial class BodyRigLimbsComponent : Component
     /// <summary>The body itself, to fit the limbs to again when they were restored some other way.</summary>
     public BodyRigData? Body;
 
-    /// <summary>The parts the torso and the head are drawn on, which can't be cut off from under them.</summary>
+    /// <summary>The parts the torso and the head are drawn on, which are always drawn.</summary>
     [ViewVariables]
     public ulong Core;
+
+    /// <summary>Those of them that can't be cut off; a limb still can, in a body saved before they were refused.</summary>
+    [ViewVariables]
+    public ulong Stays;
 
     /// <summary>The part of the body each body part entity stands for.</summary>
     [ViewVariables]

@@ -68,7 +68,7 @@ public sealed partial class BodyRigSystem
         {
             changed |= !HasComp<BodyRigSocketsComponent>(part);
             var sockets = EnsureComp<BodyRigSocketsComponent>(part);
-            var core = ent.Comp.Parts.TryGetValue(part, out var index) && (ent.Comp.Core & 1UL << index) != 0;
+            var core = ent.Comp.Parts.TryGetValue(part, out var index) && (ent.Comp.Stays & 1UL << index) != 0;
             if (sockets.Open.SequenceEqual(missing) && sockets.Core == core)
                 continue;
 

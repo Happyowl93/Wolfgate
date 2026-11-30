@@ -3,6 +3,7 @@ using Content.Server.Disposal.Unit;
 using Content.Server.Station.Systems;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.Synthetics;
+using Content.Server._WG.Wolfmed.Wounds;
 using Content.Shared.Armor;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -34,6 +35,7 @@ using Content.Shared._WG.Wolfmed.Wounds;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using System.Collections.Generic;
 using System.Linq;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
 using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
@@ -286,6 +288,124 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
 
             Assert.That(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail), Is.Empty);
             Assert.That(SEntMan.EntityExists(tail) && !SEntMan.IsQueuedForDeletion(tail), Is.True, "The tail was destroyed.");
+        });
+    }
+
+    /// <summary>Injuries of a tail slow walking if it carries the body, and work with what it holds. A splint goes on it.</summary>
+    [TestCase(BodyRigKind.Tail)]
+    [TestCase(BodyRigKind.Segment)]
+    [TestCase(BodyRigKind.Arm)]
+    public async Task InjuriesOfAnyPartCount(BodyRigKind kind)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            var limb = Add(rig, kind, 0);
+            rig.Parts[limb].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+            rig.Parts[limb].Side = BodyRigSide.Middle;
+            var idle = Add(rig, BodyRigKind.Tail, 0);
+            Fit(rig);
+
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            var wounds = SEntMan.System<WoundSystem>();
+            var fractures = SEntMan.System<WoundFractureSystem>();
+            var effects = SEntMan.System<FractureEffectSystem>();
+            var traits = SEntMan.System<WolfmedWoundTraitSystem>();
+            var movement = SEntMan.System<MovementSpeedModifierSystem>();
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            float Speed()
+            {
+                movement.RefreshMovementSpeedModifiers(SPlayer);
+                return SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).WalkSpeedModifier;
+            }
+
+            var held = SEntMan.SpawnEntity("Crowbar", at);
+            var other = SEntMan.SpawnEntity("Crowbar", at);
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            var slot = SharedBodySystem.GetPartSlotContainerId(SEntMan.GetComponent<BodyPartComponent>(limbs.Shows[limb]).ParentSlot!.Value.Id);
+            Assert.That(hands.TryPickup(SPlayer, held, comp.Hands[slot], checkActionBlocker: false, animate: false), Is.True);
+            Assert.That(hands.TryPickup(SPlayer, other, comp.Hands.Values.First(h => h.Name != slot && h.IsEmpty), checkActionBlocker: false, animate: false), Is.True);
+
+            var whole = Speed();
+            Assert.That(whole, Is.GreaterThan(0f));
+            foreach (var part in new[] { limbs.Shows[idle], limbs.Shows[limb] })
+            {
+                wounds.CreateOrMergeWound(part, "WGWolfmedTendonCutWound", 40);
+                Assert.That(traits.TryGetLimbPenalty(part, true, out var penalty), Is.True);
+                if (part == limbs.Shows[idle])
+                {
+                    Assert.That(Speed(), Is.EqualTo(whole).Within(0.001f), "A tail that does nothing is hurt.");
+                    Assert.That(traits.GetBodyLimbPenalty(SPlayer, true, out _), Is.EqualTo(1f));
+                    continue;
+                }
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(Speed(), Is.EqualTo(whole * (1f - (1f - penalty) * 0.5f)).Within(0.001f), "It counts as a leg does.");
+                    Assert.That(traits.GetBodyLimbPenalty(SPlayer, true, out _), Is.EqualTo(penalty));
+                    Assert.That(traits.GetBodyLimbPenalty(SPlayer, false, out _), Is.GreaterThan(1f));
+                    Assert.That(effects.GetDurationMultiplier(SPlayer, held), Is.GreaterThan(1.05f));
+                    Assert.That(effects.GetDurationMultiplier(SPlayer, other), Is.EqualTo(1f).Within(0.001f), "The other hands are whole.");
+                });
+            }
+
+            // It breaks, and is splinted.
+            var blunt = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 60);
+            Assert.That(SEntMan.System<WoundDamageRoutingSystem>().TryApplyPartDamage(SPlayer, limbs.Shows[limb], blunt, ignoreResistances: true), Is.True);
+            Assert.That(fractures.GetFracture(limbs.Shows[limb]), Is.Not.Null);
+            var splint = SEntMan.SpawnEntity("WGWolfmedSplint", at);
+            Assert.That(SEntMan.System<WolfmedSplintSystem>().CanApply((splint, SEntMan.GetComponent<WolfmedSplintComponent>(splint)), limbs.Shows[limb]),
+                Is.EqualTo(WolfmedSplintRefusal.None));
+        });
+    }
+
+    /// <summary>An arm's injury slows work with its own hand, not with another arm's of that side.</summary>
+    [Test]
+    public async Task InjuriesSlowTheirOwnHand()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            var arm = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm && p.Side == BodyRigSide.Left);
+            var hand = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Hand && p.Side == BodyRigSide.Left);
+            rig.Parts[hand].Parent = arm;
+            var arm2 = Add(rig, BodyRigKind.Arm, 0);
+            var hand2 = Add(rig, BodyRigKind.Hand, arm2);
+            rig.Parts[arm2].Side = rig.Parts[hand2].Side = BodyRigSide.Left;
+            Fit(rig);
+
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            var hands = SEntMan.System<SharedHandsSystem>();
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            var items = new List<EntityUid>();
+            foreach (var part in new[] { hand, hand2 })
+            {
+                var item = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+                var slot = SEntMan.GetComponent<BodyPartComponent>(limbs.Shows[part]).ParentSlot!.Value.Id;
+                Assert.That(hands.TryPickup(SPlayer, item, comp.Hands[SharedBodySystem.GetPartSlotContainerId(slot)], checkActionBlocker: false, animate: false), Is.True);
+                items.Add(item);
+            }
+
+            SEntMan.System<WoundSystem>().CreateOrMergeWound(limbs.Shows[arm2], "WGWolfmedTendonCutWound", 40);
+            var effects = SEntMan.System<FractureEffectSystem>();
+            Assert.That(effects.GetDurationMultiplier(SPlayer, items[0]), Is.EqualTo(1f).Within(0.001f));
+            Assert.That(effects.GetDurationMultiplier(SPlayer, items[1]), Is.GreaterThan(1.05f));
+        });
+    }
+
+    /// <summary>A slime's tail has no bones, as the rest of it.</summary>
+    [Test]
+    public async Task TailsOfBonelessBodiesDontBreak()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var slime = SEntMan.SpawnEntity("MobSlimePerson", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var rig = _human.Clone();
+            Add(rig, BodyRigKind.Tail, 0);
+            SEntMan.System<ServerBodyRigSystem>().FitLimbs(slime, ServerBodyRigSystem.Hash(rig), rig);
+            var tail = _bodies.GetBodyChildrenOfType(slime, BodyPartType.Tail).Single().Id;
+            Assert.That(SEntMan.GetComponent<Content.Shared._WG.Wolfmed.Body.WolfmedBodyPartComponent>(tail).FractureProfile, Is.Null);
         });
     }
 

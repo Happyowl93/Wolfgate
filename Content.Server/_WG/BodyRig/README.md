@@ -13,8 +13,9 @@ and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
 is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. Clothing hangs over it, and is
 wrapped around it if the garment has legs: coats and skirts end where it begins. Limbs that wear the same human limb's
-clothing each wear all of it. Nothing cuts or tears off what the torso or
-the head is drawn on. The autodoc treats every limb, and a synthetic is given limbs of a chassis.
+clothing each wear all of it. The torso and the head go only on decoration and on segments without abilities, which
+nothing then cuts or tears off. Injuries of whatever carries the body slow it, and of whatever holds an item slow work
+with it. Flames burn in the shape of the body. A side has at most four limbs of a kind, and a body four tails and segments, so each can be aimed at. The autodoc treats every limb, and a synthetic is given limbs of a chassis.
 **Reattach limb** surgery, done on the part a limb hung from with the limb in hand, puts back any limb of a custom body
 that was lost: a segment, a tail, one of several legs of a side. It goes where it was, and another limb of that kind and
 side takes the place of one that is gone, abilities, name and art included. A head goes back on by its own surgery.
@@ -117,6 +118,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigCVars.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCVars.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigData.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigData.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigDistance.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigDistance.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigFire.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigFire.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigLoops.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigLoops.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigMessages.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigMessages.cs)
@@ -128,6 +130,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs)
+- [`Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
@@ -142,8 +145,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/Admin/BodyRigAdminWindow.cs`](../../../Content.Client/_WG/BodyRig/Admin/BodyRigAdminWindow.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigPixels.cs`](../../../Content.Client/_WG/BodyRig/BodyRigPixels.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigResources.cs`](../../../Content.Client/_WG/BodyRig/BodyRigResources.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSpriteView.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSpriteView.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Fire.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Fire.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Library.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Loops.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Motion.cs)
@@ -177,6 +182,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Resources/Prototypes/_WG/BodyRig/parts.yml`](../../../Resources/Prototypes/_WG/BodyRig/parts.yml)
 - [`Resources/Prototypes/_WG/BodyRig/poses.yml`](../../../Resources/Prototypes/_WG/BodyRig/poses.yml)
+- [`Resources/Prototypes/_WG/BodyRig/shaders.yml`](../../../Resources/Prototypes/_WG/BodyRig/shaders.yml)
 - [`Resources/Prototypes/_WG/BodyRig/surgery.yml`](../../../Resources/Prototypes/_WG/BodyRig/surgery.yml)
 
 ### Localization
@@ -185,6 +191,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Textures
 
+- [`Resources/Textures/_WG/BodyRig/fire.swsl`](../../../Resources/Textures/_WG/BodyRig/fire.swsl)
 - [`Resources/Textures/_WG/BodyRig/poses.rsi/`](../../../Resources/Textures/_WG/BodyRig/poses.rsi/)
 - [`Resources/Textures/_WG/BodyRig/wounds.rsi/`](../../../Resources/Textures/_WG/BodyRig/wounds.rsi/)
 
@@ -206,6 +213,8 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - refitted clothing that has only the species' art is drawn with that
   - a custom body's own maps, none for rigid slots
   - refitted clothing is drawn as for a human
+- [`Content.Client/ContextMenu/UI/ContextMenuElement.xaml`](../../../Content.Client/ContextMenu/UI/ContextMenuElement.xaml): a view that places a custom body's hair and items for the facing it shows, with its xmlns
+- [`Content.Client/Examine/ExamineSystem.cs`](../../../Content.Client/Examine/ExamineSystem.cs): places a custom body's hair and items for the facing it shows
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - a custom body takes the species' place
   - a custom body replaces the species' layers just rebuilt
@@ -215,13 +224,19 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - opens the custom body builder (HumanoidProfileEditor.BodyRig.cs)
   - says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs)
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs): a custom body's anchors follow the preview's facing
+- [`Content.Client/RoundEnd/RoundEndSummaryWindow.cs`](../../../Content.Client/RoundEnd/RoundEndSummaryWindow.cs): places a custom body's hair and items for the facing it shows
+- [`Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml`](../../../Content.Client/UserInterface/Systems/Character/Windows/CharacterWindow.xaml): a view that places a custom body's hair and items for the facing it shows, with its xmlns
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - player-made bodies and each player's library of them
   - a library entry points at its body, which outlives it
   - hash of the character's custom body; empty for the species' own.
 - [`Content.Server/_Mono/Body/Systems/BodyRejuvenateSystem.cs`](../../_Mono/Body/Systems/BodyRejuvenateSystem.cs): a custom body fits its own limbs
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
-- [`Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs`](../../../Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs): a custom body has only the feet it was made with, and notes the ones it lost
+- [`Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs`](../../../Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs)
+  - a custom body may be carried by any part
+  - a custom body has only the feet it was made with, and notes the ones it lost
+  - a custom body's work is slowed by what holds the item, whatever and wherever that is
+  - as a leg or an arm, for what serves as one
 - [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs): spare limbs don't shield a custom body's torso
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs): nothing is worn on a tail or a segment, and no slots at all can't be asked for

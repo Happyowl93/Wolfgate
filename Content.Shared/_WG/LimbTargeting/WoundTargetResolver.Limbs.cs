@@ -73,12 +73,15 @@ public sealed partial class WoundTargetResolver
             return true;
         }
 
-        var total = limbs.Sum(Size);
-        var roll = _random.NextFloat() * total;
-        foreach (var candidate in limbs)
+        // A limb drawn tiny is still hit, and one drawn huge doesn't take every hit.
+        var sizes = limbs.Select(Size).ToList();
+        var mean = sizes.Average();
+        sizes = sizes.Select(size => Math.Clamp(size, mean * 0.5f, mean * 1.5f)).ToList();
+        var roll = _random.NextFloat() * sizes.Sum();
+        for (var i = 0; i < limbs.Count; i++)
         {
-            part = candidate;
-            roll -= Size(candidate);
+            part = limbs[i];
+            roll -= sizes[i];
             if (roll < 0f)
                 break;
         }

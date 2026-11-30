@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Linq;
+using Content.Client.Atmos.EntitySystems;
 using Content.Client.Clothing;
 using Content.Client.Hands.Systems;
 using Content.Client.Humanoid;
@@ -85,6 +86,9 @@ public sealed partial class BodyRigSystem
 
         /// <summary>The displacement layers of clothing refitted to the body, each with the state of its map.</summary>
         public readonly Dictionary<string, string> Warped = new();
+
+        /// <summary>The refitted layers of flames: how they are without it.</summary>
+        public readonly Dictionary<Enum, (Vector2 Scale, Vector2 Offset)> Flames = new();
 
         /// <summary>The frame shown, or null while the body stands.</summary>
         public BodyRigPosed? Posed;
@@ -206,7 +210,7 @@ public sealed partial class BodyRigSystem
 
     /// <summary>
     /// Makes a doll that wears a body show one facing. A SpriteView's own direction override isn't visible to
-    /// systems, so the anchors would otherwise stay facing south.
+    /// systems, so the anchors would otherwise stay facing south. A <see cref="BodyRigSpriteView"/> sees to it itself.
     /// </summary>
     public void SetFacing(EntityUid uid, Direction direction)
     {
@@ -251,7 +255,9 @@ public sealed partial class BodyRigSystem
             Array.Fill(worn.LoopTimes, Resting);
         var offset = BodyOffset(variant.Rig);
 
-        var behind = _sprite.AddRsiLayer(sprite, BodyRigVariant.BehindState, variant.Body, 0);
+        // Flames behind a body are behind all of it.
+        var bottom = _sprite.LayerMapTryGet(sprite, FireUnderlayVisualLayers.Underlay, out var underlay, false) ? underlay + 1 : 0;
+        var behind = _sprite.AddRsiLayer(sprite, BodyRigVariant.BehindState, variant.Body, bottom);
         _sprite.LayerMapSet(sprite, BehindKey, behind);
         _sprite.LayerSetOffset(sprite, behind, offset);
 
@@ -368,6 +374,8 @@ public sealed partial class BodyRigSystem
             {
                 _sprite.RemoveLayer(sprite, bookmark, false);
             }
+
+            UnfitFire(sprite, worn);
         }
     }
 
@@ -551,11 +559,34 @@ public sealed partial class BodyRigSystem
         if (facing == worn.Facing && !force)
             return;
 
+        Show(sprite, worn, facing);
+    }
+
+    /// <summary>Places all that a body has in different places in different facings.</summary>
+    private void Show(Entity<SpriteComponent?> sprite, Worn worn, int facing)
+    {
         worn.Facing = facing;
         // Another part may loop in a run in this facing.
         ShowSlices(sprite, worn);
         PlaceAll(sprite, worn);
         ShowGear(sprite, worn);
+    }
+
+    /// <summary>
+    /// Places what a worn body has at anchors for another facing, until it is turned back by the end of the frame.
+    /// Returns the facing it was placed for.
+    /// </summary>
+    public RsiDirection Turn(EntityUid uid, RsiDirection facing)
+    {
+        if (!_worn.TryGetValue(uid, out var worn) || worn.Facing < 0 || worn.Facing == (int) facing
+            || (int) facing >= BodyRigRules.Facings || !TryComp<SpriteComponent>(uid, out var sprite))
+        {
+            return facing;
+        }
+
+        var before = (RsiDirection) worn.Facing;
+        Show((uid, sprite), worn, (int) facing);
+        return before;
     }
 
     /// <summary>
@@ -574,6 +605,7 @@ public sealed partial class BodyRigSystem
         if (same)
             return;
 
+        FitFire(sprite, worn);
         worn.Layers.Clear();
         worn.Layers.AddRange(sprite.Comp.AllLayers);
         worn.Covered.Clear();

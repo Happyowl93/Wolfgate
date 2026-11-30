@@ -3,7 +3,7 @@
 Lets bodies have several limbs in one zone of the targeting doll, as a custom body (`BodyRig`) with four legs does.
 Clicking a zone that is already targeted, or pressing its key again, goes through any limb, the first, the second and
 so on; the doll names the choice ("Left leg 2"). Aiming at any hits one of the zone's limbs, the larger ones more
-often. Aiming at a number the body lacks hits the last one it has. Tails and body segments
+often, up to three times as often. Aiming at a number the body lacks hits the last one it has. Tails and body segments
 are in the groin zone, with the torso.
 
 Treatments (bandages, splints, tourniquets, cautery, relocating, pulling things out) are given to the limb aimed at,

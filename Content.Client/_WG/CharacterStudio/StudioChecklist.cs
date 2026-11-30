@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.LimbTargeting;
 
 namespace Content.Client._WG.CharacterStudio;
 
@@ -61,6 +62,10 @@ public static class StudioChecklist
         Over("wg-character-studio-task-holders", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Holds)), limits.MaxHolders);
         Over("wg-character-studio-task-movers", Parts(body, p => BodyRigRules.Can(p, BodyRigAbility.Moves)), limits.MaxMovers);
         Over("wg-character-studio-task-mounts", Parts(body, p => p.Mount.Length > 0), Math.Min(limits.MaxMounts, BodyRigRules.MaxMountsCap));
+        tasks.AddRange(BodyRigRules.Misused(body).Select(part => new StudioTask("wg-character-studio-task-core", true, part)));
+        tasks.AddRange(BodyRigRules.Crowded(body)
+            .Select(part => new StudioTask("wg-character-studio-task-crowded", true, part, WGLimbTargeting.MaxLimb)));
+
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             if (BodyRigRules.FramePixels(body, f) < limits.MinPixels)

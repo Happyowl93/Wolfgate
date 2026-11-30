@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared.Body.Part;
 using Content.Shared.Humanoid;
 
@@ -21,6 +22,9 @@ public static class BodyRigRules
     public const int MaxNameLength = 32;
 
     public const int HashLength = 64;
+
+    /// <summary>The alpha from which a pixel counts towards what a body must show: half opaque.</summary>
+    public const byte SolidAlpha = 128;
 
     /// <summary>Hard cap on gear mounts, whatever the server's setting.</summary>
     public const int MaxMountsCap = 4;
@@ -421,6 +425,56 @@ public static class BodyRigRules
         return wanted;
     }
 
+    /// <summary>The limbs a targeting zone has no number for, so that nobody could aim at them: those past the first four.</summary>
+    public static List<int> Crowded(BodyRigData rig)
+    {
+        var crowded = new List<int>();
+        foreach (var type in new[] { BodyPartType.Arm, BodyPartType.Hand, BodyPartType.Leg, BodyPartType.Foot })
+        {
+            crowded.AddRange(Limbs(rig, type, BodyPartSymmetry.Left).Skip(WGLimbTargeting.MaxLimb));
+            crowded.AddRange(Limbs(rig, type, BodyPartSymmetry.Right).Skip(WGLimbTargeting.MaxLimb));
+        }
+
+        crowded.AddRange(Enumerable.Range(0, rig.Parts.Count)
+            .Where(i => rig.Parts[i].Kind is BodyRigKind.Tail or BodyRigKind.Segment)
+            .Skip(WGLimbTargeting.MaxLimb));
+        crowded.Sort();
+        return crowded;
+    }
+
+    /// <summary>The parts the torso and the head are drawn on.</summary>
+    public static ulong Core(BodyRigData rig)
+    {
+        var core = 0UL;
+        foreach (var kind in new[] { BodyRigKind.Torso, BodyRigKind.Head })
+        {
+            var index = rig.Parts.FindIndex(p => p.Kind == kind);
+            if (index >= 0)
+                core |= Chain(rig, index) & ~(1UL << index);
+        }
+
+        return core;
+    }
+
+    /// <summary>
+    /// Whether the torso and the head may be drawn on a part, which nothing then cuts off: not on one worth cutting
+    /// off, a limb or a segment that holds items or carries the body.
+    /// </summary>
+    public static bool CarriesCore(BodyRigPart part)
+    {
+        return part.Kind is BodyRigKind.None or BodyRigKind.Torso
+               || part.Kind == BodyRigKind.Segment && part.Abilities == BodyRigAbility.None;
+    }
+
+    /// <summary>The parts the torso or the head is drawn on that they may not be.</summary>
+    public static List<int> Misused(BodyRigData rig)
+    {
+        var core = Core(rig);
+        return Enumerable.Range(0, rig.Parts.Count)
+            .Where(i => (core & 1UL << i) != 0 && !CarriesCore(rig.Parts[i]))
+            .ToList();
+    }
+
     /// <summary>The limb a part is drawn on, past any decoration in between, or -1.</summary>
     public static int Bearer(BodyRigData rig, int part)
     {
@@ -529,6 +583,7 @@ public static class BodyRigRules
     /// <param name="MaxFrames">Most frames an animation may have; 0 for no animations.</param>
     /// <param name="MaxPoses">Most poses it may have.</param>
     /// <param name="MaxLoops">Most loops it may have.</param>
+    /// <param name="Fair">Whether it is refused limbs that can't be cut off or aimed at; not for bodies that were accepted when they were saved.</param>
     public readonly record struct Limits(
         int MaxCanvas,
         int MaxParts,
@@ -539,12 +594,13 @@ public static class BodyRigRules
         bool Loose = false,
         int MaxFrames = MaxFramesCap,
         int MaxPoses = MaxPosesCap,
-        int MaxLoops = MaxLoopsCap)
+        int MaxLoops = MaxLoopsCap,
+        bool Fair = true)
     {
         public static readonly Limits Default = new(BodyRigRules.MaxCanvas, MaxPartsCap, 4, 4, 60, 2);
 
         /// <summary>The most any server's settings allow, for bodies that were accepted when they were saved.</summary>
-        public static readonly Limits Widest = new(BodyRigRules.MaxCanvas, MaxPartsCap, MaxPartsCap, MaxPartsCap, 0, MaxMountsCap);
+        public static readonly Limits Widest = new(BodyRigRules.MaxCanvas, MaxPartsCap, MaxPartsCap, MaxPartsCap, 0, MaxMountsCap, Fair: false);
     }
 
     /// <summary>
@@ -648,6 +704,19 @@ public static class BodyRigRules
         fault = rig.Parts.FindLastIndex(p => p.Mount.Length > 0);
         if (CountMounts(rig) > Math.Min(MaxMountsCap, limits.MaxMounts))
             return "wg-body-rig-error-mounts";
+
+        if (limits.Fair && !limits.Loose)
+        {
+            var misused = Misused(rig);
+            fault = misused.Count > 0 ? misused[^1] : -1;
+            if (fault >= 0)
+                return "wg-body-rig-error-core";
+
+            var crowded = Crowded(rig);
+            fault = crowded.Count > 0 ? crowded[^1] : -1;
+            if (fault >= 0)
+                return "wg-body-rig-error-crowded";
+        }
 
         fault = -1;
         if (CheckAnchors(rig, rig.Anchors) is { } misplaced)
@@ -909,7 +978,7 @@ public static class BodyRigRules
         return true;
     }
 
-    /// <summary>How many pixels of a facing show something inside the human frame.</summary>
+    /// <summary>How many pixels of a facing show something solid inside the human frame.</summary>
     public static int FramePixels(BodyRigData rig, int facing)
     {
         var shown = 0;
@@ -919,7 +988,7 @@ public static class BodyRigRules
             {
                 foreach (var part in rig.Parts)
                 {
-                    if (!Opaque(part, rig.Canvas, facing, x, y))
+                    if (part.Pixels[PixelIndex(rig.Canvas, facing, x, y) + 3] < SolidAlpha)
                         continue;
 
                     shown++;

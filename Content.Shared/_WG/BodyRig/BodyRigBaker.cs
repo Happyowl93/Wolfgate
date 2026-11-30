@@ -30,6 +30,9 @@ public sealed class BodyRigBaked
     /// </summary>
     public byte[]?[] ShortMaps = Array.Empty<byte[]?>();
 
+    /// <summary>The displacement map sheet of the flames.</summary>
+    public byte[] Fire = Array.Empty<byte>();
+
     /// <summary>How many garment pixels one canvas pixel is: 1, or 2 on a 64 canvas.</summary>
     public int Scale => Canvas / BodyRigRules.FrameSize;
 }
@@ -74,6 +77,7 @@ public static class BodyRigBaker
 
             Maps = new byte[BodyRigRules.WarpedSlots.Length][],
             ShortMaps = new byte[]?[BodyRigRules.WarpedSlots.Length],
+            Fire = new byte[BodyRigRules.SheetBytes(canvas)],
         };
 
         for (var s = 0; s < baked.Maps.Length; s++)
@@ -109,6 +113,7 @@ public static class BodyRigBaker
             }
 
             BuildMaps(steady, human, body, f, baked);
+            BodyRigFire.Map(rig, human, showing, f, baked.Fire);
         }
 
         Draw(rig, standing, showing, frame == null, baked);

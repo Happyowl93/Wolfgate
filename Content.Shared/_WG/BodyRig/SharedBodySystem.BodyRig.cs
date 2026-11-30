@@ -75,6 +75,22 @@ public partial class SharedBodySystem
         };
     }
 
+    /// <summary>The part of a custom body that is one of its hands, if it is drawn as one.</summary>
+    public EntityUid? WgPartOf(Entity<BodyComponent> body, string hand)
+    {
+        if (!WgHasCustomBody(body))
+            return null;
+
+        foreach (var (part, comp) in GetBodyChildren(body, body.Comp))
+        {
+            // Every hand is named after the slot of its part.
+            if (comp.ParentSlot is { } slot && GetPartSlotContainerId(slot.Id) == hand)
+                return part;
+        }
+
+        return null;
+    }
+
     /// <summary>The parts a body holds items with that aren't the hand of an arm, such as a tail. Null if there are none.</summary>
     public HashSet<EntityUid>? WgGraspers(Entity<BodyComponent> body)
     {

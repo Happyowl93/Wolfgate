@@ -90,6 +90,26 @@ public sealed class LimbTargetingTest : InteractionTest
         return targeting;
     }
 
+    /// <summary>A limb drawn as a speck beside a large one takes a quarter of the hits on their zone.</summary>
+    [Test]
+    public async Task TinyLimbsAreHit()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.GetComponent<WGLimbComponent>(_first).Size = 1;
+            SEntMan.GetComponent<WGLimbComponent>(_second).Size = 5000;
+            var hits = 0;
+            for (var i = 0; i < 2000; i++)
+            {
+                Assert.That(_targets.TryResolve(SPlayer, TargetBodyPart.LeftLeg, null, out var part), Is.True);
+                if (part == _first)
+                    hits++;
+            }
+
+            Assert.That(hits, Is.InRange(380, 620));
+        });
+    }
+
     [Test]
     public async Task AimReachesEveryLimb()
     {

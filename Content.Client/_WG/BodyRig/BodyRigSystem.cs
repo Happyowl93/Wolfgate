@@ -383,6 +383,8 @@ public sealed partial class BodyRigSystem : EntitySystem
                 states.Add((BodyRigVariant.ShortState(s), shortMap));
         }
 
+        states.Add((BodyRigVariant.FireState, baked.Fire));
+
         return states;
     }
 
@@ -500,6 +502,9 @@ public sealed class BodyRigVariant
     public const string BehindState = "behind";
     public const string BodyState = "body";
     public const string FrontState = "front";
+
+    /// <summary>The map of the flames, among those of clothing.</summary>
+    public const string FireState = "fire";
 
     public static string WoundState(int part, int type)
     {

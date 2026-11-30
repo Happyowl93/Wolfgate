@@ -52,6 +52,62 @@ public sealed class BodyRigRulesTest
         return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default);
     }
 
+    /// <summary>The torso and the head go on nothing that is worth cutting off.</summary>
+    [TestCase(BodyRigKind.None, BodyRigAbility.None, true)]
+    [TestCase(BodyRigKind.Segment, BodyRigAbility.None, true)]
+    [TestCase(BodyRigKind.Segment, BodyRigAbility.Holds, false)]
+    [TestCase(BodyRigKind.Segment, BodyRigAbility.Moves, false)]
+    [TestCase(BodyRigKind.Arm, BodyRigAbility.None, false)]
+    [TestCase(BodyRigKind.Leg, BodyRigAbility.None, false)]
+    [TestCase(BodyRigKind.Tail, BodyRigAbility.None, false)]
+    public void CoreIsOnNothingWorthCuttingOff(BodyRigKind kind, BodyRigAbility abilities, bool valid)
+    {
+        for (var core = 0; core < 2; core++)
+        {
+            var rig = Simple();
+            rig.Parts.Add(Block("under", kind, core == 0 ? -1 : 0, rig.Canvas, 0, 0, 1, 1));
+            rig.Parts[2].Abilities = abilities;
+            rig.Parts[core].Parent = 2;
+            var error = BodyRigRules.Validate(rig, BodyRigRules.Limits.Default, out var fault);
+            Assert.That(error, valid ? Is.Null : Is.EqualTo("wg-body-rig-error-core"));
+            Assert.That(fault, Is.EqualTo(valid ? -1 : 2));
+
+            // One that was saved is still worn.
+            Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest), Is.Null);
+        }
+
+        var headless = Simple();
+        headless.Parts[1].Parent = -1;
+        headless.Parts[0].Parent = 1;
+        Assert.That(Check(headless), Is.EqualTo("wg-body-rig-error-core"), "The head isn't kept on by the torso.");
+    }
+
+    /// <summary>Every limb has a number to be aimed at by.</summary>
+    [TestCase(BodyRigKind.Arm, BodyRigSide.Left, 4)]
+    [TestCase(BodyRigKind.Foot, BodyRigSide.Right, 4)]
+    [TestCase(BodyRigKind.Arm, BodyRigSide.Middle, 8)]
+    [TestCase(BodyRigKind.Tail, BodyRigSide.Middle, 4)]
+    [TestCase(BodyRigKind.None, BodyRigSide.Middle, 20)]
+    public void ZonesHoldFourLimbs(BodyRigKind kind, BodyRigSide side, int most)
+    {
+        var rig = Simple();
+        for (var i = 0; i < most; i++)
+        {
+            rig.Parts.Add(Block($"limb {i}", kind, 0, rig.Canvas, 0, 0, 1, 1));
+            rig.Parts[^1].Side = side;
+        }
+
+        Assert.That(Check(rig), Is.Null);
+        if (kind == BodyRigKind.None)
+            return;
+
+        // Segments are in the zone of the tails.
+        rig.Parts.Add(Block("more", kind == BodyRigKind.Tail ? BodyRigKind.Segment : kind, 0, rig.Canvas, 0, 0, 1, 1));
+        rig.Parts[^1].Side = side;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-crowded"));
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest), Is.Null, "One that was saved is still worn.");
+    }
+
     [Test]
     public void SimpleBodyIsValid()
     {
@@ -163,6 +219,18 @@ public sealed class BodyRigRulesTest
         rig = Simple();
         rig.Parts[0].Abilities = BodyRigAbility.Holds;
         Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-abilities"));
+
+        // A pixel that can hardly be seen isn't shown.
+        rig = Simple();
+        foreach (var part in rig.Parts)
+        {
+            for (var i = 3; i < part.Pixels.Length; i += 4)
+            {
+                part.Pixels[i] = Math.Min(part.Pixels[i], (byte) (BodyRigRules.SolidAlpha - 1));
+            }
+        }
+
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-small"));
 
         rig = Simple();
         rig.Parts.Add(Block("bow", BodyRigKind.None, 0, rig.Canvas, 0, 0, 1, 1));

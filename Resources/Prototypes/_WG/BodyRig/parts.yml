@@ -15,6 +15,7 @@
     toolName: "a tail"
   # Comes off like an arm. Without thresholds it took hits until it was destroyed.
   - type: WolfmedBodyPart
+    fractureProfile: WGWolfmedFractureProfile
     maxDamage: 100
     amputationThresholds:
       Slash: 130
@@ -43,6 +44,7 @@
     partType: Segment
     toolName: "a body segment"
   - type: WolfmedBodyPart
+    fractureProfile: WGWolfmedFractureProfile
     maxDamage: 150
     aimSize: 0.22
     amputationThresholds:

@@ -34,6 +34,49 @@ public sealed class BodyRigBakerTest
         _human = new BodyRigHuman(_sheets);
     }
 
+    /// <summary>All of a body burns, and nothing far from it; a human's own flames are as drawn.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FlamesCoverTheBody(bool large)
+    {
+        var rig = large ? LargeHuman() : BodyRigHuman.Template(_sheets);
+        // Something off to a side, such as a tail.
+        var wide = rig.Clone();
+        var tail = new BodyRigPart { Name = "tail", Kind = BodyRigKind.Tail, Parent = 0, Pixels = new byte[BodyRigRules.SheetBytes(rig.Canvas)] };
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                tail.Pixels[BodyRigRules.PixelIndex(rig.Canvas, f, 1 + i % 5, rig.Canvas - 8 + i / 5) + 3] = 255;
+            }
+        }
+
+        wide.Parts.Add(tail);
+        foreach (var body in new[] { rig, wide })
+        {
+            var map = BodyRigBaker.Bake(body, _human, BodyRigRules.AllPresent(body)).Fire;
+            for (var i = 0; i < body.Canvas * body.Canvas * BodyRigRules.Facings; i++)
+            {
+                var (f, x, y) = (i / (body.Canvas * body.Canvas), i % body.Canvas, i / body.Canvas % body.Canvas);
+                var o = BodyRigRules.PixelIndex(body.Canvas, f, x, y);
+                var opaque = body.Parts.Exists(part => BodyRigRules.Opaque(part, body.Canvas, f, x, y));
+                if (map[o + 3] == 0)
+                {
+                    Assert.That(opaque, Is.False, $"{f}: {x}, {y} doesn't burn");
+                    continue;
+                }
+
+                var sx = x / (body.Canvas / 32) + map[o] - 128;
+                var sy = y / (body.Canvas / 32) + map[o + 1] - 128;
+                Assert.That(sx is >= 0 and < 32 && sy is >= 0 and < 32, Is.True);
+                if (opaque && body == rig)
+                    Assert.That((sx, sy), Is.EqualTo((x - body.FrameX, y - body.FrameY)));
+            }
+
+            Assert.That(map[BodyRigRules.PixelIndex(body.Canvas, 0, body.Canvas - 1, 0) + 3], Is.Zero);
+        }
+    }
+
     private static IEnumerable<(int Slot, int Facing, int X, int Y, int Sx, int Sy)> Drawn(BodyRigBaked baked)
     {
         for (var s = 0; s < baked.Maps.Length; s++)

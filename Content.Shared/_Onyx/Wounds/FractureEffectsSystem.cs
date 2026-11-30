@@ -111,7 +111,7 @@ public sealed partial class FractureEffectSystem : EntitySystem
 
         foreach (var (part, bodyPart) in _body.GetBodyChildren(body))
         {
-            if (!body.Comp.MobilityParts.Contains(bodyPart.PartType) ||
+            if (!WgMoves(body, part, bodyPart) || // WOLFGATE(BodyRig): a custom body may be carried by any part
                 !TryComp(part, out WoundableComponent? woundable))
                 continue;
 
@@ -155,6 +155,10 @@ public sealed partial class FractureEffectSystem : EntitySystem
 
     private void OnGetMultiplier(Entity<WoundHostComponent> body, ref GetManipulationDurationMultiplierEvent args)
     {
+        // WOLFGATE(BodyRig): a custom body's work is slowed by what holds the item, whatever and wherever that is
+        if (WgTryGetMultiplier(body, ref args))
+            return;
+
         if (!TryGetUsedHandSymmetry(body, args.Used, out var symmetry))
             return;
 
@@ -206,7 +210,7 @@ public sealed partial class FractureEffectSystem : EntitySystem
         BodyPartComponent bodyPart,
         EffectKind kind)
     {
-        var partScale = host.PartEffectScales.GetValueOrDefault(bodyPart.PartType, 1f);
+        var partScale = WgScale(host, bodyPart.PartType, kind); // WOLFGATE(BodyRig): as a leg or an arm, for what serves as one
 
         if (_fractures.GetFracture(part) is { } fracture &&
             fracture.Comp2.Treatment != FractureTreatment.Mended &&

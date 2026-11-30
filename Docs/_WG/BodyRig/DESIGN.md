@@ -76,14 +76,23 @@ Where the code differs from the plan below, and why:
   groin zone, wounded, cut off, with no organs. Every limb now hangs from the nearest part it is drawn on that is a
   body part, so it is lost with it; a hand or foot drawn straight on the torso still goes on an arm or leg of its
   side. The species' own limbs are moved there rather than made anew, all but hands, which are known by their slot.
-  The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but nothing takes it
+  The torso and head never move, as they hold the organs; a segment either is drawn on can be hurt but nothing takes it
   off: no hit, blast, fall or machine (`WolfmedDetachAttemptEvent`, asked by `WolfmedBodySystem.TryDetachPart`), and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
   leaves their sockets on the torso empty: rejuvenation leaves those alone (`BodyRigSystem.Restores`) and fits the body
   again if a limb is missing, and the synthetic HUD reports a missing limb of a custom body only when its zone has none.
 - **Shapes that would pay.** A custom body's limbs together weigh no more than a human's in a blast or a hit with no
   aim (`WgLimbShare`), and a blast picks the kind of limb it takes before the limb, so spare limbs shield nothing. A
   body nothing carries can't be crippled and moves at `wg.body_rig.legless_speed` of its species' speed. One pair of
-  cuffs binds every hand. A tail holds an arm's pain at most, a segment a leg's.
+  cuffs binds every hand. A tail holds an arm's pain at most, a segment a leg's. The torso and head may be drawn only
+  on decoration, each other and segments without abilities (`BodyRigRules.CarriesCore`), or their immunity would be any
+  limb's. A targeting zone has at most four limbs of a body (`Crowded`), as many as can be aimed at by number, and a
+  limb's art counts for half to one and a half times its zone's average when a hit picks one. Only pixels at least half
+  opaque count as shown. `Limits.Fair` checks the first two on saving only: a body saved before is still worn, and a
+  limb its torso is drawn on is lost like any.
+- **Injuries slow what does the work.** What carries the body slows it when hurt, whatever its kind, as a leg does; what
+  holds an item slows work with it, along with the limbs it hangs from, instead of every arm of that side
+  (`FractureEffectSystem.BodyRig`). Tails and segments break, dislocate and have tendons cut, and take splints. Those of
+  a body whose torso has no bones have none.
 - **What other systems make of an odd body.** A foot counts as lost, and slows, only if the body was made with it
   (`BodyRigSocketsComponent.Open`). Armour for the torso protects tails and segments and hides their wounds
   (`WolfmedPartArmorSystem.Includes`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
@@ -127,7 +136,12 @@ Where the code differs from the plan below, and why:
   systems show them again.
 - **Anchors follow the facing.** A layer has one offset, so anchored layers are moved whenever the shown facing
   changes. The creator's preview and the studio's dolls set the sprite's own direction override, because a
-  `SpriteView`'s override is invisible to systems.
+  `SpriteView`'s override is invisible to systems. A view of somebody in the world, whose own facing must stay, is a
+  `BodyRigSpriteView`: it has the anchors placed for the facing it shows while it draws, and puts them back.
+- **Flames.** The flame layers are drawn for a human and refitted with a map of the body's own (`BodyRigFire`), kept
+  with the clothing maps, so they follow the walk, poses and lost limbs. Flames are a texture, so nothing is stretched:
+  each column of the body takes a column of the human's flames, with its tips at the top of that column, and what is
+  left repeats. On a body shaped as a human they are as drawn. The map's shader is unshaded, as flames are.
 - **Turned items.** An item turns by whole degrees about the middle of its sprite; the studio moves the anchor along so
   that it seems to turn about the middle of its art. The engine's bounds of a turned layer have room for any angle, 45
   pixels for a 32 pixel sprite, so its wearer may be drawn over someone up to 7 pixels further down.
@@ -386,7 +400,7 @@ Modelled on CustomMarkings; share code only where it is already general.
 - `HumanoidCharacterProfile.BodyRig` and `HumanoidAppearanceComponent.BodyRig` (partials in the module), applied in
   `LoadProfile`, so cloning and polymorphs carry it.
 - Validation, in shared code: canvas and frame in range; part count; one torso; parents form a tree; hands and legs
-  within the caps; every facing shows at least `wg.body_rig.min_pixels` (60) opaque pixels inside the frame, so no
+  within the caps; every facing shows at least `wg.body_rig.min_pixels` (60) at least half opaque pixels inside the frame, so no
   body is invisible or a speck.
 - Admin: saves are logged under the Identity log type with the hash; a verb and a command block a body or a part's
   art by hash; `wg.body_rig.enabled`, a daily upload limit and an unused-art lifetime, as CustomMarkings has.

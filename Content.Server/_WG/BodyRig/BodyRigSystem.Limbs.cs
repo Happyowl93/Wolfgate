@@ -7,6 +7,7 @@ using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
+using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared._White.Standing;
@@ -253,6 +254,7 @@ public sealed partial class BodyRigSystem
         limbs.Parts[torso] = torsoPart;
         limbs.Shows[torsoPart] = torso;
         limbs.Core = BodyRigRules.Chain(rig, torsoPart);
+        limbs.Stays = 0;
         foreach (var (head, _) in _body.GetBodyChildrenOfType(uid, BodyPartType.Head, body))
         {
             if (headPart >= 0)
@@ -263,6 +265,12 @@ public sealed partial class BodyRigSystem
             }
 
             break;
+        }
+
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            if (BodyRigRules.CarriesCore(rig.Parts[i]))
+                limbs.Stays |= limbs.Core & 1UL << i;
         }
 
         FitParts(uid, torso, rig, limbs);
@@ -413,6 +421,14 @@ public sealed partial class BodyRigSystem
             var added = Spawn(templates.GetValueOrDefault((type, side), defaults[(type, side)]), Transform(uid).Coordinates);
             var comp = Comp<BodyPartComponent>(added);
             comp.Symmetry = side;
+            // A tail or segment of a body without bones, such as a slime's, has none either.
+            if (type is BodyPartType.Tail or BodyPartType.Segment
+                && CompOrNull<WolfmedBodyPartComponent>(torso)?.FractureProfile == null
+                && TryComp<WolfmedBodyPartComponent>(added, out var bones))
+            {
+                bones.FractureProfile = null;
+            }
+
             var carrier = ParentOf(uid, torso, rig, limbs, part, type, side, null);
             if (!_body.TryCreatePartSlotAndAttach(carrier, FreeSlot(uid, comp), added, type))
             {
@@ -513,10 +529,10 @@ public sealed partial class BodyRigSystem
         }
     }
 
-    /// <summary>What the torso or head is drawn on stays: without it they would be drawn nowhere.</summary>
+    /// <summary>A segment the torso or head is drawn on stays.</summary>
     private void OnDetachAttempt(Entity<BodyRigLimbsComponent> ent, ref WolfmedDetachAttemptEvent args)
     {
-        if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Core & 1UL << part) != 0)
+        if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Stays & 1UL << part) != 0)
             args.Cancelled = true;
     }
 

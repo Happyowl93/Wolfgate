@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client._WG.BodyRig;
 using Content.Client._WG.CharacterStudio;
+using Content.Client.Atmos.EntitySystems;
 using Content.Client.Inventory;
 using Content.Shared.Hands;
 using Content.Shared.Inventory;
@@ -19,6 +20,7 @@ using Content.Shared.Mobs.Systems;
 using Robust.Client.GameObjects;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Input;
 using Robust.Shared.Maths;
 using SixLabors.ImageSharp.PixelFormats;
@@ -612,6 +614,90 @@ public sealed class BodyRigLoopsTest : InteractionTest
             Assert.That(Layer("wg-test-over").Shader, Is.Not.Null, "Another layer's shader was taken.");
             _sprites.RemoveLayer((CPlayer, Sprite), key);
             _sprites.RemoveLayer((CPlayer, Sprite), "wg-test-over");
+        });
+    }
+
+    /// <summary>Flames are refitted to the body, in each frame of its walk, and are as they were once it is gone.</summary>
+    [Test]
+    public async Task FlamesAreRefitted()
+    {
+        const string map = "wg-body-rig-fire";
+        _rig = _rig.Clone();
+        StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
+        SpriteComponent.Layer Fire(Enum key)
+        {
+            Assert.That(_sprites.LayerMapTryGet((CPlayer, Sprite), key, out var index, false), Is.True);
+            return (SpriteComponent.Layer) Sprite[index];
+        }
+
+        await Wear(Array.Empty<string>(), new BodyRigAnimation { Trigger = BodyRigTrigger.Walk, Frames = { Moved(_tail, 0, 1) } });
+        await Client.WaitAssertion(() =>
+        {
+            foreach (var (key, mapKey) in new (Enum, string)[] { (FireVisualLayers.Fire, map), (FireUnderlayVisualLayers.Underlay, $"{map}-underlay") })
+            {
+                Assert.That(Fire(key).Scale, Is.EqualTo(new Vector2(2, 2)));
+                Assert.That(Fire(key).Offset, Is.EqualTo(ClientBodyRigSystem.BodyOffset(_rig)));
+                Assert.That(Fire(key).ShaderPrototype?.ToString(), Is.EqualTo("WGBodyRigFire"));
+                Assert.That(Layer(mapKey).State.ToString(), Is.EqualTo(BodyRigVariant.FireState));
+                Assert.That(Layer(mapKey).CopyToShaderParameters?.LayerKey, Is.EqualTo(key));
+            }
+
+            _sprites.LayerMapTryGet((CPlayer, Sprite), FireUnderlayVisualLayers.Underlay, out var underlay, false);
+            _sprites.LayerMapTryGet((CPlayer, Sprite), ClientBodyRigSystem.BehindKey, out var behind, false);
+            Assert.That(underlay, Is.LessThan(behind), "Flames behind a body are behind all of it.");
+            _bodies.ShowFrames(CPlayer, BodyRigTrigger.Walk, 0);
+        });
+
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(_bodies.PoseOf(CPlayer)?.Maps, Is.Not.Null);
+            Assert.That(Layer(map).ActualRsi, Is.EqualTo(_bodies.PoseOf(CPlayer)!.Maps));
+            // Again, as after a limb is lost.
+            _bodies.Refresh(CPlayer);
+            Assert.That(Fire(FireVisualLayers.Fire).Scale, Is.EqualTo(new Vector2(2, 2)));
+        });
+
+        await Server.WaitPost(() => SEntMan.System<ServerBodyRigSystem>().TakeOff((SPlayer, SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer))));
+        await RunTicks(20);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(HasLayer(map), Is.False);
+            Assert.That(Fire(FireVisualLayers.Fire).Scale, Is.EqualTo(Vector2.One));
+            Assert.That(Fire(FireVisualLayers.Fire).Offset, Is.EqualTo(Vector2.Zero));
+            Assert.That(Fire(FireVisualLayers.Fire).ShaderPrototype?.ToString(), Is.EqualTo("unshaded"));
+        });
+    }
+
+    /// <summary>A view of somebody who faces elsewhere has hair and items where they go in the facing it shows, and only there.</summary>
+    [Test]
+    public async Task ViewsTurnAnchors()
+    {
+        const string hair = "wg-test-view";
+        _rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Hair);
+        _rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hair, X = new[] { 1, 2, 3, 4 } });
+        await Wear(Array.Empty<string>());
+        await Client.WaitPost(() =>
+        {
+            var index = _sprites.LayerMapReserve((CPlayer, Sprite), hair);
+            _sprites.LayerSetOffset((CPlayer, Sprite), index, Vector2.Zero);
+            Assert.That(_bodies.AnchorLayer(CPlayer, hair, BodyRigAnchorSlot.Hair), Is.True);
+            Sprite.EnableDirectionOverride = true;
+            Sprite.DirectionOverride = Direction.West;
+        });
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            float X() => Layer(hair).Offset.X * 32;
+            Assert.That(X(), Is.EqualTo(4).Within(0.01f));
+            var before = _bodies.Turn(CPlayer, RsiDirection.South);
+            Assert.That(before, Is.EqualTo(RsiDirection.West));
+            Assert.That(X(), Is.EqualTo(1).Within(0.01f));
+            Assert.That(_bodies.Turn(CPlayer, before), Is.EqualTo(RsiDirection.South));
+            Assert.That(X(), Is.EqualTo(4).Within(0.01f));
+            Assert.That(_bodies.Turn(CPlayer, before), Is.EqualTo(before), "It faces there already.");
+            _sprites.RemoveLayer((CPlayer, Sprite), hair);
+            Sprite.EnableDirectionOverride = false;
         });
     }
 

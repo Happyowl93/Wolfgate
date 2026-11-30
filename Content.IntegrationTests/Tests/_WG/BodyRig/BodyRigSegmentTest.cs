@@ -368,6 +368,28 @@ public sealed class BodyRigSegmentTest : InteractionTest
         });
     }
 
+    /// <summary>A body saved with its torso on a limb, as was once allowed, is worn but the limb is lost like any.</summary>
+    [TestCase(BodyRigKind.Arm, BodyRigAbility.None, true)]
+    [TestCase(BodyRigKind.Segment, BodyRigAbility.Holds, true)]
+    [TestCase(BodyRigKind.Segment, BodyRigAbility.None, false)]
+    public async Task LimbsUnderTheTorsoAreLost(BodyRigKind kind, BodyRigAbility abilities, bool lost)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            var under = AddSegment(rig, -1);
+            rig.Parts[under].Kind = kind;
+            rig.Parts[under].Side = BodyRigSide.Left;
+            rig.Parts[under].Abilities = abilities;
+            rig.Parts[rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso)].Parent = under;
+            Fit(rig);
+            Assert.That(SEntMan.System<WolfmedBodySystem>().MayDetach(Limbs.Shows[under]), Is.EqualTo(lost));
+            Assert.That(CutOff(Limbs.Shows[under]), Is.EqualTo(lost));
+            var present = SEntMan.GetComponent<Content.Shared.Humanoid.HumanoidAppearanceComponent>(SPlayer).BodyRigPresent;
+            Assert.That(present & 1UL << rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso), Is.Not.Zero, "The torso is still drawn.");
+        });
+    }
+
     /// <summary>Armour that keeps limbs on through blasts does so on every body, whichever roll the blast takes them by.</summary>
     [Test]
     public async Task BlastLinersKeepLimbsOn([Values] bool lined)

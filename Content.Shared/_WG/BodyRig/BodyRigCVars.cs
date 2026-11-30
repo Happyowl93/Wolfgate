@@ -46,7 +46,7 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> MaxLoops =
         CVarDef.Create("wg.body_rig.max_loops", BodyRigRules.MaxLoopsCap, CVar.SERVER | CVar.REPLICATED);
 
-    /// <summary>Fewest opaque pixels every facing must show inside the human frame, so no body is invisible.</summary>
+    /// <summary>Fewest pixels, at least half opaque, every facing must show inside the human frame, so no body is invisible.</summary>
     public static readonly CVarDef<int> MinPixels =
         CVarDef.Create("wg.body_rig.min_pixels", 60, CVar.SERVER | CVar.REPLICATED);
 

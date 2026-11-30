@@ -237,7 +237,7 @@ public sealed partial class CharacterStudioWindow
         var body = BodyRigCodec.Decode(bytes, BodyRigPixels.Read);
         var error = body == null
             ? "wg-character-studio-error-import-body"
-            : BodyRigRules.Validate(body, _bodies.Limits with { Loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0, MinPixels = 0 });
+            : BodyRigRules.Validate(body, _bodies.Limits with { Loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0, MinPixels = 0, Fair = false });
         if (body == null || error != null)
         {
             SetStatus(Loc.GetString(error!), true);
