@@ -59,11 +59,11 @@ public sealed partial class WGAugmentSystem
     internal void ReapplyOverTraits(EntityUid body, HumanoidCharacterProfile profile)
     {
         if (WGAugmentRules.ClaimedSlots(profile.TraitPreferences, _proto).Count == 0
-            || !TryComp<HumanoidAppearanceComponent>(body, out var humanoid))
+            || !TryComp<HumanoidAppearanceComponent>(body, out var humanoid)
+            || !TryComp<BodyComponent>(body, out var bodyComp))
             return;
 
-        var ev = new WGApplyAugmentsEvent(profile);
-        RaiseLocalEvent(body, ref ev);
+        Apply((body, bodyComp), profile);
         _humanoid.ApplyAugmentVisuals(body, profile, humanoid, keepUnpicked: true);
     }
 }

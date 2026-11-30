@@ -65,7 +65,8 @@ Entry points:
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
   match the body and hung from what they are drawn on, what abilities give and take back, `RequiredLegs`, wound tiers
-  per part), `BodyRigSystem.Reattach` (where lost limbs go back), `BodyRigSystem.Admin` and
+  per part), `BodyRigSystem.Reattach` (where lost limbs go back), `BodyRigSystem.Swap` (other
+  limbs in place of its own, as augments put in after the fit), `BodyRigSystem.Admin` and
   `BodyRigAdminEui` (the admin library), `ServerDbBase.BodyRig`.
   The limbs are named as the body's parts are, and `LimbTargeting` tells them apart when several share a zone.
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
@@ -93,6 +94,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.Server/_WG/BodyRig/BodyRigAdminEui.cs`](BodyRigAdminEui.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigBlockCommand.cs`](BodyRigBlockCommand.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigFittedEvent.cs`](BodyRigFittedEvent.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigLibraryCommand.cs`](BodyRigLibraryCommand.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigLimbsComponent.cs`](BodyRigLimbsComponent.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigPixels.cs`](BodyRigPixels.cs)
@@ -101,6 +103,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.cs`](BodyRigSystem.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Limbs.cs`](BodyRigSystem.Limbs.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigSystem.Reattach.cs`](BodyRigSystem.Reattach.cs)
+- [`Content.Server/_WG/BodyRig/BodyRigSystem.Swap.cs`](BodyRigSystem.Swap.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRig.cs`](ServerDbBase.BodyRig.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbBase.BodyRigAdmin.cs`](ServerDbBase.BodyRigAdmin.cs)
 - [`Content.Server/_WG/BodyRig/ServerDbManager.BodyRig.cs`](ServerDbManager.BodyRig.cs)

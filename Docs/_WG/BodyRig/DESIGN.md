@@ -160,6 +160,10 @@ Where the code differs from the plan below, and why:
 - **A part plays one loop with a button at a time.** Starting another puts out the action of the one before it.
 - **A body taken off by an admin** leaves its limbs. Abilities, names, sockets and mounts go with it, and only its own
   legs carry the wearer. One whose body had none needs none: it gets up and goes at its own speed.
+- **Added limbs are the species' own** (`NaturalLimbs`, from the body prototype), not copies of the ones worn, so a
+  cybernetic arm is never given again. Augments go in after the fit (`BodyRigFittedEvent`), in the limb they were picked
+  for: `ReplaceLimb` puts the new one in the same slot, moves what hangs from the old one and keeps its part, so nothing
+  reads as lost. Limbs are numbered by `BodyRigRules.Limbs`, in part order within a type and side.
 - **Chassis get chassis limbs.** What a body needs and the species has none of is made like the torso: `SyntheticLimbs`
   for a mechanical one, `HumanLimbs` for flesh.
 - **Checking, encoding and decoding a body** is done off the main thread. The wait between two saves starts when one is

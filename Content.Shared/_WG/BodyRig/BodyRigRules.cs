@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Content.Shared.Body.Part;
 using Content.Shared.Humanoid;
 
 namespace Content.Shared._WG.BodyRig;
@@ -366,6 +367,58 @@ public static class BodyRigRules
     public static bool Wraps(BodyRigData rig, int slot)
     {
         return Covers(slot, BodyRigWear.Wrap) && rig.Parts.Exists(part => part.Wears[slot] == BodyRigWear.Wrap);
+    }
+
+    /// <summary>What a type of body part is drawn as.</summary>
+    public static BodyRigKind KindOf(BodyPartType type)
+    {
+        return type switch
+        {
+            BodyPartType.Arm => BodyRigKind.Arm,
+            BodyPartType.Hand => BodyRigKind.Hand,
+            BodyPartType.Leg => BodyRigKind.Leg,
+            BodyPartType.Tail => BodyRigKind.Tail,
+            BodyPartType.Segment => BodyRigKind.Segment,
+            _ => BodyRigKind.Foot,
+        };
+    }
+
+    /// <summary>
+    /// The parts that are a type of limb on a side; middle ones go left and right by turns. Tails and segments have
+    /// no side.
+    /// </summary>
+    public static List<int> Limbs(BodyRigData rig, BodyPartType type, BodyPartSymmetry wantedSide)
+    {
+        var kind = KindOf(type);
+        var wanted = new List<int>();
+        var left = true;
+        for (var i = 0; i < rig.Parts.Count; i++)
+        {
+            var part = rig.Parts[i];
+            if (part.Kind != kind)
+                continue;
+
+            if (wantedSide == BodyPartSymmetry.None)
+            {
+                wanted.Add(i);
+                continue;
+            }
+
+            var side = part.Side switch
+            {
+                BodyRigSide.Left => BodyPartSymmetry.Left,
+                BodyRigSide.Right => BodyPartSymmetry.Right,
+                _ => left ? BodyPartSymmetry.Left : BodyPartSymmetry.Right,
+            };
+
+            if (part.Side == BodyRigSide.Middle)
+                left = !left;
+
+            if (side == wantedSide)
+                wanted.Add(i);
+        }
+
+        return wanted;
     }
 
     /// <summary>The limb a part is drawn on, past any decoration in between, or -1.</summary>

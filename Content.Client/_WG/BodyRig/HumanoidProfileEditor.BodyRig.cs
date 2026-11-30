@@ -45,6 +45,7 @@ public sealed partial class HumanoidProfileEditor
 
         Profile = Profile.WithBodyRig(hash);
         UpdateBodyRigButton();
+        UpdateAugments();
         SetDirty();
         ReloadPreview();
     }

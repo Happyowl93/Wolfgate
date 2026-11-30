@@ -42,6 +42,17 @@ public partial class SharedBodySystem
         return TryCreatePartSlotAndAttach(parent, slot, part, comp.PartType);
     }
 
+    /// <summary>Takes an empty slot off a part.</summary>
+    public void WgRemoveSlot(Entity<BodyPartComponent> part, string slot)
+    {
+        if (!Containers.TryGetContainer(part, GetPartSlotContainerId(slot), out var container) || container.Count > 0)
+            return;
+
+        part.Comp.Children.Remove(slot);
+        Containers.ShutdownContainer(container);
+        Dirty(part);
+    }
+
     /// <summary>The hands that hang from an arm, on it or on arms that do.</summary>
     private List<Entity<BodyPartComponent>> WgHandsOf(EntityUid arm)
     {

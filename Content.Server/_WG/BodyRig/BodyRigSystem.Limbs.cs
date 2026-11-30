@@ -200,15 +200,18 @@ public sealed partial class BodyRigSystem
     private async void FitWhenLoaded(EntityUid uid, string hash)
     {
         var rig = await GetBody(hash);
-        if (rig == null
-            || TerminatingOrDeleted(uid)
-            || !TryComp<HumanoidAppearanceComponent>(uid, out var humanoid)
-            || humanoid.BodyRig != hash)
-        {
+        if (TerminatingOrDeleted(uid) || !TryComp<HumanoidAppearanceComponent>(uid, out var humanoid))
             return;
-        }
 
-        FitLimbs(uid, hash, rig);
+        // Another was given to it meanwhile, which says so itself once it is fitted.
+        if (humanoid.BodyRig != null && humanoid.BodyRig != hash)
+            return;
+
+        if (rig != null && humanoid.BodyRig == hash)
+            FitLimbs(uid, hash, rig);
+
+        var ev = new BodyRigFittedEvent();
+        RaiseLocalEvent(uid, ref ev);
     }
 
     /// <summary>Adds and takes away limbs until the body has one for each of the custom body's limb parts.</summary>
@@ -330,57 +333,6 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>
-    /// The custom body's parts that are a type of limb on a side; middle ones go left and right by turns. Tails and
-    /// segments have no side.
-    /// </summary>
-    private static List<int> Wanted(BodyRigData rig, BodyPartType type, BodyPartSymmetry wantedSide)
-    {
-        var kind = RoleOf(type);
-        var wanted = new List<int>();
-        var left = true;
-        for (var i = 0; i < rig.Parts.Count; i++)
-        {
-            var part = rig.Parts[i];
-            if (part.Kind != kind)
-                continue;
-
-            if (wantedSide == BodyPartSymmetry.None)
-            {
-                wanted.Add(i);
-                continue;
-            }
-
-            var side = part.Side switch
-            {
-                BodyRigSide.Left => BodyPartSymmetry.Left,
-                BodyRigSide.Right => BodyPartSymmetry.Right,
-                _ => left ? BodyPartSymmetry.Left : BodyPartSymmetry.Right,
-            };
-
-            if (part.Side == BodyRigSide.Middle)
-                left = !left;
-
-            if (side == wantedSide)
-                wanted.Add(i);
-        }
-
-        return wanted;
-    }
-
-    private static BodyRigKind RoleOf(BodyPartType type)
-    {
-        return type switch
-        {
-            BodyPartType.Arm => BodyRigKind.Arm,
-            BodyPartType.Hand => BodyRigKind.Hand,
-            BodyPartType.Leg => BodyRigKind.Leg,
-            BodyPartType.Tail => BodyRigKind.Tail,
-            BodyPartType.Segment => BodyRigKind.Segment,
-            _ => BodyRigKind.Foot,
-        };
-    }
-
-    /// <summary>
     /// Makes the body's limbs match the custom body's, kind by kind and side by side, and hangs each from what it is
     /// drawn on.
     /// </summary>
@@ -388,17 +340,12 @@ public sealed partial class BodyRigSystem
     {
         var defaults = _traits.IsMechanical(torso) ? SyntheticLimbs : HumanLimbs;
 
-        // Read before any limb goes, so a species that loses some of its own is given the same again.
-        var templates = new Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId>();
-        foreach (var (id, part) in _body.GetBodyChildren(uid))
-        {
-            if (MetaData(id).EntityPrototype is { } proto)
-                templates.TryAdd((part.PartType, part.Symmetry), proto.ID);
-        }
+        // Its own limbs rather than the ones it has now: cyberware in one must not be copied to the others.
+        var templates = NaturalLimbs((uid, Comp<BodyComponent>(uid)));
 
         foreach (var (type, side) in HumanLimbs.Keys)
         {
-            foreach (var surplus in Limbs(uid, type, side).Skip(Wanted(rig, type, side).Count).ToList())
+            foreach (var surplus in Limbs(uid, type, side).Skip(BodyRigRules.Limbs(rig, type, side).Count).ToList())
             {
                 RemoveQuietly(surplus);
             }
@@ -407,7 +354,7 @@ public sealed partial class BodyRigSystem
         var order = new List<(int Part, BodyPartType Type, BodyPartSymmetry Side, int Depth)>();
         foreach (var (type, side) in HumanLimbs.Keys)
         {
-            var want = Wanted(rig, type, side);
+            var want = BodyRigRules.Limbs(rig, type, side);
             var have = Limbs(uid, type, side);
             for (var i = 0; i < want.Count; i++)
             {
@@ -578,6 +525,8 @@ public sealed partial class BodyRigSystem
 
     private void OnPartRemoved(Entity<BodyRigLimbsComponent> ent, ref BodyPartRemovedEvent args)
     {
+        if (_swapping)
+            return;
         SetPresent(ent, args.Part.Owner, false);
         Revoke(ent, args.Part.Owner);
         RemComp<BodyRigSocketsComponent>(args.Part);
@@ -586,6 +535,8 @@ public sealed partial class BodyRigSystem
 
     private void OnPartAdded(Entity<BodyRigLimbsComponent> ent, ref BodyPartAddedEvent args)
     {
+        if (_swapping)
+            return;
         Adopt(ent, args.Part);
         SetPresent(ent, args.Part.Owner, true);
         if (args.Part.Comp.Enabled)
