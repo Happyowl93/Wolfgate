@@ -229,8 +229,8 @@ Where the code differs from the plan below, and why:
 - **Gaps in frames.** Things in slots without an anchor, cuffs and sprites too large for a warped slot stay where they
   are. A part keeps its depth and order.
 - **Off the canvas.** A marking in a frame that moves all of it off the canvas isn't drawn until it is back.
-- **Known gaps.** Clothing a species alone has art for isn't refitted. Several hands on one side share the upstream
-  in-hand layer keys.
+- **Known gaps.** Clothing a species alone has art for isn't refitted. A hand in the middle asks items for
+  `inhand-middle` art, which few have.
 
 ## The model
 

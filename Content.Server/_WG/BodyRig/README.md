@@ -134,6 +134,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
@@ -220,6 +221,11 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - refitted clothing is drawn as for a human
 - [`Content.Client/ContextMenu/UI/ContextMenuElement.xaml`](../../../Content.Client/ContextMenu/UI/ContextMenuElement.xaml): a view that places a custom body's hair and items for the facing it shows, with its xmlns
 - [`Content.Client/Examine/ExamineSystem.cs`](../../../Content.Client/Examine/ExamineSystem.cs): places a custom body's hair and items for the facing it shows
+- [`Content.Client/Hands/Systems/HandsSystem.cs`](../../../Content.Client/Hands/Systems/HandsSystem.cs)
+  - a side's layers may be another hand's; a hand takes its own off as it goes
+  - each hand has its own layers, as several may be on a side
+  - hands on one side don't draw over each other's items
+  - what a lost hand held is no longer drawn, whatever part it was
 - [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs)
   - a custom body takes the species' place
   - a custom body replaces the species' layers just rebuilt

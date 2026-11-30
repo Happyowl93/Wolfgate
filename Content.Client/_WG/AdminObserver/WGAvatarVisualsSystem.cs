@@ -158,7 +158,7 @@ public sealed partial class WGAvatarVisualsSystem : EntitySystem
 
         if (TryComp<HandsComponent>(ent, out var hands))
         {
-            foreach (var keys in hands.RevealedLayers.Values)
+            foreach (var keys in hands.WgHeldLayers.Values)
             {
                 Forget(ent, keys, strip);
             }

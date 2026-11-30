@@ -32,6 +32,7 @@ using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Synthetics;
 using Content.Shared._WG.Wolfmed.Armor;
 using Content.Shared._WG.Wolfmed.Consciousness;
@@ -794,6 +795,123 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             CutOff(BodyPartType.Tail);
             Assert.That(Worn("gloves"), Is.False);
             Assert.That(Worn("shoes"), Is.False);
+        });
+    }
+
+    /// <summary>Two hands on a side each draw what they hold, at their own anchor, and take off only their own.</summary>
+    [Test]
+    public async Task HandsOnASideDrawTheirOwn()
+    {
+        var rig = _human.Clone();
+        var arm = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm && p.Side == BodyRigSide.Left);
+        var hand = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Hand && p.Side == BodyRigSide.Left);
+        rig.Parts[hand].Parent = arm;
+        var arm2 = Add(rig, BodyRigKind.Arm, 0);
+        var hand2 = Add(rig, BodyRigKind.Hand, arm2);
+        rig.Parts[arm2].Side = rig.Parts[hand2].Side = BodyRigSide.Left;
+        rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Hand);
+        foreach (var (part, shift) in new[] { (hand, 6), (hand2, 3) })
+        {
+            var anchor = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Hand, Part = part };
+            Array.Fill(anchor.Y, -shift);
+            rig.Anchors.Add(anchor);
+        }
+
+        var client = CEntMan.System<ClientBodyRigSystem>();
+        var hash = ServerBodyRigSystem.Hash(rig);
+        await Client.WaitPost(() => client.Remember(hash, rig));
+
+        var names = new List<string>();
+        var items = new List<EntityUid>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        await Server.WaitAssertion(() =>
+        {
+            Fit(rig);
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            foreach (var part in new[] { hand, hand2 })
+            {
+                var slot = SEntMan.GetComponent<BodyPartComponent>(limbs.Shows[part]).ParentSlot!.Value.Id;
+                names.Add(SharedBodySystem.GetPartSlotContainerId(slot));
+                items.Add(SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+                Assert.That(hands.TryPickup(SPlayer, items[^1], comp.Hands[names[^1]], checkActionBlocker: false, animate: false), Is.True);
+            }
+        });
+        await RunTicks(30);
+
+        List<string> Drawn(string name)
+        {
+            return CEntMan.GetComponent<HandsComponent>(CPlayer).WgHeldLayers
+                .Where(held => held.Key == name)
+                .SelectMany(held => held.Value)
+                .Where(key => !key.EndsWith("-displacement"))
+                .ToList();
+        }
+
+        SpriteComponent.Layer? Layer(string key)
+        {
+            var sprite = CEntMan.GetComponent<SpriteComponent>(CPlayer);
+            return sprite.LayerMapTryGet(key, out var index) ? (SpriteComponent.Layer) sprite[index] : null;
+        }
+
+        var second = new List<string>();
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(client.IsWorn(CPlayer), Is.True);
+            var first = Drawn(names[0]);
+            second = Drawn(names[1]);
+            Assert.That(first, Is.Not.Empty, "The first hand's item isn't drawn.");
+            Assert.That(second, Is.Not.Empty, "The second hand's item isn't drawn.");
+            Assert.That(first.Intersect(second), Is.Empty);
+            var part = CEntMan.System<SharedBodySystem>().WgPartOf(CPlayer, names[1]);
+            Assert.That(part, Is.Not.Null, "The client doesn't know the second hand's part.");
+            Assert.That(CEntMan.GetComponent<WGLimbComponent>(part!.Value).Order, Is.EqualTo(hand2));
+            foreach (var (keys, shift) in new[] { (first, 6f), (second, 3f) })
+            {
+                foreach (var key in keys)
+                {
+                    Assert.That(Layer(key), Is.Not.Null, key);
+                    Assert.That(Math.Abs(Layer(key)!.Offset.Y), Is.EqualTo(shift / 32).Within(0.001f), key);
+                }
+            }
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            Assert.That(hands.TryDrop(SPlayer, comp.Hands[names[0]], checkActionBlocker: false), Is.True);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Drawn(names[0]), Is.Empty);
+            Assert.That(Drawn(names[1]), Is.EquivalentTo(second));
+            Assert.That(second.Select(Layer), Has.None.Null, "Dropping one hand's item took the other's off.");
+        });
+
+        // The hand goes before its item does.
+        var kept = new List<string>();
+        await Server.WaitAssertion(() =>
+        {
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            Assert.That(hands.TryPickup(SPlayer, items[0], comp.Hands[names[0]], checkActionBlocker: false, animate: false), Is.True);
+        });
+        await RunTicks(10);
+        await Client.WaitPost(() => kept = Drawn(names[0]));
+        Assert.That(kept, Is.Not.Empty);
+        await Server.WaitAssertion(() =>
+        {
+            var lost = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows[hand2];
+            var ev = new AmputateAttemptEvent(lost);
+            SEntMan.EventBus.RaiseLocalEvent(lost, ref ev);
+            Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Keys.Any(name => name == names[1]), Is.False);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(second.Select(Layer), Has.All.Null, "What the lost hand held is still drawn.");
+            Assert.That(Drawn(names[0]), Is.EquivalentTo(kept));
+            Assert.That(kept.Select(Layer), Has.None.Null, "The lost hand took the other's item off.");
         });
     }
 

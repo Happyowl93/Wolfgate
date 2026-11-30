@@ -2,6 +2,8 @@ using System.Numerics;
 using Content.Client._WG.NeckSuits;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
+using Content.Shared._WG.LimbTargeting;
+using Content.Shared.Body.Systems;
 using Content.Shared.Clothing;
 using Content.Shared.DisplacementMap;
 using Content.Shared.Hands;
@@ -21,6 +23,10 @@ public sealed partial class BodyRigSystem
     [Dependency] private WGNeckSuitVisualsSystem _neckSuit = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private WGGearMountSystem _mounts = default!;
+    [Dependency] private SharedBodySystem _body = default!;
+
+    /// <summary>How many frames a hand's part is looked for after what it holds is drawn.</summary>
+    private const int PartWait = 300;
 
     /// <summary>What ends the key of a clothing layer's displacement map.</summary>
     private const string DisplacementSuffix = "-displacement";
@@ -199,21 +205,87 @@ public sealed partial class BodyRigSystem
             return;
 
         var sprite = new Entity<SpriteComponent?>(ev.User, spriteComp);
+        var hand = _handVisuals.WgHolderOf(ev.User, ev.RevealedLayers);
         foreach (var key in ev.RevealedLayers)
         {
             if (key.EndsWith("-displacement"))
                 continue;
 
-            var side = key.Contains("left") ? BodyRigSide.Left
-                : key.Contains("right") ? BodyRigSide.Right
-                : BodyRigSide.Middle;
+            var side = hand?.Location switch
+            {
+                HandLocation.Left => BodyRigSide.Left,
+                HandLocation.Right => BodyRigSide.Right,
+                HandLocation.Middle => BodyRigSide.Middle,
+                _ => key.Contains("left") ? BodyRigSide.Left
+                    : key.Contains("right") ? BodyRigSide.Right
+                    : BodyRigSide.Middle,
+            };
 
             // The layer is new, and the item before it may have been drawn elsewhere.
             worn.Anchored.Remove(key);
             worn.Hidden.Remove(key);
-            if (HandAnchor(worn.Variant.Rig, side) is { } anchor)
+
+            // The hand's own anchor, as another may be on its side; its side's while its part isn't known here.
+            if (hand == null || !TryHandAnchor(ev.User, worn.Variant.Rig, hand.Name, out var anchor))
+            {
+                anchor = HandAnchor(worn.Variant.Rig, side);
+                if (hand != null && worn.Unplaced.Add(hand.Name))
+                    worn.UnplacedFrames = PartWait;
+            }
+            else
+            {
+                worn.Unplaced.Remove(hand.Name);
+            }
+
+            if (anchor != null)
                 Anchor(sprite, worn, key, anchor);
         }
+    }
+
+    /// <summary>
+    /// Draws what is held anew once the part of a hand is known. A body's parts may arrive after what it holds is drawn.
+    /// </summary>
+    private void PlaceHeld(EntityUid uid, Worn worn)
+    {
+        if (worn.Unplaced.Count == 0)
+            return;
+
+        if (--worn.UnplacedFrames <= 0)
+        {
+            worn.Unplaced.Clear();
+            return;
+        }
+
+        foreach (var hand in worn.Unplaced)
+        {
+            if (!TryHandAnchor(uid, worn.Variant.Rig, hand, out _))
+                continue;
+
+            worn.Unplaced.Clear();
+            _handVisuals.WgRefreshHands(uid);
+            return;
+        }
+    }
+
+    /// <summary>The anchor of the part a hand is, if any. False while the part isn't known to be one of the body's.</summary>
+    private bool TryHandAnchor(EntityUid uid, BodyRigData rig, string hand, out BodyRigAnchor? anchor)
+    {
+        anchor = null;
+        if (_body.WgPartOf(uid, hand) is not { } limb
+            || !TryComp<WGLimbComponent>(limb, out var place)
+            || place.Order < 0
+            || place.Order >= rig.Parts.Count
+            || !BodyRigRules.Can(rig.Parts[place.Order], BodyRigAbility.Holds))
+        {
+            return false;
+        }
+
+        var part = rig.Parts[place.Order];
+        anchor = rig.GetAnchor(BodyRigAnchorSlot.Hand, place.Order);
+        if (anchor == null && part.Kind == BodyRigKind.Hand && part.Side != BodyRigSide.Middle)
+            anchor = AnchorOf(rig, BodyRigAnchorSlot.Hand, place.Order);
+
+        return true;
     }
 
     /// <summary>The anchor of the first holding part on a side that has one. A hand before it holds items where a human's does.</summary>

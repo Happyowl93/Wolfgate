@@ -78,6 +78,11 @@ public sealed partial class BodyRigSystem
         /// <summary>Those of them that are under <see cref="HiddenKeys"/>.</summary>
         public readonly List<int> Covered = new();
 
+        /// <summary>Hands whose part wasn't known when what they hold was drawn, and the frames it is still looked for.</summary>
+        public readonly HashSet<string> Unplaced = new();
+
+        public int UnplacedFrames;
+
         /// <summary>Layers of wounds, each with the part it is on.</summary>
         public readonly Dictionary<string, int> Wounds = new();
 
@@ -539,6 +544,7 @@ public sealed partial class BodyRigSystem
             UpdateMotion(uid, worn, frameTime);
             UpdateWorn(uid, worn, false);
             UpdateLoops(uid, worn, frameTime);
+            PlaceHeld(uid, worn);
         }
 
         // Dolls that wear no custom body are among these.
