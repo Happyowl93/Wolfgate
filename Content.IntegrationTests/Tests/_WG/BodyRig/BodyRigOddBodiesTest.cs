@@ -11,12 +11,15 @@ using Content.Shared.Buckle;
 using Content.Shared.Cuffs;
 using Content.Shared.Cuffs.Components;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Disposal.Components;
 using Content.Shared.Disposal.Unit;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
@@ -25,6 +28,7 @@ using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
 using Content.Shared._Onyx.Targeting;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Biotype;
 using Content.Shared._WG.BodyRig;
@@ -687,6 +691,110 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         await RunTicks(5);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Values.Select(hand => hand.HeldEntity), Has.All.Null));
+    }
+
+    /// <summary>A pair of cuffs stays on the last hand of a custom body, and falls off with it.</summary>
+    [Test]
+    public async Task CuffsStayOnTheLastHand()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            Fit(_human.Clone());
+            var hands = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            var cuffs = SEntMan.SpawnEntity("Handcuffs", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<SharedCuffableSystem>().TryAddNewCuffs(SPlayer, SPlayer, cuffs), Is.True);
+            var cuffable = SEntMan.GetComponent<CuffableComponent>(SPlayer);
+
+            var arms = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).Select(arm => arm.Id).ToList();
+            SEntMan.DeleteEntity(arms[0]);
+            Assert.That(hands.Count, Is.EqualTo(1));
+            Assert.That(cuffable.CuffedHandCount, Is.EqualTo(2), "The hand that is left is still bound.");
+            Assert.That(cuffable.CanStillInteract, Is.False);
+
+            SEntMan.DeleteEntity(arms[1]);
+            Assert.That(hands.Count, Is.Zero);
+            Assert.That(cuffable.CuffedHandCount, Is.Zero);
+            Assert.That(cuffable.CanStillInteract, Is.True);
+        });
+    }
+
+    /// <summary>Something hot burns the hand that touched it, though another is first on its side or it is a tail.</summary>
+    [Test]
+    public async Task BurnsLandOnTheHandUsed()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            var arm = Add(rig, BodyRigKind.Arm, 0);
+            var hand = Add(rig, BodyRigKind.Hand, arm);
+            rig.Parts[arm].Side = rig.Parts[hand].Side = BodyRigSide.Left;
+            var tail = Add(rig, BodyRigKind.Tail, 0);
+            rig.Parts[tail].Abilities = BodyRigAbility.Holds;
+            rig.Parts[tail].Side = BodyRigSide.Middle;
+            Fit(rig);
+
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
+            var comp = SEntMan.GetComponent<HandsComponent>(SPlayer);
+            var hot = SEntMan.SpawnEntity("Chair", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var burns = SEntMan.AddComponent<DamageOnInteractComponent>(hot);
+            burns.Damage = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Heat"), 5);
+            SEntMan.System<DamageOnInteractSystem>().SetIsDamageActiveTo((hot, burns), true);
+
+            float Hurt(EntityUid part) => SEntMan.GetComponent<DamageableComponent>(part).TotalDamage.Float();
+            foreach (var used in new[] { hand, tail })
+            {
+                var part = limbs.Shows[used];
+                var slot = SharedBodySystem.GetPartSlotContainerId(SEntMan.GetComponent<BodyPartComponent>(part).ParentSlot!.Value.Id);
+                SEntMan.System<SharedHandsSystem>().SetActiveHand(SPlayer, comp.Hands[slot]);
+                Assert.That(SEntMan.System<WoundDamageRoutingSystem>().TryGetActiveHandPart(SPlayer, out var found), Is.True);
+                Assert.That(found, Is.EqualTo(part), rig.Parts[used].Name);
+
+                var others = _bodies.GetBodyChildren(SPlayer).Where(other => other.Id != part).Sum(other => Hurt(other.Id));
+                var before = Hurt(part);
+                SEntMan.EventBus.RaiseLocalEvent(hot, new InteractHandEvent(SPlayer, hot));
+                Assert.That(Hurt(part), Is.GreaterThan(before), rig.Parts[used].Name);
+                Assert.That(_bodies.GetBodyChildren(SPlayer).Where(other => other.Id != part).Sum(other => Hurt(other.Id)),
+                    Is.EqualTo(others).Within(0.001f), rig.Parts[used].Name);
+            }
+        });
+    }
+
+    /// <summary>Gloves stay on while anything holds items and shoes while anything carries the body, and go with the last.</summary>
+    [Test]
+    public async Task WornGoesWithTheLastToHoldOrCarry()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _human.Clone();
+            rig.Parts[Add(rig, BodyRigKind.Tail, 0)].Abilities = BodyRigAbility.Holds | BodyRigAbility.Moves;
+            Fit(rig);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            Assert.That(inventory.TryEquip(SPlayer, SEntMan.SpawnEntity("ClothingHandsGlovesColorBlack", at), "gloves", silent: true, force: true), Is.True);
+            Assert.That(inventory.TryEquip(SPlayer, SEntMan.SpawnEntity("ClothingShoesColorBlack", at), "shoes", silent: true, force: true), Is.True);
+            bool Worn(string slot) => inventory.TryGetSlotEntity(SPlayer, slot, out _);
+            void CutOff(BodyPartType type)
+            {
+                foreach (var (part, _) in _bodies.GetBodyChildrenOfType(SPlayer, type).ToList())
+                {
+                    var ev = new AmputateAttemptEvent(part);
+                    SEntMan.EventBus.RaiseLocalEvent(part, ref ev);
+                    Assert.That(SEntMan.GetComponent<BodyPartComponent>(part).Body, Is.Null, $"The {type} wasn't cut off.");
+                }
+            }
+
+            CutOff(BodyPartType.Arm);
+            Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(1));
+            Assert.That(Worn("gloves"), Is.True, "The tail still holds.");
+
+            CutOff(BodyPartType.Leg);
+            Assert.That(Worn("shoes"), Is.True, "The tail still carries it.");
+
+            CutOff(BodyPartType.Tail);
+            Assert.That(Worn("gloves"), Is.False);
+            Assert.That(Worn("shoes"), Is.False);
+        });
     }
 
     /// <summary>A tail or a segment alone hurts no more than an arm or a leg does.</summary>

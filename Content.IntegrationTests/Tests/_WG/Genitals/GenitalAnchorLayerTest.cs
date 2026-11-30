@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using Content.Client._WG.BodyRig;
 using Content.Client._WG.Genitals;
 using Content.Client.Humanoid;
 using Content.Client.Lobby;
@@ -346,6 +347,77 @@ public sealed class GenitalAnchorLayerTest
                     entMan.DeleteEntity(doll);
                 if (entMan.EntityExists(resomi))
                     entMan.DeleteEntity(resomi);
+            });
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A doll drawn with a custom body shows no anatomy, and shows it again once the body is taken off.</summary>
+    [Test]
+    public async Task CustomBodyHidesAnatomyTest()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var client = pair.Client;
+        var entMan = client.EntMan;
+        var sprites = client.System<SpriteSystem>();
+        var humanoid = client.System<HumanoidAppearanceSystem>();
+        var bodies = client.System<BodyRigSystem>();
+
+        await GenitalConsentTestHelpers.SetPlayerConsent(pair, MasterToggle);
+        EntityUid doll = default;
+
+        try
+        {
+            await client.WaitPost(() =>
+            {
+                doll = entMan.SpawnEntity(HumanDoll, MapCoordinates.Nullspace);
+                humanoid.LoadProfile(doll, MakeProfile().WithGenitals(FullProfile()));
+            });
+            await pair.RunTicksSync(1);
+            await client.WaitAssertion(() => AssertVisible(sprites, DollSprite(entMan, doll), "wg-gen-under-breasts"));
+
+            await client.WaitPost(() =>
+            {
+                var rig = bodies.Template("Human", Sex.Male)!;
+                var hash = Content.Server._WG.BodyRig.BodyRigSystem.Hash(rig);
+                bodies.Remember(hash, rig);
+                entMan.GetComponent<HumanoidAppearanceComponent>(doll).BodyRig = hash;
+                bodies.Refresh(doll);
+            });
+            await pair.RunTicksSync(5);
+
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(bodies.IsWorn(doll), Is.True, "The doll isn't drawn with the custom body.");
+                var sprite = DollSprite(entMan, doll);
+                Assert.Multiple(() =>
+                {
+                    foreach (var key in BehindKeys.Concat(UnderKeys).Concat(OverKeys))
+                    {
+                        AssertHidden(sprites, sprite, key);
+                    }
+                });
+            });
+
+            await client.WaitPost(() =>
+            {
+                entMan.GetComponent<HumanoidAppearanceComponent>(doll).BodyRig = null;
+                bodies.Refresh(doll);
+            });
+            await pair.RunTicksSync(5);
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(bodies.IsWorn(doll), Is.False);
+                AssertVisible(sprites, DollSprite(entMan, doll), "wg-gen-under-breasts");
+            });
+        }
+        finally
+        {
+            await client.WaitPost(() =>
+            {
+                if (entMan.EntityExists(doll))
+                    entMan.DeleteEntity(doll);
             });
         }
 

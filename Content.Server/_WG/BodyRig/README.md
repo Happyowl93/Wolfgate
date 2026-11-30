@@ -242,17 +242,22 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - a custom body has only the feet it was made with, and notes the ones it lost
   - a custom body's work is slowed by what holds the item, whatever and wherever that is
   - as a leg or an arm, for what serves as one
-- [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs): spare limbs don't shield a custom body's torso
+- [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs)
+  - spare limbs don't shield a custom body's torso
+  - the hand in use itself, as a custom body may have several on a side or one in the middle
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs): nothing is worn on a tail or a segment, and no slots at all can't be asked for
 - [`Content.Shared/Body/Part/BodyPartType.cs`](../../../Content.Shared/Body/Part/BodyPartType.cs): a large part of a custom body that is neither a limb nor the torso
 - [`Content.Shared/Body/Systems/SharedBodySystem.Body.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Body.cs)
   - no gloves without hands, no shoes with nothing to stand on
   - whatever holds items takes gloves, whatever carries it shoes
-- [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): its own hand, as a custom body may have several arms on a side
+- [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs)
+  - its own hand, as a custom body may have several arms on a side
+  - a custom body's gloves go with the last part that holds, its shoes with the last that carries
 - [`Content.Shared/Cuffs/SharedCuffableSystem.cs`](../../../Content.Shared/Cuffs/SharedCuffableSystem.cs)
   - one pair binds every hand of a custom body
   - no hands is not the same as all hands cuffed
+- [`Content.Shared/Damage/Systems/DamageOnInteractSystem.cs`](../../../Content.Shared/Damage/Systems/DamageOnInteractSystem.cs): the hand that touched it, as a custom body may have several on a side or one in the middle
 - [`Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs`](../../../Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs): a custom body may be made without hands and still climbs out
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - copies have the same custom body

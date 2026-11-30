@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._Common.Consent;
+using Content.Client._WG.BodyRig;
 using Content.Client.Humanoid;
 using Content.Shared._Common.Consent;
 using Content.Shared._WG.CCVar;
@@ -35,6 +36,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IResourceCache _resourceCache = default!;
+    [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private ClientGenitalConsentSystem _consent = default!;
     [Dependency] private GenitalCoverageSystem _coverage = default!;
     [Dependency] private HumanoidAppearanceSystem _humanoid = default!;
@@ -218,7 +220,9 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
 
         // Kill switch and the viewer's consent, then the target's consent and presence.
         var gate = genitals.LifeStage <= ComponentLifeStage.Running && _consent.CanViewerSee(uid);
-        if (gate)
+
+        // The art is made for the species' body, which a custom one is drawn in place of.
+        if (gate && !_bodyRig.IsWorn(uid))
             DrawOrgans(uid, genitals, sprite);
         else
             HideAll(uid, sprite);

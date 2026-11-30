@@ -4,6 +4,7 @@ using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
 
 namespace Content.Shared.Body.Systems;
 
@@ -79,10 +80,53 @@ public partial class SharedBodySystem
         };
     }
 
-    /// <summary>The part of a custom body that is one of its hands, if it is drawn as one.</summary>
-    public EntityUid? WgPartOf(Entity<BodyComponent> body, string hand)
+    /// <summary>
+    /// Drops the gloves of a custom body when the last part that holds items goes, and its shoes with the last that
+    /// carries it, whatever kind of part that is. False for a head or another body, which go by the kind of the part.
+    /// </summary>
+    private bool WgDropWorn(Entity<BodyPartComponent> lost)
     {
-        if (!WgHasCustomBody(body))
+        if (lost.Comp.Body is not { } uid
+            || lost.Comp.PartType == BodyPartType.Head
+            || !WgHasCustomBody(uid)
+            || !TryComp(uid, out BodyComponent? body))
+        {
+            return false;
+        }
+
+        if (!TryComp(uid, out InventoryComponent? inventory))
+            return true;
+
+        // What hangs from the part goes with it. A part already off the body is no longer among the body's.
+        var going = GetBodyPartChildren(lost, lost.Comp).ToList();
+        var left = GetBodyChildren(uid, body).Where(part => going.All(gone => gone.Id != part.Id)).ToList();
+        var hands = CompOrNull<HandsComponent>(uid);
+
+        // Every hand is named after the slot of its part.
+        bool Holds((EntityUid Id, BodyPartComponent Component) part)
+        {
+            return part.Component.PartType == BodyPartType.Hand
+                || part.Component.ParentSlot is { } slot && hands != null && hands.Hands.Keys.Any(hand => hand == GetPartSlotContainerId(slot.Id));
+        }
+
+        bool Carries((EntityUid Id, BodyPartComponent Component) part)
+        {
+            return part.Component.PartType is BodyPartType.Foot or BodyPartType.Leg || body.LegEntities.Contains(part.Id);
+        }
+
+        if (going.Any(Holds) && !left.Any(Holds))
+            _inventory.DropSlotContents(uid, "gloves", inventory);
+
+        if (going.Any(Carries) && !left.Any(Carries))
+            _inventory.DropSlotContents(uid, "shoes", inventory);
+
+        return true;
+    }
+
+    /// <summary>The part of a custom body that is one of its hands, if it is drawn as one.</summary>
+    public EntityUid? WgPartOf(Entity<BodyComponent?> body, string hand)
+    {
+        if (!WgHasCustomBody(body) || !Resolve(body, ref body.Comp, logMissing: false))
             return null;
 
         foreach (var (part, comp) in GetBodyChildren(body, body.Comp))

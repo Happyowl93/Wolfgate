@@ -395,7 +395,7 @@ namespace Content.Shared.Cuffs
             var dirty = false;
             var handCount = CompOrNull<HandsComponent>(ent.Owner)?.Count ?? 0;
 
-            while (ent.Comp.CuffedHandCount > handCount && ent.Comp.CuffedHandCount > 0)
+            while (WgNeededHands(ent.Owner, ent.Comp) > handCount && ent.Comp.CuffedHandCount > 0) // WOLFGATE(BodyRig): one pair binds every hand of a custom body
             {
                 dirty = true;
 

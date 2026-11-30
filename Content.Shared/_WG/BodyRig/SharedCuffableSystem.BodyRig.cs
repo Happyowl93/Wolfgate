@@ -16,4 +16,10 @@ public abstract partial class SharedCuffableSystem
     {
         return cuffable.CuffedHandCount > 0 && WgBindsAll(uid) ? int.MaxValue : cuffable.CuffedHandCount;
     }
+
+    /// <summary>How many hands the cuffs on someone need to stay on: a pair that binds all holds on to the last one.</summary>
+    private int WgNeededHands(EntityUid uid, CuffableComponent cuffable)
+    {
+        return WgBindsAll(uid) ? Math.Min(cuffable.CuffedHandCount, 1) : cuffable.CuffedHandCount;
+    }
 }

@@ -131,6 +131,11 @@ public partial class SharedBodySystem
     /// </summary>
     public void DropSlotContents(Entity<BodyPartComponent> partEnt)
     {
+        // WOLFGATE(BodyRig) START: a custom body's gloves go with the last part that holds, its shoes with the last that carries
+        if (WgDropWorn(partEnt))
+            return;
+        // WOLFGATE END
+
         if (partEnt.Comp.Body is not null
             && TryComp<InventoryComponent>(partEnt.Comp.Body, out var inventory) // Prevent error for non-humanoids
             && GetBodyPartCount(partEnt.Comp.Body.Value, partEnt.Comp.PartType) == 1

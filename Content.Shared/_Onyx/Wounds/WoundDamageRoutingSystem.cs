@@ -643,6 +643,14 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
             _hands.GetActiveHand((body, hands)) is not { } hand)
             return false;
 
+        // WOLFGATE(BodyRig) START: the hand in use itself, as a custom body may have several on a side or one in the middle
+        if (_body.WgPartOf(body, hand.Name) is { } wgPart && HasComp<WoundableComponent>(wgPart))
+        {
+            handPart = wgPart;
+            return true;
+        }
+        // WOLFGATE END
+
         var symmetry = hand.Location switch
         {
             HandLocation.Left => BodyPartSymmetry.Left,
