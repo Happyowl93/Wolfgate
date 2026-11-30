@@ -63,8 +63,10 @@ public sealed partial class BodyRigSystem
             }
         }
 
+        var changed = false;
         foreach (var (part, missing) in open)
         {
+            changed |= !HasComp<BodyRigSocketsComponent>(part);
             var sockets = EnsureComp<BodyRigSocketsComponent>(part);
             var core = ent.Comp.Parts.TryGetValue(part, out var index) && (ent.Comp.Core & 1UL << index) != 0;
             if (sockets.Open.SequenceEqual(missing) && sockets.Core == core)
@@ -73,7 +75,12 @@ public sealed partial class BodyRigSystem
             sockets.Open = missing;
             sockets.Core = core;
             Dirty(part, sockets);
+            changed = true;
         }
+
+        // A lost foot slows the body.
+        if (changed)
+            _movement.RefreshMovementSpeedModifiers(ent);
     }
 
     /// <summary>A limb put where one is missing stands for that one's part, whether or not it is the same limb.</summary>

@@ -5,6 +5,7 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Movement.Systems;
+using Content.Shared._WG.BodyRig; // WOLFGATE(BodyRig)
 using Content.Shared._WG.Wolfmed.Wounds; // WOLFGATE(Wolfmed): W2
 using Content.Shared._WG.Wolfmed.Reagents; // WOLFGATE(Wolfmed): CONSC
 using Content.Shared._WG.Wolfmed.Compat; // WOLFGATE(Wolfmed): Onyx's OrganGotInserted/RemovedEvent are compat shims here.
@@ -121,6 +122,18 @@ public sealed partial class FractureEffectSystem : EntitySystem
             // on the body, so a foot that came off cost nothing while a loose one put back cost its wound. Feet only (a
             // missing leg is already charged by the body's leg count), and only feet the body's prototype fills: a
             // leg's socket that was always empty is not a loss.
+            // WOLFGATE(BodyRig): a custom body has only the feet it was made with, and notes the ones it lost
+            if (TryComp(part, out BodyRigSocketsComponent? sockets))
+            {
+                foreach (var lost in sockets.Open)
+                {
+                    if (lost.Type == BodyPartType.Foot)
+                        args.ModifySpeed(1f - body.Comp.PartEffectScales.GetValueOrDefault(lost.Type, 1f));
+                }
+
+                continue;
+            }
+
             foreach (var (slotId, slot) in bodyPart.Children)
             {
                 if (slot.Type != BodyPartType.Foot || !PrototypeFills(body, slotId) ||

@@ -32,6 +32,7 @@ using Content.Shared.Popups;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._Onyx.Medical.Tourniquet;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared._WG.Wolfmed.Autodoc;
 using Content.Shared._WG.Wolfmed.Consciousness;
@@ -463,6 +464,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem
         foreach (var (id, bodyPart) in _body.GetBodyChildren(patient))
         {
             if (bodyPart.PartType is BodyPartType.Arm or BodyPartType.Leg or BodyPartType.Hand or BodyPartType.Foot
+                    or BodyPartType.Tail or BodyPartType.Segment
+                && !(TryComp(id, out BodyRigSocketsComponent? sockets) && sockets.Core)
                 && _bleeding.HasUndressableBleed(id) && !_bleeding.IsTiedOff(id))
             {
                 part = id;

@@ -78,8 +78,13 @@ Where the code differs from the plan below, and why:
   side. The species' own limbs are moved there rather than made anew, all but hands, which are known by their slot.
   The torso and head never move, as they hold the organs; a limb either is drawn on can be hurt but no hit cuts it
   off, and surgeons and the autodoc don't take it off either (`BodyRigNotCoreCondition`). A body has at most `BodyRigRules.MaxSegments`, as each one takes hits the torso would. Moving the species' limbs
-  leaves their sockets on the torso empty: rejuvenation fills them, so it is followed by another fit, and the synthetic
-  HUD reports a missing limb of a custom body only when its zone has none.
+  leaves their sockets on the torso empty: rejuvenation leaves those alone (`BodyRigSystem.Restores`) and fits the body
+  again if a limb is missing, and the synthetic HUD reports a missing limb of a custom body only when its zone has none.
+- **What other systems make of an odd body.** A foot counts as lost, and slows, only if the body was made with it
+  (`BodyRigSocketsComponent.Open`). Armour for the torso protects tails and segments and hides their wounds
+  (`WolfmedPartArmorSystem.Includes`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
+  unless the torso or head is drawn on it. A body with no hands buckles itself in and out, and one made without them
+  climbs out of disposal units.
 - **One surgery puts any of them back.** The ordinary reattach surgeries know one arm, leg, hand or foot of a side, and
   which part it goes on by its type, so a lost segment, tail or second left leg was lost for good. A fit notes the
   place of every limb, each part lists the ones missing from it (`BodyRigSocketsComponent`), and `WGSurgeryReattachLimb`

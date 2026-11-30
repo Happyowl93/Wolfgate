@@ -507,7 +507,20 @@ public sealed partial class BodyRigSystem
             args.Cancelled = true;
     }
 
-    /// <summary>Rejuvenation restores the species' limbs, so where that changed any the custom body's are fitted again.</summary>
+    /// <summary>
+    /// Whether rejuvenation puts back a part the species has. A custom body's limbs are fitted again instead: the
+    /// species' arm would share its hand's slot with that of an arm on a segment, and take the hand when it goes.
+    /// </summary>
+    public bool Restores(EntityUid uid, EntProtoId part)
+    {
+        return !TryComp<BodyRigLimbsComponent>(uid, out var limbs)
+            || limbs.Body == null
+            || _prototypes.TryIndex(part, out var proto)
+            && proto.TryComp(out BodyPartComponent? comp, EntityManager.ComponentFactory)
+            && comp.PartType is BodyPartType.Torso or BodyPartType.Head;
+    }
+
+    /// <summary>Rejuvenation leaves the limbs to the custom body, which is fitted again if any are missing.</summary>
     private void OnRejuvenate(Entity<BodyRigLimbsComponent> ent, ref RejuvenateEvent args)
     {
         if (ent.Comp.Body is not { } rig)

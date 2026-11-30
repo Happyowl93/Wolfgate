@@ -33,7 +33,7 @@ public sealed class WolfmedPartArmorSystem : EntitySystem
     {
         foreach (var profile in component.PartModifiers) // Onyx SharedArmorSystem.cs:114-122, first match wins.
         {
-            if (profile.Parts.Count != 0 && !profile.Parts.Contains(args.Args.PartType) ||
+            if (profile.Parts.Count != 0 && !Includes(profile.Parts, args.Args.PartType) ||
                 profile.Symmetry.Count != 0 && !profile.Symmetry.Contains(args.Args.Symmetry))
                 continue;
 
@@ -51,11 +51,20 @@ public sealed class WolfmedPartArmorSystem : EntitySystem
             DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.ArmorPenetration));
     }
 
+    /// <summary>
+    /// Whether a list of body parts takes in a part of this type. A custom body's tail and segments, which no armour
+    /// is made for, count as the torso.
+    /// </summary>
+    public static bool Includes(HashSet<BodyPartType> parts, BodyPartType type)
+    {
+        return parts.Contains(type) || type is BodyPartType.Tail or BodyPartType.Segment && parts.Contains(BodyPartType.Torso);
+    }
+
     /// <summary>Whether this armour's global modifiers reach the given part. Unset or empty covers everything.</summary>
     /// <remarks>Public since P6, so the coverage content pass can be asserted against the shipped prototypes.</remarks>
     public static bool Covers(ArmorComponent component, BodyPartType type, BodyPartSymmetry symmetry)
     {
-        if (component.Coverage is { Count: > 0 } parts && !parts.Contains(type))
+        if (component.Coverage is { Count: > 0 } parts && !Includes(parts, type))
             return false;
 
         return component.CoverageSymmetry is not { Count: > 0 } sides || sides.Contains(symmetry);

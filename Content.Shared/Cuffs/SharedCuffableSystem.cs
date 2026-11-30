@@ -201,7 +201,8 @@ namespace Content.Shared.Cuffs
             if (cancelled || user != ent.Owner)
                 return;
 
-            if (!TryComp<HandsComponent>(ent, out var hands) || ent.Comp.CuffedHandCount < hands.Count)
+            // WOLFGATE(BodyRig): no hands is not the same as all hands cuffed
+            if (!TryComp<HandsComponent>(ent, out var hands) || ent.Comp.CuffedHandCount == 0 || ent.Comp.CuffedHandCount < hands.Count)
                 return;
 
             cancelled = true;

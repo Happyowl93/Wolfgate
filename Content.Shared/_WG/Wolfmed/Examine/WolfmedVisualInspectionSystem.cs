@@ -4,6 +4,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._EinsteinEngines.Silicon.Components;
 using Content.Shared._WG.LimbTargeting;
+using Content.Shared._WG.Wolfmed.Armor;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.CCVar;
 using Content.Shared._WG.Wolfmed.Consciousness;
@@ -648,7 +649,7 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
     {
         foreach (var (parts, sides) in coverage)
         {
-            if (parts.Contains(type) && (sides is not { Count: > 0 } || sides.Contains(symmetry)))
+            if (WolfmedPartArmorSystem.Includes(parts, type) && (sides is not { Count: > 0 } || sides.Contains(symmetry)))
                 return true;
         }
 

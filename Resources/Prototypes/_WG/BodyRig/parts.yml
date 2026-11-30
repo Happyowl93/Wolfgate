@@ -13,6 +13,18 @@
   - type: BodyPart
     partType: Tail
     toolName: "a tail"
+  # Comes off like an arm. Without thresholds it took hits until it was destroyed.
+  - type: WolfmedBodyPart
+    maxDamage: 100
+    amputationThresholds:
+      Slash: 130
+      Piercing: 250
+      Blunt: 250
+      Heat: 250
+    dismembermentFinishingDamage:
+      Piercing: 12
+      Heat: 15
+      Blunt: 10
 
 # A large part of a custom body that is neither a limb nor the torso. It takes more than a leg to cut off, holds no
 # organs, and what hangs from it comes off with it.

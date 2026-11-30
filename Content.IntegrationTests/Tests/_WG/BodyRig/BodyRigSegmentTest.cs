@@ -233,12 +233,14 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(targets.TryResolve(SPlayer, TargetBodyPart.Groin, null, out var hit, 2), Is.True);
             Assert.That(hit, Is.EqualTo(b));
 
+            // The map has no air, which may have hurt it already.
+            var torso = SEntMan.GetComponent<DamageableComponent>(Torso).TotalDamage.Float();
             Assert.That(Hurt(b, "Slash", 40), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(SEntMan.GetComponent<DamageableComponent>(b).TotalDamage.Float(), Is.GreaterThan(0f));
                 Assert.That(SEntMan.GetComponent<DamageableComponent>(a).TotalDamage.Float(), Is.Zero);
-                Assert.That(SEntMan.GetComponent<DamageableComponent>(Torso).TotalDamage.Float(), Is.Zero);
+                Assert.That(SEntMan.GetComponent<DamageableComponent>(Torso).TotalDamage.Float(), Is.EqualTo(torso));
             });
         });
 
@@ -286,7 +288,7 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Is.Empty);
             Assert.That(standing.IsDown(SPlayer), Is.True);
 
-            // Rejuvenation gives the species' limbs back; the custom body's are fitted to them again.
+            // Rejuvenation gives the custom body's limbs back.
             SEntMan.EventBus.RaiseLocalEvent(SPlayer, new RejuvenateEvent());
             AssertFitted(rig);
             Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Has.Count.EqualTo(4));
