@@ -143,6 +143,9 @@ public sealed partial class BodyRigSystem
             TakeOff((uid, humanoid));
         else
             FitLimbs(uid, hash, rig);
+
+        var ev = new BodyRigFittedEvent();
+        RaiseLocalEvent(uid, ref ev);
     }
 
     /// <summary>

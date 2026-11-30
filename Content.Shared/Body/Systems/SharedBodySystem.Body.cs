@@ -483,7 +483,7 @@ public partial class SharedBodySystem
             var hasPartConnection = prototype.Slots.Values.Any(slot =>
                 slot.Connections.Contains(bodyPartString));
 
-            if (hasPartConnection
+            if ((hasPartConnection || WgHasCustomBody(args.EquipTarget)) // WOLFGATE(BodyRig): no gloves without hands, no shoes without feet
                 && !GetBodyChildrenOfType(args.EquipTarget, bodyPart.Value).Any())
             {
                 _popup.PopupClient(Loc.GetString("equip-part-missing-error",

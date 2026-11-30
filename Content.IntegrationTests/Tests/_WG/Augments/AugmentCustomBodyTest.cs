@@ -11,6 +11,7 @@ using Content.Server._WG.BodyRig;
 using Content.Server.Database;
 using Content.Server.Preferences.Managers;
 using Content.Server.Station.Systems;
+using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
@@ -21,6 +22,7 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
+using Content.Shared.Prying.Components;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
@@ -48,7 +50,7 @@ public sealed class AugmentCustomBodyTest
     private static readonly WGAugmentPlace SecondHand = new(WGAugmentSlot.LeftHand, 1);
 
     /// <summary>The human template with a second pair of arms and hands.</summary>
-    private static async Task<(string Hash, BodyRigData Rig)> FourArms(TestPair pair)
+    private static async Task<(string Hash, BodyRigData Rig)> FourArms(TestPair pair, string name = "Lower")
     {
         BodyRigData rig = default!;
         await pair.Client.WaitPost(() =>
@@ -57,7 +59,7 @@ public sealed class AugmentCustomBodyTest
             foreach (var side in new[] { BodyRigSide.Left, BodyRigSide.Right })
             {
                 var arm = rig.Parts.First(p => p.Kind == BodyRigKind.Arm && p.Side == side).Clone();
-                arm.Name = $"Lower {side} arm";
+                arm.Name = $"{name} {side} arm";
                 rig.Parts.Add(arm);
                 var hand = rig.Parts.First(p => p.Kind == BodyRigKind.Hand && p.Side == side).Clone();
                 hand.Parent = rig.Parts.Count - 1;
@@ -73,9 +75,9 @@ public sealed class AugmentCustomBodyTest
         return HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBodyRig(hash);
     }
 
-    private static async Task<(string Hash, BodyRigData Rig)> Stored(TestPair pair)
+    private static async Task<(string Hash, BodyRigData Rig)> Stored(TestPair pair, string name = "Lower")
     {
-        var (hash, rig) = await FourArms(pair);
+        var (hash, rig) = await FourArms(pair, name);
         var db = pair.Server.ResolveDependency<IServerDbManager>();
         Assert.That((await db.SaveBodyRigAsync(Guid.NewGuid(), 0, "Four arms", hash, BodyRigCodec.Encode(rig, false), 8)).Error, Is.Null);
         return (hash, rig);
@@ -181,6 +183,79 @@ public sealed class AugmentCustomBodyTest
         {
             Assert.That(augments.Unfitted(natural, flesh), Is.EquivalentTo(new WGAugmentPick[] { new(Tool, 1) }));
             entities.DeleteEntity(natural);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A trait's arms take the place of the first on each side, whether the body is there when the trait is added or
+    /// has to be fetched, and the augments on them go in after.
+    /// </summary>
+    [Test]
+    public async Task TraitArmsAreTheFirst()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var augments = server.System<WGAugmentSystem>();
+        var rigs = server.System<BodyRigSystem>();
+        var map = await pair.CreateTestMap();
+        // Its own body, as a server used by another test before has that one's at hand.
+        var (hash, rig) = await Stored(pair, "Trait");
+        var profile = Character(hash)
+            .WithTraitPreference("PrybarProsthetics", server.ProtoMan)
+            .WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice> { [WGAugmentSlot.LeftHand] = new(Hand, Style) });
+
+        foreach (var fetched in new[] { true, false })
+        {
+            EntityUid mob = default;
+            await server.WaitPost(() =>
+            {
+                mob = server.System<StationSpawningSystem>().SpawnPlayerMob(map.GridCoords, job: null, profile, station: null);
+                Assert.That(entities.HasComponent<WGAugmentsPendingComponent>(mob), Is.EqualTo(fetched));
+                entities.AddComponent<PrybarProstheticsComponent>(mob);
+                if (!fetched)
+                    augments.ReapplyOverTraits(mob, profile);
+            });
+            await PoolManager.WaitUntil(server, () => !entities.HasComponent<WGAugmentsPendingComponent>(mob), maxTicks: 300);
+            await server.WaitAssertion(() =>
+            {
+                var limbs = entities.GetComponent<BodyRigLimbsComponent>(mob);
+                string? At(BodyPartType type, BodyPartSymmetry side, int n) => rigs.LimbAt((mob, limbs), type, side, n) is { } limb
+                    ? entities.GetComponent<MetaDataComponent>(limb).EntityPrototype?.ID
+                    : null;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(At(BodyPartType.Arm, BodyPartSymmetry.Left, 0), Is.EqualTo("JawsOfLifeLeftArm"));
+                    Assert.That(At(BodyPartType.Arm, BodyPartSymmetry.Right, 0), Is.EqualTo("JawsOfLifeRightArm"));
+                    Assert.That(At(BodyPartType.Arm, BodyPartSymmetry.Left, 1), Is.EqualTo("LeftArmHuman"));
+                    Assert.That(At(BodyPartType.Arm, BodyPartSymmetry.Right, 1), Is.EqualTo("RightArmHuman"));
+                    Assert.That(At(BodyPartType.Hand, BodyPartSymmetry.Left, 0), Is.EqualTo("DexLeftHand"), "The augment didn't go on the trait's arm.");
+                    Assert.That(entities.GetComponent<HandsComponent>(mob).Count, Is.EqualTo(4));
+                    Assert.That(limbs.Parts, Has.Count.EqualTo(rig.Parts.Count));
+                    Assert.That(entities.HasComponent<PryingComponent>(mob), Is.True);
+                    Assert.That(entities.HasComponent<WGTraitLimbsPendingComponent>(mob), Is.False);
+                });
+                entities.DeleteEntity(mob);
+            });
+        }
+
+        // A body that turns out not to exist leaves the species' arms, which the trait's replace.
+        EntityUid plain = default;
+        await server.WaitPost(() =>
+        {
+            plain = entities.SpawnEntity("MobHuman", map.GridCoords);
+            entities.GetComponent<HumanoidAppearanceComponent>(plain).BodyRig = new string('0', hash.Length);
+            entities.AddComponent<PrybarProstheticsComponent>(plain);
+            rigs.FitStored(plain);
+        });
+        await PoolManager.WaitUntil(server, () => !entities.HasComponent<WGTraitLimbsPendingComponent>(plain), maxTicks: 300);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(augments.ReadInstalled(plain), Does.Contain((ProtoId<WGAugmentPrototype>) "WGAugmentJawsOfLifeLeftArm"));
+            Assert.That(entities.GetComponent<HandsComponent>(plain).Count, Is.EqualTo(2));
+            entities.DeleteEntity(plain);
         });
 
         await pair.CleanReturnAsync();

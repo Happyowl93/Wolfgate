@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.LegStyle;
 using Content.Shared.Body.Components;
@@ -50,6 +51,50 @@ public sealed partial class WGAugmentSystem
         }
 
         Dirty(body, humanoid);
+    }
+
+    /// <summary>
+    /// Gives a custom body the limbs a trait comes with, each in place of the first of its slot, once the body is
+    /// fitted. False, and nothing done, for any other body.
+    /// </summary>
+    public bool FitTraitLimbs(EntityUid body, params (WGAugmentSlot Slot, EntProtoId Limb)[] limbs)
+    {
+        if (!TryComp<BodyComponent>(body, out var bodyComp))
+            return false;
+
+        if (_bodyRig.IsFitted(body))
+        {
+            ReplaceTraitLimbs((body, bodyComp), limbs);
+            return true;
+        }
+
+        if (CompOrNull<HumanoidAppearanceComponent>(body)?.BodyRig == null)
+            return false;
+
+        EnsureComp<WGTraitLimbsPendingComponent>(body).Limbs.AddRange(limbs);
+        return true;
+    }
+
+    /// <summary>Puts in the trait limbs that waited for the custom body. If there is none after all, the species' limbs take them.</summary>
+    private void FitPendingTraitLimbs(Entity<BodyComponent> body)
+    {
+        if (!TryComp<WGTraitLimbsPendingComponent>(body, out var pending))
+            return;
+
+        RemComp(body, pending);
+        ReplaceTraitLimbs(body, pending.Limbs);
+    }
+
+    private void ReplaceTraitLimbs(Entity<BodyComponent> body, IReadOnlyCollection<(WGAugmentSlot Slot, EntProtoId Limb)> limbs)
+    {
+        foreach (var (slot, limb) in limbs)
+        {
+            // Like the traits, adds no limb where there is none.
+            if (FindLimb(body, slot) != null)
+                ReplaceLimb(body, slot, limb);
+        }
+
+        StyleTraitLimbs(body, limbs.Select(limb => limb.Slot).ToArray());
     }
 
     /// <summary>

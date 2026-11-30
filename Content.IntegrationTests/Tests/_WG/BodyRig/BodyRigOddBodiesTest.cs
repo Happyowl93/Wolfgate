@@ -1,15 +1,14 @@
-using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.Disposal.Unit;
-using Content.Shared._Onyx.Wounds;
-using Content.Shared._WG.BodyRig;
-using Content.Shared._WG.Wolfmed.Armor;
-using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Server.Station.Systems;
+using Content.Server._WG.BodyRig;
+using Content.Server._WG.Synthetics;
 using Content.Shared.Armor;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Buckle;
 using Content.Shared.Cuffs;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Disposal.Components;
@@ -17,13 +16,22 @@ using Content.Shared.Disposal.Unit;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Preferences;
 using Content.Shared.Rejuvenate;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared._WG.Biotype;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Synthetics;
+using Content.Shared._WG.Wolfmed.Armor;
+using Content.Shared._WG.Wolfmed.Wounds;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using System.Linq;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
 using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
 
@@ -264,6 +272,129 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
 
             Assert.That(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail), Is.Empty);
             Assert.That(SEntMan.EntityExists(tail) && !SEntMan.IsQueuedForDeletion(tail), Is.True, "The tail was destroyed.");
+        });
+    }
+
+    /// <summary>Who loses all hands in cuffs loses the cuffs too, and is no longer held by them.</summary>
+    [Test]
+    public async Task LostHandsFreeFromCuffs()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var cuffs = SEntMan.SpawnEntity("Handcuffs", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<SharedCuffableSystem>().TryAddNewCuffs(SPlayer, SPlayer, cuffs), Is.True);
+            var cuffable = SEntMan.GetComponent<CuffableComponent>(SPlayer);
+            Assert.That(cuffable.CanStillInteract, Is.False);
+
+            foreach (var (arm, _) in _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).ToList())
+            {
+                SEntMan.DeleteEntity(arm);
+            }
+
+            Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.Zero);
+            Assert.That(cuffable.CuffedHandCount, Is.Zero);
+            Assert.That(cuffable.CanStillInteract, Is.True);
+        });
+    }
+
+    /// <summary>A custom body without hands or feet takes no gloves or shoes, but what is put on it by force.</summary>
+    [Test]
+    public async Task NoGlovesWithoutHands()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var inventory = SEntMan.System<InventorySystem>();
+            var at = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var gloves = SEntMan.SpawnEntity("ClothingHandsGlovesColorBlack", at);
+            var shoes = SEntMan.SpawnEntity("ClothingShoesColorBlack", at);
+            bool Fits(EntityUid item, string slot)
+            {
+                foreach (var worn in new[] { "gloves", "shoes" })
+                {
+                    inventory.TryUnequip(SPlayer, worn, true, true);
+                }
+
+                return inventory.CanEquip(SPlayer, SPlayer, item, slot, out _);
+            }
+
+            Fit(_human.Clone());
+            Assert.That(Fits(gloves, "gloves"), Is.True);
+            Assert.That(Fits(shoes, "shoes"), Is.True);
+
+            Fit(Armless());
+            Assert.That(Fits(gloves, "gloves"), Is.False);
+            Assert.That(Fits(shoes, "shoes"), Is.True);
+
+            var footless = _human.Clone();
+            footless.Parts.RemoveAll(p => p.Kind == BodyRigKind.Foot);
+            Fit(footless);
+            Assert.That(Fits(gloves, "gloves"), Is.True);
+            Assert.That(Fits(shoes, "shoes"), Is.False);
+
+            // A modsuit's boots have to go on for it to seal.
+            Assert.That(inventory.TryEquip(SPlayer, shoes, "shoes", silent: true, force: true), Is.True);
+        });
+    }
+
+    /// <summary>On low power an arm that hangs from another has power through it, and only its own hand works.</summary>
+    [Test]
+    public async Task LowPowerReachesAnArmOnAnArm()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBiotype(WGBiotype.Synthetic);
+            var mob = SEntMan.System<StationSpawningSystem>()
+                .SpawnPlayerMob(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates, job: null, profile, station: null);
+
+            // A second left arm, on the first, with a hand of its own.
+            var rig = _human.Clone();
+            var upper = rig.Parts.FindIndex(p => p is { Kind: BodyRigKind.Arm, Side: BodyRigSide.Left });
+            var hand = rig.Parts.First(p => p is { Kind: BodyRigKind.Hand, Side: BodyRigSide.Left }).Clone();
+            var lower = rig.Parts[upper].Clone();
+            lower.Name = "Second arm";
+            lower.Parent = upper;
+            rig.Parts.Add(lower);
+            hand.Name = "Second hand";
+            hand.Parent = rig.Parts.Count - 1;
+            rig.Parts.Add(hand);
+
+            var rigs = SEntMan.System<ServerBodyRigSystem>();
+            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(mob);
+            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
+            rigs.FitLimbs(mob, humanoid.BodyRig, rig);
+            var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(mob);
+            var hands = SEntMan.GetComponent<HandsComponent>(mob);
+            var (a, b, c) = (limbs.Shows[upper],
+                limbs.Shows[rig.Parts.Count - 2],
+                limbs.Shows[rig.Parts.FindIndex(p => p is { Kind: BodyRigKind.Arm, Side: BodyRigSide.Right })]);
+            var names = hands.Hands.Keys.ToList();
+            Assert.That(names, Has.Count.EqualTo(3));
+            string HandOn(EntityUid arm) => SharedBodySystem.GetPartSlotContainerId(_bodies.GetBodyChildrenOfType(mob, BodyPartType.Hand)
+                .Single(h => _bodies.GetParentPartOrNull(h.Id) == arm).Component.ParentSlot!.Value.Id);
+            var (ha, hb, hc) = (HandOn(a), HandOn(b), HandOn(c));
+
+            // The arm of the hand in use is kept, though another is first on its side.
+            var system = SEntMan.System<WGLowPowerSystem>();
+            SEntMan.System<SharedHandsSystem>().SetActiveHand(mob, hands.Hands[hb]);
+            Assert.That(system.SetLowPower(mob, true), Is.True);
+            var low = SEntMan.GetComponent<WGLowPowerComponent>(mob);
+            Assert.That(low.PoweredArm, Is.EqualTo(b));
+            Assert.That(hands.Hands.Keys, Is.EquivalentTo(new[] { hb }));
+
+            void Switch(EntityUid arm, string works)
+            {
+                low.NextSwitch = default;
+                Assert.That(system.TrySwitchArm(mob, arm), Is.True);
+                Assert.That(hands.Hands.Keys, Is.EquivalentTo(new[] { works }));
+            }
+
+            Switch(c, hc);
+            Switch(b, hb);
+            Switch(a, ha);
+            Switch(b, hb);
+            system.SetLowPower(mob, false);
+            Assert.That(hands.Hands.Keys, Is.EquivalentTo(names));
+            SEntMan.DeleteEntity(mob);
         });
     }
 }

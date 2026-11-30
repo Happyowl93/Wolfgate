@@ -58,6 +58,8 @@ public sealed partial class WGAugmentSystem : EntitySystem
 
     private void OnBodyRigFitted(Entity<BodyComponent> ent, ref BodyRigFittedEvent args)
     {
+        // Before the augments, which sit in them.
+        FitPendingTraitLimbs(ent);
         if (!TryComp<WGAugmentsPendingComponent>(ent, out var pending))
             return;
 

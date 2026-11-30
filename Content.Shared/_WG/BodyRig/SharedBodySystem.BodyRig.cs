@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._White.Standing;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
+using Content.Shared.Humanoid;
 
 namespace Content.Shared.Body.Systems;
 
@@ -51,6 +52,12 @@ public partial class SharedBodySystem
         part.Comp.Children.Remove(slot);
         Containers.ShutdownContainer(container);
         Dirty(part);
+    }
+
+    /// <summary>Whether a body is drawn as a custom one, and so has that one's limbs rather than its species'.</summary>
+    private bool WgHasCustomBody(EntityUid uid)
+    {
+        return CompOrNull<HumanoidAppearanceComponent>(uid)?.BodyRig != null;
     }
 
     /// <summary>The hands that hang from an arm, on it or on arms that do.</summary>

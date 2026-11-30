@@ -84,6 +84,9 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
             return;
         }
 
+        foreach (var (hand, _) in _body.GetBodyChildrenOfType(body, BodyPartType.Hand).ToList())
+            _isolation.TryRestorePower(hand);
+
         foreach (var (arm, _) in _body.GetBodyChildrenOfType(body, BodyPartType.Arm).ToList())
             _isolation.TryRestorePower(arm);
 
@@ -127,6 +130,14 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
 
         if (CompOrNull<HandsComponent>(body)?.ActiveHand is { } active)
         {
+            // A custom body may have several arms on a side.
+            foreach (var (hand, part) in _body.GetBodyChildrenOfType(body, BodyPartType.Hand))
+            {
+                if (part.ParentSlot is { } slot && SharedBodySystem.GetPartSlotContainerId(slot.Id) == active.Name
+                    && ArmOf(hand) is { } own && arms.Any(arm => arm.Id == own))
+                    return own;
+            }
+
             var side = active.Location switch
             {
                 HandLocation.Left => BodyPartSymmetry.Left,
@@ -143,14 +154,29 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
 
         foreach (var (arm, part) in arms)
         {
-            if (_body.GetBodyPartChildren(arm, part).Any(child => child.Component.PartType == BodyPartType.Hand))
+            if (_body.GetBodyPartChildren(arm, part).Any(child => child.Component.PartType == BodyPartType.Hand && ArmOf(child.Id) == arm))
                 return arm;
         }
 
         return arms[0].Id;
     }
 
-    /// <summary>Every arm but the powered one is cut; the powered one is not. A powered arm that came off is replaced.</summary>
+    /// <summary>The arm a part hangs from, if any: the nearest, where arms hang from arms.</summary>
+    private EntityUid? ArmOf(EntityUid part)
+    {
+        for (var on = _body.GetParentPartOrNull(part); on is { } carrier; on = _body.GetParentPartOrNull(carrier))
+        {
+            if (CompOrNull<BodyPartComponent>(carrier)?.PartType == BodyPartType.Arm)
+                return carrier;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Every arm but the powered one is cut; the powered one is not. The power passes through the arms it hangs from,
+    /// so those are on with their hands cut. A powered arm that came off is replaced.
+    /// </summary>
     private void Reconcile(Entity<WGLowPowerComponent> ent)
     {
         var arms = _body.GetBodyChildrenOfType(ent, BodyPartType.Arm).ToList();
@@ -160,12 +186,30 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
             Dirty(ent);
         }
 
-        var changed = false;
-        foreach (var (arm, _) in arms)
+        var carriers = new HashSet<EntityUid>();
+        for (var on = ent.Comp.PoweredArm is { } arm ? ArmOf(arm) : null; on is { } carrier; on = ArmOf(carrier))
         {
-            changed |= arm == ent.Comp.PoweredArm
-                ? _isolation.TryRestorePower(arm)
-                : _isolation.TryCutPower(arm);
+            carriers.Add(carrier);
+        }
+
+        // Hands go back on before their arms go off, so that those take them along, and off once their arms are on.
+        var changed = false;
+        var hands = _body.GetBodyChildrenOfType(ent, BodyPartType.Hand).ToLookup(hand => ArmOf(hand.Id) is { } own && carriers.Contains(own));
+        foreach (var (hand, _) in hands[false])
+        {
+            changed |= _isolation.TryRestorePower(hand);
+        }
+
+        foreach (var (limb, _) in arms)
+        {
+            changed |= limb == ent.Comp.PoweredArm || carriers.Contains(limb)
+                ? _isolation.TryRestorePower(limb)
+                : _isolation.TryCutPower(limb);
+        }
+
+        foreach (var (hand, _) in hands[true])
+        {
+            changed |= _isolation.TryCutPower(hand);
         }
 
         if (changed)

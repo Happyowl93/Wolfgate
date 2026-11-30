@@ -54,7 +54,8 @@ this body until it is moved or sold. On a custom body augments go in after its l
 from the limb. The tab draws the body as it is, picks limbs by their own art (`WGAugmentBodyShape`) or from a list, and
 offers no styles: the body's art doesn't change. A deployable folds out into the hand of the limb it is in
 (`BodyRigSystem.HandOf`). An autosurgeon used in the round takes the first limb without its upgrade.
-Traits' limbs are only ever the first of their slots.
+Traits' limbs are only ever the first of their slots. They replace those one by one too (`FitTraitLimbs`), and wait for
+a custom body that isn't fitted yet (`WGTraitLimbsPendingComponent`); augments go in after them.
 
 Implants (`kind: Upgrade`) are a set of their own (`AugmentImplants`), not slot choices: an implant's `slot` is the
 part it goes in, matching its autosurgeon's target. A part holds `implantSlots` of them (a J.W.L arm or S.P.E.E.D leg
@@ -265,6 +266,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Server/_WG/Augments/WGReflexBoosterServerSystem.cs`](WGReflexBoosterServerSystem.cs)
 - [`Content.Server/_WG/Augments/WGReviverSystem.cs`](WGReviverSystem.cs)
 - [`Content.Server/_WG/Augments/WGShoulderCannonSystem.cs`](WGShoulderCannonSystem.cs)
+- [`Content.Server/_WG/Augments/WGTraitLimbsPendingComponent.cs`](WGTraitLimbsPendingComponent.cs)
 
 ### Shared
 
@@ -434,9 +436,11 @@ scratch, so an unpicked augment comes off it.
   - a custom body's limb uses its own hand
 - [`Content.Server/_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs`](../../_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs): the blade comes out of its own arm's hand
 - [`Content.Server/_Mono/Traits/Physical/BionicLegsSystem.cs`](../../_Mono/Traits/Physical/BionicLegsSystem.cs)
+  - a custom body's legs are replaced one by one, once it has them
   - drawn to the species' own leg shape
   - cut the old leg loose like an augment swap, so the body keeps its leg markings
 - [`Content.Server/_Mono/Traits/Physical/PrybarProstheticsSystem.cs`](../../_Mono/Traits/Physical/PrybarProstheticsSystem.cs)
+  - a custom body's arms are replaced one by one, once it has them
   - drawn to the species' own arm shape
   - cut the old arm loose like an augment swap, so the body keeps its arm markings
 - [`Content.Server/_NF/Commands/GhostRespawnCommand.cs`](../../_NF/Commands/GhostRespawnCommand.cs): respawning instead of cryo loses the character's augments

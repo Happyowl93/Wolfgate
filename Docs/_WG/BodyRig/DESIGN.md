@@ -84,7 +84,8 @@ Where the code differs from the plan below, and why:
   (`BodyRigSocketsComponent.Open`). Armour for the torso protects tails and segments and hides their wounds
   (`WolfmedPartArmorSystem.Includes`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
   unless the torso or head is drawn on it. A body with no hands buckles itself in and out, and one made without them
-  climbs out of disposal units.
+  climbs out of disposal units. On low power a synthetic's arm that hangs from another is powered through it, and only
+  its own hand works.
 - **One surgery puts any of them back.** The ordinary reattach surgeries know one arm, leg, hand or foot of a side, and
   which part it goes on by its type, so a lost segment, tail or second left leg was lost for good. A fit notes the
   place of every limb, each part lists the ones missing from it (`BodyRigSocketsComponent`), and `WGSurgeryReattachLimb`
@@ -128,7 +129,8 @@ Where the code differs from the plan below, and why:
   (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
 - **Gameplay** follows the body at profile load: arms, hands, legs and feet are added from the species' or the
   human prototypes or removed without injury events, `RequiredLegs` is the leg count, and a lost part clears its
-  bit so the variant without it is drawn. Shitmed already refuses gloves and shoes without hands and feet; other
+  bit so the variant without it is drawn. Gloves and shoes are refused without hands and feet, as the check Shitmed
+  has for it never matches a humanoid's slots; what is put on by force (a modsuit, spawn gear) still goes on. Other
   warped slots are not closed. A part joins the body only in a slot whose name contains its own ("left arm"), and a
   hand is named after its slot, so further limbs of a side go in numbered slots ("left arm 1", "left hand 1").
 - **Pixels are read by each side.** The sandbox lets shared code write an image's pixels but not read them, so

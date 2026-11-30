@@ -169,7 +169,8 @@ namespace Content.Shared.Cuffs
 
         public void UpdateCuffState(EntityUid uid, CuffableComponent component)
         {
-            var canInteract = TryComp(uid, out HandsComponent? hands) && hands.Hands.Count > component.CuffedHandCount;
+            // WOLFGATE: cuffs that fell off along with the last hand don't bind any more
+            var canInteract = TryComp(uid, out HandsComponent? hands) && (component.CuffedHandCount == 0 || hands.Hands.Count > component.CuffedHandCount);
 
             if (canInteract == component.CanStillInteract)
                 return;
