@@ -357,10 +357,18 @@ public sealed class BodyRigBakerTest
         Assert.That(baked.ShortMaps.Select(m => m != null), Is.EqualTo(new[] { true, true, false, false }), "Gloves and shoes don't wrap.");
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
-            Assert.That(Clothed(rig, baked.Maps[0], f, barrel), Is.GreaterThan(0.9), $"Barrel facing {f}");
+            // What is the barrel's, and not the torso's that hangs over it, has a tone, in the garment's map alone.
+            var top = TopParts(rig, BodyRigRules.Showing(rig, BodyRigRules.AllPresent(rig)))[f];
+            var below = Enumerable.Range(0, top.Length).Where(i => top[i] == barrel && !BodyRigRules.Opaque(rig.Parts[0], rig.Canvas, f, i % rig.Canvas, i / rig.Canvas)).ToList();
+            Assert.That(below, Is.Not.Empty);
+            Assert.That(below, Is.All.Matches<int>(i => baked.Tones[0]![Sheet(f, i)] is >= 1 and <= BodyRigFabric.Tones * 2), $"Barrel facing {f}");
+            Assert.That(below, Is.All.Matches<int>(i => baked.Maps[0][Sheet(f, i) * 4 + 3] == 0 && baked.ShortMaps[0]![Sheet(f, i) * 4 + 3] == 0));
+            Assert.That(below.Exists(i => baked.Tones[0]![Sheet(f, i)] > BodyRigFabric.Tones), Is.EqualTo(f >= 2), $"Trim facing {f}");
             Assert.That(Clothed(rig, baked.ShortMaps[0]!, f, leg), Is.Zero, $"Leg facing {f}");
             Assert.That(Clothed(rig, baked.Maps[3], f, barrel), Is.Zero, $"Shoes facing {f}");
         }
+
+        Assert.That(baked.Tones.Select(t => t != null), Is.EqualTo(new[] { true, true, false, false }));
 
         // The shirt keeps all it had on the torso, also where the barrel is drawn over it.
         foreach (var map in new[] { baked.Maps[0], baked.ShortMaps[0]! })
@@ -374,6 +382,11 @@ public sealed class BodyRigBakerTest
         Assert.That(bare.ShortMaps, Has.All.Null);
         Assert.That(Covered(bare.Maps[0], barrel), Is.EqualTo(Covered(without.Maps[0], barrel)), "Clothing hangs over a bare one too.");
         Assert.That(Clothed(rig, bare.Maps[0], 0, barrel), Is.LessThan(0.5));
+
+        int Sheet(int facing, int i)
+        {
+            return BodyRigRules.PixelIndex(rig.Canvas, facing, i % rig.Canvas, i / rig.Canvas) / 4;
+        }
 
         // Pixels of cloth from the front where the barrel is over the torso and nothing else is.
         int Covered(byte[] map, int over)

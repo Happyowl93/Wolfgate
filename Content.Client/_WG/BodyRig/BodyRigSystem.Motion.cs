@@ -254,9 +254,9 @@ public sealed partial class BodyRigSystem
         ShowSlices(sprite, worn);
 
         List<string>? gone = null;
-        foreach (var (key, state) in worn.Warped)
+        foreach (var (key, warp) in worn.Warped)
         {
-            if (!SetArt(sprite, key, posed?.Maps ?? worn.Variant.Maps, state))
+            if (!SetMap(sprite, worn, key, warp))
                 (gone ??= new List<string>()).Add(key);
         }
 
@@ -292,6 +292,7 @@ public sealed partial class BodyRigSystem
 
         Forget(posed.Body);
         Forget(posed.Maps);
+        DropCloth(posed.Cloth);
         posed.Body = null;
         posed.Maps = null;
     }
@@ -355,7 +356,8 @@ public sealed partial class BodyRigSystem
         if (posed.Body == null)
             return false;
 
-        posed.Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(variant.Canvas);
+        KeepCloth(posed.Cloth, baked);
+        posed.Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(variant.Canvas) + posed.Cloth.Bytes;
         _baked.Add(posed);
         _poseBytes += posed.Bytes;
         return true;
@@ -386,6 +388,9 @@ public sealed class BodyRigPosed
     public RSI? Body;
 
     public RSI? Maps;
+
+    /// <summary>What is wrapped around the body's parts in it.</summary>
+    public readonly BodyRigCloth Cloth = new();
 
     /// <summary>When it was last wanted, for dropping the least recently used.</summary>
     public long LastUsed;

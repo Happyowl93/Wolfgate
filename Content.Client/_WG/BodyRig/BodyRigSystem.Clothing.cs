@@ -108,7 +108,7 @@ public sealed partial class BodyRigSystem
             if (warped && frameSized)
             {
                 // Art there is only for the species has no map, and stays as it is.
-                if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out var mapIndex, false))
+                if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out _, false))
                     continue;
 
                 worn.Refitted.Add(layer);
@@ -119,8 +119,9 @@ public sealed partial class BodyRigSystem
                 _sprite.LayerSetOffset(sprite, index, layer.Offset + BodyOffset(rig));
 
                 // The layer was added with the stand-in map; this body's own replaces it.
-                _sprite.LayerSetRsi(sprite, mapIndex, worn.Posed?.Maps ?? worn.Variant.Maps, map);
-                worn.Warped[$"{key}{DisplacementSuffix}"] = map;
+                var warp = new Warp(warpedIndex, map, ClothOf(worn.Variant, warpedIndex, map, layer));
+                worn.Warped[$"{key}{DisplacementSuffix}"] = warp;
+                SetMap(sprite, worn, $"{key}{DisplacementSuffix}", warp);
                 continue;
             }
 

@@ -122,11 +122,20 @@ Where the code differs from the plan below, and why:
   happens to a human's own parts, which find all of theirs.
 - **Clothing hangs over segments.** A segment drawn over the limb it is on cut that limb's clothing away, so a barrel
   left half a shirt. Where both are, the pixel is the limb's in a slot that dresses it. Every other part still cuts.
-- **Segments are wrapped.** `BodyRigWear.Wrap` lays the cloth of the legs along a part: the leg seen best in the facing,
-  turned a quarter where the part is wider than tall in a side view. It is what a segment wears unless told otherwise,
-  and needs nothing of the garment but that it has legs, so a slot that wraps has two maps. The client takes the second
-  (`ShortMaps`), in which wrapped parts and the legs on them are bare, for an item whose worn states cover less than
-  `WrapCover` of a human's legs by their click maps: coats, skirts, vests. The plan's palette shader isn't needed.
+- **Segments are wrapped.** `BodyRigWear.Wrap` puts a garment's cloth around a part that is no limb. Stretching the
+  garment's legs over it smeared them, so only their colours are taken. `BodyRigSwatch` finds them, from the leg pixels
+  of all facings: the colour most of the legs have and its shades (boots and black outlines count for less), as five
+  tones, and five of a trim if the legs have a second colour well apart from it, above the boots and in three facings.
+  `BodyRigFabric.Shade` gives each pixel of the part a tone when the body is baked: it is lit as if blown up from its
+  outline, with an outline, a shadow under what is drawn over it and, along the flank of one that lies down in a side
+  view, two rows of trim. Its own art isn't used, as the contrast in that is mostly panels and markings. A tone becomes
+  a pixel of the garment that has it, in the same facing as that is all a map can move, so one ordinary map per garment
+  does (`BodyRigFabric.Lay`) and neither a shader nor anything stored or sent is needed. The client makes it when the
+  garment is first worn, for the standing body and for each frame of a walk or pose.
+  It is what a segment wears unless told otherwise, and needs nothing of the garment but that it has legs, so a slot
+  that wraps has two maps. The client takes the second (`ShortMaps`), in which the legs on wrapped parts are bare too,
+  for an item whose worn states cover less than `WrapCover` of a human's legs by their click maps: coats, skirts, vests.
+  Of an item with several layers only those that cover the legs are wrapped, so a light or a badge isn't cloth.
 - **No RSI in the resource cache.** The engine can't drop an RSI from the cache, so baked variants are loaded with
   their own `RSIResource` and their click maps are forgotten on eviction (`ClickMapManager.BodyRig.cs`). A
   displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
@@ -346,8 +355,7 @@ the earlier part winning a tie.
 1. Take the body's parts that are present and at `body` depth in this facing, in draw order. `shown` is the top
    part at each canvas pixel.
    A segment's pixels that lie over the limb it is on are that limb's, in a slot that dresses the limb.
-   In a map of a body that wraps, steps 2 to 5 also give the second map, without the wrapped parts and the legs on
-   them.
+   In a map of a body that wraps, steps 2 to 5 also give the second map, without the legs on the wrapped parts.
 2. **Claim.** Every canvas pixel goes to the part whose shown pixels are nearest (Euclidean; the earlier part keeps a
    tie), within the part's reach: a part that wears nothing reaches 0, so it keeps only its own pixels and clothing
    is cut away there, and so does a wrapped one; of several wearing the same human part each reaches 3 in a slot that
@@ -362,8 +370,8 @@ the earlier part winning a tie.
    part's shown pixels. For any other whose garment pixel lies on the human part but is hidden behind another one
    (a sleeve over the chest in a side view), take that part's nearest shown pixel instead, if it is within 4.
    A part that is not an extra and finds cloth of its own for less than three quarters of its shown pixels wears the
-   other side's if that gives more. A wrapped one wears the leg that gives more, fitted with rows and columns swapped
-   when it lies down in a side view.
+   other side's if that gives more. A wrapped one gets tones instead, which become pixels of a garment once one is
+   worn ("As built").
 5. **Write.** Red is `128 + sx - gx` and green `128 + sy - gy`, alpha 255, where `(sx, sy)` is the garment pixel and
    `(gx, gy)` the garment texel this map pixel covers before displacement: the map pixel itself at scale 1,
    `floor((p + 0.5) / 2)` at scale 2. Everything else stays transparent.

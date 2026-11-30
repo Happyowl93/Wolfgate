@@ -95,8 +95,8 @@ public sealed partial class BodyRigSystem
         /// <summary>Layers of gear worn on mounts, each shown in the facings that draw the part at its depth.</summary>
         public readonly Dictionary<string, (int Part, BodyRigDepth Depth, bool Hidden)> Gear = new();
 
-        /// <summary>The displacement layers of clothing refitted to the body, each with the state of its map.</summary>
-        public readonly Dictionary<string, string> Warped = new();
+        /// <summary>The displacement layers of what is refitted to the body, each with its map.</summary>
+        public readonly Dictionary<string, Warp> Warped = new();
 
         /// <summary>The refitted layers of flames: how they are without it.</summary>
         public readonly Dictionary<Enum, (Vector2 Scale, Vector2 Offset)> Flames = new();
@@ -355,10 +355,10 @@ public sealed partial class BodyRigSystem
     /// <summary>Clothing and held items that aren't drawn again stay at the anchors they were given before.</summary>
     private void KeepPlaced(Entity<SpriteComponent?> sprite, Worn old, Worn worn)
     {
-        foreach (var (key, state) in old.Warped)
+        foreach (var (key, warp) in old.Warped)
         {
-            worn.Warped[key] = state;
-            SetArt(sprite, key, worn.Variant.Maps, state);
+            worn.Warped[key] = warp;
+            SetMap(sprite, worn, key, warp);
         }
 
         foreach (var (key, veil) in old.Veiled)

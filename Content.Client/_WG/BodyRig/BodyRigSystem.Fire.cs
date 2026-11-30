@@ -56,7 +56,7 @@ public sealed partial class BodyRigSystem
                 };
             }
 
-            worn.Warped[mapKey] = BodyRigVariant.FireState;
+            worn.Warped[mapKey] = new Warp(-1, BodyRigVariant.FireState, null);
         }
     }
 

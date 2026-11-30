@@ -80,7 +80,7 @@ Entry points:
 - Client: `BodyRigSystem` (fetches and bakes bodies, kept as RSIs in `BodyRigResources`), `.Template` (the body a
   custom one starts from), `.Rsi` (reads sprites' pixels, packed ones too), `.Sprite` (hides the
   species' body and draws the composites, wounds and anchors), `.Clothing` (maps and anchors for worn and held
-  items), `.Motion` (which frame a body shows, and its art), `.Wrap` (which garments are long enough to wrap) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
+  items), `.Motion` (which frame a body shows, and its art), `.Wrap` (which garments are long enough to wrap, and the maps that put their cloth around parts) and `.Library`, which also keeps the studio's unsaved bodies for its dolls.
 
 `Tools/_WG/BodyRig/rig.py` and `bodies.py` are the offline experiment the design rests on; `wounds.py` makes the
 tiling wound textures.
@@ -129,6 +129,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigCVars.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigCVars.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigData.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigData.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigDistance.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigDistance.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigFabric.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigFabric.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigFire.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigFire.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigHuman.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigHuman.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigLoops.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigLoops.cs)
@@ -141,6 +142,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgerySystem.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigSwatch.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSwatch.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigWoundsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/FractureEffectSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs)
@@ -193,6 +195,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigAnimationTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigBakerTest.cs)
+- [`Content.Tests/_WG/BodyRig/BodyRigFabricTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigFabricTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigLoopTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigLoopTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigRulesTest.cs)
 - [`Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs`](../../../Content.Tests/_WG/BodyRig/BodyRigTestPixels.cs)

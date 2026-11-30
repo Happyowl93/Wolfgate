@@ -25,10 +25,16 @@ public sealed class BodyRigBaked
     public byte[][] Maps = Array.Empty<byte[]>();
 
     /// <summary>
-    /// The maps for garments too short to wrap around parts, which leave those parts and the legs on them bare; null
-    /// for a slot that wraps around none.
+    /// The maps for garments too short to wrap around parts, which leave the legs on those parts bare; null for a slot
+    /// that wraps around none.
     /// </summary>
     public byte[]?[] ShortMaps = Array.Empty<byte[]?>();
+
+    /// <summary>
+    /// Per pixel of a sheet the tone a wrapped part has there, as <see cref="BodyRigFabric"/> gives it; null for a slot
+    /// that wraps around none. The maps leave such parts bare: what is wrapped around them depends on the garment.
+    /// </summary>
+    public byte[]?[] Tones = Array.Empty<byte[]?>();
 
     /// <summary>The displacement map sheet of the flames.</summary>
     public byte[] Fire = Array.Empty<byte>();
@@ -57,9 +63,6 @@ public static class BodyRigBaker
 
     private const int Frame = BodyRigRules.FrameSize;
 
-    /// <summary>East and west, after south and north.</summary>
-    private const int FirstSide = 2;
-
     /// <param name="frame">The frame of an animation the body is in, in which nothing loops; null while it stands.</param>
     public static BodyRigBaked Bake(BodyRigData rig, BodyRigHuman human, ulong present, BodyRigFrame? frame = null)
     {
@@ -77,14 +80,18 @@ public static class BodyRigBaker
 
             Maps = new byte[BodyRigRules.WarpedSlots.Length][],
             ShortMaps = new byte[]?[BodyRigRules.WarpedSlots.Length],
+            Tones = new byte[]?[BodyRigRules.WarpedSlots.Length],
             Fire = new byte[BodyRigRules.SheetBytes(canvas)],
         };
 
         for (var s = 0; s < baked.Maps.Length; s++)
         {
             baked.Maps[s] = new byte[BodyRigRules.SheetBytes(canvas)];
-            if (BodyRigRules.Wraps(rig, s))
-                baked.ShortMaps[s] = new byte[BodyRigRules.SheetBytes(canvas)];
+            if (!BodyRigRules.Wraps(rig, s))
+                continue;
+
+            baked.ShortMaps[s] = new byte[BodyRigRules.SheetBytes(canvas)];
+            baked.Tones[s] = new byte[BodyRigRules.SheetBytes(canvas) / 4];
         }
 
         var showing = BodyRigRules.Showing(rig, present);
@@ -270,11 +277,11 @@ public static class BodyRigBaker
         }
 
         // Each part's silhouette fitted to a human part's; kept, as most parts wear the same one in every slot.
-        var made = new Dictionary<(int, BodyRigWear, bool), (int[] X, int[] Y)?>();
+        var made = new Dictionary<(int, BodyRigWear), (int[] X, int[] Y)?>();
 
-        (int[] X, int[] Y)? FitTo(int index, BodyRigWear wear, bool turned = false)
+        (int[] X, int[] Y)? FitTo(int index, BodyRigWear wear)
         {
-            if (made.TryGetValue((index, wear, turned), out var known))
+            if (made.TryGetValue((index, wear), out var known))
                 return known;
 
             var part = rig.Parts[index];
@@ -294,7 +301,7 @@ public static class BodyRigBaker
                 }
             }
 
-            return made[(index, wear, turned)] = turned ? FitTurned(target, source, canvas) : Fit(target, source, canvas);
+            return made[(index, wear)] = Fit(target, source, canvas);
         }
 
         for (var s = 0; s < BodyRigRules.WarpedSlots.Length; s++)
@@ -366,16 +373,16 @@ public static class BodyRigBaker
                 }
                 else if (worn == BodyRigWear.Wrap && BodyRigRules.Covers(s, worn))
                 {
-                    Write(Wrap(k), baked.Maps[s]);
+                    BodyRigFabric.Shade(rig, kept, k, shown, facing, baked.Tones[s]!);
                 }
             }
 
             // What a part wears of a human part: for each pixel it claims, the garment pixel, and whether that is
             // cloth that shows there on a human, or the nearest to it that does.
-            Dictionary<int, (int Pixel, bool Exact)> Sample(int k, BodyRigWear wear, bool loose, bool turned = false)
+            Dictionary<int, (int Pixel, bool Exact)> Sample(int k, BodyRigWear wear, bool loose)
             {
                 var cloth = new Dictionary<int, (int, bool)>();
-                if (FitTo(kept[k], wear, turned) is not { } fitted)
+                if (FitTo(kept[k], wear) is not { } fitted)
                     return cloth;
 
                 var p = (int) wear - 1;
@@ -429,14 +436,6 @@ public static class BodyRigBaker
                 return own == 0 ? 1 : (double) found / own;
             }
 
-            // The cloth of the leg seen best, along the part when it lies down in a side view.
-            Dictionary<int, (int Pixel, bool Exact)> Wrap(int k)
-            {
-                var right = Sample(k, BodyRigWear.RLeg, true, LiesDown(kept[k]));
-                var left = Sample(k, BodyRigWear.LLeg, true, LiesDown(kept[k]));
-                return Found(k, left) > Found(k, right) ? left : right;
-            }
-
             void Write(Dictionary<int, (int Pixel, bool Exact)> cloth, byte[] map)
             {
                 foreach (var (i, (at, _)) in cloth)
@@ -463,27 +462,6 @@ public static class BodyRigBaker
             }
 
             return false;
-        }
-
-        // In a side view, whether a part is wider than tall, as a barrel is.
-        bool LiesDown(int index)
-        {
-            if (facing < FirstSide)
-                return false;
-
-            int left = canvas, right = -1, top = canvas, bottom = -1;
-            for (var i = 0; i < size; i++)
-            {
-                var x = i % canvas;
-                var y = i / canvas;
-                if (!BodyRigRules.Opaque(rig.Parts[index], canvas, facing, x, y))
-                    continue;
-
-                (left, right) = (Math.Min(left, x), Math.Max(right, x));
-                (top, bottom) = (Math.Min(top, y), Math.Max(bottom, y));
-            }
-
-            return right - left > bottom - top;
         }
     }
 
@@ -525,29 +503,6 @@ public static class BodyRigBaker
         }
 
         return true;
-    }
-
-    /// <summary><see cref="Fit"/> with the source turned a quarter, its rows along the target's columns.</summary>
-    private static (int[] X, int[] Y)? FitTurned(bool[] target, bool[] source, int size)
-    {
-        var turned = new bool[target.Length];
-        for (var i = 0; i < target.Length; i++)
-        {
-            turned[i % size * size + i / size] = target[i];
-        }
-
-        if (Fit(turned, source, size) is not { } fitted)
-            return null;
-
-        var xs = new int[target.Length];
-        var ys = new int[target.Length];
-        for (var i = 0; i < target.Length; i++)
-        {
-            var from = i % size * size + i / size;
-            (xs[i], ys[i]) = (fitted.X[from], fitted.Y[from]);
-        }
-
-        return (xs, ys);
     }
 
     /// <summary>

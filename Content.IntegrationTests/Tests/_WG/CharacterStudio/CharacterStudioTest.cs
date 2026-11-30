@@ -520,13 +520,25 @@ public sealed class CharacterStudioTest : InteractionTest
             Assert.That(Map(2, "outerClothing"), Is.EqualTo("outerClothing"), "hardsuit");
             Assert.That(Map(3, "outerClothing"), Is.EqualTo("outerClothing-short"), "coat");
             Assert.That(Map(0, "shoes"), Is.EqualTo("shoes"));
+
+            // What is wrapped has a map of the garment's own, and the rest the body's.
+            Assert.That(Layer(2, "outerClothing").ActualRsi, Is.Not.EqualTo(Layer(0, "shoes").ActualRsi));
+            Assert.That(Layer(2, "outerClothing").ActualRsi, Is.Not.EqualTo(Layer(0, "jumpsuit").ActualRsi));
+            Assert.That(Layer(3, "outerClothing").ActualRsi, Is.EqualTo(Layer(0, "shoes").ActualRsi));
+            Assert.That(Layer(0, "jumpsuit").ActualRsi, Is.Not.EqualTo(Layer(0, "shoes").ActualRsi));
+            Assert.That(Layer(0, "jumpsuit").ActualRsi!.Size, Is.EqualTo(Layer(0, "shoes").ActualRsi!.Size));
         });
 
         string? Map(int doll, string slot)
         {
+            return Layer(doll, slot).State.Name;
+        }
+
+        SpriteComponent.Layer Layer(int doll, string slot)
+        {
             var sprite = CEntMan.GetComponent<SpriteComponent>(others[doll]!.Value);
             var keys = CEntMan.GetComponent<InventorySlotsComponent>(others[doll]!.Value).VisualLayerKeys[slot];
-            return sprite.LayerGetState(sprite.LayerMapGet(keys.First(key => key.EndsWith("-displacement")))).Name;
+            return (SpriteComponent.Layer) sprite[sprite.LayerMapGet(keys.First(key => key.EndsWith("-displacement")))];
         }
     }
 

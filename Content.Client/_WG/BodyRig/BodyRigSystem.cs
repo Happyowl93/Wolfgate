@@ -372,6 +372,8 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         // Nothing reads what was drawn again.
         KeepOwners(variant);
+        KeepCloth(variant.Cloth, baked);
+        variant.Bytes += variant.Cloth.Bytes;
         Discard(baked);
         AddPoses(variant);
         _variants[(key, present, tint)] = variant;
@@ -452,6 +454,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         for (var s = 0; s < baked.Maps.Length; s++)
         {
             baked.Maps[s] = Array.Empty<byte>();
+            baked.Tones[s] = null;
             // That there is one is still asked.
             if (baked.ShortMaps[s] != null)
                 baked.ShortMaps[s] = Array.Empty<byte>();
@@ -652,6 +655,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         _variantBytes -= variant.Bytes;
         Forget(variant.Body);
         Forget(variant.Maps);
+        DropCloth(variant.Cloth);
         foreach (var wound in variant.Wounds.Values)
         {
             Forget(wound);
@@ -727,6 +731,9 @@ public sealed class BodyRigVariant
 
     /// <summary>How far above its wearer's position the body reaches, in metres.</summary>
     public float Top;
+
+    /// <summary>What is wrapped around its parts.</summary>
+    public readonly BodyRigCloth Cloth = new();
 
     /// <summary>The size of its art.</summary>
     public long Bytes;

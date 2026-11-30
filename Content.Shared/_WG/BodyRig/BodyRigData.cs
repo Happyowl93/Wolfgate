@@ -53,7 +53,7 @@ public enum BodyRigDepth : byte
 /// <summary>
 /// The human part whose clothing a part wears, in the order the human base layers draw. None wears nothing and cuts
 /// clothing away where it lies; Under wears nothing either, but clothing goes over it as if it weren't there. Wrap
-/// wears the cloth of a garment's legs laid along the part, where the garment has legs.
+/// wears cloth in the colours of a garment's legs (<see cref="BodyRigFabric"/>), where the garment has legs.
 /// </summary>
 [Serializable, NetSerializable]
 public enum BodyRigWear : byte
