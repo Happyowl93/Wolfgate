@@ -7,6 +7,7 @@ using Content.Client._WG.BodyRig.UI;
 using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings.UI;
+using Content.Client._WG.UserInterface.Controls;
 using Content.Client.Inventory;
 using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.IntegrationTests.Tests.Interaction;
@@ -783,6 +784,15 @@ public sealed class CharacterStudioTest : InteractionTest
                     }
                 }
 
+                var rules = Descendants(_window).OfType<Label>().Single(l => l.Text == Loc.GetString("wg-character-studio-rules"));
+                Assert.That(rules.ClipText, Is.True);
+                rules.ClipText = false;
+                rules.Measure(Vector2Helpers.Infinity);
+                Assert.That(rules.Width, Is.GreaterThanOrEqualTo(rules.DesiredSize.X), "The rules are cut off.");
+                rules.ClipText = true;
+                _window.Measure(new Vector2(1240, 690));
+                _window.Arrange(UIBox2.FromDimensions(Vector2.Zero, new Vector2(1240, 690)));
+
                 foreach (var field in new[] { "_undoButton", "_wearButton", "_addMarking", "_errorButton", "_status", "_partName", "_colour" })
                 {
                     var control = Control<Control>(field);
@@ -1073,6 +1083,63 @@ public sealed class CharacterStudioTest : InteractionTest
                 Assert.That(bodies.ErrorText($"wg-body-rig-error-{error}"), Does.Not.Contain("{").And.Not.Contain("wg-body-rig"), error);
             }
         });
+    }
+
+    /// <summary>A part has a colour of its own on the dolls too, and colours picked in a row are one step.</summary>
+    [Test]
+    public async Task PartsHaveTheirOwnColour()
+    {
+        await Click("_customButton");
+        await Pick(StudioPick.Part(0));
+        Assert.That(Control<Control>("_tintColourRow").VisibleInTree, Is.False);
+        await Client.WaitPost(() => Doc.EditBody(body => body.Parts[0].Tint = BodyRigTint.Custom));
+        await Pick(StudioPick.Part(0));
+        Assert.That(Control<Control>("_tintColourRow").VisibleInTree, Is.True);
+
+        var picker = Control<WolfgateColorPicker>("_tintColour");
+        await Client.WaitPost(() =>
+        {
+            foreach (var colour in new[] { Color.Lime, Color.Blue, Color.Red })
+            {
+                picker.OnColorChanged!.Invoke(colour);
+                Invoke("FlushColour");
+            }
+        });
+
+        Assert.That(Doc.Body!.Parts[0].Colour, Is.EqualTo(0xFF0000));
+        Assert.That(picker.Color, Is.EqualTo(Color.Red));
+        Assert.That(Control<CustomMarkingCanvas>("_canvas").ArtTint, Is.EqualTo(Color.Red));
+
+        // The dolls are drawn with it: no green is left in what only this part shows.
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await WaitFor(() => Value("_localBody") == Doc.Body);
+        await Client.WaitAssertion(() =>
+        {
+            var alone = Doc.Body!.Clone();
+            alone.Parts.RemoveRange(1, alone.Parts.Count - 1);
+            alone.Anchors.Clear();
+            alone.Animations.Clear();
+            alone.Parts[0].Parent = -1;
+            var before = BodyRigRules.Tint(alone, Color.White, Color.White).Parts[0].Pixels;
+            Assert.That(Enumerable.Range(0, before.Length / 4).All(i => before[i * 4 + 1] == 0));
+            Assert.That(Enumerable.Range(0, before.Length / 4).Any(i => before[i * 4] > 0));
+            Assert.That(bodies.TryGetVariant((string) Value("_localKey")!, ulong.MaxValue, Color.White, Color.White, out var variant));
+            Assert.That(variant!.Rig.Parts[0].Pixels.Where((_, i) => i % 4 == 1), Has.All.Zero);
+        });
+
+        await Click("_undoButton");
+        Assert.That(Doc.Body!.Parts[0].Colour, Is.EqualTo(BodyRigRules.White));
+        Assert.That(Doc.Body.Parts[0].Tint, Is.EqualTo(BodyRigTint.Custom));
+        await Click("_redoButton");
+        Assert.That(Doc.Body!.Parts[0].Colour, Is.EqualTo(0xFF0000));
+
+        // One dragged about is taken after a moment, or at once by whatever else is done.
+        await Client.WaitPost(() => picker.OnColorChanged!.Invoke(Color.Lime));
+        await Pick(StudioPick.Body);
+        Assert.That(Doc.Body!.Parts[0].Colour, Is.EqualTo(0x00FF00));
+        Assert.That(StudioBody.Add(StudioDocument.Copy(Doc.Body), 0, "Part"), Is.EqualTo(Doc.Body.Parts.Count));
+        var kept = StudioBody.Extract(Doc.Body, 0);
+        Assert.That(kept.Parts[0].Colour, Is.EqualTo(0x00FF00), "A part takes its colour along.");
     }
 
     /// <summary>Saving the creator loads its character again, which the studio open on it outlives; another character doesn't keep it.</summary>

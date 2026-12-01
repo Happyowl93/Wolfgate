@@ -494,6 +494,8 @@ public sealed partial class CharacterStudioWindow
         var pixel = stroke.Pixel;
         if (stroke.Start)
         {
+            // Once the stroke is under way this would end it.
+            FlushColour();
             StopPlaying();
             _picking = false;
             if (stroke.Ctrl)
@@ -556,6 +558,7 @@ public sealed partial class CharacterStudioWindow
         _last = null;
         _picking = false;
         EndDrag();
+        FlushColour();
         if (!_stroking)
             return;
 

@@ -122,7 +122,7 @@ public sealed partial class BodyRigSystem
         if (_severedArt.TryGetValue(key, out var known))
             return known;
 
-        if (key.Item4 != 0)
+        if (key.Item4 != 0 || BodyRigRules.Takes(rig, BodyRigTint.Custom))
             rig = BodyRigRules.Tint(rig, limb.Skin, limb.Eyes);
 
         var showing = new bool[rig.Parts.Count];

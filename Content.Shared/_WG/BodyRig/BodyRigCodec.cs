@@ -46,6 +46,9 @@ public static class BodyRigCodec
     /// <summary>The version that added anatomy and flipped items. Likewise only written for bodies with any.</summary>
     private const byte AnatomyVersion = 9;
 
+    /// <summary>The version that added parts with a colour of their own. Likewise only written for bodies with any.</summary>
+    private const byte ColourVersion = 10;
+
     /// <summary>Which of a slot's anchors one is. Room for several of one organ: so far there is only the first.</summary>
     private const byte FirstAnchor = 0;
 
@@ -77,7 +80,8 @@ public static class BodyRigCodec
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        var version = HasAnatomy(rig) ? AnatomyVersion
+        var version = BodyRigRules.Takes(rig, BodyRigTint.Custom) ? ColourVersion
+            : HasAnatomy(rig) ? AnatomyVersion
             : Turns(rig) ? TurnVersion
             : rig.Count(BodyRigTrigger.Loop) > 0 ? LoopVersion
             : rig.Count(BodyRigTrigger.Pose) > 0 ? PoseVersion
@@ -102,6 +106,13 @@ public static class BodyRigCodec
 
             stream.WriteByte((byte) part.Abilities);
             stream.WriteByte((byte) part.Tint);
+            if (part.Tint == BodyRigTint.Custom)
+            {
+                stream.WriteByte((byte) (part.Colour >> 16));
+                stream.WriteByte((byte) (part.Colour >> 8));
+                stream.WriteByte((byte) part.Colour);
+            }
+
             WriteText(stream, part.Mount);
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
@@ -284,7 +295,7 @@ public static class BodyRigCodec
             }
 
             var version = bytes[at++];
-            if (version is < FirstVersion or > AnatomyVersion)
+            if (version is < FirstVersion or > ColourVersion)
                 return null;
 
             var png = bytes[at++] == 1;
@@ -319,6 +330,13 @@ public static class BodyRigCodec
                 {
                     part.Abilities = (BodyRigAbility) bytes[at++];
                     part.Tint = (BodyRigTint) bytes[at++];
+                    if (part.Tint == BodyRigTint.Custom)
+                    {
+                        if (version < ColourVersion)
+                            return null;
+
+                        part.Colour = bytes[at++] << 16 | bytes[at++] << 8 | bytes[at++];
+                    }
                 }
 
                 if (version >= MountVersion)

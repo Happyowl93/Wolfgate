@@ -4,6 +4,7 @@ using Content.Client._WG.BodyRig;
 using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
+using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.CustomMarkings;
@@ -11,6 +12,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Utility;
+using Timer = Robust.Shared.Timing.Timer;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
@@ -49,6 +51,8 @@ public sealed partial class CharacterStudioWindow
     private CheckBox _holds = default!;
     private CheckBox _moves = default!;
     private OptionButton _tint = default!;
+    private Control _tintColourRow = default!;
+    private WolfgateColorPicker _tintColour = default!;
     private OptionButton _mount = default!;
     private Button _placeMount = default!;
     private Button _keepPart = default!;
@@ -86,6 +90,20 @@ public sealed partial class CharacterStudioWindow
     private OptionButton _placement = default!;
     private Label _placementSummary = default!;
     private Button _largeCanvas = default!;
+
+    private static readonly TimeSpan ColourDelay = TimeSpan.FromMilliseconds(60);
+
+    /// <summary>How soon after a colour another one belongs to the same step.</summary>
+    private static readonly TimeSpan ColourRun = TimeSpan.FromSeconds(1);
+
+    /// <summary>The colour picked for the part and not in the document yet.</summary>
+    private int? _dueColour;
+
+    /// <summary>The part last coloured, when, and the number of its step.</summary>
+    private StudioPick? _coloured;
+
+    private TimeSpan _colouredAt;
+    private int _colourRun;
 
     private const int RightAngle = 90;
 
@@ -191,6 +209,9 @@ public sealed partial class CharacterStudioWindow
             on => EditBody(body => StudioBody.SetAbility(body, _pick.Id, BodyRigAbility.Moves, on)));
         _tint = Options<BodyRigTint>("wg-character-studio-tint", tint => EditPart(part => part.Tint = tint));
         _tint.ToolTip = Loc.GetString("wg-character-studio-tint-tooltip");
+        _tintColour = new WolfgateColorPicker(false);
+        _tintColour.OnColorChanged += ColourPart;
+        _tintColourRow = Field("wg-character-studio-tint-colour", _tintColour);
 
         _mount = new OptionButton { HorizontalExpand = true };
         _mountTypes.Add("");
@@ -239,6 +260,7 @@ public sealed partial class CharacterStudioWindow
             _holds,
             _moves,
             Field("wg-character-studio-tint", _tint),
+            _tintColourRow,
             Row(FieldLabel("wg-character-studio-mount"), _mount, _placeMount));
         // Few bodies need these, so they are put away until asked for.
         cells.Visible = false;
@@ -335,6 +357,7 @@ public sealed partial class CharacterStudioWindow
                 TurnButton("wg-character-studio-anchor-turn-right", RightAngle)),
             _anchorFlips,
             Row(_anchorHides, _anchorHidden),
+            Warning("wg-character-studio-anchor-rules"),
             _anatomy,
             Row(same, _anchorMirror, _anchorReset),
             _anchorNote);
@@ -423,6 +446,8 @@ public sealed partial class CharacterStudioWindow
         _side.SelectId((int) part.Side);
         _attached.Text = part.Parent < 0 ? Loc.GetString("wg-character-studio-attached-none") : PartName(part.Parent);
         _tint.SelectId((int) part.Tint);
+        _tintColourRow.Visible = part.Tint == BodyRigTint.Custom;
+        _tintColour.Color = BodyRigRules.FromColour(part.Colour);
         FillAbility(body, part, _holds, BodyRigAbility.Holds, _bodies.Limits.MaxHolders);
         FillAbility(body, part, _moves, BodyRigAbility.Moves, _bodies.Limits.MaxMovers);
         FillMount(body, part);
@@ -431,6 +456,41 @@ public sealed partial class CharacterStudioWindow
             _depth[f].SelectId((int) part.Depth[f]);
             _order[f].OverrideValue(part.Order[f]);
         }
+    }
+
+    /// <summary>
+    /// Gives the picked part a colour of its own. One dragged about changes on every move of the mouse, and each change
+    /// redraws the body, so only the last of some moves is taken.
+    /// </summary>
+    private void ColourPart(Color colour)
+    {
+        if (PickedPart is not { Tint: BodyRigTint.Custom })
+            return;
+
+        var waits = _dueColour != null;
+        _dueColour = BodyRigRules.ToColour(colour);
+        if (!waits)
+            Timer.Spawn(ColourDelay, FlushColour, _closed.Token);
+    }
+
+    /// <summary>Takes the colour that waits, if one does. Colours picked shortly after one another are one step.</summary>
+    private void FlushColour()
+    {
+        if (_dueColour is not { } colour)
+            return;
+
+        _dueColour = null;
+        if (PickedPart is not { Tint: BodyRigTint.Custom } part || part.Colour == colour)
+            return;
+
+        var now = _timing.RealTime;
+        if (_coloured != _pick || now - _colouredAt > ColourRun)
+            _colourRun++;
+
+        (_coloured, _colouredAt) = (_pick, now);
+        EndStroke();
+        _doc.EditBody(body => body.Parts[_pick.Id].Colour = colour, _colourRun);
+        AfterEdit();
     }
 
     /// <summary>An ability a part's kind always has, can't have or has no room for is greyed, with why.</summary>

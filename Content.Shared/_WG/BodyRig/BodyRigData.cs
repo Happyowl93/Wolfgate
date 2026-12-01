@@ -73,13 +73,16 @@ public enum BodyRigWear : byte
     Wrap,
 }
 
-/// <summary>The wearer's colour that a part's art is multiplied by, as species parts are.</summary>
+/// <summary>The colour that a part's art is multiplied by: one of the wearer's, as species parts are, or the part's own.</summary>
 [Serializable, NetSerializable]
 public enum BodyRigTint : byte
 {
     None,
     Skin,
     Eyes,
+
+    /// <summary>The part's own colour, <see cref="BodyRigPart.Colour"/>.</summary>
+    Custom,
 }
 
 /// <summary>Where a rigid clothing slot, the hair or a held item sits on a body.</summary>
@@ -228,8 +231,11 @@ public sealed class BodyRigPart
 
     public BodyRigAbility Abilities;
 
-    /// <summary>Which of the wearer's colours the art is multiplied by.</summary>
+    /// <summary>Which colour the art is multiplied by.</summary>
     public BodyRigTint Tint;
+
+    /// <summary>The colour of <see cref="BodyRigTint.Custom"/>, as 0xRRGGBB. Nothing else uses or stores it.</summary>
+    public int Colour = BodyRigRules.White;
 
     public BodyRigSide Side;
 
@@ -267,6 +273,7 @@ public sealed class BodyRigPart
             Kind = Kind,
             Abilities = Abilities,
             Tint = Tint,
+            Colour = Colour,
             Mount = Mount,
             Side = Side,
             Parent = Parent,

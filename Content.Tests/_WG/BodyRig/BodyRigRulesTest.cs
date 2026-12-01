@@ -506,6 +506,61 @@ public sealed class BodyRigRulesTest
         Assert.That(read.Animations[0].Frames[0].GetAnchor(BodyRigAnchorSlot.Penis)!.View[2], Is.EqualTo(1));
     }
 
+    /// <summary>A part's own colour is stored in a version of its own; bodies without any are stored as they were.</summary>
+    [Test]
+    public void OwnColoursAreStored([Values] bool png)
+    {
+        var rig = Simple();
+        rig.Parts[0].Tint = BodyRigTint.Skin;
+        rig.Parts[0].Colour = 0x123456;
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(BodyRigCodec.Encode(rig, png)[4], Is.EqualTo(4), "Its hash would change.");
+
+        rig.Parts[1].Tint = BodyRigTint.Custom;
+        rig.Parts[1].Colour = 0xFE8001;
+        Assert.That(Check(rig), Is.Null);
+        var bytes = BodyRigCodec.Encode(rig, png);
+        Assert.That(bytes[4], Is.EqualTo(10));
+        var read = BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read)!;
+        Assert.That(BodyRigCodec.Encode(read, png), Is.EqualTo(bytes));
+        Assert.That(read.Parts[1].Tint, Is.EqualTo(BodyRigTint.Custom));
+        Assert.That(read.Parts[1].Colour, Is.EqualTo(0xFE8001));
+        Assert.That(read.Parts[0].Colour, Is.EqualTo(BodyRigRules.White), "Only a colour that shows is stored.");
+        Assert.That(read.Clone().Parts[1].Colour, Is.EqualTo(0xFE8001));
+
+        // An older version had no room for it.
+        bytes[4] = 9;
+        Assert.That(BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read), Is.Null);
+
+        rig.Parts[1].Colour = 0x1000000;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+        rig.Parts[1].Colour = -1;
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+    }
+
+    /// <summary>A part's own colour is the same on every wearer, and nothing is lost between it and the colour picked.</summary>
+    [Test]
+    public void OwnColoursTint()
+    {
+        var rig = Simple();
+        rig.Parts[1].Tint = BodyRigTint.Custom;
+        rig.Parts[1].Colour = 0xFF0000;
+        var tinted = BodyRigRules.Tint(rig, Color.Blue, Color.Green);
+        Assert.That(tinted.Parts[0].Pixels, Is.EqualTo(rig.Parts[0].Pixels));
+        for (var i = 0; i < rig.Parts[1].Pixels.Length; i += 4)
+        {
+            Assert.That(tinted.Parts[1].Pixels[i], Is.EqualTo(rig.Parts[1].Pixels[i]));
+            Assert.That(tinted.Parts[1].Pixels[i + 1], Is.Zero);
+            Assert.That(tinted.Parts[1].Pixels[i + 3], Is.EqualTo(rig.Parts[1].Pixels[i + 3]));
+        }
+
+        for (var value = 0; value <= byte.MaxValue; value++)
+        {
+            var colour = value << 16 | (255 - value) << 8 | value;
+            Assert.That(BodyRigRules.ToColour(BodyRigRules.FromColour(colour)), Is.EqualTo(colour));
+        }
+    }
+
     [Test]
     public void BrokenAnatomyIsRejected()
     {

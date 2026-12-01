@@ -265,6 +265,26 @@ public static class BodyRigRules
         return part.Pixels[PixelIndex(canvas, facing, x, y) + 3] > 0;
     }
 
+    /// <summary>The colour that changes no art, as 0xRRGGBB, and the largest there is.</summary>
+    public const int White = 0xFFFFFF;
+
+    /// <summary>A colour as a part has it, without its alpha.</summary>
+    public static int ToColour(Color colour)
+    {
+        return Channel(colour.R) << 16 | Channel(colour.G) << 8 | Channel(colour.B);
+    }
+
+    private static int Channel(float value)
+    {
+        return (int) MathF.Round(Math.Clamp(value, 0f, 1f) * byte.MaxValue);
+    }
+
+    /// <summary>A part's own colour.</summary>
+    public static Color FromColour(int colour)
+    {
+        return new Color((byte) (colour >> 16), (byte) (colour >> 8), (byte) colour);
+    }
+
     /// <summary>The colour a part's art is multiplied by on a wearer with this skin and these eyes.</summary>
     public static Color TintOf(BodyRigPart part, Color skin, Color eyes)
     {
@@ -272,17 +292,18 @@ public static class BodyRigRules
         {
             BodyRigTint.Skin => skin,
             BodyRigTint.Eyes => eyes,
+            BodyRigTint.Custom => FromColour(part.Colour),
             _ => Color.White,
         };
     }
 
-    /// <summary>Whether any part of a body takes one of the wearer's colours.</summary>
+    /// <summary>Whether any part of a body is multiplied by a colour of this kind.</summary>
     public static bool Takes(BodyRigData rig, BodyRigTint tint)
     {
         return rig.Parts.Exists(part => part.Tint == tint);
     }
 
-    /// <summary>A copy of a body with the parts that take the wearer's skin or eye colour multiplied by it.</summary>
+    /// <summary>A copy of a body with the parts that take the wearer's skin or eye colour, or have one of their own, multiplied by it.</summary>
     public static BodyRigData Tint(BodyRigData rig, Color skin, Color eyes)
     {
         var tinted = rig.Clone();
@@ -647,6 +668,7 @@ public static class BodyRigRules
             if (part?.Pixels == null || part.Depth == null || part.Order == null
                 || part.Pixels.Length != bytes || part.Depth.Length != Facings || part.Order.Length != Facings
                 || !Enum.IsDefined(part.Kind) || !Enum.IsDefined(part.Side) || !Enum.IsDefined(part.Tint)
+                || part.Colour is < 0 or > White
                 || part.Wears?.Length != WarpedSlots.Length || !Array.TrueForAll(part.Wears, wear => Enum.IsDefined(wear))
                 || (part.Abilities & ~(BodyRigAbility.Holds | BodyRigAbility.Moves)) != 0
                 || !IsValidMount(part.Mount)

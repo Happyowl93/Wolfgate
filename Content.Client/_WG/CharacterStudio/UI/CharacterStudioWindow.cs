@@ -33,6 +33,9 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Icons are shown at their drawn size, so that all of it fits a 1280x720 screen.</summary>
     private const int IconScale = 1;
 
+    /// <summary>How much of the title bar the rules get for each share of the title.</summary>
+    private const float RulesShare = 5;
+
     private const float LeftWidth = 232;
     private const float RightWidth = 440;
 
@@ -125,6 +128,15 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         columns.VerticalExpand = true;
         if (_statsBeside)
             columns.AddChild(_statsCard);
+
+        // In the title bar, as a small screen has no height to spare for it. The title is short and takes the rest.
+        var rules = Warning("wg-character-studio-rules");
+        rules.HorizontalExpand = true;
+        rules.SizeFlagsStretchRatio = RulesShare;
+        rules.VerticalAlignment = VAlignment.Center;
+        var header = TitleLabel.Parent!;
+        header.AddChild(rules);
+        rules.SetPositionInParent(TitleLabel.GetPositionInParent() + 1);
 
         Contents.AddChild(new BoxContainer
         {
@@ -428,6 +440,20 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         var label = new RichTextLabel { HorizontalExpand = true };
         label.SetMessage(Loc.GetString(loc));
         return label;
+    }
+
+    /// <summary>A line in red, which shows whole when pointed at if it doesn't fit.</summary>
+    private static Label Warning(string loc)
+    {
+        var text = Loc.GetString(loc);
+        return new Label
+        {
+            Text = text,
+            ToolTip = text,
+            ClipText = true,
+            MouseFilter = MouseFilterMode.Pass,
+            StyleClasses = { "Danger" },
+        };
     }
 
     /// <summary>Groups controls using the character creator's inset panels.</summary>

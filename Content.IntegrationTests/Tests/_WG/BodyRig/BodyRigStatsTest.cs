@@ -153,6 +153,13 @@ public sealed class BodyRigStatsTest : InteractionTest
                 Assert.That(some.Stats, Is.Not.Empty);
                 Assert.That(some.Stats, Has.None.Matches<BodyRigStat>(s => s.Tone == BodyRigStatTone.Same));
                 Assert.That(all.Stats, Is.SupersetOf(some.Stats));
+                // Nothing has more than two decimals.
+                foreach (var line in all.Children.OfType<BoxContainer>())
+                {
+                    var texts = line.Children.OfType<Label>().Select(l => l.Text).Append(line.ToolTip);
+                    Assert.That(texts, Has.None.Match(@"[.,]\d{3}"));
+                }
+
                 // A line each, under the names of their groups.
                 Assert.That(all.Children.Count(c => c is BoxContainer), Is.EqualTo(all.Stats.Count));
                 Assert.That(all.Children.Where(c => c is BoxContainer).Select(c => c.MouseFilter),

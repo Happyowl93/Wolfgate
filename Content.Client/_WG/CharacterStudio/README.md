@@ -20,8 +20,8 @@ under the layer list, makes a decoration part of one, on its limb and in the col
 - **Anatomy** is listed among the anchors only for the organs the character has and only while the player is shown
   anatomy at all. It starts where the game puts it; **On** says the part, **View** the side of the art that shows in the
   facing, **Draw** what it is in front of, and **Automatic position** goes back.
-- The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
-  mount, and under Advanced where it draws; a marking's placement and frames.
+- The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its color
+  (as drawn, the skin's, the eyes' or a custom one, so that art drawn in gray can be shared and colored), its gear mount, and under Advanced where it draws; a marking's placement and frames.
 - **Animations**, at the top of the inspector, holds the frames the game plays while the character walks, and the poses
   it strikes on request, and the loops of parts. Press **New loop** with a part picked to have that part move by itself, and
   choose under **Plays** when it does. Press **Make frames** for a walk or **New pose** for a pose, which gets a name, what comes after its
@@ -42,6 +42,8 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   parts can also go to a `.wgbody` file in the CharacterStudio folder of the game data, and be imported from one.
 - **Unsaved work** is kept on the player's disk five seconds after an edit (`CharacterStudio/draft-<server>-<account>-<slot>.bin`), and
   offered when the studio opens again after a crash or a lost connection.
+
+A red line in the title bar, and one in the anchors' inspector, remind players of the rules on exploits and lore.
 
 Without `wg.body_rig.enabled` the studio only edits markings.
 

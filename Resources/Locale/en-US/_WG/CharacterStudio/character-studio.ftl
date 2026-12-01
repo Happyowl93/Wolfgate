@@ -1,4 +1,5 @@
 wg-character-studio-title = Character studio
+wg-character-studio-rules = Follow the server rules and lore. Do not use bodies or markings as an exploit. For example, do not hide worn items.
 
 ## Library and saving
 
@@ -241,10 +242,12 @@ wg-character-studio-holds-tooltip = This part is a hand. It can hold and use ite
 wg-character-studio-moves = Supports the body
 wg-character-studio-moves-tooltip = The character stands and moves on this part, as on a leg. Set its shoes in Clothing mode.
 wg-character-studio-tint = Color
-wg-character-studio-tint-tooltip = The game colors the art with the skin color or the eye color of the character. Draw the art in light gray. To keep the colors of the art, select As drawn.
+wg-character-studio-tint-tooltip = The game colors the art with the skin color or the eye color of the character, or with a color that you select for this part. Draw the art in light gray. To keep the colors of the art, select As drawn.
 wg-character-studio-tint-none = As drawn
 wg-character-studio-tint-skin = Skin color
 wg-character-studio-tint-eyes = Eye color
+wg-character-studio-tint-custom = Custom color
+wg-character-studio-tint-colour = Custom color
 wg-character-studio-mount = Gear mount
 wg-character-studio-mount-none = None
 wg-character-studio-mount-tooltip = An inventory slot on this part for special gear. If your character loses the part, the gear drops.
@@ -347,6 +350,7 @@ wg-character-studio-anchor-hides = Hide in this facing
 wg-character-studio-anchor-hides-tooltip = Do not show this item in this facing.
 wg-character-studio-anchor-hidden = Hide in all
 wg-character-studio-anchor-hidden-tooltip = Do not show this item in any facing.
+wg-character-studio-anchor-rules = Do not hide worn items to get an advantage.
 wg-character-studio-anchor-flips = Flip in this facing
 wg-character-studio-anchor-flips-tooltip = Mirror the item left to right in this facing. The game mirrors the item first and then turns it.
 wg-character-studio-anchor-part = On

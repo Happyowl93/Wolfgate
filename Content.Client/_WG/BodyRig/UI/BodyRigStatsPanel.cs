@@ -180,10 +180,16 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
     {
         return new (string, object)[]
         {
-            ("number", Math.Abs(stat.Number)),
+            ("number", Rounded(Math.Abs(stat.Number))),
             ("sign", stat.Number < 0 ? "minus" : "plus"),
-            ("extra", stat.Extra),
+            ("extra", Rounded(stat.Extra)),
             ("name", stat.Name),
         };
+    }
+
+    /// <summary>A number with two decimals at most. A float would get its rounding error back as Fluent widens it.</summary>
+    private static double Rounded(float number)
+    {
+        return Math.Round((double) number, 2);
     }
 }

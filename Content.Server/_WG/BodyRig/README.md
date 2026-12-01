@@ -8,7 +8,7 @@ Players build them in the character studio (`CharacterStudio`), from the **Custo
 card. A body starts as all the character's doll draws but its hair: the parts of its species, its eyes and its
 markings, tinted by its skin and eye colour. After that its species markings are hidden, all but hair and facial hair;
 the creator's Markings tab says so, and the studio adds one as a part. Each part has four facings
-of art, a kind (what it is in play), a side, a parent, the human part whose clothing it wears in each slot
+of art, a kind (what it is in play), a color it is multiplied by (the wearer's skin or eyes, or one of its own), a side, a parent, the human part whose clothing it wears in each slot
 and a layer per facing.
 A limb hangs from what it is drawn on and is lost with it. A **body segment** is for a large part that isn't a limb: it
 is hit, hurt and cut off by itself, has no organs, and takes the limbs on it along. Clothing hangs over it, and is

@@ -58,6 +58,9 @@ public sealed class StudioDocument
     private int _lastKey;
     private int _lastSource;
 
+    /// <summary>The run of edits that the last step is made of, or null when it is a single one.</summary>
+    private int? _run;
+
     /// <summary>The custom body, or null for the species' own. Read only: change it through <see cref="EditBody"/>.</summary>
     public BodyRigData? Body => _state.Body;
 
@@ -137,6 +140,7 @@ public sealed class StudioDocument
     {
         var saved = new Source(key, entry, hash, body, name);
         EachStep(state => state.Source.Key == key ? state with { Source = saved } : state);
+        _run = null;
         if (BodyKey != key)
             return false;
 
@@ -175,7 +179,8 @@ public sealed class StudioDocument
     }
 
     /// <summary>Changes a copy of the body, as a step of its own.</summary>
-    public void EditBody(Action<BodyRigData> edit)
+    /// <param name="run">Edits made one after another under the same number are one step, such as a colour dragged about.</param>
+    public void EditBody(Action<BodyRigData> edit, int? run = null)
     {
         if (Body == null)
             return;
@@ -183,7 +188,10 @@ public sealed class StudioDocument
         var copy = Copy(Body);
         edit(copy);
         StudioBody.PruneLoops(copy);
-        Push();
+        if (run == null || run != _run)
+            Push();
+
+        _run = run;
         _state = _state with { Body = copy };
     }
 
@@ -254,6 +262,7 @@ public sealed class StudioDocument
         if (from.Count == 0)
             return false;
 
+        _run = null;
         to.Add(_state);
         _state = from[^1];
         from.RemoveAt(from.Count - 1);
@@ -267,6 +276,7 @@ public sealed class StudioDocument
             _undo.RemoveAt(0);
 
         _redo.Clear();
+        _run = null;
     }
 
     /// <summary>A copy of a body whose parts share their pixels with it, so an edit that changes pixels replaces them.</summary>

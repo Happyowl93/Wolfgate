@@ -311,7 +311,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             return true;
         }
 
-        if (tint != 0)
+        if (tint != 0 || BodyRigRules.Takes(rig, BodyRigTint.Custom))
             rig = BodyRigRules.Tint(rig, skin, eyes);
 
         var baked = BodyRigBaker.Bake(rig, human, present);
@@ -364,7 +364,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         return true;
     }
 
-    /// <summary>The wearer's colours that some part takes, as only those tell variants apart.</summary>
+    /// <summary>The wearer's colours that some part takes, as only those tell variants apart: a part's own are in the key.</summary>
     private static ulong TintOf(BodyRigData rig, Color skin, Color eyes)
     {
         var tint = 0UL;
