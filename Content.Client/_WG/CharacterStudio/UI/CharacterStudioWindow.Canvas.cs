@@ -206,11 +206,11 @@ public sealed partial class CharacterStudioWindow
 
             // Art at the hair anchor is drawn on upright, so the doll lies as it does from there.
             var hair = _markings.HairPlace(doll, Placement, Art.Size, Facing);
-            middle += BodyRigPose.Turned(-(Vector2) hair.Move, -hair.Turn) * cell;
+            middle += hair.Find(-(Vector2) hair.Move) * cell;
             var sprite = _entMan.GetComponent<SpriteComponent>(doll);
             var rotation = sprite.Rotation;
             sprites.SetRotation((doll, sprite), rotation + Angle.FromDegrees(hair.Turn));
-            handle.DrawEntity(doll, middle, new Vector2(cell, cell), Angle.Zero, Angle.Zero, Directions[Facing]);
+            handle.DrawEntity(doll, middle, new Vector2(hair.Flip ? -cell : cell, cell), Angle.Zero, Angle.Zero, Directions[Facing]);
             sprites.SetRotation((doll, sprite), rotation);
         }
 
@@ -296,7 +296,7 @@ public sealed partial class CharacterStudioWindow
     private Vector2 PinOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
         var place = PlaceOf(body, slot, part);
-        var pin = FromMiddle(body, slot, part, place.Turn) + HumanMiddle(body) + (Vector2) place.Move;
+        var pin = FromMiddle(body, slot, part, place) + HumanMiddle(body) + (Vector2) place.Move;
         return _dragAnchor == (slot, part) ? pin + _dragged : pin;
     }
 
@@ -307,17 +307,39 @@ public sealed partial class CharacterStudioWindow
     }
 
     /// <summary>Where the middle of an item's art is from the middle of its sprite, turned so far.</summary>
-    private Vector2 FromMiddle(BodyRigData body, BodyRigAnchorSlot slot, int part, int turn)
+    private Vector2 FromMiddle(BodyRigData body, BodyRigAnchorSlot slot, int part, BodyRigPlace place)
     {
-        var middle = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing).Middle;
-        return BodyRigPose.Turned(middle - new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2, turn);
+        var middle = SampleOf(body, slot, part, place).Middle;
+        return place.Put(middle - new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2);
+    }
+
+    /// <summary>The sprites an item is shown by as it sits there, the first at the bottom, and the middle of their art.</summary>
+    private (List<(Texture Texture, Color Color)> Textures, Vector2 Middle) SampleOf(BodyRigData body, BodyRigAnchorSlot slot, int part, BodyRigPlace place)
+    {
+        var facing = place.View > 0 ? place.View - 1 : Facing;
+        return BodyRigRules.IsAnatomy(slot)
+            ? _samples.Get(slot, _dolls[Facing], facing)
+            : _samples.Get(slot, part >= 0 ? body.Parts[part] : null, facing);
+    }
+
+    /// <summary>The anchor of a slot as the body stands; for anatomy without one, where it goes by itself.</summary>
+    private BodyRigAnchor? StandingAnchor(BodyRigData body, BodyRigAnchorSlot slot, int part)
+    {
+        if (body.GetAnchor(slot, part) is var known && (known != null || !BodyRigRules.IsAnatomy(slot)))
+            return known;
+
+        // Found from the art, which is too much for each time the screen is drawn.
+        if (!_ownPlaces.TryGetValue(slot, out var place))
+            _ownPlaces[slot] = place = BodyRigAnatomy.Default(body, slot);
+
+        return place;
     }
 
     /// <summary>How an item sits in the facing and the frame shown, moved along with the part it is on.</summary>
     private BodyRigPlace PlaceOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
         var place = new BodyRigPlace();
-        place.Add(body.GetAnchor(slot, part), Facing);
+        place.Add(StandingAnchor(body, slot, part), Facing);
         if (PoseFrame is not { } frame)
             return place;
 
@@ -335,16 +357,19 @@ public sealed partial class CharacterStudioWindow
         foreach (var (slot, part) in _anchorChoices)
         {
             var place = PlaceOf(body, slot, part);
-            var (texture, middle) = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, Facing);
-            if (texture == null || place.Hidden)
+            if (place.Hidden)
                 continue;
 
-            // The sprite's own middle, which it is turned about, from that of its art.
-            var off = BodyRigPose.Turned((Vector2) texture.Size / 2 - middle, place.Turn);
-            var box = UIBox2.FromDimensions(
-                FromBody(PinOf(body, slot, part) + off - (Vector2) texture.Size / 2) * cell,
-                (Vector2) texture.Size * cell);
-            CustomMarkingCanvas.DrawTurned(handle, texture, box, Angle.FromDegrees(place.Turn), Color.White.WithAlpha(0.85f));
+            var (textures, middle) = SampleOf(body, slot, part, place);
+            foreach (var (texture, color) in textures)
+            {
+                // The sprite's own middle, which it is turned about, from that of its art.
+                var off = place.Put((Vector2) texture.Size / 2 - middle);
+                var box = UIBox2.FromDimensions(
+                    FromBody(PinOf(body, slot, part) + off - (Vector2) texture.Size / 2) * cell,
+                    (Vector2) texture.Size * cell);
+                CustomMarkingCanvas.DrawTurned(handle, texture, box, Angle.FromDegrees(place.Turn), color.WithAlpha(0.85f * color.A), place.Flip);
+            }
         }
 
         foreach (var (slot, part) in _anchorChoices)

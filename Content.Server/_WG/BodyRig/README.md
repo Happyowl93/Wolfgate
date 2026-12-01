@@ -22,7 +22,9 @@ side takes the place of one that is gone, abilities, name and art included. The 
 the limbs that are missing. The biofabricator and the robotics fabricator make tails and segments; what hung from a lost
 segment is put back on it limb by limb. A head goes back on by its own surgery.
 Any kind but decoration, the torso and the head can be given abilities: **Holds** makes it a hand, **Moves** a leg
-(a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn and hide rigid items, hair, held items and mounted gear, per facing and per frame. Saving stores the body
+(a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn, flip and hide rigid items, hair, held items, mounted gear and anatomy, per facing and per frame.
+Anatomy can be on any part, shown from any side and drawn in front of or behind its part; a body that says nothing of it
+has it where its shape suggests (`BodyRigAnatomy`). Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the
 profile names the hash it wears. Saving an entry again doesn't count towards `wg.body_rig.daily_limit`, and of what it
 replaced only the last ten bodies stay stored until the cleanup.
@@ -121,6 +123,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 ### Shared
 
 - [`Content.Shared/_WG/BodyRig/BodyRigAdmin.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAdmin.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigAnatomy.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAnatomy.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigAnimation.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigAnimation.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigBaker.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBaker.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigBodyEvents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigBodyEvents.cs)
@@ -162,6 +165,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigPixels.cs`](../../../Content.Client/_WG/BodyRig/BodyRigPixels.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigResources.cs`](../../../Content.Client/_WG/BodyRig/BodyRigResources.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSpriteView.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSpriteView.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Anatomy.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Anatomy.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Clothing.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Copies.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Copies.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.cs)
@@ -182,6 +186,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigAnatomyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigAnatomyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)

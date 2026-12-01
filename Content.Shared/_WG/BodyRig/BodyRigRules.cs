@@ -142,6 +142,12 @@ public static class BodyRigRules
         return SlotAnchors.TryGetValue(slot, out var anchor) ? anchor : null;
     }
 
+    /// <summary>Whether a slot's anchor places anatomy, which has a part of its own standing and none in a frame.</summary>
+    public static bool IsAnatomy(BodyRigAnchorSlot slot)
+    {
+        return slot is BodyRigAnchorSlot.Breasts or BodyRigAnchorSlot.Penis or BodyRigAnchorSlot.Vagina;
+    }
+
     /// <summary>Whether a slot's anchors are each for one part, rather than for the body.</summary>
     public static bool IsPartAnchor(BodyRigAnchorSlot slot)
     {
@@ -740,7 +746,7 @@ public static class BodyRigRules
         }
 
         fault = -1;
-        if (CheckAnchors(rig, rig.Anchors) is { } misplaced)
+        if (CheckAnchors(rig, rig.Anchors, false) is { } misplaced)
             return misplaced;
 
         // Their order means nothing, so equal bodies store equal bytes.
@@ -787,13 +793,14 @@ public static class BodyRigRules
     }
 
     /// <summary>What is wrong with where items sit, standing or in a frame, if anything. Puts them in the form they are stored in.</summary>
-    private static string? CheckAnchors(BodyRigData rig, List<BodyRigAnchor> anchors)
+    private static string? CheckAnchors(BodyRigData rig, List<BodyRigAnchor> anchors, bool frame)
     {
         var seen = new HashSet<(BodyRigAnchorSlot, int)>();
         foreach (var anchor in anchors)
         {
             if (anchor?.X?.Length != Facings || anchor.Y?.Length != Facings || anchor.Turn?.Length != Facings
-                || anchor.Hides?.Length != Facings || !Enum.IsDefined(anchor.Slot))
+                || anchor.Hides?.Length != Facings || anchor.Flips?.Length != Facings || anchor.View?.Length != Facings
+                || !Enum.IsDefined(anchor.Slot) || !Enum.IsDefined(anchor.Draw))
             {
                 return "wg-body-rig-error-invalid";
             }
@@ -803,18 +810,31 @@ public static class BodyRigRules
                 if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count || !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
                     return "wg-body-rig-error-invalid";
             }
-            else
+            else if (!IsAnatomy(anchor.Slot) || frame)
             {
                 anchor.Part = -1;
             }
+            else if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count)
+            {
+                return "wg-body-rig-error-invalid";
+            }
 
-            if (!seen.Add((anchor.Slot, anchor.Part)))
+            if (!IsAnatomy(anchor.Slot) || frame)
+                anchor.Draw = BodyRigDraw.Top;
+
+            if (!IsAnatomy(anchor.Slot))
+                Array.Clear(anchor.View);
+
+            if (!seen.Add((anchor.Slot, IsAnatomy(anchor.Slot) ? -1 : anchor.Part)))
                 return "wg-body-rig-error-invalid";
 
             for (var f = 0; f < Facings; f++)
             {
                 if (anchor.X[f] < -rig.Canvas || anchor.X[f] > rig.Canvas || anchor.Y[f] < -rig.Canvas || anchor.Y[f] > rig.Canvas)
                     return "wg-body-rig-error-anchor";
+
+                if (anchor.View[f] is < 0 or > Facings)
+                    return "wg-body-rig-error-invalid";
 
                 anchor.Turn[f] = BodyRigAnchor.CleanTurn(anchor.Turn[f]);
             }
@@ -833,7 +853,7 @@ public static class BodyRigRules
                 if (frame.Anchors == null)
                     return "wg-body-rig-error-invalid";
 
-                if (CheckAnchors(rig, frame.Anchors) is { } error)
+                if (CheckAnchors(rig, frame.Anchors, true) is { } error)
                     return error;
 
                 frame.Anchors.RemoveAll(anchor => anchor.IsEmpty || !BodyRigLoops.Carries(rig, animation, anchor.Slot, anchor.Part));

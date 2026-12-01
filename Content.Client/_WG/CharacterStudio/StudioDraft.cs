@@ -220,7 +220,11 @@ public sealed class StudioDraft
     private static bool Holds(BodyRigData body, BodyRigAnchor anchor)
     {
         if (!Enum.IsDefined(anchor.Slot) || anchor.X.Length != BodyRigRules.Facings || anchor.Y.Length != BodyRigRules.Facings
-            || anchor.Turn.Length != BodyRigRules.Facings || anchor.Hides.Length != BodyRigRules.Facings)
+            || anchor.Turn.Length != BodyRigRules.Facings || anchor.Hides.Length != BodyRigRules.Facings
+            || !Enum.IsDefined(anchor.Draw) || Array.Exists(anchor.View, view => view is < 0 or > BodyRigRules.Facings))
+            return false;
+
+        if (BodyRigRules.IsAnatomy(anchor.Slot) && anchor.Part >= body.Parts.Count)
             return false;
 
         if (BodyRigRules.IsPartAnchor(anchor.Slot) && (anchor.Part < 0 || anchor.Part >= body.Parts.Count))

@@ -7,6 +7,7 @@ using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client.Inventory;
+using Content.IntegrationTests.Tests._WG.Genitals;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.EUI;
 using Content.Shared._WG.BodyRig;
@@ -1443,6 +1444,86 @@ public sealed class CharacterStudioTest : InteractionTest
         BodyRigFrame Frame() => Doc.Body!.Frames(BodyRigTrigger.Pose)![(int) Value("_pose")!];
         Vector2 Pin() => (Vector2) typeof(CharacterStudioWindow).GetMethod("PinOf", Private)!
             .Invoke(_window, new object[] { Doc.Body!, BodyRigAnchorSlot.Back, -1 })!;
+
+        async Task Call(string method, params object[] arguments)
+        {
+            await Client.WaitPost(() =>
+            {
+                var types = arguments.Select(argument => argument.GetType()).ToArray();
+                typeof(CharacterStudioWindow).GetMethod(method, Private, types)!.Invoke(_window, arguments);
+            });
+            await RunTicks(2);
+        }
+    }
+
+    /// <summary>A player places the anatomy their character has, and only with adult content on.</summary>
+    [Test]
+    public async Task PlacesAnatomy()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        await Pick(StudioPick.Body);
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
+        Assert.That(Slots(), Has.None.EqualTo(BodyRigAnchorSlot.Penis));
+
+        _profile = _profile.WithAge(30).WithGenitals(GenitalTestHelpers.FullProfile().WithVagina(null));
+        await Rebuild();
+        Assert.That(Slots(), Has.None.EqualTo(BodyRigAnchorSlot.Penis), "Adult content is off.");
+        await GenitalConsentTestHelpers.SetPlayerConsent(Pair, GenitalTestHelpers.MasterToggle);
+        await Rebuild();
+        Assert.That(Slots(), Does.Contain(BodyRigAnchorSlot.Penis).And.Contain(BodyRigAnchorSlot.Breasts));
+        Assert.That(Slots(), Has.None.EqualTo(BodyRigAnchorSlot.Vagina), "The character has none.");
+
+        await Call("PickAnchor", (BodyRigAnchorSlot.Back, -1));
+        Assert.That(Control<Control>("_anatomy").Visible, Is.False);
+        await Call("PickAnchor", (BodyRigAnchorSlot.Penis, -1));
+        Assert.That(Control<Control>("_anatomy").Visible, Is.True);
+        Assert.That(Control<Button>("_anchorOwn").Disabled, Is.True);
+        var own = BodyRigAnatomy.Default(Doc.Body!, BodyRigAnchorSlot.Penis);
+        Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Penis), Is.Null);
+
+        // Seen from another side or flipped, its middle stays.
+        var pin = Pin();
+        foreach (var view in new[] { 3, 4, 1 })
+        {
+            await Call("Repivot", (Action<BodyRigAnchor>) (anchor => anchor.View[0] = view));
+            Assert.That((Pin() - pin).Length(), Is.LessThan(1.5f), $"From side {view}.");
+        }
+
+        await Call("Repivot", (Action<BodyRigAnchor>) (anchor => anchor.Flips[0] = true));
+        Assert.That((Pin() - pin).Length(), Is.LessThan(1.5f));
+        Assert.That(Control<CheckBox>("_anchorFlips").Pressed, Is.True);
+        Assert.That(Control<OptionButton>("_anchorView").SelectedId, Is.EqualTo(1));
+        var anchor = Doc.Body!.GetAnchor(BodyRigAnchorSlot.Penis)!;
+        Assert.That((anchor.Part, anchor.X[2], anchor.Y[2]), Is.EqualTo((own.Part, own.X[2], own.Y[2])), "It starts from where it was.");
+        await Call("EditAnchor", (Action<BodyRigAnchor>) (edited => edited.Part = 1));
+        Assert.That(Control<OptionButton>("_anchorPart").SelectedId, Is.EqualTo(1));
+        Assert.That(BodyRigRules.Validate(StudioDocument.Copy(Doc.Body!), BodyRigRules.Limits.Default), Is.Null);
+        var draft = StudioDraft.Decode(StudioDraft.Of(Doc, "Placer").Encode());
+        Assert.That(draft?.Body?.GetAnchor(BodyRigAnchorSlot.Penis)?.Part, Is.EqualTo(1));
+
+        // It moves with its part, when that is arranged and in a frame.
+        pin = Pin();
+        await Call("EditBody", (Action<BodyRigData>) (body =>
+            StudioBody.Move(body, new List<int> { 1 }, new[] { new Vector2i(2, 1), default, default, default })));
+        Assert.That(Pin() - pin, Is.EqualTo(new Vector2(2, 1)));
+        await Click("_newPose");
+        Assert.That(Control<OptionButton>("_anchorPart").Disabled, Is.True);
+        Assert.That(Control<Button>("_anchorOwn").Visible, Is.False);
+        pin = Pin();
+        await Call("EditFrame", (Action<BodyRigData, BodyRigFrame>) ((_, frame) => frame.Ensure(1).Y[0] = 4));
+        await Call("Arrow", 3, 0);
+        Assert.That(Pin() - pin, Is.EqualTo(new Vector2(3, 4)));
+
+        IEnumerable<BodyRigAnchorSlot> Slots() => ((List<(BodyRigAnchorSlot Slot, int Part)>) Value("_anchorChoices")!).Select(choice => choice.Slot);
+        Vector2 Pin() => (Vector2) typeof(CharacterStudioWindow).GetMethod("PinOf", Private)!
+            .Invoke(_window, new object[] { Doc.Body!, BodyRigAnchorSlot.Penis, -1 })!;
+
+        async Task Rebuild()
+        {
+            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("RebuildDolls", Private)!.Invoke(_window, null));
+            await RunTicks(5);
+        }
 
         async Task Call(string method, params object[] arguments)
         {

@@ -58,7 +58,7 @@ public sealed partial class BodyRigSystem
             Show(ent, worn, f);
             still.Facings[f] = ent.Comp!.AllLayers
                 .Select(layer => layer is SpriteComponent.Layer own
-                    ? new BodyRigStill.Layer(own.Offset, own.Rotation, own.Visible, own.CopyToShaderParameters, own.ActualRsi, own.State)
+                    ? new BodyRigStill.Layer(own.Offset, own.Rotation, own.Scale, own.Visible, own.CopyToShaderParameters, own.ActualRsi, own.State)
                     : default)
                 .ToArray();
         }
@@ -87,6 +87,7 @@ public sealed partial class BodyRigSystem
             var look = still.Facings[now][i];
             _sprite.LayerSetOffset(copy, i, look.Offset);
             _sprite.LayerSetRotation(copy, i, look.Rotation);
+            _sprite.LayerSetScale(copy, i, look.Scale);
             layer.CopyToShaderParameters = look.Copy;
             if (look.Rsi != null && (layer.ActualRsi != look.Rsi || layer.State != look.State))
                 _sprite.LayerSetRsi(copy, i, look.Rsi, look.State);
@@ -104,6 +105,7 @@ public sealed class BodyRigStill
     public readonly record struct Layer(
         Vector2 Offset,
         Angle Rotation,
+        Vector2 Scale,
         bool Visible,
         SpriteComponent.CopyToShaderParameters? Copy,
         RSI? Rsi,

@@ -465,6 +465,116 @@ public sealed class BodyRigRulesTest
         Assert.That(BodyRigCodec.Decode(BodyRigCodec.Encode(rig, png), BodyRigTestPixels.Read), Is.Not.Null);
     }
 
+    /// <summary>Anatomy and flipped items are stored in a version of their own; bodies without any are stored as they were.</summary>
+    [Test]
+    public void AnatomyIsStored([Values] bool png)
+    {
+        var rig = Simple();
+        rig.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Turn = { [0] = 90 } });
+        rig.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = "Sit", Frames = { new BodyRigFrame() } });
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(BodyRigCodec.Encode(rig, png)[4], Is.EqualTo(8), "Its hash would change.");
+
+        rig.Anchors[0].Flips[1] = true;
+        rig.Anchors[0].View[0] = 2;
+        rig.Anchors.Add(new BodyRigAnchor
+        {
+            Slot = BodyRigAnchorSlot.Penis,
+            Part = 1,
+            Draw = BodyRigDraw.Under,
+            View = { [0] = 3, [3] = 4 },
+            Flips = { [0] = true, [2] = true },
+            X = { [0] = -7 },
+        });
+        var frame = rig.Animations[0].Frames[0];
+        frame.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Penis, Part = 1, Draw = BodyRigDraw.Over, View = { [2] = 1 } });
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(rig.Anchors[0].View[0], Is.Zero, "Only anatomy is seen from another side.");
+        Assert.That(frame.Anchors[0].Part, Is.EqualTo(-1), "It stays on its part in a frame.");
+        Assert.That(frame.Anchors[0].Draw, Is.EqualTo(BodyRigDraw.Top));
+        Assert.That(BodyRigPose.Carrier(rig, BodyRigAnchorSlot.Penis, -1), Is.EqualTo(1));
+
+        var bytes = BodyRigCodec.Encode(rig, png);
+        Assert.That(bytes[4], Is.EqualTo(9));
+        var read = BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read)!;
+        Assert.That(BodyRigCodec.Encode(read, png), Is.EqualTo(bytes));
+        var penis = read.GetAnchor(BodyRigAnchorSlot.Penis)!;
+        Assert.That((penis.Part, penis.Draw, penis.X[0]), Is.EqualTo((1, BodyRigDraw.Under, -7)));
+        Assert.That(penis.View, Is.EqualTo(new[] { 3, 0, 0, 4 }));
+        Assert.That(penis.Flips, Is.EqualTo(new[] { true, false, true, false }));
+        Assert.That(read.GetAnchor(BodyRigAnchorSlot.Back)!.Flips, Is.EqualTo(new[] { false, true, false, false }));
+        Assert.That(read.Animations[0].Frames[0].GetAnchor(BodyRigAnchorSlot.Penis)!.View[2], Is.EqualTo(1));
+    }
+
+    [Test]
+    public void BrokenAnatomyIsRejected()
+    {
+        foreach (var broken in new[]
+                 {
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts, Part = 2 },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts, Part = 0, View = { [1] = 5 } },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts, Part = 0, View = { [1] = -1 } },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts, Part = 0, Flips = new bool[1] },
+                     new BodyRigAnchor { Slot = BodyRigAnchorSlot.Breasts, Part = 0, Draw = (BodyRigDraw) 3 },
+                 })
+        {
+            var rig = Simple();
+            rig.Anchors.Add(broken);
+            Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"));
+        }
+
+        var twice = Simple();
+        twice.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Vagina, Part = 0 });
+        twice.Anchors.Add(new BodyRigAnchor { Slot = BodyRigAnchorSlot.Vagina, Part = 1 });
+        Assert.That(Check(twice), Is.EqualTo("wg-body-rig-error-invalid"));
+
+        // A second of one organ, which a later build may have, isn't taken for the first. The animations' count comes last.
+        twice.Anchors.RemoveAt(1);
+        var bytes = BodyRigCodec.Encode(twice, false);
+        Assert.That(BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read), Is.Not.Null);
+        Assert.That(bytes[^7], Is.Zero);
+        bytes[^7] = 1;
+        Assert.That(BodyRigCodec.Decode(bytes, BodyRigTestPixels.Read), Is.Null);
+    }
+
+    /// <summary>Anatomy goes where the legs hang from, the hindmost of several.</summary>
+    [Test]
+    public void AnatomyFindsItsPart()
+    {
+        var rig = Simple();
+        Assert.That(BodyRigAnatomy.DefaultPart(rig, BodyRigAnchorSlot.Penis), Is.Zero);
+        rig.Parts.Add(Block("leg", BodyRigKind.Leg, 0, rig.Canvas, 0, 24, 2, 8));
+        rig.Parts.Add(Block("foot", BodyRigKind.Foot, 2, rig.Canvas, 0, 30, 2, 2));
+        Assert.That(BodyRigAnatomy.DefaultPart(rig, BodyRigAnchorSlot.Penis), Is.Zero);
+        rig.Parts.Add(Block("barrel", BodyRigKind.None, 0, rig.Canvas, 8, 20, 20, 8));
+        rig.Parts.Add(Block("hind leg", BodyRigKind.Leg, 4, rig.Canvas, 26, 24, 2, 8));
+        Assert.That(BodyRigAnatomy.DefaultPart(rig, BodyRigAnchorSlot.Penis), Is.EqualTo(4));
+        Assert.That(BodyRigAnatomy.DefaultPart(rig, BodyRigAnchorSlot.Breasts), Is.Zero);
+
+        var anchor = BodyRigAnatomy.Default(rig, BodyRigAnchorSlot.Penis);
+        Assert.That((anchor.Part, anchor.Draw), Is.EqualTo((4, BodyRigDraw.Over)));
+        Assert.That(anchor.Hides, Is.EqualTo(new[] { true, true, false, false }));
+        Assert.That(anchor.Y[2], Is.EqualTo(27 - 21), "Under the belly.");
+
+        // The same point is found again, however it lies.
+        var place = new BodyRigPlace { Flip = true, Turn = 90 };
+        var point = new System.Numerics.Vector2(3, 1);
+        Assert.That(place.Put(point), Is.EqualTo(new System.Numerics.Vector2(-1, -3)));
+        Assert.That(place.Find(place.Put(point)), Is.EqualTo(point));
+
+        // Mirrored, a side is seen from the other one.
+        anchor.View[2] = 3;
+        anchor.Flips[2] = true;
+        anchor.CopyFacing(2, 3, true);
+        Assert.That((anchor.View[3], anchor.Flips[3]), Is.EqualTo((4, true)));
+
+        // It goes back to where it would be by itself once its part is taken away.
+        rig.Anchors.Add(anchor);
+        Content.Client._WG.CharacterStudio.StudioBody.Remove(rig, 4);
+        Assert.That(rig.GetAnchor(BodyRigAnchorSlot.Penis), Is.Null);
+    }
+
     [Test]
     public void BrokenFrameAnchorsAreRejected()
     {

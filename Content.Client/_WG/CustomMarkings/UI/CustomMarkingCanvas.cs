@@ -438,10 +438,12 @@ public sealed partial class CustomMarkingCanvas : Control
         var cell = size.X / canvas;
         var index = -1;
         var before = handle.GetTransform();
-        if (hair.Move != Vector2i.Zero || hair.Turn != 0)
+        if (hair.Move != Vector2i.Zero || hair.Turn != 0 || hair.Flip)
         {
             handle.SetTransform(Matrix3x2.CreateTranslation(-size / 2f - (Vector2) hair.Move * cell)
-                * Matrix3Helpers.CreateTransform(size / 2f, -Angle.FromDegrees(hair.Turn))
+                * Matrix3Helpers.CreateTransform(Vector2.Zero, -Angle.FromDegrees(hair.Turn))
+                * Matrix3x2.CreateScale(hair.Flip ? -1 : 1, 1)
+                * Matrix3x2.CreateTranslation(size / 2f)
                 * before);
         }
 
@@ -467,7 +469,7 @@ public sealed partial class CustomMarkingCanvas : Control
             if (erased)
                 handle.UseShader(erase!.For(texture.Size));
 
-            DrawTurned(handle, texture, UIBox2.FromDimensions(centre - drawn / 2f, drawn), -layer.Rotation, layer.Color * sprite.Color);
+            DrawTurned(handle, texture, UIBox2.FromDimensions(centre - drawn / 2f, drawn), -layer.Rotation, layer.Color * sprite.Color, layer.Scale.X < 0);
             if (erased)
                 handle.UseShader(null);
         }
@@ -475,17 +477,17 @@ public sealed partial class CustomMarkingCanvas : Control
         handle.SetTransform(before);
     }
 
-    /// <summary>Draws a texture in a box turned clockwise about its middle.</summary>
-    internal static void DrawTurned(DrawingHandleScreen handle, Texture texture, UIBox2 box, Angle turn, Color color)
+    /// <summary>Draws a texture in a box, flipped left to right if wanted and then turned clockwise about its middle.</summary>
+    internal static void DrawTurned(DrawingHandleScreen handle, Texture texture, UIBox2 box, Angle turn, Color color, bool flip = false)
     {
-        if (turn == Angle.Zero)
+        if (turn == Angle.Zero && !flip)
         {
             handle.DrawTextureRect(texture, box, color);
             return;
         }
 
         var before = handle.GetTransform();
-        handle.SetTransform(Matrix3Helpers.CreateTransform(box.Center, turn) * before);
+        handle.SetTransform(Matrix3x2.CreateScale(flip ? -1 : 1, 1) * Matrix3Helpers.CreateTransform(box.Center, turn) * before);
         handle.DrawTextureRect(texture, UIBox2.FromDimensions(-box.Size / 2, box.Size), color);
         handle.SetTransform(before);
     }

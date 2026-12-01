@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Robust.Client.Graphics;
@@ -14,8 +15,11 @@ namespace Content.Client._WG.BodyRig;
 // read: the RSI is loaded and its pixels copied out as it loads.
 public sealed partial class BodyRigSystem
 {
-    /// <summary>The first frame of a state, straight-alpha RGBA for each facing; one facing for a state without any.</summary>
-    private sealed record StateArt(Vector2i Size, byte[][] Facings)
+    /// <summary>
+    /// The first frame of a state, straight-alpha RGBA for each facing; one facing for a state without any. All its frames,
+    /// for each facing, and how long each shows in seconds are there too.
+    /// </summary>
+    private sealed record StateArt(Vector2i Size, byte[][] Facings, byte[][][] Frames, float[] Delays)
     {
         public byte[] Facing(int facing)
         {
@@ -23,8 +27,8 @@ public sealed partial class BodyRigSystem
         }
     }
 
-    /// <summary>The states of an RSI that it has, of those asked for.</summary>
-    private Dictionary<string, StateArt> ReadStates(ResPath path, IReadOnlyCollection<string> states)
+    /// <summary>The states of an RSI that it has, of those asked for; all of them when none are named.</summary>
+    private Dictionary<string, StateArt> ReadStates(ResPath path, IReadOnlyCollection<string>? states)
     {
         var read = new Dictionary<string, StateArt>();
 
@@ -35,24 +39,37 @@ public sealed partial class BodyRigSystem
 
             var pixels = BodyRigPixels.Read(atlas);
             var rsi = args.Resource.RSI;
-            foreach (var name in states)
+            var wanted = states ?? rsi.Select(state => state.StateId.Name ?? "").ToList();
+            foreach (var name in wanted)
             {
                 if (!rsi.TryGetState(name, out var state) || !args.AtlasOffsets.TryGetValue(name, out var offsets))
                     continue;
 
                 var facings = new byte[state.RsiDirections == RsiDirectionType.Dir1 ? 1 : BodyRigRules.Facings][];
+                var frames = new byte[facings.Length][][];
                 for (var f = 0; f < facings.Length; f++)
                 {
-                    var corner = offsets[f][0];
-                    facings[f] = new byte[rsi.Size.X * rsi.Size.Y * 4];
-                    for (var y = 0; y < rsi.Size.Y; y++)
+                    frames[f] = new byte[offsets[f].Length][];
+                    for (var i = 0; i < frames[f].Length; i++)
                     {
-                        Array.Copy(pixels, ((corner.Y + y) * atlas.Width + corner.X) * 4,
-                            facings[f], y * rsi.Size.X * 4, rsi.Size.X * 4);
+                        frames[f][i] = Copy(offsets[f][i]);
                     }
+
+                    facings[f] = frames[f][0];
                 }
 
-                read[name] = new StateArt(rsi.Size, facings);
+                read[name] = new StateArt(rsi.Size, facings, frames, state.GetDelays());
+            }
+
+            byte[] Copy(Vector2i corner)
+            {
+                var copy = new byte[rsi.Size.X * rsi.Size.Y * 4];
+                for (var y = 0; y < rsi.Size.Y; y++)
+                {
+                    Array.Copy(pixels, ((corner.Y + y) * atlas.Width + corner.X) * 4, copy, y * rsi.Size.X * 4, rsi.Size.X * 4);
+                }
+
+                return copy;
             }
         }
 

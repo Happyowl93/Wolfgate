@@ -164,6 +164,23 @@ Where the code differs from the plan below, and why:
 - **Anchors in frames** are what the frame adds, so an untouched item keeps following its part. A redrawn part isn't
   known to have moved, so its items are placed by hand. A loop's frames only have those of items its parts carry.
   Stored in version 8, written only for a body that turns an item, hides one in some facings or has anchors in frames.
+- **Flipped items** are mirrored left to right about the middle of their sprite and turned after that. A frame's flip
+  undoes the standing body's. They are in version 9, written only for a body that flips something or places anatomy.
+- **Anatomy** (`BodyRigAnatomy`, `BodyRigSystem.Anatomy.cs`) is the organs' shipped art, drawn out on the body's canvas
+  once for each frame and step it is seen in, so any part can carry it, in any facing and turned any way, and parts drawn
+  over it hide it. Its anchor says the part, the side of the art that shows in each facing (a belly seen from the side
+  takes the art's side view), and what it is drawn over: everything, its part, or only what is under its part. A frame
+  can move, turn, flip, hide it and show another side, but not put it on another part. Where its part is drawn over
+  clothing, a copy of the layer above the front composite draws it. The body holds places only, as every client gets it:
+  no adult art, and nothing of the character's own shape, size or colour. Each stored anchor has a number, 0 so far, so
+  that several of one organ need no other version; a body with another number isn't read.
+- **Anatomy without an anchor** goes where the body suggests: breasts on the torso, the rest on the hindmost part that
+  legs hang from. On an upright torso it is where a human has it. On a trunk that lies down it is under the belly and
+  shows from the side, or at the rear, below the tail if there is room and over it otherwise, and shows from behind.
+- **Anatomy on a lost part** isn't drawn, and the server notes it (`GenitalsComponent.Lost`), so examining doesn't
+  describe it. Coverage by clothing goes by region as on any body, even on a part the garment doesn't reach. Underwear
+  among the species markings isn't drawn on a custom body, so it covers nothing there and can't be stripped; custom
+  markings on the underwear layers do both.
 - **Wounds** are drawn by the module from two shipped tiling textures (`wounds.rsi`, `wounds.py`), baked per part
   into the body RSI and shown at three alpha tiers from the part entity's brute and burn damage
   (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
@@ -287,7 +304,8 @@ A **body** is immutable and stored under a hash of its contents, like custom mar
     the part and all it is attached to are.
 - **Anchors**: for each rigid slot (`head`, `eyes`, `mask`, `ears`, `neck`, `back`, `belt`, `id`, `suitstorage`) and
   for hair, an offset and an angle per facing from where a human wears it, or hidden in that facing. Each hand part has
-  one for the held item, and each part with a gear mount one for the gear. A frame may have anchors of its own, which
+  one for the held item, and each part with a gear mount one for the gear. Items can be flipped too. Breasts, penis (with
+  the testicles) and vagina each may have one, with the part they are on. A frame may have anchors of its own, which
   come on top of the standing body's and of the move of the part that carries the item.
 
 Several parts may wear the same human part of a slot. Where the slot dresses that human part they **share** it: each

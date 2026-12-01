@@ -243,12 +243,13 @@ public sealed partial class CustomMarkingSystem
             if (hairAnchor == null)
                 return new Vector2i(x, y);
 
-            var by = new Vector2(hairAnchor.X[facing], hairAnchor.Y[facing]);
+            var place = new BodyRigPlace();
+            place.Add(hairAnchor, facing);
             var middle = new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
             var from = new Vector2(x + 0.5f, y + 0.5f) - middle;
             var to = there
-                ? BodyRigPose.Turned(from, hairAnchor.Turn[facing]) + by
-                : BodyRigPose.Turned(from - by, -hairAnchor.Turn[facing]);
+                ? place.Put(from) + (Vector2) place.Move
+                : place.Find(from - (Vector2) place.Move);
             return (to + middle).Floored();
         }
     }
@@ -360,8 +361,10 @@ public sealed partial class CustomMarkingSystem
             var by = part < 0 ? Vector2i.Zero : moves![part][facing];
             if (anchored && head >= 0)
             {
-                var turn = (hairAnchor?.Turn[facing] ?? 0) + (hairFrame?.Turn[facing] ?? 0);
-                var moved = BodyRigPose.Turned(by - moves![head][facing], -turn);
+                var place = new BodyRigPlace();
+                place.Add(hairAnchor, facing);
+                place.Add(hairFrame, facing);
+                var moved = place.Find(by - moves![head][facing]);
                 by = new Vector2i((int) MathF.Round(moved.X), (int) MathF.Round(moved.Y));
             }
 

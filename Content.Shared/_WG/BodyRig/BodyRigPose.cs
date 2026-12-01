@@ -13,6 +13,12 @@ public struct BodyRigPlace
 
     public bool Hidden;
 
+    /// <summary>Whether it is flipped left to right, before it is turned.</summary>
+    public bool Flip;
+
+    /// <summary>The facing whose art anatomy shows, plus one; 0 for the facing's own.</summary>
+    public int View;
+
     /// <summary>Puts what an anchor does to the item on top.</summary>
     public void Add(BodyRigAnchor? anchor, int facing)
     {
@@ -22,6 +28,22 @@ public struct BodyRigPlace
         Move += new Vector2i(anchor.X[facing], anchor.Y[facing]);
         Turn += anchor.Turn[facing];
         Hidden |= anchor.Hides[facing];
+        Flip ^= anchor.Flips[facing];
+        if (anchor.View[facing] != 0)
+            View = anchor.View[facing];
+    }
+
+    /// <summary>Where a point from the middle of the item's sprite ends up from there, before it is moved. Down is positive.</summary>
+    public Vector2 Put(Vector2 point)
+    {
+        return BodyRigPose.Turned(Flip ? new Vector2(-point.X, point.Y) : point, Turn);
+    }
+
+    /// <summary>The point of the item's sprite that <see cref="Put"/> puts there.</summary>
+    public Vector2 Find(Vector2 there)
+    {
+        var point = BodyRigPose.Turned(there, -Turn);
+        return Flip ? new Vector2(-point.X, point.Y) : point;
     }
 }
 
@@ -78,6 +100,9 @@ public static class BodyRigPose
     {
         if (BodyRigRules.IsPartAnchor(slot))
             return part;
+
+        if (BodyRigRules.IsAnatomy(slot))
+            return rig.GetAnchor(slot)?.Part ?? BodyRigAnatomy.DefaultPart(rig, slot);
 
         var head = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
         if (head >= 0 && slot is BodyRigAnchorSlot.Hair or BodyRigAnchorSlot.Head or BodyRigAnchorSlot.Eyes or BodyRigAnchorSlot.Mask or BodyRigAnchorSlot.Ears)

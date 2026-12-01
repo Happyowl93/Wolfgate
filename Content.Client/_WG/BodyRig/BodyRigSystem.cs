@@ -656,6 +656,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         Forget(variant.Body);
         Forget(variant.Maps);
         DropCloth(variant.Cloth);
+        DropOrgans(variant);
         foreach (var wound in variant.Wounds.Values)
         {
             Forget(wound);
@@ -728,6 +729,12 @@ public sealed class BodyRigVariant
 
     /// <summary>The art of the wounds that were shown, by part and type; null where it couldn't be made.</summary>
     public readonly Dictionary<(int Part, int Type), RSI?> Wounds = new();
+
+    /// <summary>The anatomy drawn out for it.</summary>
+    public readonly Dictionary<BodyRigOrganKey, RSI?> Organs = new();
+
+    /// <summary>Where its anatomy sits.</summary>
+    public readonly Dictionary<BodyRigAnchorSlot, BodyRigAnchor> Anchors = new();
 
     /// <summary>How far above its wearer's position the body reaches, in metres.</summary>
     public float Top;

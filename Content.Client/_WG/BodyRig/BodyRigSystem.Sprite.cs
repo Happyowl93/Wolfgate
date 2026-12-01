@@ -46,11 +46,11 @@ public sealed partial class BodyRigSystem
     private readonly Dictionary<EntityUid, Worn> _worn = new();
 
     /// <summary>How a layer is drawn without its anchor.</summary>
-    private readonly record struct Rest(Vector2 Offset, Angle Rotation)
+    private readonly record struct Rest(Vector2 Offset, Angle Rotation, Vector2 Scale)
     {
         public static Rest Of(SpriteComponent.Layer layer)
         {
-            return new Rest(layer.Offset, layer.Rotation);
+            return new Rest(layer.Offset, layer.Rotation, layer.Scale);
         }
     }
 
@@ -62,6 +62,9 @@ public sealed partial class BodyRigSystem
 
         /// <summary>Layers placed at an anchor: how they are without it, and the anchor.</summary>
         public readonly Dictionary<string, (Rest Base, BodyRigAnchor Anchor)> Anchored = new();
+
+        /// <summary>Layers of anatomy, each with the art it was given.</summary>
+        public readonly Dictionary<string, Organ> Anatomy = new();
 
         /// <summary>Layers this body hides beyond <see cref="HiddenKeys"/>: species markings, and slots anchored hidden.</summary>
         public readonly HashSet<string> Hidden = new();
@@ -345,6 +348,7 @@ public sealed partial class BodyRigSystem
 
         UpdateWounds(uid, worn);
         UpdateWorn(uid, worn, true);
+        ReshowAnatomy(sprite, old, worn);
         PlaceOverlays(sprite, worn);
         if (old == null || old.Variant != variant || worn.Bookmarks.Count > 0)
             RefreshClothing(uid);
@@ -406,6 +410,11 @@ public sealed partial class BodyRigSystem
                 _sprite.RemoveLayer(sprite, bookmark, false);
             }
 
+            foreach (var key in worn.Anatomy.Keys)
+            {
+                _sprite.RemoveLayer(sprite, FrontOf(key), false);
+            }
+
             UnfitFire(sprite, worn);
         }
     }
@@ -459,12 +468,14 @@ public sealed partial class BodyRigSystem
     {
         var place = PlaceOf(worn, anchor);
         var turn = -Angle.FromDegrees(place.Turn);
-        var offset = turn.RotateVec(origin.Offset) + ToOffset(place.Move);
+        var flip = new Vector2(place.Flip ? -1 : 1, 1);
+        var offset = turn.RotateVec(origin.Offset * flip) + ToOffset(place.Move);
         if (worn.Posed != null || worn.Steps.Length > 0)
             offset += MoveOffset(worn, BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part));
 
         _sprite.LayerSetOffset(sprite, index, offset);
-        _sprite.LayerSetRotation(sprite, index, origin.Rotation + turn);
+        _sprite.LayerSetRotation(sprite, index, (place.Flip ? -origin.Rotation : origin.Rotation) + turn);
+        _sprite.LayerSetScale(sprite, index, origin.Scale * flip);
         if (sprite.Comp![index] is SpriteComponent.Layer layer)
             Veil(worn, key, layer, place.Hidden);
     }
@@ -692,6 +703,11 @@ public sealed partial class BodyRigSystem
         foreach (var (key, (looped, change)) in worn.LoopFollowers)
         {
             change(StepOf(worn, looped));
+        }
+
+        foreach (var (key, organ) in worn.Anatomy)
+        {
+            ShowAnatomy(sprite, worn, key, organ);
         }
 
         if (worn.Variant.Poses.Count == 0 && worn.Steps.Length == 0)

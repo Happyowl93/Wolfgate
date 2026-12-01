@@ -419,7 +419,7 @@ public static partial class StudioBody
         }
     }
 
-    /// <summary>Moves where a part holds items and carries gear.</summary>
+    /// <summary>Moves where a part holds items and carries gear, and the anatomy placed on it.</summary>
     public static void MoveAnchors(BodyRigData body, int index, Vector2i[] by)
     {
         // A part with no anchor holds items where a human's hand does, so they are moved from there.
@@ -428,7 +428,7 @@ public static partial class StudioBody
 
         foreach (var anchor in body.Anchors)
         {
-            if (!BodyRigRules.IsPartAnchor(anchor.Slot) || anchor.Part != index)
+            if (anchor.Part != index)
                 continue;
 
             for (var f = 0; f < BodyRigRules.Facings; f++)
@@ -897,7 +897,8 @@ public static partial class StudioBody
         if (body.GetAnchor(slot, part) is { } anchor)
             return anchor;
 
-        anchor = new BodyRigAnchor { Slot = slot, Part = part };
+        // Anatomy is moved from where it goes by itself.
+        anchor = BodyRigRules.IsAnatomy(slot) ? BodyRigAnatomy.Default(body, slot) : new BodyRigAnchor { Slot = slot, Part = part };
         body.Anchors.Add(anchor);
         return anchor;
     }

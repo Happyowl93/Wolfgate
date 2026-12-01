@@ -320,6 +320,11 @@ public sealed partial class CharacterStudioWindow
         UpdateDrawing();
         if (_doc.Body is { } body)
             FillClothing(body);
+
+        // What anatomy there is to place is read off them.
+        _filling = true;
+        FillAnchors();
+        _filling = false;
     }
 
     private void EquipGear(EntityUid doll, ProtoId<StartingGearPrototype> gear)

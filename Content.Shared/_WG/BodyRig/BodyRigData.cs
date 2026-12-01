@@ -101,6 +101,27 @@ public enum BodyRigAnchorSlot : byte
 
     /// <summary>The gear mount of the part named by <see cref="BodyRigAnchor.Part"/>.</summary>
     Mount,
+
+    /// <summary>Anatomy, each on the part named by <see cref="BodyRigAnchor.Part"/>. See <see cref="BodyRigAnatomy"/>.</summary>
+    Breasts,
+
+    /// <summary>The penis with its sheath, and the testicles.</summary>
+    Penis,
+
+    Vagina,
+}
+
+/// <summary>What anatomy is drawn over, in <see cref="BodyRigAnchor.Draw"/>.</summary>
+public enum BodyRigDraw : byte
+{
+    /// <summary>All of the body, as on a human.</summary>
+    Top,
+
+    /// <summary>The part it is on, but not the parts that are drawn over that.</summary>
+    Over,
+
+    /// <summary>Only what is drawn under the part it is on.</summary>
+    Under,
 }
 
 /// <summary>
@@ -283,8 +304,11 @@ public sealed class BodyRigAnchor
 {
     public BodyRigAnchorSlot Slot;
 
-    /// <summary>The part a held item's or gear mount's anchor is for; -1 otherwise.</summary>
+    /// <summary>The part a held item's or gear mount's anchor is for, or the part that carries anatomy; -1 otherwise.</summary>
     public int Part = -1;
+
+    /// <summary>What anatomy is drawn over. Nothing else uses it, nor does a frame.</summary>
+    public BodyRigDraw Draw;
 
     /// <summary>Right, per facing.</summary>
     public int[] X = new int[BodyRigRules.Facings];
@@ -298,6 +322,12 @@ public sealed class BodyRigAnchor
     /// <summary>Whether it isn't drawn, per facing.</summary>
     public bool[] Hides = new bool[BodyRigRules.Facings];
 
+    /// <summary>Whether it is flipped left to right, per facing. It is flipped first and turned after.</summary>
+    public bool[] Flips = new bool[BodyRigRules.Facings];
+
+    /// <summary>The facing whose art anatomy shows, plus one, per facing; 0 for the facing's own. Nothing else uses it.</summary>
+    public int[] View = new int[BodyRigRules.Facings];
+
     /// <summary>Whether it isn't drawn at all.</summary>
     public bool Hidden
     {
@@ -308,9 +338,13 @@ public sealed class BodyRigAnchor
     /// <summary>Whether it turns anything, or hides it in some facings only.</summary>
     public bool IsTurnedOrPartlyHidden => Array.Exists(Turn, turn => turn != 0) || !Hidden && Array.Exists(Hides, hides => hides);
 
+    /// <summary>Whether it flips anything or shows it from another side.</summary>
+    public bool IsFlippedOrViewed => Array.Exists(Flips, flips => flips) || Array.Exists(View, view => view != 0);
+
     /// <summary>Whether it changes nothing.</summary>
     public bool IsEmpty => Array.TrueForAll(X, x => x == 0) && Array.TrueForAll(Y, y => y == 0)
-                           && Array.TrueForAll(Turn, turn => turn == 0) && !Array.Exists(Hides, hides => hides);
+                           && Array.TrueForAll(Turn, turn => turn == 0) && !Array.Exists(Hides, hides => hides)
+                           && !IsFlippedOrViewed;
 
     /// <summary>Degrees as they are stored: from 0 up to a full turn.</summary>
     public static int CleanTurn(int degrees)
@@ -335,6 +369,20 @@ public sealed class BodyRigAnchor
         Y[to] = Y[from];
         Turn[to] = CleanTurn(flip ? -Turn[from] : Turn[from]);
         Hides[to] = Hides[from];
+        // Art of the facing copied to is drawn flipped already.
+        Flips[to] = Flips[from];
+        View[to] = flip ? OtherSide(View[from]) : View[from];
+    }
+
+    /// <summary>The view of the side across from a side's; the front and the back are seen the same from both.</summary>
+    private static int OtherSide(int view)
+    {
+        return view switch
+        {
+            3 => 4,
+            4 => 3,
+            _ => view,
+        };
     }
 
     /// <summary>Flips it left to right, with east and west swapped.</summary>
@@ -348,6 +396,8 @@ public sealed class BodyRigAnchor
             Y[f] = from.Y[facings[f]];
             Turn[f] = CleanTurn(-from.Turn[facings[f]]);
             Hides[f] = from.Hides[facings[f]];
+            Flips[f] = from.Flips[facings[f]];
+            View[f] = OtherSide(from.View[facings[f]]);
         }
     }
 
@@ -357,10 +407,13 @@ public sealed class BodyRigAnchor
         {
             Slot = Slot,
             Part = Part,
+            Draw = Draw,
             X = (int[]) X.Clone(),
             Y = (int[]) Y.Clone(),
             Turn = (int[]) Turn.Clone(),
             Hides = (bool[]) Hides.Clone(),
+            Flips = (bool[]) Flips.Clone(),
+            View = (int[]) View.Clone(),
         };
     }
 }

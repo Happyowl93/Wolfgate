@@ -11,7 +11,7 @@ using Robust.Shared.Utility;
 namespace Content.Client._WG.CharacterStudio.UI;
 
 /// <summary>An everyday item for each anchor, drawn where the anchor puts it while anchors are being placed.</summary>
-public sealed class StudioSamples
+public sealed partial class StudioSamples
 {
     private static readonly Dictionary<BodyRigAnchorSlot, (string Rsi, string State)> Items = new()
     {
@@ -32,13 +32,14 @@ public sealed class StudioSamples
     private readonly IResourceCache _res = IoCManager.Resolve<IResourceCache>();
     private readonly IClickMapManager _clickMap = IoCManager.Resolve<IClickMapManager>();
     private readonly IPrototypeManager _proto = IoCManager.Resolve<IPrototypeManager>();
-    private readonly Dictionary<(string, string, int), Vector2> _middles = new();
+    private readonly Dictionary<(ResPath, string, int), Vector2?> _middles = new();
 
-    /// <summary>The item's sprite in a facing and where its middle is in the human frame.</summary>
+    /// <summary>The item's sprite in a facing, if any, and where its middle is in the human frame.</summary>
     /// <param name="part">The part whose held item or gear mount it is, or null.</param>
-    public (Texture? Texture, Vector2 Middle) Get(BodyRigAnchorSlot slot, BodyRigPart? part, int facing)
+    public (List<(Texture Texture, Color Color)> Textures, Vector2 Middle) Get(BodyRigAnchorSlot slot, BodyRigPart? part, int facing)
     {
         var centre = new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+        var textures = new List<(Texture, Color)>();
         string path, name;
         switch (slot)
         {
@@ -47,7 +48,7 @@ public sealed class StudioSamples
                 break;
             case BodyRigAnchorSlot.Mount:
                 if (!_proto.TryIndex<WGGearMountPrototype>(part?.Mount ?? "", out var mount))
-                    return (null, centre);
+                    return (textures, centre);
 
                 (path, name) = (mount.SampleSprite.RsiPath.ToString(), mount.SampleSprite.RsiState);
                 break;
@@ -56,20 +57,37 @@ public sealed class StudioSamples
                 break;
         }
 
-        if (!_res.TryGetResource<RSIResource>(new ResPath($"/Textures/{path}"), out var resource)
-            || !resource.RSI.TryGetState(name, out var state))
-        {
-            return (null, centre);
-        }
+        var rsi = new ResPath($"/Textures/{path}");
+        if (Find(rsi, name) is not { } state)
+            return (textures, centre);
 
-        var direction = state.RsiDirections == RsiDirectionType.Dir1 ? RsiDirection.South : (RsiDirection) facing;
-        if (!_middles.TryGetValue((path, name, facing), out var middle))
-            _middles[(path, name, facing)] = middle = Middle(resource.RSI, name, direction) ?? centre;
-
-        return (state.GetFrame(direction, 0), middle);
+        textures.Add((state.GetFrame(DirectionOf(state, facing), 0), Color.White));
+        return (textures, Middle(rsi, name, facing) ?? centre);
     }
 
-    private Vector2? Middle(RSI rsi, string state, RsiDirection direction)
+    private static RsiDirection DirectionOf(RSI.State state, int facing)
+    {
+        return state.RsiDirections == RsiDirectionType.Dir1 ? RsiDirection.South : (RsiDirection) facing;
+    }
+
+    private RSI.State? Find(ResPath path, string name)
+    {
+        return _res.TryGetResource<RSIResource>(path, out var resource) && resource.RSI.TryGetState(name, out var state) ? state : null;
+    }
+
+    /// <summary>The middle of a sprite's art in a facing; null when it draws nothing.</summary>
+    private Vector2? Middle(ResPath path, string name, int facing)
+    {
+        if (Find(path, name) is not { } state)
+            return null;
+
+        if (!_middles.TryGetValue((path, name, facing), out var middle))
+            _middles[(path, name, facing)] = middle = Measure(state.RSI, name, DirectionOf(state, facing));
+
+        return middle;
+    }
+
+    private Vector2? Measure(RSI rsi, string state, RsiDirection direction)
     {
         var sum = Vector2.Zero;
         var count = 0;

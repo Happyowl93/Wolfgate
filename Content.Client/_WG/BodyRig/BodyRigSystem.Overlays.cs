@@ -113,6 +113,7 @@ public sealed partial class BodyRigSystem
             Veil(worn, key, layer, false);
             _sprite.LayerSetOffset(sprite, index, overlay.Base.Offset);
             _sprite.LayerSetRotation(sprite, index, overlay.Base.Rotation);
+            _sprite.LayerSetScale(sprite, index, overlay.Base.Scale);
         }
     }
 

@@ -187,6 +187,11 @@ public sealed partial class BodyRigSystem
         RemComp<WGLimbPlacesComponent>(uid);
         _mounts.SetMounts(uid, new List<WGGearMount>());
         _poses.SetPoses(uid, null);
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        var ev = new BodyRigPresentEvent();
+        RaiseLocalEvent(uid, ref ev);
     }
 
     /// <summary>How a body moves once only its legs carry it. With none that it needs, it neither crawls nor lies there.</summary>
@@ -327,6 +332,8 @@ public sealed partial class BodyRigSystem
         var wounds = EnsureComp<BodyRigWoundsComponent>(uid);
         wounds.Tiers = new List<byte>(new byte[rig.Parts.Count * 2]);
         Dirty(uid, wounds);
+        var ev = new BodyRigPresentEvent();
+        RaiseLocalEvent(uid, ref ev);
     }
 
     /// <summary>What a body holds, and on which side.</summary>
@@ -803,6 +810,8 @@ public sealed partial class BodyRigSystem
         Dirty(ent, humanoid);
         // A mount goes with its part, and with anything that part hangs from.
         _mounts.SetMounts(ent, ent.Comp.Mounts.Where(m => (mask & m.Chain) == m.Chain).Select(m => m.Mount).ToList());
+        var ev = new BodyRigPresentEvent();
+        RaiseLocalEvent(ent, ref ev);
     }
 
     public override void Update(float frameTime)

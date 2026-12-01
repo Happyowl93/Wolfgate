@@ -14,9 +14,12 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   the same attachments as lines while a part is being drawn or moved.
 - The **canvas** has five modes: Draw, Arrange (move the art, in every facing and with what hangs from it unless
   turned off), Clothing (what each limb is dressed as,
-  in all garments or one by one), Anchors (drag, turn or hide hats, hair, bags, held items and mounted gear, on the standing body or in a frame) and Frame (where a human's square sits on a 64
+  in all garments or one by one), Anchors (drag, turn, flip or hide hats, hair, bags, held items, mounted gear and anatomy, on the standing body or in a frame) and Frame (where a human's square sits on a 64
   canvas), picked with Shift+1 to Shift+5. Ctrl+click picks the part or
   marking under the cursor; the marking editor's other shortcuts are kept.
+- **Anatomy** is listed among the anchors only for the organs the character has and only while the player is shown
+  anatomy at all. It starts where the game puts it; **On** says the part, **View** the side of the art that shows in the
+  facing, **Draw** what it is in front of, and **Automatic position** goes back.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its gear
   mount, and under Advanced where it draws; a marking's placement and frames.
 - **Animations**, at the top of the inspector, holds the frames the game plays while the character walks, and the poses
@@ -85,6 +88,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 - [`Content.Client/_WG/CharacterStudio/UI/StudioLibraryWindow.cs`](UI/StudioLibraryWindow.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioPick.cs`](UI/StudioPick.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioRecoverWindow.cs`](UI/StudioRecoverWindow.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/StudioSamples.Anatomy.cs`](UI/StudioSamples.Anatomy.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioSamples.cs`](UI/StudioSamples.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioWearsFigure.cs`](UI/StudioWearsFigure.cs)
 

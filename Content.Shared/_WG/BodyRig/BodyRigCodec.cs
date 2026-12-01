@@ -15,7 +15,7 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 8;
+    private const byte Version = 9;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -44,11 +44,20 @@ public static class BodyRigCodec
     /// </summary>
     private const byte TurnVersion = 8;
 
+    /// <summary>The version that added anatomy and flipped items. Likewise only written for bodies with any.</summary>
+    private const byte AnatomyVersion = 9;
+
+    /// <summary>Which of a slot's anchors one is. Room for several of one organ: so far there is only the first.</summary>
+    private const byte FirstAnchor = 0;
+
+    /// <summary>The bit of a facing's side that says it is flipped. Those below are the view.</summary>
+    private const int FlipBit = 8;
+
     /// <summary>The most anchors a frame can have: one for each slot, and each part's two.</summary>
     private const int MaxFrameAnchors = 16 + BodyRigRules.MaxPartsCap * 2;
 
     /// <summary>The size of an anchor as it is written.</summary>
-    private const int AnchorBytes = 3 + BodyRigRules.Facings * 4;
+    private const int AnchorBytes = 5 + BodyRigRules.Facings * 5;
 
     /// <summary>Frames of its own a part is stored with. Always one: animations keep their frames for themselves.</summary>
     private const int PartFrames = 1;
@@ -69,7 +78,8 @@ public static class BodyRigCodec
     {
         var stream = new MemoryStream();
         stream.Write(Magic);
-        var version = Turns(rig) ? TurnVersion
+        var version = HasAnatomy(rig) ? AnatomyVersion
+            : Turns(rig) ? TurnVersion
             : rig.Count(BodyRigTrigger.Loop) > 0 ? LoopVersion
             : rig.Count(BodyRigTrigger.Pose) > 0 ? PoseVersion
             : rig.Animations.Count > 0 ? AnimationVersion
@@ -135,6 +145,15 @@ public static class BodyRigCodec
                || rig.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Anchors.Count > 0));
     }
 
+    /// <summary>Whether a body has anything that only <see cref="AnatomyVersion"/> can hold.</summary>
+    private static bool HasAnatomy(BodyRigData rig)
+    {
+        bool Needs(BodyRigAnchor anchor) => BodyRigRules.IsAnatomy(anchor.Slot) || anchor.IsFlippedOrViewed;
+
+        return rig.Anchors.Exists(Needs)
+               || rig.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Anchors.Exists(Needs)));
+    }
+
     private static void WriteAnchor(MemoryStream stream, BodyRigAnchor anchor, byte version)
     {
         stream.WriteByte((byte) anchor.Slot);
@@ -158,6 +177,16 @@ public static class BodyRigCodec
             BinaryPrimitives.WriteUInt16LittleEndian(turn, (ushort) BodyRigAnchor.CleanTurn(anchor.Turn[f]));
             stream.Write(turn);
         }
+
+        if (version < AnatomyVersion)
+            return;
+
+        stream.WriteByte(FirstAnchor);
+        stream.WriteByte((byte) anchor.Draw);
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            stream.WriteByte((byte) (anchor.View[f] | (anchor.Flips[f] ? FlipBit : 0)));
+        }
     }
 
     private static BodyRigAnchor ReadAnchor(byte[] bytes, ref int at, byte version)
@@ -174,6 +203,20 @@ public static class BodyRigCodec
 
             anchor.Turn[f] = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(at, 2));
             at += 2;
+        }
+
+        if (version < AnatomyVersion)
+            return anchor;
+
+        if (bytes[at++] != FirstAnchor)
+            throw new ArgumentException("The body has several anchors of one kind.");
+
+        anchor.Draw = (BodyRigDraw) bytes[at++];
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            var side = bytes[at++];
+            anchor.View[f] = side & FlipBit - 1;
+            anchor.Flips[f] = (side & FlipBit) != 0;
         }
 
         return anchor;
@@ -440,13 +483,18 @@ public static class BodyRigCodec
     /// <summary>A sheet of RGBA bytes as a PNG.</summary>
     public static byte[] ToPng(byte[] pixels, int canvas)
     {
-        var size = canvas * 2;
-        using var image = new Image<Rgba32>(size, size);
-        for (var y = 0; y < size; y++)
+        return ToPng(pixels, canvas * 2, canvas * 2);
+    }
+
+    /// <summary>RGBA bytes as a PNG.</summary>
+    public static byte[] ToPng(byte[] pixels, int width, int height)
+    {
+        using var image = new Image<Rgba32>(width, height);
+        for (var y = 0; y < height; y++)
         {
-            for (var x = 0; x < size; x++)
+            for (var x = 0; x < width; x++)
             {
-                var i = (y * size + x) * 4;
+                var i = (y * width + x) * 4;
                 image[x, y] = new Rgba32(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]);
             }
         }
