@@ -112,7 +112,7 @@ public sealed partial class BodyRigSystem
         Describe(limb, index, rig);
         UpdateSockets(ent);
 
-        if (stock != null && _prototypes.TryIndex(stock.Id, out var made) && made.TryComp(out BodyPartComponent? kind, EntityManager.ComponentFactory))
+        if (stock != null && PartOf(stock.Id) is { } kind)
         {
             foreach (var (child, _) in hanging)
             {
@@ -183,14 +183,18 @@ public sealed partial class BodyRigSystem
 
         foreach (var slot in body.Slots.Values)
         {
-            if (slot.Part is { } limb
-                && _prototypes.TryIndex<EntityPrototype>(limb, out var proto)
-                && proto.TryComp(out BodyPartComponent? part, EntityManager.ComponentFactory))
-            {
+            if (slot.Part is { } limb && PartOf(limb) is { } part)
                 limbs.TryAdd((part.PartType, part.Symmetry), limb);
-            }
         }
 
         return limbs;
+    }
+
+    /// <summary>The body part a prototype is, if it is one.</summary>
+    private BodyPartComponent? PartOf(EntProtoId id)
+    {
+        return _prototypes.TryIndex(id, out var proto) && proto.TryComp(out BodyPartComponent? part, EntityManager.ComponentFactory)
+            ? part
+            : null;
     }
 }

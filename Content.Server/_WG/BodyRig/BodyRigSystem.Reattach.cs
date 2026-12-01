@@ -129,13 +129,13 @@ public sealed partial class BodyRigSystem
             break;
         }
 
-        if (found is not { } index || limbs.Shows.TryGetValue(index, out var current) && current == limb.Owner)
+        if (found is not { } index)
             return;
 
         if (limbs.Parts.TryGetValue(limb, out var former) && limbs.Shows.GetValueOrDefault(former) == limb.Owner)
             limbs.Shows.Remove(former);
 
-        if (current.IsValid())
+        if (limbs.Shows.TryGetValue(index, out var current))
         {
             limbs.Parts.Remove(current);
             limbs.Granted.Remove(current);

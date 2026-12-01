@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
@@ -11,7 +12,6 @@ using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Armor;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
-using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Preferences;
@@ -67,13 +67,7 @@ public sealed class BodyRigShapeTest : InteractionTest
     private BodyRigData Headless()
     {
         var rig = _human.Clone();
-        var head = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
-        rig.Parts.RemoveAt(head);
-        foreach (var part in rig.Parts.Where(p => p.Parent > head))
-        {
-            part.Parent--;
-        }
-
+        StudioBody.Remove(rig, rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head));
         return rig;
     }
 

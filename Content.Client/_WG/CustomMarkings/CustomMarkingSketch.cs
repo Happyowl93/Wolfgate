@@ -20,6 +20,7 @@ public sealed class CustomMarkingSketch
     public CustomMarkingSketch(CustomMarkingArt art)
     {
         Art = art.Clone();
+        SideAxis = Art.Size - 1;
     }
 
     /// <summary>
@@ -44,6 +45,9 @@ public sealed class CustomMarkingSketch
     /// Whether drawing on one side view draws on the other too, flipped, as the two see the body from either side.
     /// </summary>
     public bool SideMirror;
+
+    /// <summary>What the two side views mirror each other about, as <see cref="MirrorAxis"/> is given.</summary>
+    public int SideAxis;
 
     /// <summary>
     /// Where drawing may add to the art, by facing, x and y: the body shown and the margin around it. Null allows
@@ -166,7 +170,7 @@ public sealed class CustomMarkingSketch
     /// <summary>The column a column of a side view shows up in on the other side view.</summary>
     private int SideX(int x)
     {
-        return Art.Size - 1 - x;
+        return SideAxis - x;
     }
 
     /// <summary>The side view a stroke on a facing is copied to, or null when side mirroring doesn't reach it.</summary>

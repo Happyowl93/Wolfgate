@@ -42,7 +42,7 @@ public static partial class StudioBody
     {
         var part = new BodyRigPart
         {
-            Name = name,
+            Name = BodyRigRules.CleanName(name),
             Pixels = new byte[BodyRigRules.SheetBytes(body.Canvas)],
             Parent = body.Parts.Count == 0 ? -1 : Math.Clamp(parent, 0, body.Parts.Count - 1),
             Kind = body.Parts.Count == 0 ? BodyRigKind.Torso : BodyRigKind.None,
@@ -119,18 +119,17 @@ public static partial class StudioBody
         Renumber(body);
         foreach (var part in loose.Parts)
         {
-            var copy = part.Clone();
-            copy.Pixels = Shift(part.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
-            copy.Parent = part.Parent >= 0 ? part.Parent + first : first == 0 ? -1 : Math.Clamp(parent, 0, first - 1);
-            if (copy.Kind == BodyRigKind.Torso && torso || copy.Kind == BodyRigKind.Head && head)
-                copy.Kind = BodyRigKind.None;
+            part.Pixels = Shift(part.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
+            part.Parent = part.Parent >= 0 ? part.Parent + first : first == 0 ? -1 : Math.Clamp(parent, 0, first - 1);
+            if (part.Kind == BodyRigKind.Torso && torso || part.Kind == BodyRigKind.Head && head)
+                part.Kind = BodyRigKind.None;
 
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
-                copy.Order[f] += first;
+                part.Order[f] += first;
             }
 
-            body.Parts.Add(copy);
+            body.Parts.Add(part);
         }
 
         foreach (var anchor in loose.Anchors)
@@ -138,10 +137,9 @@ public static partial class StudioBody
             if (!BodyRigRules.IsPartAnchor(anchor.Slot))
                 continue;
 
-            var copy = anchor.Clone();
-            copy.Part += first;
-            copy.Clamp(body.Canvas);
-            body.Anchors.Add(copy);
+            anchor.Part += first;
+            anchor.Clamp(body.Canvas);
+            body.Anchors.Add(anchor);
         }
 
         GraftFrames(body, loose, first);
@@ -170,10 +168,8 @@ public static partial class StudioBody
             }
         }
 
-        var on = limb >= 0 ? limb : Math.Max(0, body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso));
         // A body without any parts has none to put it on yet.
-        if (body.Parts.Count == 0)
-            on = -1;
+        var on = limb >= 0 ? limb : Math.Min(Math.Max(0, body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso)), body.Parts.Count - 1);
 
         var under = new List<BodyRigPart>();
         if (on >= 0)
@@ -254,20 +250,10 @@ public static partial class StudioBody
     {
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
-            var order = new List<int>();
-            for (var i = 0; i < body.Parts.Count; i++)
+            var ordered = body.Parts.OrderBy(part => part.Order[f]).ToList();
+            for (var i = 0; i < ordered.Count; i++)
             {
-                order.Add(i);
-            }
-
-            order.Sort((a, b) =>
-            {
-                var by = body.Parts[a].Order[f].CompareTo(body.Parts[b].Order[f]);
-                return by != 0 ? by : a.CompareTo(b);
-            });
-            for (var i = 0; i < order.Count; i++)
-            {
-                body.Parts[order[i]].Order[f] = i;
+                ordered[i].Order[f] = i;
             }
         }
     }
@@ -493,13 +479,7 @@ public static partial class StudioBody
     /// <param name="to">The index it goes before, counted with the part still in its place.</param>
     public static int Reorder(BodyRigData body, int index, int to)
     {
-        var order = new List<int>();
-        for (var i = 0; i < body.Parts.Count; i++)
-        {
-            if (i != index)
-                order.Add(i);
-        }
-
+        var order = Enumerable.Range(0, body.Parts.Count).Where(i => i != index).ToList();
         order.Insert(Math.Clamp(to > index ? to - 1 : to, 0, order.Count), index);
         var parts = new List<BodyRigPart>(body.Parts);
         for (var i = 0; i < order.Count; i++)

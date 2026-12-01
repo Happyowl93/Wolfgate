@@ -105,11 +105,10 @@ public partial class SharedBodySystem
         var left = GetBodyChildren(uid, body).Where(part => going.All(gone => gone.Id != part.Id)).ToList();
         var hands = CompOrNull<HandsComponent>(uid);
 
-        // Every hand is named after the slot of its part.
         bool Holds((EntityUid Id, BodyPartComponent Component) part)
         {
             return part.Component.PartType == BodyPartType.Hand
-                || part.Component.ParentSlot is { } slot && hands != null && hands.Hands.Keys.Any(hand => hand == GetPartSlotContainerId(slot.Id));
+                || hands != null && hands.Hands.Keys.Any(hand => hand == WgHandName(part.Component));
         }
 
         bool Carries((EntityUid Id, BodyPartComponent Component) part)
@@ -126,6 +125,12 @@ public partial class SharedBodySystem
         return true;
     }
 
+    /// <summary>What the hand a part makes is called, as every hand is named after the slot of its part.</summary>
+    private static string? WgHandName(BodyPartComponent part)
+    {
+        return part.ParentSlot is { } slot ? GetPartSlotContainerId(slot.Id) : null;
+    }
+
     /// <summary>The part of a custom body that is one of its hands, if it is drawn as one.</summary>
     public EntityUid? WgPartOf(Entity<BodyComponent?> body, string hand)
     {
@@ -134,8 +139,7 @@ public partial class SharedBodySystem
 
         foreach (var (part, comp) in GetBodyChildren(body, body.Comp))
         {
-            // Every hand is named after the slot of its part.
-            if (comp.ParentSlot is { } slot && GetPartSlotContainerId(slot.Id) == hand)
+            if (WgHandName(comp) == hand)
                 return part;
         }
 
@@ -151,8 +155,7 @@ public partial class SharedBodySystem
         HashSet<EntityUid>? graspers = null;
         foreach (var (part, comp) in GetBodyChildren(body, body.Comp))
         {
-            // Every hand is named after the slot of its part.
-            if (comp.ParentSlot is not { } slot || hands.Hands.Keys.All(hand => hand != GetPartSlotContainerId(slot.Id)))
+            if (hands.Hands.Keys.All(hand => hand != WgHandName(comp)))
                 continue;
 
             if (comp.PartType == BodyPartType.Hand

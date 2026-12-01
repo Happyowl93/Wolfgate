@@ -82,20 +82,20 @@ public sealed partial class TargetingUIController
     {
         _wgAimed = (part, limb);
         _net.SendSystemNetworkMessage(new WGTargetLimbEvent(limb));
-        TargetingControl?.WgShowLimb(part, limb);
+        TargetingControl?.WgShowAim(part, limb);
     }
 
     /// <summary>A zone was targeted anew, which aims at any of its limbs.</summary>
     private void WgTargeted(TargetBodyPart part)
     {
         _wgAimed = (part, 0);
-        TargetingControl?.WgShowLimb(part, 0);
+        TargetingControl?.WgShowAim(part, 0);
     }
 
     /// <summary>Shows what a body just taken control of aims at.</summary>
     private void WgShowTarget(TargetingComponent targeting)
     {
         _wgAimed = (targeting.Target, targeting.Limb);
-        TargetingControl?.WgShowLimb(targeting.Target, targeting.Limb);
+        TargetingControl?.WgShowAim(targeting.Target, targeting.Limb);
     }
 }

@@ -20,22 +20,14 @@ public sealed partial class BodyRigSystem
     /// <summary>A page of the admin library and one row more if there are any, or null when it can't be read.</summary>
     public async Task<List<BodyRigAdminRow>?> GetAdminRows(BodyRigAdminFilter filter, bool part, string search, int page)
     {
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            try
-            {
-                return await _db.GetBodyRigAdminRowsAsync(filter, part, search, page * SharedPage, SharedPage + 1);
-            }
-            // A synchronous database refuses overlapping requests; retry.
-            catch (InvalidOperationException) when (attempt < 60)
-            {
-                await Task.Delay(50);
-            }
-            catch (Exception e)
-            {
-                Log.Error($"Reading the custom bodies for an admin threw: {e}");
-                return null;
-            }
+            return await Retry(() => _db.GetBodyRigAdminRowsAsync(filter, part, search, page * SharedPage, SharedPage + 1));
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Reading the custom bodies for an admin threw: {e}");
+            return null;
         }
     }
 

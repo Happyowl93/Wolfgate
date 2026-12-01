@@ -121,27 +121,14 @@ public sealed class LimbTargetingTest : InteractionTest
     {
         await Server.WaitAssertion(() =>
         {
-            var torso = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Torso).Single().Id;
             Assert.Multiple(() =>
             {
                 Assert.That(SEntMan.GetComponent<MetaDataComponent>(_first).EntityName, Is.EqualTo("front Left leg"));
                 Assert.That(SEntMan.GetComponent<MetaDataComponent>(_second).EntityName, Is.EqualTo("rear boldLeft leg"),
                     "A name can't carry markup.");
-                Assert.That(_targets.GetLimbs(SPlayer, TargetBodyPart.Groin), Is.EqualTo(new[] { _tail, torso }));
+                Assert.That(_targets.GetLimbs(SPlayer, TargetBodyPart.Groin), Is.EqualTo(new[] { _tail, Torso }));
                 Assert.That(_targets.GetMatchingParts(SPlayer, TargetBodyPart.All), Does.Contain(_tail));
             });
-
-            HashSet<EntityUid> Hits(TargetBodyPart zone, byte limb)
-            {
-                var hit = new HashSet<EntityUid>();
-                for (var i = 0; i < 200; i++)
-                {
-                    Assert.That(_targets.TryResolve(SPlayer, zone, null, out var part, limb), Is.True);
-                    hit.Add(part);
-                }
-
-                return hit;
-            }
 
             Assert.Multiple(() =>
             {
@@ -149,9 +136,9 @@ public sealed class LimbTargetingTest : InteractionTest
                 Assert.That(Hits(TargetBodyPart.LeftLeg, 1), Is.EquivalentTo(new[] { _first }));
                 Assert.That(Hits(TargetBodyPart.LeftLeg, 2), Is.EquivalentTo(new[] { _second }));
                 Assert.That(Hits(TargetBodyPart.LeftLeg, 4), Is.EquivalentTo(new[] { _second }), "A number it lacks is the last it has.");
-                Assert.That(Hits(TargetBodyPart.Groin, 0), Is.EquivalentTo(new[] { _tail, torso }));
+                Assert.That(Hits(TargetBodyPart.Groin, 0), Is.EquivalentTo(new[] { _tail, Torso }));
                 Assert.That(Hits(TargetBodyPart.Groin, 1), Is.EquivalentTo(new[] { _tail }));
-                Assert.That(Hits(TargetBodyPart.Torso, 0), Is.EquivalentTo(new[] { torso }));
+                Assert.That(Hits(TargetBodyPart.Torso, 0), Is.EquivalentTo(new[] { Torso }));
             });
 
             // A hit named by zone follows the attacker's pick, and one pinned to a limb, as surgery's are, ignores it.
@@ -205,7 +192,7 @@ public sealed class LimbTargetingTest : InteractionTest
     private HashSet<EntityUid> Hits(TargetBodyPart zone, byte limb = 0)
     {
         var hit = new HashSet<EntityUid>();
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 200; i++)
         {
             Assert.That(_targets.TryResolve(SPlayer, zone, null, out var part, limb), Is.True);
             hit.Add(part);
@@ -244,7 +231,7 @@ public sealed class LimbTargetingTest : InteractionTest
             var ui = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<TargetingUIController>();
             Assert.Multiple(() =>
             {
-                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.LeftLeg, 1), Is.EqualTo("front Left leg is off: Torso"));
+                Assert.That(ui.WgNames(CPlayer, TargetBodyPart.LeftLeg, 1), Is.EqualTo("front Left leg is missing. Aim: Torso"));
                 Assert.That(ui.WgNames(CPlayer, TargetBodyPart.LeftLeg, 2), Is.EqualTo("rear boldLeft leg"));
                 Assert.That(ui.WgNames(CPlayer, TargetBodyPart.RightLeg, 0), Is.EqualTo("front Right leg\nrear boldRight leg"));
                 Assert.That(ui.WgNames(CPlayer, TargetBodyPart.Head, 0), Is.EqualTo("Head"));

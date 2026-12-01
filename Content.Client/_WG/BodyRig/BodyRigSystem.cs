@@ -321,40 +321,28 @@ public sealed partial class BodyRigSystem : EntitySystem
             rig = BodyRigRules.Tint(rig, skin, eyes);
 
         var baked = BodyRigBaker.Bake(rig, human, present);
-        var name = $"v{++_variantCount}";
         _bakedVariant = true;
-        var bodyStates = BodyStates(baked);
-        var mapStates = MapStates(baked);
-        _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
-        _resources.Store($"{name}-maps", rig.Canvas, mapStates, false);
-
-        var body = LoadRsi($"{name}-body", $"Custom body {key}");
-        var maps = LoadRsi($"{name}-maps", $"Custom body {key}");
-        if (body == null || maps == null)
+        var made = new BodyRigVariant
         {
-            Forget(body);
-            Forget(maps);
-            _bodies[key] = null;
-            return false;
-        }
-
-        variant = new BodyRigVariant
-        {
-            Name = name,
+            Name = $"v{++_variantCount}",
             Key = key,
             Present = present,
             Rig = rig,
             Baked = baked,
-            Body = body,
-            Maps = maps,
             LastUsed = ++_useClock,
-            Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(rig.Canvas),
         };
+
+        if (LoadBaked(made.Name, $"Custom body {key}", baked, made.Cloth) is not { } art)
+        {
+            _bodies[key] = null;
+            return false;
+        }
+
+        (made.Body, made.Maps, made.Bytes) = art;
+        variant = made;
 
         // Nothing reads what was drawn again.
         KeepOwners(variant);
-        KeepCloth(variant.Cloth, baked);
-        variant.Bytes += variant.Cloth.Bytes;
         Discard(baked);
         AddPoses(variant);
         _variants[(key, present, tint)] = variant;
@@ -520,6 +508,27 @@ public sealed partial class BodyRigSystem : EntitySystem
         return states;
     }
 
+    /// <summary>Loads what a body was drawn out as, and keeps what its cloth is made from; null if it couldn't be loaded.</summary>
+    /// <param name="what">What it is, for the log.</param>
+    private (RSI Body, RSI Maps, long Bytes)? LoadBaked(string name, string what, BodyRigBaked baked, BodyRigCloth cloth)
+    {
+        var bodyStates = BodyStates(baked);
+        var mapStates = MapStates(baked);
+        _resources.Store($"{name}-body", baked.Canvas, bodyStates, true);
+        _resources.Store($"{name}-maps", baked.Canvas, mapStates, false);
+        var body = LoadRsi($"{name}-body", what);
+        var maps = LoadRsi($"{name}-maps", what);
+        if (body == null || maps == null)
+        {
+            Forget(body);
+            Forget(maps);
+            return null;
+        }
+
+        KeepCloth(cloth, baked);
+        return (body, maps, (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(baked.Canvas) + cloth.Bytes);
+    }
+
     /// <summary>
     /// Loads a stored RSI and lets go of its files; null if it couldn't be loaded. It is loaded outside the resource
     /// cache, which can't drop RSIs, so an evicted variant is freed once nothing draws it.
@@ -569,7 +578,6 @@ public sealed partial class BodyRigSystem : EntitySystem
     {
         var canvas = variant.Canvas;
         var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
-        var half = WoundSize / 2;
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             for (var y = 0; y < canvas; y++)
@@ -582,7 +590,7 @@ public sealed partial class BodyRigSystem : EntitySystem
 
                     var tx = (x + f * 17) % WoundSize;
                     var ty = (y + f * 23) % WoundSize;
-                    var from = BodyRigRules.PixelIndex(half, tx / half + ty / half * 2, tx % half, ty % half);
+                    var from = (ty * WoundSize + tx) * 4;
                     for (var c = 0; c < 4; c++)
                     {
                         sheet[at + c] = texture[from + c];
@@ -670,7 +678,8 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private void RefreshWearers(string key)
     {
-        var query = EntityQueryEnumerator<HumanoidAppearanceComponent>();
+        // Those on paused maps too, as nothing else has them drawn again.
+        var query = AllEntityQuery<HumanoidAppearanceComponent>();
         while (query.MoveNext(out var uid, out var humanoid))
         {
             if (humanoid.BodyRig == key)

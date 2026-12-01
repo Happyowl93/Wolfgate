@@ -17,9 +17,9 @@ public static class StudioThumbnail
     {
         var tinted = BodyRigRules.Tint(body, skin, eyes);
         var canvas = body.Canvas;
+        var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
-            var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
             BodyRigBaker.Composite(tinted, new List<int>(CustomMarkingSystem.RigOrder(tinted, f)), f, sheet);
             if (StudioBody.Bounds(sheet, canvas, f) is not { } bounds)
                 continue;

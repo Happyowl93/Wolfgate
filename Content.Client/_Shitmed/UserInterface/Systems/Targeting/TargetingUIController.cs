@@ -57,9 +57,7 @@ public sealed partial class TargetingUIController : UIController, IOnStateEntere
             if (_targetingComponent != null)
                 TargetingControl.SetBodyPartsVisible(_targetingComponent.Target);
 
-            // WOLFGATE(LimbTargeting): which of the zone's limbs
-            if (_targetingComponent != null)
-                WgShowTarget(_targetingComponent);
+            WgShowTarget(component); // WOLFGATE(LimbTargeting): which of the zone's limbs
         }
 
     }

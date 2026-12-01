@@ -320,22 +320,13 @@ public sealed partial class BodyRigSystem
 
         _bakedPose = true;
         var baked = BodyRigBaker.Bake(variant.Rig, human, variant.Present, posed.Frame);
-        var bodyStates = BodyStates(baked);
-        var mapStates = MapStates(baked);
-        _resources.Store(posed.BodyName, variant.Canvas, bodyStates, true);
-        _resources.Store(posed.MapsName, variant.Canvas, mapStates, false);
-        var what = $"Frame {posed.Index} of custom body {variant.Key}";
-        posed.Body = LoadRsi(posed.BodyName, what);
-        posed.Maps = LoadRsi(posed.MapsName, what);
-        if (posed.Body == null || posed.Maps == null)
+        if (LoadBaked(posed.Name, $"Frame {posed.Index} of custom body {variant.Key}", baked, posed.Cloth) is not { } art)
         {
-            DropPose(posed);
             posed.Failed = true;
             return false;
         }
 
-        KeepCloth(posed.Cloth, baked);
-        posed.Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(variant.Canvas) + posed.Cloth.Bytes;
+        (posed.Body, posed.Maps, posed.Bytes) = art;
         _baked.Add(posed);
         _poseBytes += posed.Bytes;
         return true;
@@ -381,8 +372,4 @@ public sealed class BodyRigPosed
 
     /// <summary>How long it shows, in seconds.</summary>
     public float Time => Frame.Time / 1000f;
-
-    public string BodyName => $"{Name}-body";
-
-    public string MapsName => $"{Name}-maps";
 }

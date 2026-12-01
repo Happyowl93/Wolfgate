@@ -49,13 +49,11 @@ public sealed partial class CharacterStudioWindow
             ToolTip = Loc.GetString("wg-custom-marking-editor-frame-strip"),
         };
         _frameStrip.FramePicked += SetFrame;
-        _frameStrip.DragStarted += () =>
-        {
-            StopPlaying();
-            _stroking = true;
-        };
+        _frameStrip.DragStarted += StopPlaying;
         _frameStrip.FrameMoved += (from, to) =>
         {
+            // With each move, as undoing on the way ends the stroke.
+            _stroking = true;
             Art.MoveFrame(from, to);
             ShowFrame(to);
             UpdateFrames();

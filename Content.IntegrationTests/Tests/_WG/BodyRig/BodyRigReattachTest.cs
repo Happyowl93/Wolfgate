@@ -6,8 +6,8 @@ using Content.Server._Shitmed.Medical.Surgery;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.Synthetics;
 using Content.Shared._Onyx.Wounds;
-using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -223,7 +223,7 @@ public sealed class BodyRigReattachTest : InteractionTest
             }
 
             var tail = shows[Index(rig, "Tail")];
-            SEntMan.System<SharedBodySystem>().DetachPart(Torso, slots[tail], tail);
+            _bodies.DetachPart(Torso, slots[tail], tail);
             Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(3));
             PutBack(Torso, tail);
 
@@ -463,6 +463,70 @@ public sealed class BodyRigReattachTest : InteractionTest
                 Assert.That(Limbs.Shows[part], Is.EqualTo(other));
                 Assert.That(Humanoid.BodyRigPresent & 1UL << part, Is.Not.Zero);
             });
+        });
+    }
+
+    /// <summary>A limb that goes onto another custom body and back is always described by the one it is on.</summary>
+    [Test]
+    public async Task LimbBelongsToTheBodyItIsOn()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var index = Index(rig, "Tail");
+            var tail = Limbs.Shows[index];
+            var slot = _bodies.GetParentPartAndSlotOrNull(tail)!.Value.Slot;
+
+            var theirs = StudioDocument.Copy(_human);
+            Paint(theirs, StudioBody.Add(theirs, 0, "Front"), BodyRigKind.Segment);
+            var theirIndex = StudioBody.Add(theirs, 0, "Other");
+            Paint(theirs, theirIndex, BodyRigKind.Tail);
+            var other = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.GetComponent<HumanoidAppearanceComponent>(other).BodyRig = ServerBodyRigSystem.Hash(theirs);
+            _server.FitLimbs(other, ServerBodyRigSystem.Hash(theirs), theirs);
+            var otherTorso = SEntMan.GetComponent<BodyComponent>(other).RootContainer.ContainedEntity!.Value;
+            var lost = SEntMan.GetComponent<BodyRigLimbsComponent>(other).Shows[theirIndex];
+            var otherSlot = _bodies.GetParentPartAndSlotOrNull(lost)!.Value.Slot;
+            Assert.That(theirIndex, Is.Not.EqualTo(index));
+            Assert.That(_bodies.DetachPart(otherTorso, otherSlot, lost), Is.True);
+
+            Assert.That(_bodies.DetachPart(Torso, slot, tail), Is.True);
+            Assert.That(_bodies.AttachPart(otherTorso, otherSlot, tail), Is.True);
+            Described(theirIndex, "Other");
+
+            Assert.That(_bodies.DetachPart(otherTorso, otherSlot, tail), Is.True);
+            Assert.That(_bodies.AttachPart(Torso, slot, tail), Is.True);
+            Described(index, "Tail");
+
+            // The body it came from is taken off while it is on the other.
+            Assert.That(_bodies.DetachPart(Torso, slot, tail), Is.True);
+            Assert.That(_bodies.AttachPart(otherTorso, otherSlot, tail), Is.True);
+            _server.TakeOff((SPlayer, Humanoid));
+            Described(theirIndex, "Other");
+            Assert.That(SEntMan.HasComponent<BodyRigSocketsComponent>(tail), Is.True);
+
+            void Described(int order, string name)
+            {
+                Assert.That(SEntMan.GetComponentOrNull<WGLimbComponent>(tail)?.Order, Is.EqualTo(order));
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(tail).EntityName, Is.EqualTo(name));
+            }
+        });
+    }
+
+    /// <summary>A body drawn without a head leaves nothing on the head it still has, which would refuse every limb.</summary>
+    [Test]
+    public async Task NothingIsLeftOnAHiddenHead()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = StudioDocument.Copy(_human);
+            StudioBody.Remove(rig, Find(rig, BodyRigKind.Head, BodyRigSide.Middle));
+            Fit(rig);
+            var head = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Head).Single().Id;
+            Assert.That(SEntMan.HasComponent<BodyRigSocketsComponent>(head), Is.True);
+
+            _server.TakeOff((SPlayer, Humanoid));
+            Assert.That(_bodies.GetBodyChildren(SPlayer).Where(part => SEntMan.HasComponent<BodyRigSocketsComponent>(part.Id)), Is.Empty);
         });
     }
 }

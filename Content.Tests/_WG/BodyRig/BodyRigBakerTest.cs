@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Content.Shared._WG.BodyRig;
 using NUnit.Framework;
@@ -17,20 +16,7 @@ public sealed class BodyRigBakerTest
     [OneTimeSetUp]
     public void LoadHuman()
     {
-        var dir = TestContext.CurrentContext.TestDirectory;
-        while (dir != null && !Directory.Exists(Path.Combine(dir, "Resources")))
-            dir = Path.GetDirectoryName(dir);
-        Assert.That(dir, Is.Not.Null);
-
-        _sheets = new List<byte[]>();
-        foreach (var state in BodyRigHuman.States)
-        {
-            var png = File.ReadAllBytes(Path.Combine(dir!, "Resources", "Textures", BodyRigHuman.Rsi, $"{state}.png"));
-            var sheet = BodyRigCodec.FromPng(png, BodyRigRules.FrameSize, BodyRigTestPixels.Read);
-            Assert.That(sheet, Is.Not.Null, state);
-            _sheets.Add(sheet!);
-        }
-
+        _sheets = BodyRigTestPixels.HumanSheets();
         _human = new BodyRigHuman(_sheets);
     }
 
@@ -182,7 +168,6 @@ public sealed class BodyRigBakerTest
         Assert.That(BodyRigRules.Validate(LargeHuman(), BodyRigRules.Limits.Default), Is.Null);
     }
 
-    /// <summary>A human drawn through its own maps wears every garment exactly as drawn, at either canvas size.</summary>
     /// <summary>Every client bakes every body it sees, so the largest body must bake quickly.</summary>
     [Test]
     public void LargestBodyBakesQuickly()
@@ -204,6 +189,7 @@ public sealed class BodyRigBakerTest
         Assert.That(watch.ElapsedMilliseconds, Is.LessThan(1000));
     }
 
+    /// <summary>A human drawn through its own maps wears every garment exactly as drawn, at either canvas size.</summary>
     [Test]
     public void HumanMapsAreIdentity([Values(false, true)] bool large)
     {

@@ -202,7 +202,7 @@ public sealed class AugmentCustomBodyTest
         var entities = server.EntMan;
         var rigs = server.System<BodyRigSystem>();
         var map = await pair.CreateTestMap();
-        var (hash, rig) = await Stored(pair);
+        var (hash, _) = await Stored(pair);
         var profile = Character(hash).WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice>
         {
             [Second] = new("WGTestCustomMissingLeftArm", null),
@@ -478,7 +478,7 @@ public sealed class AugmentCustomBodyTest
                 editor.SetProfile(profile);
                 Assert.That(Cards(editor).Count(card => card.Pressed), Is.EqualTo(1), "The first arm is natural and has nothing in it.");
 
-                // Off it can be taken, and back on somewhere else.
+                // Looking at another limb picks nothing.
                 Dictionary<WGAugmentPlace, WGAugmentChoice>? changed = null;
                 editor.OnAugmentsChanged += (augments, _) => changed = augments;
                 doll.Selected = new WGAugmentPlace(WGAugmentSlot.LeftHand, 5);

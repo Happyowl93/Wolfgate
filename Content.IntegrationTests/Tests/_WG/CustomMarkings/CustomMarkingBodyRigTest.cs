@@ -7,7 +7,6 @@ using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -57,7 +56,6 @@ public sealed class CustomMarkingBodyRigTest
             var entMan = client.EntMan;
             var sprites = entMan.System<SpriteSystem>();
             var humanoids = entMan.System<HumanoidAppearanceSystem>();
-            var system = entMan.System<CustomMarkingSystem>();
             var bodyRig = entMan.System<ClientBodyRigSystem>();
             var resources = CustomMarkingResources.For(client.ResolveDependency<IResourceCache>());
 
@@ -83,27 +81,27 @@ public sealed class CustomMarkingBodyRigTest
             // A pixel only the torso covers, and one only the left arm does, in the frame the 32 art is drawn in.
             var torso = OnlyOn(rig, Torso);
             var arm = OnlyOn(rig, LeftArm);
-            var whole = Read(Shown(0));
+            var whole = Read(Shown());
             Assert.Multiple(() =>
             {
                 Assert.That(whole.Size, Is.EqualTo(Small));
                 Assert.That(whole.GetPixel(0, CustomMarkingArt.South, torso.X - FrameX, torso.Y - FrameY), Is.EqualTo(Red));
                 Assert.That(whole.GetPixel(0, CustomMarkingArt.South, arm.X - FrameX, arm.Y - FrameY), Is.EqualTo(Red));
                 Assert.That(whole.GetPixel(0, CustomMarkingArt.South, 0, 0).A, Is.Zero, "the body's outline holds the art");
-                Assert.That(Shown(0).Offset, Is.EqualTo(System.Numerics.Vector2.Zero), "32 art is drawn in the frame");
+                Assert.That(Shown().Offset, Is.EqualTo(System.Numerics.Vector2.Zero), "32 art is drawn in the frame");
             });
 
             // Over the body composite, under the jumpsuit.
             Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), ClientBodyRigSystem.BodyKey, out var bodyLayer, false), Is.True);
-            Assert.That(Index(0), Is.GreaterThan(bodyLayer));
-            if (sprites.LayerMapTryGet((doll, sprite.Comp), "jumpsuit", out var jumpsuit, false))
-                Assert.That(Index(0), Is.LessThan(jumpsuit));
+            Assert.That(Index(), Is.GreaterThan(bodyLayer));
+            Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), "jumpsuit", out var jumpsuit, false), Is.True);
+            Assert.That(Index(), Is.LessThan(jumpsuit));
 
             // The arm is lost: the art on it goes, and the art on the torso stays.
             humanoid.BodyRigPresent &= ~(1UL << LeftArm);
             NextFrame();
             bodyRig.Refresh(doll);
-            var cut = Read(Shown(0));
+            var cut = Read(Shown());
             Assert.Multiple(() =>
             {
                 Assert.That(cut.GetPixel(0, CustomMarkingArt.South, arm.X - FrameX, arm.Y - FrameY).A, Is.Zero,
@@ -115,24 +113,24 @@ public sealed class CustomMarkingBodyRigTest
             humanoid.BodyRigPresent = ulong.MaxValue;
             Wear(new CustomMarking(SmallHash, CustomMarkingPlacement.Behind));
             Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), ClientBodyRigSystem.BehindKey, out var behind, false), Is.True);
-            Assert.That(Index(0), Is.LessThan(behind));
+            Assert.That(Index(), Is.LessThan(behind));
 
             // 64 art lies on the body's canvas, offset as the composites are, and loses a lost part's pixels too.
             Wear(new CustomMarking(LargeHash, CustomMarkingPlacement.Front));
-            var large = Read(Shown(0));
+            var large = Read(Shown());
             Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), ClientBodyRigSystem.FrontKey, out var front, false), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(large.Size, Is.EqualTo(Large));
                 Assert.That(large.GetPixel(0, CustomMarkingArt.South, arm.X, arm.Y), Is.EqualTo(Red));
-                Assert.That(Index(0), Is.GreaterThan(front));
-                Assert.That(Shown(0).Offset, Is.EqualTo(ClientBodyRigSystem.BodyOffset(rig)));
+                Assert.That(Index(), Is.GreaterThan(front));
+                Assert.That(Shown().Offset, Is.EqualTo(ClientBodyRigSystem.BodyOffset(rig)));
             });
 
             humanoid.BodyRigPresent &= ~(1UL << LeftArm);
             NextFrame();
             bodyRig.Refresh(doll);
-            Assert.That(Read(Shown(0)).GetPixel(0, CustomMarkingArt.South, arm.X, arm.Y).A, Is.Zero);
+            Assert.That(Read(Shown()).GetPixel(0, CustomMarkingArt.South, arm.X, arm.Y).A, Is.Zero);
 
             entMan.DeleteEntity(doll);
             return;
@@ -152,15 +150,15 @@ public sealed class CustomMarkingBodyRigTest
                 bodyRig.Refresh(doll);
             }
 
-            int Index(int marking)
+            int Index()
             {
-                Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), CustomMarkingSystem.LayerKey(marking), out var index, false), Is.True);
+                Assert.That(sprites.LayerMapTryGet((doll, sprite.Comp), CustomMarkingSystem.LayerKey(0), out var index, false), Is.True);
                 return index;
             }
 
-            SpriteComponent.Layer Shown(int marking)
+            SpriteComponent.Layer Shown()
             {
-                return (SpriteComponent.Layer) sprite.Comp[Index(marking)];
+                return (SpriteComponent.Layer) sprite.Comp[Index()];
             }
 
             CustomMarkingArt Read(SpriteComponent.Layer layer)
@@ -268,7 +266,7 @@ public sealed class CustomMarkingBodyRigTest
     }
 
     /// <summary>Art that covers every pixel of every facing, so whatever is cut out shows.</summary>
-    private static CustomMarkingArt Covering(int size)
+    internal static CustomMarkingArt Covering(int size = Small)
     {
         var art = new CustomMarkingArt(size);
         for (var facing = 0; facing < CustomMarkingRules.Facings; facing++)

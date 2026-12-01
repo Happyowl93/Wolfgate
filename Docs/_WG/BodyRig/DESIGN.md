@@ -95,7 +95,7 @@ Where the code differs from the plan below, and why:
   body for the round. Now it is at hand before the spawn (`BodyRigSystem.Load`, `GameTicker.BodyRig`) and `Apply` puts
   it on while the profile loads. A read that fails is tried again every half second and the spawn waits. The species'
   body prototype is still what the limbs are fitted to, so the torso, the head and the organs are always its own.
-- **The shape counts.** `BodyRigSize` reads a body's silhouette, the largest of its facings with overlap counted once,
+- **The shape counts.** `BodyRigSize` reads a body's silhouette, all its facings with overlap counted once,
   and gives radius and mass in steps, so a few pixels change nothing and the human is as ever. A larger body has a
   second fixture to be hit in, without a mask; systems that give every fixture one (space wind) are refused at
   `PreventCollideEvent`. Its own circle moves it, so doors and lockers take it. A limb's toughness goes by its area to a

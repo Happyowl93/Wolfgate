@@ -81,7 +81,12 @@ public sealed class StudioDocument
     public string BodyName
     {
         get => _state.Name;
-        set => _state = _state with { Name = value };
+        set
+        {
+            var key = BodyKey;
+            _state = _state with { Name = value };
+            EachStep(state => state.Source.Key == key ? state with { Name = value } : state);
+        }
     }
 
     /// <summary>Whether the body isn't saved as it is, its name aside.</summary>

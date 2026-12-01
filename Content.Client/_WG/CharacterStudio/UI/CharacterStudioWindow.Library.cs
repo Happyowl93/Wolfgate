@@ -45,7 +45,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The item whose Delete was pressed once and waits for a second press.</summary>
     private LibraryItem? _confirmingDelete;
 
-    /// <summary>What is left to save: markings by key, or the body as null.</summary>
+    /// <summary>What is left to save: markings by key, or the body as null. Each stays until it is answered.</summary>
     private readonly Queue<int?> _queue = new();
 
     private bool _saving;
@@ -103,7 +103,7 @@ public sealed partial class CharacterStudioWindow
     }
 
     private LibraryItem? SelectedItem =>
-        _library.ItemCount > 0 && _library.SelectedId >= 0 && _library.SelectedId < _items.Count ? _items[_library.SelectedId] : null;
+        _library.SelectedId < _items.Count ? _items[_library.SelectedId] : null;
 
     /// <summary>Lists the saved bodies and markings offered to the character.</summary>
     private void FillLibrary()
@@ -132,6 +132,13 @@ public sealed partial class CharacterStudioWindow
                 ? Loc.GetString("wg-character-studio-library-body", ("name", body.Name))
                 : Loc.GetString("wg-character-studio-library-marking", ("name", _items[i].Marking!.Value.Name));
             _library.AddItem(name, i);
+        }
+
+        if (_items.Count == 0)
+        {
+            // An emptied list goes on showing the name of what was selected.
+            _library.AddItem(string.Empty);
+            _library.RemoveItem(0);
         }
 
         if (selected is not { } before)
@@ -362,14 +369,8 @@ public sealed partial class CharacterStudioWindow
     /// <param name="close">Whether the window closes when all of it is saved.</param>
     public void Save(bool wear, bool close)
     {
-        if (_saving)
+        if (IsBusy())
             return;
-
-        if (_keeping)
-        {
-            SetStatus(Loc.GetString("wg-character-studio-saving"), false);
-            return;
-        }
 
         EndStroke();
         if (_doc.Body is { } body && BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits) is { } error)
@@ -386,14 +387,13 @@ public sealed partial class CharacterStudioWindow
         }
 
         // Unchanged art is kept by the server, but what it doesn't have can't be sent before it is here.
-        if (_doc.Markings.FirstOrDefault(m => m.Unsaved && !IsEmpty(m) && m.Art == null && SendsArt(m)) is { } missing)
+        var unsaved = _doc.Markings.Where(m => m.Unsaved && !IsEmpty(m)).ToList();
+        if (unsaved.Find(m => m.Art == null && SendsArt(m)) is { } missing)
         {
             SetStatus(Loc.GetString("wg-character-studio-error-art", ("name", MarkingName(missing))), true);
             return;
         }
 
-        _queue.Clear();
-        _sentBody = null;
         _freshMarking = null;
         if (_doc.BodyUnsaved)
         {
@@ -402,10 +402,9 @@ public sealed partial class CharacterStudioWindow
             _queue.Enqueue(null);
         }
 
-        foreach (var marking in _doc.Markings)
+        foreach (var marking in unsaved)
         {
-            if (marking.Unsaved && !IsEmpty(marking))
-                _queue.Enqueue(marking.Key);
+            _queue.Enqueue(marking.Key);
         }
 
         StartSaving(wear, close);
@@ -417,11 +416,8 @@ public sealed partial class CharacterStudioWindow
     /// </summary>
     public void SaveAsNew()
     {
-        if (_saving || _keeping)
-        {
-            SetStatus(Loc.GetString("wg-character-studio-saving"), false);
+        if (IsBusy())
             return;
-        }
 
         EndStroke();
         if (PickedMarking is { } marking)
@@ -432,8 +428,6 @@ public sealed partial class CharacterStudioWindow
                 return;
             }
 
-            _queue.Clear();
-            _sentBody = null;
             _freshMarking = marking.Key;
             if (marking.Entry is { } entry && entry.Name == marking.Name)
             {
@@ -451,8 +445,6 @@ public sealed partial class CharacterStudioWindow
                 return;
             }
 
-            _queue.Clear();
-            _freshMarking = null;
             if (_doc.BodyEntry != 0 && _doc.BodyName == _doc.SourceName)
                 _doc.BodyName = BodyRigRules.CleanName(Loc.GetString("wg-character-studio-part-copied", ("name", _doc.BodyName)));
 
@@ -465,6 +457,16 @@ public sealed partial class CharacterStudioWindow
         }
 
         StartSaving(false, false);
+    }
+
+    /// <summary>Whether a save is under way, and says so when one is.</summary>
+    private bool IsBusy()
+    {
+        if (!_saving && !_keeping)
+            return false;
+
+        SetStatus(Loc.GetString("wg-character-studio-saving"), false);
+        return true;
     }
 
     /// <summary>Says why a body can't be saved, and goes to the part that has to change.</summary>
@@ -511,7 +513,6 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        _queue.Dequeue();
         if (next is { } key)
             SendMarking(key);
         else
@@ -539,6 +540,7 @@ public sealed partial class CharacterStudioWindow
     {
         if (_doc.Marking(key) is not { } marking || marking.Art == null && SendsArt(marking))
         {
+            _queue.Dequeue();
             SaveNext();
             return;
         }
@@ -559,9 +561,7 @@ public sealed partial class CharacterStudioWindow
         _bodyRequest = -1;
         if (ev.Entry is not { } saved)
         {
-            if (!Retry(null, ev.Error == "wg-body-rig-error-cooldown"))
-                FailSaving(ev.Error ?? "wg-body-rig-error-failed");
-
+            OnRefused(ev.Error ?? "wg-body-rig-error-failed", ev.Error == "wg-body-rig-error-cooldown");
             return;
         }
 
@@ -572,6 +572,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.BodySaved(sent.Key, sent.Body, saved.Id, saved.Hash, saved.Name) && _doc.BodyName == sent.Name)
             _doc.BodyName = saved.Name;
 
+        _queue.Dequeue();
         SaveNext();
     }
 
@@ -583,9 +584,7 @@ public sealed partial class CharacterStudioWindow
         _markingRequest = -1;
         if (ev.Entry is not { } saved)
         {
-            if (!Retry(sent.Key, ev.Error == "wg-custom-marking-error-cooldown"))
-                FailSaving(ev.Error ?? "wg-custom-marking-error-failed");
-
+            OnRefused(ev.Error ?? "wg-custom-marking-error-failed", ev.Error == "wg-custom-marking-error-cooldown");
             return;
         }
 
@@ -604,29 +603,19 @@ public sealed partial class CharacterStudioWindow
             Hash = ReferenceEquals(marking.Art, sent.Art) ? saved.Hash : marking.Hash,
             Worn = marking.Worn == null ? null : worn,
         });
+        _queue.Dequeue();
         SaveNext();
     }
 
-    /// <summary>Puts a save the server found too soon back at the front, a few times over.</summary>
-    private bool Retry(int? item, bool tooSoon)
+    /// <summary>Sends what the server found too soon again, a few times over. Any other refusal ends the saving.</summary>
+    private void OnRefused(string error, bool tooSoon)
     {
-        if (!tooSoon || ++_retries > MaxRetries)
-            return false;
-
-        var rest = _queue.ToList();
-        _queue.Clear();
-        _queue.Enqueue(item);
-        foreach (var queued in rest)
+        if (tooSoon && ++_retries <= MaxRetries)
         {
-            _queue.Enqueue(queued);
+            SaveNext();
+            return;
         }
 
-        SaveNext();
-        return true;
-    }
-
-    private void FailSaving(string error)
-    {
         _queue.Clear();
         _saving = false;
         // What was saved before it is, and the character goes on wearing what that became.
@@ -690,12 +679,18 @@ public sealed partial class CharacterStudioWindow
         if (!worn.SequenceEqual(character.CustomMarkings))
             OnWornChanged?.Invoke(worn);
 
-        if (BodiesEnabled && _loading == null)
+        // While a body is loading, what is open isn't what will be worn.
+        if (BodiesEnabled && (_loading == null || !everything))
         {
+            var body = character.BodyRig;
+            if (!everything)
+                body = _swappedBody is { } change && change.Old == body ? change.New : body;
             // A new body opened while the one before was being saved isn't there to be worn.
-            var body = everything ? _doc.Body == null ? character.BodyRig == _unread ? _unread : null : _doc.SourceHash ?? character.BodyRig
-                : _swappedBody is { } change && change.Old == character.BodyRig ? change.New
-                : character.BodyRig;
+            else if (_doc.Body != null)
+                body = _doc.SourceHash ?? body;
+            else if (body != _unread)
+                body = null;
+
             if (body != character.BodyRig)
                 OnBodyChanged?.Invoke(body);
         }

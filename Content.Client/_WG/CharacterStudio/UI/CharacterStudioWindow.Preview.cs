@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Numerics;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
@@ -380,9 +379,19 @@ public sealed partial class CharacterStudioWindow
             _entMan.DeleteEntity(item);
     }
 
-    /// <summary>Takes off what a doll wears in a slot, and deletes it.</summary>
+    /// <summary>Takes off what a doll wears in a slot and what that holds up, and deletes it.</summary>
     private void Strip(InventorySystem inventory, EntityUid doll, string slot)
     {
+        if (!inventory.TryGetSlotEntity(doll, slot, out _) || !inventory.TryGetSlots(doll, out var slots))
+            return;
+
+        // It would come off along with it, and be left in nullspace.
+        foreach (var held in slots)
+        {
+            if (held.DependsOn == slot)
+                Strip(inventory, doll, held.Name);
+        }
+
         if (inventory.TryUnequip(doll, slot, out var item, silent: true, force: true, reparent: false))
             _entMan.DeleteEntity(item.Value);
     }
@@ -423,7 +432,7 @@ public sealed partial class CharacterStudioWindow
     {
         var mounts = _entMan.System<WGGearMountSystem>();
         var inventory = _entMan.System<InventorySystem>();
-        var wanted = _doc.Body == null || _localBody == null ? new List<WGGearMount>() : mounts.MountsOf(_localBody);
+        var wanted = _localBody == null ? new List<WGGearMount>() : mounts.MountsOf(_localBody);
         if (_entMan.TryGetComponent<InventoryComponent>(doll, out var worn))
         {
             foreach (var slot in worn.WgMountSlots)

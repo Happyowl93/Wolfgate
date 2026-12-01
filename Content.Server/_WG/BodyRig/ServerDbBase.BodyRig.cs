@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.BodyRig;
+using Content.Shared._WG.BodyRig;
 using Microsoft.EntityFrameworkCore;
 
 namespace Content.Server.Database;
@@ -155,9 +156,19 @@ public abstract partial class ServerDbBase
         IReadOnlyCollection<string> worn,
         CancellationToken cancel)
     {
+        // What counts towards the daily limit stays for as long as it does.
+        var since = DateTime.UtcNow - TimeSpan.FromDays(1);
         try
         {
-            await TryDropSpareBodyRigs(ctx, userId, dailyLimit, worn, cancel);
+            var spare = await UnusedBodyRigs(ctx)
+                .Where(b => b.UploaderUserId == userId && (dailyLimit <= 0 || b.Revision || b.UploadedAt <= since))
+                .OrderByDescending(b => b.UploadedAt)
+                .Select(b => b.Hash)
+                .ToListAsync(cancel);
+
+            var drop = spare.Skip(BodyRigSpares).Where(hash => !worn.Contains(hash)).Take(BodyRigPurgeBatch).ToList();
+            if (drop.Count > 0)
+                await UnusedBodyRigs(ctx).Where(b => drop.Contains(b.Hash)).ExecuteDeleteAsync(cancel);
         }
         catch (DbException e)
         {
@@ -166,37 +177,14 @@ public abstract partial class ServerDbBase
         }
     }
 
-    private static async Task TryDropSpareBodyRigs(
-        ServerDbContext ctx,
-        Guid userId,
-        int dailyLimit,
-        IReadOnlyCollection<string> worn,
-        CancellationToken cancel)
+    /// <summary>The bodies that no library holds and no saved character wears, but for those admins took out.</summary>
+    private static IQueryable<WolfgateBodyRig> UnusedBodyRigs(ServerDbContext ctx)
     {
-        // What counts towards the daily limit stays for as long as it does.
-        var since = DateTime.UtcNow - TimeSpan.FromDays(1);
-        var spare = await ctx.WolfgateBodyRig
-            .Where(b => b.UploaderUserId == userId
-                        && !b.Blocked
-                        && !b.Unlisted
-                        && (dailyLimit <= 0 || b.Revision || b.UploadedAt <= since)
-                        && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
-                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
-            .OrderByDescending(b => b.UploadedAt)
-            .Select(b => b.Hash)
-            .ToListAsync(cancel);
-
-        var drop = spare.Skip(BodyRigSpares).Where(hash => !worn.Contains(hash)).Take(BodyRigPurgeBatch).ToList();
-        if (drop.Count == 0)
-            return;
-
-        await ctx.WolfgateBodyRig
-            .Where(b => drop.Contains(b.Hash)
-                        && !b.Blocked
+        return ctx.WolfgateBodyRig
+            .Where(b => !b.Blocked
                         && !b.Unlisted
                         && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
-                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
-            .ExecuteDeleteAsync(cancel);
+                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash));
     }
 
     public async Task<(string? Hash, string? Error)> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default)
@@ -224,7 +212,7 @@ public abstract partial class ServerDbBase
         return (entry.BodyHash, null);
     }
 
-    public async Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(
+    public async Task<List<BodyRigShared>> GetSharedBodyRigsAsync(
         bool part,
         string search,
         int skip,
@@ -252,7 +240,7 @@ public abstract partial class ServerDbBase
             .Take(take)
             .ToListAsync(cancel);
 
-        return rows.ConvertAll(e => new BodyRigSharedRow(e.Name, e.Author, e.BodyHash));
+        return rows.ConvertAll(e => new BodyRigShared(e.Name, e.Author, e.BodyHash));
     }
 
     public async Task<bool> DeleteBodyRigAsync(Guid userId, int id, CancellationToken cancel = default)
@@ -332,14 +320,14 @@ public abstract partial class ServerDbBase
     private static async Task<List<Guid>> BodyRigOwners(ServerDbContext ctx, string hash, bool removed, CancellationToken cancel)
     {
         var entries = await ctx.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
-        foreach (var entry in entries)
+
+        // Let back in, it is for its owners to share again.
+        if (removed)
         {
-            // Let back in, it is for its owners to share again.
-            if (removed)
-                entry.PublishedAt = null;
+            entries.ForEach(e => e.PublishedAt = null);
+            await ctx.SaveChangesAsync(cancel);
         }
 
-        await ctx.SaveChangesAsync(cancel);
         return entries.ConvertAll(e => e.PlayerUserId);
     }
 
@@ -355,13 +343,7 @@ public abstract partial class ServerDbBase
                         && (ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash) || ctx.Profile.Any(p => p.BodyRig == b.Hash)))
             .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.UnusedSince, (DateTime?) null), cancel);
 
-        var loose = await ctx.WolfgateBodyRig
-            .Where(b => !b.Blocked
-                        && !b.Unlisted
-                        && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
-                        && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
-            .Select(b => new { b.Hash, b.UnusedSince })
-            .ToListAsync(cancel);
+        var loose = await UnusedBodyRigs(ctx).Select(b => new { b.Hash, b.UnusedSince }).ToListAsync(cancel);
 
         var found = loose.Where(b => b.UnusedSince == null).Select(b => b.Hash).ToList();
         var old = loose.Where(b => b.UnusedSince is { } since && since <= now - keep).Select(b => b.Hash).ToList();
@@ -376,13 +358,7 @@ public abstract partial class ServerDbBase
         var deleted = 0;
         foreach (var batch in old.Chunk(BodyRigPurgeBatch))
         {
-            deleted += await ctx.WolfgateBodyRig
-                .Where(b => batch.Contains(b.Hash)
-                            && !b.Blocked
-                            && !b.Unlisted
-                            && !ctx.WolfgateBodyRigEntry.Any(e => e.BodyHash == b.Hash)
-                            && !ctx.Profile.Any(p => p.BodyRig == b.Hash))
-                .ExecuteDeleteAsync(cancel);
+            deleted += await UnusedBodyRigs(ctx).Where(b => batch.Contains(b.Hash)).ExecuteDeleteAsync(cancel);
         }
 
         return (found.Count, deleted);

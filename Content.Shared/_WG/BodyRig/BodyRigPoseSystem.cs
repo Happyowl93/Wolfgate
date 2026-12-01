@@ -68,7 +68,7 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
     public static TimeSpan? PlayedSince(BodyRigPosesComponent poses, int number)
     {
         var index = poses.Loops.FindIndex(loop => loop.Number == number);
-        return index >= 0 && index < poses.Playing.Count ? poses.Playing[index] : null;
+        return index >= 0 ? poses.Playing[index] : null;
     }
 
     /// <summary>Gives a humanoid the poses of its body, the loops its player plays and an action for each; none for no body.</summary>
@@ -77,13 +77,14 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
         var infos = new List<BodyRigPoseInfo>();
         var loops = new List<BodyRigLoopInfo>();
         var loop = 0;
-        var mostLoops = _cfg.GetCVar(BodyRigCVars.MaxFrames) > 0 ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxLoops), BodyRigRules.MaxLoopsCap) : 0;
-        var most = _cfg.GetCVar(BodyRigCVars.MaxFrames) > 0 ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxPoses), BodyRigRules.MaxPosesCap) : 0;
+        var animated = _cfg.GetCVar(BodyRigCVars.MaxFrames) > 0;
+        var mostLoops = animated ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxLoops), BodyRigRules.MaxLoopsCap) : 0;
+        var mostPoses = animated ? Math.Min(_cfg.GetCVar(BodyRigCVars.MaxPoses), BodyRigRules.MaxPosesCap) : 0;
         foreach (var animation in rig?.Animations ?? new List<BodyRigAnimation>())
         {
             var name = animation.Name.Replace("[", "").Replace("]", "").Trim();
             TimeSpan? ends = animation.Play == BodyRigPlay.Once ? TimeSpan.FromMilliseconds(animation.Length) : null;
-            if (animation.Trigger == BodyRigTrigger.Pose && infos.Count < most)
+            if (animation.Trigger == BodyRigTrigger.Pose && infos.Count < mostPoses)
                 infos.Add(new BodyRigPoseInfo(name, animation.Stays, ends));
 
             if (animation.Trigger != BodyRigTrigger.Loop)

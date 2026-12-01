@@ -121,7 +121,6 @@ public sealed partial class CharacterStudioWindow
         _motionPick = new OptionButton { HorizontalExpand = true, ToolTip = Loc.GetString("wg-character-studio-motion-pick-tooltip") };
         _motionPick.OnItemSelected += args =>
         {
-            _motionPick.SelectId(args.Id);
             if (args.Id >= FirstLoop)
                 PickMotion(BodyRigTrigger.Loop, args.Id - FirstLoop);
             else
@@ -218,9 +217,9 @@ public sealed partial class CharacterStudioWindow
         _playMotion.Pressed = _playingMotion;
         var picked = PoseFrame;
         var reason = picked == null ? Loc.GetString("wg-character-studio-reason-pose") : null;
-        Allow(_addPose, Loc.GetString("wg-character-studio-motion-add"),
-            count >= MaxPoseFrames ? Loc.GetString("wg-character-studio-reason-max-frames", ("max", MaxPoseFrames)) : FullReason());
-        Allow(_makeMotion, Loc.GetString("wg-character-studio-motion-make-tooltip"), FullReason());
+        var full = FullReason();
+        Allow(_addPose, Loc.GetString("wg-character-studio-motion-add"), full);
+        Allow(_makeMotion, Loc.GetString("wg-character-studio-motion-make-tooltip"), full);
         Allow(_removePose, Loc.GetString("wg-character-studio-motion-remove"), reason);
         Allow(_poseEarlier, Loc.GetString("wg-character-studio-motion-earlier"), reason);
         Allow(_poseLater, Loc.GetString("wg-character-studio-motion-later"), reason);
@@ -238,6 +237,9 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Why no frame can be added to the animation worked on, if so.</summary>
     private string? FullReason()
     {
+        if ((MotionFrames?.Count ?? 0) >= MaxPoseFrames)
+            return Loc.GetString("wg-character-studio-reason-max-frames", ("max", MaxPoseFrames));
+
         // A new frame is a copy of the one picked, with the art drawn for it.
         if (PoseFrame is { } copied && BodyRigRules.CountRedrawn(copied) is var more and > 0
             && BodyRigRules.CountRedrawn(_doc.Body!) + more > BodyRigRules.MaxRedrawn)
@@ -443,7 +445,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Adds a frame after the one picked, as a copy of it, and picks it.</summary>
     private void AddPose()
     {
-        if ((MotionFrames?.Count ?? 0) < MaxPoseFrames && FullReason() == null)
+        if (FullReason() == null)
             EditBody(body => _pose = StudioBody.AddFrame(body, _motion.Trigger, _pose, _motion.Number));
     }
 

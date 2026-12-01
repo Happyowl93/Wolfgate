@@ -18,9 +18,8 @@ public static partial class StudioBody
             body.Animations.Add(new BodyRigAnimation { Trigger = trigger, Frames = frames });
         }
 
-        var copies = after >= 0 && after < frames.Count;
-        var at = copies ? after + 1 : frames.Count;
-        frames.Insert(at, copies ? frames[after].Clone() : new BodyRigFrame());
+        var at = after >= 0 ? after + 1 : frames.Count;
+        frames.Insert(at, after >= 0 ? frames[after].Clone() : new BodyRigFrame());
         return at;
     }
 
@@ -75,10 +74,7 @@ public static partial class StudioBody
     /// <summary>Takes a frame away, and the animation with its last one.</summary>
     public static void RemoveFrame(BodyRigData body, BodyRigTrigger trigger, int index, int number = 0)
     {
-        if (body.Frames(trigger, number) is not { } frames || index < 0 || index >= frames.Count)
-            return;
-
-        frames.RemoveAt(index);
+        body.Frames(trigger, number)!.RemoveAt(index);
         body.Animations.RemoveAll(animation => animation.Frames.Count == 0);
     }
 
@@ -250,19 +246,18 @@ public static partial class StudioBody
     {
         foreach (var part in from.Parts)
         {
-            var copy = part.Clone();
-            copy.Part += first;
+            part.Part += first;
             // What was made on a larger canvas may move further than this one is wide.
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
-                copy.X[f] = Math.Clamp(copy.X[f], -body.Canvas, body.Canvas);
-                copy.Y[f] = Math.Clamp(copy.Y[f], -body.Canvas, body.Canvas);
+                part.X[f] = Math.Clamp(part.X[f], -body.Canvas, body.Canvas);
+                part.Y[f] = Math.Clamp(part.Y[f], -body.Canvas, body.Canvas);
             }
 
-            if (copy.Pixels != null)
-                copy.Pixels = Shift(copy.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
+            if (part.Pixels != null)
+                part.Pixels = Shift(part.Pixels, loose.Canvas, body.Canvas, body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
 
-            to.Parts.Add(copy);
+            to.Parts.Add(part);
         }
 
         foreach (var anchor in from.Anchors)
@@ -270,10 +265,9 @@ public static partial class StudioBody
             if (!BodyRigRules.IsPartAnchor(anchor.Slot))
                 continue;
 
-            var copy = anchor.Clone();
-            copy.Part += first;
-            copy.Clamp(body.Canvas);
-            to.Anchors.Add(copy);
+            anchor.Part += first;
+            anchor.Clamp(body.Canvas);
+            to.Anchors.Add(anchor);
         }
     }
 

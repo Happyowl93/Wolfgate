@@ -316,7 +316,8 @@ public sealed partial class CharacterStudioWindow
                      (character.Appearance.EyeColor, "eyes"),
                  })
         {
-            _ownColours.AddChild(Swatch(colour, Loc.GetString($"wg-custom-marking-editor-colour-{name}")));
+            _ownColours.AddChild(Swatch(colour, Loc.GetString($"wg-custom-marking-editor-colour-{name}"),
+                () => _colour.Color = colour.WithAlpha(1f)));
         }
     }
 
@@ -343,7 +344,7 @@ public sealed partial class CharacterStudioWindow
         return button;
     }
 
-    private Control Swatch(Color color, string tooltip, Action? picked = null)
+    private Control Swatch(Color color, string tooltip, Action picked)
     {
         var swatch = new ContainerButton
         {
@@ -361,11 +362,7 @@ public sealed partial class CharacterStudioWindow
         };
         swatch.OnPressed += _ =>
         {
-            if (picked != null)
-                picked();
-            else
-                _colour.Color = color.WithAlpha(1f);
-
+            picked();
             DrawAgain();
         };
         return swatch;
@@ -374,11 +371,9 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Takes the picked layer's art from the document to draw on.</summary>
     private void LoadSketch()
     {
-        CustomMarkingArt? art = null;
-        if (PickedPart != null && ShownBody is { } body)
-            art = CustomMarkingArt.FromPixels(body.Parts[_pick.Id].Pixels, size: body.Canvas);
-        else
-            art = PickedMarking?.Art;
+        var art = PickedPart != null && ShownBody is { } body
+            ? CustomMarkingArt.FromPixels(body.Parts[_pick.Id].Pixels, size: body.Canvas)
+            : PickedMarking?.Art;
 
         // Nothing to draw on: a blank canvas the size of the body keeps the rest of the window working.
         art ??= new CustomMarkingArt(_doc.Body?.Canvas ?? CustomMarkingRules.FrameSize);
@@ -503,7 +498,7 @@ public sealed partial class CharacterStudioWindow
             _picking = false;
             if (stroke.Ctrl)
             {
-                PickAt(pixel);
+                Pick(LayerAt(pixel));
                 // Set last, as picking a layer ends what was under way.
                 _picking = true;
                 return;
@@ -683,6 +678,11 @@ public sealed partial class CharacterStudioWindow
             axis = middle;
 
         _sketch.MirrorAxis = axis;
+        // The side views mirror each other about the middle of the human frame, wherever that is on the canvas.
+        _sketch.SideAxis = Art.Size - 1;
+        if (_doc.Body is { } rig && rig.Canvas == Art.Size)
+            _sketch.SideAxis = rig.FrameX * 2 + CustomMarkingRules.FrameSize - 1;
+
         _canvas.MirrorAxis = _sketch.Mirror && _mode == StudioMode.Draw ? axis : null;
     }
 
@@ -746,7 +746,10 @@ public sealed partial class CharacterStudioWindow
             if (_layer == ArtLayer.Erase)
                 art.CopyErase(Facing, Opposite(Facing), true);
             else
-                art.CopyFacing(_frame, Facing, Opposite(Facing), true);
+            {
+                art.CopyFacing(_frame, Facing, Opposite(Facing), false);
+                art.Flip(_frame, Opposite(Facing), _sketch.SideAxis);
+            }
         });
     }
 
@@ -949,7 +952,9 @@ public sealed partial class CharacterStudioWindow
             return;
 
         _dollsOf = now;
-        if (now.Species == before.Species && now.Sex == before.Sex && now.Appearance.MemberwiseEquals(before.Appearance))
+        if (now.Species == before.Species && now.Sex == before.Sex && now.LegStance == before.LegStance
+            && now.Appearance.MemberwiseEquals(before.Appearance) && now.Genitals.MemberwiseEquals(before.Genitals)
+            && now.MarkingGlow.SequenceEqual(before.MarkingGlow) && now.Augments.SequenceEqual(before.Augments))
             return;
 
         FillOwnColours();

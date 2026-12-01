@@ -194,7 +194,7 @@ public abstract partial class SharedDisposalUnitSystem : EntitySystem
             return;
 
         if (!TryComp(args.Entity, out HandsComponent? hands) ||
-            hands.Count == 0 && !IsHandlessByDesign(args.Entity) || // WOLFGATE(BodyRig)
+            hands.Count == 0 && !_wgBody.WgIsHandless(args.Entity) || // WOLFGATE(BodyRig): a custom body may be made without hands and still climbs out
             currentTime < component.LastExitAttempt + ExitAttemptDelay)
             return;
 
@@ -204,14 +204,7 @@ public abstract partial class SharedDisposalUnitSystem : EntitySystem
         UpdateUI((uid, component));
     }
 
-    // WOLFGATE(BodyRig) START: a custom body may be made without hands and still climbs out
-    [Dependency] private Content.Shared.Body.Systems.SharedBodySystem _wgBody = default!;
-
-    private bool IsHandlessByDesign(EntityUid uid)
-    {
-        return _wgBody.WgIsHandless(uid);
-    }
-    // WOLFGATE END
+    [Dependency] private Content.Shared.Body.Systems.SharedBodySystem _wgBody = default!; // WOLFGATE(BodyRig)
 
     private void OnActivate(EntityUid uid, DisposalUnitComponent component, ActivateInWorldEvent args)
     {

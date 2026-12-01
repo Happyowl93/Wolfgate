@@ -89,13 +89,9 @@ public static class BodyRigCodec
         stream.WriteByte((byte) rig.FrameX);
         stream.WriteByte((byte) rig.FrameY);
         stream.WriteByte((byte) rig.Parts.Count);
-        var length = new byte[4];
-        var time = new byte[2];
         foreach (var part in rig.Parts)
         {
-            var name = Encoding.UTF8.GetBytes(part.Name);
-            stream.WriteByte((byte) name.Length);
-            stream.Write(name);
+            WriteText(stream, part.Name);
             stream.WriteByte((byte) part.Kind);
             stream.WriteByte((byte) part.Side);
             stream.WriteByte((byte) (part.Parent + 1));
@@ -106,9 +102,7 @@ public static class BodyRigCodec
 
             stream.WriteByte((byte) part.Abilities);
             stream.WriteByte((byte) part.Tint);
-            var mount = Encoding.UTF8.GetBytes(part.Mount);
-            stream.WriteByte((byte) mount.Length);
-            stream.Write(mount);
+            WriteText(stream, part.Mount);
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
                 stream.WriteByte((byte) part.Depth[f]);
@@ -116,13 +110,8 @@ public static class BodyRigCodec
             }
 
             stream.WriteByte(PartFrames);
-            BinaryPrimitives.WriteUInt16LittleEndian(time, StillFrameTime);
-            stream.Write(time);
-
-            var data = png ? ToPng(part.Pixels, rig.Canvas) : part.Pixels;
-            BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
-            stream.Write(length);
-            stream.Write(data);
+            WriteShort(stream, StillFrameTime);
+            WriteSheet(stream, part.Pixels, rig.Canvas, png);
         }
 
         stream.WriteByte((byte) rig.Anchors.Count);
@@ -165,7 +154,6 @@ public static class BodyRigCodec
         }
 
         stream.WriteByte((byte) (version >= TurnVersion ? hides : Math.Min(hides, 1)));
-        var turn = new byte[2];
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             stream.WriteByte(unchecked((byte) (sbyte) anchor.X[f]));
@@ -173,8 +161,7 @@ public static class BodyRigCodec
             if (version < TurnVersion)
                 continue;
 
-            BinaryPrimitives.WriteUInt16LittleEndian(turn, (ushort) BodyRigAnchor.CleanTurn(anchor.Turn[f]));
-            stream.Write(turn);
+            WriteShort(stream, BodyRigAnchor.CleanTurn(anchor.Turn[f]));
         }
 
         if (version < AnatomyVersion)
@@ -223,17 +210,13 @@ public static class BodyRigCodec
 
     private static void WriteAnimations(MemoryStream stream, BodyRigData rig, bool png, byte version)
     {
-        var length = new byte[4];
-        var time = new byte[2];
         stream.WriteByte((byte) rig.Animations.Count);
         foreach (var animation in rig.Animations)
         {
             stream.WriteByte((byte) animation.Trigger);
             if (version >= PoseVersion)
             {
-                var name = Encoding.UTF8.GetBytes(animation.Name);
-                stream.WriteByte((byte) name.Length);
-                stream.Write(name);
+                WriteText(stream, animation.Name);
                 stream.WriteByte((byte) animation.Play);
                 stream.WriteByte(animation.Stays ? (byte) 1 : (byte) 0);
             }
@@ -247,8 +230,7 @@ public static class BodyRigCodec
             stream.WriteByte((byte) animation.Frames.Count);
             foreach (var frame in animation.Frames)
             {
-                BinaryPrimitives.WriteUInt16LittleEndian(time, (ushort) frame.Time);
-                stream.Write(time);
+                WriteShort(stream, frame.Time);
                 stream.WriteByte((byte) frame.Parts.Count);
                 foreach (var part in frame.Parts)
                 {
@@ -260,13 +242,8 @@ public static class BodyRigCodec
                         stream.WriteByte(unchecked((byte) (sbyte) part.Y[f]));
                     }
 
-                    if (part.Pixels == null)
-                        continue;
-
-                    var data = png ? ToPng(part.Pixels, rig.Canvas) : part.Pixels;
-                    BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
-                    stream.Write(length);
-                    stream.Write(data);
+                    if (part.Pixels != null)
+                        WriteSheet(stream, part.Pixels, rig.Canvas, png);
                 }
 
                 if (version < TurnVersion)
@@ -322,9 +299,7 @@ public static class BodyRigCodec
             for (var i = 0; i < parts; i++)
             {
                 var part = new BodyRigPart();
-                int nameLength = bytes[at++];
-                part.Name = Encoding.UTF8.GetString(bytes, at, nameLength);
-                at += nameLength;
+                part.Name = ReadText(bytes, ref at);
                 part.Kind = (BodyRigKind) bytes[at++];
                 part.Side = (BodyRigSide) bytes[at++];
                 part.Parent = bytes[at++] - 1;
@@ -347,11 +322,7 @@ public static class BodyRigCodec
                 }
 
                 if (version >= MountVersion)
-                {
-                    int mountLength = bytes[at++];
-                    part.Mount = Encoding.UTF8.GetString(bytes, at, mountLength);
-                    at += mountLength;
-                }
+                    part.Mount = ReadText(bytes, ref at);
 
                 for (var f = 0; f < BodyRigRules.Facings; f++)
                 {
@@ -396,6 +367,37 @@ public static class BodyRigCodec
         }
     }
 
+    private static void WriteShort(MemoryStream stream, int value)
+    {
+        var bytes = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort) value);
+        stream.Write(bytes);
+    }
+
+    private static void WriteText(MemoryStream stream, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        stream.WriteByte((byte) bytes.Length);
+        stream.Write(bytes);
+    }
+
+    private static string ReadText(byte[] bytes, ref int at)
+    {
+        int length = bytes[at++];
+        var text = Encoding.UTF8.GetString(bytes, at, length);
+        at += length;
+        return text;
+    }
+
+    private static void WriteSheet(MemoryStream stream, byte[] pixels, int canvas, bool png)
+    {
+        var data = png ? ToPng(pixels, canvas) : pixels;
+        var length = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(length, data.Length);
+        stream.Write(length);
+        stream.Write(data);
+    }
+
     /// <summary>A sheet with its length in front, or null when it isn't one for the canvas.</summary>
     private static byte[]? ReadSheet(byte[] bytes, ref int at, int canvas, bool png, PixelReader read)
     {
@@ -420,9 +422,7 @@ public static class BodyRigCodec
             var animation = new BodyRigAnimation { Trigger = (BodyRigTrigger) bytes[at++] };
             if (version >= PoseVersion)
             {
-                int nameLength = bytes[at++];
-                animation.Name = Encoding.UTF8.GetString(bytes, at, nameLength);
-                at += nameLength;
+                animation.Name = ReadText(bytes, ref at);
                 animation.Play = (BodyRigPlay) bytes[at++];
                 animation.Stays = bytes[at++] == 1;
             }

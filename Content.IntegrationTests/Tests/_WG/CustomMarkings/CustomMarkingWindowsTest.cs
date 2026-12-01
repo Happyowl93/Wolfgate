@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
+using Content.IntegrationTests.Tests._WG.CharacterStudio;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
@@ -156,7 +157,7 @@ public sealed class CustomMarkingWindowsTest
             Assert.That(Descendants(library).OfType<Button>().Any(button => button.Text == Loc.GetString("wg-custom-marking-library-take-off")),
                 Is.True, "a worn marking offers to come off");
 
-            CloseStudio(editor);
+            CharacterStudioTest.CloseStudio(editor);
             library.Close();
         });
 
@@ -206,27 +207,18 @@ public sealed class CustomMarkingWindowsTest
             var size = new Vector2(1920, 1080);
             animated.Measure(size);
             Assert.That(animated.DesiredSize.Y, Is.LessThan(831), "the studio is no taller with the frame time showing");
-            CloseStudio(animated);
+            CharacterStudioTest.CloseStudio(animated);
 
             // Erasing more than a body may lose is said as it happens, not only found out in a round.
             var vanished = new CharacterStudioWindow(() => profile);
             vanished.OpenCentered();
             vanished.OpenMarking(null, vanishing, "Gone");
             Assert.That(Descendants(vanished).OfType<Button>().Select(button => button.Text), Does.Contain(tooMuch));
-            CloseStudio(vanished);
+            CharacterStudioTest.CloseStudio(vanished);
         });
 
         await pair.RunTicksSync(5);
         await pair.CleanReturnAsync();
-    }
-
-    /// <summary>Closes the studio as answering its question about unsaved edits with Discard does.</summary>
-    private static void CloseStudio(CharacterStudioWindow studio)
-    {
-        typeof(CharacterStudioWindow)
-            .GetField("_closeConfirmed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .SetValue(studio, true);
-        studio.Close();
     }
 
     private static readonly string[] FrameControls =

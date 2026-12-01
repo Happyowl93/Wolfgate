@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Content.Client._WG.CharacterStudio;
 using Content.Shared._WG.BodyRig;
@@ -50,14 +49,7 @@ public sealed class BodyRigLoopTest
     [OneTimeSetUp]
     public void LoadHuman()
     {
-        var dir = TestContext.CurrentContext.TestDirectory;
-        while (dir != null && !Directory.Exists(Path.Combine(dir, "Resources")))
-            dir = Path.GetDirectoryName(dir);
-
-        var sheets = BodyRigHuman.States
-            .Select(state => File.ReadAllBytes(Path.Combine(dir!, "Resources", "Textures", BodyRigHuman.Rsi, $"{state}.png")))
-            .Select(png => BodyRigCodec.FromPng(png, Size, BodyRigTestPixels.Read)!)
-            .ToList();
+        var sheets = BodyRigTestPixels.HumanSheets();
         _human = new BodyRigHuman(sheets);
         _template = BodyRigHuman.Template(sheets);
         _torso = _template.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso);

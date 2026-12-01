@@ -353,9 +353,9 @@ public sealed class GenitalAnchorLayerTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>A doll drawn with a custom body shows no anatomy, and shows it again once the body is taken off.</summary>
+    /// <summary>A custom body draws a doll's anatomy its own way, and the shipped art is back once it is taken off.</summary>
     [Test]
-    public async Task CustomBodyHidesAnatomyTest()
+    public async Task CustomBodyDrawsAnatomyTest()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var client = pair.Client;
@@ -375,7 +375,8 @@ public sealed class GenitalAnchorLayerTest
                 humanoid.LoadProfile(doll, MakeProfile().WithGenitals(FullProfile()));
             });
             await pair.RunTicksSync(1);
-            await client.WaitAssertion(() => AssertVisible(sprites, DollSprite(entMan, doll), "wg-gen-under-breasts"));
+            RSI shipped = null;
+            await client.WaitAssertion(() => shipped = Breasts());
 
             await client.WaitPost(() =>
             {
@@ -390,14 +391,7 @@ public sealed class GenitalAnchorLayerTest
             await client.WaitAssertion(() =>
             {
                 Assert.That(bodies.IsWorn(doll), Is.True, "The doll isn't drawn with the custom body.");
-                var sprite = DollSprite(entMan, doll);
-                Assert.Multiple(() =>
-                {
-                    foreach (var key in BehindKeys.Concat(UnderKeys).Concat(OverKeys))
-                    {
-                        AssertHidden(sprites, sprite, key);
-                    }
-                });
+                Assert.That(Breasts(), Is.Not.SameAs(shipped));
             });
 
             await client.WaitPost(() =>
@@ -409,8 +403,15 @@ public sealed class GenitalAnchorLayerTest
             await client.WaitAssertion(() =>
             {
                 Assert.That(bodies.IsWorn(doll), Is.False);
-                AssertVisible(sprites, DollSprite(entMan, doll), "wg-gen-under-breasts");
+                Assert.That(Breasts(), Is.SameAs(shipped));
             });
+
+            RSI Breasts()
+            {
+                var sprite = DollSprite(entMan, doll);
+                AssertVisible(sprites, sprite, "wg-gen-under-breasts");
+                return sprites.TryGetLayer((sprite.Owner, sprite.Comp), "wg-gen-under-breasts", out var layer, false) ? layer.ActualRsi : null;
+            }
         }
         finally
         {

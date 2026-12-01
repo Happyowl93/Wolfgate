@@ -96,6 +96,10 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 
 - [`Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs)
 
+### Unit tests
+
+- [`Content.Tests/_WG/CharacterStudio/StudioDocumentTest.cs`](../../../Content.Tests/_WG/CharacterStudio/StudioDocumentTest.cs)
+
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/CharacterStudio/outfits.yml`](../../../Resources/Prototypes/_WG/CharacterStudio/outfits.yml)

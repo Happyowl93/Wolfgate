@@ -147,6 +147,25 @@ public sealed class BodyRigSegmentTest : InteractionTest
         return _routing.TryApplyPartDamage(SPlayer, part, damage, _attacker, ignoreResistances: true);
     }
 
+    /// <summary>Blasts a body until there is nothing left to take.</summary>
+    private void Blast(EntityUid body)
+    {
+        var explosions = SEntMan.System<WolfmedExplosionSystem>();
+        var blast = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 1000);
+        explosions.ForcedRoll = 0f;
+        try
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                explosions.TryBlastDismember(body, blast);
+            }
+        }
+        finally
+        {
+            explosions.ForcedRoll = null;
+        }
+    }
+
     /// <summary>Cuts at a part until it comes off, up to more than any limb stands. One at its cap takes no more damage, but comes off.</summary>
     private bool CutOff(EntityUid part)
     {
@@ -344,21 +363,7 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(amputation.TryAmputate(SPlayer, barrel), Is.False);
             Assert.That(bodies.MayDetach(loose), Is.True);
 
-            // Blasts until they have nothing left to take.
-            var explosions = SEntMan.System<WolfmedExplosionSystem>();
-            var blast = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 1000);
-            explosions.ForcedRoll = 0f;
-            try
-            {
-                for (var i = 0; i < 40; i++)
-                {
-                    explosions.TryBlastDismember(SPlayer, blast);
-                }
-            }
-            finally
-            {
-                explosions.ForcedRoll = null;
-            }
+            Blast(SPlayer);
 
             var left = _bodies.GetBodyChildren(SPlayer).Select(part => part.Id).ToList();
             Assert.That(left, Does.Contain(barrel));
@@ -385,7 +390,7 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Fit(rig);
             Assert.That(SEntMan.System<WolfmedBodySystem>().MayDetach(Limbs.Shows[under]), Is.EqualTo(lost));
             Assert.That(CutOff(Limbs.Shows[under]), Is.EqualTo(lost));
-            var present = SEntMan.GetComponent<Content.Shared.Humanoid.HumanoidAppearanceComponent>(SPlayer).BodyRigPresent;
+            var present = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer).BodyRigPresent;
             Assert.That(present & 1UL << rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso), Is.Not.Zero, "The torso is still drawn.");
         });
     }
@@ -402,20 +407,7 @@ public sealed class BodyRigSegmentTest : InteractionTest
             Assert.That(inventory.TryEquip(_attacker, suit, "outerClothing", silent: true, force: true), Is.True);
 
             var arms = _bodies.GetBodyChildrenOfType(_attacker, BodyPartType.Arm).Count();
-            var explosions = SEntMan.System<WolfmedExplosionSystem>();
-            var blast = new DamageSpecifier(Server.ResolveDependency<IPrototypeManager>().Index<DamageTypePrototype>("Blunt"), 1000);
-            explosions.ForcedRoll = 0f;
-            try
-            {
-                for (var i = 0; i < 20; i++)
-                {
-                    explosions.TryBlastDismember(_attacker, blast);
-                }
-            }
-            finally
-            {
-                explosions.ForcedRoll = null;
-            }
+            Blast(_attacker);
 
             Assert.That(_bodies.GetBodyChildrenOfType(_attacker, BodyPartType.Arm).Count(), lined ? Is.EqualTo(arms) : Is.Zero);
         });

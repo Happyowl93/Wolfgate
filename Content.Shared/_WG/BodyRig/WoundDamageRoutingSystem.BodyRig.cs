@@ -1,5 +1,4 @@
 using Content.Shared.Body.Part;
-using Content.Shared.Humanoid;
 
 namespace Content.Shared._Onyx.Wounds;
 
@@ -11,7 +10,7 @@ public sealed partial class WoundDamageRoutingSystem
     /// </summary>
     private float WgLimbShare(Entity<WoundHostComponent> body)
     {
-        if (CompOrNull<HumanoidAppearanceComponent>(body)?.BodyRig == null)
+        if (!_body.WgHasCustomBody(body))
             return 1f;
 
         var weights = body.Comp.TargetWeights;

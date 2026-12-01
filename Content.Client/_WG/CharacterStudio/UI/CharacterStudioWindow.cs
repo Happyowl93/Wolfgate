@@ -420,7 +420,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     private static RichTextLabel Note(string loc)
     {
         var label = new RichTextLabel { HorizontalExpand = true };
-        label.SetMessage(Robust.Shared.Utility.FormattedMessage.FromUnformatted(Loc.GetString(loc)));
+        label.SetMessage(Loc.GetString(loc));
         return label;
     }
 
@@ -430,7 +430,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         return new PanelContainer { StyleClasses = { StyleWolfgate.StyleClassCreatorGroup }, Children = { content } };
     }
 
-    private static BoxContainer Row(params Control[] children)
+    public static BoxContainer Row(params Control[] children)
     {
         var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
         foreach (var child in children)
@@ -534,8 +534,10 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             if (_released || _character == null)
                 return false;
 
+            // A worn body that isn't here, or can't be, stays on.
             return _character.CustomMarkings.Any(worn => _opened.Contains(worn) && _doc.Markings.All(m => m.Worn != worn))
-                   || _character.BodyRig != null && _doc.Body == null && _doc.CanUndo;
+                   || BodiesEnabled && _character.BodyRig is { } body && body != _unread && _loading is not { Step: false }
+                   && _doc.Body == null && _doc.CanUndo;
         }
     }
 

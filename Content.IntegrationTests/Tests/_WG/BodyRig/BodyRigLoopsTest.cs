@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -7,6 +6,8 @@ using Content.Client._WG.CharacterStudio;
 using Content.Client.Atmos.EntitySystems;
 using Content.Client.Inventory;
 using Content.Shared.Hands;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Client._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
@@ -149,6 +150,15 @@ public sealed class BodyRigLoopsTest : InteractionTest
     private SpriteComponent.Layer Layer(string key)
     {
         return (SpriteComponent.Layer) Sprite[Index(key)];
+    }
+
+    /// <summary>The layers of what the player holds, of which there are some.</summary>
+    private List<string> HeldLayers()
+    {
+        var keys = CEntMan.GetComponent<HandsComponent>(CPlayer).RevealedLayers.Values
+            .SelectMany(k => k).Where(k => !k.EndsWith("-displacement")).ToList();
+        Assert.That(keys, Is.Not.Empty);
+        return keys;
     }
 
     private bool HasLayer(string key)
@@ -465,7 +475,6 @@ public sealed class BodyRigLoopsTest : InteractionTest
             Assert.That(HasLayer(CustomMarkingSystem.LayerKey(0)), Is.True);
             Assert.That(HasLayer(key), Is.False);
         });
-
     }
 
     /// <summary>Things worn on a looping part and its wounds move with it.</summary>
@@ -525,7 +534,9 @@ public sealed class BodyRigLoopsTest : InteractionTest
         }
 
         Assert.That(seen, Is.SupersetOf(new[] { 1, 2 }));
-    }    /// <summary>An item held is placed from where it is drawn, not from where the one before it was.</summary>
+    }
+
+    /// <summary>An item held is placed from where it is drawn, not from where the one before it was.</summary>
     [Test]
     public async Task HeldItemsStartAnew()
     {
@@ -555,7 +566,6 @@ public sealed class BodyRigLoopsTest : InteractionTest
         const string placed = "wg-test-overlay";
         const string hidden = "wg-test-overlay-hidden";
         var drawn = new Vector2(0.25f, 0f);
-        _rig = _rig.Clone();
         _rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Back);
         var back = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back };
         Array.Fill(back.Y, -3);
@@ -607,8 +617,6 @@ public sealed class BodyRigLoopsTest : InteractionTest
     [Test]
     public async Task SpeciesClothingIsRefitted()
     {
-        _rig = _rig.Clone();
-        _rig.Animations.Clear();
         StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
         await Wear(Array.Empty<string>());
         foreach (var species in new[] { "vox", "human" })
@@ -643,7 +651,6 @@ public sealed class BodyRigLoopsTest : InteractionTest
     [Test]
     public async Task LargeClothingLeavesOtherShaders()
     {
-        _rig = _rig.Clone();
         StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
         await Wear(Array.Empty<string>());
         await Server.WaitAssertion(() =>
@@ -677,7 +684,6 @@ public sealed class BodyRigLoopsTest : InteractionTest
     public async Task FlamesAreRefitted()
     {
         const string map = "wg-body-rig-fire";
-        _rig = _rig.Clone();
         StudioBody.Resize(_rig, BodyRigRules.MaxCanvas);
         SpriteComponent.Layer Fire(Enum key)
         {
@@ -763,12 +769,11 @@ public sealed class BodyRigLoopsTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var tool = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
-            Assert.That(SEntMan.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickupAnyHand(SPlayer, tool, checkActionBlocker: false), Is.True);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(SPlayer, tool, checkActionBlocker: false), Is.True);
         });
         await RunTicks(10);
         for (var shift = 1; shift < 3; shift++)
         {
-            _rig = _rig.Clone();
             _rig.Anchors.RemoveAll(anchor => anchor.Slot == BodyRigAnchorSlot.Hand);
             for (var i = 0; i < _rig.Parts.Count; i++)
             {
@@ -796,9 +801,7 @@ public sealed class BodyRigLoopsTest : InteractionTest
         {
             await Client.WaitAssertion(() =>
             {
-                var keys = CEntMan.GetComponent<Content.Shared.Hands.Components.HandsComponent>(CPlayer).RevealedLayers.Values
-                    .SelectMany(k => k).Where(k => !k.EndsWith("-displacement")).ToList();
-                Assert.That(keys, Is.Not.Empty);
+                var keys = HeldLayers();
                 foreach (var key in keys)
                 {
                     Assert.That(Math.Abs(Layer(key).Offset.Y), Is.EqualTo(expected).Within(0.001f), key);
@@ -832,15 +835,15 @@ public sealed class BodyRigLoopsTest : InteractionTest
             var body = Layer(ClientBodyRigSystem.BodyKey);
             var index = _sprites.AddRsiLayer((CPlayer, Sprite), body.State, body.ActualRsi!);
             _sprites.LayerMapSet((CPlayer, Sprite), hair, index);
-            _sprites.LayerSetOffset((CPlayer, Sprite), index, new System.Numerics.Vector2(0, 1));
+            _sprites.LayerSetOffset((CPlayer, Sprite), index, new Vector2(0, 1));
             Assert.That(_bodies.AnchorLayer(CPlayer, hair, BodyRigAnchorSlot.Hair), Is.True);
         });
 
         // Its own offset turns along: what was above is to the right.
         await Sits(90, 1, 0, false);
         await Pose(0);
-        var turned = -Robust.Shared.Maths.Angle.FromDegrees(120);
-        var offset = turned.RotateVec(new System.Numerics.Vector2(0, 1));
+        var turned = -Angle.FromDegrees(120);
+        var offset = turned.RotateVec(new Vector2(0, 1));
         await Sits(120, offset.X + 2f / 32, offset.Y - 4f / 32, false);
         await Pose(1);
         await Sits(90, 1, 0, true);
@@ -870,14 +873,12 @@ public sealed class BodyRigLoopsTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var tool = SEntMan.SpawnEntity("Crowbar", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
-            Assert.That(SEntMan.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().TryPickup(SPlayer, tool, "body_part_slot_tail", checkActionBlocker: false), Is.True);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(SPlayer, tool, "body_part_slot_tail", checkActionBlocker: false), Is.True);
         });
         await RunTicks(30);
         await Client.WaitAssertion(() =>
         {
-            var keys = CEntMan.GetComponent<Content.Shared.Hands.Components.HandsComponent>(CPlayer).RevealedLayers.Values
-                .SelectMany(k => k).Where(k => !k.EndsWith("-displacement")).ToList();
-            Assert.That(keys, Is.Not.Empty);
+            var keys = HeldLayers();
             Assert.That(keys.Select(key => Layer(key).Rotation.Degrees), Has.All.EqualTo(-45).Within(0.01));
         });
 

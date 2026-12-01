@@ -1,5 +1,5 @@
+using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
-using Content.Server.Disposal.Unit;
 using Content.Server.Station.Systems;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.Synthetics;
@@ -15,7 +15,6 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Disposal.Components;
-using Content.Shared.Disposal.Unit;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
@@ -65,12 +64,13 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         Assert.That(_human, Is.Not.Null, "The client couldn't read the human art.");
     }
 
-    private void Fit(BodyRigData rig)
+    private void Fit(BodyRigData rig, EntityUid? on = null)
     {
-        var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+        var uid = on ?? SPlayer;
+        var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(uid);
         humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
-        SEntMan.Dirty(SPlayer, humanoid);
-        SEntMan.System<ServerBodyRigSystem>().FitLimbs(SPlayer, humanoid.BodyRig, rig);
+        SEntMan.Dirty(uid, humanoid);
+        SEntMan.System<ServerBodyRigSystem>().FitLimbs(uid, humanoid.BodyRig, rig);
     }
 
     /// <summary>The human with another part like one of its own, on it.</summary>
@@ -93,14 +93,8 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         var rig = _human.Clone();
         for (var i = rig.Parts.Count - 1; i >= 0; i--)
         {
-            if (rig.Parts[i].Kind is not (BodyRigKind.Arm or BodyRigKind.Hand))
-                continue;
-
-            rig.Parts.RemoveAt(i);
-            foreach (var part in rig.Parts.Where(part => part.Parent > i))
-            {
-                part.Parent--;
-            }
+            if (rig.Parts[i].Kind is BodyRigKind.Arm or BodyRigKind.Hand)
+                StudioBody.Remove(rig, i);
         }
 
         Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
@@ -779,9 +773,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             {
                 foreach (var (part, _) in _bodies.GetBodyChildrenOfType(SPlayer, type).ToList())
                 {
-                    var ev = new AmputateAttemptEvent(part);
-                    SEntMan.EventBus.RaiseLocalEvent(part, ref ev);
-                    Assert.That(SEntMan.GetComponent<BodyPartComponent>(part).Body, Is.Null, $"The {type} wasn't cut off.");
+                    Sever(part);
                 }
             }
 
@@ -1039,9 +1031,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
         Assert.That(kept, Is.Not.Empty);
         await Server.WaitAssertion(() =>
         {
-            var lost = SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows[hand2];
-            var ev = new AmputateAttemptEvent(lost);
-            SEntMan.EventBus.RaiseLocalEvent(lost, ref ev);
+            Sever(SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows[hand2]);
             Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Hands.Keys.Any(name => name == names[1]), Is.False);
         });
         await RunTicks(10);
@@ -1092,10 +1082,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             hand.Parent = rig.Parts.Count - 1;
             rig.Parts.Add(hand);
 
-            var rigs = SEntMan.System<ServerBodyRigSystem>();
-            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(mob);
-            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
-            rigs.FitLimbs(mob, humanoid.BodyRig, rig);
+            Fit(rig, mob);
             var limbs = SEntMan.GetComponent<BodyRigLimbsComponent>(mob);
             var hands = SEntMan.GetComponent<HandsComponent>(mob);
             var (a, b, c) = (limbs.Shows[upper],

@@ -130,16 +130,22 @@ public sealed partial class BodyRigSystem
             foreach (var part in limbs.Granted.Keys)
             {
                 Revoke((uid, limbs), part);
-                RemComp<BodyRigGrantedPartComponent>(part);
             }
 
-            foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part)))
+            // One that was lost and put on another body is that one's.
+            foreach (var part in limbs.Parts.Keys.Where(part => !TerminatingOrDeleted(part) && (CompOrNull<BodyPartComponent>(part)?.Body ?? uid) == uid))
             {
-                RemComp<BodyRigSocketsComponent>(part);
+                RemComp<BodyRigGrantedPartComponent>(part);
                 RemComp<WGLimbComponent>(part);
                 RemComp<BodyRigWearsComponent>(part);
                 SetToughness(part, 1f);
                 Rename(part, null);
+            }
+
+            // The head of a body that draws none has them too, though it stands for no part.
+            foreach (var (part, _) in _body.GetBodyChildren(uid, body))
+            {
+                RemComp<BodyRigSocketsComponent>(part);
             }
 
             if (body != null && !TerminatingOrDeleted(uid))
@@ -361,14 +367,14 @@ public sealed partial class BodyRigSystem
             }
         }
 
-        var order = new List<(int Part, BodyPartType Type, BodyPartSymmetry Side, int Depth)>();
+        var order = new List<(int Part, BodyPartType Type, BodyPartSymmetry Side)>();
         foreach (var (type, side) in HumanLimbs.Keys)
         {
             var want = BodyRigRules.Limbs(rig, type, side);
             var have = Limbs(uid, type, side);
             for (var i = 0; i < want.Count; i++)
             {
-                order.Add((want[i], type, side, Depth(rig, want[i])));
+                order.Add((want[i], type, side));
                 if (i >= have.Count)
                     continue;
 
@@ -378,7 +384,7 @@ public sealed partial class BodyRigSystem
         }
 
         // What a limb hangs from goes first. OrderBy keeps the order between equals.
-        foreach (var (part, type, side, _) in order.OrderBy(limb => limb.Depth))
+        foreach (var (part, type, side) in order.OrderBy(limb => BitOperations.PopCount(BodyRigRules.Chain(rig, limb.Part))))
         {
             // A hand made anew took what hung from it along.
             if (limbs.Shows.TryGetValue(part, out var limb) && TerminatingOrDeleted(limb))
@@ -438,11 +444,6 @@ public sealed partial class BodyRigSystem
             .Select(limb => limb.Id)
             .OrderBy(limb => CompOrNull<WGLimbComponent>(limb)?.Order ?? int.MaxValue)
             .ToList();
-    }
-
-    private static int Depth(BodyRigData rig, int part)
-    {
-        return BitOperations.PopCount(BodyRigRules.Chain(rig, part));
     }
 
     /// <summary>
@@ -548,11 +549,7 @@ public sealed partial class BodyRigSystem
     /// </summary>
     public bool Restores(EntityUid uid, EntProtoId part)
     {
-        return !TryComp<BodyRigLimbsComponent>(uid, out var limbs)
-            || limbs.Body == null
-            || _prototypes.TryIndex(part, out var proto)
-            && proto.TryComp(out BodyPartComponent? comp, EntityManager.ComponentFactory)
-            && comp.PartType is BodyPartType.Torso or BodyPartType.Head;
+        return !IsFitted(uid) || PartOf(part)?.PartType is BodyPartType.Torso or BodyPartType.Head;
     }
 
     /// <summary>Rejuvenation leaves the limbs to the custom body, which is fitted again if any are missing.</summary>

@@ -19,13 +19,14 @@ public partial class SharedBodySystem
             if (id == lost || !TryComp<DamageableComponent>(id, out var damageable))
                 continue;
 
-            custom |= HasComp<WGLimbComponent>(id);
+            var limb = CompOrNull<WGLimbComponent>(id);
+            custom |= limb != null;
             var integrity = GetIntegrityThreshold(part, damageable.TotalDamage.Float(), false);
             if ((GetTargetBodyPart(part) ?? WGLimbTargeting.ExtraZone(part.PartType)) is { } zone)
                 Add(zone, integrity);
 
             // A zone the body has no limb for shows what does that limb's work.
-            if (TryComp<WGLimbComponent>(id, out var limb) && places?.Find(place => place.Order == limb.Order) is { Zones: var zones })
+            if (limb != null && places?.Find(place => place.Order == limb.Order) is { Zones: var zones })
             {
                 foreach (var other in SharedTargetingSystem.GetValidParts())
                 {

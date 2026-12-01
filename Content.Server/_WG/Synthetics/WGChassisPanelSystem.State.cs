@@ -86,13 +86,13 @@ public sealed partial class WGChassisPanelSystem
         }
 
         // By zone, as the species' are, with the tails and segments last.
-        foreach (var (zone, name, limb) in limbs?.OrderBy(limb => Place(limb.Zone)).ToList() ?? new List<(TargetBodyPart, string, EntityUid?)>())
+        foreach (var (zone, name, limb) in (limbs ?? new()).OrderBy(limb => Place(limb.Zone)))
         {
             Entity<BodyPartComponent>? present = limb is { } id && TryComp(id, out BodyPartComponent? comp) ? (id, comp) : null;
             state.Parts.Add(PartEntry(zone, present, hud, softCap, name));
         }
 
-        foreach (var (part, bodyPart) in _body.GetBodyChildren(body).OrderBy(part => Place(_targets.GetZone(part.Component))).ToList())
+        foreach (var (part, bodyPart) in _body.GetBodyChildren(body).OrderBy(part => Place(_targets.GetZone(part.Component))))
         {
             foreach (var slot in bodyPart.Organs.Keys)
                 state.Organs.Add(OrganEntry((part, bodyPart), _targets.GetZone(bodyPart) ?? TargetBodyPart.Torso, slot, chassis));

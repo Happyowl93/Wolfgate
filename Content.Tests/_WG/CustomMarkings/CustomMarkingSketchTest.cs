@@ -374,6 +374,16 @@ public sealed class CustomMarkingSketchTest
         Assert.That(steps, Is.EqualTo(3));
     }
 
+    /// <summary>On a canvas whose human frame isn't in the middle, the side views mirror each other about the frame's.</summary>
+    [Test]
+    public void SideMirrorFollowsTheFrameTest()
+    {
+        var sketch = new CustomMarkingSketch(new CustomMarkingArt(64)) { SideMirror = true, SideAxis = 8 * 2 + 31 };
+        sketch.Line(0, CustomMarkingArt.East, new Vector2i(20, 5), new Vector2i(20, 5), Red);
+        Assert.That(sketch.Art.GetPixel(0, CustomMarkingArt.West, 27, 5), Is.EqualTo(Red));
+        Assert.That(sketch.Art.GetPixel(0, CustomMarkingArt.West, 43, 5).A, Is.Zero);
+    }
+
     [Test]
     public void StepLimitTest()
     {

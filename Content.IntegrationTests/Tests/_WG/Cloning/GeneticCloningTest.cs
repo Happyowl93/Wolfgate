@@ -140,7 +140,7 @@ public sealed class GeneticCloningTest
 
         BodyRigData rig = default!;
         await pair.Client.WaitPost(() => rig = pair.Client.EntMan.System<Content.Client._WG.BodyRig.BodyRigSystem>().Template("Human", Sex.Male)!.Clone());
-        rig.Parts.Add(new BodyRigPart { Name = $"{Guid.NewGuid().ToString("N")[..8]}", Kind = BodyRigKind.Tail, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
+        rig.Parts.Add(new BodyRigPart { Name = Guid.NewGuid().ToString("N")[..8], Kind = BodyRigKind.Tail, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
         var hash = BodyRigSystem.Hash(rig);
         Assert.That((await db.SaveBodyRigAsync(Guid.NewGuid(), 0, "cloned", hash, BodyRigCodec.Encode(rig, true), 8)).Error, Is.Null);
         EntityUid clone = default;

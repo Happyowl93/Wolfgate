@@ -85,7 +85,7 @@ public sealed partial class WGGearMountSystem : EntitySystem
         UpdateSlots((uid, comp));
     }
 
-    public bool Fits(EntityUid item, string type)
+    private bool Fits(EntityUid item, string type)
     {
         return TryComp<WGMountGearComponent>(item, out var gear) && gear.Fits.Contains(type);
     }

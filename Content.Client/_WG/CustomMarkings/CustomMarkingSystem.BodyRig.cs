@@ -284,7 +284,6 @@ public sealed partial class CustomMarkingSystem
         }
 
         var looped = new List<int>(PiecesOf(rig, marking.Placement, canvas));
-        // Art at the hair anchor is moved with the hair already.
         var anchored = IsHairAnchored(marking.Placement, canvas);
         key.Append('|').Append(piece).Append('|').Append(step);
         // The same art is drawn another way there, even on a body without a hair anchor, whose map is the same.

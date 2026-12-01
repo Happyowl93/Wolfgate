@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Client._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 using Robust.Client.UserInterface;
@@ -114,11 +113,8 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Saves a body or a part to the player's library, once the server takes the next.</summary>
     private void SaveCopy(BodyRigData body, string name, bool part)
     {
-        if (_saving || _keeping)
-        {
-            SetStatus(Loc.GetString("wg-character-studio-saving"), false);
+        if (IsBusy())
             return;
-        }
 
         body = StudioDocument.Copy(body);
         if (BodyRigRules.Validate(body, _bodies.Limits with { Loose = part }) is { } error)
@@ -235,20 +231,23 @@ public sealed partial class CharacterStudioWindow
     /// </summary>
     public bool ReadFile(byte[] bytes)
     {
-        var body = BodyRigCodec.Decode(bytes, BodyRigPixels.Read);
-        var error = body == null
-            ? "wg-character-studio-error-import-body"
-            : BodyRigRules.Validate(body, _bodies.Limits with { Loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0, MinPixels = 0, Fair = false });
-        if (body == null || error != null)
+        if (BodyRigCodec.Decode(bytes, BodyRigPixels.Read) is not { } body)
         {
-            SetStatus(_bodies.ErrorText(error!), true);
+            SetStatus(Loc.GetString("wg-character-studio-error-import-body"), true);
             return false;
         }
 
-        if (BodyRigRules.Count(body, BodyRigKind.Torso) > 0)
-            OpenCopy(body, Loc.GetString("wg-character-studio-body-default"));
-        else
+        var loose = BodyRigRules.Count(body, BodyRigKind.Torso) == 0;
+        if (BodyRigRules.Validate(body, _bodies.Limits with { Loose = loose, MinPixels = 0, Fair = false }) is { } error)
+        {
+            SetStatus(_bodies.ErrorText(error), true);
+            return false;
+        }
+
+        if (loose)
             AddLoose(body, body.Parts[0].Name);
+        else
+            OpenCopy(body, Loc.GetString("wg-character-studio-body-default"));
 
         return true;
     }

@@ -199,11 +199,7 @@ public sealed partial class CharacterStudioWindow
             _mountTypes.Add(type.ID);
         }
 
-        _mount.OnItemSelected += args =>
-        {
-            _mount.SelectId(args.Id);
-            SetMount(_mountTypes[args.Id]);
-        };
+        _mount.OnItemSelected += args => SetMount(_mountTypes[args.Id]);
         _placeMount = TextButton("wg-character-studio-mount-place", () =>
         {
             var part = _pick.Id;
@@ -539,8 +535,7 @@ public sealed partial class CharacterStudioWindow
         FillAnatomy(body, standing, anchor);
         _anchorReset.Visible = PoseFrame != null;
         _anchorReset.Disabled = anchor == null;
-        _anchorNote.SetMessage(FormattedMessage.FromUnformatted(
-            Loc.GetString(PoseFrame != null ? "wg-character-studio-anchor-note-frame" : "wg-character-studio-anchor-note")));
+        _anchorNote.SetMessage(Loc.GetString(PoseFrame != null ? "wg-character-studio-anchor-note-frame" : "wg-character-studio-anchor-note"));
     }
 
     private void FillAnatomy(BodyRigData body, BodyRigAnchor? standing, BodyRigAnchor? anchor)

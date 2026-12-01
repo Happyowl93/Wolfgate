@@ -48,7 +48,7 @@ public partial interface IServerDbManager
     Task<(string? Hash, string? Error)> SetBodyRigPublishedAsync(Guid userId, int id, bool published, CancellationToken cancel = default);
 
     /// <summary>What players share, newest first: bodies or parts whose name or author has a text in it.</summary>
-    Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default);
+    Task<List<BodyRigShared>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default);
 
     /// <summary>The encoded body stored under a hash, or null when there is none or it is blocked.</summary>
     Task<byte[]?> GetBodyRigDataAsync(string hash, CancellationToken cancel = default);
@@ -134,7 +134,7 @@ public sealed partial class ServerDbManager
         return RunDbCommand(() => _db.SetBodyRigPublishedAsync(userId, id, published, cancel));
     }
 
-    public Task<List<BodyRigSharedRow>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default)
+    public Task<List<BodyRigShared>> GetSharedBodyRigsAsync(bool part, string search, int skip, int take, CancellationToken cancel = default)
     {
         DbReadOpsMetric.Inc();
         return RunDbCommand(() => _db.GetSharedBodyRigsAsync(part, search, skip, take, cancel));

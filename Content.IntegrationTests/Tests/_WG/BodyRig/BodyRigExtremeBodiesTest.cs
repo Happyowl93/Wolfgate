@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.BodyRig;
 using Content.Server._WG.Synthetics;
@@ -64,8 +65,6 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
 
     private BodyRigLimbsComponent Limbs => SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer);
 
-    private HandsComponent Hands => SEntMan.GetComponent<HandsComponent>(SPlayer);
-
     private BodyComponent Body => SEntMan.GetComponent<BodyComponent>(SPlayer);
 
     private EntityUid Torso => Body.RootContainer.ContainedEntity!.Value;
@@ -106,14 +105,8 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
 
             for (var i = rig.Parts.Count - 1; i >= 0; i--)
             {
-                if (rig.Parts[i].Kind != kind)
-                    continue;
-
-                rig.Parts.RemoveAt(i);
-                foreach (var part in rig.Parts.Where(part => part.Parent > i))
-                {
-                    part.Parent--;
-                }
+                if (rig.Parts[i].Kind == kind)
+                    StudioBody.Remove(rig, i);
             }
         }
 
@@ -391,12 +384,7 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
     public async Task HeadWoundsShowOnTheTorso()
     {
         var rig = Make(Extreme.Stump);
-        var head = rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Head);
-        rig.Parts.RemoveAt(head);
-        foreach (var part in rig.Parts.Where(part => part.Parent >= head))
-        {
-            part.Parent = part.Parent == head ? TorsoOf(rig) : part.Parent - 1;
-        }
+        StudioBody.Remove(rig, rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Head));
 
         List<byte> Tiers() => SEntMan.GetComponent<BodyRigWoundsComponent>(SPlayer).Tiers;
         await Server.WaitAssertion(() =>

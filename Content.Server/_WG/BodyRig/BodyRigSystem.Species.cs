@@ -2,7 +2,6 @@ using System.Linq;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.BodyRig;
 
@@ -82,8 +81,7 @@ public sealed partial class BodyRigSystem
         {
             var slot = kind.Slots[at.Slot];
             if (slot.Part is not { } limb
-                || !_prototypes.TryIndex<EntityPrototype>(limb, out var proto)
-                || !proto.TryComp(out BodyPartComponent? part, EntityManager.ComponentFactory)
+                || PartOf(limb) is not { } part
                 || part.PartType == BodyPartType.Other
                 || IsLost(ent, limbs, part))
             {

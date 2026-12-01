@@ -194,7 +194,7 @@ public sealed partial class WolfmedIvDripSystem : EntitySystem
         foreach (var (id, part) in _body.WgLimbs(patient))
         {
             // What the body holds with, which a custom one may have no arm for.
-            if (_body.WgHolds(patient, id) && _body.GetTargetBodyPart(part.PartType, part.Symmetry) is { } target)
+            if (_body.WgHolds(patient, id) && _targets.GetZone(part) is { } target)
                 arms.Add((id, target));
         }
 

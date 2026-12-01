@@ -75,7 +75,7 @@ public sealed partial class BodyRigSystem
     /// <summary>Shows the limbs of a body again, once its art arrives or is taken back.</summary>
     private void RefreshSevered(string hash)
     {
-        var query = EntityQueryEnumerator<BodyRigSeveredComponent>();
+        var query = AllEntityQuery<BodyRigSeveredComponent>();
         while (query.MoveNext(out var uid, out var severed))
         {
             if (severed.Hash == hash)

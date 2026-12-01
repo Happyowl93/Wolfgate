@@ -70,7 +70,6 @@ public static class BodyRigBaker
     {
         var looped = BodyRigLoops.Of(rig);
         var steady = BodyRigLoops.Steady(rig, looped, frame);
-        var standing = rig;
         if (frame != null)
             rig = BodyRigPose.Apply(rig, frame);
 
@@ -124,12 +123,12 @@ public static class BodyRigBaker
             BodyRigFire.Map(rig, human, showing, f, baked.Fire);
         }
 
-        Draw(rig, standing, showing, frame == null, baked);
+        Draw(rig, showing, frame == null, baked);
         return baked;
     }
 
     /// <summary>Draws each run of parts, and those that loop in each of their steps.</summary>
-    private static void Draw(BodyRigData rig, BodyRigData standing, bool[] showing, bool steps, BodyRigBaked baked)
+    private static void Draw(BodyRigData rig, bool[] showing, bool steps, BodyRigBaked baked)
     {
         var moved = new Dictionary<BodyRigFrame, BodyRigData>();
         foreach (var slice in BodyRigLoops.Slices(rig, baked.Looped, showing))
@@ -150,7 +149,7 @@ public static class BodyRigBaker
 
                     var frame = looped.Frames[step - 1];
                     if (!moved.TryGetValue(frame, out var posed))
-                        moved[frame] = posed = BodyRigPose.Apply(standing, frame);
+                        moved[frame] = posed = BodyRigPose.Apply(rig, frame);
 
                     Composite(posed, slice.Parts[f], f, slice.Sheets[step]);
                 }
@@ -409,7 +408,7 @@ public static class BodyRigBaker
                     {
                         cloth[i] = (at, true);
                     }
-                    else if (human.Full[facing][p][at] && !humanNear.Empty && humanNear.Distance(sx, sy) <= InpaintReach)
+                    else if (human.Full[facing][p][at] && humanNear.Distance(sx, sy) <= InpaintReach)
                     {
                         // The cloth this pixel should wear is hidden behind another human part (a sleeve over the
                         // chest in a side view): take the nearest cloth of this part that does show.

@@ -1,5 +1,5 @@
-using System.Linq;
 using System.Numerics;
+using Content.Client._WG.CustomMarkings;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
 
@@ -41,8 +41,7 @@ public sealed class WGAugmentBodyShape
         }
 
         var opaque = new Dictionary<WGAugmentPlace, bool[]>();
-        var drawn = Enumerable.Range(0, rig.Parts.Count).OrderBy(i => rig.Parts[i].Depth[0]).ThenBy(i => rig.Parts[i].Order[0]);
-        foreach (var part in drawn)
+        foreach (var part in CustomMarkingSystem.RigOrder(rig, 0))
         {
             var bearer = rig.Parts[part].Kind == BodyRigKind.None ? BodyRigRules.Bearer(rig, part) : part;
             if (!places.TryGetValue(bearer, out var place))

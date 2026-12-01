@@ -556,12 +556,7 @@ public sealed partial class CharacterStudioWindow
         return nearest;
     }
 
-    /// <summary>Picks the top marking or part drawn at a pixel of the canvas, or the body where there is none.</summary>
-    private void PickAt(Vector2i pixel)
-    {
-        Pick(LayerAt(pixel));
-    }
-
+    /// <summary>The top marking or part drawn at a pixel of the canvas, or the body where there is none.</summary>
     private StudioPick LayerAt(Vector2i pixel)
     {
         if (MarkingAt(pixel, false) is { } over)

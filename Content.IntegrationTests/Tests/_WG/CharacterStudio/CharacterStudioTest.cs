@@ -27,6 +27,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
+using CustomMarkingSystem = Content.Client._WG.CustomMarkings.CustomMarkingSystem;
 using ServerBodyRigAdminEui = Content.Server._WG.BodyRig.BodyRigAdminEui;
 using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
 
@@ -51,13 +52,15 @@ public sealed class CharacterStudioTest : InteractionTest
     [TearDown]
     public async Task CloseStudio()
     {
-        // Closed without its question about unsaved edits.
-        await Client.WaitPost(() =>
-        {
-            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
-            _window.Close();
-        });
+        await Client.WaitPost(() => CloseStudio(_window));
         await RunTicks(5);
+    }
+
+    /// <summary>Closes the studio without its question about unsaved edits.</summary>
+    internal static void CloseStudio(CharacterStudioWindow window)
+    {
+        typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(window, true);
+        window.Close();
     }
 
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -76,7 +79,7 @@ public sealed class CharacterStudioTest : InteractionTest
         return window;
     }
 
-    private EntityUid?[] Dolls => (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_dolls", Private)!.GetValue(_window)!;
+    private EntityUid?[] Dolls => (EntityUid?[]) Value("_dolls")!;
 
     private T Control<T>(string field) where T : Control
     {
@@ -475,7 +478,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await RunTicks(5);
 
         // Dolls in other outfits stand by, in the body, until the mode is left.
-        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        var others = (EntityUid?[]) Value("_outfitDolls")!;
         Assert.That(others.All(d => d != null && CEntMan.System<ClientBodyRigSystem>().IsWorn(d.Value)), Is.True);
         await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
         Assert.That(others.All(d => d == null), Is.True);
@@ -504,16 +507,13 @@ public sealed class CharacterStudioTest : InteractionTest
         var segment = Doc.Body!.Parts.Count - 1;
         await Client.WaitPost(() =>
         {
-            typeof(CharacterStudioWindow).GetMethod("EditBody", Private)!.Invoke(_window, new object[]
-            {
-                (System.Action<BodyRigData>) (body => StudioBody.SetKind(body, segment, BodyRigKind.Segment)),
-            });
+            Invoke("EditBody", (Action<BodyRigData>) (body => StudioBody.SetKind(body, segment, BodyRigKind.Segment)));
             _window.SetMode(StudioMode.Clothing);
         });
         await RunTicks(15);
         Assert.That(Doc.Body!.Parts[segment].Wears, Has.All.EqualTo(BodyRigWear.Wrap), "A segment is wrapped unless told otherwise.");
 
-        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        var others = (EntityUid?[]) Value("_outfitDolls")!;
         await Client.WaitAssertion(() =>
         {
             Assert.That(Map(0, "jumpsuit"), Is.EqualTo("jumpsuit"), "uniform");
@@ -550,7 +550,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await Click("_customButton");
         await Client.WaitPost(() => _window.SetMode(StudioMode.Clothing));
         await RunTicks(10);
-        var others = (EntityUid?[]) typeof(CharacterStudioWindow).GetField("_outfitDolls", Private)!.GetValue(_window)!;
+        var others = (EntityUid?[]) Value("_outfitDolls")!;
         Assert.That(await Head(2), Is.Null, "It starts down.");
 
         await Click("_hat");
@@ -634,24 +634,12 @@ public sealed class CharacterStudioTest : InteractionTest
                 bottom = row.Children.Select(c => row.Position.Y + c.Position.Y + c.Height).Append(row.Position.Y + row.Height).Max() - 1;
             }
 
-            var texts = new List<StudioRowText>();
-            Find(_window, texts);
+            var texts = Descendants(_window).OfType<StudioRowText>().ToList();
             Assert.That(texts, Has.Count.GreaterThan(10));
             foreach (var text in texts)
             {
                 var name = (Label) text.GetChild(0);
-                Assert.That(name.Width, Is.GreaterThanOrEqualTo(System.Math.Min(name.DesiredSize.X, text.Width) - 1), name.Text);
-            }
-
-            static void Find(Control at, List<StudioRowText> found)
-            {
-                if (at is StudioRowText text)
-                    found.Add(text);
-
-                foreach (var child in at.Children)
-                {
-                    Find(child, found);
-                }
+                Assert.That(name.Width, Is.GreaterThanOrEqualTo(Math.Min(name.DesiredSize.X, text.Width) - 1), name.Text);
             }
         });
     }
@@ -752,7 +740,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 Assert.That(canvas.Size.Y, Is.LessThanOrEqualTo(host.Size.Y));
                 Assert.That(canvas.Size.X, Is.GreaterThanOrEqualTo(256), $"The canvas has room to draw in, in {mode} with {pick} picked: {host.Size}.");
                 var views = _window.Contents.Children.SelectMany(Descendants).OfType<StudioDollView>().Where(v => v.VisibleInTree).ToList();
-                var dolls = (StudioDollView[]) typeof(CharacterStudioWindow).GetField("_views", Private)!.GetValue(_window)!;
+                var dolls = (StudioDollView[]) Value("_views")!;
                 Assert.That(dolls.Select(v => v.Parent!.Size.Y), Has.All.GreaterThanOrEqualTo(128), "The dolls are shown whole.");
                 Assert.That(dolls, Is.SubsetOf(views));
                 foreach (var view in views)
@@ -847,8 +835,7 @@ public sealed class CharacterStudioTest : InteractionTest
         var lost = new string('e', BodyRigRules.HashLength);
         await Client.WaitPost(() =>
         {
-            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
-            _window.Close();
+            CloseStudio(_window);
             _profile = _profile.WithBodyRig(lost);
             _window = Open();
         });
@@ -949,7 +936,7 @@ public sealed class CharacterStudioTest : InteractionTest
             Assert.That(Doc.Markings, Has.Count.EqualTo(1));
             Assert.That(_window.Picked, Is.EqualTo(StudioPick.Marking(key)));
         });
-        await Client.WaitPost(() => CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().Delete(entry.Id));
+        await Client.WaitPost(() => CEntMan.System<CustomMarkingSystem>().Delete(entry.Id));
         await RunTicks(10);
     }
 
@@ -1045,7 +1032,6 @@ public sealed class CharacterStudioTest : InteractionTest
     public async Task TemplateKeepsLooks()
     {
         var limits = CEntMan.System<ClientBodyRigSystem>().Limits;
-        var make = typeof(CharacterStudioWindow).GetMethod("MakeTemplate", Private)!;
         var eyed = 0;
         await Client.WaitAssertion(() =>
         {
@@ -1054,7 +1040,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 foreach (var species in Client.ProtoMan.EnumeratePrototypes<SpeciesPrototype>().Where(s => s.RoundStart))
                 {
                     _profile = HumanoidCharacterProfile.DefaultWithSpecies(species.ID);
-                    var body = (BodyRigData) make.Invoke(_window, null);
+                    var body = (BodyRigData) Invoke("MakeTemplate");
                     Assert.That(body, Is.Not.Null, $"{species.ID} has no body to start from.");
                     if (body == null)
                         continue;
@@ -1132,7 +1118,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         async Task Add()
         {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddRegular", Private)!.Invoke(_window, new object[] { tail }));
+            await Client.WaitPost(() => Invoke("AddRegular", tail));
             await RunTicks(5);
         }
 
@@ -1173,17 +1159,11 @@ public sealed class CharacterStudioTest : InteractionTest
 
         await Click("_undoButton");
         Assert.That(Doc.Body!.Parts, Has.Count.EqualTo(bare.Parts.Count));
-        await Client.WaitPost(() =>
+        await Client.WaitPost(() => Invoke("EditBody", (Action<BodyRigData>) (edited =>
         {
-            typeof(CharacterStudioWindow).GetMethod("EditBody", Private)!.Invoke(_window, new object[]
-            {
-                (Action<BodyRigData>) (edited =>
-                {
-                    StudioBody.Resize(edited, BodyRigRules.MaxCanvas);
-                    StudioBody.Move(edited, new List<int> { 0 }, Enumerable.Repeat(new Vector2i(0, -3), BodyRigRules.Facings).ToArray());
-                }),
-            });
-        });
+            StudioBody.Resize(edited, BodyRigRules.MaxCanvas);
+            StudioBody.Move(edited, new List<int> { 0 }, Enumerable.Repeat(new Vector2i(0, -3), BodyRigRules.Facings).ToArray());
+        })));
         await RunTicks(5);
         var torso = Doc.Body!;
         await Add();
@@ -1220,14 +1200,8 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Control<Control>("_arrangePanel").Visible, Is.True);
         var before = Doc.Body!;
 
-        async Task Arrow(int dx, int dy)
-        {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("Arrow", Private)!.Invoke(_window, new object[] { dx, dy }));
-            await RunTicks(2);
-        }
-
-        await Arrow(-1, 0);
-        await Arrow(0, -1);
+        await Call("Arrow", -1, 0);
+        await Call("Arrow", 0, -1);
         foreach (var part in new[] { arm, hand })
         {
             for (var f = 0; f < BodyRigRules.Facings; f++)
@@ -1249,7 +1223,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         await Client.WaitPost(() => Control<CheckBox>("_allFacings").Pressed = false);
         await Client.WaitPost(() => Control<CheckBox>("_withAttached").Pressed = false);
-        await Arrow(0, -1);
+        await Call("Arrow", 0, -1);
         Assert.That(StudioBody.Centre(Doc.Body!, arm, 0)!.Value.Y, Is.EqualTo(StudioBody.Centre(before, arm, 0)!.Value.Y - 1).Within(0.01f));
         Assert.That(StudioBody.Centre(Doc.Body!, arm, 1), Is.EqualTo(StudioBody.Centre(before, arm, 1)));
         Assert.That(StudioBody.Centre(Doc.Body!, hand, 0), Is.EqualTo(StudioBody.Centre(before, hand, 0)));
@@ -1261,7 +1235,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await Click("_newPose");
         for (var i = 1; i < BodyRigRules.MaxFramesCap; i++)
         {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddPose", Private)!.Invoke(_window, null));
+            await Client.WaitPost(() => Invoke("AddPose"));
         }
 
         await Client.WaitPost(() => _window.PickPose(3));
@@ -1287,14 +1261,8 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Frames(), Has.Count.EqualTo(2));
         Assert.That(Picked(), Is.EqualTo(1));
 
-        async Task Call(string method, params object[] arguments)
-        {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod(method, Private)!.Invoke(_window, arguments));
-            await RunTicks(2);
-        }
-
         List<BodyRigFrame> Frames() => Doc.Body!.Frames(BodyRigTrigger.Walk)!;
-        int Picked() => (int) typeof(CharacterStudioWindow).GetField("_pose", Private)!.GetValue(_window)!;
+        int Picked() => (int) Value("_pose")!;
         byte[] Canvas() => ((CustomMarkingArt) typeof(CharacterStudioWindow).GetProperty("Art", Private)!.GetValue(_window)!).Pixels;
 
         // Arranged in a frame, the leg takes the foot along there and nowhere else.
@@ -1315,7 +1283,7 @@ public sealed class CharacterStudioTest : InteractionTest
         // The modes that set what all frames share aren't open in one.
         Assert.That(Control<Button>("_makeMotion").Visible, Is.False);
         await Client.WaitPost(() => _window.SetMode(StudioMode.Clothing));
-        Assert.That(typeof(CharacterStudioWindow).GetField("_mode", Private)!.GetValue(_window), Is.EqualTo(StudioMode.Arrange));
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Arrange));
 
         // Drawn on in a frame, a part gets art of its own there.
         await Client.WaitPost(() => _window.SetMode(StudioMode.Draw));
@@ -1442,18 +1410,7 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Frame().Anchors, Is.Empty);
 
         BodyRigFrame Frame() => Doc.Body!.Frames(BodyRigTrigger.Pose)![(int) Value("_pose")!];
-        Vector2 Pin() => (Vector2) typeof(CharacterStudioWindow).GetMethod("PinOf", Private)!
-            .Invoke(_window, new object[] { Doc.Body!, BodyRigAnchorSlot.Back, -1 })!;
-
-        async Task Call(string method, params object[] arguments)
-        {
-            await Client.WaitPost(() =>
-            {
-                var types = arguments.Select(argument => argument.GetType()).ToArray();
-                typeof(CharacterStudioWindow).GetMethod(method, Private, types)!.Invoke(_window, arguments);
-            });
-            await RunTicks(2);
-        }
+        Vector2 Pin() => (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Back, -1)!;
     }
 
     /// <summary>A player places the anatomy their character has, and only with adult content on.</summary>
@@ -1516,23 +1473,12 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Pin() - pin, Is.EqualTo(new Vector2(3, 4)));
 
         IEnumerable<BodyRigAnchorSlot> Slots() => ((List<(BodyRigAnchorSlot Slot, int Part)>) Value("_anchorChoices")!).Select(choice => choice.Slot);
-        Vector2 Pin() => (Vector2) typeof(CharacterStudioWindow).GetMethod("PinOf", Private)!
-            .Invoke(_window, new object[] { Doc.Body!, BodyRigAnchorSlot.Penis, -1 })!;
+        Vector2 Pin() => (Vector2) Invoke("PinOf", Doc.Body!, BodyRigAnchorSlot.Penis, -1)!;
 
         async Task Rebuild()
         {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("RebuildDolls", Private)!.Invoke(_window, null));
+            await Client.WaitPost(() => Invoke("RebuildDolls"));
             await RunTicks(5);
-        }
-
-        async Task Call(string method, params object[] arguments)
-        {
-            await Client.WaitPost(() =>
-            {
-                var types = arguments.Select(argument => argument.GetType()).ToArray();
-                typeof(CharacterStudioWindow).GetMethod(method, Private, types)!.Invoke(_window, arguments);
-            });
-            await RunTicks(2);
         }
     }
 
@@ -1557,8 +1503,8 @@ public sealed class CharacterStudioTest : InteractionTest
         var standing = Doc.Body!.GetAnchor(BodyRigAnchorSlot.Hair)?.X[0] ?? 0;
         await Client.WaitPost(() =>
         {
-            typeof(CharacterStudioWindow).GetMethod("PickAnchor", Private)!.Invoke(_window, new object[] { (BodyRigAnchorSlot.Hair, -1) });
-            typeof(CharacterStudioWindow).GetMethod("Arrow", Private)!.Invoke(_window, new object[] { 3, 0 });
+            Invoke("PickAnchor", (BodyRigAnchorSlot.Hair, -1));
+            Invoke("Arrow", 3, 0);
         });
         await RunTicks(2);
         Assert.That(Doc.Body!.Frames(BodyRigTrigger.Pose)![0].GetAnchor(BodyRigAnchorSlot.Hair)?.X[0], Is.EqualTo(3));
@@ -1618,12 +1564,6 @@ public sealed class CharacterStudioTest : InteractionTest
         await Pick(StudioPick.Part(eyes));
         Assert.That(Control<Button>("_newLoop").Disabled, Is.False);
         await Click("_newLoop");
-
-        async Task Call(string method, params object[] arguments)
-        {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod(method, Private)!.Invoke(_window, arguments));
-            await RunTicks(2);
-        }
 
         BodyRigAnimation Loop() => Doc.Body!.Animation(BodyRigTrigger.Loop)!;
 
@@ -1731,12 +1671,6 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Control<OptionButton>("_motionPick").ItemCount, Is.EqualTo(3));
         Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(2));
         Assert.That(Control<Control>("_poseSettings").VisibleInTree, Is.True);
-
-        async Task Call(string method, params object[] arguments)
-        {
-            await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod(method, Private)!.Invoke(_window, arguments));
-            await RunTicks(2);
-        }
 
         async Task Rename(string name)
         {
@@ -1878,7 +1812,7 @@ public sealed class CharacterStudioTest : InteractionTest
         var entry = bodies.Library!.FirstOrDefault(e => e.Part && e.Name == "Kept arm");
         Assert.That(entry, Is.Not.Null, Control<Label>("_status").Text);
         Assert.That(Control<OptionButton>("_library").ItemCount, Is.EqualTo(bodies.Library!.Count(e => !e.Part && e.OfferedTo(null))
-            + CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().Library!.Count(m => m.OfferedTo(null))),
+            + CEntMan.System<CustomMarkingSystem>().Library!.Count(m => m.OfferedTo(null))),
             "A part isn't a body to open.");
 
         // A profile can't wear a part.
@@ -1906,9 +1840,10 @@ public sealed class CharacterStudioTest : InteractionTest
         await Client.WaitPost(() => bodies.Publish(entry!.Id, true));
         await WaitFor(() => bodies.Library!.Any(e => e.Id == entry!.Id && e.Published));
         BodyRigSharedEvent shared = null;
+        void OnShared(BodyRigSharedEvent ev) => shared = ev;
         await Client.WaitPost(() =>
         {
-            bodies.SharedReceived += ev => shared = ev;
+            bodies.SharedReceived += OnShared;
             bodies.RequestShared(true, "KEPT", 0);
         });
         await WaitFor(() => shared != null);
@@ -1936,7 +1871,11 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(shared!.Entries, Is.Empty);
         await Server.WaitPost(() => blocking = server.SetBlocked(entry.Hash, false, "test"));
         await WaitFor(() => blocking.IsCompleted);
-        await Client.WaitPost(() => bodies.Delete(entry.Id));
+        await Client.WaitPost(() =>
+        {
+            bodies.SharedReceived -= OnShared;
+            bodies.Delete(entry.Id);
+        });
         await RunTicks(10);
         await Client.WaitAssertion(() => Assert.That(browser.IsOpen, Is.True));
     }
@@ -1956,11 +1895,10 @@ public sealed class CharacterStudioTest : InteractionTest
             {
                 _window.PickPose(0);
                 _window.SetMode(StudioMode.Arrange);
-                Assert.That(typeof(CharacterStudioWindow).GetField("_pose", Private)!.GetValue(_window), Is.Zero);
-                typeof(CharacterStudioWindow).GetMethod("GoTo", Private)!
-                    .Invoke(_window, new object[] { new StudioTask("wg-character-studio-task-empty", false, leg, 0, mode) });
-                Assert.That(typeof(CharacterStudioWindow).GetField("_pose", Private)!.GetValue(_window), Is.EqualTo(-1));
-                Assert.That(typeof(CharacterStudioWindow).GetField("_mode", Private)!.GetValue(_window), Is.EqualTo(mode));
+                Assert.That(Value("_pose"), Is.Zero);
+                Invoke("GoTo", new StudioTask("wg-character-studio-task-empty", false, leg, 0, mode));
+                Assert.That(Value("_pose"), Is.EqualTo(-1));
+                Assert.That(Value("_mode"), Is.EqualTo(mode));
             });
             await RunTicks(2);
         }
@@ -1999,10 +1937,10 @@ public sealed class CharacterStudioTest : InteractionTest
         await Click("_makeMotion");
         await Client.WaitAssertion(() =>
         {
-            typeof(CharacterStudioWindow).GetMethod("SetPlayingMotion", Private)!.Invoke(_window, new object[] { true });
+            Invoke("SetPlayingMotion", true);
             Assert.That(Value("_playingMotion"), Is.True);
             _window.PickPose(-1);
-            typeof(CharacterStudioWindow).GetMethod("SetPlayingMotion", Private)!.Invoke(_window, new object[] { true });
+            Invoke("SetPlayingMotion", true);
             _window.SetMode(StudioMode.Clothing);
         });
         await RunTicks(5);
@@ -2014,8 +1952,8 @@ public sealed class CharacterStudioTest : InteractionTest
     [Test]
     public async Task NothingIsLeftBehind()
     {
-        var drafts = (HashSet<string>) typeof(Content.Client._WG.CustomMarkings.CustomMarkingSystem).GetField("_drafts", Private)!
-            .GetValue(CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>())!;
+        var drafts = (HashSet<string>) typeof(CustomMarkingSystem).GetField("_drafts", Private)!
+            .GetValue(CEntMan.System<CustomMarkingSystem>())!;
         var before = drafts.Count;
         await Click("_addMarking");
         await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
@@ -2024,17 +1962,15 @@ public sealed class CharacterStudioTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             var item = CEntMan.SpawnEntity("Crowbar", Robust.Shared.Map.MapCoordinates.Nullspace);
-            typeof(CharacterStudioWindow).GetMethod("Equip", Private)!
-                .Invoke(_window, new object[] { CEntMan.System<InventorySystem>(), Dolls[0]!.Value, item, "nowhere" });
+            Invoke("Equip", CEntMan.System<InventorySystem>(), Dolls[0]!.Value, item, "nowhere");
             Assert.That(CEntMan.Deleted(item), Is.True);
 
             // Drawn on since the preview was last made.
-            var old = (List<string>) typeof(CharacterStudioWindow).GetField("_oldDrafts", Private)!.GetValue(_window)!;
+            var old = (List<string>) Value("_oldDrafts")!;
             var art = new CustomMarkingArt();
             art.SetPixel(0, 0, 0, 0, new SixLabors.ImageSharp.PixelFormats.Rgba32(255, 0, 0, 255));
-            old.Add(CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().RegisterDraft(art)!);
-            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
-            _window.Close();
+            old.Add(CEntMan.System<CustomMarkingSystem>().RegisterDraft(art)!);
+            CloseStudio(_window);
             Assert.That(drafts, Has.Count.EqualTo(before));
         });
     }
@@ -2051,8 +1987,7 @@ public sealed class CharacterStudioTest : InteractionTest
         var entry = Doc.Markings[0].Entry!.Value;
         await Client.WaitAssertion(() =>
         {
-            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
-            _window.Close();
+            CloseStudio(_window);
             _window = Open();
         });
         await RunTicks(10);
@@ -2068,7 +2003,7 @@ public sealed class CharacterStudioTest : InteractionTest
                     library.SelectId(i);
             }
 
-            typeof(CharacterStudioWindow).GetMethod("LoadSelected", Private)!.Invoke(_window, null);
+            Invoke("LoadSelected");
             Assert.That(Doc.Markings.Select(m => m.Hash), Is.EqualTo(new[] { entry.Hash }));
             Assert.That(Doc.CanUndo, Is.True);
             Doc.Undo();
@@ -2081,6 +2016,18 @@ public sealed class CharacterStudioTest : InteractionTest
     private object Value(string field)
     {
         return typeof(CharacterStudioWindow).GetField(field, Private)!.GetValue(_window);
+    }
+
+    private object Invoke(string method, params object[] arguments)
+    {
+        var types = arguments.Select(argument => argument.GetType()).ToArray();
+        return typeof(CharacterStudioWindow).GetMethod(method, Private, types)!.Invoke(_window, arguments);
+    }
+
+    private async Task Call(string method, params object[] arguments)
+    {
+        await Client.WaitPost(() => Invoke(method, arguments));
+        await RunTicks(2);
     }
 
     /// <summary>Presses a button that may be scrolled out of sight.</summary>
@@ -2111,7 +2058,7 @@ public sealed class CharacterStudioTest : InteractionTest
             Assert.That(_window.ReadFile(BodyRigCodec.Encode(arm, true)), Is.True);
             Assert.That(Doc.Body!.Parts, Has.Count.EqualTo(count + arm.Parts.Count), "A part is added to the body.");
             Assert.That(_window.ReadFile(new byte[] { 1, 2, 3 }), Is.False);
-            Assert.That(_window.ReadFile(System.Array.Empty<byte>()), Is.False);
+            Assert.That(_window.ReadFile(Array.Empty<byte>()), Is.False);
         });
     }
 
@@ -2168,11 +2115,8 @@ public sealed class CharacterStudioTest : InteractionTest
         // Discarded, it isn't offered again.
         await Client.WaitPost(() =>
         {
-            var confirmed = typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!;
-            confirmed.SetValue(before, true);
-            before.Close();
-            confirmed.SetValue(_window, true);
-            _window.Close();
+            CloseStudio(before);
+            CloseStudio(_window);
             _window = Open();
         });
         Assert.That(_window.Recoverable, Is.Null);
@@ -2250,8 +2194,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
             void Discard()
             {
-                typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(_window, true);
-                _window.Close();
+                CloseStudio(_window);
                 _window = Open();
             }
 
@@ -2267,7 +2210,7 @@ public sealed class CharacterStudioTest : InteractionTest
     [Test]
     public async Task RaisedLimitsHoldForSavedBodies()
     {
-        var server = SEntMan.System<Content.Server._WG.BodyRig.BodyRigSystem>();
+        var server = SEntMan.System<ServerBodyRigSystem>();
         var bodies = CEntMan.System<ClientBodyRigSystem>();
         var mounts = Server.CfgMan.GetCVar(BodyRigCVars.MaxMounts);
         var holders = Server.CfgMan.GetCVar(BodyRigCVars.MaxHolders);
@@ -2333,14 +2276,11 @@ public sealed class CharacterStudioTest : InteractionTest
         await Client.WaitPost(() => _window.SetMode(StudioMode.Arrange));
         var before = StudioBody.Centre(Doc.Body!, hand, 0)!.Value;
 
-        async Task Arrow() => await Client.WaitPost(() =>
-            typeof(CharacterStudioWindow).GetMethod("Arrow", Private)!.Invoke(_window, new object[] { -1, 0 }));
-
-        await Arrow();
+        await Call("Arrow", -1, 0);
         Assert.That(StudioBody.Centre(Doc.Body!, hand, 0)!.Value.X, Is.EqualTo(before.X - 1).Within(0.01f));
         await Client.WaitPost(() => Control<CheckBox>("_withAttached").Pressed = false);
         var body = Doc.Body;
-        await Arrow();
+        await Call("Arrow", -1, 0);
         Assert.That(Doc.Body, Is.SameAs(body), "Nothing moved, and it is a step all the same.");
     }
 
@@ -2382,7 +2322,7 @@ public sealed class CharacterStudioTest : InteractionTest
         });
         Assert.That(Control<Control>("_clothingPanel").Visible, Is.True);
         Assert.That(((EntityUid?[]) Value("_outfitDolls")!)[0], Is.Not.Null);
-        await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("AddPose", Private)!.Invoke(_window, null));
+        await Client.WaitPost(() => Invoke("AddPose"));
         Assert.Multiple(() =>
         {
             Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));
@@ -2395,7 +2335,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await Pick(StudioPick.Body);
         await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
         Assert.That(Control<Control>("_anchorPanel").Visible, Is.True);
-        await Client.WaitPost(() => typeof(CharacterStudioWindow).GetMethod("MakeSpecies", Private)!.Invoke(_window, null));
+        await Client.WaitPost(() => Invoke("MakeSpecies"));
         Assert.Multiple(() =>
         {
             Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));
@@ -2426,11 +2366,10 @@ public sealed class CharacterStudioTest : InteractionTest
         {
             Doc.EditBody(body => body.Parts[0].Kind = BodyRigKind.Torso);
             _window.Pick(StudioPick.Part(0));
-            typeof(CharacterStudioWindow).GetMethod("RefreshPreview", Private)!.Invoke(_window, null);
+            Invoke("RefreshPreview");
             Assert.That(Dolls.Select(d => CEntMan.GetComponent<SpriteComponent>(d!.Value).DirectionOverride),
                 Is.EqualTo(new[] { Direction.South, Direction.North, Direction.East, Direction.West }));
-            typeof(CharacterStudioWindow).GetField("_closeConfirmed", Private)!.SetValue(before, true);
-            before.Close();
+            CloseStudio(before);
         });
     }
 
@@ -2465,7 +2404,7 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(_window.IsOpen, Is.True);
         Assert.That(Value("_saving"), Is.False);
         Assert.That(Control<Label>("_status").Text, Does.Contain("Renamed"));
-        await Client.WaitPost(() => CEntMan.System<Content.Client._WG.CustomMarkings.CustomMarkingSystem>().Delete(Doc.Markings[0].Entry!.Value.Id));
+        await Client.WaitPost(() => CEntMan.System<CustomMarkingSystem>().Delete(Doc.Markings[0].Entry!.Value.Id));
         await RunTicks(10);
     }
 

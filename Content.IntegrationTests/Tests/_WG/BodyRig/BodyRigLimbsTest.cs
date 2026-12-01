@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
@@ -8,13 +9,11 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Consciousness;
-using Content.Server.Database;
 using Content.Server.Station.Systems;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared._WG.Biotype;
 using Content.Shared.Preferences;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -26,7 +25,6 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Standing;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Maths;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
 using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
 
@@ -66,10 +64,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
         var client = CEntMan.System<ClientBodyRigSystem>();
         var bodies = SEntMan.System<SharedBodySystem>();
 
-        BodyRigData human = default!;
-        await Client.WaitPost(() => human = client.Template("Human", Sex.Male)!);
-        Assert.That(human, Is.Not.Null, "The client couldn't read the human art.");
-
+        var human = await Human();
         var fourArms = FourArms(human);
         var rock = human.Clone();
         rock.Parts.RemoveRange(2, rock.Parts.Count - 2);
@@ -84,11 +79,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
-            humanoid.BodyRig = hash;
-            SEntMan.Dirty(SPlayer, humanoid);
-            server.FitLimbs(SPlayer, hash, fourArms);
-
+            Fit(SPlayer, fourArms);
             var hands = SEntMan.GetComponent<HandsComponent>(SPlayer);
             var arms = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).Count();
             Assert.Multiple(() =>
@@ -140,28 +131,14 @@ public sealed class BodyRigLimbsTest : InteractionTest
     [Test]
     public async Task TailCarriesAndHolds()
     {
-        var server = SEntMan.System<ServerBodyRigSystem>();
-        var client = CEntMan.System<ClientBodyRigSystem>();
         var bodies = SEntMan.System<SharedBodySystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
         var standing = SEntMan.System<StandingStateSystem>();
 
-        BodyRigData human = default!;
-        await Client.WaitPost(() => human = client.Template("Human", Sex.Male)!);
-
         // Legs and feet go; a tail hangs from the torso in their place.
-        var rig = human.Clone();
-        var legArt = rig.Parts[4].Pixels;
-        rig.Parts.RemoveRange(4, 4);
-        rig.Parts.Add(new BodyRigPart
-        {
-            Name = "tail",
-            Kind = BodyRigKind.Tail,
-            Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds,
-            Parent = 0,
-            Pixels = (byte[]) legArt.Clone(),
-        });
-
+        var rig = await Human();
+        RemoveLegs(rig);
+        rig.Parts[AddPart(rig, BodyRigKind.Tail)].Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds;
         Assert.That(BodyRigRules.Validate(rig.Clone(), BodyRigRules.Limits.Default), Is.Null);
 
         EntityUid tail = default;
@@ -175,11 +152,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
                 SEntMan.GetComponent<MovementBodyPartComponent>(leg).SprintSpeed = 3f;
             }
 
-            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
-            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
-            SEntMan.Dirty(SPlayer, humanoid);
-            server.FitLimbs(SPlayer, humanoid.BodyRig, rig);
-
+            Fit(SPlayer, rig);
             var body = SEntMan.GetComponent<BodyComponent>(SPlayer);
             tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
             Assert.Multiple(() =>
@@ -254,27 +227,14 @@ public sealed class BodyRigLimbsTest : InteractionTest
     [Test]
     public async Task DroppingTheBodyTakesItsAbilitiesBack()
     {
-        var server = SEntMan.System<ServerBodyRigSystem>();
-        var client = CEntMan.System<ClientBodyRigSystem>();
         var bodies = SEntMan.System<SharedBodySystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
 
-        BodyRigData rig = default!;
-        await Client.WaitPost(() => rig = client.Template("Human", Sex.Male)!);
-        rig.Parts.Add(new BodyRigPart
-        {
-            Name = "tail",
-            Kind = BodyRigKind.Tail,
-            Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds,
-            Parent = 0,
-            Pixels = (byte[]) rig.Parts[4].Pixels.Clone(),
-        });
-
+        var rig = await Human();
+        rig.Parts[AddPart(rig, BodyRigKind.Tail)].Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds;
         await Server.WaitAssertion(() =>
         {
-            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
-            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
-            server.FitLimbs(SPlayer, humanoid.BodyRig, rig);
+            Fit(SPlayer, rig);
             var tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
             Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Does.Contain(tail));
 
@@ -294,38 +254,22 @@ public sealed class BodyRigLimbsTest : InteractionTest
     public async Task TakingTheBodyOffTakesItsAbilitiesBack([Values] bool legs)
     {
         var server = SEntMan.System<ServerBodyRigSystem>();
-        var client = CEntMan.System<ClientBodyRigSystem>();
         var bodies = SEntMan.System<SharedBodySystem>();
         var hands = SEntMan.System<SharedHandsSystem>();
 
-        BodyRigData rig = default!;
-        await Client.WaitPost(() => rig = client.Template("Human", Sex.Male)!.Clone());
+        var rig = await Human();
         if (!legs)
-        {
-            for (var i = rig.Parts.Count - 1; i >= 0; i--)
-            {
-                if (rig.Parts[i].Kind is BodyRigKind.Leg or BodyRigKind.Foot)
-                    StudioBody.Remove(rig, i);
-            }
-        }
+            RemoveLegs(rig);
 
-        rig.Parts.Add(new BodyRigPart
-        {
-            Name = "tail",
-            Kind = BodyRigKind.Tail,
-            Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds,
-            Parent = 0,
-            Mount = "WGGearMountPack",
-            Pixels = (byte[]) rig.Parts[4].Pixels.Clone(),
-        });
-        var slot = WGGearMount.SlotName(rig.Parts.Count - 1, "WGGearMountPack");
+        var added = AddPart(rig, BodyRigKind.Tail);
+        rig.Parts[added].Abilities = BodyRigAbility.Moves | BodyRigAbility.Holds;
+        rig.Parts[added].Mount = "WGGearMountPack";
+        var slot = WGGearMount.SlotName(added, "WGGearMountPack");
 
         EntityUid tail = default;
         await Server.WaitAssertion(() =>
         {
-            var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
-            humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
-            server.FitLimbs(SPlayer, humanoid.BodyRig, rig);
+            Fit(SPlayer, rig);
             tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
             Assert.That(SEntMan.System<InventorySystem>().HasSlot(SPlayer, slot), Is.True);
             Assert.That(hands.TryGetHand(SPlayer, "body_part_slot_tail", out _), Is.True);
@@ -371,6 +315,15 @@ public sealed class BodyRigLimbsTest : InteractionTest
         return rig.Parts.Count - 1;
     }
 
+    private static void RemoveLegs(BodyRigData rig)
+    {
+        for (var i = rig.Parts.Count - 1; i >= 0; i--)
+        {
+            if (rig.Parts[i].Kind is BodyRigKind.Leg or BodyRigKind.Foot)
+                StudioBody.Remove(rig, i);
+        }
+    }
+
     private void Fit(EntityUid uid, BodyRigData rig)
     {
         var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(uid);
@@ -389,12 +342,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
         var bodies = SEntMan.System<SharedBodySystem>();
         var standing = SEntMan.System<StandingStateSystem>();
         var rig = await Human();
-        for (var i = rig.Parts.Count - 1; i >= 0; i--)
-        {
-            if (rig.Parts[i].Kind is BodyRigKind.Leg or BodyRigKind.Foot)
-                StudioBody.Remove(rig, i);
-        }
-
+        RemoveLegs(rig);
         var tail = AddPart(rig, BodyRigKind.Tail);
         rig.Parts[tail].Abilities = BodyRigAbility.Moves;
         var speed = 0f;
@@ -496,7 +444,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
         var rig = FourArms(await Human());
         await Server.WaitPost(() => Fit(SPlayer, rig));
         await RunTicks(10);
-        var limbs = new System.Collections.Generic.List<(NetEntity, int, float)>();
+        var limbs = new List<(NetEntity, int, float)>();
         await Server.WaitPost(() =>
         {
             foreach (var part in SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).Shows.Values)
@@ -570,7 +518,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
     public async Task RefusedSavesCount()
     {
         var client = CEntMan.System<ClientBodyRigSystem>();
-        var answers = new System.Collections.Generic.List<string>();
+        var answers = new List<string>();
         void Answered(BodyRigSaveResultEvent ev) => answers.Add(ev.Error);
 
         await Client.WaitPost(() =>

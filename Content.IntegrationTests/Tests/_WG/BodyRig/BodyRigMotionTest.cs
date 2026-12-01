@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.CustomMarkings;
+using Content.IntegrationTests.Tests._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
@@ -56,7 +57,7 @@ public sealed class BodyRigMotionTest : InteractionTest
         var hash = ServerBodyRigSystem.Hash(_rig);
         await Client.WaitPost(() =>
         {
-            CustomMarkingResources.For(Client.ResolveDependency<IResourceCache>()).Store(Marking, Covering().ToPng());
+            CustomMarkingResources.For(Client.ResolveDependency<IResourceCache>()).Store(Marking, CustomMarkingBodyRigTest.Covering().ToPng());
             _bodies.Remember(hash, _rig);
         });
         await Server.WaitAssertion(() =>
@@ -86,7 +87,7 @@ public sealed class BodyRigMotionTest : InteractionTest
         return (SpriteComponent.Layer) Sprite[index];
     }
 
-    /// <summary>The layers of what is worn in a slot, without those that only bend others.</summary>
+    /// <summary>The layers of what is worn in a slot, or the displacement maps on them.</summary>
     private List<string> Worn(string slot, bool displacement)
     {
         return CEntMan.GetComponent<Content.Client.Inventory.InventorySlotsComponent>(CPlayer)
@@ -463,21 +464,4 @@ public sealed class BodyRigMotionTest : InteractionTest
 
     private static readonly Rgba32 Red = new(255, 0, 0, 255);
     private static readonly Rgba32 Blue = new(0, 0, 255, 255);
-
-    private static CustomMarkingArt Covering()
-    {
-        var art = new CustomMarkingArt();
-        for (var facing = 0; facing < CustomMarkingRules.Facings; facing++)
-        {
-            for (var y = 0; y < art.Size; y++)
-            {
-                for (var x = 0; x < art.Size; x++)
-                {
-                    art.SetPixel(0, facing, x, y, Red);
-                }
-            }
-        }
-
-        return art;
-    }
 }

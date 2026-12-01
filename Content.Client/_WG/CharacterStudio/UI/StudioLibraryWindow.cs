@@ -117,7 +117,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
         MinSize = SetSize = new Vector2(940, 660);
 
         var group = new ButtonGroup();
-        var tabs = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
+        var tabs = CharacterStudioWindow.Row();
         foreach (var tab in Enum.GetValues<StudioLibraryTab>())
         {
             var button = new Button
@@ -169,9 +169,9 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
             SeparationOverride = 6,
             Children =
             {
-                Row(tabs, _search, import, manage),
+                CharacterStudioWindow.Row(tabs, _search, import, manage),
                 new ScrollContainer { HScrollEnabled = false, VerticalExpand = true, Children = { _grid } },
-                Row(_note, _before, _after),
+                CharacterStudioWindow.Row(_note, _before, _after),
             },
         });
 
@@ -303,7 +303,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
             .Where(entry => entry.Part == IsPart(_tab) && entry.OfferedTo(_slot))
             .Where(entry => entry.Name.Contains(_search.Text, StringComparison.CurrentCultureIgnoreCase))
             .ToList();
-        var shared = IsShared(_tab) && _shared != null ? _shared.Entries : new List<BodyRigShared>();
+        var shared = _shared?.Entries ?? new List<BodyRigShared>();
         var hashes = (IsShared(_tab) ? shared.Select(entry => entry.Hash) : own.Select(entry => entry.Hash)).ToHashSet();
 
         // Pictures of what is still listed are kept; the rest, and what was only looked at, goes.
@@ -416,7 +416,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
             };
         }
 
-        return Tile(entry.Hash, body, entry.Name, null, Row(main, export, delete), share);
+        return Tile(entry.Hash, body, entry.Name, null, CharacterStudioWindow.Row(main, export, delete), share);
     }
 
     private Control SharedTile(BodyRigShared entry)
@@ -429,7 +429,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
         main.AddStyleClass(StyleWolfgate.StyleClassCreatorPrimary);
         var keep = Action("wg-character-studio-browser-keep", "wg-character-studio-browser-keep-tooltip", body,
             rig => OnKeep?.Invoke(rig, entry.Name, part));
-        var row = Row(main, keep);
+        var row = CharacterStudioWindow.Row(main, keep);
         if (_admin.CanCommand(BlockCommand))
         {
             var block = new ConfirmButton
@@ -471,17 +471,6 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
                 pressed(body);
         };
         return button;
-    }
-
-    private static BoxContainer Row(params Control[] children)
-    {
-        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
-        foreach (var child in children)
-        {
-            row.AddChild(child);
-        }
-
-        return row;
     }
 
     /// <summary>A picture with a name, who made it, and what can be done with it.</summary>

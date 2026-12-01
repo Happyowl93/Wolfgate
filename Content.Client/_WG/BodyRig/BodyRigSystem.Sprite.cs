@@ -678,6 +678,7 @@ public sealed partial class BodyRigSystem
         FitFire(sprite, worn);
         worn.Layers.Clear();
         worn.Layers.AddRange(sprite.Comp.AllLayers);
+        worn.Refitted.IntersectWith(worn.Layers);
         worn.Covered.Clear();
         foreach (var key in HiddenKeys)
         {

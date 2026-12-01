@@ -12,7 +12,6 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Utility;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
@@ -156,9 +155,8 @@ public sealed partial class CharacterStudioWindow
     /// </summary>
     public void SetWear(BodyRigWear wear)
     {
-        var slot = _garment;
         if (_perGarment)
-            EditPart(part => StudioBody.DressGarment(part, slot, wear));
+            EditPart(part => StudioBody.DressGarment(part, _garment, wear));
         else if (PickedPart != null)
             EditBody(body => StudioBody.Dress(body, _pick.Id, wear));
     }
@@ -166,11 +164,10 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Has the picked limb wear what its kind and side do on a human; without one, every limb.</summary>
     private void SetWearByKind()
     {
-        var slot = _garment;
         if (PickedPart == null)
             EditBody(StudioBody.DressAll);
         else if (_perGarment)
-            EditPart(part => StudioBody.DressGarment(part, slot, BodyRigRules.DefaultWear(part.Kind, part.Side)));
+            EditPart(part => StudioBody.DressGarment(part, _garment, BodyRigRules.DefaultWear(part.Kind, part.Side)));
         else
             EditBody(body => StudioBody.DressByKind(body, _pick.Id));
     }
@@ -220,23 +217,22 @@ public sealed partial class CharacterStudioWindow
         if (part == null)
         {
             _clothingLimb.Text = Loc.GetString("wg-character-studio-clothing-pick");
-            _clothingNote.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-character-studio-clothing-note")));
+            _clothingNote.SetMessage(Loc.GetString("wg-character-studio-clothing-note"));
         }
         else
         {
             _clothingLimb.Text = PartName(_pick.Id);
-            _clothingNote.SetMessage(FormattedMessage.FromUnformatted(_perGarment ? GarmentNote(body, garment) : LimbNote(body, part, wears)));
+            _clothingNote.SetMessage(_perGarment ? GarmentNote(body, garment) : LimbNote(body, part, wears));
         }
 
         var mixed = part == null ? string.Empty : MixedNote(part);
         _clothingMixed.Visible = mixed.Length > 0;
-        _clothingMixed.SetMessage(FormattedMessage.FromUnformatted(mixed));
+        _clothingMixed.SetMessage(mixed);
 
         // What nobody wears can't be seen on the dolls.
-        var worn = _dolls[0] is { } doll && _entMan.EntityExists(doll)
-                   && _entMan.System<InventorySystem>().TryGetSlotEntity(doll, slot, out _);
+        var worn = _dolls[0] is { } doll && _entMan.System<InventorySystem>().TryGetSlotEntity(doll, slot, out _);
         _clothingUnworn.Visible = _perGarment && !worn;
-        _clothingUnworn.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-character-studio-clothing-unworn", ("garment", garment))));
+        _clothingUnworn.SetMessage(Loc.GetString("wg-character-studio-clothing-unworn", ("garment", garment)));
     }
 
     /// <summary>What the garment worked on does on the picked limb.</summary>

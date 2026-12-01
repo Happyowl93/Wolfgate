@@ -101,15 +101,11 @@ public sealed partial class CharacterStudioWindow
         _partButtons.Visible = body != null;
         _regular.Visible = body != null;
         FillRegular();
-        var full = body != null && body.Parts.Count >= MaxParts
-            ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
-            : null;
+        var full = NoRoom(1);
         var unpicked = PickedPart == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null;
         Allow(_addPart, Loc.GetString("wg-character-studio-part-add"), full);
         // Copies take what hangs from the part along.
-        var crowded = body != null && PickedPart != null && body.Parts.Count + StudioBody.Subtree(body, _pick.Id).Count > MaxParts
-            ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
-            : null;
+        var crowded = PickedPart != null ? NoRoom(StudioBody.Subtree(body!, _pick.Id).Count) : null;
         Allow(_regular, Loc.GetString("wg-character-studio-regular-tooltip"),
             full ?? (_regularMarkings.Count == 0 ? Loc.GetString("wg-character-studio-reason-regular") : null));
         Allow(_copyPart, Loc.GetString("wg-character-studio-part-copy"), unpicked ?? crowded);
@@ -119,6 +115,10 @@ public sealed partial class CharacterStudioWindow
             _doc.Markings.Count >= MaxWorn ? Loc.GetString("wg-custom-marking-reason-worn-full", ("max", MaxWorn)) : null);
         Allow(_removeMarking, Loc.GetString("wg-character-studio-marking-remove-tooltip"),
             PickedMarking == null ? Loc.GetString("wg-character-studio-reason-pick-marking") : null);
+
+        string? NoRoom(int parts) => body?.Parts.Count + parts > MaxParts
+            ? Loc.GetString("wg-character-studio-reason-parts", ("max", MaxParts))
+            : null;
     }
 
     /// <summary>Lists the markings the character has now. It can be given others while the studio is open.</summary>
@@ -330,12 +330,7 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body == null || _doc.Body.Parts.Count + count > MaxParts)
             return;
 
-        EditBody(body =>
-        {
-            var added = add(body);
-            body.Parts[added].Name = BodyRigRules.CleanName(body.Parts[added].Name);
-            _pick = StudioPick.Part(added);
-        });
+        EditBody(body => _pick = StudioPick.Part(add(body)));
     }
 
     private void RemovePart()

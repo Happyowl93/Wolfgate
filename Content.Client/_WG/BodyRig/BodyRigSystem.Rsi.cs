@@ -1,8 +1,6 @@
 using System.Linq;
 using Content.Shared._WG.BodyRig;
-using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
-using Robust.Client.Utility;
 using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Utility;
 using SixLabors.ImageSharp;

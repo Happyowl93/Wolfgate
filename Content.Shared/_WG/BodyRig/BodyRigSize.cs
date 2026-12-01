@@ -39,7 +39,7 @@ public static class BodyRigSize
         var shown = new bool[BodyRigRules.SheetBytes(rig.Canvas) / 4];
         foreach (var part in rig.Parts)
         {
-            for (var i = 3; i < part.Pixels.Length && i / 4 < shown.Length; i += 4)
+            for (var i = 3; i < part.Pixels.Length; i += 4)
             {
                 shown[i / 4] |= part.Pixels[i] > 0;
             }

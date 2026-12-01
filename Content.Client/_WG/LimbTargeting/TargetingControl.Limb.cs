@@ -14,14 +14,11 @@ public sealed partial class TargetingControl
     /// <summary>What is written over the doll, for tests.</summary>
     public string WgText => _wgLimb is { Visible: true } label ? label.Text ?? string.Empty : string.Empty;
 
-    /// <summary>Names the limb aimed at over the doll, or nothing when any of the zone's will do.</summary>
-    public void WgShowLimb(TargetBodyPart part, byte limb)
-    {
-        WgShowAim(part, limb, null);
-    }
-
-    /// <summary>The same, with what that is on the body under the cursor.</summary>
-    public void WgShowAim(TargetBodyPart part, byte limb, string? found)
+    /// <summary>
+    /// Names the limb aimed at over the doll, with what that is on the body under the cursor; nothing when any of the
+    /// zone's will do and there is no such body.
+    /// </summary>
+    public void WgShowAim(TargetBodyPart part, byte limb, string? found = null)
     {
         var aim = limb > 0 ? Loc.GetString("wg-limb-targeting-limb", ("part", WgPartName(part)), ("limb", limb)) : WgPartName(part);
         var text = found != null ? $"{aim}\n{found}" : limb > 0 ? aim : string.Empty;

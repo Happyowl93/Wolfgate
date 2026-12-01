@@ -16,7 +16,7 @@ public sealed class BodyRigLibraryTest
 
     private static string NewHash()
     {
-        return (Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")).ToLowerInvariant();
+        return Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
     }
 
     [Test]
@@ -223,7 +223,7 @@ public sealed class BodyRigLibraryTest
         Assert.That(await db.SetBodyRigSharingBanAsync(maker, true, "admin"), Is.True);
         Assert.That(await db.SetBodyRigSharingBanAsync(maker, true, "admin"), Is.True);
         Assert.That(await Rows(BodyRigAdminFilter.Shared), Is.Empty);
-        Assert.That((await Rows(BodyRigAdminFilter.Saved)).All(r => r.Banned), Is.True);
+        Assert.That((await Rows(BodyRigAdminFilter.Saved)).Select(r => r.Banned), Is.Not.Empty.And.All.True);
         Assert.That((await db.SetBodyRigPublishedAsync(maker, second, true)).Error, Is.EqualTo("wg-body-rig-error-banned"));
         Assert.That(await db.SetBodyRigSharingBanAsync(maker, false, "admin"), Is.True);
         Assert.That((await db.SetBodyRigPublishedAsync(maker, second, true)).Error, Is.Null);

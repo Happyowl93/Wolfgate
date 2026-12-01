@@ -774,27 +774,20 @@ public static class BodyRigRules
                 return "wg-body-rig-error-invalid";
             }
 
-            if (IsPartAnchor(anchor.Slot))
-            {
-                if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count || !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
-                    return "wg-body-rig-error-invalid";
-            }
-            else if (!IsAnatomy(anchor.Slot) || frame)
-            {
+            var anatomy = IsAnatomy(anchor.Slot);
+            var placed = anatomy && !frame;
+            if (!placed && !IsPartAnchor(anchor.Slot))
                 anchor.Part = -1;
-            }
-            else if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count)
-            {
+            else if (anchor.Part < 0 || anchor.Part >= rig.Parts.Count || !anatomy && !TakesAnchor(rig.Parts[anchor.Part], anchor.Slot))
                 return "wg-body-rig-error-invalid";
-            }
 
-            if (!IsAnatomy(anchor.Slot) || frame)
+            if (!placed)
                 anchor.Draw = BodyRigDraw.Top;
 
-            if (!IsAnatomy(anchor.Slot))
+            if (!anatomy)
                 Array.Clear(anchor.View);
 
-            if (!seen.Add((anchor.Slot, IsAnatomy(anchor.Slot) ? -1 : anchor.Part)))
+            if (!seen.Add((anchor.Slot, anatomy ? -1 : anchor.Part)))
                 return "wg-body-rig-error-invalid";
 
             for (var f = 0; f < Facings; f++)
@@ -857,7 +850,6 @@ public static class BodyRigRules
     /// <summary>What is wrong with the parts that loop, if anything.</summary>
     private static string? CheckLoops(BodyRigData rig, out int fault)
     {
-        fault = -1;
         foreach (var animation in rig.Animations)
         {
             if (animation.Trigger == BodyRigTrigger.Loop && BodyRigLoops.Fault(rig, animation.Part, out fault) is { } wrong)

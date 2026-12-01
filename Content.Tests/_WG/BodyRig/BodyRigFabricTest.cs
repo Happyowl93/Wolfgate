@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Content.Shared._WG.BodyRig;
 using NUnit.Framework;
@@ -21,14 +20,7 @@ public sealed class BodyRigFabricTest
     [OneTimeSetUp]
     public void Load()
     {
-        var dir = TestContext.CurrentContext.TestDirectory;
-        while (dir != null && !Directory.Exists(Path.Combine(dir, "Resources")))
-            dir = Path.GetDirectoryName(dir);
-        Assert.That(dir, Is.Not.Null);
-
-        _human = new BodyRigHuman(BodyRigHuman.States.Select(state => BodyRigCodec.FromPng(
-            File.ReadAllBytes(Path.Combine(dir!, "Resources", "Textures", BodyRigHuman.Rsi, $"{state}.png")),
-            Frame, BodyRigTestPixels.Read)!).ToList());
+        _human = new BodyRigHuman(BodyRigTestPixels.HumanSheets());
     }
 
     /// <summary>The cloth is what most of the legs is, and a stripe down them is the trim. Every facing has its own pixels.</summary>

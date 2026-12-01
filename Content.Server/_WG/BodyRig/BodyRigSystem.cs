@@ -137,30 +137,32 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private async Task SendLibrary(ICommonSession session)
     {
-        List<WolfgateBodyRigEntry> rows;
+        try
+        {
+            var rows = await Retry(() => _db.GetBodyRigsAsync(session.UserId));
+            if (session.Status != SessionStatus.Disconnected)
+                RaiseNetworkEvent(new BodyRigLibraryEvent(rows.ConvertAll(ToEntry)), session);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Reading the custom body library of {session.Name} threw: {e}");
+        }
+    }
+
+    /// <summary>Reads again while a synchronous database refuses, as it does overlapping requests.</summary>
+    private static async Task<T> Retry<T>(Func<Task<T>> read)
+    {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                rows = await _db.GetBodyRigsAsync(session.UserId);
-                break;
+                return await read();
             }
-            // A synchronous database refuses overlapping requests, such as another system's read at connect; retry.
             catch (InvalidOperationException) when (attempt < 60)
             {
                 await Task.Delay(50);
-                if (session.Status == SessionStatus.Disconnected)
-                    return;
-            }
-            catch (Exception e)
-            {
-                Log.Error($"Reading the custom body library of {session.Name} threw: {e}");
-                return;
             }
         }
-
-        if (session.Status != SessionStatus.Disconnected)
-            RaiseNetworkEvent(new BodyRigLibraryEvent(rows.Select(ToEntry).ToList()), session);
     }
 
     private static BodyRigEntry ToEntry(WolfgateBodyRigEntry row)
@@ -274,31 +276,22 @@ public sealed partial class BodyRigSystem : EntitySystem
     private async void OnPublish(BodyRigPublishEvent msg, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
-        if (!Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
-            return;
-
-        try
+        await Change(session, "Sharing a custom body", async () =>
         {
-            if (!msg.Published || Enabled && _cfg.GetCVar(BodyRigCVars.Sharing))
+            if (msg.Published && !(Enabled && _cfg.GetCVar(BodyRigCVars.Sharing)))
+                return;
+
+            var (hash, error) = await _db.SetBodyRigPublishedAsync(session.UserId, msg.Id, msg.Published);
+            if (hash != null)
             {
-                var (hash, error) = await _db.SetBodyRigPublishedAsync(session.UserId, msg.Id, msg.Published);
-                if (hash != null)
-                {
-                    _adminLog.Add(LogType.Identity, LogImpact.Low,
-                        $"{session:player} {(msg.Published ? "shared" : "stopped sharing")} custom body {hash}");
-                }
-                else if (error != null && session.Status != SessionStatus.Disconnected)
-                {
-                    _chat.DispatchServerMessage(session, Loc.GetString(error));
-                }
+                _adminLog.Add(LogType.Identity, LogImpact.Low,
+                    $"{session:player} {(msg.Published ? "shared" : "stopped sharing")} custom body {hash}");
             }
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Sharing a custom body of {session.Name} threw: {e}");
-        }
-
-        await SendLibrary(session);
+            else if (error != null && session.Status != SessionStatus.Disconnected)
+            {
+                _chat.DispatchServerMessage(session, Loc.GetString(error));
+            }
+        });
     }
 
     private async void OnSharedRequest(BodyRigSharedRequestEvent msg, EntitySessionEventArgs args)
@@ -313,8 +306,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             try
             {
                 // One more than a page, to tell whether there is another.
-                var rows = await _db.GetSharedBodyRigsAsync(msg.Part, BodyRigRules.CleanName(msg.Search), msg.Page * SharedPage, SharedPage + 1);
-                entries = rows.ConvertAll(row => new BodyRigShared(row.Name, row.Author, row.Hash));
+                entries = await _db.GetSharedBodyRigsAsync(msg.Part, BodyRigRules.CleanName(msg.Search), msg.Page * SharedPage, SharedPage + 1);
             }
             catch (Exception e)
             {
@@ -335,34 +327,29 @@ public sealed partial class BodyRigSystem : EntitySystem
     private async void OnDelete(BodyRigDeleteEvent msg, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
-        if (!Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
-            return;
-
-        try
-        {
-            await _db.DeleteBodyRigAsync(session.UserId, msg.Id);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Deleting a custom body of {session.Name} threw: {e}");
-        }
-
-        await SendLibrary(session);
+        await Change(session, "Deleting a custom body", () => _db.DeleteBodyRigAsync(session.UserId, msg.Id));
     }
 
     private async void OnScope(BodyRigScopeEvent msg, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
-        if (!ValidSlot(msg.Slot) || !Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
+        if (ValidSlot(msg.Slot))
+            await Change(session, "Offering a custom body to a character", () => _db.SetBodyRigSlotAsync(session.UserId, msg.Id, msg.Slot));
+    }
+
+    /// <summary>Changes a player's library and sends them what it is then.</summary>
+    private async Task Change(ICommonSession session, string what, Func<Task> change)
+    {
+        if (!Spend(_libraryBudgetFull, session, LibraryRefill, LibraryBudget))
             return;
 
         try
         {
-            await _db.SetBodyRigSlotAsync(session.UserId, msg.Id, msg.Slot);
+            await change();
         }
         catch (Exception e)
         {
-            Log.Error($"Offering a custom body of {session.Name} to a character threw: {e}");
+            Log.Error($"{what} threw for {session.Name}: {e}");
         }
 
         await SendLibrary(session);
