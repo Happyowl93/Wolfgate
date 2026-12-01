@@ -552,11 +552,6 @@ public sealed partial class WoundDamageRoutingSystem : EntitySystem
             if (weight <= 0f)
                 continue;
 
-            // WOLFGATE(BodyRig) START: a head that isn't drawn isn't hit
-            if (_targetResolver.IsHidden(body, part))
-                continue;
-            // WOLFGATE END
-
             if (IsWgLimb(component)) // WOLFGATE(BodyRig)
                 weight *= wgLimbShare; // WOLFGATE(BodyRig)
 

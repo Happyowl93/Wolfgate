@@ -154,6 +154,24 @@ public static class BodyRigRules
         return slot is BodyRigAnchorSlot.Hand or BodyRigAnchorSlot.Mount;
     }
 
+    /// <summary>
+    /// Whether what sits in a slot must be seen, as it can be a weapon: some facing always shows it, and it stays by
+    /// the body.
+    /// </summary>
+    public static bool MustShow(BodyRigAnchorSlot slot)
+    {
+        return slot is BodyRigAnchorSlot.Hand or BodyRigAnchorSlot.Back or BodyRigAnchorSlot.SuitStorage;
+    }
+
+    /// <summary>How far an item that must be seen may be moved: the middle of where a human has it stays on the canvas.</summary>
+    public static Vector2i Reach(BodyRigData rig, Vector2i move)
+    {
+        const int half = FrameSize / 2;
+        return new Vector2i(
+            Math.Clamp(move.X, -rig.FrameX - half, rig.Canvas - rig.FrameX - half),
+            Math.Clamp(move.Y, -rig.FrameY - half, rig.Canvas - rig.FrameY - half));
+    }
+
     /// <summary>Whether a part has what a part's anchor is for.</summary>
     public static bool TakesAnchor(BodyRigPart part, BodyRigAnchorSlot slot)
     {
@@ -315,13 +333,24 @@ public static class BodyRigRules
         }
     }
 
-    /// <summary>How many pixels of a part's art show, over all facings.</summary>
+    /// <summary>How many pixels of a part's art show at all, over all facings.</summary>
     public static int OpaquePixels(BodyRigPart part)
+    {
+        return CountPixels(part, 1);
+    }
+
+    /// <summary>How many pixels of a part's art are at least half opaque, over all facings: what it counts for in play.</summary>
+    public static int SolidPixels(BodyRigPart part)
+    {
+        return CountPixels(part, SolidAlpha);
+    }
+
+    private static int CountPixels(BodyRigPart part, byte alpha)
     {
         var count = 0;
         for (var i = 3; i < part.Pixels.Length; i += 4)
         {
-            if (part.Pixels[i] > 0)
+            if (part.Pixels[i] >= alpha)
                 count++;
         }
 

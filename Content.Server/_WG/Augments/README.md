@@ -51,7 +51,8 @@ remembers the limb it was in, so the pick that goes with a stolen part is that l
 
 The server only counts a custom body's limbs when it is fitted, so the rules accept a pick for any limb of one. One for
 a limb the body lacks isn't fitted and isn't lost (`Unfitted`): it stays on the profile, and the tab lists it as not on
-this body until it is moved or sold. On a custom body augments go in after its limbs, which are
+this body until it is moved or sold. So does an implant of the torso's that a body's spare hands leave no room for: each
+hand after the second takes one slot (`WGAugmentLayout.SpareHands`). On a custom body augments go in after its limbs, which are
 fitted as the profile loads, each with `BodyRigSystem.ReplaceLimb`, which keeps what hangs
 from the limb. The tab draws the body as it is, picks limbs by their own art (`WGAugmentBodyShape`) or from a list, and
 offers no styles: the body's art doesn't change. A deployable folds out into the hand of the limb it is in

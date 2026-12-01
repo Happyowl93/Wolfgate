@@ -468,6 +468,37 @@ public sealed class BodyRigAnimationTest
         });
     }
 
+    /// <summary>What can be a weapon is seen from some side and stays on the canvas, between all that places it.</summary>
+    [Test]
+    public void WeaponsAreSeen()
+    {
+        var rig = Body();
+        var standing = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Hides = new[] { true, true, true, false }, X = new[] { 0, 0, 0, 12 } };
+        var frame = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Hides = new[] { false, false, false, true }, X = new[] { 0, 0, 0, 12 } };
+
+        BodyRigPlace Of(BodyRigAnchorSlot slot, int facing, params BodyRigAnchor?[] anchors)
+        {
+            return BodyRigPlace.Of(rig, slot, facing, new List<BodyRigAnchor?>(anchors));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Of(BodyRigAnchorSlot.Back, 0, standing, null).Hidden, Is.True);
+            Assert.That(Of(BodyRigAnchorSlot.Back, 3, standing, null).Hidden, Is.False);
+            Assert.That(Of(BodyRigAnchorSlot.Back, 0, standing, frame).Hidden, Is.False, "Hidden from every side between them.");
+            Assert.That(Of(BodyRigAnchorSlot.Back, 3, standing, frame).Hidden, Is.False);
+            Assert.That(Of(BodyRigAnchorSlot.Hair, 0, standing, frame).Hidden, Is.True);
+            Assert.That(Of(BodyRigAnchorSlot.Back, 3, standing, null).Move.X, Is.EqualTo(12));
+            Assert.That(Of(BodyRigAnchorSlot.Back, 3, standing, frame).Move.X, Is.EqualTo(16));
+            Assert.That(Of(BodyRigAnchorSlot.Hair, 3, standing, frame).Move.X, Is.EqualTo(24));
+        });
+
+        rig.Canvas = BodyRigRules.MaxCanvas;
+        rig.FrameX = 4;
+        Assert.That(BodyRigRules.Reach(rig, new Vector2i(-99, 99)), Is.EqualTo(new Vector2i(-20, 48 - rig.FrameY)));
+        Assert.That(BodyRigRules.Reach(rig, new Vector2i(99, 0)).X, Is.EqualTo(44));
+    }
+
     [Test]
     public void PartsAreMovedInAFrame()
     {

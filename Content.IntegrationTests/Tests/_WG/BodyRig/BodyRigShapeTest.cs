@@ -4,6 +4,7 @@ using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._DV.Clothing.Events;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Wolfmed.Armor;
 using Content.Shared._WG.Wolfmed.Body;
@@ -14,6 +15,8 @@ using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Content.Shared.Physics;
@@ -115,7 +118,7 @@ public sealed class BodyRigShapeTest : InteractionTest
             Fit(small);
             Assert.Multiple(() =>
             {
-                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(0.25f).Within(0.001f));
+                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(radius * 0.75f).Within(0.001f));
                 Assert.That(Radius(BodyRigShapeSystem.HitFixture), Is.Zero);
                 Assert.That(physics.FixturesMass, Is.EqualTo(mass / 2).Within(mass * 0.01f));
             });
@@ -211,7 +214,7 @@ public sealed class BodyRigShapeTest : InteractionTest
         });
     }
 
-    /// <summary>A body drawn without a head has none to hit, lose or put a hat on, though it has one to think with.</summary>
+    /// <summary>A body drawn without a head has none to lose or put a hat on; the one it thinks with is hit in its torso.</summary>
     [Test]
     public async Task HeadlessIsALook()
     {
@@ -236,11 +239,16 @@ public sealed class BodyRigShapeTest : InteractionTest
             Assert.Multiple(() =>
             {
                 Assert.That(Only(BodyPartType.Head), Is.EqualTo(head));
-                Assert.That(targets.TryResolveAvailable(SPlayer, TargetBodyPart.Head, out part) ? part : default, Is.EqualTo(torso));
-                Assert.That(targets.GetMatchingParts(SPlayer, TargetBodyPart.Head), Is.EqualTo(new[] { torso }));
-                Assert.That(targets.GetMatchingParts(SPlayer, TargetBodyPart.Head | TargetBodyPart.Torso), Is.EqualTo(new[] { torso }));
+                foreach (var zone in new[] { TargetBodyPart.Head, TargetBodyPart.Torso })
+                {
+                    var hits = Enumerable.Range(0, 2000).Select(_ => targets.TryResolveAvailable(SPlayer, zone, out part) ? part : default).ToList();
+                    Assert.That(hits, Is.All.EqualTo(torso).Or.EqualTo(head));
+                    Assert.That(hits.Count(hit => hit == head) / 2000f, Is.EqualTo(WoundTargetResolver.HiddenHeadShare).Within(0.06f), $"{zone}");
+                }
+
+                Assert.That(targets.GetMatchingParts(SPlayer, TargetBodyPart.Head), Is.EqualTo(new[] { head }));
                 Assert.That(targets.Aimed(SPlayer, TargetBodyPart.Head, 0, out _), Is.EqualTo(new[] { torso }));
-                Assert.That(Enumerable.Range(0, 200).Select(_ => routing.ResolveDamagePart(SPlayer, null)), Has.None.EqualTo(head));
+                Assert.That(Enumerable.Range(0, 1000).Select(_ => routing.ResolveDamagePart(SPlayer, null)), Has.Some.EqualTo(head));
                 Assert.That(detach.MayDetach(head), Is.False);
                 Assert.That(detach.TryDetachPart(head), Is.False);
                 Assert.That(Wears("ClothingHeadHatTophat", "head"), Is.False);
@@ -299,6 +307,86 @@ public sealed class BodyRigShapeTest : InteractionTest
 
             var torso = Only(BodyPartType.Torso);
             Assert.That(armor.Protects((suit, comp), torso, SEntMan.GetComponent<BodyPartComponent>(torso)), Is.True);
+
+            // What goes by its own type is protected by none of it when it is bare.
+            var bare = _human.Clone();
+            bare.Parts[bare.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso)].WearAll(BodyRigWear.None);
+            Fit(bare);
+            Assert.That(armor.Protects((suit, comp), torso, SEntMan.GetComponent<BodyPartComponent>(torso)), Is.False);
+
+            // A head that isn't drawn is in the torso.
+            var head = Only(BodyPartType.Head);
+            var part = SEntMan.GetComponent<BodyPartComponent>(head);
+            Fit(_human);
+            Assert.That(armor.Protects((suit, comp), head, part), Is.False);
+            Fit(Headless());
+            Assert.That(armor.Protects((suit, comp), head, part), Is.True);
+            comp.Coverage = new HashSet<BodyPartType> { BodyPartType.Head };
+            Assert.That(armor.Protects((suit, comp), head, part), Is.False);
+
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.That(armor.Protects((suit, comp), Only(BodyPartType.Head), part), Is.True);
+            Assert.That(_bodies.GetBodyChildren(SPlayer).Where(p => SEntMan.HasComponent<BodyRigWearsComponent>(p.Id)), Is.Empty);
+        });
+    }
+
+    /// <summary>A large body needs more and is hard to shove; a small one needs less, and what it wears and holds slows it more.</summary>
+    [Test]
+    public async Task SizeIsPaidFor()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var shape = SEntMan.System<BodyRigShapeSystem>();
+            var hunger = SEntMan.EnsureComponent<HungerComponent>(SPlayer);
+            SEntMan.System<HungerSystem>().SetHunger(SPlayer, hunger.Thresholds[HungerThreshold.Okay], hunger);
+            var rate = hunger.ActualDecayRate;
+            Assert.That(rate, Is.Positive);
+
+            (float Walk, float Run) Worn()
+            {
+                var ev = new ModifyClothingSlowdownEvent(0.8f, 1.1f);
+                SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref ev);
+                return (ev.WalkModifier, ev.RunModifier);
+            }
+
+            var other = SEntMan.SpawnEntity("MobHuman", SEntMan.GetCoordinates(TargetCoords));
+            Fit(_human);
+            Assert.Multiple(() =>
+            {
+                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate).Within(0.0001f));
+                Assert.That(Worn(), Is.EqualTo((0.8f, 1.1f)));
+                Assert.That(shape.ShoveResistance(other, SPlayer), Is.Zero);
+                Assert.That(shape.Needs(null), Is.EqualTo(1f));
+            });
+
+            var large = _human.Clone();
+            Add(large, BodyRigKind.None, true);
+            Fit(large);
+            Assert.Multiple(() =>
+            {
+                Assert.That(shape.Needs(SPlayer), Is.EqualTo(1.5f));
+                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 1.5f).Within(0.0001f));
+                Assert.That(Worn(), Is.EqualTo((0.8f, 1.1f)), "It carries what a human does.");
+                Assert.That(shape.ShoveResistance(other, SPlayer), Is.EqualTo(0.15f).Within(0.001f));
+                Assert.That(shape.ShoveResistance(SPlayer, other), Is.EqualTo(-0.15f).Within(0.001f));
+            });
+
+            var small = _human.Clone();
+            small.Parts.RemoveAll(p => p.Kind != BodyRigKind.Torso);
+            Fit(small);
+            Assert.Multiple(() =>
+            {
+                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 0.75f).Within(0.0001f));
+                Assert.That(Worn().Walk, Is.EqualTo(0.7f).Within(0.001f));
+                Assert.That(Worn().Run, Is.EqualTo(1.1f), "It is slowed more, and sped up as much.");
+            });
+
+            Server.CfgMan.SetCVar(BodyRigCVars.ShapeStats, false);
+            Fit(large);
+            Server.CfgMan.SetCVar(BodyRigCVars.ShapeStats, true);
+            Assert.That(shape.Needs(SPlayer), Is.EqualTo(1f));
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate).Within(0.0001f));
         });
     }
 }

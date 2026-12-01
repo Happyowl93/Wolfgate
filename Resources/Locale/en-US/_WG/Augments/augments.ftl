@@ -17,6 +17,11 @@ wg-augments-implants = Implants ({$used}/{$slots})
 wg-augments-needs-synthetic = Needs a cybernetic limb.
 wg-augments-needs-organic = Needs a flesh limb.
 wg-augments-no-room = No free implant slot.
+wg-augments-spare-hands = Each hand after the second uses one implant slot of the torso.
+wg-augments-over-room = { $count ->
+    [one] 1 implant does not fit in this body. Your character keeps the implant, but does not start with it.
+   *[other] { $count } implants do not fit in this body. Your character keeps the implants, but does not start with them.
+}
 wg-augments-exclusive = You can only have one of these.
 wg-augments-loadout = Loadout
 wg-augments-loadout-empty = No cyberware.

@@ -6,6 +6,7 @@ using Content.Client._WG.Stylesheets;
 using Content.Client.Humanoid;
 using Content.Shared._NF.Bank;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.BodyRig;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences;
@@ -13,6 +14,7 @@ using Content.Shared.Traits;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -29,6 +31,7 @@ public sealed partial class WGAugmentEditor : BoxContainer
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private IEntityManager _entities = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
 
     /// <summary>Raised with the new choices and implants when the player changes one.</summary>
     public event Action<Dictionary<WGAugmentPlace, WGAugmentChoice>, HashSet<WGAugmentPick>>? OnAugmentsChanged;
@@ -634,7 +637,8 @@ public sealed partial class WGAugmentEditor : BoxContainer
     private void AddImplants(WGAugmentPlace host, List<WGAugmentPrototype> implants)
     {
         WGAugmentPlace? above = _body == null ? null : WGAugmentLayout.Above(_body.Rig, _body.Parts, host);
-        var slots = WGAugmentRules.ImplantSlots(host, _choices, _claimed, _proto, _body != null, above);
+        var spareHands = _body != null && _cfg.GetCVar(BodyRigCVars.ShapeStats) ? WGAugmentLayout.SpareHands(_body.Rig) : 0;
+        var slots = WGAugmentRules.ImplantSlots(host, _choices, _claimed, _proto, _body != null, above, spareHands);
         var synthetic = WGAugmentRules.Synthetic(_profile!.Species,
             host,
             _choices,
@@ -646,6 +650,10 @@ public sealed partial class WGAugmentEditor : BoxContainer
             above);
         var used = implants.Count(i => _implants.Contains(new WGAugmentPick(i.ID, host.Index)));
         _part.AddChild(_theme.Section(Loc.GetString("wg-augments-implants", ("used", used), ("slots", slots)), new Pips(used, slots, _theme.Accent, _theme.Faint)));
+        if (spareHands > 0 && host.Slot == WGAugmentSlot.Chest)
+            _part.AddChild(_theme.Wrapped(Loc.GetString("wg-augments-spare-hands"), _theme.Muted));
+        if (used > slots)
+            _part.AddChild(_theme.Wrapped(Loc.GetString("wg-augments-over-room", ("count", used - slots)), _theme.Bad));
 
         foreach (var implant in implants)
         {

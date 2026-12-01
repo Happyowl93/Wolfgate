@@ -256,6 +256,7 @@ wg-character-studio-reason-max-mounts = { $max ->
     [one] Only 1 part can have a gear mount.
    *[other] A maximum of { $max } parts can have a gear mount.
 }
+wg-character-studio-reason-must-show = Other players must see a held item, a bag or an item in suit storage in a minimum of one facing.
 wg-character-studio-reason-max-moves = A maximum of { $max } parts can support the body.
 
 wg-character-studio-wears-tooltip = Click a part of the human figure. The limb wears the clothing of that part. Click it again to remove the clothing.
@@ -279,7 +280,7 @@ wg-character-studio-clothing-open = Clothing
 wg-character-studio-clothing-pick = No limb selected
 wg-character-studio-clothing-note = Click a limb on the canvas or in the list. A new limb wears the clothing for its kind and side. Two limbs can use the same clothing. Body segments also wear clothing.
 wg-character-studio-clothing-bare = Bare
-wg-character-studio-clothing-bare-tooltip = The limb wears no clothing. The game removes the clothing where the limb is. Armor does not protect a tail or a body segment that wears no clothing.
+wg-character-studio-clothing-bare-tooltip = The limb wears no clothing. The game removes the clothing where the limb is. Armor does not protect a limb that wears no clothing.
 wg-character-studio-clothing-under = Under
 wg-character-studio-clothing-under-tooltip = The clothing covers the limb and does not change its shape. Use this for a face, fur and other flat parts.
 wg-character-studio-clothing-auto = By its kind
@@ -426,6 +427,14 @@ wg-character-studio-summary = { $parts } of { $max } parts{ $redrawn ->
 }, { $head ->
     [0] no head
    *[other] a head
+}, size { $size }%
+wg-character-studio-summary-size = The body has { $size }% of the size of a human, and { $size }% of the usual weight of its species. The game uses the largest frame: frames of the walk, of loops, and of poses that stay when you move.
+wg-character-studio-summary-needs = It uses { $needs }% of the food, the water, the tank air and the jetpack fuel.
+wg-character-studio-summary-large = It is more difficult to shove, and easier to hit.
+wg-character-studio-summary-small = It is easier to shove, and more difficult to hit. Clothing and held items slow it down more: { $burden }% of the usual slowdown.
+wg-character-studio-summary-hands = { $hands ->
+    [one] The third hand uses 1 implant slot of the torso.
+   *[other] The hands after the second use { $hands } implant slots of the torso.
 }
 
 ## Tasks

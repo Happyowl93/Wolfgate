@@ -55,7 +55,10 @@ public sealed partial class WoundTargetResolver
         return CompOrNull<WGLimbPlacesComponent>(body)?.Places.Where(place => (place.Zones & zone) != 0).ToList() ?? new List<WGLimbPlace>();
     }
 
-    /// <summary>Whether a part is the head of a body that draws none, which nothing hits.</summary>
+    /// <summary>The share of the torso's hits that a head hidden in it takes: what a head weighs in a hit with no aim.</summary>
+    public const float HiddenHeadShare = 0.2f;
+
+    /// <summary>Whether a part is the head of a body that draws none, which is in its torso.</summary>
     public bool IsHidden(EntityUid body, EntityUid part)
     {
         return HidesHead(body) && CompOrNull<BodyPartComponent>(part)?.PartType == BodyPartType.Head;
@@ -70,6 +73,16 @@ public sealed partial class WoundTargetResolver
     private TargetBodyPart HitZone(EntityUid body, TargetBodyPart zone)
     {
         return zone == TargetBodyPart.Head && HidesHead(body) ? TargetBodyPart.Torso : zone;
+    }
+
+    /// <summary>Whether a hit on a body's torso lands on the head hidden in it.</summary>
+    private bool TryHitHiddenHead(EntityUid body, TargetBodyPart zone, out EntityUid head)
+    {
+        head = default;
+        return zone == TargetBodyPart.Torso
+               && HidesHead(body)
+               && _random.Prob(HiddenHeadShare)
+               && TryFind(body, BodyPartType.Head, BodyPartSymmetry.None, out head);
     }
 
     private EntityUid? LimbAt(EntityUid body, int order)
@@ -215,7 +228,7 @@ public sealed partial class WoundTargetResolver
     private bool TryPick(EntityUid body, TargetBodyPart zone, byte limb, out EntityUid part)
     {
         zone = HitZone(body, zone);
-        if (TryNumbered(body, zone, limb, out part, out _))
+        if (TryHitHiddenHead(body, zone, out part) || TryNumbered(body, zone, limb, out part, out _))
             return true;
 
         part = default;

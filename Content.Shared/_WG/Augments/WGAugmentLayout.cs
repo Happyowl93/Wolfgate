@@ -70,6 +70,12 @@ public static class WGAugmentLayout
         return parts;
     }
 
+    /// <summary>How many parts of a custom body hold items beyond a human's two.</summary>
+    public static int SpareHands(BodyRigData rig)
+    {
+        return Math.Max(0, BodyRigRules.Count(rig, BodyRigAbility.Holds) - BodyRigRules.HumanHands);
+    }
+
     /// <summary>The arm or leg a hand or foot is drawn on, which it comes with unless picked on its own.</summary>
     public static WGAugmentPlace? Above(BodyRigData rig, Dictionary<WGAugmentPlace, int> parts, WGAugmentPlace place)
     {

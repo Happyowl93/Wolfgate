@@ -73,9 +73,12 @@ public sealed class BodyRigCVars
     public static readonly CVarDef<int> UnusedDays =
         CVarDef.Create("wg.body_rig.unused_days", 30, CVar.SERVER);
 
-    /// <summary>Whether the size of a body and its limbs changes what it is hit in, weighs and takes.</summary>
+    /// <summary>
+    /// Whether the size of a body and its limbs changes what it is hit in, weighs, needs, carries and takes, and whether
+    /// hands beyond two leave room for fewer implants.
+    /// </summary>
     public static readonly CVarDef<bool> ShapeStats =
-        CVarDef.Create("wg.body_rig.shape_stats", true, CVar.SERVERONLY);
+        CVarDef.Create("wg.body_rig.shape_stats", true, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
     /// Points a body's parts may cost beyond a human's, at the prices of <see cref="BodyRigCostPrototype"/>; 0 or less

@@ -580,7 +580,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
         Assert.That(stored, Is.Not.Null, "It is still thought not to be there.");
         Assert.Multiple(() =>
         {
-            Assert.That(stored!.Parts.Select(p => p.Area), Is.EqualTo(rig.Parts.Select(BodyRigRules.OpaquePixels)));
+            Assert.That(stored!.Parts.Select(p => p.Area), Is.EqualTo(rig.Parts.Select(BodyRigRules.SolidPixels)));
             Assert.That(stored.Parts.Select(p => p.Pixels), Has.All.Empty, "The server keeps art it never draws.");
         });
 

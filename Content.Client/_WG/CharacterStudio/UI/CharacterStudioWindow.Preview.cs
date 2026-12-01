@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.Stylesheets;
+using Content.Shared._WG.Augments;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.GearMounts;
@@ -553,10 +554,13 @@ public sealed partial class CharacterStudioWindow
         if (body == null)
         {
             _summary.Text = string.Empty;
+            _summary.ToolTip = null;
         }
         else
         {
+            var size = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? BodyRigSize.Mass(BodyRigSize.Silhouette(body)) : 1f;
             _summary.Text = Loc.GetString("wg-character-studio-summary",
+                ("size", Percent(size)),
                 ("parts", body.Parts.Count),
                 ("holders", BodyRigRules.Count(body, BodyRigAbility.Holds)),
                 ("movers", BodyRigRules.Count(body, BodyRigAbility.Moves)),
@@ -568,6 +572,7 @@ public sealed partial class CharacterStudioWindow
                 ("cost", BodyRigRules.Cost(body, _bodies.Limits.Costs)),
                 ("budget", Math.Max(0, _bodies.Limits.Budget)));
 
+            _summary.ToolTip = $"{_summary.Text}\n\n{SizeText(body, size)}";
             _taskList = StudioChecklist.Of(body, _bodies.Limits);
             var unknown = _entMan.System<WGGearMountSystem>().UnknownMount(body);
             if (unknown >= 0)
@@ -590,7 +595,6 @@ public sealed partial class CharacterStudioWindow
         if (error == null && _doc.Markings.Count > MaxWorn)
             error = Loc.GetString("wg-character-studio-error-worn", ("max", MaxWorn));
 
-        _summary.ToolTip = _summary.Text;
         _errorButton.Visible = error != null;
         _errorButton.Text = error ?? string.Empty;
         _errorButton.ToolTip = _fault is { Part: >= 0 } ? Loc.GetString("wg-character-studio-error-pick") : error;
@@ -599,6 +603,32 @@ public sealed partial class CharacterStudioWindow
         _tasksButton.Text = Loc.GetString("wg-character-studio-tasks-count", ("count", _taskList.Count));
         _tasksButton.ToolTip = Loc.GetString("wg-character-studio-tasks-tooltip");
         FillTasks();
+    }
+
+    /// <summary>What a body's size and its hands mean in play, a line each.</summary>
+    private string SizeText(BodyRigData body, float size)
+    {
+        var lines = new List<string>
+        {
+            Loc.GetString("wg-character-studio-summary-size", ("size", Percent(size))),
+        };
+
+        if (size != 1f)
+        {
+            lines.Add(Loc.GetString("wg-character-studio-summary-needs", ("needs", Percent(BodyRigSize.Needs(size)))));
+            lines.Add(Loc.GetString(size > 1f ? "wg-character-studio-summary-large" : "wg-character-studio-summary-small",
+                ("burden", Percent(BodyRigSize.Burden(size)))));
+        }
+
+        if (_cfg.GetCVar(BodyRigCVars.ShapeStats) && WGAugmentLayout.SpareHands(body) is > 0 and var hands)
+            lines.Add(Loc.GetString("wg-character-studio-summary-hands", ("hands", hands)));
+
+        return string.Join("\n", lines);
+    }
+
+    private static int Percent(float share)
+    {
+        return (int) MathF.Round(share * 100);
     }
 
     /// <summary>Lists what is left to do, each a button that goes there.</summary>

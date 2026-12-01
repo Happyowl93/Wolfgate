@@ -74,7 +74,6 @@ public sealed partial class WoundTargetResolver : EntitySystem
     public List<EntityUid> GetMatchingParts(EntityUid body, TargetBodyPart mask)
     {
         var parts = new List<EntityUid>();
-        var seen = new HashSet<EntityUid>();
         foreach (var (part, component) in _body.GetBodyChildren(body))
         {
             if (GetZone(component) is not { } target)
@@ -83,12 +82,7 @@ public sealed partial class WoundTargetResolver : EntitySystem
             if ((mask & target) == 0)
                 continue;
 
-            var hit = part;
-            if (IsHidden(body, part) && !TryFind(body, BodyPartType.Torso, BodyPartSymmetry.None, out hit))
-                continue;
-
-            if (seen.Add(hit))
-                parts.Add(hit);
+            parts.Add(part);
         }
 
         return parts;

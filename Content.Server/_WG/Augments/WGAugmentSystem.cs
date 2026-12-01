@@ -13,6 +13,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
 using Content.Shared.Traits;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -33,6 +34,7 @@ public sealed partial class WGAugmentSystem : EntitySystem
     [Dependency] private AutoSurgeonSystem _autoSurgeon = default!;
     [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private BodyRigSystem _bodyRig = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
 
     public override void Initialize()
     {
@@ -86,14 +88,32 @@ public sealed partial class WGAugmentSystem : EntitySystem
 
         // Implants go in after the limbs they sit in.
         var claimed = WGAugmentRules.ClaimedSlots(profile.TraitPreferences, _proto);
+        var torso = TorsoSlots(ent, profile, claimed);
         foreach (var pick in profile.AugmentImplants.OrderBy(i => i.Augment.Id).ThenBy(i => i.Index))
         {
             if (_proto.TryIndex(pick.Augment, out var implant)
                 && Surgeon(implant) is { } surgeon
                 && UpgradeTarget(ent, implant, pick.Index) is { } target
-                && HostFits(ent, implant, pick, profile, claimed))
+                && HostFits(ent, implant, pick, profile, claimed)
+                && (implant.Slot != WGAugmentSlot.Chest || torso-- > 0))
                 _autoSurgeon.WgApplyUpgrade(ent, surgeon, target);
         }
+    }
+
+    /// <summary>How many implants a body's torso takes. A custom body's hands beyond two leave room for fewer.</summary>
+    private int TorsoSlots(Entity<BodyComponent> body,
+        HumanoidCharacterProfile profile,
+        Dictionary<WGAugmentSlot, ProtoId<TraitPrototype>> claimed)
+    {
+        if (!_cfg.GetCVar(BodyRigCVars.ShapeStats) || CompOrNull<BodyRigLimbsComponent>(body)?.Body is not { } rig)
+            return int.MaxValue;
+
+        return WGAugmentRules.ImplantSlots(WGAugmentSlot.Chest,
+            profile.Augments,
+            claimed,
+            _proto,
+            true,
+            spareHands: WGAugmentLayout.SpareHands(rig));
     }
 
     /// <summary>

@@ -9,12 +9,17 @@ public static class BodyRigSize
     /// <summary>The pixels a human shows, over all facings.</summary>
     private const float HumanArea = 1046f;
 
-    /// <summary>The radius of the circle a human is hit in.</summary>
-    private const float HumanRadius = 0.35f;
+    /// <summary>The steps a body's radius to its species' comes in.</summary>
+    private const float GirthStep = 0.15f;
 
-    private const float RadiusStep = 0.05f;
+    /// <summary>The least of its species' radius a body is hit in.</summary>
+    private const float MinGirth = 0.75f;
+
     private const float MinRadius = 0.25f;
     private const float MaxRadius = 0.65f;
+
+    /// <summary>What a body needs more, for each time a human's size it is beyond the first.</summary>
+    private const float NeedShare = 0.5f;
 
     private const float MassStep = 0.25f;
     private const float MinMass = 0.5f;
@@ -26,22 +31,42 @@ public static class BodyRigSize
         rig.Area = Silhouette(rig);
         foreach (var part in rig.Parts)
         {
-            part.Area = BodyRigRules.OpaquePixels(part);
+            part.Area = BodyRigRules.SolidPixels(part);
         }
     }
 
-    /// <summary>How many pixels a body shows over all facings, where its parts overlap only once.</summary>
+    /// <summary>
+    /// How many pixels a body shows over all facings, where its parts overlap only once: standing, or in whichever of
+    /// its frames shows the most. A pose counts only if it is kept while moving.
+    /// </summary>
     public static int Silhouette(BodyRigData rig)
     {
         if (rig.Area is { } known)
             return known;
 
+        var most = Shown(rig);
+        foreach (var animation in rig.Animations)
+        {
+            if (animation.Trigger == BodyRigTrigger.Pose && !animation.Stays)
+                continue;
+
+            foreach (var frame in animation.Frames)
+            {
+                most = Math.Max(most, Shown(BodyRigPose.Apply(rig, frame)));
+            }
+        }
+
+        return most;
+    }
+
+    private static int Shown(BodyRigData rig)
+    {
         var shown = new bool[BodyRigRules.SheetBytes(rig.Canvas) / 4];
         foreach (var part in rig.Parts)
         {
             for (var i = 3; i < part.Pixels.Length; i += 4)
             {
-                shown[i / 4] |= part.Pixels[i] > 0;
+                shown[i / 4] |= part.Pixels[i] >= BodyRigRules.SolidAlpha;
             }
         }
 
@@ -58,17 +83,30 @@ public static class BodyRigSize
     /// <summary>How many pixels a part shows over all facings.</summary>
     public static int Area(BodyRigPart part)
     {
-        return part.Area ?? BodyRigRules.OpaquePixels(part);
+        return part.Area ?? BodyRigRules.SolidPixels(part);
     }
 
-    /// <summary>The radius of the circle a body is hit in, in steps.</summary>
-    public static float Radius(int silhouette)
+    /// <summary>The radius of the circle a body is hit in, in steps from that of its species.</summary>
+    public static float Radius(int silhouette, float species)
     {
-        var radius = HumanRadius * MathF.Sqrt(silhouette / HumanArea);
-        return Math.Clamp(MathF.Round(radius / RadiusStep) * RadiusStep, MinRadius, MaxRadius);
+        var girth = MathF.Sqrt(silhouette / HumanArea) - 1f;
+        girth = Math.Max(MinGirth, 1f + MathF.Round(girth / GirthStep) * GirthStep);
+        return Math.Clamp(species * girth, Math.Min(species, MinRadius), Math.Max(species, MaxRadius));
     }
 
-    /// <summary>A body's mass to that of its species, in steps.</summary>
+    /// <summary>What a body of a size uses of food, water, air and fuel, to what a human does.</summary>
+    public static float Needs(float size)
+    {
+        return 1f + (size - 1f) * NeedShare;
+    }
+
+    /// <summary>How much what it wears and holds slows a body of a size, to a human. A large one carries no more.</summary>
+    public static float Burden(float size)
+    {
+        return Math.Max(1f, 2f - size);
+    }
+
+    /// <summary>A body's size to a human's and its mass to that of its species, in steps.</summary>
     public static float Mass(int silhouette)
     {
         return Math.Clamp(MathF.Round(silhouette / HumanArea / MassStep) * MassStep, MinMass, MaxMass);
@@ -122,6 +160,23 @@ public static class BodyRigSize
             closed |= SlotFlags.ARMBANDRIGHT;
 
         return closed;
+    }
+
+    /// <summary>
+    /// The human parts armour in a warped slot must be made for to protect a part. Null where that goes by its type, as
+    /// for any limb that isn't a tail or a segment; empty where it is bare and nothing protects it.
+    /// </summary>
+    public static BodyPartType[]? Protects(BodyRigPart part, int slot)
+    {
+        var wear = part.Wears[slot];
+        if (part.Kind is BodyRigKind.Tail or BodyRigKind.Segment)
+            return Protects(wear);
+
+        var bare = wear == BodyRigWear.None
+                   || wear != BodyRigWear.Under
+                   && !BodyRigRules.Covers(slot, wear)
+                   && BodyRigRules.Covers(slot, BodyRigRules.DefaultWear(part.Kind, part.Side));
+        return bare ? Array.Empty<BodyPartType>() : null;
     }
 
     /// <summary>

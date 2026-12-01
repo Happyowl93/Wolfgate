@@ -43,6 +43,9 @@ public sealed partial class BodyRigSystem
     /// <summary>Layers every custom body hides when the sprite has them.</summary>
     private static readonly List<object> HiddenKeys = BuildHiddenKeys();
 
+    /// <summary>What places the item being placed; kept so that none is made for each item and frame.</summary>
+    private readonly List<BodyRigAnchor?> _anchors = new();
+
     private readonly Dictionary<EntityUid, Worn> _worn = new();
 
     /// <summary>How a layer is drawn without its anchor.</summary>
@@ -462,7 +465,7 @@ public sealed partial class BodyRigSystem
     private void PlaceAt(Entity<SpriteComponent?> sprite, Worn worn, string key, BodyRigAnchor anchor, Rest origin)
     {
         worn.Anchored[key] = (origin, anchor);
-        if (anchor.Hidden)
+        if (anchor.Hidden && !BodyRigRules.MustShow(anchor.Slot))
             worn.Hidden.Add(key);
 
         if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
@@ -514,19 +517,19 @@ public sealed partial class BodyRigSystem
         _sprite.LayerSetVisible(layer, !layer.Visible);
     }
 
-    private static BodyRigPlace PlaceOf(Worn worn, BodyRigAnchor anchor, int carrier)
+    private BodyRigPlace PlaceOf(Worn worn, BodyRigAnchor anchor, int carrier)
     {
-        var place = new BodyRigPlace();
-        place.Add(anchor, worn.Facing);
-        place.Add(worn.Posed?.Frame.GetAnchor(anchor.Slot, anchor.Part), worn.Facing);
+        _anchors.Clear();
+        _anchors.Add(anchor);
+        _anchors.Add(worn.Posed?.Frame.GetAnchor(anchor.Slot, anchor.Part));
         var looped = worn.Variant.Baked.Looped;
         for (var i = 0; i < looped.Count; i++)
         {
             if (carrier >= 0 && looped[i].Parts[carrier] && worn.Steps[i] > 0)
-                place.Add(looped[i].Frames[worn.Steps[i] - 1].GetAnchor(anchor.Slot, anchor.Part), worn.Facing);
+                _anchors.Add(looped[i].Frames[worn.Steps[i] - 1].GetAnchor(anchor.Slot, anchor.Part));
         }
 
-        return place;
+        return BodyRigPlace.Of(worn.Variant.Rig, anchor.Slot, worn.Facing, _anchors);
     }
 
     /// <summary>How far the frame shown and the part's loop move what is on a part.</summary>

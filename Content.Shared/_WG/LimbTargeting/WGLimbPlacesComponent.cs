@@ -16,7 +16,7 @@ public sealed partial class WGLimbPlacesComponent : Component
     [ViewVariables, AutoNetworkedField]
     public bool Handless;
 
-    /// <summary>Whether its head isn't drawn: what is aimed at that hits the torso.</summary>
+    /// <summary>Whether its head isn't drawn: it is in the torso, and what is aimed at either can hit it.</summary>
     [ViewVariables, AutoNetworkedField]
     public bool HidesHead;
 }

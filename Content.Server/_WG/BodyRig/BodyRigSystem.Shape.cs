@@ -24,6 +24,7 @@ namespace Content.Server._WG.BodyRig;
 public sealed partial class BodyRigSystem
 {
     [Dependency] private FixtureSystem _fixtures = default!;
+    [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
@@ -43,8 +44,10 @@ public sealed partial class BodyRigSystem
         shape.Closed = BodyRigSize.ClosedSlots(rig);
         Dirty(ent, shape);
 
-        var size = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? BodyRigSize.Silhouette(rig) : 0;
-        SetFixtures((ent, shape), size > 0 ? BodyRigSize.Radius(size) : null, size > 0 ? BodyRigSize.Mass(size) : 1f);
+        var silhouette = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? BodyRigSize.Silhouette(rig) : 0;
+        var size = silhouette > 0 ? BodyRigSize.Mass(silhouette) : 1f;
+        SetFixtures((ent, shape), silhouette, size);
+        _shape.SetSize((ent, shape), size);
         EmptyClosed((ent, shape));
     }
 
@@ -54,7 +57,8 @@ public sealed partial class BodyRigSystem
         if (!TryComp<BodyRigShapeComponent>(uid, out var shape) || TerminatingOrDeleted(uid))
             return;
 
-        SetFixtures((uid, shape), null, 1f);
+        SetFixtures((uid, shape), 0, 1f);
+        _shape.SetSize((uid, shape), 1f);
         RemComp(uid, shape);
     }
 
@@ -62,7 +66,8 @@ public sealed partial class BodyRigSystem
     /// Sets what a body is hit in. One smaller than its species' fixture has that shrunk; one larger keeps it to move
     /// in, as it has to get through doors, and is hit in another around it.
     /// </summary>
-    private void SetFixtures(Entity<BodyRigShapeComponent> ent, float? radius, float mass)
+    /// <param name="silhouette">What it shows, or 0 for its species' own.</param>
+    private void SetFixtures(Entity<BodyRigShapeComponent> ent, int silhouette, float mass)
     {
         if (!TryComp<FixturesComponent>(ent, out var fixtures)
             || !fixtures.Fixtures.TryGetValue(BodyRigShapeSystem.BodyFixture, out var body)
@@ -73,7 +78,7 @@ public sealed partial class BodyRigSystem
 
         var own = circle.Radius / ent.Comp.Girth;
         var density = body.Density / ent.Comp.Heft;
-        var hit = radius ?? own;
+        var hit = silhouette > 0 ? BodyRigSize.Radius(silhouette, own) : own;
         ent.Comp.Girth = Math.Min(1f, hit / own);
         ent.Comp.Heft = mass / (ent.Comp.Girth * ent.Comp.Girth);
         _physics.SetRadius(ent, BodyRigShapeSystem.BodyFixture, body, circle, own * ent.Comp.Girth, fixtures);
@@ -128,17 +133,18 @@ public sealed partial class BodyRigSystem
             : 0f;
     }
 
-    /// <summary>Makes a limb as tough as its size says, and as easily aimed at.</summary>
+    /// <summary>Makes a limb as tough as its size says and as easily aimed at, and protected by what it is drawn in.</summary>
     private void Toughen(EntityUid limb, WGLimbComponent comp, BodyRigData rig, int index)
     {
         var part = rig.Parts[index];
+        EnsureComp<BodyRigWearsComponent>(limb).Armor = Enumerable.Range(0, part.Wears.Length)
+            .Select(slot => BodyRigSize.Protects(part, slot))
+            .ToArray();
         if (part.Kind is BodyRigKind.Torso or BodyRigKind.Head)
             return;
 
         comp.Aim = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? MathF.Sqrt(BodyRigSize.Toughness(part)) : 1f;
         SetToughness(limb, Toughness(rig, index));
-        if (part.Kind is BodyRigKind.Tail or BodyRigKind.Segment)
-            EnsureComp<BodyRigWearsComponent>(limb).Wears = part.Wears;
     }
 
     private void SetToughness(EntityUid limb, float toughness)

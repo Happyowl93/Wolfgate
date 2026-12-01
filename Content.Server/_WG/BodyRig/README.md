@@ -36,19 +36,29 @@ spawn, a scenario's crew) has its species' body until its own is read, and then 
 
 The shape counts in play:
 
-- A body larger than a human is hit in a larger circle, up to 0.65 tiles, and still goes through doors; a smaller one is
-  a smaller target. It weighs half to twice as much.
+- A body larger than a human is hit in a larger circle than its species, up to 0.65 tiles, and still goes through doors;
+  a smaller one is a smaller target, down to three quarters of its species' circle. It weighs half to twice as much. The
+  largest it gets counts: standing, walking, in a loop or in a pose kept while moving.
+- A large body eats, drinks, breathes from its tank and burns jetpack fuel (or a modsuit's ion charge) faster, by half of
+  what it is larger, and is harder to shove. A small one is cheaper to keep and easier to shove, and is slowed more by
+  what it wears and holds: up to half as much again. All go by one size (`BodyRigShapeComponent.Size`, a human's is 1).
+- Each hand after the second takes one of the torso's implant slots. What no longer fits stays on the character, as for a
+  limb the body lacks. The studio's summary says what the size and the hands come to.
 - A large limb takes more before it comes off and is hit more often, a small one the reverse. All the limbs of a body
   together take no more than a human's (but no limb less than a quarter of what it would), and the torso and the head
   take what they always do.
-- Armour protects a tail or a segment by what it is drawn in: wrapped in cloth it needs armour that covers legs too,
-  drawn in nothing it has none.
+- Armour protects no part that is drawn bare of its garment. A tail or a segment is protected by what it is drawn in:
+  wrapped in cloth it needs armour that covers legs too. Every other part goes by its kind.
+- Held items, bags and suit storage are always seen from some side, and stay on the canvas, whatever anchors and frames
+  say (`BodyRigPlace.Of`).
 - A body has no slot for what it has nothing to wear on: hats and helmets without a head, an armband without an arm of
   that side. What it spawned with there goes in its bag or its hands. A suit's own helmet still goes on.
-- A body drawn without a head has one to think, see and breathe with, so masks, glasses and headsets stay. Nothing hits
-  it or takes it off: what is aimed at it hits the torso. It needs no helmet in a vacuum. Surgery still reaches it.
+- A body drawn without a head has one to think, see and breathe with, so masks, glasses and headsets stay. It
+  is in the torso: what is aimed at either hits it one time in five, and the torso's armour protects it. Nothing takes it
+  off. It needs no helmet in a vacuum. Surgery still reaches it.
 
-`wg.body_rig.shape_stats` turns the first two off.
+`wg.body_rig.shape_stats` turns off the first three and what a limb's size does. Pixels less than half opaque count for
+nothing.
 
 What a body may cost in points is `wg.body_rig.budget` (0: anything), and what hands, legs and the large canvas cost is
 `Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most 512 KB, and
@@ -93,7 +103,7 @@ Entry points:
 - Shared: `BodyRigData` (the body), `BodyRigRules` (validation, shared by client and server), `BodyRigCodec` (the
   stored form), `BodyRigAnimation` and `BodyRigPose` (frames, and a body put in one), `BodyRigLoops` (which parts loop, and the runs of parts they are drawn in), `BodyRigPoseSystem` (the actions of poses and loops, and what is held or playing), `BodyRigBaker` (composites, part masks and clothing maps; grown from `build_map` in
   `Tools/_WG/BodyRig/rig.py`), `BodyRigHuman` (the human reference), `BodyRigSize` (what a body's
-  size and make-up come to), `BodyRigShapeSystem` (refuses closed slots), `BodyRigSurgerySystem` and
+  size and make-up come to), `BodyRigShapeSystem` (refuses closed slots, and what a body needs, carries and withstands), `BodyRigSurgerySystem` and
   `BodyRigSocketsComponent` (the reattach surgery and the places it fills).
 - Server: `BodyRigSystem` (library, uploads, art requests, admin), `BodyRigSystem.Limbs` (limbs added or removed to
   match the body and hung from what they are drawn on, what abilities give and take back, `RequiredLegs`, wound tiers
@@ -182,6 +192,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HandsComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidAppearanceComponent.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HumanoidCharacterProfile.BodyRig.cs)
+- [`Content.Shared/_WG/BodyRig/HungerSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/HungerSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedBodySystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedCuffableSystem.BodyRig.cs)
 - [`Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs`](../../../Content.Shared/_WG/BodyRig/SharedHumanoidAppearanceSystem.BodyRig.cs)
@@ -317,11 +328,14 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - hash of the character's custom body; empty for the species' own.
 - [`Content.Server/_Mono/Body/Systems/BodyRejuvenateSystem.cs`](../../_Mono/Body/Systems/BodyRejuvenateSystem.cs): a custom body fits its own limbs
 - [`Content.Server/Atmos/EntitySystems/BarotraumaSystem.cs`](../../Atmos/EntitySystems/BarotraumaSystem.cs): a body without a head needs no helmet
+- [`Content.Server/Body/Systems/InternalsSystem.cs`](../../Body/Systems/InternalsSystem.cs): a large body takes larger breaths
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
 - [`Content.Server/GameTicking/GameTicker.Spawning.cs`](../../GameTicking/GameTicker.Spawning.cs): a character spawns once its custom body is read
 - [`Content.Server/Hands/Systems/HandsSystem.cs`](../../Hands/Systems/HandsSystem.cs): only an arm that is off takes its hand along, so no other carrier that is keeps one from going on
+- [`Content.Server/Movement/Systems/JetpackSystem.cs`](../../Movement/Systems/JetpackSystem.cs): a large body takes more to move
 - [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs): its custom body is at hand when it spawns
 - [`Content.Server/Station/Systems/StationSpawningSystem.cs`](../../Station/Systems/StationSpawningSystem.cs): the body has its limbs before anything is put on it
+- [`Content.Server/Weapons/Melee/MeleeWeaponSystem.cs`](../../Weapons/Melee/MeleeWeaponSystem.cs): a larger body is harder to shove
 - [`Content.Shared/_Goobstation/DoAfter/DoAfterDelayMultiplierSystem.cs`](../../../Content.Shared/_Goobstation/DoAfter/DoAfterDelayMultiplierSystem.cs): each hand multiplies, so a custom body's many count together as two
 - [`Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs`](../../../Content.Shared/_Onyx/Wounds/FractureEffectsSystem.cs)
   - a custom body may be carried by any part
@@ -330,7 +344,6 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - as a leg or an arm, for what serves as one
 - [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs)
   - spare limbs don't shield a custom body's torso
-  - a head that isn't drawn isn't hit
   - the hand in use itself, as a custom body may have several on a side or one in the middle
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.cs): a custom body's part takes only the limbs it lost
 - [`Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs`](../../../Content.Shared/_Shitmed/Surgery/SharedSurgerySystem.Steps.cs)
@@ -358,7 +371,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - the profile's custom body
   - a loaded body has all its parts
   - fits the limbs to the custom body before anything goes in them
+- [`Content.Shared/Item/HeldSpeedModifierSystem.cs`](../../../Content.Shared/Item/HeldSpeedModifierSystem.cs): a small body carries less
 - [`Content.Shared/Mech/EntitySystems/SharedMechSystem.cs`](../../../Content.Shared/Mech/EntitySystems/SharedMechSystem.cs): a mech takes every hand of a custom body
+- [`Content.Shared/Nutrition/EntitySystems/HungerSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/HungerSystem.cs): a large body eats more
+- [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): a large body drinks more
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs)
 - [`Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs`](../../../Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs): a large body fits where its movement fixture does
 - [`Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml`](../../../Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml): limbs only custom bodies have

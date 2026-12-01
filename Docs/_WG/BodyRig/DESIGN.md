@@ -95,14 +95,19 @@ Where the code differs from the plan below, and why:
   body for the round. Now it is at hand before the spawn (`BodyRigSystem.Load`, `GameTicker.BodyRig`) and `Apply` puts
   it on while the profile loads. A read that fails is tried again every half second and the spawn waits. The species'
   body prototype is still what the limbs are fitted to, so the torso, the head and the organs are always its own.
-- **The shape counts.** `BodyRigSize` reads a body's silhouette, all its facings with overlap counted once,
-  and gives radius and mass in steps, so a few pixels change nothing and the human is as ever. A larger body has a
+- **The shape counts.** `BodyRigSize` reads a body's silhouette, all its facings with overlap counted once and in the
+  largest of its frames, or a body could stand small and fight large. It gives radius, as a share of its species', and
+  size in steps, so a few pixels change nothing and the human is as ever. Size is what other systems read
+  (`BodyRigShapeSystem`): food, water, tank air, jetpack fuel, shoves and slowdown, so that large and small are each
+  paid for in play, instead of in points. A ship's thrust isn't among them, as nobody's weight is part of a ship's. A larger body has a
   second fixture to be hit in, without a mask; systems that give every fixture one (space wind) are refused at
   `PreventCollideEvent`. Its own circle moves it, so doors and lockers take it. A limb's toughness goes by its area to a
   human's, and where the sum passes a human's all of them are scaled down, so more limbs or larger ones are never a
-  better tank. `BodyRigWearsComponent` on a tail or segment says what armour protects it.
+  better tank. `BodyRigWearsComponent` on each part says what armour protects it, or that it is bare and none does.
 - **Headless is a look.** The head of a body that draws none stays, as the brain has to be somewhere, but
-  `WGLimbPlacesComponent.HidesHead` takes it out of everything that picks a part to hit, and it can't come off. Only the
+  `WGLimbPlacesComponent.HidesHead` puts it in the torso: hits on either go to it as often as a head is hit with no aim
+  (`WoundTargetResolver.HiddenHeadShare`), through the torso's armour, and it can't come off. With no head to hit at all,
+  headless was worth more than any helmet. Only the
   slots for hats are closed: without a mask or a headset the body would suffocate or be deaf.
 - **Injuries slow what does the work.** What carries the body slows it when hurt, whatever its kind, as a leg does; what
   holds an item slows work with it, along with the limbs it hangs from, instead of every arm of that side

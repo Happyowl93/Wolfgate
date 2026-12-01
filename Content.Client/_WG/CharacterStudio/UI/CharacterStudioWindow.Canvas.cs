@@ -340,12 +340,12 @@ public sealed partial class CharacterStudioWindow
     /// <summary>How an item sits in the facing and the frame shown, moved along with the part it is on.</summary>
     private BodyRigPlace PlaceOf(BodyRigData body, BodyRigAnchorSlot slot, int part)
     {
-        var place = new BodyRigPlace();
-        place.Add(StandingAnchor(body, slot, part), Facing);
-        if (PoseFrame is not { } frame)
+        var frame = PoseFrame;
+        var anchors = new List<BodyRigAnchor?> { StandingAnchor(body, slot, part), frame?.GetAnchor(slot, part) };
+        var place = BodyRigPlace.Of(body, slot, Facing, anchors);
+        if (frame == null)
             return place;
 
-        place.Add(frame.GetAnchor(slot, part), Facing);
         var carrier = BodyRigPose.Carrier(body, slot, part);
         if (carrier >= 0)
             place.Move += PosedMoves(body, frame)[carrier][Facing];

@@ -23,6 +23,8 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WoundTargetResolver _targets = default!;
 
+    private const float TorsoSize = 0.22f;
+
     /// <summary>Test seam: replaces the rolls (aim roll, then neighbour pick) with this value.</summary>
     public float? ForcedRoll;
 
@@ -65,7 +67,8 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
         if (stray <= 0.0001f)
             return best;
 
-        return Math.Clamp(PartSize(aimed, aimedPart) / stray, worst, best);
+        var size = _targets.IsHidden(body, aimed) ? TorsoSize : PartSize(aimed, aimedPart);
+        return Math.Clamp(size / stray, worst, best);
     }
 
     private float PartSize(EntityUid part, BodyPartComponent comp)
@@ -80,7 +83,7 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
 
         return comp.PartType switch
         {
-            BodyPartType.Torso => 0.22f,
+            BodyPartType.Torso => TorsoSize,
             BodyPartType.Head => 0.1f,
             BodyPartType.Leg => 0.12f,
             BodyPartType.Arm => 0.1f,

@@ -146,6 +146,7 @@ public sealed partial class BodyRigSystem
             foreach (var (part, _) in _body.GetBodyChildren(uid, body))
             {
                 RemComp<BodyRigSocketsComponent>(part);
+                RemComp<BodyRigWearsComponent>(part);
             }
 
             if (body != null && !TerminatingOrDeleted(uid))
@@ -211,8 +212,8 @@ public sealed partial class BodyRigSystem
         limbs.Fitted = false;
         limbs.Mounts.Clear();
 
-        // The torso and head stand for the custom body's own. With no head part the head is hidden: hits on it land on
-        // the torso, and what hurts it all the same shows there.
+        // The torso and head stand for the custom body's own. With no head part the head is hidden in the torso: it takes
+        // a share of the torso's hits, and they show there.
         var torsoPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
         var headPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
         limbs.Parts[torso] = torsoPart;

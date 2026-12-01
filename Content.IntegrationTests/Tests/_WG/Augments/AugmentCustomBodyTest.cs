@@ -438,6 +438,53 @@ public sealed class AugmentCustomBodyTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>Each hand after the second leaves the torso room for one implant less. What has no room is kept, unfitted.</summary>
+    [Test]
+    public async Task SpareHandsTakeImplantRoom()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var augments = server.System<WGAugmentSystem>();
+        var map = await pair.CreateTestMap();
+        var (hash, rig) = await Stored(pair);
+        var implants = new WGAugmentPick[] { "WGAugmentMuscleFibers", "WGAugmentDermalArmor" };
+        var plating = new Dictionary<WGAugmentPlace, WGAugmentChoice> { [WGAugmentSlot.Chest] = new("WGAugmentCyberChest", Style) };
+        var profile = Character(hash).WithAugmentImplants(implants);
+        Assert.That(WGAugmentLayout.SpareHands(rig), Is.EqualTo(2));
+
+        // The body is read for the first to spawn, and is there for the rest, as it is for any player.
+        var first = await Spawn(pair, map.GridCoords, Character(hash));
+        var four = await Spawn(pair, map.GridCoords, profile);
+        var plated = await Spawn(pair, map.GridCoords, profile.WithAugments(plating));
+        EntityUid human = default;
+        await server.WaitPost(() => human = server.System<StationSpawningSystem>()
+            .SpawnPlayerMob(map.GridCoords, job: null, Character(null).WithAugmentImplants(implants), station: null));
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(augments.ReadImplants(human), Is.EquivalentTo(implants));
+                Assert.That(augments.ReadImplants(four), Is.Empty);
+                Assert.That(augments.Unfitted(four, profile), Is.EquivalentTo(implants));
+                Assert.That(augments.ReadImplants(plated), Has.Count.EqualTo(1));
+            });
+
+            server.CfgMan.SetCVar(BodyRigCVars.ShapeStats, false);
+        });
+        var free = await Spawn(pair, map.GridCoords, profile);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(augments.ReadImplants(free), Is.EquivalentTo(implants));
+            server.CfgMan.SetCVar(BodyRigCVars.ShapeStats, true);
+            foreach (var mob in new[] { first, human, four, plated, free })
+            {
+                server.EntMan.DeleteEntity(mob);
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     /// <summary>The creator lists a custom body's limbs, offers no styles on it, and shows what it has no limb for.</summary>
     [Test]
     public async Task EditorShowsTheBody()

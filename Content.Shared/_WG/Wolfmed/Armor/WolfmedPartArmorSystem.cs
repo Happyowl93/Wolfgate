@@ -3,7 +3,9 @@ using Content.Shared.Body.Part;
 using Content.Shared.Damage;
 using Content.Shared.Inventory;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Wolfmed.Targeting;
 using Robust.Shared.Containers;
 
 namespace Content.Shared._WG.Wolfmed.Armor;
@@ -23,6 +25,9 @@ namespace Content.Shared._WG.Wolfmed.Armor;
 public sealed partial class WolfmedPartArmorSystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private WoundTargetResolver _targets = default!;
+
+    private static readonly BodyPartType[] InTorso = [BodyPartType.Torso];
 
     /// <inheritdoc />
     public override void Initialize()
@@ -66,19 +71,26 @@ public sealed partial class WolfmedPartArmorSystem : EntitySystem
     }
 
     /// <summary>
-    /// The body parts an item has to be made for to protect a custom body's tail or segment, by what that wears in the
-    /// item's slot. Empty if it wears nothing there; null if it goes by its type, as any other part does.
+    /// The body parts an item has to be made for to protect a part of a custom body, by what that wears in the item's
+    /// slot. Empty if it wears nothing there; null if it goes by its type. A head that isn't drawn is in the torso.
     /// </summary>
     public BodyPartType[]? Worn(EntityUid item, EntityUid part)
     {
+        if (CompOrNull<BodyPartComponent>(part)?.Body is { } body
+            && _targets.IsHidden(body, part)
+            && _targets.TryResolveExact(body, TargetBodyPart.Torso, out var torso))
+        {
+            return Worn(item, torso) ?? InTorso;
+        }
+
         if (!TryComp<BodyRigWearsComponent>(part, out var wears)
             || !_containers.TryGetContainingContainer((item, null, null), out var slot)
-            || BodyRigRules.WarpedIndex(slot.ID) is var index && (index < 0 || index >= wears.Wears.Length))
+            || BodyRigRules.WarpedIndex(slot.ID) is var index && (index < 0 || index >= wears.Armor.Length))
         {
             return null;
         }
 
-        return BodyRigSize.Protects(wears.Wears[index]);
+        return wears.Armor[index];
     }
 
     /// <summary>As <see cref="Includes(HashSet{BodyPartType}, BodyPartType)"/>, for a part that wears something there.</summary>

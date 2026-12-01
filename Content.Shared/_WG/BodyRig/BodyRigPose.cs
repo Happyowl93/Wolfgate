@@ -33,6 +33,38 @@ public struct BodyRigPlace
             View = anchor.View[facing];
     }
 
+    /// <summary>
+    /// How an item sits in a facing with all that its anchors do to it, the standing body's first. One that must be seen
+    /// is neither moved off nor hidden in every facing.
+    /// </summary>
+    public static BodyRigPlace Of(BodyRigData rig, BodyRigAnchorSlot slot, int facing, List<BodyRigAnchor?> anchors)
+    {
+        var place = new BodyRigPlace();
+        foreach (var anchor in anchors)
+        {
+            place.Add(anchor, facing);
+        }
+
+        if (!BodyRigRules.MustShow(slot))
+            return place;
+
+        place.Move = BodyRigRules.Reach(rig, place.Move);
+        place.Hidden = place.Hidden && !IsHidden(anchors);
+        return place;
+    }
+
+    /// <summary>Whether anchors hide what they are for in every facing between them.</summary>
+    private static bool IsHidden(List<BodyRigAnchor?> anchors)
+    {
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            if (!anchors.Exists(anchor => anchor?.Hides[f] == true))
+                return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Where a point from the middle of the item's sprite ends up from there, before it is moved. Down is positive.</summary>
     public Vector2 Put(Vector2 point)
     {

@@ -523,10 +523,16 @@ public sealed partial class CharacterStudioWindow
         var standing = StandingAnchor(body, _pickedAnchor.Slot, _pickedAnchor.Part);
         var anchor = PoseFrame is { } frame ? frame.GetAnchor(_pickedAnchor.Slot, _pickedAnchor.Part) : standing;
         var hidden = PoseFrame != null && standing?.Hides[Facing] == true;
-        _anchorHidden.Pressed = anchor?.Hidden ?? false;
+        var shown = BodyRigRules.MustShow(_pickedAnchor.Slot);
+        var last = shown && Enumerable.Range(0, BodyRigRules.Facings)
+            .All(f => f == Facing || standing?.Hides[f] == true || anchor?.Hides[f] == true);
+        _anchorHidden.Pressed = anchor?.Hidden == true && !shown;
         _anchorHides.Pressed = hidden || (anchor?.Hides[Facing] ?? false);
+        var reason = Loc.GetString("wg-character-studio-reason-must-show");
+        Allow(_anchorHidden, Loc.GetString("wg-character-studio-anchor-hidden-tooltip"), shown ? reason : null);
+        Allow(_anchorHides, Loc.GetString("wg-character-studio-anchor-hides-tooltip"), last && !_anchorHides.Pressed ? reason : null);
         // What the standing body hides stays hidden in its frames.
-        _anchorHides.Disabled = hidden;
+        _anchorHides.Disabled |= hidden;
         _anchorX.OverrideValue(anchor?.X[Facing] ?? 0);
         _anchorY.OverrideValue(anchor?.Y[Facing] ?? 0);
         var turn = anchor?.Turn[Facing] ?? 0;
@@ -588,8 +594,24 @@ public sealed partial class CharacterStudioWindow
             edit(body, changed);
             // The boxes take the largest canvas, which this body's may not be.
             changed.Clamp(body.Canvas);
+            if (BodyRigRules.MustShow(edited.Slot))
+                KeepShown(body, changed, frame == null);
+
             frame?.Anchors.RemoveAll(anchor => anchor.IsEmpty);
         });
+    }
+
+    /// <summary>Keeps an item that must be seen by the body, and seen from some side, as the game shows it.</summary>
+    private static void KeepShown(BodyRigData body, BodyRigAnchor anchor, bool standing)
+    {
+        if (anchor.Hidden)
+            anchor.Hidden = false;
+
+        // A frame's moves come on top of others, so they are only limited where they are drawn.
+        for (var f = 0; standing && f < BodyRigRules.Facings; f++)
+        {
+            (anchor.X[f], anchor.Y[f]) = BodyRigRules.Reach(body, new Vector2i(anchor.X[f], anchor.Y[f]));
+        }
     }
 
     private void MoveAnchor((BodyRigAnchorSlot Slot, int Part) moved, Vector2i by)

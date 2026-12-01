@@ -284,14 +284,27 @@ public static class WGAugmentRules
     /// <summary>
     /// How many implants the slot's part holds with these choices: the picked limb's count, plating's if it holds
     /// more than the natural part, none for a missing one or a hand or foot whose limb is missing, one in a trait's
-    /// limb, else the natural part's. On a custom body, <paramref name="above"/> is the limb a hand or foot is drawn on.
+    /// limb, else the natural part's. On a custom body, <paramref name="above"/> is the limb a hand or foot is drawn on,
+    /// and <paramref name="spareHands"/> is how many it has beyond a human's, each of which takes a slot of the torso.
     /// </summary>
     public static int ImplantSlots(WGAugmentPlace place,
         IReadOnlyDictionary<WGAugmentPlace, WGAugmentChoice> choices,
         IReadOnlyDictionary<WGAugmentSlot, ProtoId<TraitPrototype>> claimed,
         IPrototypeManager proto,
         bool customBody = false,
-        WGAugmentPlace? above = null)
+        WGAugmentPlace? above = null,
+        int spareHands = 0)
+    {
+        var slots = PartImplantSlots(place, choices, claimed, proto, customBody, above);
+        return place.Slot == WGAugmentSlot.Chest ? Math.Max(0, slots - spareHands) : slots;
+    }
+
+    private static int PartImplantSlots(WGAugmentPlace place,
+        IReadOnlyDictionary<WGAugmentPlace, WGAugmentChoice> choices,
+        IReadOnlyDictionary<WGAugmentSlot, ProtoId<TraitPrototype>> claimed,
+        IPrototypeManager proto,
+        bool customBody,
+        WGAugmentPlace? above)
     {
         var slot = place.Slot;
         if (!customBody && LimbAbove(slot) is { } carrier)

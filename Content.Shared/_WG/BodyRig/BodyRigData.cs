@@ -323,7 +323,7 @@ public sealed class BodyRigAnchor
     /// <summary>The facing whose art anatomy shows, plus one, per facing; 0 for the facing's own. Nothing else uses it.</summary>
     public int[] View = new int[BodyRigRules.Facings];
 
-    /// <summary>Whether it isn't drawn at all.</summary>
+    /// <summary>Whether it isn't drawn at all. One for something that must be seen still is.</summary>
     public bool Hidden
     {
         get => Array.TrueForAll(Hides, hides => hides);
