@@ -59,6 +59,10 @@ public sealed partial class CharacterStudioWindow
         if (ModeReason(mode) != null)
             return;
 
+        // Items are on the body, and in the frame picked; a marking's art is over the standing body.
+        if (mode == StudioMode.Anchors && PickedMarking != null)
+            Pick(StudioPick.Body);
+
         EndStroke();
         var rebuild = mode != _mode && (mode == StudioMode.Clothing || _mode == StudioMode.Clothing);
         _mode = mode;
@@ -97,7 +101,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Goes back to drawing when the mode has nothing to work on any more.</summary>
     private void CheckMode()
     {
-        if (ModeReason(_mode) != null)
+        if (ModeReason(_mode) != null || _mode == StudioMode.Anchors && PickedMarking != null)
             _mode = StudioMode.Draw;
     }
 

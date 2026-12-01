@@ -1455,6 +1455,44 @@ public sealed class CharacterStudioTest : InteractionTest
         }
     }
 
+    /// <summary>Items aren't placed on the standing body by a player who has a marking picked while a frame is worked on.</summary>
+    [Test]
+    public async Task ItemsArePlacedInTheFrameAfterAMarking()
+    {
+        await Click("_customButton");
+        await RunTicks(10);
+        await Pick(StudioPick.Body);
+        await Click("_newPose");
+        await Click("_addMarking");
+        await RunTicks(5);
+        var marking = StudioPick.Marking(Doc.Markings[0].Key);
+        Assert.That(_window.Picked, Is.EqualTo(marking));
+
+        await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
+        await RunTicks(2);
+        Assert.That(_window.Picked, Is.EqualTo(StudioPick.Body));
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Anchors));
+        Assert.That(Control<Control>("_posePanel").Visible, Is.True);
+        var standing = Doc.Body!.GetAnchor(BodyRigAnchorSlot.Hair)?.X[0] ?? 0;
+        await Client.WaitPost(() =>
+        {
+            typeof(CharacterStudioWindow).GetMethod("PickAnchor", Private)!.Invoke(_window, new object[] { (BodyRigAnchorSlot.Hair, -1) });
+            typeof(CharacterStudioWindow).GetMethod("Arrow", Private)!.Invoke(_window, new object[] { 3, 0 });
+        });
+        await RunTicks(2);
+        Assert.That(Doc.Body!.Frames(BodyRigTrigger.Pose)![0].GetAnchor(BodyRigAnchorSlot.Hair)?.X[0], Is.EqualTo(3));
+        Assert.That(Doc.Body!.GetAnchor(BodyRigAnchorSlot.Hair)?.X[0] ?? 0, Is.EqualTo(standing));
+
+        // A marking picked meanwhile is drawn on.
+        await Pick(marking);
+        Assert.That(_window.Picked, Is.EqualTo(marking));
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));
+
+        // The body is still in the frame that was picked.
+        await Pick(StudioPick.Body);
+        Assert.That((int) Value("_pose")!, Is.Zero);
+    }
+
     /// <summary>What a frame does to an item a part carries goes along when parts are copied, mirrored, moved and taken away.</summary>
     [Test]
     public async Task FrameAnchorsFollowTheirParts()
