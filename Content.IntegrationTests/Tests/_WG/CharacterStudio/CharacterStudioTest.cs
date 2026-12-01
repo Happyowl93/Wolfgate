@@ -20,10 +20,12 @@ using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
 using Content.Shared.Preferences;
 using Robust.Client.GameObjects;
+using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
@@ -139,16 +141,25 @@ public sealed class CharacterStudioTest : InteractionTest
         }
     }
 
-    /// <summary>The canvas zooms in around a point of it, can be moved about but not away, and zooms out to fit again.</summary>
+    /// <summary>The wheel zooms the canvas in around a point of it. It can be moved about but not away, and zooms out to fit again.</summary>
     [Test]
-    public async Task CanvasZooms()
+    public async Task CanvasZooms([Values] bool large)
     {
         await Click("_customButton");
+        if (large)
+        {
+            await Client.WaitPost(() => Doc.EditBody(body => StudioBody.Resize(body, BodyRigRules.MaxCanvas)));
+            await Pick(StudioPick.Part(0));
+        }
+
         await RunTicks(10);
         var canvas = Control<CustomMarkingCanvas>("_canvas");
         var host = Control<StudioCanvasHost>("_canvasHost");
         var whole = canvas.PixelSize.X;
         Vector2 at = host.PixelSize / 3;
+        Assert.That(canvas.Size, Is.EqualTo(large ? BodyRigRules.MaxCanvas : CustomMarkingRules.FrameSize));
+        // As the game sends it, to whatever is under the cursor.
+        var wheel = UiMan.GetType().GetMethod("MouseWheel", new[] { typeof(MouseWheelEventArgs) })!;
 
         // Within the rounding of one screen pixel.
         Vector2 ArtAt() => (at - canvas.PixelPosition) * canvas.Size / canvas.PixelSize.X;
@@ -156,7 +167,11 @@ public sealed class CharacterStudioTest : InteractionTest
         {
             for (var i = 0; i < steps; i++)
             {
-                await Client.WaitPost(() => host.Zoom(closer, at));
+                await Client.WaitPost(() =>
+                {
+                    var point = new ScreenCoordinates(host.GlobalPixelPosition + at, host.Window?.Id ?? default);
+                    wheel.Invoke(UiMan, new object[] { new MouseWheelEventArgs(new Vector2(0, closer ? 1 : -1), point) });
+                });
                 await RunTicks(1);
             }
         }

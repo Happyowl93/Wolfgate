@@ -33,6 +33,8 @@ public sealed class StudioCanvasHost : Control
         HorizontalExpand = true;
         VerticalExpand = true;
         RectClipContent = true;
+        // Controls get no wheel otherwise.
+        MouseFilter = MouseFilterMode.Pass;
         AddChild(canvas);
     }
 
