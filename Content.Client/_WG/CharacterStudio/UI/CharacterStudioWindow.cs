@@ -693,13 +693,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         if (UserInterfaceManager.CurrentlyHovered is { } hovered && !IsAncestorOf(hovered))
             return false;
 
-        foreach (var popup in UserInterfaceManager.ModalRoot.Children)
-        {
-            if (popup.Visible)
-                return false;
-        }
-
-        return true;
+        return UserInterfaceManager.ModalRoot.Children.All(popup => !popup.Visible);
     }
 
     private bool IsAncestorOf(Control control)

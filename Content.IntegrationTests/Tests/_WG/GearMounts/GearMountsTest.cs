@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Inventory;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Administration.Systems;
 using Content.Server.Polymorph.Systems;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
@@ -320,6 +321,35 @@ public sealed class GearMountsTest : InteractionTest
         });
         await RunTicks(10);
         Assert.That(Slots(false).Any(s => s.Name == _slot), Is.False);
+    }
+
+    /// <summary>Limbs that move as a body is made whole again leave its gear on.</summary>
+    [Test]
+    public async Task RejuvenationKeepsIt()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = _rig.Clone();
+            rig.Parts[0].Mount = Pack;
+            rig.Parts.Add(new BodyRigPart { Name = "segment", Kind = BodyRigKind.Segment, Parent = 0, Pixels = (byte[]) _rig.Parts[4].Pixels.Clone() });
+            rig.Parts.Add(new BodyRigPart { Name = "other", Kind = BodyRigKind.Tail, Parent = rig.Parts.Count - 1, Pixels = (byte[]) _rig.Parts[4].Pixels.Clone() });
+            var hash = ServerBodyRigSystem.Hash(rig);
+            Wear(hash);
+            SEntMan.System<ServerBodyRigSystem>().FitLimbs(SPlayer, hash, rig);
+
+            var bodies = SEntMan.System<SharedBodySystem>();
+            var torso = SEntMan.GetComponent<BodyComponent>(SPlayer).RootContainer.ContainedEntity!.Value;
+            var tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single(t => bodies.GetParentPartOrNull(t.Id) == torso).Id;
+            var bags = Spawn(Saddlebags);
+            var slot = WGGearMount.SlotName(0, Pack);
+            Assert.That(_inventory.TryEquip(SPlayer, bags, slot), Is.True);
+            Assert.That(bodies.DetachPart(torso, bodies.GetParentPartAndSlotOrNull(tail)!.Value.Slot, tail), Is.True);
+
+            SEntMan.System<RejuvenateSystem>().PerformRejuvenate(SPlayer);
+            Assert.That(bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Count(), Is.EqualTo(2));
+            Assert.That(_inventory.TryGetSlotEntity(SPlayer, slot, out var worn), Is.True);
+            Assert.That(worn, Is.EqualTo(bags));
+        });
     }
 
     [Test]

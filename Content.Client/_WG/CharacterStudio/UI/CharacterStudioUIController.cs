@@ -56,12 +56,7 @@ public sealed partial class CharacterStudioUIController : UIController
         }
 
         var studio = new CharacterStudioWindow(profile, slot) { OnWornChanged = wornChanged, OnBodyChanged = bodyChanged };
-        studio.OnClose += () =>
-        {
-            if (_studio == studio)
-                _studio = null;
-        };
-
+        studio.OnClose += () => _studio = null;
         _studio = studio;
         studio.OpenCentered();
         return studio;

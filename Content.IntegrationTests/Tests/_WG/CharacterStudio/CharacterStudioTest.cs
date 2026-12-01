@@ -973,6 +973,56 @@ public sealed class CharacterStudioTest : InteractionTest
         await RunTicks(10);
     }
 
+    /// <summary>A copy that the server refuses doesn't rename what it was to be a copy of.</summary>
+    [Test]
+    public async Task RefusedCopiesRenameNothing()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        var limit = Server.CfgMan.GetCVar(BodyRigCVars.LibraryLimit);
+        await Click("_customButton");
+        await Client.WaitPost(() => Doc.BodyName = "Copied");
+        await Click("_saveButton");
+        await WaitFor(() => Value("_saving") is false, 400);
+        Assert.That(Doc.BodyEntry, Is.Not.Zero, Control<Label>("_status").Text);
+        try
+        {
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(BodyRigCVars.LibraryLimit, 1));
+            await RunTicks(5);
+            await Client.WaitPost(() => Press(Control<Button>("_saveNewButton")));
+            await WaitFor(() => Value("_saving") is false, 1500);
+            Assert.That(Doc.BodyName, Is.EqualTo("Copied"));
+            Assert.That(Doc.BodyUnsaved, Is.False);
+            await AssertStatus("wg-body-rig-error-full");
+        }
+        finally
+        {
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(BodyRigCVars.LibraryLimit, limit));
+            await Client.WaitPost(() => bodies.Delete(Doc.BodyEntry));
+            await RunTicks(10);
+        }
+    }
+
+    /// <summary>A marking put on in the creator while it is open here is swapped for what it is saved as.</summary>
+    [Test]
+    public async Task SavesWhatWasPutOnSince()
+    {
+        await Click("_addMarking");
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Click("_saveButton");
+        await WaitFor(() => Value("_saving") is false && !Doc.Markings[0].Unsaved, 400);
+        var entry = Doc.Markings[0].Entry!.Value;
+        await Client.WaitPost(() =>
+        {
+            _profile = _profile.WithCustomMarkings(new List<CustomMarking> { new(entry.Hash, entry.Placement) });
+            Doc.EditMarking(Doc.Markings[0].Key, m => m with { Placement = CustomMarkingPlacement.Front });
+            _window.Save(true, false);
+        });
+        await WaitFor(() => Value("_saving") is false, 1500);
+        Assert.That(_profile.CustomMarkings, Is.EqualTo(new[] { new CustomMarking(entry.Hash, CustomMarkingPlacement.Front) }));
+        await Client.WaitPost(() => CEntMan.System<CustomMarkingSystem>().Delete(entry.Id));
+        await RunTicks(10);
+    }
+
     /// <summary>A save that is refused goes to the part at fault, and errors give this server's limits.</summary>
     [Test]
     public async Task RefusedSavesGoToTheFault()
@@ -2250,8 +2300,15 @@ public sealed class CharacterStudioTest : InteractionTest
                 var keep = typeof(ClientBodyRigSystem).GetMethod("Keep", Private)!;
                 Assert.That(keep.Invoke(bodies, new object[] { entry.Hash, StudioDocument.Copy(Doc.Body!) }), Is.True);
                 Assert.That(bodies.TryGetBody(entry.Hash, out _), Is.True);
-                bodies.Delete(entry.Id);
             });
+
+            // Nor does it hold up saving other things once the limits are lower.
+            await WaitFor(() => Value("_saving") is false, 400);
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(BodyRigCVars.MaxMounts, 1));
+            await RunTicks(10);
+            await Client.WaitPost(() => _window.Save(false, false));
+            await AssertStatus("wg-character-studio-saved");
+            await Client.WaitPost(() => bodies.Delete(entry.Id));
             await RunTicks(10);
         }
         finally
@@ -2315,6 +2372,13 @@ public sealed class CharacterStudioTest : InteractionTest
         // Clothing is for the standing body, so a new frame leaves it, and all that shows of it.
         await Pick(StudioPick.Part(0));
         await Click("_newPose");
+        await Client.WaitPost(() =>
+        {
+            _window.Pick(StudioPick.Marking(Doc.Markings[0].Key));
+            _window.SetMode(StudioMode.Clothing);
+            _window.Pick(StudioPick.Part(0));
+        });
+        Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Clothing), "The frame picked before the marking ends it.");
         await Client.WaitPost(() =>
         {
             _window.PickPose(-1);

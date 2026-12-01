@@ -152,19 +152,15 @@ public sealed class BodyRigData
 
     public BodyRigData Clone()
     {
-        var clone = new BodyRigData { Canvas = Canvas, FrameX = FrameX, FrameY = FrameY };
-        foreach (var part in Parts)
+        return new BodyRigData
         {
-            clone.Parts.Add(part.Clone());
-        }
-
-        foreach (var anchor in Anchors)
-        {
-            clone.Anchors.Add(anchor.Clone());
-        }
-
-        clone.Animations = Animations.ConvertAll(animation => animation.Clone());
-        return clone;
+            Canvas = Canvas,
+            FrameX = FrameX,
+            FrameY = FrameY,
+            Parts = Parts.ConvertAll(part => part.Clone()),
+            Anchors = Anchors.ConvertAll(anchor => anchor.Clone()),
+            Animations = Animations.ConvertAll(animation => animation.Clone()),
+        };
     }
 
     /// <summary>The animation of a trigger, by its place among those; null when the body has none there.</summary>

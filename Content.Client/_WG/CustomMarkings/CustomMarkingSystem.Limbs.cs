@@ -339,12 +339,7 @@ public sealed partial class CustomMarkingSystem
         if (_cut.Count >= MaxCutArt)
             _cut.Clear();
 
-        return _cut[cutKey] = Cut(marking.Hash, whole, sections, limbs, extras, reach);
-    }
-
-    private Shown? Cut(string hash, RSI whole, byte[] sections, List<Part> limbs, List<Part> extras, bool reach)
-    {
-        return CutBy(hash, whole, (facing, x, y) =>
+        return _cut[cutKey] = CutBy(marking.Hash, whole, (facing, x, y) =>
         {
             var owner = sections[CustomMarkingSections.Index(facing, x, y)];
             if (owner == CustomMarkingSections.None)

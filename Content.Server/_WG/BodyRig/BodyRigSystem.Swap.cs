@@ -61,8 +61,7 @@ public sealed partial class BodyRigSystem
 
         // The body says what hangs from the limb, so it makes nothing of its own.
         var stock = CompOrNull<GenerateChildPartComponent>(limb);
-        if (stock != null)
-            stock.Active = true;
+        stock?.Active = true;
 
         var hanging = _body.GetBodyPartChildren(old, oldPart)
             .Where(child => _body.GetParentPartOrNull(child.Id) == old)

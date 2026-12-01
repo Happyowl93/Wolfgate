@@ -27,7 +27,7 @@ wg-character-studio-reason-released = You selected a different character. Use Sa
 wg-character-studio-browse = Browse...
 wg-character-studio-browse-tooltip = Show your bodies and parts, and the items that other players share.
 wg-character-studio-kept = { $name } is in your library.
-wg-character-studio-recovered = Your unsaved work is open. To go back to what your character wears, use Undo.
+wg-character-studio-recovered = Your unsaved work is open. To go back to the body and markings that your character wears, use Undo.
 
 ## Library window
 
@@ -128,7 +128,7 @@ wg-character-studio-hint-clothing = Click a limb. Then click the part of the hum
 wg-character-studio-hint-anchors = Drag an item to its position in this facing. Use the arrow keys to move the selected item one pixel.
 wg-character-studio-hint-frame = Drag the square to the position of a human. Use the arrow keys to move it one pixel.
 wg-character-studio-hint-pick = Select a part or a marking to draw on it.
-wg-character-studio-hint-ctrl = Ctrl+click: select the layer below the cursor. Mouse wheel: zoom. Middle button: drag the view.
+wg-character-studio-hint-ctrl = Ctrl+click: select the layer at the cursor. Mouse wheel: zoom. Middle button: drag the view.
 wg-character-studio-view = View
 wg-character-studio-view-body = Body
 wg-character-studio-view-body-tooltip = Show the character behind and in front of the art.
@@ -226,7 +226,7 @@ wg-character-studio-kind-leg = Leg
 wg-character-studio-kind-foot = Foot
 wg-character-studio-kind-tail = Tail
 wg-character-studio-kind-segment = Body segment
-wg-character-studio-kind-tooltip = The function of the part in the game. A body segment is a large part that is not a limb. It can get damage. If it comes off, all the limbs attached to it also come off. A decoration has no function. A large limb can get more damage before it comes off, but it is easier to hit. If a body has many limbs, each limb can get less damage before it comes off.
+wg-character-studio-kind-tooltip = The function of the part in the game. A body segment is a large part that is not a limb. A decoration has no function. If a part comes off, the parts attached to it also come off. A large limb is stronger, but it is easier to hit. In a body with many limbs, each limb is weaker.
 
 wg-character-studio-side = Side
 wg-character-studio-side-middle = Middle
@@ -256,7 +256,7 @@ wg-character-studio-reason-max-mounts = { $max ->
     [one] Only 1 part can have a gear mount.
    *[other] A maximum of { $max } parts can have a gear mount.
 }
-wg-character-studio-reason-must-show = Other players must see a held item, a bag or an item in suit storage in a minimum of one facing.
+wg-character-studio-reason-must-show = A held item, a bag or an item in suit storage must show in a minimum of one facing.
 wg-character-studio-reason-max-moves = A maximum of { $max } parts can support the body.
 
 wg-character-studio-wears-tooltip = Click a part of the human figure. The limb wears the clothing of that part. Click it again to remove the clothing.
@@ -303,7 +303,7 @@ wg-character-studio-dressed-mixed = The garments have different settings. Click 
 wg-character-studio-dressed-tips = These parts have different settings: { $parts }. Click the figure or a button to set all of them.
 wg-character-studio-dressed-garment = { $garment }: { $wear }
 wg-character-studio-clothing-auto-tooltip = Set the limb to the clothing for its kind and side.
-wg-character-studio-clothing-unworn = The previews do not wear the { $garment }. Select a different outfit below to see it.
+wg-character-studio-clothing-unworn = The outfit does not contain the { $garment }. Select a different outfit below to see it.
 wg-character-studio-garment-jumpsuit = uniform
 wg-character-studio-garment-outerclothing = suit
 wg-character-studio-garment-gloves = gloves
@@ -365,9 +365,9 @@ wg-character-studio-anchor-own-tooltip = Remove your changes. The game finds the
 wg-character-studio-anchor-reset = Reset item
 wg-character-studio-anchor-reset-tooltip = Remove the changes to the item in this frame.
 wg-character-studio-anchor-same = Same in all facings
-wg-character-studio-anchor-same-tooltip = Copy the position, the angle, the flip, the view and the visibility in this facing to all facings.
+wg-character-studio-anchor-same-tooltip = Copy the position, angle, flip, view and visibility of this facing to all facings.
 wg-character-studio-anchor-mirror = Mirror right to left
-wg-character-studio-anchor-mirror-tooltip = Copy the position, the angle, the flip, the view and the visibility from the right view to the left view, as a mirror.
+wg-character-studio-anchor-mirror-tooltip = Copy the position, angle, flip, view and visibility of the right view to the left view, as a mirror.
 wg-character-studio-anchor-note = The distance in pixels from the usual position on a human, in this facing.
 wg-character-studio-anchor-note-frame = The change in this frame. The item also moves with the part that carries it. If you redraw that part, move the item here.
 wg-character-studio-anchor-hair = Hair
@@ -428,7 +428,7 @@ wg-character-studio-summary = { $parts } of { $max } parts{ $redrawn ->
     [0] no head
    *[other] a head
 }, size { $size }%
-wg-character-studio-summary-size = The body has { $size }% of the size of a human, and { $size }% of the usual weight of its species. The game uses the largest frame: frames of the walk, of loops, and of poses that stay when you move.
+wg-character-studio-summary-size = The body has { $size }% of the size of a human, and { $size }% of the usual weight of its species. This is the size in the largest frame. A pose counts only if it stays when you move.
 wg-character-studio-summary-needs = It uses { $needs }% of the food, the water, the tank air and the jetpack fuel.
 wg-character-studio-summary-large = It is more difficult to shove, and easier to hit.
 wg-character-studio-summary-small = It is easier to shove, and more difficult to hit. Clothing and held items slow it down more: { $burden }% of the usual slowdown.
@@ -455,7 +455,7 @@ wg-character-studio-task-holders = { $part }: a maximum of { $number } parts can
 wg-character-studio-task-movers = { $part }: a maximum of { $number } parts can support the body
 wg-character-studio-task-mounts = { $part }: a maximum of { $number } parts can have a gear mount
 wg-character-studio-task-core = { $part }: attach the torso and the head only to each other, to a decoration, or to a body segment without abilities
-wg-character-studio-task-crowded = { $part }: each side can have a maximum of { $number } limbs of one type. A body can have a maximum of { $number } tails and body segments together. Make this part a decoration
+wg-character-studio-task-crowded = { $part }: each side can have a maximum of { $number } limbs of one type. A maximum of { $number } parts can be tails or body segments. Make this part a decoration
 wg-character-studio-task-small-core = { $facing }: the body without its limbs must have a minimum of { $number } pixels in the frame. Draw more on the torso or the head
 wg-character-studio-task-small = { $facing }: draw a minimum of { $number } pixels in the frame, with an opacity of 50% or more
 wg-character-studio-task-no-legs = No part supports the body. The character moves more slowly than its species

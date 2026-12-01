@@ -130,10 +130,10 @@ public sealed partial class CustomMarkingQuickList : BoxContainer
         _grid.RemoveAllChildren();
 
         var library = _system.Library;
+        var slot = Slot?.Invoke();
         _grid.AddChild(NewTile(library));
         if (library != null)
         {
-            var slot = Slot?.Invoke();
             foreach (var entry in library)
             {
                 if (entry.OfferedTo(slot))
@@ -144,7 +144,7 @@ public sealed partial class CustomMarkingQuickList : BoxContainer
         // Worn markings with no library entry offered here still get a tile, so they can come off.
         foreach (var marking in _worn)
         {
-            if (library == null || !library.Any(entry => entry.OfferedTo(Slot?.Invoke()) && entry.Hash == marking.Hash && entry.Placement == marking.Placement))
+            if (library == null || !library.Any(entry => entry.OfferedTo(slot) && entry.Hash == marking.Hash && entry.Placement == marking.Placement))
                 AddTile(marking, Loc.GetString("wg-custom-marking-default-name"), null);
         }
     }

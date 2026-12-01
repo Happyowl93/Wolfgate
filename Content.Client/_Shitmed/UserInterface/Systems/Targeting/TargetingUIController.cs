@@ -87,7 +87,7 @@ public sealed partial class TargetingUIController : UIController, IOnStateEntere
         }
         // WOLFGATE(LimbTargeting) START: the same zone again is the next of its limbs
         else
-            WgCycleLimb(bodyPart, targetingComponent.Limb);
+            WgCycleLimb(bodyPart);
         // WOLFGATE END
     }
 }

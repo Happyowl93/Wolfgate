@@ -61,7 +61,7 @@ public sealed partial class CharacterStudioWindow
     private Control BuildClothingPanel()
     {
         var group = new ButtonGroup();
-        var garments = Row();
+        _garments = Row();
         for (var s = 0; s < _garmentButtons.Length; s++)
         {
             var slot = s;
@@ -75,10 +75,9 @@ public sealed partial class CharacterStudioWindow
                 StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
             };
             _garmentButtons[s].OnPressed += _ => SetGarment(slot);
-            garments.AddChild(_garmentButtons[s]);
+            _garments.AddChild(_garmentButtons[s]);
         }
 
-        _garments = garments;
         _clothingLimb = new Label { ClipText = true, StyleClasses = { StyleWolfgate.StyleClassCreatorHeading } };
         _clothingNote = new RichTextLabel { HorizontalExpand = true };
         _clothingMixed = new RichTextLabel { HorizontalExpand = true };
@@ -93,13 +92,10 @@ public sealed partial class CharacterStudioWindow
         {
             button.ToggleMode = true;
             button.AddStyleClass(StyleWolfgate.StyleClassCreatorToggle);
-        }
-
-        foreach (var button in new[] { _clothingWrap, _clothingUnder, _clothingBare, _clothingAuto })
-        {
             button.HorizontalExpand = true;
         }
 
+        _clothingAuto.HorizontalExpand = true;
         _clothingEach = new Button
         {
             Text = Loc.GetString("wg-character-studio-clothing-each"),
@@ -130,7 +126,7 @@ public sealed partial class CharacterStudioWindow
             _clothingMixed,
             outfits,
             _clothingEach,
-            garments,
+            _garments,
             _clothingUnworn);
     }
 

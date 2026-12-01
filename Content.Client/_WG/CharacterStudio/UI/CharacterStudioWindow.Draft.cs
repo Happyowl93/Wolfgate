@@ -96,7 +96,7 @@ public sealed partial class CharacterStudioWindow
         }
 
         name.Append('-');
-        name.Append(_slot is { } slot ? slot.ToString() : "new");
+        name.Append(_slot?.ToString() ?? "new");
         return name.ToString();
     }
 

@@ -63,11 +63,7 @@ public sealed class BodyRigHuman
             };
 
             part.WearAll((BodyRigWear) (p + 1));
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                part.Order[f] = p;
-            }
-
+            Array.Fill(part.Order, p);
             rig.Parts.Add(part);
         }
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._WG.BodyRig;
@@ -57,13 +58,7 @@ public sealed class BodyRigSwatch
     public static BodyRigSwatch? Of(IReadOnlyList<byte[]> facings, BodyRigHuman human)
     {
         var colours = Colours(facings, human);
-        var total = 0;
-        foreach (var colour in colours)
-        {
-            total += colour.Count;
-        }
-
-        if (total < MinPixels)
+        if (colours.Sum(colour => colour.Count) < MinPixels)
             return null;
 
         var cloth = Family(colours, _ => true);
@@ -169,12 +164,7 @@ public sealed class BodyRigSwatch
             var family = colours.FindAll(colour => wanted(colour)
                 && colour.Hue(seed) < ClothHue
                 && Math.Abs(colour.Light - seed.Light) < ClothLight);
-            var weight = 0.0;
-            foreach (var colour in family)
-            {
-                weight += colour.Weight;
-            }
-
+            var weight = family.Sum(colour => colour.Weight);
             if (weight > most)
                 (best, most) = (family, weight);
         }
@@ -185,19 +175,8 @@ public sealed class BodyRigSwatch
     /// <summary>The tones of some shades: the middle one is what most of it is, and the others aren't far from that.</summary>
     private static Colour[] Ramp(List<Colour> family)
     {
-        var shades = new List<Colour>(family);
-        shades.Sort((a, b) =>
-        {
-            var light = a.Light.CompareTo(b.Light);
-            return light != 0 ? light : family.IndexOf(a).CompareTo(family.IndexOf(b));
-        });
-
-        var total = 0;
-        foreach (var shade in shades)
-        {
-            total += shade.Count;
-        }
-
+        var shades = family.OrderBy(shade => shade.Light).ToList();
+        var total = shades.Sum(shade => shade.Count);
         var middle = At(0.55);
         return new[] { Near(0.04, 75, 0), Near(0.22, 40, 0), middle, Near(0.84, 0, 32), Near(0.95, 0, 58) };
 
@@ -235,24 +214,10 @@ public sealed class BodyRigSwatch
         var family = Family(colours, colour => !cloth.Contains(colour)
             && colour.Light > TrimDarkest
             && (colour.Hue(tone) > TrimHue || Math.Abs(colour.Light - tone.Light) > TrimLight));
-        int high = 0, all = 0, facings = 0, count = 0;
-        foreach (var colour in colours)
-        {
-            all += colour.High;
-        }
-
-        foreach (var colour in family)
-        {
-            high += colour.High;
-            facings |= colour.Facings;
-        }
-
-        for (var f = 0; f < BodyRigRules.Facings; f++)
-        {
-            count += facings >> f & 1;
-        }
-
-        return all > 0 && high >= all * TrimShare && count >= TrimFacings ? Ramp(family) : null;
+        var high = family.Sum(colour => colour.High);
+        var all = colours.Sum(colour => colour.High);
+        var seen = Enumerable.Range(0, BodyRigRules.Facings).Count(f => family.Exists(colour => (colour.Facings & 1 << f) != 0));
+        return high >= all * TrimShare && seen >= TrimFacings ? Ramp(family) : null;
     }
 
     /// <summary>The pixel of a facing nearest to a colour, on the legs where there is one as good.</summary>

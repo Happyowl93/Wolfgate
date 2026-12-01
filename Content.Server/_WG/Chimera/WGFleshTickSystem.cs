@@ -5,7 +5,6 @@ using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Targeting;
-using Content.Shared.Body.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Damage;
@@ -267,9 +266,7 @@ public sealed partial class WGFleshTickSystem : EntitySystem
             return false;
         if (_factions.IsMember(target, ChimeraFaction))
             return false;
-        if (!HasComp<BloodstreamComponent>(target) || !HasComp<BodyComponent>(target))
-            return false;
-        if (!TargetParts.Any(part => HasBodyPart(target, part)))
+        if (!HasComp<BloodstreamComponent>(target) || !TargetParts.Any(part => HasBodyPart(target, part)))
             return false;
 
         if (!TryComp<EmbeddedContainerComponent>(target, out var container))
@@ -411,16 +408,12 @@ public sealed partial class WGFleshTickSystem : EntitySystem
         return !TerminatingOrDeleted(host)
             && _mobState.IsAlive(host)
             && tick.Comp.TargetPart is { } part
-            && HasComp<BodyComponent>(host)
             && HasBodyPart(host, part);
     }
 
     private bool TrySelectBodyPart(EntityUid host, out TargetBodyPart selected)
     {
         selected = default;
-        if (!HasComp<BodyComponent>(host))
-            return false;
-
         var candidates = new List<TargetBodyPart>();
         foreach (var part in TargetParts)
         {

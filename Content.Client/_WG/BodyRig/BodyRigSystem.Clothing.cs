@@ -111,10 +111,7 @@ public sealed partial class BodyRigSystem
                     continue;
 
                 worn.Refitted.Add(layer);
-                var scale = worn.Variant.Baked.Scale;
-                if (scale != 1)
-                    _sprite.LayerSetScale(sprite, index, layer.Scale * scale);
-
+                _sprite.LayerSetScale(sprite, index, layer.Scale * worn.Variant.Baked.Scale);
                 _sprite.LayerSetOffset(sprite, index, layer.Offset + BodyOffset(rig));
 
                 // The layer was added with the stand-in map; this body's own replaces it.
@@ -271,11 +268,9 @@ public sealed partial class BodyRigSystem
             return false;
         }
 
-        var part = rig.Parts[place.Order];
-        anchor = rig.GetAnchor(BodyRigAnchorSlot.Hand, place.Order);
-        if (anchor == null && part.Kind == BodyRigKind.Hand && part.Side != BodyRigSide.Middle)
-            anchor = AnchorOf(rig, BodyRigAnchorSlot.Hand, place.Order);
-
+        anchor = rig.Parts[place.Order] is { Kind: BodyRigKind.Hand, Side: not BodyRigSide.Middle }
+            ? AnchorOf(rig, BodyRigAnchorSlot.Hand, place.Order)
+            : rig.GetAnchor(BodyRigAnchorSlot.Hand, place.Order);
         return true;
     }
 
@@ -287,9 +282,8 @@ public sealed partial class BodyRigSystem
             if (!BodyRigRules.Can(rig.Parts[i], BodyRigAbility.Holds) || rig.Parts[i].Side != side)
                 continue;
 
-            var anchor = rig.GetAnchor(BodyRigAnchorSlot.Hand, i);
-            if (anchor != null || rig.Parts[i].Kind == BodyRigKind.Hand && side != BodyRigSide.Middle)
-                return anchor ?? AnchorOf(rig, BodyRigAnchorSlot.Hand, i);
+            if (rig.GetAnchor(BodyRigAnchorSlot.Hand, i) != null || rig.Parts[i].Kind == BodyRigKind.Hand && side != BodyRigSide.Middle)
+                return AnchorOf(rig, BodyRigAnchorSlot.Hand, i);
         }
 
         return null;

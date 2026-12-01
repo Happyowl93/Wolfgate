@@ -7,15 +7,13 @@ namespace Content.Shared._WG.BodyRig;
 public static class BodyRigDistance
 {
     /// <summary>Distance and nearest set pixel of every pixel; <see cref="Nearest"/> is -1 everywhere for an empty mask.</summary>
-    public sealed class Field(int width, int[] squared, int[] nearest, bool empty)
+    public sealed class Field(int width, int[] squared, int[] nearest)
     {
         /// <summary>Squared distance, or <see cref="int.MaxValue"/> with nothing set.</summary>
         public readonly int[] Squared = squared;
 
         /// <summary>Index (y * width + x) of the nearest set pixel.</summary>
         public readonly int[] Nearest = nearest;
-
-        public readonly bool Empty = empty;
 
         public double Distance(int x, int y)
         {
@@ -32,7 +30,7 @@ public static class BodyRigDistance
         {
             Array.Fill(squared, int.MaxValue);
             Array.Fill(nearest, -1);
-            return new Field(width, squared, nearest, true);
+            return new Field(width, squared, nearest);
         }
 
         // Pass 1: per column, the nearest set row above or below, and how far.
@@ -111,7 +109,7 @@ public static class BodyRigDistance
             }
         }
 
-        return new Field(width, squared, nearest, false);
+        return new Field(width, squared, nearest);
     }
 
     private static long F(int x, int i, int[] g, int y, int width)

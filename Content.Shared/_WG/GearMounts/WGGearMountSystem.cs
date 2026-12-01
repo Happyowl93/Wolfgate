@@ -29,7 +29,7 @@ public sealed partial class WGGearMountSystem : EntitySystem
 
     private void OnStartup(Entity<WGGearMountsComponent> ent, ref ComponentStartup args)
     {
-        UpdateSlots(ent);
+        SetSlots(ent, ent.Comp.Mounts);
     }
 
     /// <summary>The slots go with the component, and what they hold is dropped.</summary>
@@ -42,7 +42,7 @@ public sealed partial class WGGearMountSystem : EntitySystem
     private void OnState(Entity<WGGearMountsComponent> ent, ref AfterAutoHandleStateEvent args)
     {
         if (ent.Comp.LifeStage >= ComponentLifeStage.Starting)
-            UpdateSlots(ent);
+            SetSlots(ent, ent.Comp.Mounts);
     }
 
     /// <summary>The mounts a body's parts have, of the types that exist, with those parts' indices.</summary>
@@ -82,17 +82,12 @@ public sealed partial class WGGearMountSystem : EntitySystem
 
         comp.Mounts = new List<WGGearMount>(mounts);
         Dirty(uid, comp);
-        UpdateSlots((uid, comp));
+        SetSlots(uid, comp.Mounts);
     }
 
     private bool Fits(EntityUid item, string type)
     {
         return TryComp<WGMountGearComponent>(item, out var gear) && gear.Fits.Contains(type);
-    }
-
-    private void UpdateSlots(Entity<WGGearMountsComponent> ent)
-    {
-        SetSlots(ent, ent.Comp.Mounts);
     }
 
     private void SetSlots(EntityUid uid, List<WGGearMount> mounts)

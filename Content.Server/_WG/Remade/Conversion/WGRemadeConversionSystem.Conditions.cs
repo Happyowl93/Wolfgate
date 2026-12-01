@@ -36,7 +36,8 @@ public sealed partial class WGRemadeConversionSystem
         var compatibility = Compatibility(corpse);
         var sex = CompOrNull<HumanoidAppearanceComponent>(corpse)?.Sex ?? Sex.Unsexed;
         var lightArmour = IsLightlyArmoured(corpse);
-        var legs = HasBothLegs(corpse);
+        // Both legs, or what a custom body has for them.
+        var legs = _body.WgCarriedWhole(corpse);
         var poison = CompOrNull<DamageableComponent>(corpse)?.Damage.DamageDict.GetValueOrDefault("Poison").Float() ?? 0f;
         var departments = Departments(corpse);
 
@@ -80,12 +81,6 @@ public sealed partial class WGRemadeConversionSystem
         }
 
         return true;
-    }
-
-    /// <summary>Whether a corpse has all it went on: both legs, or what a custom body has for them.</summary>
-    private bool HasBothLegs(EntityUid corpse)
-    {
-        return _body.WgCarriedWhole(corpse);
     }
 
     /// <summary>The departments of the corpse's job, from its ID card or else its mind. Null when neither says.</summary>

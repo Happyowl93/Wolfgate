@@ -231,7 +231,7 @@ public sealed class BodyRigBakerTest
             rig.Parts.Add(extra);
         }
 
-        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default with { MaxHolders = 4 }), Is.Null);
+        Assert.That(BodyRigRules.Validate(rig, BodyRigRules.Limits.Default), Is.Null);
 
         var baked = BodyRigBaker.Bake(rig, _human, BodyRigRules.AllPresent(rig));
         var showing = BodyRigRules.Showing(rig, BodyRigRules.AllPresent(rig));

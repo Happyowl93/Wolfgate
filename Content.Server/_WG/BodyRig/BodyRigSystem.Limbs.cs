@@ -220,16 +220,12 @@ public sealed partial class BodyRigSystem
         limbs.Shows[torsoPart] = torso;
         limbs.Core = BodyRigRules.Chain(rig, torsoPart);
         limbs.Stays = 0;
-        foreach (var (head, _) in _body.GetBodyChildrenOfType(uid, BodyPartType.Head, body))
+        if (headPart >= 0
+            && _body.GetBodyChildrenOfType(uid, BodyPartType.Head, body).FirstOrDefault().Id is { Valid: true } head)
         {
-            if (headPart >= 0)
-            {
-                limbs.Parts[head] = headPart;
-                limbs.Shows[headPart] = head;
-                limbs.Core |= BodyRigRules.Chain(rig, headPart) & ~(1UL << headPart);
-            }
-
-            break;
+            limbs.Parts[head] = headPart;
+            limbs.Shows[headPart] = head;
+            limbs.Core |= BodyRigRules.Chain(rig, headPart) & ~(1UL << headPart);
         }
 
         for (var i = 0; i < rig.Parts.Count; i++)
@@ -502,7 +498,7 @@ public sealed partial class BodyRigSystem
             return own;
 
         var carrying = _body.GetBodyChildrenOfType(uid, type, symmetry: side).Select(l => _body.GetParentPartOrNull(l.Id)).ToHashSet();
-        return carriers.Where(c => !carrying.Contains(c)).FirstOrDefault(torso);
+        return carriers.FirstOrDefault(c => !carrying.Contains(c), torso);
     }
 
     /// <summary>
@@ -732,10 +728,8 @@ public sealed partial class BodyRigSystem
     {
         foreach (var (leg, _) in _body.GetBodyChildrenOfType(body, BodyPartType.Leg, body.Comp))
         {
-            if (!TryComp<MovementBodyPartComponent>(leg, out var legSpeed))
-                continue;
-
-            return (legSpeed.WalkSpeed, legSpeed.SprintSpeed, legSpeed.Acceleration);
+            if (TryComp<MovementBodyPartComponent>(leg, out var speed))
+                return (speed.WalkSpeed, speed.SprintSpeed, speed.Acceleration);
         }
 
         return null;
@@ -744,7 +738,9 @@ public sealed partial class BodyRigSystem
     /// <summary>A limb of the custom body lost or put back: that part, and what hangs from it, shows or not.</summary>
     private void SetPresent(Entity<BodyRigLimbsComponent> ent, EntityUid part, bool present)
     {
-        if (!ent.Comp.Parts.TryGetValue(part, out var index)
+        // Limbs that move while the body is fitted must not cost it its mounts; the fit shows them all at its end.
+        if (!ent.Comp.Fitted
+            || !ent.Comp.Parts.TryGetValue(part, out var index)
             || TerminatingOrDeleted(ent)
             || !TryComp<HumanoidAppearanceComponent>(ent, out var humanoid))
             return;

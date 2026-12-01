@@ -340,7 +340,7 @@ public sealed class BodyRigLoopTest
         // Lost, the tail leaves no run of its own but the ear's.
         var present = BodyRigRules.AllPresent(rig) & ~(1UL << _tail);
         var lost = BodyRigBaker.Bake(rig, _human, present);
-        Assert.That(lost.Slices.Where(slice => slice.Loops).SelectMany(slice => slice.Owner).Where(owner => owner >= 0), Is.All.EqualTo(1));
+        Assert.That(lost.Slices.SelectMany(slice => slice.Owner).Where(owner => owner >= 0), Is.All.EqualTo(1));
 
         // In a frame of an animation the runs are the same, at rest only.
         var frame = Moved(_torso);
@@ -523,6 +523,6 @@ public sealed class BodyRigLoopTest
         Assert.That(BodyRigLoops.CountSheets(rig) > BodyRigRules.MaxLoopSheets, Is.EqualTo(refused));
         Assert.That(Check(rig), Is.EqualTo(refused ? "wg-body-rig-error-loop-sheets" : null));
         var slices = BodyRigLoops.Slices(rig, BodyRigLoops.Of(rig), Enumerable.Repeat(true, rig.Parts.Count).ToArray());
-        Assert.That(slices.Count(slice => slice.Loops), Is.EqualTo(parts));
+        Assert.That(slices.Count(slice => slice.Index % 2 == 1), Is.EqualTo(parts));
     }
 }

@@ -13,7 +13,7 @@ namespace Content.Client._WG.BodyRig;
 /// shipped sprites. Clothing maps must load without colour conversion.
 /// </summary>
 /// <remarks>Mounted once per resource manager, which can't unmount roots; see CustomMarkingResources.</remarks>
-public sealed class BodyRigResources : IContentRoot, IDisposable
+public sealed class BodyRigResources : IContentRoot
 {
     public static readonly ResPath Prefix = ResPath.Root / "WGBodyRig";
 
@@ -56,7 +56,6 @@ public sealed class BodyRigResources : IContentRoot, IDisposable
     bool IContentRoot.FileExists(ResPath path) => _root.FileExists(path);
     IEnumerable<ResPath> IContentRoot.FindFiles(ResPath path) => _root.FindFiles(path);
     IEnumerable<string> IContentRoot.GetRelativeFilePaths() => _root.GetRelativeFilePaths();
-    public void Dispose() => _root.Dispose();
 
     public static ResPath PathFor(string name)
     {

@@ -32,7 +32,7 @@ public sealed partial class StudioSamples
     private readonly IResourceCache _res = IoCManager.Resolve<IResourceCache>();
     private readonly IClickMapManager _clickMap = IoCManager.Resolve<IClickMapManager>();
     private readonly IPrototypeManager _proto = IoCManager.Resolve<IPrototypeManager>();
-    private readonly Dictionary<(ResPath, string, int), Vector2?> _middles = new();
+    private readonly Dictionary<(RSI.State, int), Vector2?> _middles = new();
 
     /// <summary>The item's sprite in a facing, if any, and where its middle is in the human frame.</summary>
     /// <param name="part">The part whose held item or gear mount it is, or null.</param>
@@ -57,12 +57,11 @@ public sealed partial class StudioSamples
                 break;
         }
 
-        var rsi = new ResPath($"/Textures/{path}");
-        if (Find(rsi, name) is not { } state)
+        if (Find(new ResPath($"/Textures/{path}"), name) is not { } state)
             return (textures, centre);
 
         textures.Add((state.GetFrame(DirectionOf(state, facing), 0), Color.White));
-        return (textures, Middle(rsi, name, facing) ?? centre);
+        return (textures, Middle(state, facing) ?? centre);
     }
 
     private static RsiDirection DirectionOf(RSI.State state, int facing)
@@ -76,18 +75,15 @@ public sealed partial class StudioSamples
     }
 
     /// <summary>The middle of a sprite's art in a facing; null when it draws nothing.</summary>
-    private Vector2? Middle(ResPath path, string name, int facing)
+    private Vector2? Middle(RSI.State state, int facing)
     {
-        if (Find(path, name) is not { } state)
-            return null;
-
-        if (!_middles.TryGetValue((path, name, facing), out var middle))
-            _middles[(path, name, facing)] = middle = Measure(state.RSI, name, DirectionOf(state, facing));
+        if (!_middles.TryGetValue((state, facing), out var middle))
+            _middles[(state, facing)] = middle = Measure(state.RSI, state.StateId, DirectionOf(state, facing));
 
         return middle;
     }
 
-    private Vector2? Measure(RSI rsi, string state, RsiDirection direction)
+    private Vector2? Measure(RSI rsi, RSI.StateId state, RsiDirection direction)
     {
         var sum = Vector2.Zero;
         var count = 0;

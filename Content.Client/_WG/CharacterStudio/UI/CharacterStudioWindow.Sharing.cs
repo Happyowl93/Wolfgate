@@ -40,11 +40,7 @@ public sealed partial class CharacterStudioWindow
             OnExport = WriteBody,
             OnImport = ImportBody,
         };
-        browser.OnClose += () =>
-        {
-            if (_browser == browser)
-                _browser = null;
-        };
+        browser.OnClose += () => _browser = null;
         _browser = browser;
         browser.OpenCentered();
     }

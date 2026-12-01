@@ -101,7 +101,7 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
         _picked = Column();
         _note = new Label { ClipText = true, HorizontalExpand = true, StyleClasses = { StyleWolfgate.StyleClassCreatorFieldLabel } };
         _newer = new Button { Text = Loc.GetString("wg-body-rig-admin-newer") };
-        _newer.OnPressed += _ => Ask(Math.Max(0, _state.Page - 1));
+        _newer.OnPressed += _ => Ask(_state.Page - 1);
         _older = new Button { Text = Loc.GetString("wg-body-rig-admin-older") };
         _older.OnPressed += _ => Ask(_state.Page + 1);
 

@@ -42,7 +42,6 @@ public sealed partial class CharacterStudioWindow
     private SpinBox _frameX = default!;
     private SpinBox _frameY = default!;
 
-    private Label _partTitle = default!;
     private LineEdit _partName = default!;
     private OptionButton _kind = default!;
     private OptionButton _side = default!;
@@ -174,7 +173,6 @@ public sealed partial class CharacterStudioWindow
 
     private Control BuildPartPanel()
     {
-        _partTitle = Heading("wg-character-studio-inspector-part");
         _partName = new LineEdit { IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
         _partName.OnTextEntered += _ => RenamePart();
         _partName.OnFocusExit += _ => RenamePart();
@@ -262,7 +260,7 @@ public sealed partial class CharacterStudioWindow
         });
         clothing.ToolTip = Loc.GetString("wg-character-studio-mode-clothing-tooltip");
         return Column(
-            _partTitle,
+            Heading("wg-character-studio-inspector-part"),
             Field("wg-character-studio-name", _partName),
             left,
             Row(clothing, advanced, same),
@@ -749,7 +747,7 @@ public sealed partial class CharacterStudioWindow
             {
                 var side = canvas * 2;
                 var png = file.Length <= BodyRigCodec.MaxBytes ? file.CopyToArray() : null;
-                if (png != null && BodyRigCodec.HasSize(png, side, side) && BodyRigCodec.FromPng(png, canvas, BodyRigPixels.Read) is { } pixels)
+                if (png != null && BodyRigCodec.FromPng(png, canvas, BodyRigPixels.Read) is { } pixels)
                     ImportPart(pixels);
                 else
                     SetStatus(Loc.GetString("wg-character-studio-error-import", ("size", side)), true);

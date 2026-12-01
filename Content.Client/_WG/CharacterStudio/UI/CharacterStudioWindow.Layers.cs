@@ -363,21 +363,12 @@ public sealed partial class CharacterStudioWindow
         _hidden.Clear();
         EditBody(body =>
         {
-            _pick = StudioPick.Part(part);
-            if (onto.Kind == StudioPickKind.Body)
-            {
-                body.Parts[part].Parent = -1;
-                return;
-            }
-
-            if (drop == StudioDrop.Onto)
-            {
-                body.Parts[part].Parent = onto.Id;
-                return;
-            }
-
-            body.Parts[part].Parent = body.Parts[onto.Id].Parent;
-            _pick = StudioPick.Part(StudioBody.Reorder(body, part, drop == StudioDrop.Before ? onto.Id : onto.Id + 1));
+            // The body's own row is only ever dropped onto.
+            body.Parts[part].Parent = onto.Kind == StudioPickKind.Body ? -1
+                : drop == StudioDrop.Onto ? onto.Id
+                : body.Parts[onto.Id].Parent;
+            _pick = StudioPick.Part(drop == StudioDrop.Onto ? part
+                : StudioBody.Reorder(body, part, drop == StudioDrop.Before ? onto.Id : onto.Id + 1));
         });
     }
 

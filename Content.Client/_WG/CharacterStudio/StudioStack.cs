@@ -14,7 +14,7 @@ namespace Content.Client._WG.CharacterStudio;
 /// </summary>
 public sealed class StudioStack : IDisposable
 {
-    private const int Depths = 3;
+    public const int Depths = 3;
 
     /// <summary>How strongly the other parts are drawn while the edited one is isolated.</summary>
     private const float IsolatedAlpha = 0.25f;
@@ -116,8 +116,6 @@ public sealed class StudioStack : IDisposable
             _ => BodyRigSystem.FrontKey,
         };
     }
-
-    public int Count => Depths;
 
     private void Clear()
     {

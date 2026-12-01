@@ -135,7 +135,6 @@ public sealed partial class CharacterStudioWindow
         _loopWhen.ToolTip = Loc.GetString("wg-character-studio-loop-when-tooltip");
         _loopRow = Row(FieldLabel("wg-character-studio-loop-when"), _loopWhen);
         _poseName = new LineEdit { HorizontalExpand = true, SelectAllOnFocus = true, IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
-        _poseName.ToolTip = Loc.GetString("wg-character-studio-pose-name-tooltip");
         _poseName.OnTextEntered += _ => RenamePose();
         _poseName.OnFocusExit += _ => RenamePose();
         _posePlay = Options<BodyRigPlay>("wg-character-studio-pose-play", play => EditPose(pose => pose.Play = play));
@@ -152,7 +151,6 @@ public sealed partial class CharacterStudioWindow
         _poseRow = Row();
         _poseRow.SeparationOverride = 2;
         _makeMotion = TextButton("wg-character-studio-motion-make", AddPose);
-        _makeMotion.ToolTip = Loc.GetString("wg-character-studio-motion-make-tooltip");
         _playMotion = new CustomMarkingIconButton("play", Loc.GetString("wg-character-studio-motion-play"), IconScale) { ToggleMode = true };
         _playMotion.AddStyleClass(StyleWolfgate.StyleClassCreatorToggle);
         _playMotion.OnToggled += args => SetPlayingMotion(args.Pressed);

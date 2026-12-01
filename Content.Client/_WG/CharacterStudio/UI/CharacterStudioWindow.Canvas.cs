@@ -1,5 +1,4 @@
 using System.Numerics;
-using Content.Client._WG.BodyRig;
 using Content.Client._WG.CustomMarkings;
 using Content.Client._WG.CustomMarkings.UI;
 using Content.Shared._WG.BodyRig;
@@ -62,6 +61,10 @@ public sealed partial class CharacterStudioWindow
         // Items are on the body, and in the frame picked; a marking's art is over the standing body.
         if (mode == StudioMode.Anchors && PickedMarking != null)
             Pick(StudioPick.Body);
+
+        // Both are for the standing body, though the frame picked isn't shown while a marking is.
+        if (mode is StudioMode.Clothing or StudioMode.Frame)
+            LeaveFrame();
 
         EndStroke();
         var rebuild = mode != _mode && (mode == StudioMode.Clothing || _mode == StudioMode.Clothing);
@@ -164,10 +167,11 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        // Alone, the part is drawn among the body's other parts only, without hair and markings over it.
-        if (_stack.Isolated || _body is not { } doll || !_entMan.TryGetComponent(doll, out SpriteComponent? sprite))
+        // Alone, the part is drawn among the body's other parts only, without hair and markings over it. So is a body
+        // that can't be worn as it is, as the doll then has its species' own.
+        if (_stack.Isolated || _body is not { } doll || _markings.RigOf(doll) == null || !_entMan.TryGetComponent(doll, out SpriteComponent? sprite))
         {
-            for (var depth = 0; depth < _stack.Count; depth++)
+            for (var depth = 0; depth < StudioStack.Depths; depth++)
             {
                 _stack.DrawDepth(handle, depth, box, art);
             }
@@ -182,7 +186,7 @@ public sealed partial class CharacterStudioWindow
             _markings.GetHairLayers((doll, sprite), leftOut);
 
         var from = 0;
-        for (var depth = 0; depth < _stack.Count; depth++)
+        for (var depth = 0; depth < StudioStack.Depths; depth++)
         {
             if (sprites.LayerMapTryGet((doll, sprite), StudioStack.LayerKey(depth), out var at, false))
             {
@@ -410,7 +414,6 @@ public sealed partial class CharacterStudioWindow
             }
 
             _dragFrom = stroke.Pixel;
-            _dragged = Vector2i.Zero;
             return;
         }
 
@@ -466,9 +469,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Whether moving a part that shows nothing in this facing moves something all the same.</summary>
     private bool MovesMore(int index)
     {
-        if (_doc.Body is not { } body)
-            return false;
-
+        var body = _doc.Body!;
         var part = body.Parts[index];
         return body.Animations.Exists(animation => animation.Frames.Exists(frame => frame.Get(index)?.Pixels != null))
                || _withAttached.Pressed

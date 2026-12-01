@@ -136,6 +136,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 ### Server
 
+- [`Content.Server/_WG/BodyRig/BarotraumaSystem.BodyRig.cs`](BarotraumaSystem.BodyRig.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigAdminEui.cs`](BodyRigAdminEui.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigBlockCommand.cs`](BodyRigBlockCommand.cs)
 - [`Content.Server/_WG/BodyRig/BodyRigLibraryCommand.cs`](BodyRigLibraryCommand.cs)

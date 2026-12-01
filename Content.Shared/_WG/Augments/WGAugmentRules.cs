@@ -349,14 +349,13 @@ public static class WGAugmentRules
     {
         if (Claims(claimed, place))
             return true;
-        if (choices.TryGetValue(place, out var choice)
-            && proto.TryIndex(choice.Augment, out var augment)
-            && augment.Kind == WGAugmentKind.Limb)
-            return augment.Part is not { } picked || SyntheticPart(picked, proto, factory);
-        if (choices.TryGetValue(place, out var plated)
-            && proto.TryIndex(plated.Augment, out var plating)
-            && plating.Kind == WGAugmentKind.Plating)
-            return true;
+        if (choices.TryGetValue(place, out var choice) && proto.TryIndex(choice.Augment, out var augment))
+        {
+            if (augment.Kind == WGAugmentKind.Limb)
+                return augment.Part is not { } picked || SyntheticPart(picked, proto, factory);
+            if (augment.Kind == WGAugmentKind.Plating)
+                return true;
+        }
 
         if (!customBody && LimbAbove(place.Slot) is { } carrier)
             above = new WGAugmentPlace(carrier, place.Index);

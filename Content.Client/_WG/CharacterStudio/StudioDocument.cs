@@ -209,9 +209,6 @@ public sealed class StudioDocument
 
     public void RemoveMarking(int key)
     {
-        if (Marking(key) == null)
-            return;
-
         Push();
         _state = _state with { Markings = _state.Markings.Where(m => m.Key != key).ToList() };
     }

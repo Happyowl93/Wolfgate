@@ -446,24 +446,23 @@ public sealed partial class BodyRigSystem : EntitySystem
         _adminLog.Add(LogType.Identity, LogImpact.Medium,
             $"{actor} {(blocked ? "blocked" : "unblocked")} custom body {hash}, first saved by {stored.Uploader}");
 
-        if (!blocked)
+        if (blocked)
+        {
+            _blocked.Add(hash);
+            var query = AllEntityQuery<HumanoidAppearanceComponent>();
+            while (query.MoveNext(out var uid, out var humanoid))
+            {
+                if (humanoid.BodyRig == hash)
+                    TakeOff((uid, humanoid));
+            }
+        }
+        else
         {
             _blocked.Remove(hash);
-            // Clients that were told there is none ask again.
-            RaiseNetworkEvent(new BodyRigArtEvent(hash, null, true));
-            await SendLibraries(stored.Owners);
-            return true;
         }
 
-        _blocked.Add(hash);
-        var query = AllEntityQuery<HumanoidAppearanceComponent>();
-        while (query.MoveNext(out var uid, out var humanoid))
-        {
-            if (humanoid.BodyRig == hash)
-                TakeOff((uid, humanoid));
-        }
-
-        RaiseNetworkEvent(new BodyRigArtEvent(hash, null));
+        // Once it is unblocked, clients that were told there is none ask again.
+        RaiseNetworkEvent(new BodyRigArtEvent(hash, null, !blocked));
         await SendLibraries(stored.Owners);
         return true;
     }

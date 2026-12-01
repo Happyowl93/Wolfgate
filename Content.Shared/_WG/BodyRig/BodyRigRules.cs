@@ -82,13 +82,6 @@ public static class BodyRigRules
         new[] { BodyRigWear.LFoot, BodyRigWear.RFoot, BodyRigWear.LLeg, BodyRigWear.RLeg },
     };
 
-    /// <summary>The warped slot whose map another slot borrows: armbands sit on the jumpsuit's sleeves.</summary>
-    private static readonly Dictionary<string, string> BorrowedMaps = new()
-    {
-        ["leftarmband"] = "jumpsuit",
-        ["rightarmband"] = "jumpsuit",
-    };
-
     /// <summary>The anchor each rigid slot is placed by.</summary>
     private static readonly Dictionary<string, BodyRigAnchorSlot> SlotAnchors = new()
     {
@@ -127,13 +120,10 @@ public static class BodyRigRules
         return !KeptLayers.Contains(layer);
     }
 
-    /// <summary>Index of a warped slot in <see cref="WarpedSlots"/>, following borrowed maps; -1 for a rigid slot.</summary>
+    /// <summary>Index of a warped slot in <see cref="WarpedSlots"/>, or -1 for a rigid slot. Armbands sit on the jumpsuit's sleeves.</summary>
     public static int WarpedIndex(string slot)
     {
-        if (BorrowedMaps.TryGetValue(slot, out var lender))
-            slot = lender;
-
-        return Array.IndexOf(WarpedSlots, slot);
+        return Array.IndexOf(WarpedSlots, slot is "leftarmband" or "rightarmband" ? "jumpsuit" : slot);
     }
 
     /// <summary>The anchor a rigid slot is placed by, or null for a slot drawn where a human wears it.</summary>
@@ -1056,8 +1046,7 @@ public static class BodyRigRules
             {
                 for (var i = 0; i < rig.Parts.Count; i++)
                 {
-                    if (showing is { } shows && !shows[i]
-                        || rig.Parts[i].Pixels[PixelIndex(rig.Canvas, facing, x, y) + 3] < SolidAlpha)
+                    if (showing?[i] == false || rig.Parts[i].Pixels[PixelIndex(rig.Canvas, facing, x, y) + 3] < SolidAlpha)
                         continue;
 
                     shown++;

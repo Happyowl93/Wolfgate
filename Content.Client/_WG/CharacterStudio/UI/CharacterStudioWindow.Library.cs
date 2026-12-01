@@ -58,7 +58,7 @@ public sealed partial class CharacterStudioWindow
     private TimeSpan _nextMarkingSave;
 
     /// <summary>The body as it was when Save was pressed, which is what is sent and what the answer is about.</summary>
-    private (int Key, BodyRigData Body, int Entry, string? Hash, string Name, bool Changed)? _sentBody;
+    private (int Key, BodyRigData Body, int Entry, string? Hash, string Name, string SentName, bool Changed)? _sentBody;
 
     private StudioMarking? _sentMarking;
 
@@ -246,9 +246,9 @@ public sealed partial class CharacterStudioWindow
     private void LoadBody(string hash, int entry, string name, bool step)
     {
         EndStroke();
+        StopLoading();
         if (!_bodies.TryGetBody(hash, out var body))
         {
-            StopLoading();
             _loading = (hash, entry, name, step);
             if (_bodies.IsMissing(hash))
             {
@@ -260,7 +260,6 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        StopLoading();
         if (!step)
             _unread = null;
 
@@ -373,7 +372,9 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        if (_doc.Body is { } body && BodyRigRules.Validate(StudioDocument.Copy(body), _bodies.Limits) is { } error)
+        // A body that isn't sent again was accepted when it was saved, whatever the limits are now.
+        var sendsBody = _doc.BodyChanged || _doc.BodyUnsaved && _doc.BodyEntry == 0;
+        if (sendsBody && BodyRigRules.Validate(StudioDocument.Copy(_doc.Body!), _bodies.Limits) is { } error)
         {
             ShowFault(error);
             return;
@@ -397,8 +398,7 @@ public sealed partial class CharacterStudioWindow
         _freshMarking = null;
         if (_doc.BodyUnsaved)
         {
-            // A body that is only renamed isn't sent again.
-            _sentBody = (_doc.BodyKey, _doc.Body!, _doc.BodyEntry, _doc.SourceHash, _doc.BodyName, _doc.BodyChanged || _doc.BodyEntry == 0);
+            _sentBody = (_doc.BodyKey, _doc.Body!, _doc.BodyEntry, _doc.SourceHash, _doc.BodyName, _doc.BodyName, sendsBody);
             _queue.Enqueue(null);
         }
 
@@ -429,12 +429,6 @@ public sealed partial class CharacterStudioWindow
             }
 
             _freshMarking = marking.Key;
-            if (marking.Entry is { } entry && entry.Name == marking.Name)
-            {
-                var name = CustomMarkingRules.CleanName(Loc.GetString("wg-character-studio-part-copied", ("name", MarkingName(marking))));
-                _doc.UpdateMarking(marking.Key, m => m with { Name = name });
-            }
-
             _queue.Enqueue(marking.Key);
         }
         else if (_doc.Body is { } body)
@@ -445,10 +439,11 @@ public sealed partial class CharacterStudioWindow
                 return;
             }
 
-            if (_doc.BodyEntry != 0 && _doc.BodyName == _doc.SourceName)
-                _doc.BodyName = BodyRigRules.CleanName(Loc.GetString("wg-character-studio-part-copied", ("name", _doc.BodyName)));
+            var name = _doc.BodyName;
+            if (_doc.BodyEntry != 0 && name == _doc.SourceName)
+                name = Loc.GetString("wg-character-studio-part-copied", ("name", name));
 
-            _sentBody = (_doc.BodyKey, body, 0, _doc.SourceHash, _doc.BodyName, true);
+            _sentBody = (_doc.BodyKey, body, 0, _doc.SourceHash, _doc.BodyName, name, true);
             _queue.Enqueue(null);
         }
         else
@@ -522,7 +517,7 @@ public sealed partial class CharacterStudioWindow
     private void SendBody()
     {
         var sent = _sentBody!.Value;
-        var name = BodyRigRules.CleanName(sent.Name);
+        var name = BodyRigRules.CleanName(sent.SentName);
         if (name.Length == 0)
             name = Loc.GetString("wg-character-studio-body-default");
 
@@ -548,7 +543,11 @@ public sealed partial class CharacterStudioWindow
         // Unchanged art isn't sent again: the server keeps what the entry has.
         _sentMarking = marking;
         var fresh = _freshMarking == key;
-        _markingRequest = _markings.Save(fresh ? 0 : marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(marking.Name), marking.Placement,
+        var name = marking.Name;
+        if (fresh && marking.Entry?.Name == name)
+            name = Loc.GetString("wg-character-studio-part-copied", ("name", MarkingName(marking)));
+
+        _markingRequest = _markings.Save(fresh ? 0 : marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(name), marking.Placement,
             fresh || SendsArt(marking) ? marking.Art : null, marking.Slot);
         _nextMarkingSave = _timing.RealTime + MarkingPause;
     }
@@ -591,8 +590,13 @@ public sealed partial class CharacterStudioWindow
         if (sent.Art != null)
             _markings.Remember(saved.Hash, sent.Art);
 
+        // The character may wear the entry's own art, put on in the creator since it was opened here.
         var worn = new CustomMarking(saved.Hash, saved.Placement);
-        if (sent.Worn is { } old && old != worn)
+        CustomMarking? before = sent.Worn;
+        if (before == null && _freshMarking != sent.Key && sent.Entry is { } entry)
+            before = new CustomMarking(entry.Hash, entry.Placement);
+
+        if (before is { } old && old != worn)
             _swapped[old] = worn;
 
         // What was drawn on it since it was sent is still unsaved.

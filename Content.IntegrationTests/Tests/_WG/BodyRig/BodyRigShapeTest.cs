@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Atmos.Components;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._DV.Clothing.Events;
@@ -271,6 +272,24 @@ public sealed class BodyRigShapeTest : InteractionTest
         });
     }
 
+    /// <summary>Without a head a suit alone holds the pressure, as soon as the body is worn and until it is taken off.</summary>
+    [Test]
+    public async Task HeadlessNeedsNoHelmet()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var barotrauma = SEntMan.EnsureComponent<BarotraumaComponent>(SPlayer);
+            barotrauma.ProtectionSlots = new List<string> { "head", "outerClothing" };
+            var suit = SEntMan.SpawnEntity("ClothingOuterHardsuitEngineering", SEntMan.GetCoordinates(TargetCoords));
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(SPlayer, suit, "outerClothing", force: true), Is.True);
+            Assert.That(barotrauma.LowPressureMultiplier, Is.EqualTo(1f));
+            Fit(Headless());
+            Assert.That(barotrauma.LowPressureMultiplier, Is.Not.EqualTo(1f));
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.That(barotrauma.LowPressureMultiplier, Is.EqualTo(1f));
+        });
+    }
+
     /// <summary>A vest protects what is drawn in it: not a segment, unless that wears the vest, and what covers legs wraps it.</summary>
     [Test]
     public async Task ArmorProtectsWhatIsDrawnInIt()
@@ -313,6 +332,26 @@ public sealed class BodyRigShapeTest : InteractionTest
             bare.Parts[bare.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso)].WearAll(BodyRigWear.None);
             Fit(bare);
             Assert.That(armor.Protects((suit, comp), torso, SEntMan.GetComponent<BodyPartComponent>(torso)), Is.False);
+
+            // On a body of no such make it is armoured as any limb there.
+            comp.Coverage = new HashSet<BodyPartType> { BodyPartType.Arm };
+            var unarmed = _human.Clone();
+            unarmed.Parts[unarmed.Parts.FindIndex(p => p.Kind == BodyRigKind.Arm && p.Side == BodyRigSide.Left)].WearAll(BodyRigWear.None);
+            Fit(unarmed);
+            var other = SEntMan.SpawnEntity("MobHuman", SEntMan.GetCoordinates(TargetCoords));
+            var arm = Arm(SPlayer);
+            var armPart = SEntMan.GetComponent<BodyPartComponent>(arm);
+            var theirs = Arm(other);
+            var (parent, armSlot) = _bodies.GetParentPartAndSlotOrNull(theirs)!.Value;
+            var (own, ownSlot) = _bodies.GetParentPartAndSlotOrNull(arm)!.Value;
+            Assert.That(armor.Protects((suit, comp), arm, armPart), Is.False);
+            Assert.That(_bodies.DetachPart(parent, armSlot, theirs), Is.True);
+            Assert.That(_bodies.DetachPart(own, ownSlot, arm), Is.True);
+            Assert.That(_bodies.AttachPart(parent, armSlot, arm), Is.True);
+            Assert.That(armor.Protects((suit, comp), arm, armPart), Is.True);
+            comp.Coverage = new HashSet<BodyPartType> { BodyPartType.Torso, BodyPartType.Leg };
+
+            EntityUid Arm(EntityUid body) => _bodies.GetBodyChildrenOfType(body, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
 
             // A head that isn't drawn is in the torso.
             var head = Only(BodyPartType.Head);

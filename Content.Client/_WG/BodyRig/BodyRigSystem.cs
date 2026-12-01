@@ -37,9 +37,6 @@ public sealed partial class BodyRigSystem : EntitySystem
 
     private const int MaxRequested = 16;
 
-    /// <summary>Prefix of a body made in the builder and not saved, which only this client knows.</summary>
-    public const string LocalPrefix = "local-";
-
     private BodyRigResources _resources = default!;
     /// <summary>Wound textures that tile, brute then burn; null where they didn't load.</summary>
     private byte[]?[]? _woundTextures;
@@ -107,7 +104,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Keeps a body made in the builder under a key only this client knows, for the preview doll to wear.</summary>
     public string RegisterLocal(BodyRigData rig)
     {
-        var key = $"{LocalPrefix}{++_localCount}";
+        var key = $"local-{++_localCount}";
         _bodies[key] = rig.Clone();
         return key;
     }
@@ -115,9 +112,6 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Forgets a body registered with <see cref="RegisterLocal"/>.</summary>
     public void ForgetLocal(string key)
     {
-        if (!key.StartsWith(LocalPrefix))
-            return;
-
         _bodies.Remove(key);
         EvictAll(key);
     }
@@ -525,8 +519,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             return null;
         }
 
-        KeepCloth(cloth, baked);
-        return (body, maps, (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(baked.Canvas) + cloth.Bytes);
+        return (body, maps, (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(baked.Canvas) + KeepCloth(cloth, baked));
     }
 
     /// <summary>

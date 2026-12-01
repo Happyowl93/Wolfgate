@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace Content.Shared._WG.BodyRig;
 
 /// <summary>A part that loops play on and all attached to it, which the sprite draws on layers of their own.</summary>
@@ -45,8 +47,6 @@ public sealed class BodyRigSlice
 
     /// <summary>Its sheet in each step of what it draws; only the first, at rest, for one that draws no looping part.</summary>
     public readonly List<byte[]> Sheets = new();
-
-    public bool Loops => Index % 2 == 1;
 }
 
 /// <summary>Which parts of a body loop, and how it is drawn so that they can.</summary>
@@ -208,28 +208,9 @@ public static class BodyRigLoops
     public static int CountSheets(BodyRigData rig)
     {
         var looped = Of(rig);
-        if (looped.Count == 0)
-            return 0;
-
-        var showing = new bool[rig.Parts.Count];
-        Array.Fill(showing, true);
-        var sheets = 0;
-        foreach (var slice in Slices(rig, looped, showing))
-        {
-            if (slice.Index == 0)
-                continue;
-
-            var steps = 1;
-            foreach (var owner in slice.Owner)
-            {
-                if (owner >= 0)
-                    steps = Math.Max(steps, looped[owner].Steps);
-            }
-
-            sheets += steps;
-        }
-
-        return sheets;
+        return Slices(rig, looped, BodyRigRules.Showing(rig, BodyRigRules.AllPresent(rig)))
+            .Where(slice => slice.Index > 0)
+            .Sum(slice => slice.Owner.Max(owner => owner < 0 ? 1 : looped[owner].Steps));
     }
 
     /// <summary>

@@ -151,8 +151,7 @@ public sealed partial class BodyRigSystem
 
     private async void Preload(string hash, ICommonSession player)
     {
-        if (!_decoded.ContainsKey(hash))
-            await TryGetBody(hash, () => player.Status != SessionStatus.Disconnected);
+        await TryGetBody(hash, () => player.Status != SessionStatus.Disconnected);
     }
 
     /// <summary>The bodies of a player's characters.</summary>

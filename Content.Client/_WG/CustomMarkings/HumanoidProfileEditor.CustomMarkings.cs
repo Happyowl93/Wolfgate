@@ -51,7 +51,7 @@ public sealed partial class HumanoidProfileEditor
 
     private void OpenCustomMarkings()
     {
-        CloseCustomMarkings();
+        CloseCustomMarkingLibrary();
         if (Profile == null)
             return;
 

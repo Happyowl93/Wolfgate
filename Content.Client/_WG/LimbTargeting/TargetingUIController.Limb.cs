@@ -55,12 +55,10 @@ public sealed partial class TargetingUIController
     }
 
     /// <summary>The zone already targeted was picked again: aims at the next of its limbs.</summary>
-    private void WgCycleLimb(TargetBodyPart part, byte current)
+    private void WgCycleLimb(TargetBodyPart part)
     {
-        if (!WGLimbTargeting.HasLimbs(part))
-            return;
-
-        WgSetLimb(part, WGLimbTargeting.Next(_wgAimed.Part == part ? _wgAimed.Limb : current));
+        if (WGLimbTargeting.HasLimbs(part))
+            WgSetLimb(part, WGLimbTargeting.Next(_wgAimed.Limb));
     }
 
     /// <summary>Aims at one limb of a zone, or at any with 0.</summary>

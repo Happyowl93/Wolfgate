@@ -688,7 +688,6 @@ public sealed class BodyRigRulesTest
         }
 
         var field = BodyRigDistance.Compute(mask, width, height);
-        Assert.That(field.Empty, Is.EqualTo(Array.IndexOf(mask, true) < 0));
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)

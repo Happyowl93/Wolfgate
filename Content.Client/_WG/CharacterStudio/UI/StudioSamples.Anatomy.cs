@@ -6,7 +6,6 @@ using Content.Shared._WG.Genitals.Components;
 using Content.Shared._WG.Genitals.Prototypes;
 using Robust.Client.Graphics;
 using Robust.Shared.Graphics.RSI;
-using Robust.Shared.Prototypes;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
@@ -37,7 +36,7 @@ public sealed partial class StudioSamples
 
             textures.Add((state.GetFrame((RsiDirection) facing, 0), organ.Color));
             // Seen from behind there is nothing, and it is dragged by where it is from the front.
-            middle = Middle(path, name, facing) ?? Middle(path, name, (int) RsiDirection.South) ?? middle;
+            middle = Middle(state, facing) ?? Middle(state, (int) RsiDirection.South) ?? middle;
         }
 
         return (textures, middle ?? new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2);

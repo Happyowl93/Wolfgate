@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server.Atmos.EntitySystems;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Modsuits.Components;
@@ -23,6 +24,7 @@ namespace Content.Server._WG.BodyRig;
 // takes more before it comes off; but all its limbs together take no more than a human's, so none is a better tank.
 public sealed partial class BodyRigSystem
 {
+    [Dependency] private BarotraumaSystem _barotrauma = default!;
     [Dependency] private FixtureSystem _fixtures = default!;
     [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -49,6 +51,7 @@ public sealed partial class BodyRigSystem
         SetFixtures((ent, shape), silhouette, size);
         _shape.SetSize((ent, shape), size);
         EmptyClosed((ent, shape));
+        _barotrauma.WgRefresh(ent);
     }
 
     /// <summary>Gives a body the fixtures of its species back.</summary>
@@ -60,6 +63,7 @@ public sealed partial class BodyRigSystem
         SetFixtures((uid, shape), 0, 1f);
         _shape.SetSize((uid, shape), 1f);
         RemComp(uid, shape);
+        _barotrauma.WgRefresh(uid);
     }
 
     /// <summary>
@@ -106,18 +110,16 @@ public sealed partial class BodyRigSystem
             return 1f;
 
         var human = 0f;
-        foreach (var (type, side) in HumanLimbs.Keys)
-        {
-            if (type is not (BodyPartType.Tail or BodyPartType.Segment))
-                human += Stock(type, side);
-        }
-
         var own = 0f;
         foreach (var (type, side) in HumanLimbs.Keys)
         {
+            var stock = Stock(type, side);
+            if (type is not (BodyPartType.Tail or BodyPartType.Segment))
+                human += stock;
+
             foreach (var part in BodyRigRules.Limbs(rig, type, side))
             {
-                own += Stock(type, side) * BodyRigSize.Toughness(rig.Parts[part]);
+                own += stock * BodyRigSize.Toughness(rig.Parts[part]);
             }
         }
 

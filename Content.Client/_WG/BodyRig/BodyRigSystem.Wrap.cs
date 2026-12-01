@@ -141,19 +141,20 @@ public sealed partial class BodyRigSystem
         return _swatches[garment] = swatch;
     }
 
-    /// <summary>Keeps what maps of garments are made from, of the slots that wrap.</summary>
-    private static void KeepCloth(BodyRigCloth cloth, BodyRigBaked baked)
+    /// <summary>Keeps what maps of garments are made from, of the slots that wrap. Returns the size of it.</summary>
+    private static long KeepCloth(BodyRigCloth cloth, BodyRigBaked baked)
     {
-        cloth.Bytes = 0;
+        var bytes = 0L;
         for (var s = 0; s < cloth.Slots.Length; s++)
         {
-            cloth.Slots[s] = null;
             if (baked.Tones[s] is not { } tones)
                 continue;
 
             cloth.Slots[s] = (baked.Maps[s], tones);
-            cloth.Bytes += baked.Maps[s].Length + tones.Length;
+            bytes += baked.Maps[s].Length + tones.Length;
         }
+
+        return bytes;
     }
 
     /// <summary>Lets go of the maps made for garments.</summary>
@@ -171,7 +172,6 @@ public sealed partial class BodyRigSystem
     {
         DropMade(cloth);
         Array.Clear(cloth.Slots);
-        cloth.Bytes = 0;
     }
 
     private bool CoversLegs(RSI rsi, RSI.StateId state)
@@ -216,7 +216,4 @@ public sealed class BodyRigCloth
 
     /// <summary>The maps made so far, by slot and the worn state they are for; null for one that didn't load.</summary>
     public readonly Dictionary<(int Slot, RSI Rsi, RSI.StateId State), RSI?> Made = new();
-
-    /// <summary>The size of what the maps are made from.</summary>
-    public long Bytes;
 }

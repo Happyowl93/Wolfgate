@@ -214,7 +214,6 @@ public static class BodyRigFabric
 
                 laid[o] = (byte) (128 + texel % frame - x / scale);
                 laid[o + 1] = (byte) (128 + texel / frame - y / scale);
-                laid[o + 2] = 0;
                 laid[o + 3] = 255;
             }
         }

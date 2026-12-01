@@ -99,7 +99,6 @@ public static class BodyRigFire
                     var o = BodyRigRules.PixelIndex(canvas, facing, x, y);
                     map[o] = (byte) (128 + from - x / scale);
                     map[o + 1] = (byte) (128 + sy - y / scale);
-                    map[o + 2] = 0;
                     map[o + 3] = 255;
                 }
             }

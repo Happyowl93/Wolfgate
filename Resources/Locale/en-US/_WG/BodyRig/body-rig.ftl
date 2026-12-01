@@ -38,7 +38,7 @@ wg-body-rig-error-movers = A maximum of { $movers } parts can support the body.
 wg-body-rig-error-budget = The body costs too many points. A body can cost a maximum of { $budget } points.
 wg-body-rig-error-mounts = The body has too many gear mounts for this server.
 wg-body-rig-error-core = You can attach the torso and the head only to each other, to decorations, or to body segments. These body segments must not hold items or support the body.
-wg-body-rig-error-crowded = Each side can have a maximum of { $limbs } arms, { $limbs } hands, { $limbs } legs and { $limbs } feet. A body can have a maximum of { $limbs } tails and body segments together.
+wg-body-rig-error-crowded = Each side can have a maximum of { $limbs } limbs of one type: arms, hands, legs or feet. A body can have a maximum of { $limbs } tails and body segments together.
 wg-body-rig-error-mount = A part has a gear mount that is not available.
 wg-body-rig-error-abilities = A decoration, the torso or the head cannot hold items or support the body.
 wg-body-rig-error-anchor = An anchor is too far from its initial position.
@@ -71,7 +71,7 @@ wg-body-rig-error-unlisted = An admin removed this item from the shared library.
 wg-body-rig-error-banned = An admin does not let you share bodies and parts.
 wg-body-rig-error-disabled = Custom bodies are off on this server.
 wg-body-rig-error-cooldown = You did that too quickly. Wait, then try again.
-wg-body-rig-error-failed = The server could not save the body. Try again.
+wg-body-rig-error-failed = The server did not save the body. Try again.
 
 ## Admin
 
@@ -133,7 +133,7 @@ wg-body-rig-admin-ban-tooltip = Removes all the items of { $player } from the sh
 wg-body-rig-admin-unban = Let player share
 wg-body-rig-admin-unban-tooltip = Lets { $player } share bodies and parts again.
 wg-body-rig-admin-sure = Confirm?
-wg-body-rig-admin-missing = The art is missing or is damaged.
+wg-body-rig-admin-missing = The art is missing or damaged.
 wg-body-rig-admin-whole = Full body
 wg-body-rig-admin-walk = Walk
 wg-body-rig-admin-frame = { $animation }, frame { $number }
@@ -165,5 +165,5 @@ wg-body-rig-limb-kind = { $side ->
 surgery-popup-step-WGSurgeryStepReattachLimb = {$user} attaches a limb to {$target}'s {$part}.
 surgery-popup-step-WGSurgeryStepSealLimb = {$user} seals the wounds on {$target}'s {$part}.
 
-wg-body-rig-spawn-wait = The server did not load your custom body yet. You will join the round when the body is ready.
+wg-body-rig-spawn-wait = The server did not load your custom body yet. You join the round when the body is ready.
 wg-body-rig-slot-closed = This body has no part that can wear that.

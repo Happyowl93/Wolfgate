@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared.Body.Part;
 using Content.Shared.Inventory;
 
@@ -70,14 +71,7 @@ public static class BodyRigSize
             }
         }
 
-        var count = 0;
-        foreach (var pixel in shown)
-        {
-            if (pixel)
-                count++;
-        }
-
-        return count;
+        return shown.Count(pixel => pixel);
     }
 
     /// <summary>How many pixels a part shows over all facings.</summary>

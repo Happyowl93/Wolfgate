@@ -126,11 +126,13 @@ public sealed class StudioLayerTree : BoxContainer
     {
         StudioLayerRow? target = null;
         var drop = StudioDrop.None;
+        // Rows scrolled out of view aren't there to be dropped on.
+        var inView = Parent == null || UIBox2.FromDimensions(Parent.GlobalPosition, Parent.Size).Contains(at);
         foreach (var row in _rows)
         {
             row.Drop = StudioDrop.None;
             var y = at.Y - row.GlobalPosition.Y;
-            if (y < 0 || y >= row.Height)
+            if (!inView || y < 0 || y >= row.Height)
                 continue;
 
             // The top and bottom quarters of a part's row are between it and its neighbours.
@@ -139,7 +141,7 @@ public sealed class StudioLayerTree : BoxContainer
                 : y >= row.Height * 3 / 4 ? StudioDrop.After
                 : StudioDrop.Onto;
 
-            if (row.Layer.Kind == StudioPickKind.Marking || CanDrop != null && !CanDrop(part, row.Layer, drop))
+            if (CanDrop?.Invoke(part, row.Layer, drop) == false)
                 drop = StudioDrop.None;
 
             target = row;
@@ -295,9 +297,7 @@ public sealed class StudioLayerRow : ContainerButton
             return;
 
         _pressedAt = null;
-        var dragged = _dragging;
-        _dragging = false;
-        if (dragged)
+        if (_dragging)
             _tree.Drag(Layer.Id, GlobalPosition + args.RelativePosition, true);
         else
             _tree.Pick(Layer);

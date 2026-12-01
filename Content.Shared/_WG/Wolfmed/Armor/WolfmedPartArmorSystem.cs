@@ -1,5 +1,6 @@
 using Content.Shared.Armor;
 using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Inventory;
 using Content.Shared._Onyx.Wounds;
@@ -24,6 +25,7 @@ namespace Content.Shared._WG.Wolfmed.Armor;
 /// </remarks>
 public sealed partial class WolfmedPartArmorSystem : EntitySystem
 {
+    [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private WoundTargetResolver _targets = default!;
 
@@ -76,12 +78,12 @@ public sealed partial class WolfmedPartArmorSystem : EntitySystem
     /// </summary>
     public BodyPartType[]? Worn(EntityUid item, EntityUid part)
     {
-        if (CompOrNull<BodyPartComponent>(part)?.Body is { } body
-            && _targets.IsHidden(body, part)
-            && _targets.TryResolveExact(body, TargetBodyPart.Torso, out var torso))
-        {
+        // A custom body's limb that was put on another body is armoured as that one's.
+        if (CompOrNull<BodyPartComponent>(part)?.Body is not { } body || !_body.WgHasCustomBody(body))
+            return null;
+
+        if (_targets.IsHidden(body, part) && _targets.TryResolveExact(body, TargetBodyPart.Torso, out var torso))
             return Worn(item, torso) ?? InTorso;
-        }
 
         if (!TryComp<BodyRigWearsComponent>(part, out var wears)
             || !_containers.TryGetContainingContainer((item, null, null), out var slot)

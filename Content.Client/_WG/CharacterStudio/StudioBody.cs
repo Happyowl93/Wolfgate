@@ -464,15 +464,7 @@ public static partial class StudioBody
     /// <summary>Whether a part can be attached to another: not to itself or to what hangs from it.</summary>
     public static bool CanAttach(BodyRigData body, int index, int parent)
     {
-        for (var steps = 0; parent >= 0 && steps <= body.Parts.Count; steps++)
-        {
-            if (parent == index)
-                return false;
-
-            parent = body.Parts[parent].Parent;
-        }
-
-        return true;
+        return !BodyRigLoops.IsUnder(body, parent, index);
     }
 
     /// <summary>Moves a part to another place in the list and returns its new index.</summary>
