@@ -280,7 +280,7 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(Doc.BodyUnsaved, Is.False);
         Assert.That(Doc.Markings[0].Unsaved, Is.False);
 
-        Task<byte[]?> loading = default!;
+        Task<byte[]> loading = default!;
         await Server.WaitPost(() => loading = server.GetData(_profile.BodyRig!));
         await WaitFor(() => loading.IsCompleted);
         var stored = BodyRigCodec.Decode(await loading, Content.Server._WG.BodyRig.BodyRigPixels.Read);
@@ -529,7 +529,7 @@ public sealed class CharacterStudioTest : InteractionTest
             Assert.That(Layer(0, "jumpsuit").ActualRsi!.Size, Is.EqualTo(Layer(0, "shoes").ActualRsi!.Size));
         });
 
-        string? Map(int doll, string slot)
+        string Map(int doll, string slot)
         {
             return Layer(doll, slot).State.Name;
         }
@@ -579,7 +579,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 var hat = CEntMan.SpawnEntity("ClothingHeadHatBeret", Robust.Shared.Map.MapCoordinates.Nullspace);
                 Assert.That(inventory.TryEquip(doll, hat, "head", true, true), Is.True);
                 Assert.That(inventory.TryEquip(doll, CEntMan.SpawnEntity(item, Robust.Shared.Map.MapCoordinates.Nullspace), slot, true, true), Is.True, item);
-                raise.Invoke(_window, new object?[] { doll, null });
+                raise.Invoke(_window, new object[] { doll, null });
                 Assert.That(CEntMan.Deleted(hat), Is.True, item);
                 Assert.That(inventory.TryGetSlotEntity(doll, "head", out _), Is.True, item);
                 if (slot == "back")
@@ -601,9 +601,9 @@ public sealed class CharacterStudioTest : InteractionTest
         await RunTicks(10);
         Assert.That(await Head(2), Is.Null);
 
-        async Task<string?> Head(int doll)
+        async Task<string> Head(int doll)
         {
-            string? worn = null;
+            string worn = null;
             await Client.WaitPost(() =>
             {
                 if (CEntMan.System<InventorySystem>().TryGetSlotEntity(others[doll]!.Value, "head", out var item))
@@ -1053,7 +1053,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 foreach (var species in Client.ProtoMan.EnumeratePrototypes<SpeciesPrototype>().Where(s => s.RoundStart))
                 {
                     _profile = HumanoidCharacterProfile.DefaultWithSpecies(species.ID);
-                    var body = (BodyRigData?) make.Invoke(_window, null);
+                    var body = (BodyRigData) make.Invoke(_window, null);
                     Assert.That(body, Is.Not.Null, $"{species.ID} has no body to start from.");
                     if (body == null)
                         continue;
@@ -1079,7 +1079,7 @@ public sealed class CharacterStudioTest : InteractionTest
     }
 
     /// <summary>The state a species' eyes are drawn with, or null when it has none.</summary>
-    private string? EyesLayer(string species)
+    private string EyesLayer(string species)
     {
         var sprites = Client.ProtoMan.Index<SpeciesPrototype>(species).SpriteSet;
         var layers = Client.ProtoMan.Index<HumanoidSpeciesBaseSpritesPrototype>(sprites).Sprites;
@@ -1764,7 +1764,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         // A profile can't wear a part.
         var server = SEntMan.System<ServerBodyRigSystem>();
-        Task<BodyRigData?> loading = default!;
+        Task<BodyRigData> loading = default!;
         await Server.WaitPost(() => loading = server.GetBody(entry!.Hash));
         await WaitFor(() => loading.IsCompleted);
         Assert.That(await loading, Is.Null, "A part is no body.");
@@ -1786,7 +1786,7 @@ public sealed class CharacterStudioTest : InteractionTest
 
         await Client.WaitPost(() => bodies.Publish(entry!.Id, true));
         await WaitFor(() => bodies.Library!.Any(e => e.Id == entry!.Id && e.Published));
-        BodyRigSharedEvent? shared = null;
+        BodyRigSharedEvent shared = null;
         await Client.WaitPost(() =>
         {
             bodies.SharedReceived += ev => shared = ev;
@@ -1959,7 +1959,7 @@ public sealed class CharacterStudioTest : InteractionTest
         });
     }
 
-    private object? Value(string field)
+    private object Value(string field)
     {
         return typeof(CharacterStudioWindow).GetField(field, Private)!.GetValue(_window);
     }
@@ -1971,7 +1971,7 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(button.VisibleInTree, Is.True);
         var args = new BaseButton.ButtonEventArgs(button, new GUIBoundKeyEventArgs(Robust.Shared.Input.EngineKeyFunctions.UIClick,
             Robust.Shared.Input.BoundKeyState.Down, default, false, Vector2.Zero, Vector2.Zero));
-        var pressed = (Action<BaseButton.ButtonEventArgs>?) typeof(BaseButton).GetField("OnPressed", Private)!.GetValue(button);
+        var pressed = (Action<BaseButton.ButtonEventArgs>) typeof(BaseButton).GetField("OnPressed", Private)!.GetValue(button);
         pressed!.Invoke(args);
     }
 
@@ -2179,7 +2179,7 @@ public sealed class CharacterStudioTest : InteractionTest
             });
             await WaitFor(() => bodies.Library?.Any(e => e.Name == "Raised") == true);
             var entry = bodies.Library!.Single(e => e.Name == "Raised");
-            Task<BodyRigData?> read = default!;
+            Task<BodyRigData> read = default!;
             await Server.WaitPost(() => read = server.GetBody(entry.Hash));
             await WaitFor(() => read.IsCompleted);
             Assert.That((await read)?.Parts.Count(p => p.Mount.Length > 0), Is.EqualTo(4));

@@ -329,7 +329,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             var prototypes = Server.ResolveDependency<IPrototypeManager>();
             ArmorComponent Armor(string id)
             {
-                Assert.That(prototypes.Index<EntityPrototype>(id).TryComp(out ArmorComponent? armor, SEntMan.ComponentFactory), Is.True);
+                Assert.That(prototypes.Index<EntityPrototype>(id).TryComp(out ArmorComponent armor, SEntMan.ComponentFactory), Is.True);
                 return armor!;
             }
 
@@ -898,7 +898,7 @@ public sealed class BodyRigOddBodiesTest : InteractionTest
             .ToList();
     }
 
-    private SpriteComponent.Layer? Layer(string key)
+    private SpriteComponent.Layer Layer(string key)
     {
         var sprite = CEntMan.GetComponent<SpriteComponent>(CPlayer);
         return sprite.LayerMapTryGet(key, out var index) ? (SpriteComponent.Layer) sprite[index] : null;

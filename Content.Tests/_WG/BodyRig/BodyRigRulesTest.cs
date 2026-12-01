@@ -47,7 +47,7 @@ public sealed class BodyRigRulesTest
         return part;
     }
 
-    private static string? Check(BodyRigData rig)
+    private static string Check(BodyRigData rig)
     {
         return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default);
     }

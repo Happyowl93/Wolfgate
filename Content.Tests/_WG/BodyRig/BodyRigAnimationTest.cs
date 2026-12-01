@@ -70,7 +70,7 @@ public sealed class BodyRigAnimationTest
         return rig.Frames(BodyRigTrigger.Walk)![index];
     }
 
-    private static string? Check(BodyRigData rig, int maxFrames = BodyRigRules.MaxFramesCap)
+    private static string Check(BodyRigData rig, int maxFrames = BodyRigRules.MaxFramesCap)
     {
         return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default with { MaxFrames = maxFrames });
     }

@@ -570,7 +570,7 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
                 Assert.That(SEntMan.System<AmputationSystem>().TryAmputate(SPlayer, arm), Is.True);
             }
 
-            List<string?> Stumps() => wounds.GetWounds(on)
+            List<string> Stumps() => wounds.GetWounds(on)
                 .Where(wound => SEntMan.HasComponent<WolfmedStumpComponent>(wound))
                 .Select(wound => SEntMan.GetComponent<WolfmedStumpComponent>(wound).Slot)
                 .ToList();
@@ -651,7 +651,7 @@ public sealed class BodyRigExtremeBodiesTest : InteractionTest
 
         async Task Block(bool blocked)
         {
-            Task<bool?>? done = null;
+            Task<bool?> done = null;
             await Server.WaitPost(() => done = server.TrySetBlocked(saved.Hash, blocked, "test"));
             for (var i = 0; i < 80 && !done!.IsCompleted; i++)
             {

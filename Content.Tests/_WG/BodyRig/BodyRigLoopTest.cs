@@ -126,7 +126,7 @@ public sealed class BodyRigLoopTest
         return rig;
     }
 
-    private static string? Check(BodyRigData rig)
+    private static string Check(BodyRigData rig)
     {
         return BodyRigRules.Validate(rig, BodyRigRules.Limits.Default);
     }
