@@ -2112,6 +2112,109 @@ public sealed class CharacterStudioTest : InteractionTest
         });
     }
 
+    /// <summary>Answers that the body with unsaved work may be replaced.</summary>
+    private void Replace()
+    {
+        var prompt = Windows<StudioReplaceWindow>().Single();
+        var text = Loc.GetString("wg-character-studio-replace-open");
+        Press(Descendants(prompt).OfType<Button>().Single(b => b.Text == text));
+        Assert.That(Windows<StudioReplaceWindow>(), Is.Empty);
+    }
+
+    /// <summary>No other body takes the place of one with unsaved work unasked.</summary>
+    [Test]
+    public async Task UnsavedBodiesAreNotReplaced()
+    {
+        await Click("_customButton");
+        var file = BodyRigCodec.Encode(Doc.Body!, true);
+        await Client.WaitAssertion(() =>
+        {
+            Doc.EditBody(body => body.Parts[0].Name = "Worked on");
+            var body = Doc.Body!;
+            Assert.That(_window.ReadFile(file), Is.True);
+            Assert.That(Doc.Body, Is.SameAs(body), "It was replaced unasked.");
+            Windows<StudioReplaceWindow>().Single().Close();
+            Assert.That(Doc.Body, Is.SameAs(body));
+
+            Assert.That(_window.ReadFile(file), Is.True);
+            Replace();
+            Assert.That(Doc.Body!.Parts[0].Name, Is.Not.EqualTo("Worked on"));
+            var opened = Doc.Body;
+            Assert.That(_window.ReadFile(file), Is.True);
+            Assert.That(Windows<StudioReplaceWindow>(), Is.Empty, "Nothing was done to this one.");
+            Assert.That(Doc.Body, Is.Not.SameAs(opened));
+
+            Doc.Undo();
+            Doc.Undo();
+            Assert.That(Doc.Body, Is.SameAs(body), "It can still be undone.");
+            Invoke("MakeSpecies");
+            Assert.That(Doc.Body, Is.SameAs(body));
+        });
+        var window = _window;
+        await Client.WaitPost(() => CloseStudio(window));
+        Assert.That(Windows<StudioReplaceWindow>(), Is.Empty, "The prompt outlived the studio.");
+        await Client.WaitPost(() => _window = Open());
+    }
+
+    /// <summary>One item the server refuses is named, and the rest is saved and worn all the same.</summary>
+    [Test]
+    public async Task RefusedMarkingsHoldUpNothing()
+    {
+        await Click("_customButton");
+        await Click("_addMarking");
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Name = "Refused" }));
+        await Server.WaitPost(() => Server.CfgMan.SetCVar(CustomMarkingCVars.Enabled, false));
+        try
+        {
+            // Asked directly, as the studio has no reason of its own to leave it out.
+            await Client.WaitPost(() => _window.Save(true, true));
+            await WaitFor(() => Value("_saving") is false, 1500);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Doc.BodyUnsaved, Is.False, Control<Label>("_status").Text);
+                Assert.That(_profile.BodyRig, Is.EqualTo(Doc.BodyHash));
+                Assert.That(Doc.Markings[0].Unsaved, Is.True);
+                Assert.That(Control<Label>("_status").Text, Does.Contain("Refused"));
+                Assert.That(_window.IsOpen, Is.True, "It closed over what isn't saved.");
+            });
+        }
+        finally
+        {
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(CustomMarkingCVars.Enabled, true));
+            await Client.WaitPost(() => CEntMan.System<ClientBodyRigSystem>().Delete(Doc.BodyEntry));
+            await RunTicks(10);
+        }
+    }
+
+    /// <summary>A saved marking erased to nothing is named before anything is sent, and stays on the character.</summary>
+    [Test]
+    public async Task BlankMarkingsAreNamed()
+    {
+        await Click("_addMarking");
+        await ClickControl(Control<CustomMarkingCanvas>("_canvas"));
+        await Client.WaitPost(() => Doc.UpdateMarking(Doc.Markings[0].Key, m => m with { Name = "Blank" }));
+        await Client.WaitPost(() => _window.Save(true, false));
+        await WaitFor(() => Value("_saving") is false && !Doc.Markings[0].Unsaved, 400);
+        var entry = Doc.Markings[0].Entry!.Value;
+        await Client.WaitPost(() =>
+        {
+            Doc.EditMarking(Doc.Markings[0].Key, m => m with { Art = new CustomMarkingArt(), Hash = null });
+            _window.Pick(StudioPick.Body);
+            _window.Save(true, true);
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(Value("_saving"), Is.False);
+            Assert.That(_window.IsOpen, Is.True);
+            Assert.That(Control<Label>("_status").Text, Does.Contain("Blank"));
+            Assert.That(Value("_pick"), Is.EqualTo(StudioPick.Marking(Doc.Markings[0].Key)));
+            Assert.That(_profile.CustomMarkings.Select(m => m.Hash), Is.EqualTo(new[] { entry.Hash }));
+        });
+        await Client.WaitPost(() => CEntMan.System<CustomMarkingSystem>().Delete(entry.Id));
+        await RunTicks(10);
+    }
+
     /// <summary>What was open when the game went away is offered, and opens as it was.</summary>
     [Test]
     public async Task UnsavedWorkIsRecovered()
@@ -2399,7 +2502,11 @@ public sealed class CharacterStudioTest : InteractionTest
         await Pick(StudioPick.Body);
         await Client.WaitPost(() => _window.SetMode(StudioMode.Anchors));
         Assert.That(Control<Control>("_anchorPanel").Visible, Is.True);
-        await Client.WaitPost(() => Invoke("MakeSpecies"));
+        await Client.WaitPost(() =>
+        {
+            Invoke("MakeSpecies");
+            Replace();
+        });
         Assert.Multiple(() =>
         {
             Assert.That(Value("_mode"), Is.EqualTo(StudioMode.Draw));

@@ -48,12 +48,14 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Opens a body as a new one, so that saving it writes over none of the player's.</summary>
     private void OpenCopy(BodyRigData body, string name)
     {
-        EndStroke();
-        StopLoading();
-        _hidden.Clear();
-        _doc.NewBody(StudioDocument.Copy(body), name);
-        _pick = StudioPick.Body;
-        AfterEdit();
+        Replace(() =>
+        {
+            StopLoading();
+            _hidden.Clear();
+            _doc.NewBody(StudioDocument.Copy(body), name);
+            _pick = StudioPick.Body;
+            AfterEdit();
+        });
     }
 
     /// <summary>Adds a kept or shared part to the body, attached to the picked part or else to the torso.</summary>

@@ -249,6 +249,29 @@ public sealed class BodyRigReattachTest : InteractionTest
         });
     }
 
+    /// <summary>A limb is still itself once those before it are lost and the body is fitted again.</summary>
+    [Test]
+    public async Task LimbsKeepTheirPlaces()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var rig = Fit(Much());
+            var firstPart = Find(rig, BodyRigKind.Arm, BodyRigSide.Left);
+            var part = Find(rig, BodyRigKind.Arm, BodyRigSide.Left, 1);
+            var second = Limbs.Shows[part];
+            CutOff(Limbs.Shows[firstPart]);
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, new RejuvenateEvent());
+            Assert.Multiple(() =>
+            {
+                Assert.That(Limbs.Shows[part], Is.EqualTo(second));
+                Assert.That(Limbs.Shows[firstPart], Is.Not.EqualTo(second));
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(second).EntityName, Is.EqualTo(rig.Parts[part].Name));
+                Assert.That(SEntMan.GetComponent<HandsComponent>(SPlayer).Count, Is.EqualTo(4));
+                Assert.That(Humanoid.BodyRigPresent, Is.EqualTo(ulong.MaxValue));
+            });
+        });
+    }
+
     [Test]
     public async Task AnotherLimbTakesItsPlace()
     {

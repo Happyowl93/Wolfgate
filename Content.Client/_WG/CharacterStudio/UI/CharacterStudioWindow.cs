@@ -87,6 +87,8 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
 
     private CustomMarkingCloseWindow? _closePrompt;
 
+    private StudioReplaceWindow? _replacePrompt;
+
     /// <summary>Set once the edits are saved or discarded, so closing no longer asks.</summary>
     private bool _closeConfirmed;
 
@@ -185,6 +187,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     private void Shutdown()
     {
         _closePrompt?.Close();
+        _replacePrompt?.Close();
         _browser?.Close();
         ShutdownDraft();
         _closed.Cancel();
@@ -539,6 +542,23 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
                    || BodiesEnabled && _character.BodyRig is { } body && body != _unread && _loading is not { Step: false }
                    && _doc.Body == null && _doc.CanUndo;
         }
+    }
+
+    /// <summary>Opens another body in place of this one, once the player gives up what isn't saved of it.</summary>
+    private void Replace(Action open)
+    {
+        EndStroke();
+        _replacePrompt?.Close();
+        if (!_doc.BodyWorkedOn)
+        {
+            open();
+            return;
+        }
+
+        var prompt = new StudioReplaceWindow(_doc.BodyName);
+        prompt.OnReplace += open;
+        _replacePrompt = prompt;
+        prompt.OpenCentered();
     }
 
     /// <summary>Asks before closing over unsaved edits: save, discard, or keep editing.</summary>

@@ -52,6 +52,11 @@ public sealed partial class CharacterStudioWindow
     private bool _wearAfter;
     private bool _closeAfter;
     private int _retries;
+
+    /// <summary>What the saving going on says of the first thing refused.</summary>
+    private string? _refused;
+
+    private bool _bodyRefused;
     private int _bodyRequest = -1;
     private int _markingRequest = -1;
     private TimeSpan _nextBodySave;
@@ -260,21 +265,28 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        if (!step)
-            _unread = null;
-
-        SetStatus(string.Empty, false);
-        _hidden.Clear();
         if (name.Length == 0)
             name = Loc.GetString("wg-character-studio-body-default");
 
-        _doc.OpenBody(body.Clone(), entry, hash, name, step);
-        MatchEntries();
+        SetStatus(string.Empty, false);
         if (!step)
+        {
+            _unread = null;
+            _hidden.Clear();
+            _doc.OpenBody(body.Clone(), entry, hash, name, false);
+            MatchEntries();
             return;
+        }
 
-        _pick = StudioPick.Body;
-        AfterEdit();
+        Replace(() =>
+        {
+            StopLoading();
+            _hidden.Clear();
+            _doc.OpenBody(body.Clone(), entry, hash, name);
+            MatchEntries();
+            _pick = StudioPick.Body;
+            AfterEdit();
+        });
     }
 
     /// <summary>
@@ -395,6 +407,14 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
+        // The server takes no empty drawing, which one erased again is.
+        if (unsaved.Find(m => SendsArt(m) && m.Art is { } art && art.IsBlank() && !art.HasErase()) is { } blank)
+        {
+            Pick(StudioPick.Marking(blank.Key));
+            SetStatus(Loc.GetString("wg-character-studio-error-blank", ("name", MarkingName(blank))), true);
+            return;
+        }
+
         _freshMarking = null;
         if (_doc.BodyUnsaved)
         {
@@ -484,6 +504,8 @@ public sealed partial class CharacterStudioWindow
         _wearAfter = wear;
         _closeAfter = close;
         _retries = 0;
+        _refused = null;
+        _bodyRefused = false;
         _swapped.Clear();
         _swappedBody = null;
         _saving = true;
@@ -611,7 +633,10 @@ public sealed partial class CharacterStudioWindow
         SaveNext();
     }
 
-    /// <summary>Sends what the server found too soon again, a few times over. Any other refusal ends the saving.</summary>
+    /// <summary>
+    /// Sends what the server found too soon again, a few times over. Anything else refused is left out, and the rest is
+    /// saved all the same.
+    /// </summary>
     private void OnRefused(string error, bool tooSoon)
     {
         if (tooSoon && ++_retries <= MaxRetries)
@@ -620,17 +645,37 @@ public sealed partial class CharacterStudioWindow
             return;
         }
 
-        _queue.Clear();
-        _saving = false;
-        // What was saved before it is, and the character goes on wearing what that became.
-        PutOn(false);
-        SetStatus(_bodies.ErrorText(error), true);
-        Changed(false);
+        // Of several the first is named.
+        if (_queue.Dequeue() is not { } key)
+        {
+            _bodyRefused = true;
+            _refused ??= _bodies.ErrorText(error);
+        }
+        else
+        {
+            var text = _bodies.ErrorText(error);
+            _refused ??= _doc.Marking(key) is { } marking
+                ? Loc.GetString("wg-character-studio-error-refused", ("name", MarkingName(marking)), ("error", text))
+                : text;
+        }
+
+        _retries = 0;
+        SaveNext();
     }
 
     private void FinishSaving()
     {
         _saving = false;
+        if (_refused is { } refused)
+        {
+            // What was saved is worn, but not in place of a body that wasn't.
+            PutOn(_wearAfter && !_bodyRefused);
+            SetStatus(refused, true);
+            Changed(false);
+            KeepDraft();
+            return;
+        }
+
         var status = !PutOn(_wearAfter) || !_wearAfter ? "wg-character-studio-saved"
             : _loading != null ? "wg-character-studio-worn-loading"
             : "wg-character-studio-worn";
@@ -655,8 +700,8 @@ public sealed partial class CharacterStudioWindow
         {
             foreach (var marking in _doc.Markings)
             {
-                // One drawn on again while it was being saved is worn as it was saved.
-                if (IsEmpty(marking) || (marking.Hash ?? marking.Entry?.Hash) is not { } hash)
+                // One drawn on again while it was being saved, or refused, is worn as it was saved.
+                if (IsEmpty(marking) || (marking.Hash ?? marking.Entry?.Hash ?? marking.Worn?.Hash) is not { } hash)
                     continue;
 
                 var put = new CustomMarking(hash, marking.Placement);

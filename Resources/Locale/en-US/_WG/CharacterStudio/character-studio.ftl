@@ -68,6 +68,9 @@ wg-character-studio-recover-text = You have unsaved work on { $name }, from { $t
 wg-character-studio-recover-note = If you close this window, your next change in the studio replaces this work.
 wg-character-studio-recover-open = Open
 wg-character-studio-recover-discard = Discard
+wg-character-studio-replace-title = Unsaved body
+wg-character-studio-replace-text = { $name } has changes that you did not save. If you replace it and close the studio, you lose them.
+wg-character-studio-replace-open = Replace
 
 ## Layers
 
@@ -483,6 +486,8 @@ wg-character-studio-reason-erase-canvas = You can erase only with a 32 pixel mar
 wg-character-studio-reason-erase = You cannot erase from a custom body here. Change its parts.
 wg-character-studio-reason-canvas = You cannot change the canvas size of a saved marking.
 wg-character-studio-error-art = { $name }: the game did not load the drawing yet. Wait, or remove the marking.
+wg-character-studio-error-blank = { $name }: this marking is empty. Draw something in it, or remove it.
+wg-character-studio-error-refused = { $name }: { $error }
 wg-character-studio-error-worn = A character can wear a maximum of { $max } markings. Remove some markings first.
 wg-character-studio-error-pick = Click to select the part with this problem.
 wg-character-studio-error-import = The image must be a PNG of { $size }x{ $size } pixels with four canvases: front and back at the top, right and left at the bottom.

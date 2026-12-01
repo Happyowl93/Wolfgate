@@ -38,9 +38,11 @@ The shape counts in play:
 
 - A body larger than a human is hit in a larger circle than its species, up to 0.65 tiles, and still goes through doors;
   a smaller one is a smaller target, down to three quarters of its species' circle. It weighs half to twice as much. The
-  largest it gets counts: standing, walking, in a loop or in a pose kept while moving.
+  largest it gets counts: standing, walking, in a loop or in a pose kept while moving. Only shots and swings go by the
+  larger circle. Doors, fire, lockers, step triggers, mines and the reach of hands go by the species' one; code that
+  looks for bodies by their fixtures asks `BodyRigShapeSystem.Room.cs` where they are.
 - A large body eats, drinks, breathes from its tank and burns jetpack fuel (or a modsuit's ion charge) faster, by half of
-  what it is larger, and is harder to shove. A small one is cheaper to keep and easier to shove, and is slowed more by
+  what it is larger, and is harder to shove. A small one is cheaper to keep (but breathes as any) and easier to shove, and is slowed more by
   what it wears and holds: up to half as much again. All go by one size (`BodyRigShapeComponent.Size`, a human's is 1).
 - Each hand after the second takes one of the torso's implant slots. What no longer fits stays on the character, as for a
   limb the body lacks. The studio's summary says what the size and the hands come to.
@@ -183,6 +185,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigSeveredComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSeveredComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigShapeComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigShapeSystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeSystem.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Room.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Room.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSize.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSize.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
@@ -328,8 +331,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - a library entry points at its body, which outlives it
   - hash of the character's custom body; empty for the species' own.
 - [`Content.Server/_Mono/Body/Systems/BodyRejuvenateSystem.cs`](../../_Mono/Body/Systems/BodyRejuvenateSystem.cs): a custom body fits its own limbs
+- [`Content.Server/Atmos/EntitySystems/AtmosphereSystem.cs`](../../Atmos/EntitySystems/AtmosphereSystem.cs)
+- [`Content.Server/Atmos/EntitySystems/AtmosphereSystem.Hotspot.cs`](../../Atmos/EntitySystems/AtmosphereSystem.Hotspot.cs): a large body burns where it stands, not where it is hit
 - [`Content.Server/Atmos/EntitySystems/BarotraumaSystem.cs`](../../Atmos/EntitySystems/BarotraumaSystem.cs): a body without a head needs no helmet
-- [`Content.Server/Body/Systems/InternalsSystem.cs`](../../Body/Systems/InternalsSystem.cs): a large body takes larger breaths
+- [`Content.Server/Body/Systems/InternalsSystem.cs`](../../Body/Systems/InternalsSystem.cs): a large body takes larger breaths, but a small one burns as much oxygen as any
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs): its own bodies go to every character
 - [`Content.Server/GameTicking/GameTicker.Spawning.cs`](../../GameTicking/GameTicker.Spawning.cs): a character spawns once its custom body is read
 - [`Content.Server/Hands/Systems/HandsSystem.cs`](../../Hands/Systems/HandsSystem.cs): only an arm that is off takes its hand along, so no other carrier that is keeps one from going on
@@ -366,18 +371,23 @@ outfits on every body, and asserts that every garment comes out unchanged on the
   - the hand that touched it, as a custom body may have several on a side or one in the middle
   - the hand that touched it
 - [`Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs`](../../../Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.cs): a custom body may be made without hands and still climbs out
+- [`Content.Shared/Doors/Systems/SharedDoorSystem.cs`](../../../Content.Shared/Doors/Systems/SharedDoorSystem.cs): a large body is in the way where it moves, not where it is hit
 - [`Content.Shared/Ensnaring/SharedEnsnareableSystem.cs`](../../../Content.Shared/Ensnaring/SharedEnsnareableSystem.cs): a custom body without hands still wriggles out
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - copies have the same custom body
   - the profile's custom body
   - a loaded body has all its parts
   - fits the limbs to the custom body before anything goes in them
+- [`Content.Shared/Interaction/SharedInteractionSystem.cs`](../../../Content.Shared/Interaction/SharedInteractionSystem.cs): a large body reaches, and is reached, as far as any
 - [`Content.Shared/Item/HeldSpeedModifierSystem.cs`](../../../Content.Shared/Item/HeldSpeedModifierSystem.cs): a small body carries less
 - [`Content.Shared/Mech/EntitySystems/SharedMechSystem.cs`](../../../Content.Shared/Mech/EntitySystems/SharedMechSystem.cs): a mech takes every hand of a custom body
 - [`Content.Shared/Nutrition/EntitySystems/HungerSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/HungerSystem.cs): a large body eats more
 - [`Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs`](../../../Content.Shared/Nutrition/EntitySystems/ThirstSystem.cs): a large body drinks more
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs)
-- [`Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs`](../../../Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs): a large body fits where its movement fixture does
+- [`Content.Shared/StepTrigger/Systems/StepTriggerSystem.cs`](../../../Content.Shared/StepTrigger/Systems/StepTriggerSystem.cs): a large body steps where it moves, not where it is hit
+- [`Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs`](../../../Content.Shared/Storage/EntitySystems/SharedEntityStorageSystem.cs)
+  - a large body is shut in where it moves, not where it is hit
+  - a large body fits where its movement fixture does
 - [`Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml`](../../../Resources/Prototypes/_Mono/Recipes/Lathes/Packs/ipcs.yml): limbs only custom bodies have
 - [`Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml`](../../../Resources/Prototypes/_Shitmed/Entities/Surgery/surgeries.yml): what a custom body's torso or head is drawn on stays
 - [`Resources/Prototypes/Recipes/Lathes/Packs/medical.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/medical.yml): limbs only custom bodies have

@@ -60,7 +60,7 @@ public sealed partial class InternalsSystem : SharedInternalsSystem
         if (AreInternalsWorking(ent))
         {
             var gasTank = Comp<GasTankComponent>(ent.Comp.GasTankEntity!.Value);
-            args.Gas = _gasTank.RemoveAirVolume((ent.Comp.GasTankEntity.Value, gasTank), Atmospherics.BreathVolume * _wgShape.Needs(ent)); // WOLFGATE(BodyRig): a large body takes larger breaths
+            args.Gas = _gasTank.RemoveAirVolume((ent.Comp.GasTankEntity.Value, gasTank), Atmospherics.BreathVolume * MathF.Max(1f, _wgShape.Needs(ent))); // WOLFGATE(BodyRig): a large body takes larger breaths, but a small one burns as much oxygen as any
             // TODO: Should listen to gas tank updates instead I guess?
             _alerts.ShowAlert(ent, ent.Comp.InternalsAlert, GetSeverity(ent));
         }

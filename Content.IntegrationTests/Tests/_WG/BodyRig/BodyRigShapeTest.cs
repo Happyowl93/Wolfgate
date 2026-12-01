@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.CharacterStudio;
 using Content.IntegrationTests.Tests.Interaction;
+using System.Numerics;
 using Content.Server.Atmos.Components;
+using Content.Server.Body.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._DV.Clothing.Events;
@@ -12,9 +14,12 @@ using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Armor;
+using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Humanoid;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
@@ -366,6 +371,115 @@ public sealed class BodyRigShapeTest : InteractionTest
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
             Assert.That(armor.Protects((suit, comp), Only(BodyPartType.Head), part), Is.True);
             Assert.That(_bodies.GetBodyChildren(SPlayer).Where(p => SEntMan.HasComponent<BodyRigWearsComponent>(p.Id)), Is.Empty);
+        });
+    }
+
+    /// <summary>A large body is where it moves: what is beside it isn't in its way, and it reaches and is reached as any.</summary>
+    [Test]
+    public async Task LargeBodiesAreWhereTheyMove()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var shape = SEntMan.System<BodyRigShapeSystem>();
+            var transform = SEntMan.System<SharedTransformSystem>();
+            var interaction = SEntMan.System<SharedInteractionSystem>();
+            var doors = SEntMan.System<SharedDoorSystem>();
+            var door = SEntMan.SpawnEntity(Airlock, SEntMan.GetCoordinates(TargetCoords));
+            var grid = SEntMan.GetComponent<TransformComponent>(door).GridUid!.Value;
+            var at = transform.GetWorldPosition(SPlayer);
+
+            void Move(float x) => transform.SetWorldPosition(SPlayer, at + new Vector2(x, 0f));
+
+            float Reach(bool own)
+            {
+                var item = SEntMan.SpawnEntity("MobHuman", transform.GetMapCoordinates(SPlayer));
+                var found = 0f;
+                for (var x = 1f; x < 4f; x += 0.05f)
+                {
+                    transform.SetWorldPosition(item, transform.GetWorldPosition(SPlayer) + new Vector2(0f, x));
+                    if (own
+                            ? interaction.InRangeUnobstructed(SPlayer, item, collisionMask: CollisionGroup.None)
+                            : interaction.InRangeUnobstructed(item, SPlayer, collisionMask: CollisionGroup.None))
+                        found = x;
+                }
+
+                SEntMan.DeleteEntity(item);
+                return found;
+            }
+
+            Fit(_human);
+            var reach = Reach(true);
+            Assert.That(reach, Is.GreaterThan(1.5f));
+            Assert.That(Reach(false), Is.EqualTo(reach).Within(0.001f));
+
+            var large = _human.Clone();
+            Add(large, BodyRigKind.None, true);
+            Fit(large);
+            var bounds = SEntMan.System<EntityLookupSystem>().GetWorldAABB(SPlayer);
+            var physics = SEntMan.GetComponent<PhysicsComponent>(door);
+            Assert.Multiple(() =>
+            {
+                Assert.That(bounds.Width, Is.GreaterThan(1.2f), "It isn't hit in a larger circle.");
+                Assert.That(shape.Bounds(SPlayer, bounds).Width, Is.LessThan(0.8f));
+                Assert.That(Reach(true), Is.EqualTo(reach).Within(0.06f));
+                Assert.That(Reach(false), Is.EqualTo(reach).Within(0.06f));
+            });
+
+            var tile = SEntMan.System<SharedMapSystem>().TileIndicesFor(grid, SEntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(grid), SEntMan.GetCoordinates(TargetCoords));
+            Assert.Multiple(() =>
+            {
+                Assert.That(shape.IsOnTile(SPlayer, grid, tile), Is.False);
+                Assert.That(doors.GetColliding(door, physics), Does.Not.Contain(SPlayer), "The door can't close on it.");
+                Assert.That(shape.IsNear(SPlayer, at + new Vector2(0.5f, 0f), 0.1f), Is.False);
+            });
+
+            Move(0.9f);
+            Assert.Multiple(() =>
+            {
+                Assert.That(shape.IsOnTile(SPlayer, grid, tile), Is.True);
+                Assert.That(doors.GetColliding(door, physics), Does.Contain(SPlayer));
+            });
+
+            Move(0f);
+            SEntMan.DeleteEntity(door);
+        });
+    }
+
+    /// <summary>A small body burns as much oxygen as any, so its breaths from a tank are no smaller.</summary>
+    [Test]
+    public async Task BreathsAreLargeEnough()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var at = SEntMan.GetCoordinates(PlayerCoords);
+            var mask = SEntMan.SpawnEntity("ClothingMaskBreath", at);
+            var tank = SEntMan.SpawnEntity("OxygenTankFilled", at);
+            var internals = SEntMan.EnsureComponent<InternalsComponent>(SPlayer);
+            internals.BreathTools.Add(mask);
+            internals.GasTankEntity = tank;
+
+            float Breath()
+            {
+                var ev = new InhaleLocationEvent();
+                SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref ev);
+                return ev.Gas?.Volume ?? 0f;
+            }
+
+            Fit(_human);
+            var breath = Breath();
+            Assert.That(breath, Is.Positive);
+
+            var small = _human.Clone();
+            small.Parts.RemoveAll(p => p.Kind != BodyRigKind.Torso);
+            Fit(small);
+            Assert.That(Breath(), Is.EqualTo(breath).Within(0.001f));
+
+            var large = _human.Clone();
+            Add(large, BodyRigKind.None, true);
+            Fit(large);
+            Assert.That(Breath(), Is.EqualTo(breath * 1.5f).Within(0.001f));
+            internals.BreathTools.Clear();
+            internals.GasTankEntity = null;
         });
     }
 

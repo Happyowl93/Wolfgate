@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Shared._DV.Clothing.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
@@ -6,7 +5,6 @@ using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Physics;
 using Robust.Shared.Physics;
-using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Physics.Events;
 
 namespace Content.Shared._WG.BodyRig;
@@ -112,16 +110,5 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
     public bool IsClosed(EntityUid uid, SlotFlags slot)
     {
         return (CompOrNull<BodyRigShapeComponent>(uid)?.Closed & slot) > 0;
-    }
-
-    /// <summary>The room a body takes up, for what it has to fit into: that of the fixture that moves it.</summary>
-    public Box2 Bounds(EntityUid uid, Box2 bounds)
-    {
-        return HasComp<BodyRigShapeComponent>(uid)
-               && TryComp<FixturesComponent>(uid, out var fixtures)
-               && fixtures.Fixtures.TryGetValue(BodyFixture, out var body)
-               && body.Shape is PhysShapeCircle circle
-            ? Box2.CenteredAround(bounds.Center, new Vector2(circle.Radius * 2))
-            : bounds;
     }
 }

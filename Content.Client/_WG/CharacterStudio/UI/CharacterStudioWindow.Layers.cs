@@ -295,12 +295,14 @@ public sealed partial class CharacterStudioWindow
         if (_doc.Body == null)
             return;
 
-        EndStroke();
-        StopLoading();
-        _unread = null;
-        _hidden.Clear();
-        _doc.NewBody(null, string.Empty);
-        AfterEdit();
+        Replace(() =>
+        {
+            StopLoading();
+            _unread = null;
+            _hidden.Clear();
+            _doc.NewBody(null, string.Empty);
+            AfterEdit();
+        });
     }
 
     /// <summary>Adds an empty part to the picked one and picks it.</summary>

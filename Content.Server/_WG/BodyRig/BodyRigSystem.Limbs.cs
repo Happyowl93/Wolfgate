@@ -204,6 +204,7 @@ public sealed partial class BodyRigSystem
         }
 
         limbs.Granted.Clear();
+        var again = limbs.Hash == hash;
         limbs.Hash = hash;
         limbs.Body = rig;
         limbs.Parts.Clear();
@@ -234,7 +235,7 @@ public sealed partial class BodyRigSystem
                 limbs.Stays |= limbs.Core & 1UL << i;
         }
 
-        FitParts(uid, torso, rig, limbs);
+        FitParts(uid, torso, rig, limbs, again);
 
         foreach (var (entity, index) in limbs.Parts)
         {
@@ -349,7 +350,8 @@ public sealed partial class BodyRigSystem
     /// Makes the body's limbs match the custom body's, kind by kind and side by side, and hangs each from what it is
     /// drawn on.
     /// </summary>
-    private void FitParts(EntityUid uid, EntityUid torso, BodyRigData rig, BodyRigLimbsComponent limbs)
+    /// <param name="again">Whether the body is fitted to the same custom body as before, so that its limbs keep their parts.</param>
+    private void FitParts(EntityUid uid, EntityUid torso, BodyRigData rig, BodyRigLimbsComponent limbs, bool again)
     {
         var defaults = _traits.IsMechanical(torso) ? SyntheticLimbs : HumanLimbs;
 
@@ -369,14 +371,11 @@ public sealed partial class BodyRigSystem
         {
             var want = BodyRigRules.Limbs(rig, type, side);
             var have = Limbs(uid, type, side);
-            for (var i = 0; i < want.Count; i++)
+            order.AddRange(want.Select(part => (part, type, side)));
+            foreach (var (part, limb) in Pair(want, have, again))
             {
-                order.Add((want[i], type, side));
-                if (i >= have.Count)
-                    continue;
-
-                limbs.Parts[have[i]] = want[i];
-                limbs.Shows[want[i]] = have[i];
+                limbs.Parts[limb] = part;
+                limbs.Shows[part] = limb;
             }
         }
 
@@ -432,6 +431,28 @@ public sealed partial class BodyRigSystem
             limbs.Parts[added] = part;
             limbs.Shows[part] = added;
         }
+    }
+
+    /// <summary>
+    /// Which limb stands for which part. One of the same custom body stays what it was, however many before it are lost;
+    /// the others take the parts that are left, in order.
+    /// </summary>
+    private List<(int Part, EntityUid Limb)> Pair(List<int> parts, List<EntityUid> limbs, bool again)
+    {
+        var pairs = new List<(int Part, EntityUid Limb)>();
+        if (again)
+        {
+            foreach (var part in parts)
+            {
+                var own = limbs.FindIndex(limb => CompOrNull<WGLimbComponent>(limb)?.Order == part);
+                if (own >= 0)
+                    pairs.Add((part, limbs[own]));
+            }
+        }
+
+        var left = limbs.Except(pairs.Select(pair => pair.Limb)).ToList();
+        pairs.AddRange(parts.Except(pairs.Select(pair => pair.Part)).Zip(left));
+        return pairs;
     }
 
     /// <summary>The body's limbs of a type and side, in the order of the parts they last stood for.</summary>

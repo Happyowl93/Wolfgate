@@ -476,9 +476,9 @@ public sealed class BodyRigAnimationTest
         var standing = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Hides = new[] { true, true, true, false }, X = new[] { 0, 0, 0, 12 } };
         var frame = new BodyRigAnchor { Slot = BodyRigAnchorSlot.Back, Hides = new[] { false, false, false, true }, X = new[] { 0, 0, 0, 12 } };
 
-        BodyRigPlace Of(BodyRigAnchorSlot slot, int facing, params BodyRigAnchor?[] anchors)
+        BodyRigPlace Of(BodyRigAnchorSlot slot, int facing, params BodyRigAnchor[] anchors)
         {
-            return BodyRigPlace.Of(rig, slot, facing, new List<BodyRigAnchor?>(anchors));
+            return BodyRigPlace.Of(rig, slot, facing, new List<BodyRigAnchor>(anchors));
         }
 
         Assert.Multiple(() =>

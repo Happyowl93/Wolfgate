@@ -47,7 +47,8 @@ public sealed class StudioDocument
 
     /// <summary>What a body was opened from: its library entry, or 0 for none, and what it is saved as.</summary>
     /// <param name="Key">Tells what was opened apart, whatever it is saved as since.</param>
-    private sealed record Source(int Key, int Entry, string? Hash, BodyRigData? Body, string Name);
+    /// <param name="Made">The new body it started as, which nobody has worked on yet.</param>
+    private sealed record Source(int Key, int Entry, string? Hash, BodyRigData? Body, string Name, BodyRigData? Made = null);
 
     private readonly record struct State(BodyRigData? Body, string Name, Source Source, IReadOnlyList<StudioMarking> Markings);
 
@@ -94,6 +95,9 @@ public sealed class StudioDocument
 
     public bool BodyUnsaved => BodyChanged || Body != null && BodyName != _state.Source.Name;
 
+    /// <summary>Whether the body holds work that isn't saved, rather than being as it was when it was opened or started.</summary>
+    public bool BodyWorkedOn => BodyChanged && !ReferenceEquals(Body, _state.Source.Made);
+
     public bool CanUndo => _undo.Count > 0;
 
     public bool CanRedo => _redo.Count > 0;
@@ -121,7 +125,7 @@ public sealed class StudioDocument
     public void NewBody(BodyRigData? body, string name)
     {
         Push();
-        _state = _state with { Body = body, Name = name, Source = new Source(++_lastSource, 0, null, null, string.Empty) };
+        _state = _state with { Body = body, Name = name, Source = new Source(++_lastSource, 0, null, null, string.Empty, body) };
     }
 
     /// <summary>
