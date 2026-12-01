@@ -1,6 +1,5 @@
 using System.Linq;
 using Content.Shared._Onyx.Wounds;
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Systems;

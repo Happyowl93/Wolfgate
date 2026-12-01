@@ -325,16 +325,22 @@ public abstract partial class ServerDbBase
             .Where(b => b.Hash == hash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.Blocked, blocked), cancel);
 
-        var entries = await db.DbContext.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
+        return (uploader.Value, await BodyRigOwners(db.DbContext, hash, blocked, cancel));
+    }
+
+    /// <summary>Whose libraries hold a body. If it was taken out of the shared library, none of them shares it any more.</summary>
+    private static async Task<List<Guid>> BodyRigOwners(ServerDbContext ctx, string hash, bool removed, CancellationToken cancel)
+    {
+        var entries = await ctx.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
         foreach (var entry in entries)
         {
             // Let back in, it is for its owners to share again.
-            if (blocked)
+            if (removed)
                 entry.PublishedAt = null;
         }
 
-        await db.DbContext.SaveChangesAsync(cancel);
-        return (uploader.Value, entries.ConvertAll(e => e.PlayerUserId));
+        await ctx.SaveChangesAsync(cancel);
+        return entries.ConvertAll(e => e.PlayerUserId);
     }
 
     public async Task<(int Found, int Deleted)> PurgeUnusedBodyRigsAsync(TimeSpan keep, CancellationToken cancel = default)

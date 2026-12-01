@@ -9,8 +9,8 @@ using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
-// The body's animations, the walk and the poses and loops its player makes: which is worked on, its frames to pick between, what can
-// be done to them, and the body as it is in the one picked, whose parts are arranged and drawn on like the standing body's.
+// The body's animations, the walk and the poses and loops its player makes: which is worked on, its frames, and the
+// body as it is in the one picked, whose parts are arranged and drawn on like the standing body's.
 public sealed partial class CharacterStudioWindow
 {
     private const float GhostAlpha = 0.35f;
@@ -173,7 +173,13 @@ public sealed partial class CharacterStudioWindow
             HorizontalExpand = true,
             IsValid = seconds => MathF.Round(seconds * 1000) is >= BodyRigRules.MinFrameTime and <= BodyRigRules.MaxFrameTime,
         };
-        _poseTime.OnValueChanged += args => EditFrame((_, frame) => frame.Time = (int) MathF.Round(args.Value * 1000));
+        _poseTime.OnValueChanged += args =>
+        {
+            // The box says so whenever it loses the keyboard, too.
+            var time = (int) MathF.Round(args.Value * 1000);
+            if (PoseFrame?.Time != time)
+                EditFrame((_, frame) => frame.Time = time);
+        };
         _resetPose = TextButton("wg-character-studio-motion-reset", () =>
         {
             if (PickedPart != null)
@@ -284,8 +290,8 @@ public sealed partial class CharacterStudioWindow
 
         _motionPick.SelectId(_motion.Trigger switch
         {
-            BodyRigTrigger.Pose => Math.Min(_motion.Number + 1, number),
-            BodyRigTrigger.Loop when loops > 0 => FirstLoop + Math.Min(_motion.Number, loops - 1),
+            BodyRigTrigger.Pose => _motion.Number + 1,
+            BodyRigTrigger.Loop => FirstLoop + _motion.Number,
             _ => 0,
         });
         _newPose.Visible = MaxPoses > 0;
@@ -308,7 +314,7 @@ public sealed partial class CharacterStudioWindow
         _poseName.ToolTip = Loc.GetString(loop ? "wg-character-studio-loop-name-tooltip" : "wg-character-studio-pose-name-tooltip");
         _dropPose.ToolTip = Loc.GetString(loop ? "wg-character-studio-loop-delete" : "wg-character-studio-pose-delete");
 
-        SetText(_poseName, pose.Name);
+        _poseName.Text = pose.Name;
         _posePlay.SelectId((byte) pose.Play);
         _poseStays.Pressed = pose.Stays;
     }
@@ -341,7 +347,6 @@ public sealed partial class CharacterStudioWindow
     {
         EndStroke();
         _motion = (trigger, number);
-        CheckPose();
         PickPose(0);
         if (OffLoop)
             Pick(StudioPick.Part(PickedLoop!.Part));
@@ -384,7 +389,7 @@ public sealed partial class CharacterStudioWindow
         var name = BodyRigRules.CleanName(_poseName.Text);
         var taken = _doc.Body!.Animations.Exists(other => other != pose && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase));
         if (name.Length == 0 || taken || name == pose.Name)
-            SetText(_poseName, pose.Name);
+            _poseName.Text = pose.Name;
         else
             EditPose(renamed => renamed.Name = name);
     }
@@ -409,9 +414,6 @@ public sealed partial class CharacterStudioWindow
         EndStroke();
         _playingMotion = false;
         _pose = Math.Clamp(pose, -1, (MotionFrames?.Count ?? 0) - 1);
-        if (ModeReason(_mode) != null)
-            SetMode(StudioMode.Draw);
-
         LoadSketch();
         Changed(false);
     }
@@ -475,8 +477,8 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Has the dolls walk on the spot, or stop.</summary>
     private void SetPlayingMotion(bool playing)
     {
-        _playingMotion = playing && MotionFrames != null;
-        _playMotion.Pressed = _playingMotion;
+        _playingMotion = playing;
+        _playMotion.Pressed = playing;
         ShowPoses();
     }
 
@@ -490,7 +492,6 @@ public sealed partial class CharacterStudioWindow
             {
                 _motion = others > 0 ? (_motion.Trigger, others - 1) : (BodyRigTrigger.Walk, 0);
                 _pose = -1;
-                LoadSketch();
             }
         }
 

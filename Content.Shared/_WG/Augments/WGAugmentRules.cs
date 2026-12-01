@@ -53,8 +53,6 @@ public static class WGAugmentRules
     /// <summary>What a paid-for augment taken off in the creator pays back.</summary>
     public static int Refund(WGAugmentPrototype augment) => augment.Price * RefundPercent / 100;
 
-
-
     /// <summary>Implants a part the species was born with holds: two in the torso, one in any other part.</summary>
     public static int NaturalImplantSlots(WGAugmentSlot slot) => slot == WGAugmentSlot.Chest ? 2 : 1;
 

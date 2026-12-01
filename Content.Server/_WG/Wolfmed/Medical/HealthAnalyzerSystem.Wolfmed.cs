@@ -227,7 +227,7 @@ public sealed partial class HealthAnalyzerSystem
         if (limbs.Count(limb => Name(limb) == name) > 1)
             name = Loc.GetString("wg-limb-targeting-limb", ("part", name), ("limb", number));
 
-        return new WGLimbDiagnostic(zone, (byte) Math.Min(number, byte.MaxValue), name, diagnostic);
+        return new WGLimbDiagnostic(zone, (byte) number, name, diagnostic);
     }
 
     /// <summary>Playtest 5: seconds left on a repaired brain's trauma, or -1 when the patient carries none.</summary>

@@ -193,8 +193,8 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
     }
 
     /// <summary>
-    /// Every arm but the powered one is cut; the powered one is not. The power passes through the arms it hangs from,
-    /// so those are on with their hands cut. A powered arm that came off is replaced.
+    /// Every arm but the powered one is cut; the powered one is not. The power passes through what it hangs from, so
+    /// arms among that are on with their hands cut. A powered arm that came off is replaced.
     /// </summary>
     private void Reconcile(Entity<WGLowPowerComponent> ent)
     {
@@ -206,12 +206,6 @@ public sealed partial class WGLowPowerSystem : SharedWGSyntheticsSystem
         }
 
         var carriers = new HashSet<EntityUid>();
-        for (var on = ent.Comp.PoweredArm is { } arm ? ArmOf(arm) : null; on is { } carrier; on = ArmOf(carrier))
-        {
-            carriers.Add(carrier);
-        }
-
-        // It has power through whatever else it hangs from too.
         for (var on = ent.Comp.PoweredArm is { } part ? _body.GetParentPartOrNull(part) : null; on is { } carrier; on = _body.GetParentPartOrNull(carrier))
         {
             carriers.Add(carrier);

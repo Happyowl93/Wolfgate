@@ -34,15 +34,11 @@ public sealed partial class CharacterStudioWindow
 
         var browser = new StudioLibraryWindow(_slot, Skin, Eyes)
         {
-            OnOpenOwn = entry =>
-            {
-                EndStroke();
-                LoadBody(entry.Hash, entry.Id, entry.Name, true);
-            },
+            OnOpenOwn = entry => LoadBody(entry.Hash, entry.Id, entry.Name, true),
             OnOpenShared = OpenCopy,
             OnAdd = AddLoose,
             OnKeep = SaveCopy,
-            OnExport = WriteFile,
+            OnExport = WriteBody,
             OnImport = ImportBody,
         };
         browser.OnClose += () =>
@@ -91,8 +87,7 @@ public sealed partial class CharacterStudioWindow
 
             _pick = StudioPick.Part(StudioBody.Graft(edited, loose, parent));
         });
-        var cut = _doc.Body is { } grown && StudioBody.Outgrows(grown, loose);
-        SetAdded(name, grow, cut);
+        SetAdded(name, grow, StudioBody.Outgrows(_doc.Body!, loose));
     }
 
     /// <summary>Says that something was added, and what that did to the canvas or the canvas to it.</summary>
@@ -150,7 +145,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The server answered to a copy or a part. False when the answer is about something else.</summary>
     private bool OnCopySaved(BodyRigSaveResultEvent ev)
     {
-        if (!_keeping || ev.Request != _keepRequest)
+        if (ev.Request != _keepRequest)
             return false;
 
         _keeping = false;
@@ -167,27 +162,33 @@ public sealed partial class CharacterStudioWindow
     {
         EndStroke();
         if (_doc.Body is { } body)
-            WriteFile(body, _doc.BodyName);
+            WriteBody(body, _doc.BodyName);
     }
 
-    /// <summary>Writes a body or a part to a file in the user data folder, for other players to import.</summary>
-    private void WriteFile(BodyRigData body, string name)
+    /// <summary>Writes a body or a part to a file, for other players to import.</summary>
+    private void WriteBody(BodyRigData body, string name)
+    {
+        WriteFile(name, FileExtension, () => BodyRigCodec.Encode(body, true), "wg-character-studio-error-export-body");
+    }
+
+    /// <summary>Writes a file to the user data folder and says so, or why not.</summary>
+    private void WriteFile(string name, string extension, Func<byte[]> encode, string error)
     {
         try
         {
             _res.UserData.CreateDir(ExportFolder);
-            var path = FreePath(Clean(name), FileExtension);
+            var path = FreePath(Clean(name), extension);
             using (var stream = _res.UserData.OpenWrite(path))
             {
-                stream.Write(BodyRigCodec.Encode(body, true));
+                stream.Write(encode());
             }
 
             SetStatus(Loc.GetString("wg-character-studio-exported", ("file", path.Filename)), false);
         }
         catch (Exception e)
         {
-            _log.GetSawmill("wg.character_studio").Error($"Exporting a body failed: {e}");
-            SetStatus(Loc.GetString("wg-character-studio-error-export-body"), true);
+            _log.GetSawmill("wg.character_studio").Error($"Exporting failed: {e}");
+            SetStatus(Loc.GetString(error), true);
         }
     }
 

@@ -66,7 +66,7 @@ public sealed partial class BodyRigSystem
             return new BodyRigStep(posed, 0, Vector2.Zero);
 
         var root = worn.Variant.Baked.Looped[looped].Root;
-        return new BodyRigStep(null, worn.Steps[looped], worn.Facing < 0 ? Vector2.Zero : ToOffset(posed.Moves[root][worn.Facing]));
+        return new BodyRigStep(null, worn.Steps[looped], ToOffset(posed.Moves[root][worn.Facing]));
     }
 
     private void AddSlices(Entity<SpriteComponent?> sprite, Worn worn)
@@ -94,12 +94,11 @@ public sealed partial class BodyRigSystem
     private void ShowSlices(Entity<SpriteComponent?> sprite, Worn worn)
     {
         var variant = worn.Variant;
-        var rest = worn.Posed?.Body ?? variant.Body;
         foreach (var (slice, key) in worn.Slices)
         {
-            var owner = worn.Facing < 0 ? -1 : slice.Owner[worn.Facing];
+            var owner = slice.Owner[worn.Facing];
             var step = owner < 0 ? new BodyRigStep(worn.Posed, 0, Vector2.Zero) : StepOf(worn, owner);
-            SetArt(sprite, key, step.Posed == null ? variant.Body : rest, BodyRigVariant.SliceState(slice, step.Step));
+            SetArt(sprite, key, step.Posed?.Body ?? variant.Body, BodyRigVariant.SliceState(slice, step.Step));
             _sprite.LayerSetOffset(sprite, key, BodyOffset(variant.Rig) + step.Move);
         }
     }

@@ -4,7 +4,6 @@
 // UI3 adds the doll's targeting behaviour here for the same reason: the doll buttons are generated fields.
 
 using Content.Client._Shitmed.UserInterface.Systems.Targeting;
-using Content.Client._WG.LimbTargeting;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.MedicalScanner;
 using Robust.Client.Player;

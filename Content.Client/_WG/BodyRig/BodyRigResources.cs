@@ -9,8 +9,8 @@ using Robust.Shared.Utility;
 namespace Content.Client._WG.BodyRig;
 
 /// <summary>
-/// A content root holding baked custom bodies as RSIs, so sprite layers can draw them like shipped sprites: one with
-/// the composites and wound overlays, and one with the clothing maps, which must load without colour conversion.
+/// A content root holding what is baked of custom bodies as RSIs until it is loaded, so sprite layers can draw it like
+/// shipped sprites. Clothing maps must load without colour conversion.
 /// </summary>
 /// <remarks>Mounted once per resource manager, which can't unmount roots; see CustomMarkingResources.</remarks>
 public sealed class BodyRigResources : IContentRoot, IDisposable
@@ -128,14 +128,12 @@ public sealed class BodyRigResources : IContentRoot, IDisposable
         _root.AddOrUpdateFile(rsi / "meta.json", Encoding.UTF8.GetBytes(meta.ToString()));
     }
 
-    /// <summary>Forgets an RSI's files. The resource cache keeps what it loaded until told to drop it.</summary>
-    public void Remove(string name, IEnumerable<string> states)
+    /// <summary>Forgets an RSI's files. What was loaded from them stays.</summary>
+    public void Remove(string name)
     {
-        var rsi = new ResPath($"{name}.rsi");
-        _root.RemoveFile(rsi / "meta.json");
-        foreach (var state in states)
+        foreach (var file in new List<ResPath>(_root.FindFiles(new ResPath($"{name}.rsi"))))
         {
-            _root.RemoveFile(rsi / $"{state}.png");
+            _root.RemoveFile(file);
         }
     }
 }

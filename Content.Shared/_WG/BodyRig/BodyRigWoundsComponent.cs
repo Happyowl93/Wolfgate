@@ -6,9 +6,7 @@ namespace Content.Shared._WG.BodyRig;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 public sealed partial class BodyRigWoundsComponent : Component
 {
-    /// <summary>For each body part, two tiers from 0 to <see cref="MaxTier"/>: brute, then burn.</summary>
+    /// <summary>For each body part, two tiers from 0 to 3: brute, then burn.</summary>
     [DataField, AutoNetworkedField]
     public List<byte> Tiers = new();
-
-    public const int MaxTier = 3;
 }

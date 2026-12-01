@@ -139,9 +139,6 @@ public sealed partial class CharacterStudioWindow
         _bodyName = new LineEdit { IsValid = text => text.Length <= BodyRigRules.MaxNameLength };
         _bodyName.OnTextChanged += args =>
         {
-            if (_filling)
-                return;
-
             _doc.BodyName = args.Text;
             ScheduleDraft();
             FillTopBar();
@@ -224,15 +221,8 @@ public sealed partial class CharacterStudioWindow
             _depth[f] = Options<BodyRigDepth>("wg-character-studio-depth", depth => EditPart(part => part.Depth[facing] = depth));
             _depth[f].HorizontalExpand = true;
             _depth[f].ToolTip = Loc.GetString("wg-character-studio-depth-tooltip");
-            _order[f] = new SpinBox { IsValid = value => value is >= 0 and <= 255, ToolTip = Loc.GetString("wg-character-studio-order-tooltip") };
-            _order[f].AddLeftButton(-1, "-");
-            _order[f].AddRightButton(1, "+");
-            _order[f].ValueChanged += args =>
-            {
-                // The box says so of values it doesn't take, too.
-                if (args.Value is >= 0 and <= 255)
-                    EditPart(part => part.Order[facing] = args.Value);
-            };
+            _order[f] = Number(0, 255, order => EditPart(part => part.Order[facing] = order));
+            _order[f].ToolTip = Loc.GetString("wg-character-studio-order-tooltip");
             var name = FieldLabel(FacingNames[f]);
             name.ClipText = true;
             name.Align = Label.AlignMode.Center;
@@ -393,13 +383,12 @@ public sealed partial class CharacterStudioWindow
     private void FillInspector()
     {
         var body = _doc.Body;
-        var clothing = _mode == StudioMode.Clothing && body != null;
-        var placing = clothing || _mode == StudioMode.Anchors && body != null;
-        _clothingPanel.Visible = clothing;
-        _arrangePanel.Visible = _mode == StudioMode.Arrange && CanDraw;
+        var placing = _mode is StudioMode.Clothing or StudioMode.Anchors;
+        _clothingPanel.Visible = _mode == StudioMode.Clothing;
+        _arrangePanel.Visible = _mode == StudioMode.Arrange;
         _withAttached.Visible = PickedPart != null;
-        _coloursCard.Visible = !clothing;
-        _anchorPanel.Visible = placing && !clothing;
+        _coloursCard.Visible = _mode != StudioMode.Clothing;
+        _anchorPanel.Visible = _mode == StudioMode.Anchors;
         _speciesPanel.Visible = _pick.Kind == StudioPickKind.Body && body == null;
         _bodyPanel.Visible = _pick.Kind == StudioPickKind.Body && body != null && !placing;
         _partPanel.Visible = PickedPart != null && !placing;
@@ -410,24 +399,17 @@ public sealed partial class CharacterStudioWindow
         {
             FillBody(body);
             FillClothing(body);
+            if (PickedPart is { } part)
+                FillPart(body, part);
         }
-
-        if (body != null && PickedPart is { } part)
-            FillPart(body, part);
 
         if (PickedMarking is { } marking)
             FillMarking(marking);
     }
 
-    private static void SetText(LineEdit edit, string text)
-    {
-        if (edit.Text != text)
-            edit.Text = text;
-    }
-
     private void FillBody(BodyRigData body)
     {
-        SetText(_bodyName, _doc.BodyName);
+        _bodyName.Text = _doc.BodyName;
         _canvasSize.SelectId(body.Canvas);
         var large = _canvasSize.GetIdx(BodyRigRules.MaxCanvas);
         _canvasSize.SetItemDisabled(large, _bodies.Limits.MaxCanvas < BodyRigRules.MaxCanvas);
@@ -438,7 +420,7 @@ public sealed partial class CharacterStudioWindow
 
     private void FillPart(BodyRigData body, BodyRigPart part)
     {
-        SetText(_partName, part.Name);
+        _partName.Text = part.Name;
         _kind.SelectId((int) part.Kind);
         _side.SelectId((int) part.Side);
         _attached.Text = part.Parent < 0 ? Loc.GetString("wg-character-studio-attached-none") : PartName(part.Parent);
@@ -491,8 +473,8 @@ public sealed partial class CharacterStudioWindow
     }
 
     /// <summary>
-    /// What can be anchored: the rigid slots and the character's anatomy, then each part's held item and gear mount. In a loop's frame, those on the
-    /// parts it plays on.
+    /// What can be anchored: the rigid slots and the character's anatomy, then each part's held item and gear mount.
+    /// In a loop's frame, those on the parts it plays on.
     /// </summary>
     private List<(BodyRigAnchorSlot Slot, int Part)> AnchorChoices(BodyRigData body)
     {
@@ -588,9 +570,7 @@ public sealed partial class CharacterStudioWindow
     private void PickAnchor((BodyRigAnchorSlot, int) anchor)
     {
         _pickedAnchor = anchor;
-        _filling = true;
         FillAnchors();
-        _filling = false;
     }
 
     /// <summary>Runs an edit of the picked anchor, as the body stands or in the frame picked.</summary>
@@ -605,11 +585,10 @@ public sealed partial class CharacterStudioWindow
     {
         EditBody(body =>
         {
-            // A held item has nowhere to be moved from in a frame without one.
-            if (PoseFrame == null || edited.Slot == BodyRigAnchorSlot.Hand)
-                StudioBody.Anchor(body, edited.Slot, edited.Part);
-
             var frame = PoseFrame == null ? null : FramesOf(body)![_pose];
+            // A held item has nowhere to be moved from in a frame without one.
+            if (frame != null && edited.Slot == BodyRigAnchorSlot.Hand)
+                StudioBody.Anchor(body, edited.Slot, edited.Part);
             var changed = frame == null ? StudioBody.Anchor(body, edited.Slot, edited.Part) : frame.EnsureAnchor(edited.Slot, edited.Part);
             edit(body, changed);
             // The boxes take the largest canvas, which this body's may not be.
@@ -676,7 +655,7 @@ public sealed partial class CharacterStudioWindow
 
     private void FillMarking(StudioMarking marking)
     {
-        SetText(_markingName, marking.Name);
+        _markingName.Text = marking.Name;
         _placement.SelectId((int) marking.Placement);
         var key = CustomMarkingPlacementNames.Name(marking.Placement);
         var hint = Loc.GetString(key + "-hint");
@@ -703,7 +682,7 @@ public sealed partial class CharacterStudioWindow
     /// </summary>
     private void SetCanvas(int size)
     {
-        if (_filling || _doc.Body is not { } body || PickedMarking?.Art is not { } art || art.Size == size)
+        if (_doc.Body is not { } body || PickedMarking?.Art is not { } art || art.Size == size)
             return;
 
         var (left, top) = size > art.Size ? (body.FrameX, body.FrameY) : (-body.FrameX, -body.FrameY);
@@ -804,21 +783,11 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        try
-        {
-            _res.UserData.CreateDir(ExportFolder);
-            var name = Clean(PickedPart != null ? $"{_doc.BodyName} - {PartName(_pick.Id)}" : MarkingName(PickedMarking!));
-            var path = FreePath(name, "png");
-            using (var stream = _res.UserData.OpenWrite(path))
-                stream.Write(PickedPart != null ? BodyRigCodec.ToPng(ShownBody!.Parts[_pick.Id].Pixels, ShownBody.Canvas) : Art.ToPng());
-
-            SetStatus(Loc.GetString("wg-character-studio-exported", ("file", path.Filename)), false);
-        }
-        catch (Exception e)
-        {
-            _log.GetSawmill("wg.character_studio").Error($"Exporting art failed: {e}");
-            SetStatus(Loc.GetString("wg-character-studio-error-export"), true);
-        }
+        if (PickedMarking is { } marking)
+            WriteFile(MarkingName(marking), "png", Art.ToPng, "wg-character-studio-error-export");
+        else
+            WriteFile($"{_doc.BodyName} - {PartName(_pick.Id)}", "png",
+                () => BodyRigCodec.ToPng(ShownBody!.Parts[_pick.Id].Pixels, ShownBody.Canvas), "wg-character-studio-error-export");
     }
 
     /// <summary>A name keeping only characters every file system accepts.</summary>

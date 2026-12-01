@@ -49,8 +49,10 @@ public sealed partial class WGAugmentSystem : EntitySystem
         if (LifeStage(ent) < EntityLifeStage.MapInitialized || TerminatingOrDeleted(ent))
             return;
 
-        // The custom body is fitted at the end of the profile load, or later if it has to be fetched.
-        if (CompOrNull<HumanoidAppearanceComponent>(ent)?.BodyRig != null && HasComp<HandsComponent>(ent))
+        // The custom body is fitted at the end of the profile load, or later if it has to be fetched. What waits for one
+        // is put in when that is over, even if this profile has none.
+        if (HasComp<WGAugmentsPendingComponent>(ent)
+            || CompOrNull<HumanoidAppearanceComponent>(ent)?.BodyRig != null && HasComp<HandsComponent>(ent))
             EnsureComp<WGAugmentsPendingComponent>(ent).Profile = args.Profile;
         else
             Apply(ent, args.Profile);
@@ -209,7 +211,6 @@ public sealed partial class WGAugmentSystem : EntitySystem
 
         if (found is { } old)
         {
-
             parent = _body.GetParentPartOrNull(old.Id);
             slotId = old.Component.ParentSlot?.Id ?? slotId;
             CutLoose(body, old, keepHands: true);

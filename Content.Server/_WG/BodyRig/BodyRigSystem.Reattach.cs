@@ -6,7 +6,6 @@ using Content.Shared._Shitmed.BodyEffects.Subsystems;
 using Content.Shared._Shitmed.Medical.Surgery;
 using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
 using Content.Shared._WG.BodyRig;
-using Content.Shared._WG.LimbTargeting;
 using Content.Shared.Body.Part;
 
 namespace Content.Server._WG.BodyRig;

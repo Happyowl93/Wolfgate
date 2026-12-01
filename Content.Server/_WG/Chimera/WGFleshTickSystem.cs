@@ -6,7 +6,6 @@ using Content.Server.Body.Systems;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Body.Components;
-using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Damage;
@@ -67,7 +66,6 @@ public sealed partial class WGFleshTickSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private ReactiveSystem _reactive = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
-    [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private WoundTargetResolver _targets = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -269,9 +267,9 @@ public sealed partial class WGFleshTickSystem : EntitySystem
             return false;
         if (_factions.IsMember(target, ChimeraFaction))
             return false;
-        if (!HasComp<BloodstreamComponent>(target) || !TryComp<BodyComponent>(target, out var body))
+        if (!HasComp<BloodstreamComponent>(target) || !HasComp<BodyComponent>(target))
             return false;
-        if (!TargetParts.Any(part => HasBodyPart(target, part, body)))
+        if (!TargetParts.Any(part => HasBodyPart(target, part)))
             return false;
 
         if (!TryComp<EmbeddedContainerComponent>(target, out var container))
@@ -413,20 +411,20 @@ public sealed partial class WGFleshTickSystem : EntitySystem
         return !TerminatingOrDeleted(host)
             && _mobState.IsAlive(host)
             && tick.Comp.TargetPart is { } part
-            && TryComp<BodyComponent>(host, out var body)
-            && HasBodyPart(host, part, body);
+            && HasComp<BodyComponent>(host)
+            && HasBodyPart(host, part);
     }
 
     private bool TrySelectBodyPart(EntityUid host, out TargetBodyPart selected)
     {
         selected = default;
-        if (!TryComp<BodyComponent>(host, out var body))
+        if (!HasComp<BodyComponent>(host))
             return false;
 
         var candidates = new List<TargetBodyPart>();
         foreach (var part in TargetParts)
         {
-            if (HasBodyPart(host, part, body))
+            if (HasBodyPart(host, part))
                 candidates.Add(part);
         }
 
@@ -436,7 +434,7 @@ public sealed partial class WGFleshTickSystem : EntitySystem
         return true;
     }
 
-    private bool HasBodyPart(EntityUid host, TargetBodyPart target, BodyComponent? body = null)
+    private bool HasBodyPart(EntityUid host, TargetBodyPart target)
     {
         // As a hit lands: a custom body may have a limb in the middle, which is of both sides.
         return _targets.GetLimbs(host, target).Count > 0;

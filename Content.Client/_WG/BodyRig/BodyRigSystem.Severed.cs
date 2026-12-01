@@ -14,8 +14,8 @@ public sealed partial class BodyRigSystem
     /// <summary>Most looks of limbs kept for others like them; a limb that shows one keeps it anyway.</summary>
     private const int MaxSevered = 64;
 
-    /// <summary>The limbs that show a body's art.</summary>
-    private readonly HashSet<EntityUid> _severed = new();
+    /// <summary>The limbs that show a body's art, each with the skin colour its species' art is drawn in.</summary>
+    private readonly Dictionary<EntityUid, Color> _severed = new();
 
     private readonly Dictionary<(string Hash, int Part, ulong Present, ulong Tint), (RSI Art, Vector2 Offset)> _severedArt = new();
 
@@ -40,10 +40,11 @@ public sealed partial class BodyRigSystem
     /// <summary>Has a limb look like any of its kind again.</summary>
     private void HideSevered(EntityUid uid)
     {
-        if (!_severed.Remove(uid) || TerminatingOrDeleted(uid) || !TryComp<SpriteComponent>(uid, out var sprite))
+        if (!_severed.Remove(uid, out var skin) || TerminatingOrDeleted(uid) || !TryComp<SpriteComponent>(uid, out var sprite))
             return;
 
         _sprite.RemoveLayer((uid, sprite), SeveredKey, false);
+        _sprite.SetColor((uid, sprite), skin);
         for (var i = 0; sprite.TryGetLayer(i, out _); i++)
         {
             _sprite.LayerSetVisible((uid, sprite), i, true);
@@ -67,7 +68,7 @@ public sealed partial class BodyRigSystem
         var index = _sprite.AddRsiLayer(sprite, BodyRigVariant.BodyState, look.Art);
         _sprite.LayerMapSet(sprite, SeveredKey, index);
         _sprite.LayerSetOffset(sprite, index, look.Offset);
-        _severed.Add(ent);
+        _severed.TryAdd(ent, spriteComp.Color);
         HideSpecies(ent);
     }
 
@@ -85,17 +86,11 @@ public sealed partial class BodyRigSystem
     /// <summary>Keeps the species' art of the limbs hidden, which other systems show and colour as they please.</summary>
     private void UpdateSevered()
     {
-        List<EntityUid>? gone = null;
-        foreach (var uid in _severed)
+        ForgetGone(_severed);
+        foreach (var uid in _severed.Keys)
         {
-            if (!TerminatingOrDeleted(uid))
-                HideSpecies(uid);
-            else
-                (gone ??= new List<EntityUid>()).Add(uid);
+            HideSpecies(uid);
         }
-
-        if (gone != null)
-            _severed.ExceptWith(gone);
     }
 
     private void HideSpecies(EntityUid uid)
@@ -105,7 +100,10 @@ public sealed partial class BodyRigSystem
 
         // The limb's skin colour, which its art has already.
         if (sprite.Color != Color.White)
+        {
+            _severed[uid] = sprite.Color;
             _sprite.SetColor((uid, sprite), Color.White);
+        }
 
         for (var i = 0; sprite.TryGetLayer(i, out var layer); i++)
         {
@@ -127,49 +125,37 @@ public sealed partial class BodyRigSystem
         if (key.Item4 != 0)
             rig = BodyRigRules.Tint(rig, limb.Skin, limb.Eyes);
 
+        var showing = new bool[rig.Parts.Count];
+        for (var i = 0; i < showing.Length; i++)
+        {
+            showing[i] = (limb.Present & 1UL << i) != 0;
+        }
+
         var sheet = new byte[BodyRigRules.SheetBytes(rig.Canvas)];
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
             foreach (var depth in Enum.GetValues<BodyRigDepth>())
             {
-                var showing = new bool[rig.Parts.Count];
-                for (var i = 0; i < showing.Length; i++)
-                {
-                    showing[i] = (limb.Present & 1UL << i) != 0;
-                }
-
                 BodyRigBaker.Composite(rig, BodyRigBaker.Ordered(rig, showing, f, depth), f, sheet);
             }
         }
 
         var name = $"s{++_severedCount}";
-        var states = new List<(string, byte[])> { (BodyRigVariant.BodyState, sheet) };
-        _resources.Store(name, rig.Canvas, states, true);
-        try
-        {
-            if (_severedArt.Count >= MaxSevered)
-                ForgetSevered();
-
-            var look = (LoadRsi(name), MiddleOf(rig, sheet));
-            _severedArt[key] = look;
-            return look;
-        }
-        catch (Exception e)
-        {
-            Log.Error($"A limb of custom body {limb.Hash} didn't load: {e.Message}");
+        _resources.Store(name, rig.Canvas, new List<(string, byte[])> { (BodyRigVariant.BodyState, sheet) }, true);
+        if (LoadRsi(name, $"A limb of custom body {limb.Hash}") is not { } art)
             return null;
-        }
-        finally
-        {
-            _resources.Remove(name, states.ConvertAll(s => s.Item1));
-        }
+
+        if (_severedArt.Count >= MaxSevered)
+            ForgetSevered();
+
+        return _severedArt[key] = (art, MiddleOf(rig, sheet));
     }
 
     /// <summary>Lets go of the looks no limb shows.</summary>
     private void ForgetSevered()
     {
         var shown = new HashSet<RSI>();
-        foreach (var uid in _severed)
+        foreach (var uid in _severed.Keys)
         {
             if (TryComp<SpriteComponent>(uid, out var sprite)
                 && _sprite.LayerMapTryGet((uid, sprite), SeveredKey, out var index, false)
@@ -179,7 +165,7 @@ public sealed partial class BodyRigSystem
             }
         }
 
-        foreach (var (key, look) in new List<KeyValuePair<(string, int, ulong, ulong), (RSI Art, Vector2 Offset)>>(_severedArt))
+        foreach (var (key, look) in _severedArt)
         {
             if (shown.Contains(look.Art))
                 continue;

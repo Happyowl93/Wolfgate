@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 
@@ -42,7 +43,7 @@ public sealed record StudioMarking
 /// </summary>
 public sealed class StudioDocument
 {
-    public const int MaxSteps = 64;
+    private const int MaxSteps = 64;
 
     /// <summary>What a body was opened from: its library entry, or 0 for none, and what it is saved as.</summary>
     /// <param name="Key">Tells what was opened apart, whatever it is saved as since.</param>
@@ -101,9 +102,14 @@ public sealed class StudioDocument
         if (step)
             Push();
         else
-            EachStep(state => state with { Body = body, Name = name, Source = source });
+            EachStep(Open);
 
-        _state = _state with { Body = body, Name = name, Source = source };
+        _state = Open(_state);
+
+        State Open(State state)
+        {
+            return state with { Body = body, Name = name, Source = source };
+        }
     }
 
     /// <summary>Starts a new body in place of this one, as a step of its own. Null is the species' own.</summary>
@@ -142,24 +148,21 @@ public sealed class StudioDocument
 
     private void EachStep(Func<State, State> change)
     {
-        for (var i = 0; i < _undo.Count; i++)
+        foreach (var steps in new[] { _undo, _redo })
         {
-            _undo[i] = change(_undo[i]);
-        }
-
-        for (var i = 0; i < _redo.Count; i++)
-        {
-            _redo[i] = change(_redo[i]);
+            for (var i = 0; i < steps.Count; i++)
+            {
+                steps[i] = change(steps[i]);
+            }
         }
     }
 
     /// <summary>The body's library entry was deleted, so saving it makes a new one.</summary>
     public void BodyEntryGone()
     {
-        var before = _state.Source;
-        var gone = before with { Entry = 0 };
+        var gone = _state.Source with { Entry = 0 };
         _state = _state with { Source = gone };
-        EachStep(state => state.Source.Key == before.Key ? state with { Source = gone } : state);
+        EachStep(state => state.Source.Key == gone.Key ? state with { Source = gone } : state);
     }
 
     /// <summary>Changes a copy of the body, as a step of its own.</summary>
@@ -177,13 +180,7 @@ public sealed class StudioDocument
 
     public StudioMarking? Marking(int key)
     {
-        foreach (var marking in _state.Markings)
-        {
-            if (marking.Key == key)
-                return marking;
-        }
-
-        return null;
+        return _state.Markings.FirstOrDefault(marking => marking.Key == key);
     }
 
     /// <summary>Adds a marking at the end and returns its key.</summary>
@@ -211,9 +208,7 @@ public sealed class StudioDocument
             return;
 
         Push();
-        var markings = new List<StudioMarking>(_state.Markings);
-        markings.RemoveAll(m => m.Key == key);
-        _state = _state with { Markings = markings };
+        _state = _state with { Markings = _state.Markings.Where(m => m.Key != key).ToList() };
     }
 
     /// <summary>Changes a marking, as a step of its own.</summary>
@@ -235,13 +230,7 @@ public sealed class StudioDocument
 
     private static IReadOnlyList<StudioMarking> Changed(IReadOnlyList<StudioMarking> markings, int key, Func<StudioMarking, StudioMarking> edit)
     {
-        var changed = new List<StudioMarking>(markings.Count);
-        foreach (var marking in markings)
-        {
-            changed.Add(marking.Key == key ? edit(marking) : marking);
-        }
-
-        return changed;
+        return markings.Select(marking => marking.Key == key ? edit(marking) : marking).ToList();
     }
 
     public bool Undo()
@@ -280,20 +269,11 @@ public sealed class StudioDocument
         var copy = new BodyRigData { Canvas = body.Canvas, FrameX = body.FrameX, FrameY = body.FrameY };
         foreach (var part in body.Parts)
         {
-            copy.Parts.Add(new BodyRigPart
-            {
-                Name = part.Name,
-                Pixels = part.Pixels,
-                Kind = part.Kind,
-                Abilities = part.Abilities,
-                Tint = part.Tint,
-                Mount = part.Mount,
-                Side = part.Side,
-                Parent = part.Parent,
-                Wears = (BodyRigWear[]) part.Wears.Clone(),
-                Depth = (BodyRigDepth[]) part.Depth.Clone(),
-                Order = (int[]) part.Order.Clone(),
-            });
+            var copied = part.With(part.Pixels);
+            copied.Wears = (BodyRigWear[]) part.Wears.Clone();
+            copied.Depth = (BodyRigDepth[]) part.Depth.Clone();
+            copied.Order = (int[]) part.Order.Clone();
+            copy.Parts.Add(copied);
         }
 
         foreach (var anchor in body.Anchors)

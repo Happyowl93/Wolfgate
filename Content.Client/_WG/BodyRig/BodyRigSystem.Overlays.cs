@@ -116,26 +116,4 @@ public sealed partial class BodyRigSystem
             _sprite.LayerSetScale(sprite, index, overlay.Base.Scale);
         }
     }
-
-    /// <summary>Forgets the overlays of humanoids that are gone.</summary>
-    private void ForgetOverlays()
-    {
-        List<EntityUid>? gone = null;
-        foreach (var uid in _overlays.Keys)
-        {
-            if (!TerminatingOrDeleted(uid))
-                continue;
-
-            gone ??= new List<EntityUid>();
-            gone.Add(uid);
-        }
-
-        if (gone == null)
-            return;
-
-        foreach (var uid in gone)
-        {
-            _overlays.Remove(uid);
-        }
-    }
 }

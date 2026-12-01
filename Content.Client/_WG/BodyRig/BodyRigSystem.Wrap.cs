@@ -94,17 +94,7 @@ public sealed partial class BodyRigSystem
         var name = $"cloth{++_clothCount}";
         var map = BodyRigFabric.Lay(sheets.Map, sheets.Tones, swatch, variant.Canvas);
         _resources.Store(name, variant.Canvas, new List<(string, byte[])> { (state, map) }, false);
-        RSI? made = null;
-        try
-        {
-            made = LoadRsi(name);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"The cloth of {garment.State} on custom body {variant.Key} didn't load: {e.Message}");
-        }
-
-        _resources.Remove(name, new List<string> { state });
+        var made = LoadRsi(name, $"The cloth of {garment.State} on custom body {variant.Key}");
         cloth.Made[(slot, garment.Rsi, garment.State)] = made;
         CountCloth(variant, posed, BodyRigRules.SheetBytes(variant.Canvas));
         return made;

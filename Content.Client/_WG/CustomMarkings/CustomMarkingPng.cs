@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO;
 using System.Numerics;
 using Content.Shared._WG.CustomMarkings;
@@ -49,31 +48,23 @@ public static class CustomMarkingPng
     /// </summary>
     private static bool HasArtSize(byte[] png, int canvas)
     {
-        if (!TryGetSize(png, out var width, out var height))
+        if (!WGMappingPngHeader.TryReadSize(png, out var width, out var height))
             return false;
 
         if (width == canvas && height == canvas)
             return true;
 
-        var sheet = (uint) CustomMarkingRules.SheetSizeFor(canvas);
-        return width == sheet && height > 0 && height % sheet == 0 && height / sheet <= CustomMarkingRules.MaxFrames;
+        var sheet = CustomMarkingRules.SheetSizeFor(canvas);
+        return width == sheet && height % sheet == 0 && height / sheet <= CustomMarkingRules.MaxFrames;
     }
 
     /// <summary>The canvas a sheet as <see cref="CustomMarkingArt.ToPng"/> makes is for, read off its width.</summary>
     public static int CanvasOf(byte[] png)
     {
-        return TryGetSize(png, out var width, out _) && width == CustomMarkingRules.SheetSizeFor(CustomMarkingRules.LargeFrameSize)
+        return WGMappingPngHeader.TryReadSize(png, out var width, out _)
+               && width == CustomMarkingRules.SheetSizeFor(CustomMarkingRules.LargeFrameSize)
             ? CustomMarkingRules.LargeFrameSize
             : CustomMarkingRules.FrameSize;
-    }
-
-    /// <summary>The width and height in a PNG's header; false for what isn't a PNG, which must not be decoded.</summary>
-    private static bool TryGetSize(byte[] png, out uint width, out uint height)
-    {
-        var read = WGMappingPngHeader.TryReadSize(png, out var w, out var h);
-        width = (uint) w;
-        height = (uint) h;
-        return read;
     }
 
     /// <summary>Reads a PNG saved in another colour space at full depth and brings its pixels to sRGB.</summary>

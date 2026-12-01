@@ -1,5 +1,4 @@
 using System.Linq;
-using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
@@ -16,14 +15,20 @@ namespace Content.Client._WG.BodyRig;
 public sealed partial class BodyRigSystem
 {
     /// <summary>
-    /// The first frame of a state, straight-alpha RGBA for each facing; one facing for a state without any. All its frames,
-    /// for each facing, and how long each shows in seconds are there too.
+    /// The frames of a state, straight-alpha RGBA for each facing, and how long each shows in seconds; one facing for
+    /// a state without any.
     /// </summary>
-    private sealed record StateArt(Vector2i Size, byte[][] Facings, byte[][][] Frames, float[] Delays)
+    private sealed record StateArt(Vector2i Size, byte[][][] Frames, float[] Delays)
     {
+        /// <summary>The frames of a facing.</summary>
+        public byte[][] Of(int facing)
+        {
+            return Frames[facing < Frames.Length ? facing : 0];
+        }
+
         public byte[] Facing(int facing)
         {
-            return Facings[facing < Facings.Length ? facing : 0];
+            return Of(facing)[0];
         }
     }
 
@@ -45,20 +50,17 @@ public sealed partial class BodyRigSystem
                 if (!rsi.TryGetState(name, out var state) || !args.AtlasOffsets.TryGetValue(name, out var offsets))
                     continue;
 
-                var facings = new byte[state.RsiDirections == RsiDirectionType.Dir1 ? 1 : BodyRigRules.Facings][];
-                var frames = new byte[facings.Length][][];
-                for (var f = 0; f < facings.Length; f++)
+                var frames = new byte[state.RsiDirections == RsiDirectionType.Dir1 ? 1 : BodyRigRules.Facings][][];
+                for (var f = 0; f < frames.Length; f++)
                 {
                     frames[f] = new byte[offsets[f].Length][];
                     for (var i = 0; i < frames[f].Length; i++)
                     {
                         frames[f][i] = Copy(offsets[f][i]);
                     }
-
-                    facings[f] = frames[f][0];
                 }
 
-                read[name] = new StateArt(rsi.Size, facings, frames, state.GetDelays());
+                read[name] = new StateArt(rsi.Size, frames, state.GetDelays());
             }
 
             byte[] Copy(Vector2i corner)
@@ -79,8 +81,7 @@ public sealed partial class BodyRigSystem
             // Loaded outside the cache, so it is dropped again once read.
             var resource = new RSIResource();
             resource.Load(IoCManager.Instance!, path);
-            if (_clickMaps is ClickMapManager clickMaps)
-                clickMaps.Forget(resource.RSI);
+            Forget(resource.RSI);
         }
         catch (Exception e)
         {

@@ -18,5 +18,5 @@ public sealed partial class WGAugmentsPendingComponent : Component
 /// <summary>A player spawned as a character: the player, the profile it spawned with and, if it is the selected one, where that is.</summary>
 public sealed record WGAugmentSpawn(NetUserId User, HumanoidCharacterProfile Profile, WGAugmentSpawnSlot? Slot);
 
-/// <summary>The character slot a player spawned from, its stored profile and its mind.</summary>
-public sealed record WGAugmentSpawnSlot(int Slot, HumanoidCharacterProfile Selected, EntityUid Mind);
+/// <summary>The character slot a player spawned from and its mind.</summary>
+public sealed record WGAugmentSpawnSlot(int Slot, EntityUid Mind);

@@ -348,7 +348,7 @@ public sealed class AugmentCustomBodyTest
         await Run(() => prefs.SetProfile(user, slot, profile));
 
         // As the spawn leaves it: the body wasn't there yet, so nothing was in when the character was complete.
-        var mob = await Spawn(pair, map.GridCoords, profile, new WGAugmentSpawn(user, profile, new WGAugmentSpawnSlot(slot, profile, EntityUid.Invalid)));
+        var mob = await Spawn(pair, map.GridCoords, profile, new WGAugmentSpawn(user, profile, new WGAugmentSpawnSlot(slot, EntityUid.Invalid)));
         var unfitted = new HashSet<WGAugmentPick>();
         EntityUid first = default;
         await server.WaitAssertion(() =>

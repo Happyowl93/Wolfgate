@@ -310,8 +310,7 @@ public sealed partial class BodyRigSystem
         // What aiming at a zone with several limbs goes by, and what examining and the health analyzer call them.
         foreach (var (entity, index) in limbs.Parts)
         {
-            if (index >= 0)
-                Describe(entity, index, rig);
+            Describe(entity, index, rig);
         }
 
         NotePlaces((uid, limbs));
@@ -747,7 +746,6 @@ public sealed partial class BodyRigSystem
     {
         if (!ent.Comp.Parts.TryGetValue(limb, out var index)
             || ent.Comp.Body is not { } rig
-            || rig.Parts.Count > 64
             || TerminatingOrDeleted(limb)
             || !TryComp<HumanoidAppearanceComponent>(ent, out var humanoid)
             || humanoid.BodyRig != ent.Comp.Hash)
@@ -756,9 +754,7 @@ public sealed partial class BodyRigSystem
         }
 
         // With it goes what is drawn on it and isn't a limb.
-        var lost = Enumerable.Range(0, rig.Parts.Count)
-            .Where(ent.Comp.Places.ContainsKey)
-            .Aggregate(ent.Comp.Core, (mask, part) => mask | 1UL << part);
+        var lost = ent.Comp.Places.Keys.Aggregate(ent.Comp.Core, (mask, part) => mask | 1UL << part);
         var present = 0UL;
         for (var i = 0; i < rig.Parts.Count; i++)
         {
@@ -772,7 +768,7 @@ public sealed partial class BodyRigSystem
         var severed = EnsureComp<BodyRigSeveredComponent>(limb);
         severed.Hash = ent.Comp.Hash;
         severed.Part = index;
-        severed.Present = present | 1UL << index;
+        severed.Present = present;
         severed.Skin = humanoid.SkinColor;
         severed.Eyes = humanoid.EyeColor;
         Dirty(limb, severed);
@@ -796,7 +792,6 @@ public sealed partial class BodyRigSystem
     private void SetPresent(Entity<BodyRigLimbsComponent> ent, EntityUid part, bool present)
     {
         if (!ent.Comp.Parts.TryGetValue(part, out var index)
-            || index >= 64
             || TerminatingOrDeleted(ent)
             || !TryComp<HumanoidAppearanceComponent>(ent, out var humanoid))
             return;

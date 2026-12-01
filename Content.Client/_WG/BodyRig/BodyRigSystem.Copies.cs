@@ -48,7 +48,7 @@ public sealed partial class BodyRigSystem
     /// <summary>How each layer of a humanoid is drawn in every facing now; null for one that wears no custom body.</summary>
     public BodyRigStill? StillOf(Entity<SpriteComponent?> ent)
     {
-        if (!_worn.TryGetValue(ent, out var worn) || worn.Facing < 0 || !Resolve(ent, ref ent.Comp, false))
+        if (!_worn.TryGetValue(ent, out var worn) || !Resolve(ent, ref ent.Comp, false))
             return null;
 
         var still = new BodyRigStill();
@@ -75,7 +75,7 @@ public sealed partial class BodyRigSystem
             return;
 
         var now = Facing(copy, copy.Comp!);
-        if (now == facing || now < 0 || now >= BodyRigRules.Facings)
+        if (now == facing)
             return;
 
         facing = now;

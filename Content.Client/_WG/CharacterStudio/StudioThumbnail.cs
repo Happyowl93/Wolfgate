@@ -21,23 +21,13 @@ public static class StudioThumbnail
         {
             var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
             BodyRigBaker.Composite(tinted, new List<int>(CustomMarkingSystem.RigOrder(tinted, f)), f, sheet);
-            if (Bounds(sheet, canvas, f) is not { } bounds)
+            if (StudioBody.Bounds(sheet, canvas, f) is not { } bounds)
                 continue;
 
             // A square around what is drawn, with a pixel to spare, as far as the canvas goes.
             var side = Math.Min(canvas, Math.Max(MinSide, Math.Max(bounds.Width, bounds.Height) + 2));
-            var left = Math.Clamp(bounds.Left - (side - bounds.Width) / 2, 0, canvas - side);
-            var top = Math.Clamp(bounds.Top - (side - bounds.Height) / 2, 0, canvas - side);
             using var image = new Image<Rgba32>(side, side);
-            for (var y = 0; y < side; y++)
-            {
-                for (var x = 0; x < side; x++)
-                {
-                    var at = BodyRigRules.PixelIndex(canvas, f, left + x, top + y);
-                    image[x, y] = new Rgba32(sheet[at], sheet[at + 1], sheet[at + 2], sheet[at + 3]);
-                }
-            }
-
+            Draw(sheet, canvas, f, bounds, image);
             return clyde.LoadTextureFromImage(image, "wg-character-studio-thumbnail");
         }
 
@@ -56,7 +46,7 @@ public static class StudioThumbnail
         {
             var order = part is { } only ? new List<int> { only } : new List<int>(CustomMarkingSystem.RigOrder(tinted, f));
             BodyRigBaker.Composite(tinted, order, f, sheet);
-            if (Bounds(sheet, canvas, f) is { } bounds)
+            if (StudioBody.Bounds(sheet, canvas, f) is { } bounds)
                 side = Math.Min(canvas, Math.Max(side, Math.Max(bounds.Width, bounds.Height)));
         }
 
@@ -64,41 +54,27 @@ public static class StudioThumbnail
         using var image = new Image<Rgba32>((side + 1) * BodyRigRules.Facings - 1, side);
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
-            if (Bounds(sheet, canvas, f) is not { } bounds)
-                continue;
-
-            var left = Math.Clamp(bounds.Left - (side - bounds.Width) / 2, 0, canvas - side);
-            var top = Math.Clamp(bounds.Top - (side - bounds.Height) / 2, 0, canvas - side);
-            for (var y = 0; y < side; y++)
-            {
-                for (var x = 0; x < side; x++)
-                {
-                    var at = BodyRigRules.PixelIndex(canvas, f, left + x, top + y);
-                    image[f * (side + 1) + x, y] = new Rgba32(sheet[at], sheet[at + 1], sheet[at + 2], sheet[at + 3]);
-                }
-            }
+            if (StudioBody.Bounds(sheet, canvas, f) is { } bounds)
+                Draw(sheet, canvas, f, bounds, image, f * (side + 1));
         }
 
         return clyde.LoadTextureFromImage(image, "wg-character-studio-thumbnail");
     }
 
-    private static UIBox2i? Bounds(byte[] sheet, int canvas, int facing)
+    /// <summary>Draws a square of a facing, as high as an image and with a box in its middle where the canvas allows, into it.</summary>
+    /// <param name="at">The column of the image it starts at.</param>
+    public static void Draw(byte[] sheet, int canvas, int facing, UIBox2i box, Image<Rgba32> image, int at = 0)
     {
-        int left = canvas, top = canvas, right = 0, bottom = 0;
-        for (var y = 0; y < canvas; y++)
+        var side = image.Height;
+        var left = Math.Clamp(box.Left - (side - box.Width) / 2, 0, canvas - side);
+        var top = Math.Clamp(box.Top - (side - box.Height) / 2, 0, canvas - side);
+        for (var y = 0; y < side; y++)
         {
-            for (var x = 0; x < canvas; x++)
+            for (var x = 0; x < side; x++)
             {
-                if (sheet[BodyRigRules.PixelIndex(canvas, facing, x, y) + 3] == 0)
-                    continue;
-
-                left = Math.Min(left, x);
-                top = Math.Min(top, y);
-                right = Math.Max(right, x + 1);
-                bottom = Math.Max(bottom, y + 1);
+                var i = BodyRigRules.PixelIndex(canvas, facing, left + x, top + y);
+                image[at + x, y] = new Rgba32(sheet[i], sheet[i + 1], sheet[i + 2], sheet[i + 3]);
             }
         }
-
-        return right == 0 ? null : new UIBox2i(left, top, right, bottom);
     }
 }

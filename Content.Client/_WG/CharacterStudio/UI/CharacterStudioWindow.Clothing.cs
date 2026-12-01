@@ -135,13 +135,6 @@ public sealed partial class CharacterStudioWindow
             _clothingUnworn);
     }
 
-    /// <summary>Puts the dolls in an outfit if they have none, so what is set here is seen.</summary>
-    private void EnterClothing()
-    {
-        if (_outfit.SelectedId == 0)
-            _outfit.SelectId(PlainOutfit);
-    }
-
     /// <summary>Dresses limbs garment by garment, or in all of them at once.</summary>
     public void SetPerGarment(bool on)
     {
@@ -301,7 +294,7 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Makes the dolls that show the body in other outfits.</summary>
     private void MakeOutfitDolls(HumanoidCharacterProfile bare)
     {
-        if (_mode != StudioMode.Clothing || _doc.Body == null)
+        if (_mode != StudioMode.Clothing)
             return;
 
         for (var i = 0; i < Outfits.Length; i++)
@@ -313,19 +306,18 @@ public sealed partial class CharacterStudioWindow
 
             _outfitDolls[i] = doll;
             _outfitViews[i].Doll = doll;
-            Dress(doll, null);
+            Dress(doll);
         }
-
-        FaceOutfitDolls();
     }
 
     /// <summary>Turns those dolls the way the canvas faces, with the body's art in the middle.</summary>
     private void FaceOutfitDolls()
     {
+        var middle = _doc.Body is { } body ? StudioBody.Middle(body, Facing) : null;
         for (var i = 0; i < Outfits.Length; i++)
         {
             _outfitViews[i].Facing = Directions[Facing];
-            _outfitViews[i].Middle = _doc.Body is { } body ? StudioBody.Middle(body, Facing) : null;
+            _outfitViews[i].Middle = middle;
             if (_outfitDolls[i] is { } doll)
                 _bodies.SetFacing(doll, Directions[Facing]);
         }
@@ -350,7 +342,7 @@ public sealed partial class CharacterStudioWindow
             return;
 
         var at = Art.Size == body.Canvas ? pixel : pixel + new Vector2i(body.FrameX, body.FrameY);
-        if (!CustomMarkingArt.InFrame(at.X, at.Y, body.Canvas) || _clothingPixels.Length != body.Canvas * body.Canvas)
+        if (!CustomMarkingArt.InFrame(at.X, at.Y, body.Canvas))
             return;
 
         var part = _clothingPixels[at.Y * body.Canvas + at.X];
@@ -385,13 +377,10 @@ public sealed partial class CharacterStudioWindow
 
     private void DrawClothing(DrawingHandleScreen handle, BodyRigData body, float cell)
     {
-        if (_clothingPixels.Length != body.Canvas * body.Canvas)
-            return;
-
         for (var i = 0; i < _clothingPixels.Length; i++)
         {
             var index = _clothingPixels[i];
-            if (index < 0 || index >= body.Parts.Count)
+            if (index < 0)
                 continue;
 
             var part = body.Parts[index];

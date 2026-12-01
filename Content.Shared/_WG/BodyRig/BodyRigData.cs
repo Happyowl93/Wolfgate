@@ -278,20 +278,11 @@ public sealed class BodyRigPart
 
     public BodyRigPart Clone()
     {
-        return new BodyRigPart
-        {
-            Name = Name,
-            Pixels = (byte[]) Pixels.Clone(),
-            Kind = Kind,
-            Abilities = Abilities,
-            Tint = Tint,
-            Mount = Mount,
-            Side = Side,
-            Parent = Parent,
-            Wears = (BodyRigWear[]) Wears.Clone(),
-            Depth = (BodyRigDepth[]) Depth.Clone(),
-            Order = (int[]) Order.Clone(),
-        };
+        var clone = With((byte[]) Pixels.Clone());
+        clone.Wears = (BodyRigWear[]) Wears.Clone();
+        clone.Depth = (BodyRigDepth[]) Depth.Clone();
+        clone.Order = (int[]) Order.Clone();
+        return clone;
     }
 }
 

@@ -15,7 +15,6 @@ public static class BodyRigCodec
 {
     // Not a u8 literal: the sandbox's verifier rejects the pointer it compiles to.
     private static readonly byte[] Magic = { (byte) 'W', (byte) 'G', (byte) 'B', (byte) 'R' };
-    private const byte Version = 9;
 
     /// <summary>The first version, before abilities, skin colour and frames.</summary>
     private const byte FirstVersion = 1;
@@ -308,7 +307,7 @@ public static class BodyRigCodec
             }
 
             var version = bytes[at++];
-            if (version is < FirstVersion or > Version)
+            if (version is < FirstVersion or > AnatomyVersion)
                 return null;
 
             var png = bytes[at++] == 1;
@@ -362,11 +361,11 @@ public static class BodyRigCodec
 
                 if (version >= AbilityVersion)
                 {
-                    int frames = bytes[at++];
-                    if (frames != PartFrames)
+                    if (bytes[at++] != PartFrames)
                         return null;
 
-                    at += frames * 2;
+                    // The time of its single frame.
+                    at += 2;
                 }
 
                 if (ReadSheet(bytes, ref at, rig.Canvas, png, read) is not { } sheet)
@@ -517,11 +516,7 @@ public static class BodyRigCodec
             if (image.Width != size || image.Height != size)
                 return null;
 
-            var pixels = read(image);
-            if (pixels.Length != size * size * 4)
-                return null;
-
-            return Tidy(pixels);
+            return Tidy(read(image));
         }
         catch (Exception)
         {

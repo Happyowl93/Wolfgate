@@ -33,13 +33,13 @@ internal sealed class CustomMarkingEraseBrush : IDisposable
     }
 
     /// <summary>
-    /// Sets what is erased: one facing of a mask. Returns false, leaving nothing to draw with, when the mask is
-    /// null, isn't for the canvas or holds nothing of the facing.
+    /// Sets what is erased: one facing of a mask. Returns false, leaving nothing to draw with, when the mask
+    /// isn't for the canvas or holds nothing of the facing.
     /// </summary>
     /// <param name="size">The size of the canvas the mask is for.</param>
-    public bool Set(byte[]? mask, int facing, int size = CustomMarkingRules.FrameSize)
+    public bool Set(byte[] mask, int facing, int size)
     {
-        if (mask == null || mask.Length != CustomMarkingRules.EraseBytesFor(size) || !CustomMarkingErase.Any(mask, facing, size))
+        if (mask.Length != CustomMarkingRules.EraseBytesFor(size) || !CustomMarkingErase.Any(mask, facing, size))
             return false;
 
         // The shaders are set to where a mask of the other size lay.

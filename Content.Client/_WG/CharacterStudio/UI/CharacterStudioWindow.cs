@@ -271,7 +271,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
         {
             Entry = entry,
             Name = name,
-            Placement = entry?.Placement ?? CustomMarkingPlacement.Skin,
+            Placement = worn?.Placement ?? CustomMarkingPlacement.Skin,
             Art = art.Clone(),
             Hash = entry?.Hash,
             Slot = _slot,
@@ -379,17 +379,24 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     private void Undo()
     {
         EndStroke();
-        _hidden.Clear();
-        if (_doc.Undo())
-            AfterEdit();
+        Step(_doc.Undo());
     }
 
     private void Redo()
     {
         EndStroke();
+        Step(_doc.Redo());
+    }
+
+    private void Step(bool taken)
+    {
+        if (!taken)
+            return;
+
         _hidden.Clear();
-        if (_doc.Redo())
-            AfterEdit();
+        // A library entry may have gone since the step that comes back.
+        MatchEntries();
+        AfterEdit();
     }
 
     #region Building blocks
@@ -559,11 +566,6 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             prompt.Close();
             _closeConfirmed = true;
             Close();
-        };
-        prompt.OnClose += () =>
-        {
-            if (_closePrompt == prompt)
-                _closePrompt = null;
         };
         _closePrompt = prompt;
         prompt.OpenCentered();

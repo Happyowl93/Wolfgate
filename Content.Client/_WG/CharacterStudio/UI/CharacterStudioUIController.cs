@@ -28,47 +28,19 @@ public sealed partial class CharacterStudioUIController : UIController
         _client.PlayerLeaveServer += (_, _) => Studio?.Abandon();
     }
 
-    /// <summary>Opens the studio on the character's body, or brings the one open to the front.</summary>
+    /// <summary>
+    /// Opens the studio on the character's body, or brings the one open to the front. One left open on another
+    /// character asks about its edits first and stays, and null is returned.
+    /// </summary>
     /// <param name="profile">The character being edited, as it is now.</param>
     /// <param name="wornChanged">Takes the character's new worn list when saving changes it.</param>
     /// <param name="bodyChanged">Takes the character's new custom body, or null for its species' own.</param>
     /// <param name="slot">The character slot what is new is offered to, or null for every character.</param>
-    public void OpenBody(
-        Func<HumanoidCharacterProfile?> profile,
-        Action<List<CustomMarking>> wornChanged,
-        Action<string?> bodyChanged,
-        int? slot = null)
-    {
-        Open(profile, wornChanged, bodyChanged, slot);
-    }
-
-    /// <summary>
-    /// Opens the studio on a marking. A studio already open on the character takes it in beside what is open there;
-    /// one left open on another character asks about its edits first and stays, and false is returned.
-    /// </summary>
-    /// <param name="replacing">A worn marking with no library entry that the art comes from.</param>
-    public bool OpenMarking(
-        CustomMarkingEntry? entry,
-        CustomMarkingArt art,
-        string name,
-        Func<HumanoidCharacterProfile?> profile,
-        Action<List<CustomMarking>> wornChanged,
-        Action<string?>? bodyChanged = null,
-        CustomMarking? replacing = null,
-        int? slot = null)
-    {
-        if (Open(profile, wornChanged, bodyChanged, slot) is not { } studio)
-            return false;
-
-        studio.OpenMarking(entry, art, name, replacing);
-        return true;
-    }
-
-    private CharacterStudioWindow? Open(
+    public CharacterStudioWindow? OpenBody(
         Func<HumanoidCharacterProfile?> profile,
         Action<List<CustomMarking>> wornChanged,
         Action<string?>? bodyChanged,
-        int? slot)
+        int? slot = null)
     {
         if (Studio is { Released: true } left)
         {
@@ -93,6 +65,28 @@ public sealed partial class CharacterStudioUIController : UIController
         _studio = studio;
         studio.OpenCentered();
         return studio;
+    }
+
+    /// <summary>
+    /// Opens the studio on a marking. A studio already open on the character takes it in beside what is open there.
+    /// False when <see cref="OpenBody"/> opens none.
+    /// </summary>
+    /// <param name="replacing">A worn marking with no library entry that the art comes from.</param>
+    public bool OpenMarking(
+        CustomMarkingEntry? entry,
+        CustomMarkingArt art,
+        string name,
+        Func<HumanoidCharacterProfile?> profile,
+        Action<List<CustomMarking>> wornChanged,
+        Action<string?>? bodyChanged = null,
+        CustomMarking? replacing = null,
+        int? slot = null)
+    {
+        if (OpenBody(profile, wornChanged, bodyChanged, slot) is not { } studio)
+            return false;
+
+        studio.OpenMarking(entry, art, name, replacing);
+        return true;
     }
 
     /// <summary>

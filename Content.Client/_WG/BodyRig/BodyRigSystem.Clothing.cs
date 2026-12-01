@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Client._WG.NeckSuits;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
@@ -11,7 +10,6 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
-using Robust.Shared.GameObjects;
 
 namespace Content.Client._WG.BodyRig;
 
@@ -78,9 +76,9 @@ public sealed partial class BodyRigSystem
 
         var sprite = new Entity<SpriteComponent?>(ev.Equipee, spriteComp);
         var rig = worn.Variant.Rig;
-        if (worn.Bookmarks.Contains(ev.Slot))
+        if (worn.Bookmarks.TryGetValue(ev.Slot, out var part))
         {
-            PlaceGear(sprite, worn, ev);
+            PlaceGear(sprite, worn, part, ev);
             return;
         }
 
@@ -92,6 +90,7 @@ public sealed partial class BodyRigSystem
         var removed = new List<string>();
         foreach (var key in ev.RevealedLayers)
         {
+            var mapKey = $"{key}{DisplacementSuffix}";
             // What another system draws along with the item goes as it says.
             if (key.EndsWith(DisplacementSuffix)
                 || IsOverlay(ev.Equipee, key)
@@ -103,12 +102,12 @@ public sealed partial class BodyRigSystem
 
             worn.Anchored.Remove(key);
             worn.Hidden.Remove(key);
-            worn.Warped.Remove($"{key}{DisplacementSuffix}");
+            worn.Warped.Remove(mapKey);
             var frameSized = layer.ActualRsi is not { } rsi || rsi.Size.X == BodyRigRules.FrameSize && rsi.Size.Y == BodyRigRules.FrameSize;
             if (warped && frameSized)
             {
                 // Art there is only for the species has no map, and stays as it is.
-                if (!_sprite.LayerMapTryGet(sprite, $"{key}{DisplacementSuffix}", out _, false))
+                if (!_sprite.LayerMapTryGet(sprite, mapKey, out _, false))
                     continue;
 
                 worn.Refitted.Add(layer);
@@ -120,16 +119,15 @@ public sealed partial class BodyRigSystem
 
                 // The layer was added with the stand-in map; this body's own replaces it.
                 var warp = new Warp(warpedIndex, map, ClothOf(worn.Variant, warpedIndex, map, layer));
-                worn.Warped[$"{key}{DisplacementSuffix}"] = warp;
-                SetMap(sprite, worn, $"{key}{DisplacementSuffix}", warp);
+                worn.Warped[mapKey] = warp;
+                SetMap(sprite, worn, mapKey, warp);
                 continue;
             }
 
             // A map drawn for the 32x32 frame would tear a larger sprite apart.
-            if (warped && _sprite.LayerMapTryGet(sprite, $"{key}-displacement", out _, false))
+            if (warped && _sprite.RemoveLayer(sprite, mapKey, false))
             {
-                _sprite.RemoveLayer(sprite, $"{key}-displacement", false);
-                removed.Add($"{key}-displacement");
+                removed.Add(mapKey);
                 // The map was under the layer, which moved down into its place.
                 if (_sprite.LayerMapTryGet(sprite, key, out index, false))
                     spriteComp.LayerSetShader(index, (ShaderInstance?) null);
@@ -147,19 +145,9 @@ public sealed partial class BodyRigSystem
     /// Gear on a mount is drawn at the depth its part is, which differs by facing while layers can't move: a copy of it
     /// goes at each depth the part is drawn at, and the facing decides which is seen.
     /// </summary>
-    private void PlaceGear(Entity<SpriteComponent?> sprite, Worn worn, EquipmentVisualsUpdatedEvent ev)
+    private void PlaceGear(Entity<SpriteComponent?> sprite, Worn worn, int part, EquipmentVisualsUpdatedEvent ev)
     {
         var rig = worn.Variant.Rig;
-        var part = -1;
-        foreach (var mount in _mounts.MountsOf(rig))
-        {
-            if (mount.Slot == ev.Slot)
-                part = mount.Part;
-        }
-
-        if (part < 0)
-            return;
-
         var anchor = rig.GetAnchor(BodyRigAnchorSlot.Mount, part) ?? new BodyRigAnchor { Slot = BodyRigAnchorSlot.Mount, Part = part };
         foreach (var key in new List<string>(ev.RevealedLayers))
         {
@@ -190,8 +178,7 @@ public sealed partial class BodyRigSystem
             PlaceAt(sprite, worn, key, anchor, origin);
         }
 
-        if (worn.Facing >= 0)
-            ShowGear(sprite, worn);
+        ShowGear(sprite, worn);
     }
 
     private void ShowGear(Entity<SpriteComponent?> sprite, Worn worn)
@@ -212,7 +199,7 @@ public sealed partial class BodyRigSystem
         var hand = _handVisuals.WgHolderOf(ev.User, ev.RevealedLayers);
         foreach (var key in ev.RevealedLayers)
         {
-            if (key.EndsWith("-displacement"))
+            if (key.EndsWith(DisplacementSuffix))
                 continue;
 
             var side = hand?.Location switch

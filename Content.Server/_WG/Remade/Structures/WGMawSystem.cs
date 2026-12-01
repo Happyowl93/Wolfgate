@@ -4,7 +4,6 @@ using Content.Server._WG.Remade.Director;
 using Content.Shared._WG.Remade.Structures;
 using Content.Shared._WG.Wolfmed.Compat;
 using Content.Shared.Body.Components;
-using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;

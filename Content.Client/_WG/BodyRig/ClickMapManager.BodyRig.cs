@@ -10,16 +10,10 @@ internal sealed partial class ClickMapManager
         if (!_rsiMaps.Remove(rsi))
             return;
 
-        var stale = new List<(RSI, RSI.StateId, Robust.Shared.Graphics.RSI.RsiDirection, int)>();
         foreach (var key in _opaqueFrames.Keys)
         {
             if (key.Item1 == rsi)
-                stale.Add(key);
-        }
-
-        foreach (var key in stale)
-        {
-            _opaqueFrames.Remove(key);
+                _opaqueFrames.Remove(key);
         }
     }
 }

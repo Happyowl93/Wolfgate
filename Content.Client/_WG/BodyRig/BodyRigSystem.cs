@@ -97,9 +97,10 @@ public sealed partial class BodyRigSystem : EntitySystem
         base.Shutdown();
 
         // Click maps are kept for the whole run of the game, and would keep the bodies of this server with them.
-        foreach (var key in new List<(string, ulong, ulong)>(_variants.Keys))
+        EvictAll();
+        foreach (var look in _severedArt.Values)
         {
-            Evict(key);
+            Forget(look.Art);
         }
     }
 
@@ -118,11 +119,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             return;
 
         _bodies.Remove(key);
-        foreach (var variant in new List<(string, ulong, ulong)>(_variants.Keys))
-        {
-            if (variant.Item1 == key)
-                Evict(variant);
-        }
+        EvictAll(key);
     }
 
     /// <summary>Keeps a body or part the player just saved under its hash, so it shows without a trip to fetch it.</summary>
@@ -160,14 +157,11 @@ public sealed partial class BodyRigSystem : EntitySystem
     /// <summary>Asks again for the bodies that no answer came for.</summary>
     private void RequestAgain()
     {
-        List<string>? unanswered = null;
         foreach (var (hash, asked) in _requested)
         {
             if (_timing.RealTime - asked >= RequestTimeout)
-                (unanswered ??= new List<string>()).Add(hash);
+                Request(hash);
         }
-
-        unanswered?.ForEach(Request);
     }
 
     /// <summary>Whether the server said that it has no body to show for a hash, nor a part.</summary>
@@ -265,12 +259,7 @@ public sealed partial class BodyRigSystem : EntitySystem
             // Also sent unasked when an admin blocks a body, so anything already here is dropped.
             _bodies[ev.Hash] = null;
             _loose.Remove(ev.Hash);
-            foreach (var variant in new List<(string, ulong, ulong)>(_variants.Keys))
-            {
-                if (variant.Item1 == ev.Hash)
-                    Evict(variant);
-            }
-
+            EvictAll(ev.Hash);
             BodyMissing?.Invoke(ev.Hash);
             RefreshWearers(ev.Hash);
             RefreshSevered(ev.Hash);
@@ -339,36 +328,28 @@ public sealed partial class BodyRigSystem : EntitySystem
         _resources.Store($"{name}-body", rig.Canvas, bodyStates, true);
         _resources.Store($"{name}-maps", rig.Canvas, mapStates, false);
 
-        RSI? body = null;
-        try
+        var body = LoadRsi($"{name}-body", $"Custom body {key}");
+        var maps = LoadRsi($"{name}-maps", $"Custom body {key}");
+        if (body == null || maps == null)
         {
-            body = LoadRsi($"{name}-body");
-            variant = new BodyRigVariant
-            {
-                Name = name,
-                Key = key,
-                Present = present,
-                Rig = rig,
-                Baked = baked,
-                Body = body,
-                Maps = LoadRsi($"{name}-maps"),
-                LastUsed = ++_useClock,
-                Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(rig.Canvas),
-            };
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Custom body {key} didn't load: {e.Message}");
             Forget(body);
+            Forget(maps);
             _bodies[key] = null;
             return false;
         }
-        finally
+
+        variant = new BodyRigVariant
         {
-            // The loaded sprites don't read them again.
-            _resources.Remove($"{name}-body", bodyStates.ConvertAll(s => s.Item1));
-            _resources.Remove($"{name}-maps", mapStates.ConvertAll(s => s.Item1));
-        }
+            Name = name,
+            Key = key,
+            Present = present,
+            Rig = rig,
+            Baked = baked,
+            Body = body,
+            Maps = maps,
+            LastUsed = ++_useClock,
+            Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(rig.Canvas),
+        };
 
         // Nothing reads what was drawn again.
         KeepOwners(variant);
@@ -473,18 +454,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         var state = BodyRigVariant.WoundState(part, type);
         var name = $"{variant.Name}-{state}";
         _resources.Store(name, variant.Canvas, new List<(string, byte[])> { (state, Wound(variant, part, texture)) }, true);
-        try
-        {
-            variant.Wounds[(part, type)] = LoadRsi(name);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"The wounds of custom body {variant.Key} didn't load: {e.Message}");
-            variant.Wounds[(part, type)] = null;
-        }
-
-        _resources.Remove(name, new List<string> { state });
-        return variant.Wounds[(part, type)];
+        return variant.Wounds[(part, type)] = LoadRsi(name, $"The wounds of custom body {variant.Key}");
     }
 
     /// <summary>Lists a body's frames, each to be baked when it is first shown.</summary>
@@ -551,14 +521,27 @@ public sealed partial class BodyRigSystem : EntitySystem
     }
 
     /// <summary>
-    /// Loads a stored RSI outside the resource cache, which can't drop RSIs, so an evicted variant is freed once
-    /// nothing draws it.
+    /// Loads a stored RSI and lets go of its files; null if it couldn't be loaded. It is loaded outside the resource
+    /// cache, which can't drop RSIs, so an evicted variant is freed once nothing draws it.
     /// </summary>
-    private RSI LoadRsi(string name)
+    /// <param name="what">What it is, for the log.</param>
+    private RSI? LoadRsi(string name, string what)
     {
-        var resource = new RSIResource();
-        resource.Load(IoCManager.Instance!, BodyRigResources.PathFor(name));
-        return resource.RSI;
+        try
+        {
+            var resource = new RSIResource();
+            resource.Load(IoCManager.Instance!, BodyRigResources.PathFor(name));
+            return resource.RSI;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"{what} didn't load: {e.Message}");
+            return null;
+        }
+        finally
+        {
+            _resources.Remove(name);
+        }
     }
 
     /// <summary>Stores the stand-in map that displacement layers load by path before they get a body's own maps.</summary>
@@ -644,6 +627,16 @@ public sealed partial class BodyRigSystem : EntitySystem
     private bool IsInSight(EntityUid uid)
     {
         return TryComp(uid, out MetaDataComponent? meta) && (meta.Flags & MetaDataFlags.Detached) == 0;
+    }
+
+    /// <summary>Lets go of all variants of a body, or of every body.</summary>
+    private void EvictAll(string? body = null)
+    {
+        foreach (var key in _variants.Keys)
+        {
+            if (body == null || key.Key == body)
+                Evict(key);
+        }
     }
 
     private void Evict((string, ulong, ulong) key)

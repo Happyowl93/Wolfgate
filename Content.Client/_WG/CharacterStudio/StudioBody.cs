@@ -50,7 +50,7 @@ public static partial class StudioBody
 
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
-            part.Order[f] = Math.Min(MaxOrder, body.Parts.Count == 0 ? 0 : MaxOf(body, f) + 1);
+            part.Order[f] = Math.Min(MaxOrder, body.Parts.Select(other => other.Order[f]).DefaultIfEmpty(-1).Max() + 1);
         }
 
         // What grows out of skin is skin, until it is told otherwise.
@@ -61,17 +61,6 @@ public static partial class StudioBody
 
         body.Parts.Add(part);
         return body.Parts.Count - 1;
-    }
-
-    private static int MaxOf(BodyRigData body, int facing)
-    {
-        var max = 0;
-        foreach (var part in body.Parts)
-        {
-            max = Math.Max(max, part.Order[facing]);
-        }
-
-        return max;
     }
 
     /// <summary>A part and everything that hangs from it, the part first.</summary>
@@ -174,10 +163,10 @@ public static partial class StudioBody
         for (var f = 0; f < by.Length; f++)
         {
             by[f] = new Vector2i(body.FrameX - marking.Loose.FrameX, body.FrameY - marking.Loose.FrameY);
-            if (limb >= 0 && Corners(body.Parts[limb].Pixels, body.Canvas, f) is { } now
-                && Corners(marking.Limb, marking.Loose.Canvas, f) is { } was)
+            if (limb >= 0 && Bounds(body.Parts[limb].Pixels, body.Canvas, f) is { } now
+                && Bounds(marking.Limb, marking.Loose.Canvas, f) is { } was)
             {
-                by[f] += (now.Min + now.Max - was.Min - was.Max - by[f] * 2) / 2;
+                by[f] += (now.TopLeft + now.BottomRight - was.TopLeft - was.BottomRight - by[f] * 2) / 2;
             }
         }
 
@@ -212,7 +201,7 @@ public static partial class StudioBody
             var part = loose.Clone();
             part.Parent = on;
             part.Pixels = Shift(loose.Pixels, marking.Loose.Canvas, body.Canvas, f => by[f]);
-            cut |= Drawn(part.Pixels) < Drawn(loose.Pixels);
+            cut |= BodyRigRules.OpaquePixels(part) < BodyRigRules.OpaquePixels(loose);
             for (var f = 0; f < top.Length; f++)
             {
                 part.Order[f] = ++top[f];
@@ -225,59 +214,39 @@ public static partial class StudioBody
         return first;
     }
 
-    private static int Drawn(byte[] pixels)
+    /// <summary>The box around what a sheet has in one facing, or null when that is nothing.</summary>
+    public static UIBox2i? Bounds(byte[] sheet, int canvas, int facing)
     {
-        var count = 0;
-        for (var i = 3; i < pixels.Length; i += 4)
-        {
-            if (pixels[i] != 0)
-                count++;
-        }
-
-        return count;
-    }
-
-    /// <summary>The corners of what a sheet has in one facing, or null when that is nothing.</summary>
-    private static (Vector2i Min, Vector2i Max)? Corners(byte[] pixels, int canvas, int facing)
-    {
-        int left = canvas, top = canvas, right = -1, bottom = -1;
+        int left = canvas, top = canvas, right = 0, bottom = 0;
         for (var y = 0; y < canvas; y++)
         {
             for (var x = 0; x < canvas; x++)
             {
-                if (pixels[BodyRigRules.PixelIndex(canvas, facing, x, y) + 3] == 0)
+                if (sheet[BodyRigRules.PixelIndex(canvas, facing, x, y) + 3] == 0)
                     continue;
 
-                (left, right) = (Math.Min(left, x), Math.Max(right, x));
-                (top, bottom) = (Math.Min(top, y), Math.Max(bottom, y));
+                left = Math.Min(left, x);
+                top = Math.Min(top, y);
+                right = Math.Max(right, x + 1);
+                bottom = Math.Max(bottom, y + 1);
             }
         }
 
-        return right < 0 ? null : (new Vector2i(left, top), new Vector2i(right, bottom));
+        return right == 0 ? null : new UIBox2i(left, top, right, bottom);
     }
 
     /// <summary>Whether another body's parts would lose art off this one's canvas, were they added to it.</summary>
     public static bool Outgrows(BodyRigData body, BodyRigData loose)
     {
-        var dx = body.FrameX - loose.FrameX;
-        var dy = body.FrameY - loose.FrameY;
-        foreach (var part in loose.Parts)
-        {
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                for (var y = 0; y < loose.Canvas; y++)
-                {
-                    for (var x = 0; x < loose.Canvas; x++)
-                    {
-                        if (BodyRigRules.Opaque(part, loose.Canvas, f, x, y)
-                            && (x + dx < 0 || y + dy < 0 || x + dx >= body.Canvas || y + dy >= body.Canvas))
-                            return true;
-                    }
-                }
-            }
-        }
+        var by = new Vector2i(body.FrameX - loose.FrameX, body.FrameY - loose.FrameY);
+        return Enumerable.Range(0, BodyRigRules.Facings).Any(f => loose.Parts.Exists(part => Leaves(part, loose.Canvas, body.Canvas, f, by)));
+    }
 
-        return false;
+    /// <summary>Whether some of a part's art in a facing would lie off a canvas, were it moved there.</summary>
+    private static bool Leaves(BodyRigPart part, int from, int to, int facing, Vector2i by)
+    {
+        return Bounds(part.Pixels, from, facing) is { } bounds
+               && (bounds.Left + by.X < 0 || bounds.Top + by.Y < 0 || bounds.Right + by.X > to || bounds.Bottom + by.Y > to);
     }
 
     /// <summary>Numbers the draw orders from 0 up in every facing, changing nothing about what draws over what.</summary>
@@ -310,19 +279,9 @@ public static partial class StudioBody
     /// <param name="name">What a copy is called, by what it copies.</param>
     public static int Duplicate(BodyRigData body, int index, Func<string, string> name)
     {
-        var originals = Subtree(body, index);
-        var parent = body.Parts[index].Parent;
-        var first = Graft(body, Extract(body, index), Math.Max(0, parent));
-        body.Parts[first].Parent = parent;
-        var copies = new List<int>();
-        for (var i = 0; i < originals.Count; i++)
-        {
-            copies.Add(first + i);
-        }
-
-        SetUnder(body, originals, copies, name);
+        var copies = AddCopies(body, index, name);
         Move(body, copies, CopyOffset(body, copies));
-        return first;
+        return copies[0];
     }
 
     /// <summary>
@@ -332,17 +291,7 @@ public static partial class StudioBody
     /// <param name="name">What a twin is called, by what it mirrors.</param>
     public static int Mirror(BodyRigData body, int index, Func<string, string> name)
     {
-        var originals = Subtree(body, index);
-        var parent = body.Parts[index].Parent;
-        var first = Graft(body, Extract(body, index), Math.Max(0, parent));
-        body.Parts[first].Parent = parent;
-        var twins = new List<int>();
-        for (var i = 0; i < originals.Count; i++)
-        {
-            twins.Add(first + i);
-        }
-
-        SetUnder(body, originals, twins, name);
+        var twins = AddCopies(body, index, name);
         foreach (var twin in twins)
         {
             var part = body.Parts[twin];
@@ -363,21 +312,27 @@ public static partial class StudioBody
             (part.Order[2], part.Order[3]) = (part.Order[3], part.Order[2]);
             foreach (var anchor in body.Anchors)
             {
-                if (anchor.Part != twin)
-                    continue;
-
-                anchor.Mirror();
+                if (anchor.Part == twin)
+                    anchor.Mirror();
             }
         }
 
         // Where a part was the near one it is the far one now, so its facings' orders were swapped above.
         Renumber(body);
-        return first;
+        return twins[0];
     }
 
-    /// <summary>Names copies and draws each right under the part it copies.</summary>
-    private static void SetUnder(BodyRigData body, List<int> originals, List<int> copies, Func<string, string> name)
+    /// <summary>
+    /// Adds a copy of a part and all that hangs from it, each drawn right under the one it copies. Returns the copies,
+    /// the part's first.
+    /// </summary>
+    private static List<int> AddCopies(BodyRigData body, int index, Func<string, string> name)
     {
+        var originals = Subtree(body, index);
+        var parent = body.Parts[index].Parent;
+        var first = Graft(body, Extract(body, index), parent);
+        body.Parts[first].Parent = parent;
+        var copies = Enumerable.Range(first, originals.Count).ToList();
         Renumber(body);
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
@@ -397,6 +352,8 @@ public static partial class StudioBody
         {
             body.Parts[copy].Name = BodyRigRules.CleanName(name(body.Parts[copy].Name));
         }
+
+        return copies;
     }
 
     /// <summary>
@@ -413,7 +370,7 @@ public static partial class StudioBody
     {
         foreach (var index in parts)
         {
-            body.Parts[index].Pixels = Shift(body.Parts[index].Pixels, body.Canvas, by);
+            body.Parts[index].Pixels = BodyRigPose.Shift(body.Parts[index].Pixels, body.Canvas, by);
             MoveAnchors(body, index, by);
             MoveRedrawn(body, index, by);
         }
@@ -433,30 +390,19 @@ public static partial class StudioBody
 
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
-                anchor.X[f] = Math.Clamp(anchor.X[f] + by[f].X, -body.Canvas, body.Canvas);
-                anchor.Y[f] = Math.Clamp(anchor.Y[f] + by[f].Y, -body.Canvas, body.Canvas);
+                anchor.X[f] += by[f].X;
+                anchor.Y[f] += by[f].Y;
             }
+
+            anchor.Clamp(body.Canvas);
         }
     }
 
     /// <summary>How far a copy is set off from what it copies: down and away from the torso, where the canvas has room.</summary>
     private static Vector2i[] CopyOffset(BodyRigData body, List<int> parts)
     {
-        var down = new[] { 2, -2, 0 };
-        var height = 0;
-        foreach (var dy in down)
-        {
-            height = dy;
-            var fits = true;
-            for (var f = 0; f < BodyRigRules.Facings; f++)
-            {
-                fits &= Fits(body, parts, f, new Vector2i(0, dy));
-            }
-
-            if (fits)
-                break;
-        }
-
+        var facings = Enumerable.Range(0, BodyRigRules.Facings);
+        var height = new[] { 2, -2 }.FirstOrDefault(dy => facings.All(f => Fits(body, parts, f, new Vector2i(0, dy))));
         var torso = body.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso);
         var offset = new Vector2i[BodyRigRules.Facings];
         for (var f = 0; f < BodyRigRules.Facings; f++)
@@ -476,20 +422,7 @@ public static partial class StudioBody
     /// <summary>Whether parts can be moved in a facing without losing any of their art off the canvas.</summary>
     private static bool Fits(BodyRigData body, List<int> parts, int facing, Vector2i by)
     {
-        foreach (var index in parts)
-        {
-            for (var y = 0; y < body.Canvas; y++)
-            {
-                for (var x = 0; x < body.Canvas; x++)
-                {
-                    if (BodyRigRules.Opaque(body.Parts[index], body.Canvas, facing, x, y)
-                        && (x + by.X < 0 || y + by.Y < 0 || x + by.X >= body.Canvas || y + by.Y >= body.Canvas))
-                        return false;
-                }
-            }
-        }
-
-        return true;
+        return !parts.Exists(index => Leaves(body.Parts[index], body.Canvas, body.Canvas, facing, by));
     }
 
     /// <summary>
@@ -576,14 +509,12 @@ public static partial class StudioBody
 
         foreach (var part in body.Parts)
         {
-            if (part.Parent >= 0)
-                part.Parent = order.IndexOf(part.Parent);
+            part.Parent = order.IndexOf(part.Parent);
         }
 
         foreach (var anchor in body.Anchors)
         {
-            if (anchor.Part >= 0)
-                anchor.Part = order.IndexOf(anchor.Part);
+            anchor.Part = order.IndexOf(anchor.Part);
         }
 
         ReorderFrames(body, order);
@@ -623,12 +554,6 @@ public static partial class StudioBody
     {
         body.FrameX = Math.Clamp(x, 0, body.Canvas - BodyRigRules.FrameSize);
         body.FrameY = Math.Clamp(y, 0, body.Canvas - BodyRigRules.FrameSize);
-    }
-
-    /// <summary>Moves each facing of a sheet by its own offset.</summary>
-    private static byte[] Shift(byte[] pixels, int canvas, Vector2i[] by)
-    {
-        return Shift(pixels, canvas, canvas, f => by[f]);
     }
 
     /// <summary>Copies a sheet of one canvas into a sheet of another, each facing moved by an offset.</summary>
@@ -741,10 +666,12 @@ public static partial class StudioBody
             _ => null,
         };
 
+        if (tips is not { } worn)
+            return;
+
         foreach (var tip in Tips(body, index))
         {
-            if (tips is { } worn)
-                body.Parts[tip].WearAll(worn);
+            body.Parts[tip].WearAll(worn);
         }
     }
 
@@ -831,20 +758,17 @@ public static partial class StudioBody
     /// <summary>The middle of all that is drawn in a facing, at the height of the canvas' own; null for nothing.</summary>
     public static Vector2? Middle(BodyRigData body, int facing)
     {
-        int left = body.Canvas, right = -1;
+        int left = body.Canvas, right = 0;
         foreach (var part in body.Parts)
         {
-            for (var i = 0; i < body.Canvas * body.Canvas; i++)
-            {
-                if (!BodyRigRules.Opaque(part, body.Canvas, facing, i % body.Canvas, i / body.Canvas))
-                    continue;
+            if (Bounds(part.Pixels, body.Canvas, facing) is not { } bounds)
+                continue;
 
-                left = Math.Min(left, i % body.Canvas);
-                right = Math.Max(right, i % body.Canvas);
-            }
+            left = Math.Min(left, bounds.Left);
+            right = Math.Max(right, bounds.Right);
         }
 
-        return right < 0 ? null : new Vector2((left + right + 1) / 2, body.Canvas / 2f);
+        return right == 0 ? null : new Vector2((left + right) / 2, body.Canvas / 2f);
     }
 
     public static void SetAbility(BodyRigData body, int index, BodyRigAbility ability, bool on)
@@ -858,7 +782,7 @@ public static partial class StudioBody
     public static void SetMount(BodyRigData body, int index, string type)
     {
         body.Parts[index].Mount = type;
-        if (body.GetAnchor(BodyRigAnchorSlot.Mount, index) == null)
+        if (type.Length > 0 && body.GetAnchor(BodyRigAnchorSlot.Mount, index) == null)
             CentreMount(body, index);
 
         DropStrayAnchors(body);
@@ -866,9 +790,6 @@ public static partial class StudioBody
 
     private static void CentreMount(BodyRigData body, int index)
     {
-        if (body.Parts[index].Mount.Length == 0)
-            return;
-
         var anchor = Anchor(body, BodyRigAnchorSlot.Mount, index);
         var frame = new Vector2(body.FrameX, body.FrameY) + new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
         for (var f = 0; f < BodyRigRules.Facings; f++)

@@ -58,7 +58,7 @@ public sealed partial class BodyRigSystem
     private sealed class Worn
     {
         public BodyRigVariant Variant = default!;
-        public int Facing = -1;
+        public int Facing;
 
         /// <summary>Layers placed at an anchor: how they are without it, and the anchor.</summary>
         public readonly Dictionary<string, (Rest Base, BodyRigAnchor Anchor)> Anchored = new();
@@ -92,8 +92,8 @@ public sealed partial class BodyRigSystem
         /// <summary>Layers refitted to the body. What they are clicked by is where a human has them, so it isn't asked.</summary>
         public readonly HashSet<ISpriteLayer> Refitted = new();
 
-        /// <summary>Layers that mark where gear worn on mounts is drawn.</summary>
-        public readonly List<string> Bookmarks = new();
+        /// <summary>Layers that mark where gear worn on mounts is drawn, keyed by the mount's slot, each with the mount's part.</summary>
+        public readonly Dictionary<string, int> Bookmarks = new();
 
         /// <summary>Layers of gear worn on mounts, each shown in the facings that draw the part at its depth.</summary>
         public readonly Dictionary<string, (int Part, BodyRigDepth Depth, bool Hidden)> Gear = new();
@@ -218,12 +218,11 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>How far above its position a sprite reaches, for what is drawn over it; a canvas is larger than the body on it.</summary>
-    public float TopOf(Entity<SpriteComponent?> ent)
+    public float TopOf(Entity<SpriteComponent> ent)
     {
-        if (_worn.TryGetValue(ent, out var worn))
-            return worn.Variant.Top;
-
-        return ent.Comp is { } sprite ? _sprite.GetLocalBounds((ent, sprite)).Height / 2f : 0f;
+        return _worn.TryGetValue(ent, out var worn)
+            ? worn.Variant.Top * Math.Abs(ent.Comp.Scale.Y)
+            : _sprite.GetLocalBounds(ent).Height / 2f;
     }
 
     /// <summary>
@@ -277,13 +276,27 @@ public sealed partial class BodyRigSystem
             return;
         }
 
-        var worn = new Worn { Variant = variant, Step = old?.Step ?? 0, Elapsed = old?.Elapsed ?? 0 };
+        var worn = new Worn
+        {
+            Variant = variant,
+            Facing = Facing(uid, spriteComp),
+            Step = old?.Step ?? 0,
+            Elapsed = old?.Elapsed ?? 0,
+        };
         _worn[uid] = worn;
         // Losing a limb doesn't start the loops over.
-        worn.Steps = old?.Variant.Key == key ? old.Steps : new int[variant.Baked.Looped.Count];
-        worn.LoopTimes = old?.Variant.Key == key ? old.LoopTimes : new float[variant.Rig.Count(BodyRigTrigger.Loop)];
-        if (old?.Variant.Key != key)
+        if (old?.Variant.Key == key)
+        {
+            worn.Steps = old.Steps;
+            worn.LoopTimes = old.LoopTimes;
+        }
+        else
+        {
+            worn.Steps = new int[variant.Baked.Looped.Count];
+            worn.LoopTimes = new float[variant.Rig.Count(BodyRigTrigger.Loop)];
             Array.Fill(worn.LoopTimes, Resting);
+        }
+
         var offset = BodyOffset(variant.Rig);
 
         // Flames behind a body are behind all of it.
@@ -303,7 +316,7 @@ public sealed partial class BodyRigSystem
             int? at = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var below, false) ? below : null;
             var bookmark = _sprite.AddLayer(sprite, new PrototypeLayerData { Visible = false }, at);
             _sprite.LayerMapSet(sprite, mount.Slot, bookmark);
-            worn.Bookmarks.Add(mount.Slot);
+            worn.Bookmarks[mount.Slot] = mount.Part;
         }
 
         int? frontIndex = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) ? cuffs : null;
@@ -371,6 +384,8 @@ public sealed partial class BodyRigSystem
         }
 
         worn.Refitted.UnionWith(old.Refitted);
+        worn.Unplaced.UnionWith(old.Unplaced);
+        worn.UnplacedFrames = old.UnplacedFrames;
 
         foreach (var (key, (origin, anchor)) in old.Anchored)
         {
@@ -405,7 +420,7 @@ public sealed partial class BodyRigSystem
                 _sprite.RemoveLayer(sprite, wound, false);
             }
 
-            foreach (var bookmark in worn.Bookmarks)
+            foreach (var bookmark in worn.Bookmarks.Keys)
             {
                 _sprite.RemoveLayer(sprite, bookmark, false);
             }
@@ -450,7 +465,7 @@ public sealed partial class BodyRigSystem
         if (anchor.Hidden)
             worn.Hidden.Add(key);
 
-        if (worn.Facing >= 0 && _sprite.LayerMapTryGet(sprite, key, out var index, false))
+        if (_sprite.LayerMapTryGet(sprite, key, out var index, false))
             Place(sprite, worn, key, index, anchor, origin);
     }
 
@@ -466,14 +481,12 @@ public sealed partial class BodyRigSystem
     /// <summary>Puts a layer where its anchor, the frame shown and the loops that play on its part have it in the facing shown.</summary>
     private void Place(Entity<SpriteComponent?> sprite, Worn worn, string key, int index, BodyRigAnchor anchor, Rest origin)
     {
-        var place = PlaceOf(worn, anchor);
+        var carrier = BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part);
+        var place = PlaceOf(worn, anchor, carrier);
         var turn = -Angle.FromDegrees(place.Turn);
         var flip = new Vector2(place.Flip ? -1 : 1, 1);
-        var offset = turn.RotateVec(origin.Offset * flip) + ToOffset(place.Move);
-        if (worn.Posed != null || worn.Steps.Length > 0)
-            offset += MoveOffset(worn, BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part));
-
-        _sprite.LayerSetOffset(sprite, index, offset);
+        _sprite.LayerSetOffset(sprite, index,
+            turn.RotateVec(origin.Offset * flip) + ToOffset(place.Move) + MoveOffset(worn, carrier));
         _sprite.LayerSetRotation(sprite, index, (place.Flip ? -origin.Rotation : origin.Rotation) + turn);
         _sprite.LayerSetScale(sprite, index, origin.Scale * flip);
         if (sprite.Comp![index] is SpriteComponent.Layer layer)
@@ -501,15 +514,11 @@ public sealed partial class BodyRigSystem
         _sprite.LayerSetVisible(layer, !layer.Visible);
     }
 
-    private static BodyRigPlace PlaceOf(Worn worn, BodyRigAnchor anchor)
+    private static BodyRigPlace PlaceOf(Worn worn, BodyRigAnchor anchor, int carrier)
     {
         var place = new BodyRigPlace();
         place.Add(anchor, worn.Facing);
         place.Add(worn.Posed?.Frame.GetAnchor(anchor.Slot, anchor.Part), worn.Facing);
-        if (worn.Steps.Length == 0)
-            return place;
-
-        var carrier = BodyRigPose.Carrier(worn.Variant.Rig, anchor.Slot, anchor.Part);
         var looped = worn.Variant.Baked.Looped;
         for (var i = 0; i < looped.Count; i++)
         {
@@ -523,7 +532,7 @@ public sealed partial class BodyRigSystem
     /// <summary>How far the frame shown and the part's loop move what is on a part.</summary>
     private static Vector2 MoveOffset(Worn worn, int part)
     {
-        if (part < 0 || worn.Facing < 0)
+        if (part < 0)
             return Vector2.Zero;
 
         var move = worn.Posed?.Moves[part][worn.Facing] ?? Vector2i.Zero;
@@ -562,13 +571,11 @@ public sealed partial class BodyRigSystem
 
     private void UpdateSprites(float frameTime)
     {
-        List<EntityUid>? gone = null;
         foreach (var (uid, worn) in _worn)
         {
             if (TerminatingOrDeleted(uid) || !HasComp<SpriteComponent>(uid))
             {
-                gone ??= new List<EntityUid>();
-                gone.Add(uid);
+                _worn.Remove(uid);
                 continue;
             }
 
@@ -585,25 +592,17 @@ public sealed partial class BodyRigSystem
             PlaceHeld(uid, worn);
         }
 
-        ForgetOverlays();
+        // Those that wear no custom body are among these.
+        ForgetGone(_overlays);
+        ForgetGone(_shown);
+    }
 
-        // Dolls that wear no custom body are among these.
-        foreach (var uid in _shown.Keys)
+    private void ForgetGone<T>(Dictionary<EntityUid, T> known)
+    {
+        foreach (var uid in known.Keys)
         {
-            if (!TerminatingOrDeleted(uid))
-                continue;
-
-            gone ??= new List<EntityUid>();
-            gone.Add(uid);
-        }
-
-        if (gone == null)
-            return;
-
-        foreach (var uid in gone)
-        {
-            _worn.Remove(uid);
-            _shown.Remove(uid);
+            if (TerminatingOrDeleted(uid))
+                known.Remove(uid);
         }
     }
 
@@ -649,7 +648,7 @@ public sealed partial class BodyRigSystem
     /// </summary>
     public RsiDirection Turn(EntityUid uid, RsiDirection facing)
     {
-        if (!_worn.TryGetValue(uid, out var worn) || worn.Facing < 0 || worn.Facing == (int) facing
+        if (!_worn.TryGetValue(uid, out var worn) || worn.Facing == (int) facing
             || (int) facing >= BodyRigRules.Facings || !TryComp<SpriteComponent>(uid, out var sprite))
         {
             return facing;
@@ -700,7 +699,7 @@ public sealed partial class BodyRigSystem
                 Place(sprite, worn, key, index, anchor, origin);
         }
 
-        foreach (var (key, (looped, change)) in worn.LoopFollowers)
+        foreach (var (looped, change) in worn.LoopFollowers.Values)
         {
             change(StepOf(worn, looped));
         }
@@ -709,9 +708,6 @@ public sealed partial class BodyRigSystem
         {
             ShowAnatomy(sprite, worn, key, organ);
         }
-
-        if (worn.Variant.Poses.Count == 0 && worn.Steps.Length == 0)
-            return;
 
         foreach (var (key, (part, _)) in worn.Wounds)
         {
@@ -777,9 +773,6 @@ public sealed partial class BodyRigSystem
     /// <summary>Of a part's wounds shows those at the depth it is drawn at in the facing shown.</summary>
     private void ShowWounds(Entity<SpriteComponent?> sprite, Worn worn)
     {
-        if (worn.Facing < 0)
-            return;
-
         foreach (var (key, (part, front)) in worn.Wounds)
         {
             if (_sprite.LayerMapTryGet(sprite, key, out var index, false))

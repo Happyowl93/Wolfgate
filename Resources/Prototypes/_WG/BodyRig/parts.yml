@@ -106,10 +106,10 @@
   parent: WGBodyRigTail
   id: WGBioSynthTail
   name: bio-synthetic tail
-  description: This tail can be transplanted into any living organism that has lost one, and it will adapt to its recipient.
+  description: A grown tail. A surgeon can attach it to any living body that lost its tail. It adapts to that body.
 
 - type: entity
   parent: WGBodyRigSegment
   id: WGBioSynthSegment
   name: bio-synthetic body segment
-  description: This body segment can be transplanted into any living organism that has lost one, and it will adapt to its recipient. The limbs that were on it must be attached to it again.
+  description: A grown body segment. A surgeon can attach it to any living body that lost its segment, and then attach the limbs to it again. It adapts to that body.

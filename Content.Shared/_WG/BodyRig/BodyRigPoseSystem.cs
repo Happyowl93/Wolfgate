@@ -159,6 +159,7 @@ public sealed partial class BodyRigPoseSystem : EntitySystem
             SetLoop(ent, loop, ent.Comp.Playing[loop] == null);
             return;
         }
+
         SetPose(ent, ent.Comp.Pose == args.Pose ? -1 : args.Pose);
     }
 

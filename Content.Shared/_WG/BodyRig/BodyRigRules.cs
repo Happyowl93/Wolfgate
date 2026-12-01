@@ -176,14 +176,7 @@ public static class BodyRigRules
     /// <summary>How many parts have gear mounts.</summary>
     public static int CountMounts(BodyRigData rig)
     {
-        var count = 0;
-        foreach (var part in rig.Parts)
-        {
-            if (part.Mount.Length > 0)
-                count++;
-        }
-
-        return count;
+        return rig.Parts.Count(part => part.Mount.Length > 0);
     }
 
     private static bool IsValidMount(string? mount)
@@ -238,7 +231,11 @@ public static class BodyRigRules
         }
 
         var text = clean.ToString().Trim();
-        return text.Length > MaxNameLength ? text[..MaxNameLength] : text;
+        if (text.Length <= MaxNameLength)
+            return text;
+
+        // Not cut within a character or after a space, so that cleaning it again changes nothing.
+        return text[..(char.IsHighSurrogate(text[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength)].TrimEnd();
     }
 
     /// <summary>Byte length of a part's sheet on a canvas.</summary>
@@ -511,59 +508,32 @@ public static class BodyRigRules
     /// <summary>Every part's present bit set.</summary>
     public static ulong AllPresent(BodyRigData rig)
     {
-        return rig.Parts.Count >= 64 ? ulong.MaxValue : (1UL << rig.Parts.Count) - 1;
+        return (1UL << rig.Parts.Count) - 1;
     }
 
     /// <summary>Which parts show: those present whose parents all show too.</summary>
     public static bool[] Showing(BodyRigData rig, ulong present)
     {
-        var count = rig.Parts.Count;
-        var showing = new bool[count];
-        for (var i = 0; i < count; i++)
+        var showing = new bool[rig.Parts.Count];
+        for (var i = 0; i < showing.Length; i++)
         {
-            var part = i;
-            var shows = true;
-            for (var steps = 0; part >= 0 && steps <= count; steps++)
-            {
-                if ((present & (1UL << part)) == 0)
-                {
-                    shows = false;
-                    break;
-                }
-
-                part = rig.Parts[part].Parent;
-            }
-
-            showing[i] = shows;
+            var chain = Chain(rig, i);
+            showing[i] = (present & chain) == chain;
         }
 
         return showing;
     }
 
-    /// <summary>How many parts are of a kind, on one side or any.</summary>
-    public static int Count(BodyRigData rig, BodyRigKind kind, BodyRigSide? side = null)
+    /// <summary>How many parts are of a kind.</summary>
+    public static int Count(BodyRigData rig, BodyRigKind kind)
     {
-        var count = 0;
-        foreach (var part in rig.Parts)
-        {
-            if (part.Kind == kind && (side == null || part.Side == side))
-                count++;
-        }
-
-        return count;
+        return rig.Parts.Count(part => part.Kind == kind);
     }
 
-    /// <summary>How many parts can do something, on one side or any.</summary>
-    public static int Count(BodyRigData rig, BodyRigAbility ability, BodyRigSide? side = null)
+    /// <summary>How many parts can do something.</summary>
+    public static int Count(BodyRigData rig, BodyRigAbility ability)
     {
-        var count = 0;
-        foreach (var part in rig.Parts)
-        {
-            if (Can(part, ability) && (side == null || part.Side == side))
-                count++;
-        }
-
-        return count;
+        return rig.Parts.Count(part => Can(part, ability));
     }
 
     /// <summary>Whether a part can do something: always for what its kind does, otherwise when it is given.</summary>
@@ -678,11 +648,7 @@ public static class BodyRigRules
             // What the kind always does is not stored, so equal bodies store equal bytes.
             part.Abilities &= ~Innate(part.Kind);
             part.Name = CleanName(part.Name);
-            for (var p = 0; p < bytes; p += 4)
-            {
-                if (part.Pixels[p + 3] == 0)
-                    part.Pixels[p] = part.Pixels[p + 1] = part.Pixels[p + 2] = 0;
-            }
+            BodyRigCodec.Tidy(part.Pixels);
         }
 
         // Parents form a tree: following them from any part ends.
@@ -758,11 +724,17 @@ public static class BodyRigRules
         if (CheckFrameAnchors(rig) is { } astray)
             return astray;
 
+        return CheckPixels(rig, limits) ?? CheckLoops(rig, out fault) ?? (HasNames(rig) ? null : PoseNameError);
+    }
+
+    /// <summary>Whether a body shows too little, standing or in a frame, as the Fluent id of what is wrong.</summary>
+    private static string? CheckPixels(BodyRigData rig, Limits limits)
+    {
         if (limits.Loose)
-        {
-            return !rig.Parts.Exists(part => OpaquePixels(part) > 0) ? "wg-body-rig-error-blank"
-                : CheckLoops(rig, out fault) ?? (HasNames(rig) ? null : PoseNameError);
-        }
+            return rig.Parts.Exists(part => OpaquePixels(part) > 0) ? null : "wg-body-rig-error-blank";
+
+        if (limits.MinPixels <= 0)
+            return null;
 
         for (var f = 0; f < Facings; f++)
         {
@@ -786,10 +758,7 @@ public static class BodyRigRules
             }
         }
 
-        if (IsSmall(BodyRigLoops.Steady(rig, looped), limits.MinPixels))
-            return "wg-body-rig-error-small-loop";
-
-        return CheckLoops(rig, out fault) ?? (HasNames(rig) ? null : PoseNameError);
+        return IsSmall(BodyRigLoops.Steady(rig, looped), limits.MinPixels) ? "wg-body-rig-error-small-loop" : null;
     }
 
     /// <summary>What is wrong with where items sit, standing or in a frame, if anything. Puts them in the form they are stored in.</summary>
@@ -844,7 +813,7 @@ public static class BodyRigRules
     }
 
     /// <summary>What is wrong with what frames do to items, if anything. What changes nothing is dropped.</summary>
-    public static string? CheckFrameAnchors(BodyRigData rig)
+    private static string? CheckFrameAnchors(BodyRigData rig)
     {
         foreach (var animation in rig.Animations)
         {

@@ -3,8 +3,6 @@ namespace Content.Shared._WG.BodyRig;
 /// <summary>Where a body's anatomy sits: at its anchor, or where its shape suggests while it has none.</summary>
 public static class BodyRigAnatomy
 {
-    public static readonly BodyRigAnchorSlot[] Slots = { BodyRigAnchorSlot.Breasts, BodyRigAnchorSlot.Penis, BodyRigAnchorSlot.Vagina };
-
     /// <summary>The human torso in the human frame, per facing: left, top, right and bottom, all inside.</summary>
     private static readonly UIBox2i[] HumanTorso = { new(10, 10, 20, 23), new(10, 10, 20, 23), new(11, 11, 19, 23), new(12, 11, 20, 23) };
 

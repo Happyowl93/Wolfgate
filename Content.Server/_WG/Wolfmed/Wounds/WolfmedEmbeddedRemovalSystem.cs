@@ -1,7 +1,6 @@
 using Content.Server.Kitchen.Components;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery.Tools;
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Systems;

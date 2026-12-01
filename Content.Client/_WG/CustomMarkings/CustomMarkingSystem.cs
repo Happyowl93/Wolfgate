@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Client._WG.Genitals;
-using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.Genitals.Events;
 using Content.Shared.Humanoid;
@@ -193,7 +192,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             return;
 
         // The sheet has to be for the canvas it says it is.
-        if (!CustomMarkingRules.IsValidCanvas(ev.Canvas) || CustomMarkingPng.CanvasOf(ev.Png) != ev.Canvas)
+        if (CustomMarkingPng.CanvasOf(ev.Png) != ev.Canvas)
         {
             Log.Error($"Custom marking art {ev.Hash} came with a sheet that isn't for a {ev.Canvas} canvas.");
             _unavailable.Add(ev.Hash);
@@ -302,19 +301,11 @@ public sealed partial class CustomMarkingSystem : EntitySystem
                     continue;
             }
 
-            // Art for a larger canvas is only drawn on a custom body of that size.
             var canvas = rsi.Size.X;
-            if (canvas != CustomMarkingRules.FrameSize && rig?.Canvas != canvas)
+            if (!CanWear(ent, canvas))
                 continue;
 
-            // Art on the body goes without the pixels that lay on a hidden body part.
             var depth = GetLayerIndex(sprite, marking.Placement);
-            var cut = rig != null ? ArtForRig(sprite, marking, rsi, rig, canvas) : ArtFor(sprite, marking, rsi, depth);
-            if (cut is not { } shown)
-                continue;
-
-            if (rig == null && TryGetErase(marking.Hash, out var mask))
-                CustomMarkingErase.Add(erase, mask);
 
             // Clothing that hides part of the body hides the art on that part, which ArtFor has cut out already;
             // the rest of the marking stays, under or over the clothing as its placement has it. Art on the hair
@@ -325,43 +316,44 @@ public sealed partial class CustomMarkingSystem : EntitySystem
 
             foreach (var piece in PiecesOf(rig, marking.Placement, canvas))
             {
-                if (piece != WholeBody && ArtForRig(sprite, marking, rsi, rig!, canvas, piece) is { } onLoop)
-                    shown = onLoop;
+                // Art on the body goes without the pixels that lay on a hidden body part.
+                var cut = rig != null ? ArtForRig(sprite, marking, rsi, rig, canvas, piece) : ArtFor(sprite, marking, rsi, depth);
+                if (cut is not { } shown)
+                    continue;
 
                 var poses = rig == null ? null : PosesOf(sprite, marking, rsi, rig, canvas, piece);
-                if (shown.Rsi != null)
-                {
-                    var key = OnLoop(LayerKey(i), piece);
-                    var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Rsi, depth);
-                    NoteStanding(ent, shown.Rsi);
-                    _sprite.LayerMapSet(sprite, key, layer);
-                    ent.Comp.ClientCustomMarkingLayers.Add(key);
-                    _sprite.LayerSetVisible(sprite, layer, visible);
-                    if (rig != null)
-                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Rsi, poses!, posed => posed.Rsi, piece, visible);
-
-                    depth = layer + 1;
-                }
-
+                AddLayer(LayerKey(i), shown.Rsi, posed => posed.Rsi);
                 // The glowing pixels go just over the lit ones, drawn unshaded.
-                if (shown.Glow != null)
+                if (AddLayer(GlowKey(i), shown.Glow, posed => posed.Glow) is { } glow)
+                    spriteComp.LayerSetShader(glow, SpriteSystem.UnshadedId.Id);
+
+                if (rig != null)
+                    continue;
+
+                if (TryGetErase(marking.Hash, out var mask))
+                    CustomMarkingErase.Add(erase, mask);
+
+                if (visible)
+                    CustomMarkingErase.Add(covered, shown.Solid);
+
+                int? AddLayer(string name, RSI? art, Func<Shown, RSI?> artOf)
                 {
-                    var key = OnLoop(GlowKey(i), piece);
-                    var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, shown.Glow, depth);
-                    NoteStanding(ent, shown.Glow);
+                    if (art == null)
+                        return null;
+
+                    var key = OnLoop(name, piece);
+                    var layer = _sprite.AddRsiLayer(sprite, CustomMarkingResources.State, art, depth);
+                    NoteStanding(ent, art);
                     _sprite.LayerMapSet(sprite, key, layer);
                     ent.Comp.ClientCustomMarkingLayers.Add(key);
-                    spriteComp.LayerSetShader(layer, SpriteSystem.UnshadedId.Id);
                     _sprite.LayerSetVisible(sprite, layer, visible);
-                    if (rig != null)
-                        PlaceOnRig(sprite, marking, canvas, key, layer, shown.Glow, poses!, posed => posed.Glow, piece, visible);
+                    if (poses != null)
+                        PlaceOnRig(sprite, marking, canvas, key, layer, art, poses, artOf, piece, visible);
 
                     depth = layer + 1;
+                    return layer;
                 }
             }
-
-            if (visible && rig == null)
-                CustomMarkingErase.Add(covered, shown.Solid);
         }
 
         ApplyErase(sprite, erase, covered);

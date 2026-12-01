@@ -221,7 +221,6 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
 
         // Kill switch and the viewer's consent, then the target's consent and presence.
         var gate = genitals.LifeStage <= ComponentLifeStage.Running && _consent.CanViewerSee(uid);
-
         if (gate)
             DrawOrgans(uid, genitals, sprite);
         else

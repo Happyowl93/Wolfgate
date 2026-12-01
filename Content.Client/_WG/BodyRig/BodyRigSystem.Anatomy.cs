@@ -165,17 +165,7 @@ public sealed partial class BodyRigSystem
 
         var name = $"{variant.Name}-organ-{++_organCount}";
         _resources.Store(name, OrganState, variant.Canvas, frames, art.Delays);
-        RSI? made = null;
-        try
-        {
-            made = LoadRsi(name);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Anatomy on custom body {variant.Key} didn't load: {e.Message}");
-        }
-
-        _resources.Remove(name, new List<string> { OrganState });
+        var made = LoadRsi(name, $"Anatomy on custom body {variant.Key}");
         if (nothing)
             variant.Organs[blank] = made;
 
@@ -235,8 +225,7 @@ public sealed partial class BodyRigSystem
             var view = place.View > 0 ? place.View - 1 : f;
             for (var i = 0; i < sheets.Count; i++)
             {
-                var from = art.Frames[view < art.Frames.Length ? view : 0][i];
-                DrawFacing(sheets[i], from, rig, place, over, f);
+                DrawFacing(sheets[i], art.Of(view)[i], rig, place, over, f);
             }
         }
 

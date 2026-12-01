@@ -299,11 +299,11 @@ public sealed partial class CustomMarkingSystem
     /// <param name="canvas">The size of a facing of the art, which the map is sized by.</param>
     public byte[]? GetSections(Entity<SpriteComponent?> sprite, CustomMarkingPlacement placement, int canvas = CustomMarkingRules.FrameSize)
     {
-        if (RigOf(sprite.Owner) is { } rig)
-            return GetRigSections(sprite, rig, placement, canvas);
-
-        if (canvas != CustomMarkingRules.FrameSize)
+        if (!CanWear(sprite.Owner, canvas))
             return null;
+
+        if (RigOf(sprite.Owner) is { } rig)
+            return RigSectionsFor(rig, FindRigExtras(sprite), canvas, placement, out _);
 
         var limbs = FindLimbs(sprite);
         return limbs.Count == 0 ? null : SectionsFor(limbs, FindExtras(sprite, limbs), GetLayerIndex(sprite, placement), out _);
@@ -382,8 +382,6 @@ public sealed partial class CustomMarkingSystem
 
         return new Shown(cut.SamePixels(art) ? whole : Derived(hash, cut), null, cut.Solid());
     }
-
-
 
     /// <summary>
     /// Where a mirror stands to split a body down its middle in one facing, read off the torso: the sum of its

@@ -101,16 +101,7 @@ public abstract partial class ServerDbBase
                 .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.Unlisted, unlisted), cancel) == 0)
             return null;
 
-        var entries = await ctx.WolfgateBodyRigEntry.Where(e => e.BodyHash == hash).ToListAsync(cancel);
-        foreach (var entry in entries)
-        {
-            // Let back in, it is for its owners to share again.
-            if (unlisted)
-                entry.PublishedAt = null;
-        }
-
-        await ctx.SaveChangesAsync(cancel);
-        return entries.ConvertAll(e => e.PlayerUserId);
+        return await BodyRigOwners(ctx, hash, unlisted, cancel);
     }
 
     public async Task<bool> SetBodyRigSharingBanAsync(Guid userId, bool banned, string actor, CancellationToken cancel = default)

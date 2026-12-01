@@ -89,7 +89,7 @@ public sealed partial class WGAugmentSystem
         if (_preferences.GetPreferencesOrNull(args.Player.UserId) is { SelectedCharacter: HumanoidCharacterProfile selected } prefs
             && selected.Name == args.Profile.Name
             && _mind.TryGetMind(args.Mob, out var mind, out _))
-            slot = new WGAugmentSpawnSlot(prefs.SelectedCharacterIndex, selected, mind);
+            slot = new WGAugmentSpawnSlot(prefs.SelectedCharacterIndex, mind);
 
         // What it spawned with is read once its augments are in.
         var spawn = new WGAugmentSpawn(args.Player.UserId, args.Profile, slot);
@@ -118,7 +118,10 @@ public sealed partial class WGAugmentSystem
             mob,
             new(spawn.Profile.Augments),
             new(spawn.Profile.AugmentImplants)) { Unfitted = unfitted });
-        MarkPaid(mob, slot.Selected, new WGAugmentOwner(spawn.User, slot.Slot));
+
+        // As it is stored now: what was sold while the body was fetched must not be marked.
+        if (_preferences.GetPreferencesOrNull(spawn.User)?.Characters.GetValueOrDefault(slot.Slot) is HumanoidCharacterProfile stored)
+            MarkPaid(mob, stored, new WGAugmentOwner(spawn.User, slot.Slot));
     }
 
     internal void Track(NetUserId user, PlayedCharacter character)

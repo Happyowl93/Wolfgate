@@ -1,4 +1,3 @@
-using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
@@ -8,15 +7,14 @@ using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
-using Robust.Shared.Configuration;
 using Robust.Shared.Timing;
 
 namespace Content.Client._WG.BodyRig;
 
-// A body's walk and poses. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for whoever
-// the server says holds one. A frame is baked when it is
-// first needed, at most one each time the screen is drawn, and the body stands until all of them are here. Showing one
-// only swaps the art of layers that are there already, so clothing isn't built again.
+// A body's walk and poses. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for
+// whoever the server says holds one. A frame is baked when it is first needed, at most one each time the screen is drawn,
+// and the body stands until all of them are here. Showing one only swaps the art of layers that are there already, so
+// clothing isn't built again.
 public sealed partial class BodyRigSystem
 {
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
@@ -245,28 +243,18 @@ public sealed partial class BodyRigSystem
     private void Pose(EntityUid uid, Worn worn, BodyRigPosed? posed)
     {
         worn.Posed = posed;
-        var spriteComp = Comp<SpriteComponent>(uid);
-        var sprite = new Entity<SpriteComponent?>(uid, spriteComp);
+        var sprite = new Entity<SpriteComponent?>(uid, Comp<SpriteComponent>(uid));
         var body = posed?.Body ?? worn.Variant.Body;
         SetArt(sprite, BehindKey, body, BodyRigVariant.BehindState);
         SetArt(sprite, BodyKey, body, BodyRigVariant.BodyState);
         SetArt(sprite, FrontKey, body, BodyRigVariant.FrontState);
         ShowSlices(sprite, worn);
 
-        List<string>? gone = null;
         foreach (var (key, warp) in worn.Warped)
         {
             if (!SetMap(sprite, worn, key, warp))
-                (gone ??= new List<string>()).Add(key);
+                worn.Warped.Remove(key);
         }
-
-        foreach (var key in gone ?? new List<string>())
-        {
-            worn.Warped.Remove(key);
-        }
-
-        if (worn.Facing < 0)
-            worn.Facing = Facing(uid, spriteComp);
 
         PlaceAll(sprite, worn);
         foreach (var change in worn.Followers.Values)
@@ -303,7 +291,7 @@ public sealed partial class BodyRigSystem
         BodyRigPosed? oldest = null;
         foreach (var posed in _baked)
         {
-            if (oldest == null || posed.LastUsed < oldest.LastUsed)
+            if (oldest == null || posed.Wanted < oldest.Wanted)
                 oldest = posed;
         }
 
@@ -317,7 +305,6 @@ public sealed partial class BodyRigSystem
     /// <summary>Whether a frame's art is here, making it unless another was made since the screen was last drawn.</summary>
     private bool BakePose(BodyRigVariant variant, BodyRigPosed posed)
     {
-        posed.LastUsed = ++_useClock;
         posed.Wanted = _timing.RealTime;
         if (posed.Body != null)
             return true;
@@ -337,24 +324,15 @@ public sealed partial class BodyRigSystem
         var mapStates = MapStates(baked);
         _resources.Store(posed.BodyName, variant.Canvas, bodyStates, true);
         _resources.Store(posed.MapsName, variant.Canvas, mapStates, false);
-        try
+        var what = $"Frame {posed.Index} of custom body {variant.Key}";
+        posed.Body = LoadRsi(posed.BodyName, what);
+        posed.Maps = LoadRsi(posed.MapsName, what);
+        if (posed.Body == null || posed.Maps == null)
         {
-            posed.Maps = LoadRsi(posed.MapsName);
-            posed.Body = LoadRsi(posed.BodyName);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Frame {posed.Index} of custom body {variant.Key} didn't load: {e.Message}");
-            Forget(posed.Maps);
-            posed.Maps = null;
+            DropPose(posed);
             posed.Failed = true;
-        }
-
-        // Nothing reads the files again.
-        _resources.Remove(posed.BodyName, bodyStates.ConvertAll(s => s.Item1));
-        _resources.Remove(posed.MapsName, mapStates.ConvertAll(s => s.Item1));
-        if (posed.Body == null)
             return false;
+        }
 
         KeepCloth(posed.Cloth, baked);
         posed.Bytes = (long) (bodyStates.Count + mapStates.Count) * BodyRigRules.SheetBytes(variant.Canvas) + posed.Cloth.Bytes;
@@ -393,8 +371,6 @@ public sealed class BodyRigPosed
     public readonly BodyRigCloth Cloth = new();
 
     /// <summary>When it was last wanted, for dropping the least recently used.</summary>
-    public long LastUsed;
-
     public TimeSpan Wanted;
 
     /// <summary>The size of its art.</summary>

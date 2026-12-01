@@ -51,7 +51,7 @@ public sealed partial class CharacterStudioWindow
         _regular.OnItemSelected += args =>
         {
             _regular.SelectId(0);
-            if (args.Id > 0 && args.Id <= _regularMarkings.Count)
+            if (args.Id > 0)
                 AddRegular(_regularMarkings[args.Id - 1]);
         };
 
@@ -365,9 +365,6 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Attaches a part to the row it was let go on, or moves it beside that row.</summary>
     private void DropPart(int part, StudioPick onto, StudioDrop drop)
     {
-        if (!CanDropPart(part, onto, drop))
-            return;
-
         _hidden.Clear();
         EditBody(body =>
         {

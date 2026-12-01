@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server.Chat.Managers;
-using Content.Server.Database;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.Database;
 using Robust.Shared.Network;

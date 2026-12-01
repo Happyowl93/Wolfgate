@@ -744,6 +744,16 @@ public sealed class BodyRigRulesTest
     }
 
     [Test]
+    public void CleaningANameAgainChangesNothing()
+    {
+        var letters = new string('x', BodyRigRules.MaxNameLength - 1);
+        foreach (var name in new[] { letters + " y", letters + "😀" })
+        {
+            Assert.That(BodyRigRules.CleanName(name), Is.EqualTo(letters));
+        }
+    }
+
+    [Test]
     public void HashesAreHex()
     {
         Assert.That(BodyRigRules.IsValidHash(new string('a', BodyRigRules.HashLength)), Is.True);

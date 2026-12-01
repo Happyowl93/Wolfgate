@@ -378,7 +378,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         }
         catch (Exception e)
         {
-            Log.Error($"Sharing a custom body of {session.Name} threw: {e}");
+            Log.Error($"Offering a custom body of {session.Name} to a character threw: {e}");
         }
 
         await SendLibrary(session);

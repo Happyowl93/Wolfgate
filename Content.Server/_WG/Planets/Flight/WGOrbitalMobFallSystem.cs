@@ -11,7 +11,6 @@ using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._WG.Planets.Parachute;
 using Content.Shared._WG.Planets;
 using Content.Shared._WG.Wolfmed.Compat;
-using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;

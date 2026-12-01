@@ -125,7 +125,6 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
                 Text = Loc.GetString($"wg-character-studio-browser-{tab.ToString().ToLowerInvariant()}"),
                 ToggleMode = true,
                 Group = group,
-                Pressed = tab == _tab,
                 Visible = !IsShared(tab) || Sharing,
                 StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
             };

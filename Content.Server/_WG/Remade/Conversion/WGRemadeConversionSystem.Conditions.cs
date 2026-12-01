@@ -2,8 +2,6 @@ using System.Linq;
 using Content.Shared._WG.Remade;
 using Content.Shared.Access.Systems;
 using Content.Shared.Armor;
-using Content.Shared.Body.Components;
-using Content.Shared.Body.Part;
 using Content.Shared.Damage;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;

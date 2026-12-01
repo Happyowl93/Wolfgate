@@ -213,10 +213,9 @@ public sealed partial class CharacterStudioWindow
         var old = RegisterBody();
         foreach (var doll in _dolls.Concat(_outfitDolls))
         {
-            Dress(doll, null);
+            Dress(doll);
         }
 
-        DressBody();
         // Only a doll that wears a custom body can be turned, which these may do from now on.
         for (var f = 0; f < BodyRigRules.Facings; f++)
         {
@@ -224,15 +223,20 @@ public sealed partial class CharacterStudioWindow
                 _bodies.SetFacing(doll, Directions[f]);
         }
 
-        if (_body is { } shown)
-            _bodies.SetFacing(shown, Directions[Facing]);
+        FinishDolls(old);
+    }
 
-        FaceOutfitDolls();
+    /// <summary>Dresses the canvas' doll after the others, forgets what they all wore before and shows them.</summary>
+    /// <param name="old">What the body was kept under before, as <see cref="RegisterBody"/> gave it.</param>
+    private void FinishDolls(string? old)
+    {
+        DressBody();
+        _bodies.SetFacing(_body!.Value, Directions[Facing]);
         if (old != null)
             _bodies.ForgetLocal(old);
 
         ForgetOldDrafts();
-        _bakedArt = _committed.Clone();
+        _bakedArt = _committed;
         ShowPoses();
         UpdateStack();
         UpdateDrawing();
@@ -277,7 +281,7 @@ public sealed partial class CharacterStudioWindow
         _dollsCustom = _doc.Body != null;
         // The studio puts its own body and markings on them.
         var bare = _character.WithBodyRig(null).WithCustomMarkings(new List<CustomMarking>());
-        var job = _outfits[Math.Clamp(_outfit.SelectedId, 0, _outfits.Count - 1)];
+        var job = _outfits[_outfit.SelectedId];
         var inventory = _entMan.System<InventorySystem>();
         // The suit would cover the uniform worked on.
         var stripped = new HashSet<string>(_stripped);
@@ -292,8 +296,7 @@ public sealed partial class CharacterStudioWindow
 
             foreach (var slot in stripped)
             {
-                if (inventory.TryUnequip(doll, slot, out var item, silent: true, force: true, reparent: false))
-                    _entMan.DeleteEntity(item.Value);
+                Strip(inventory, doll, slot);
             }
 
             if (_raised.Pressed)
@@ -301,30 +304,18 @@ public sealed partial class CharacterStudioWindow
 
             _dolls[f] = doll;
             _views[f].Doll = doll;
-            Dress(doll, null);
+            Dress(doll);
             _bodies.SetFacing(doll, Directions[f]);
         }
 
         MakeOutfitDolls(bare);
         _body = _lobby.LoadProfileEntity(bare, null, false);
-        DressBody();
-        _bodies.SetFacing(_body.Value, Directions[Facing]);
-        if (old != null)
-            _bodies.ForgetLocal(old);
-
-        ForgetOldDrafts();
-        _bakedArt = _committed.Clone();
-        ShowPoses();
-        UpdateBody();
-        UpdateStack();
-        UpdateDrawing();
+        FinishDolls(old);
         if (_doc.Body is { } body)
             FillClothing(body);
 
         // What anatomy there is to place is read off them.
-        _filling = true;
         FillAnchors();
-        _filling = false;
     }
 
     private void EquipGear(EntityUid doll, ProtoId<StartingGearPrototype> gear)
@@ -372,9 +363,7 @@ public sealed partial class CharacterStudioWindow
             if (without?.Contains(slot) == true)
                 continue;
 
-            if (inventory.TryUnequip(doll, slot, out var old, silent: true, force: true, reparent: false))
-                _entMan.DeleteEntity(old.Value);
-
+            Strip(inventory, doll, slot);
             var raised = _entMan.SpawnEntity(piece, MapCoordinates.Nullspace);
             // A modsuit's parts are drawn sealed, as they are in use.
             if (_entMan.HasComponent<ModPartComponent>(raised))
@@ -391,16 +380,22 @@ public sealed partial class CharacterStudioWindow
             _entMan.DeleteEntity(item);
     }
 
+    /// <summary>Takes off what a doll wears in a slot, and deletes it.</summary>
+    private void Strip(InventorySystem inventory, EntityUid doll, string slot)
+    {
+        if (inventory.TryUnequip(doll, slot, out var item, silent: true, force: true, reparent: false))
+            _entMan.DeleteEntity(item.Value);
+    }
+
     /// <summary>Has the canvas' doll wear what it should while this layer is picked.</summary>
     private void DressBody()
     {
-        Dress(_body, PickedMarking);
+        Dress(_body);
         UpdateBody();
     }
 
-    /// <summary>Puts the open body and markings on a doll.</summary>
-    /// <param name="without">A marking left off, drawn by the canvas instead; hidden ones are left off with it.</param>
-    private void Dress(EntityUid? uid, StudioMarking? without)
+    /// <summary>Puts the open body and markings on a doll; the canvas' goes without hidden ones and the one drawn on.</summary>
+    private void Dress(EntityUid? uid)
     {
         if (uid is not { } doll || !_entMan.TryGetComponent<HumanoidAppearanceComponent>(doll, out var humanoid))
             return;
@@ -408,7 +403,7 @@ public sealed partial class CharacterStudioWindow
         var worn = new List<CustomMarking>();
         foreach (var marking in _doc.Markings)
         {
-            if (marking.Key == without?.Key || uid == _body && _hiddenMarkings.Contains(marking.Key) || worn.Count >= MaxWorn)
+            if (uid == _body && (marking.Key == PickedMarking?.Key || _hiddenMarkings.Contains(marking.Key)) || worn.Count >= MaxWorn)
                 continue;
 
             if (DraftOf(marking) is { } key)
@@ -433,8 +428,7 @@ public sealed partial class CharacterStudioWindow
         {
             foreach (var slot in worn.WgMountSlots)
             {
-                if (inventory.TryUnequip(doll, slot.Name, out var old, silent: true, force: true, reparent: false))
-                    _entMan.DeleteEntity(old.Value);
+                Strip(inventory, doll, slot.Name);
             }
         }
 
@@ -444,9 +438,7 @@ public sealed partial class CharacterStudioWindow
 
         foreach (var mount in wanted)
         {
-            var gear = _entMan.SpawnEntity(_proto.Index(mount.Type).Sample, MapCoordinates.Nullspace);
-            if (!inventory.TryEquip(doll, gear, mount.Slot, true, true))
-                _entMan.DeleteEntity(gear);
+            Equip(inventory, doll, _entMan.SpawnEntity(_proto.Index(mount.Type).Sample, MapCoordinates.Nullspace), mount.Slot);
         }
     }
 
@@ -642,7 +634,6 @@ public sealed partial class CharacterStudioWindow
     private void GoTo(StudioTask task)
     {
         LeaveFrame();
-
         if (task.Part >= 0)
             Pick(StudioPick.Part(task.Part));
 

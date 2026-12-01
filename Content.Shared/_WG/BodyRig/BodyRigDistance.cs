@@ -7,31 +7,19 @@ namespace Content.Shared._WG.BodyRig;
 public static class BodyRigDistance
 {
     /// <summary>Distance and nearest set pixel of every pixel; <see cref="Nearest"/> is -1 everywhere for an empty mask.</summary>
-    public sealed class Field
+    public sealed class Field(int width, int[] squared, int[] nearest, bool empty)
     {
-        public readonly int Width;
-        public readonly int Height;
-
         /// <summary>Squared distance, or <see cref="int.MaxValue"/> with nothing set.</summary>
-        public readonly int[] Squared;
+        public readonly int[] Squared = squared;
 
         /// <summary>Index (y * width + x) of the nearest set pixel.</summary>
-        public readonly int[] Nearest;
+        public readonly int[] Nearest = nearest;
 
-        public readonly bool Empty;
-
-        public Field(int width, int height, int[] squared, int[] nearest, bool empty)
-        {
-            Width = width;
-            Height = height;
-            Squared = squared;
-            Nearest = nearest;
-            Empty = empty;
-        }
+        public readonly bool Empty = empty;
 
         public double Distance(int x, int y)
         {
-            var squared = Squared[y * Width + x];
+            var squared = Squared[y * width + x];
             return squared == int.MaxValue ? double.PositiveInfinity : Math.Sqrt(squared);
         }
     }
@@ -40,21 +28,11 @@ public static class BodyRigDistance
     {
         var squared = new int[width * height];
         var nearest = new int[width * height];
-        var any = false;
-        foreach (var set in mask)
-        {
-            if (!set)
-                continue;
-
-            any = true;
-            break;
-        }
-
-        if (!any)
+        if (Array.IndexOf(mask, true) < 0)
         {
             Array.Fill(squared, int.MaxValue);
             Array.Fill(nearest, -1);
-            return new Field(width, height, squared, nearest, true);
+            return new Field(width, squared, nearest, true);
         }
 
         // Pass 1: per column, the nearest set row above or below, and how far.
@@ -125,23 +103,15 @@ public static class BodyRigDistance
                 var site = sites[count];
                 var gy = g[y * width + site];
                 var i = y * width + u;
-                if (gy >= infinity)
-                {
-                    squared[i] = int.MaxValue;
-                    nearest[i] = -1;
-                }
-                else
-                {
-                    squared[i] = (u - site) * (u - site) + gy * gy;
-                    nearest[i] = row[y * width + site] * width + site;
-                }
+                squared[i] = (u - site) * (u - site) + gy * gy;
+                nearest[i] = row[y * width + site] * width + site;
 
                 if (u == starts[count] && count > 0)
                     count--;
             }
         }
 
-        return new Field(width, height, squared, nearest, false);
+        return new Field(width, squared, nearest, false);
     }
 
     private static long F(int x, int i, int[] g, int y, int width)

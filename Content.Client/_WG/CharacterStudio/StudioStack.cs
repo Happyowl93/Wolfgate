@@ -88,15 +88,7 @@ public sealed class StudioStack : IDisposable
         var sheet = new byte[BodyRigRules.SheetBytes(canvas)];
         BodyRigBaker.Composite(body, parts, facing, sheet);
         using var image = new Image<Rgba32>(canvas, canvas);
-        for (var y = 0; y < canvas; y++)
-        {
-            for (var x = 0; x < canvas; x++)
-            {
-                var at = BodyRigRules.PixelIndex(canvas, facing, x, y);
-                image[x, y] = new Rgba32(sheet[at], sheet[at + 1], sheet[at + 2], sheet[at + 3]);
-            }
-        }
-
+        StudioThumbnail.Draw(sheet, canvas, facing, new UIBox2i(0, 0, canvas, canvas), image);
         return _clyde.LoadTextureFromImage(image, "wg-character-studio");
     }
 

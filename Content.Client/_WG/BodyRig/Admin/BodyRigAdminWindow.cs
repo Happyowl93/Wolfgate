@@ -177,7 +177,7 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
         // The server sends what left the page again if it is back on one.
         if (!state.Loading)
         {
-            foreach (var gone in new List<string>(_bodies.Keys))
+            foreach (var gone in _bodies.Keys)
             {
                 if (!rows.Exists(row => row.Hash == gone))
                     _bodies.Remove(gone);
@@ -218,13 +218,13 @@ public sealed partial class BodyRigAdminWindow : CustomMarkingWindow
             _list.AddChild(Card(row));
         }
 
-        foreach (var gone in new List<string>(_pictures.Keys))
+        foreach (var (hash, picture) in _pictures)
         {
-            if (_state.Rows.Exists(row => row.Hash == gone))
+            if (_state.Rows.Exists(row => row.Hash == hash))
                 continue;
 
-            _pictures[gone].Dispose();
-            _pictures.Remove(gone);
+            picture.Dispose();
+            _pictures.Remove(hash);
         }
 
         _note.Text = _state.Error is { } error ? Loc.GetString(error)

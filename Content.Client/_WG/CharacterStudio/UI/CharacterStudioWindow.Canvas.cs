@@ -66,12 +66,14 @@ public sealed partial class CharacterStudioWindow
         EndStroke();
         var rebuild = mode != _mode && (mode == StudioMode.Clothing || _mode == StudioMode.Clothing);
         _mode = mode;
-        if (mode == StudioMode.Clothing)
-            EnterClothing();
-
-        // The dolls show the garment worked on only in that mode.
+        // The dolls show the garment worked on only in that mode, where they have an outfit on to show it with.
         if (rebuild)
+        {
+            if (mode == StudioMode.Clothing && _outfit.SelectedId == 0)
+                _outfit.SelectId(PlainOutfit);
+
             RebuildDolls();
+        }
 
         UpdateMode();
         UpdateStack();
@@ -384,17 +386,14 @@ public sealed partial class CharacterStudioWindow
     {
         if (stroke.Start)
         {
-            EndDrag();
+            // The other button may be pressed while one drags already.
+            EndStroke();
             if (stroke.Erase)
                 return;
 
             switch (_mode)
             {
                 case StudioMode.Arrange:
-                    if (!CanDraw)
-                        return;
-
-                    _sketch.Begin();
                     _stroking = true;
                     _dragArt = Art.Clone();
                     break;
@@ -424,7 +423,7 @@ public sealed partial class CharacterStudioWindow
 
         // Always moved from where it started, so nothing pushed off the canvas on the way is lost.
         Art.Restore(start);
-        MoveArt(Art, _dragged);
+        MoveArt(_dragged);
     }
 
     /// <summary>A move in the facing shown as each facing sees it: only that one, unless all of them are arranged.</summary>
@@ -440,7 +439,7 @@ public sealed partial class CharacterStudioWindow
     }
 
     /// <summary>Moves the art in the facings that are arranged.</summary>
-    private void MoveArt(CustomMarkingArt art, Vector2i by)
+    private void MoveArt(Vector2i by)
     {
         var moves = Moves(by);
         for (var f = 0; f < moves.Length; f++)
@@ -449,23 +448,19 @@ public sealed partial class CharacterStudioWindow
                 continue;
 
             if (_layer == ArtLayer.Erase)
-                art.ShiftErase(f, moves[f].X, moves[f].Y);
+                Art.ShiftErase(f, moves[f].X, moves[f].Y);
             else
-                art.Shift(_frame, f, moves[f].X, moves[f].Y);
+                Art.Shift(_frame, f, moves[f].X, moves[f].Y);
         }
     }
 
     /// <summary>Moves the art in the facings that are arranged by so much, as one step.</summary>
     private void ArrangeBy(Vector2i by)
     {
-        if (!CanDraw)
-            return;
-
         EndStroke();
         _movedBy = by;
-        _sketch.Change(art => MoveArt(art, by));
+        MoveArt(by);
         Commit();
-        UpdateDrawing();
     }
 
     /// <summary>Whether moving a part that shows nothing in this facing moves something all the same.</summary>
@@ -523,7 +518,7 @@ public sealed partial class CharacterStudioWindow
     {
         switch (_mode)
         {
-            case StudioMode.Arrange when CanDraw:
+            case StudioMode.Arrange:
                 ArrangeBy(new Vector2i(dx, dy));
                 return true;
             case StudioMode.Anchors when PickedAnchor is { } anchor:
@@ -578,7 +573,7 @@ public sealed partial class CharacterStudioWindow
             var order = CustomMarkingSystem.RigOrder(body, Facing);
             for (var i = order.Length - 1; i >= 0; i--)
             {
-                if (!_hidden.Contains(order[i]) && at.X >= 0 && at.Y >= 0 && at.X < body.Canvas && at.Y < body.Canvas
+                if (!_hidden.Contains(order[i]) && CustomMarkingArt.InFrame(at.X, at.Y, body.Canvas)
                     && BodyRigRules.Opaque(body.Parts[order[i]], body.Canvas, Facing, at.X, at.Y))
                     return StudioPick.Part(order[i]);
             }

@@ -178,7 +178,7 @@ public sealed partial class CharacterStudioWindow
     {
         if (_markings.Library is { } markings)
         {
-            foreach (var marking in _doc.Markings.ToList())
+            foreach (var marking in _doc.Markings)
             {
                 if (marking.Entry is { } old && markings.All(e => e.Id != old.Id))
                     _doc.UpdateMarking(marking.Key, m => m with { Entry = null });
@@ -221,7 +221,6 @@ public sealed partial class CharacterStudioWindow
         if (SelectedItem is not { } item)
             return;
 
-        EndStroke();
         if (item.Body is { } body)
         {
             LoadBody(body.Hash, body.Id, body.Name, true);
@@ -239,6 +238,7 @@ public sealed partial class CharacterStudioWindow
     /// <param name="step">Whether it can be undone.</param>
     private void LoadBody(string hash, int entry, string name, bool step)
     {
+        EndStroke();
         if (!_bodies.TryGetBody(hash, out var body))
         {
             StopLoading();
@@ -299,13 +299,6 @@ public sealed partial class CharacterStudioWindow
         if (_loading is not { } loading || loading.Hash != hash)
             return;
 
-        // What was drawn while waiting is not thrown away for the body the character wears already.
-        if (!loading.Step && _doc.Body != null)
-        {
-            _loading = null;
-            return;
-        }
-
         LoadBody(loading.Hash, loading.Entry, loading.Name, loading.Step);
         if (!loading.Step)
             AfterEdit();
@@ -313,7 +306,7 @@ public sealed partial class CharacterStudioWindow
 
     private void OnArtLoaded(string hash)
     {
-        foreach (var marking in _doc.Markings.ToList())
+        foreach (var marking in _doc.Markings)
         {
             if (marking.Hash != hash)
                 continue;
@@ -323,6 +316,8 @@ public sealed partial class CharacterStudioWindow
                 _doc.UpdateMarking(marking.Key, m => m with { Art = art });
                 if (_pick == StudioPick.Marking(marking.Key))
                     LoadSketch();
+                else
+                    CollectOthers();
             }
 
             Changed();
@@ -331,7 +326,7 @@ public sealed partial class CharacterStudioWindow
 
     private void SetScope(bool shared)
     {
-        if (_filling || SelectedItem is not { } item)
+        if (SelectedItem is not { } item)
             return;
 
         if (item.Body is { } body)
@@ -525,12 +520,7 @@ public sealed partial class CharacterStudioWindow
 
     private void SendBody()
     {
-        if (_sentBody is not { } sent)
-        {
-            SaveNext();
-            return;
-        }
-
+        var sent = _sentBody!.Value;
         var name = BodyRigRules.CleanName(sent.Name);
         if (name.Length == 0)
             name = Loc.GetString("wg-character-studio-body-default");
@@ -670,7 +660,7 @@ public sealed partial class CharacterStudioWindow
         var worn = new List<CustomMarking>();
         if (everything)
         {
-            foreach (var marking in _doc.Markings.ToList())
+            foreach (var marking in _doc.Markings)
             {
                 // One drawn on again while it was being saved is worn as it was saved.
                 if (IsEmpty(marking) || (marking.Hash ?? marking.Entry?.Hash) is not { } hash)
@@ -680,6 +670,7 @@ public sealed partial class CharacterStudioWindow
                 if (!worn.Contains(put))
                     worn.Add(put);
 
+                _opened.Add(put);
                 _doc.UpdateMarking(marking.Key, m => m with { Worn = put });
             }
         }
@@ -691,11 +682,8 @@ public sealed partial class CharacterStudioWindow
                 continue;
 
             worn.Add(now);
-        }
-
-        foreach (var marking in worn)
-        {
-            _opened.Add(marking);
+            if (_opened.Contains(marking))
+                _opened.Add(now);
         }
 
         _swapped.Clear();

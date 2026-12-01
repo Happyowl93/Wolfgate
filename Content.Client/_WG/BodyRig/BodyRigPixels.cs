@@ -1,7 +1,5 @@
 using Content.Shared._WG.BodyRig;
 using Robust.Client.Utility;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace Content.Client._WG.BodyRig;
 

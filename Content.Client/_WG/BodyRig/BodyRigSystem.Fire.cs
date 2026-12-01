@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Client.Atmos.EntitySystems;
 using Content.Shared._WG.BodyRig;
 using Robust.Client.GameObjects;

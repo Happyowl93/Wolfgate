@@ -377,15 +377,15 @@ public sealed partial class CharacterStudioWindow
         CustomMarkingArt? art = null;
         if (PickedPart != null && ShownBody is { } body)
             art = CustomMarkingArt.FromPixels(body.Parts[_pick.Id].Pixels, size: body.Canvas);
-        else if (PickedMarking?.Art is { } drawn)
-            art = drawn.Clone();
+        else
+            art = PickedMarking?.Art;
 
         // Nothing to draw on: a blank canvas the size of the body keeps the rest of the window working.
         art ??= new CustomMarkingArt(_doc.Body?.Canvas ?? CustomMarkingRules.FrameSize);
         var resized = art.Size != Art.Size;
         _sketch = new CustomMarkingSketch(art) { Mirror = _sketch.Mirror, SideMirror = _sketch.SideMirror };
-        _committed = art.Clone();
-        _bakedArt = _committed;
+        _committed = art;
+        _bakedArt = art;
         _canvas.Art = Art;
         _sampler.Size = Art.Size;
         ShowFrame(_frame);
@@ -425,10 +425,10 @@ public sealed partial class CharacterStudioWindow
     /// <summary>Puts what was drawn into the document, as one step, if it changed anything.</summary>
     private void Commit()
     {
+        var moved = _movedBy;
+        _movedBy = null;
         if (PickedPart != null)
         {
-            var moved = _movedBy;
-            _movedBy = null;
             // A part moved off the canvas in a frame shows nothing to change, and is moved back all the same.
             var moves = moved is { } step && step != Vector2i.Zero && (PoseFrame != null || MovesMore(_pick.Id));
             if (Art.SamePixels(_committed) && !moves)
@@ -464,7 +464,6 @@ public sealed partial class CharacterStudioWindow
         }
         else if (PickedMarking?.Art != null)
         {
-            _movedBy = null;
             if (Art.Same(_committed))
                 return;
 
@@ -487,9 +486,8 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        _sketch.Change(edit);
+        edit(Art);
         Commit();
-        UpdateDrawing();
     }
 
     /// <summary>
@@ -502,11 +500,11 @@ public sealed partial class CharacterStudioWindow
         if (stroke.Start)
         {
             StopPlaying();
-            _picking = stroke.Ctrl;
-            if (_picking)
+            _picking = false;
+            if (stroke.Ctrl)
             {
                 PickAt(pixel);
-                // Picking a layer ends what was under way, this click included.
+                // Set last, as picking a layer ends what was under way.
                 _picking = true;
                 return;
             }
@@ -526,8 +524,7 @@ public sealed partial class CharacterStudioWindow
 
         if (stroke.Start)
         {
-            _picking = stroke.Alt || _tool == Tool.Picker && !stroke.Erase;
-            if (_picking)
+            if (stroke.Alt || _tool == Tool.Picker && !stroke.Erase)
             {
                 if (Art.OnCanvas(pixel.X, pixel.Y) && PickColour(pixel) && !stroke.Alt)
                     DrawAgain();
@@ -536,7 +533,6 @@ public sealed partial class CharacterStudioWindow
                 return;
             }
 
-            _sketch.Begin();
             _stroking = true;
             _last = stroke.Shift ? _lineEnd : null;
         }
@@ -569,7 +565,6 @@ public sealed partial class CharacterStudioWindow
             return;
 
         _stroking = false;
-        _sketch.End();
         Commit();
     }
 
@@ -661,7 +656,6 @@ public sealed partial class CharacterStudioWindow
 
         _tool = tool;
         SetMode(StudioMode.Draw);
-        UpdateTools();
     }
 
     /// <summary>Turns mirror drawing on or off, with a line on the canvas where the mirror stands.</summary>

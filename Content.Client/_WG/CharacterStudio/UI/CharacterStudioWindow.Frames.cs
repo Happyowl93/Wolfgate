@@ -33,9 +33,6 @@ public sealed partial class CharacterStudioWindow
     /// <summary>How long the frame shown has been up while playing, in seconds.</summary>
     private float _playTime;
 
-    /// <summary>Set while the frame time box is filled in from the art, which is not the player changing it.</summary>
-    private bool _fillingTime;
-
     /// <summary>Most frames the server lets a marking be saved with.</summary>
     private int MaxFrames => Math.Clamp(_cfg.GetCVar(CustomMarkingCVars.MaxFrames), 1, CustomMarkingRules.MaxFrames);
 
@@ -55,7 +52,6 @@ public sealed partial class CharacterStudioWindow
         _frameStrip.DragStarted += () =>
         {
             StopPlaying();
-            _sketch.Begin();
             _stroking = true;
         };
         _frameStrip.FrameMoved += (from, to) =>
@@ -73,7 +69,6 @@ public sealed partial class CharacterStudioWindow
         _removeFrame = Command("remove", "wg-custom-marking-editor-frame-remove", RemoveFrame);
         _reverseFrames = Command("reverse", "wg-custom-marking-editor-frame-reverse", () =>
         {
-            StopPlaying();
             Change(edited => edited.ReverseFrames());
             SetFrame(Art.Frames - 1 - _frame);
         });
@@ -144,9 +139,7 @@ public sealed partial class CharacterStudioWindow
         _onionSkin.Disabled = !animated;
         _frameTimeRow.Visible = animated;
         _frameStrip.Refresh(Art, Facing, _frame);
-        _fillingTime = true;
         _frameTime.Value = Art.GetFrameTime(_frame) / 1000f;
-        _fillingTime = false;
     }
 
     /// <summary>Shows a frame on the canvas, without touching whether the frames are playing.</summary>
@@ -187,16 +180,13 @@ public sealed partial class CharacterStudioWindow
 
     private void SetFrameTime(float seconds)
     {
-        if (_fillingTime)
-            return;
-
         var time = (int) MathF.Round(seconds * 1000);
         Change(art => art.SetFrameTime(_frame, time));
     }
 
     private void SetPlaying(bool playing)
     {
-        _playing = playing && Art.Frames > 1;
+        _playing = playing;
         _playTime = 0;
         _playStep = Math.Max(0, Array.IndexOf(Art.PlayOrder(), _frame));
         _playButton.Pressed = _playing;
@@ -210,7 +200,7 @@ public sealed partial class CharacterStudioWindow
 
     private void Play(float seconds)
     {
-        if (!_playing || Art.Frames < 2)
+        if (!_playing)
             return;
 
         // At most one lap a frame: after a hitch the frames skip ahead rather than spin here.

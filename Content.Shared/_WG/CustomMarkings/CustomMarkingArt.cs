@@ -227,7 +227,7 @@ public sealed class CustomMarkingArt
     }
 
     /// <summary>Whether a point lies on a facing of a canvas of a size.</summary>
-    public static bool InFrame(int x, int y, int size = FrameSize)
+    public static bool InFrame(int x, int y, int size)
     {
         return x >= 0 && y >= 0 && x < size && y < size;
     }
@@ -467,7 +467,7 @@ public sealed class CustomMarkingArt
 
                         to ??= move(facing, x, y);
                         var (tx, ty) = new Vector2i(x, y) + to.Value.By;
-                        if (!InFrame(tx, ty, Size))
+                        if (!OnCanvas(tx, ty))
                             continue;
 
                         var at = (frame * Size + ty) * Size + tx;

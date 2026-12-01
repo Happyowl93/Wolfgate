@@ -173,13 +173,9 @@ public sealed partial class WoundTargetResolver
             return new List<EntityUid> { numbered };
 
         var limbs = GetLimbs(body, zone);
-        if (limb > 0 && limbs.Count > 1)
-            limbs.RemoveRange(0, Math.Clamp((int) limb, 1, limbs.Count) - 1);
-
-        if (limb > 0 && limbs.Count > 1)
-            limbs.RemoveRange(1, limbs.Count - 1);
-
-        return limbs;
+        return limb > 0 && limbs.Count > 1
+            ? new List<EntityUid> { limbs[Math.Clamp((int) limb, 1, limbs.Count) - 1] }
+            : limbs;
     }
 
     /// <summary>The zone a part is hit in, with a tail or segment in the groin; null for a part no zone holds.</summary>

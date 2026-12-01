@@ -34,10 +34,9 @@ public sealed partial class ServerPreferencesManager
         var owned = WGAugmentRules.Copies(storedUnlocks);
         var paid = WGAugmentRules.Copies(WGAugmentRules.Less(storedUnlocks, found));
         var picked = WGAugmentRules.Picked(profile).ToHashSet();
-        var dropped = (stored == null ? new HashSet<WGAugmentPick>() : WGAugmentRules.Picked(stored).ToHashSet())
-            .Where(pick => !picked.Contains(pick))
-            .OrderByDescending(pick => pick.Index)
-            .ToList();
+        var dropped = stored == null
+            ? new List<WGAugmentPick>()
+            : WGAugmentRules.Picked(stored).Where(pick => !picked.Contains(pick)).OrderByDescending(pick => pick.Index).ToList();
         var unlocks = new List<ProtoId<WGAugmentPrototype>>();
         var balance = profile.BankBalance;
         var name = profile.Name;
@@ -52,7 +51,7 @@ public sealed partial class ServerPreferencesManager
                 return;
 
             var at = dropped.FindIndex(pick => pick.Augment == id);
-            var index = at < 0 ? (byte) 0 : dropped[at].Index;
+            byte? index = at < 0 ? null : dropped[at].Index;
             if (at >= 0)
                 dropped.RemoveAt(at);
 

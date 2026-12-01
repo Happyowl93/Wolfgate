@@ -184,10 +184,10 @@ public sealed partial class WGAugmentSystem
     /// A copy of a paid-for augment sold in the creator is sold with its hardware, which is worth nothing after.
     /// Hardware that has left the character's body can't be sold: the mark stays on it for whoever has it.
     /// </summary>
-    /// <param name="index">Which of the limbs in its slot the copy was picked for.</param>
+    /// <param name="index">Which of the limbs in its slot the copy was picked for; null if it was picked for none.</param>
     /// <param name="copies">How many copies the character has paid for, this one among them.</param>
     /// <returns>Whether the sale pays.</returns>
-    public bool SellPaid(NetUserId user, int slot, ProtoId<WGAugmentPrototype> id, byte index = 0, int copies = 1)
+    public bool SellPaid(NetUserId user, int slot, ProtoId<WGAugmentPrototype> id, byte? index, int copies)
     {
         var marks = Marks(new WGAugmentOwner(user, slot), id)
             .OrderBy(m => m.Mark.Index != index)

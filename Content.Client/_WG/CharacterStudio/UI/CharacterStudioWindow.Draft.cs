@@ -62,18 +62,13 @@ public sealed partial class CharacterStudioWindow
         var prompt = new StudioRecoverWindow(draft);
         prompt.OnRecover += Recover;
         prompt.OnDiscard += DiscardDraft;
-        prompt.OnClose += () =>
-        {
-            if (_recoverPrompt == prompt)
-                _recoverPrompt = null;
-        };
         _recoverPrompt = prompt;
         // Over the studio, which opens after this, and once what it recovers can be told from what is saved already.
         Timer.Spawn(PromptDelay, () => OpenPrompt(0), _closed.Token);
 
         void OpenPrompt(int tries)
         {
-            if (_recoverPrompt != prompt || _draft != draft)
+            if (_draft != draft)
                 return;
 
             if (!LibrariesAreHere && tries < MaxPromptDelays)
@@ -138,12 +133,7 @@ public sealed partial class CharacterStudioWindow
         _draftDue = false;
         if (!HasUnsavedChanges)
         {
-            // What waits to be recovered isn't this studio's to clear.
-            if (_draft == null || _draftAside)
-                DeleteDraft(DraftPath);
-
-            DropAside();
-
+            ClearDraft();
             return;
         }
 
@@ -177,6 +167,15 @@ public sealed partial class CharacterStudioWindow
             _res.UserData.Delete(to);
 
         _res.UserData.Rename(from, to);
+    }
+
+    /// <summary>Clears what was kept of what is open. What waits to be recovered isn't this studio's to clear.</summary>
+    private void ClearDraft()
+    {
+        if (_draft == null || _draftAside)
+            DeleteDraft(DraftPath);
+
+        DropAside();
     }
 
     /// <summary>Clears the work put aside, once it was recovered and what is open is safe without it.</summary>
@@ -255,7 +254,6 @@ public sealed partial class CharacterStudioWindow
     /// <summary>The connection is gone, and with it all that saving needs: closes, leaving the work to be recovered.</summary>
     public void Abandon()
     {
-        EndStroke();
         _abandoned = true;
         _closeConfirmed = true;
         Close();
@@ -265,15 +263,9 @@ public sealed partial class CharacterStudioWindow
     private void ShutdownDraft()
     {
         _recoverPrompt?.Close();
-        if (HasUnsavedChanges && (_abandoned || !_closeConfirmed))
-        {
+        if (_abandoned || !_closeConfirmed)
             KeepDraft();
-            return;
-        }
-
-        if (_draft == null || _draftAside)
-            DeleteDraft(DraftPath);
-
-        DropAside();
+        else
+            ClearDraft();
     }
 }

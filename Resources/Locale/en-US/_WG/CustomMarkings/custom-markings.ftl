@@ -75,7 +75,6 @@ wg-custom-marking-editor-clear = { $layer ->
 }
 wg-custom-marking-editor-glow-moves = Glow stays with its pixels: move the drawing to move it.
 wg-custom-marking-editor-mirror-sides = Only the side views have another side to copy to.
-wg-custom-marking-editor-show-hair = Show hair
 wg-custom-marking-editor-show-hair-tooltip = Shows or hides the character's hair and beard here, to see and draw on what is under them. The character keeps them.
 wg-custom-marking-editor-opacity = Opacity
 wg-custom-marking-editor-opacity-tooltip = Opacity in percent, from 5 to 100.
@@ -113,7 +112,7 @@ wg-custom-marking-layer-glow = Glow
 wg-custom-marking-layer-glow-tooltip = Make drawn pixels glow, so they stay bright in the dark (3). Glowing pixels keep their glow when recolored.
 
 wg-custom-marking-editor-canvas-large = 64 canvas
-wg-custom-marking-editor-canvas-large-tooltip = Draw on the full 64 pixel canvas of your custom body. If this is off, you draw on the 32 pixel human frame. The art keeps its position on the body. A 64 pixel marking shows only on a 64 pixel custom body.
+wg-custom-marking-editor-canvas-large-tooltip = On: draw on the full 64 pixel canvas of your custom body. Off: draw on the 32 pixel human frame. The art keeps its position on the body. A 64 pixel marking shows only on a 64 pixel custom body.
 
 wg-custom-marking-tool-pencil = { $layer ->
     [erase] Pencil (B): erases the body
@@ -195,12 +194,12 @@ cmd-custommarkingblock-desc = Blocks custom marking art by hash, taking it off e
 cmd-custommarkingblock-help = Usage: { $command } <hash> [blocked: true/false]
 cmd-custommarkingblock-invalid-args = Expected an art hash from the admin log, and optionally true or false.
 cmd-custommarkingblock-unknown = No art has that hash.
-cmd-custommarkingblock-failed = The database did not accept the change. The log gives the cause.
+cmd-custommarkingblock-failed = The database did not accept the change. The cause is in the log.
 cmd-custommarkingblock-blocked = Art blocked.
 cmd-custommarkingblock-unblocked = Art unblocked.
 
 wg-custom-marking-close-title = Unsaved changes
-wg-custom-marking-close-text = You have unsaved changes. Save them? Your character then wears them.
+wg-custom-marking-close-text = You have unsaved changes. If you save them, your character wears them.
 wg-custom-marking-close-save = Save
 wg-custom-marking-close-discard = Close without saving
 wg-custom-marking-close-keep = Keep editing

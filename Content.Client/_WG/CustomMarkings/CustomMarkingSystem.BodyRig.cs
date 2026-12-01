@@ -47,9 +47,7 @@ public sealed partial class CustomMarkingSystem
     /// </summary>
     public Vector2 CanvasOffset(EntityUid uid, int canvas)
     {
-        return RigOf(uid) is { } rig && rig.Canvas == canvas && canvas != CustomMarkingRules.FrameSize
-            ? BodyRigSystem.BodyOffset(rig.Rig)
-            : Vector2.Zero;
+        return RigOf(uid) is { } rig && rig.Canvas == canvas ? BodyRigSystem.BodyOffset(rig.Rig) : Vector2.Zero;
     }
 
     /// <summary>Where on a custom body's canvas a marking's corner is: the human frame's corner for 32 art on a 64 body.</summary>
@@ -255,18 +253,6 @@ public sealed partial class CustomMarkingSystem
     }
 
     /// <summary>
-    /// The pixels a marking on a custom body can use, as <see cref="GetSections"/> gives them. Null for art of a
-    /// canvas the body can't wear.
-    /// </summary>
-    private byte[]? GetRigSections(Entity<SpriteComponent?> sprite, BodyRigVariant rig, CustomMarkingPlacement placement, int canvas)
-    {
-        if (canvas != CustomMarkingRules.FrameSize && canvas != rig.Canvas)
-            return null;
-
-        return RigSectionsFor(rig, FindRigExtras(sprite), canvas, placement, out _);
-    }
-
-    /// <summary>
     /// What to draw for a marking on a custom body: the drawing without what lies on a lost part or, with the reach
     /// limit, off the body. Null for art that can't be read.
     /// </summary>
@@ -298,9 +284,11 @@ public sealed partial class CustomMarkingSystem
         }
 
         var looped = new List<int>(PiecesOf(rig, marking.Placement, canvas));
+        // Art at the hair anchor is moved with the hair already.
+        var anchored = IsHairAnchored(marking.Placement, canvas);
         key.Append('|').Append(piece).Append('|').Append(step);
         // The same art is drawn another way there, even on a body without a hair anchor, whose map is the same.
-        if (IsHairAnchored(marking.Placement, canvas))
+        if (anchored)
             key.Append("|hair");
 
         if (posed != null)
@@ -323,9 +311,7 @@ public sealed partial class CustomMarkingSystem
         var limbs = rig.Rig.Parts.Count;
         var torso = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Back, -1);
         var head = BodyRigPose.Carrier(rig.Rig, BodyRigAnchorSlot.Hair, -1);
-        // Art at the hair anchor is moved with the hair already.
-        var anchored = IsHairAnchored(marking.Placement, canvas);
-        // Such art lies turned as the hair is, so what its pixels move by is turned back.
+        // Art there lies turned as the hair is, so what its pixels move by is turned back.
         var hairAnchor = anchored ? rig.Rig.GetAnchor(BodyRigAnchorSlot.Hair) : null;
         var hairFrame = anchored ? posed?.Frame.GetAnchor(BodyRigAnchorSlot.Hair) : null;
         var moves = posed?.Moves ?? (step > 0 ? rig.Baked.Looped[piece].Moves[step - 1] : null);
@@ -333,13 +319,13 @@ public sealed partial class CustomMarkingSystem
 
         int PieceOf(int facing, int owner)
         {
-            if (owner == CustomMarkingSections.None || owner > limbs)
+            // Hair and the rest over the limbs go with the head, as in Move.
+            var part = owner == CustomMarkingSections.None ? -1 : owner <= limbs ? orders[facing][owner - 1] : head;
+            if (part < 0)
                 return WholeBody;
 
-            var part = orders[facing][owner - 1];
-            return looped.Exists(InPiece) ? looped.Find(InPiece) : WholeBody;
-
-            bool InPiece(int at) => at != WholeBody && rig.Baked.Looped[at].Parts[part];
+            var at = looped.FindIndex(i => i != WholeBody && rig.Baked.Looped[i].Parts[part]);
+            return at < 0 ? WholeBody : looped[at];
         }
 
         bool Gone(int facing, int x, int y)
@@ -487,10 +473,7 @@ public sealed partial class CustomMarkingSystem
                 _sprite.LayerSetVisible(sprite, index, visible && !gone);
             }
 
-            if (rsi == null)
-                return;
-
-            if (shows.ActualRsi == rsi)
+            if (rsi == null || shows.ActualRsi == rsi)
                 return;
 
             // Another picture starts a layer over, and the marking's own animation goes on.
@@ -499,6 +482,7 @@ public sealed partial class CustomMarkingSystem
             _sprite.LayerSetRsi(sprite, index, rsi, CustomMarkingResources.State);
             _sprite.LayerSetAnimationTime(sprite, index, time);
         }
+
         if (IsHairAnchored(marking.Placement, canvas))
             _bodyRig.AnchorLayer(sprite.Owner, key, BodyRigAnchorSlot.Hair);
     }

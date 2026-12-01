@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._WG.BodyRig;
 
 namespace Content.Client._WG.CharacterStudio;
@@ -65,7 +66,7 @@ public static partial class StudioBody
     }
 
     /// <summary>Whether a body has room for a loop of some frames.</summary>
-    public static bool HasRoom(BodyRigData body, int frames)
+    private static bool HasRoom(BodyRigData body, int frames)
     {
         return body.Count(BodyRigTrigger.Loop) < BodyRigRules.MaxLoopsCap
                && BodyRigRules.CountFrames(body, true) + frames <= BodyRigRules.MaxTotalFrames;
@@ -163,13 +164,7 @@ public static partial class StudioBody
 
     private static IEnumerable<BodyRigFrame> Frames(BodyRigData body)
     {
-        foreach (var animation in body.Animations)
-        {
-            foreach (var frame in animation.Frames)
-            {
-                yield return frame;
-            }
-        }
+        return body.Animations.SelectMany(animation => animation.Frames);
     }
 
     /// <summary>Gives parts taken from a body what its frames do to them.</summary>
@@ -317,6 +312,7 @@ public static partial class StudioBody
             if (animation.Part > index)
                 animation.Part--;
         }
+
         foreach (var frame in Frames(body))
         {
             if (frame.Get(index) is { } gone)
@@ -356,9 +352,9 @@ public static partial class StudioBody
     {
         foreach (var animation in body.Animations)
         {
-            if (animation.Part >= 0)
-                animation.Part = order.IndexOf(animation.Part);
+            animation.Part = order.IndexOf(animation.Part);
         }
+
         foreach (var frame in Frames(body))
         {
             foreach (var part in frame.Parts)
@@ -368,8 +364,7 @@ public static partial class StudioBody
 
             foreach (var anchor in frame.Anchors)
             {
-                if (anchor.Part >= 0)
-                    anchor.Part = order.IndexOf(anchor.Part);
+                anchor.Part = order.IndexOf(anchor.Part);
             }
         }
     }

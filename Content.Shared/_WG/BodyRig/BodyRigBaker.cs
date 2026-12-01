@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace Content.Shared._WG.BodyRig;
 
 /// <summary>A body drawn out for the sprite: three composites, what loops over them, a mask per part and a clothing map per warped slot.</summary>
@@ -77,7 +79,6 @@ public static class BodyRigBaker
         {
             Canvas = canvas,
             Looped = looped,
-
             Maps = new byte[BodyRigRules.WarpedSlots.Length][],
             ShortMaps = new byte[]?[BodyRigRules.WarpedSlots.Length],
             Tones = new byte[]?[BodyRigRules.WarpedSlots.Length],
@@ -259,7 +260,7 @@ public static class BodyRigBaker
         {
             var owners = Owners(rig, seen, facing);
             Hang(rig, seen, facing, slot, owners);
-            if (near.Length > 0 && Same(kept, seen) && Same(shown, owners))
+            if (kept.SequenceEqual(seen) && shown.SequenceEqual(owners))
                 return;
 
             (kept, shown) = (seen, owners);
@@ -489,20 +490,6 @@ public static class BodyRigBaker
                     owners[i] = bearer;
             }
         }
-    }
-
-    private static bool Same(IReadOnlyList<int> a, IReadOnlyList<int> b)
-    {
-        if (a.Count != b.Count)
-            return false;
-
-        for (var i = 0; i < a.Count; i++)
-        {
-            if (a[i] != b[i])
-                return false;
-        }
-
-        return true;
     }
 
     /// <summary>
