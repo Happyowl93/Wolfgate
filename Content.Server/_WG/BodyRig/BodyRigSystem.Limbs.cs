@@ -44,19 +44,7 @@ public sealed partial class BodyRigSystem
     [Dependency] private WolfmedWoundTraitSystem _traits = default!;
 
     /// <summary>The limbs a species lacking one of its own is given.</summary>
-    private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> HumanLimbs = new()
-    {
-        [(BodyPartType.Arm, BodyPartSymmetry.Left)] = "LeftArmHuman",
-        [(BodyPartType.Arm, BodyPartSymmetry.Right)] = "RightArmHuman",
-        [(BodyPartType.Hand, BodyPartSymmetry.Left)] = "LeftHandHuman",
-        [(BodyPartType.Hand, BodyPartSymmetry.Right)] = "RightHandHuman",
-        [(BodyPartType.Leg, BodyPartSymmetry.Left)] = "LeftLegHuman",
-        [(BodyPartType.Leg, BodyPartSymmetry.Right)] = "RightLegHuman",
-        [(BodyPartType.Foot, BodyPartSymmetry.Left)] = "LeftFootHuman",
-        [(BodyPartType.Foot, BodyPartSymmetry.Right)] = "RightFootHuman",
-        [(BodyPartType.Tail, BodyPartSymmetry.None)] = "WGBodyRigTail",
-        [(BodyPartType.Segment, BodyPartSymmetry.None)] = "WGBodyRigSegment",
-    };
+    private static Dictionary<(BodyPartType Type, BodyPartSymmetry Side), EntProtoId> HumanLimbs => BodyRigShapeSystem.HumanLimbs;
 
     /// <summary>The same for a body whose torso is a chassis.</summary>
     private static readonly Dictionary<(BodyPartType, BodyPartSymmetry), EntProtoId> SyntheticLimbs = new()

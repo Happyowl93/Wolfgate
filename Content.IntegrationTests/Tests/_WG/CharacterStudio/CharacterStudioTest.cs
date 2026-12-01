@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._WG.BodyRig.Admin;
+using Content.Client._WG.BodyRig.UI;
 using Content.Client._WG.CharacterStudio;
 using Content.Client._WG.CharacterStudio.UI;
 using Content.Client._WG.CustomMarkings.UI;
@@ -2228,6 +2229,55 @@ public sealed class CharacterStudioTest : InteractionTest
         });
         await Client.WaitPost(() => CEntMan.System<CustomMarkingSystem>().Delete(entry.Id));
         await RunTicks(10);
+    }
+
+    /// <summary>The stats follow the body, and on a small screen give the inspector its place back once something is picked.</summary>
+    [Test]
+    public async Task StatsFollowTheBody()
+    {
+        var panel = Control<BodyRigStatsPanel>("_stats");
+        Assert.That(Value("_statsBeside"), Is.False, "The test's screen has no room for it.");
+        Assert.That(panel.VisibleInTree, Is.False);
+        await Click("_statsButton");
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.VisibleInTree, Is.True);
+            Assert.That(Control<Control>("_inspector").Visible, Is.False);
+            Assert.That(panel.Stats, Is.Empty, "The species' body has none.");
+        });
+
+        await Client.WaitPost(() =>
+        {
+            Invoke("MakeCustom");
+            Invoke("ShowStats", true);
+        });
+        await RunTicks(10);
+        Assert.That(panel.Stats, Is.Not.Empty);
+        Assert.That(panel.Stats.Any(s => s.Id == "no-helmet"), Is.False);
+        await Client.WaitPost(() =>
+        {
+            var head = Doc.Body!.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
+            Doc.EditBody(body => body.Parts[head].Kind = BodyRigKind.None);
+            Invoke("FillStats");
+        });
+        Assert.That(panel.Stats.Any(s => s.Id == "no-helmet"), Is.True);
+        await Client.WaitAssertion(() =>
+        {
+            _window.SetSize = new Vector2(1240, 690);
+            _window.Measure(new Vector2(1240, 690));
+            _window.Arrange(UIBox2.FromDimensions(Vector2.Zero, new Vector2(1240, 690)));
+            var canvas = Control<Control>("_canvas");
+            Assert.That(canvas.Size.X, Is.GreaterThanOrEqualTo(256));
+            foreach (var label in Descendants(panel).OfType<Label>())
+            {
+                Assert.That(label.Text, Does.Not.Contain("wg-body-rig"), "It has no text.");
+            }
+        });
+
+        await Pick(StudioPick.Part(0));
+        Assert.That(panel.VisibleInTree, Is.False);
+        Assert.That(Control<Control>("_inspector").Visible, Is.True);
+        Assert.That(Control<Button>("_statsButton").Pressed, Is.False);
     }
 
     /// <summary>What was open when the game went away is offered, and opens as it was.</summary>

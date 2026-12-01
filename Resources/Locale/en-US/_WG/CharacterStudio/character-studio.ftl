@@ -431,14 +431,6 @@ wg-character-studio-summary = { $parts } of { $max } parts{ $redrawn ->
     [0] no head
    *[other] a head
 }, size { $size }%
-wg-character-studio-summary-size = The body has { $size }% of the size of a human, and { $size }% of the usual weight of its species. This is the size in the largest frame. A pose counts only if it stays when you move.
-wg-character-studio-summary-needs = It uses { $needs }% of the food, the water, the tank air and the jetpack fuel.
-wg-character-studio-summary-large = It is more difficult to shove, and easier to hit.
-wg-character-studio-summary-small = It is easier to shove, and more difficult to hit. Clothing and held items slow it down more: { $burden }% of the usual slowdown.
-wg-character-studio-summary-hands = { $hands ->
-    [one] The third hand uses 1 implant slot of the torso.
-   *[other] The hands after the second use { $hands } implant slots of the torso.
-}
 
 ## Tasks
 

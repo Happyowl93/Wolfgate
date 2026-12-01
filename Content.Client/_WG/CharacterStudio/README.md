@@ -32,6 +32,8 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   wrong with the body is said beside them, and clicking that goes to the part at fault.
 - **Tasks**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
   facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.
+- **Body stats** lists what the body changes in play next to a human's (`BodyRigShapeSystem.Stats`). It is a column of its
+  own on a screen with room for one, and otherwise takes the inspector's place until something is picked.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
   everything open on the character. Save as new makes a new item of the picked marking, or else of the body. A save that
   is refused goes to the part at fault. Saving the creator leaves a studio open on the same character as it is.
@@ -82,6 +84,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Motion.cs`](UI/CharacterStudioWindow.Motion.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Preview.cs`](UI/CharacterStudioWindow.Preview.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Sharing.cs`](UI/CharacterStudioWindow.Sharing.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Stats.cs`](UI/CharacterStudioWindow.Stats.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioCanvasHost.cs`](UI/StudioCanvasHost.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioDollView.cs`](UI/StudioDollView.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/StudioLayerTree.cs`](UI/StudioLayerTree.cs)

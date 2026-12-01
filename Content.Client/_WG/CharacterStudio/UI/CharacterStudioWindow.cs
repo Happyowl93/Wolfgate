@@ -118,6 +118,13 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
 
         InitializeDrawing();
         InitializeFrames();
+        InitializeStats(screen);
+
+        var columns = Row(BuildLayers(), BuildCentre(), BuildRight());
+        columns.SeparationOverride = 6;
+        columns.VerticalExpand = true;
+        if (_statsBeside)
+            columns.AddChild(_statsCard);
 
         Contents.AddChild(new BoxContainer
         {
@@ -126,17 +133,12 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             Children =
             {
                 Card(BuildTopBar()),
-                new BoxContainer
-                {
-                    Orientation = BoxContainer.LayoutOrientation.Horizontal,
-                    SeparationOverride = 6,
-                    VerticalExpand = true,
-                    Children = { BuildLayers(), BuildCentre(), BuildRight() },
-                },
+                columns,
                 Card(BuildPreview()),
             },
         });
 
+        ShowStats(_statsBeside);
         _markings.SaveAnswered += OnMarkingSaved;
         _markings.LibraryUpdated += OnLibraryUpdated;
         _markings.ArtLoaded += OnArtLoaded;
@@ -286,6 +288,7 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>Picks a layer to work on.</summary>
     public void Pick(StudioPick pick)
     {
+        MakeRoomForInspector();
         EndStroke();
         StopPlaying();
         if (pick != _pick)

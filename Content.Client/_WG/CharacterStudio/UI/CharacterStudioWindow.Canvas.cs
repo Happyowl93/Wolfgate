@@ -58,6 +58,7 @@ public sealed partial class CharacterStudioWindow
         if (ModeReason(mode) != null)
             return;
 
+        MakeRoomForInspector();
         // Items are on the body, and in the frame picked; a marking's art is over the standing body.
         if (mode == StudioMode.Anchors && PickedMarking != null)
             Pick(StudioPick.Body);

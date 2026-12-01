@@ -59,6 +59,10 @@ The shape counts in play:
   is in the torso: what is aimed at either hits it one time in five, and the torso's armour protects it. Nothing takes it
   off. It needs no helmet in a vacuum. Surgery still reaches it.
 
+Players read all of this before they wear a body: in the studio's **Body stats**, and beside the creator's preview, where
+only what differs from a human is listed. Both show `BodyRigShapeSystem.Stats`, which asks the same code the game goes by;
+a new rule gets a line there and its strings under `wg-body-rig-stat` in `body-rig.ftl`.
+
 `wg.body_rig.shape_stats` turns off the first three and what a limb's size does. Pixels less than half opaque count for
 nothing.
 
@@ -186,6 +190,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Shared/_WG/BodyRig/BodyRigShapeComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigShapeSystem.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeSystem.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Room.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Room.cs)
+- [`Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Stats.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigShapeSystem.Stats.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSize.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSize.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSocketsComponent.cs)
 - [`Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs`](../../../Content.Shared/_WG/BodyRig/BodyRigSurgeryComponents.cs)
@@ -229,6 +234,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs)
 - [`Content.Client/_WG/BodyRig/HandsSystem.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HandsSystem.BodyRig.cs)
 - [`Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/HumanoidProfileEditor.BodyRig.cs)
+- [`Content.Client/_WG/BodyRig/UI/BodyRigStatsPanel.cs`](../../../Content.Client/_WG/BodyRig/UI/BodyRigStatsPanel.cs)
 
 ### Integration tests
 
@@ -243,6 +249,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigShapeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigShapeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs)
 
 ### Unit tests
 
@@ -319,7 +326,10 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml)
   - opens the custom body builder (HumanoidProfileEditor.BodyRig.cs)
   - says that a custom body shows none of these (HumanoidProfileEditor.BodyRig.cs)
-- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs): a custom body's anchors follow the preview's facing
+  - what the custom body changes in play (HumanoidProfileEditor.BodyRig.cs)
+- [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs)
+  - a custom body's anchors follow the preview's facing
+  - a species has a size of its own
 - [`Content.Client/RoundEnd/RoundEndSummaryWindow.cs`](../../../Content.Client/RoundEnd/RoundEndSummaryWindow.cs): places a custom body's hair and items for the facing it shows
 - [`Content.Client/Toggleable/ToggleableVisualsSystem.cs`](../../../Content.Client/Toggleable/ToggleableVisualsSystem.cs): clothing refitted to a custom body is drawn as for a human
 - [`Content.Client/UserInterface/Controls/SlotControl.cs`](../../../Content.Client/UserInterface/Controls/SlotControl.cs): what somebody held wears at anchors is drawn for the facing shown

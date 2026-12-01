@@ -2139,6 +2139,7 @@ namespace Content.Client.Lobby.UI
             UpdateLegStyle(); // WOLFGATE(LegStyle): legs the new species lacks fall back to its own
             UpdateAugments(); // WOLFGATE(Augments): augments the new species can't take are dropped
             UpdateTypingBubble(); // WOLFGATE(TypingBubble): the species' own bubble changes with it
+            UpdateBodyRigStats(); // WOLFGATE(BodyRig): a species has a size of its own
             // WOLFGATE(Humanoid) START: keep the species picker and dropdown in step, drop hair the new species lacks
             EnforceSpeciesHair();
             SpeciesPicker.SetSelected(newSpecies);

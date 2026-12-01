@@ -117,9 +117,13 @@ public sealed partial class CharacterStudioWindow
             Children = { panels },
         });
         inspector.VerticalExpand = true;
+        _inspector = inspector;
 
         _coloursCard = Card(BuildColours());
         var right = Column(_coloursCard, inspector);
+        if (!_statsBeside)
+            right.AddChild(_statsCard);
+
         right.SeparationOverride = 6;
         right.SetWidth = RightWidth;
         return right;

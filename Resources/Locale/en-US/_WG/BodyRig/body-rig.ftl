@@ -5,6 +5,88 @@ wg-body-rig-creator-button-worn = Custom body (worn)...
 wg-body-rig-creator-tooltip = Open the character studio. You can change the shape of your body there. The species still sets the voice, the diet and the biology.
 wg-body-rig-creator-markings = Your character has a custom body. It shows only hair and facial hair. To show a different marking, open the custom body and use Add a species marking.
 
+## Body stats
+
+wg-body-rig-stats = Body stats
+wg-body-rig-stats-tooltip = Show what this body changes in the game.
+wg-body-rig-stats-note = A comparison with the human body. Green is better, red is worse. Point at a line to read more.
+wg-body-rig-stats-species = Your character has the body of its species, which changes nothing. Make a custom body to see its stats.
+wg-body-rig-stats-none = This body has the same stats as the human body.
+wg-body-rig-stats-loading = Loading...
+wg-body-rig-stats-missing = The server does not have this body.
+wg-body-rig-stats-size = Size
+wg-body-rig-stats-body = Body
+wg-body-rig-stats-limbs = Limbs: damage before loss
+
+wg-body-rig-stat-target = Target size
+wg-body-rig-stat-target-value = { $number }%
+wg-body-rig-stat-target-tooltip = The radius of the area in which shots and swings hit you, compared with your species. It depends on the number of pixels drawn. You go through doors and reach as your species does.
+wg-body-rig-stat-weight = Weight
+wg-body-rig-stat-weight-value = { $number }%
+wg-body-rig-stat-weight-tooltip = { $number }% of the weight of your species.
+wg-body-rig-stat-food = Food, water and jetpack fuel
+wg-body-rig-stat-food-value = { $number }%
+wg-body-rig-stat-food-tooltip = You use { $number }% of what a human uses.
+wg-body-rig-stat-air = Air from the tank
+wg-body-rig-stat-air-value = { $number }%
+wg-body-rig-stat-air-tooltip = You use { $number }% of the air that a human uses. A small body uses the same quantity as a human.
+wg-body-rig-stat-burden = Slowdown from gear
+wg-body-rig-stat-burden-value = { $number }%
+wg-body-rig-stat-burden-tooltip = Clothing and held items that slow a human slow you by { $number }% of that.
+wg-body-rig-stat-shove = Shove resistance
+wg-body-rig-stat-shove-value = { $sign ->
+    [minus] -
+   *[plus] +
+}{ $number }%
+wg-body-rig-stat-shove-tooltip = This is added to the chance that a human fails to shove you. When you shove a human, your chance to fail changes by the opposite.
+
+wg-body-rig-stat-speed = Speed
+wg-body-rig-stat-speed-value = { $number }%
+wg-body-rig-stat-speed-tooltip = { $number }% of the speed of your species. Size and more legs do not change it.
+wg-body-rig-stat-legs = Support parts
+wg-body-rig-stat-legs-value = { $number }
+wg-body-rig-stat-legs-tooltip = Legs, and other parts that support the body.
+wg-body-rig-stat-leg-loss = Speed after one is lost
+wg-body-rig-stat-leg-loss-value = { $number }%
+wg-body-rig-stat-leg-loss-tooltip = Your speed if you lose one of the support parts. A human keeps 50%. At 0% you can only crawl.
+wg-body-rig-stat-no-legs = Support parts
+wg-body-rig-stat-no-legs-value = none
+wg-body-rig-stat-no-legs-tooltip = You cannot lose what supports your body, so the loss of a limb does not stop you. Your speed is lower for it.
+wg-body-rig-stat-hands = Hands
+wg-body-rig-stat-hands-value = { $number }
+wg-body-rig-stat-hands-tooltip = How many items you can hold. One pair of handcuffs holds all of your hands. More hands do not make you work faster.
+wg-body-rig-stat-implants = Torso implant slots
+wg-body-rig-stat-implants-value = -{ $number }
+wg-body-rig-stat-implants-tooltip = Each hand after the second uses one implant slot of the torso.
+wg-body-rig-stat-no-hats = Hats and helmets
+wg-body-rig-stat-no-hats-value = cannot wear
+wg-body-rig-stat-no-hats-tooltip = A body without a head has nothing to wear them on. Masks, glasses and headsets stay.
+wg-body-rig-stat-no-helmet = Helmet in a vacuum
+wg-body-rig-stat-no-helmet-value = not necessary
+wg-body-rig-stat-no-helmet-tooltip = A body without a head needs a suit in a vacuum, but no helmet.
+wg-body-rig-stat-hidden-head = Head
+wg-body-rig-stat-hidden-head-value = in the torso
+wg-body-rig-stat-hidden-head-tooltip = { $number }% of the hits aimed at the torso or the head hit the head. The armor of the torso protects it, and it cannot be cut off.
+wg-body-rig-stat-no-gloves = Gloves
+wg-body-rig-stat-no-gloves-value = cannot wear
+wg-body-rig-stat-no-gloves-tooltip = No part of the body holds items.
+wg-body-rig-stat-no-shoes = Shoes
+wg-body-rig-stat-no-shoes-value = cannot wear
+wg-body-rig-stat-no-shoes-tooltip = No part supports the body.
+wg-body-rig-stat-no-armband = Armband
+wg-body-rig-stat-no-armband-value = cannot wear
+wg-body-rig-stat-no-armband-tooltip = You cannot wear an armband on a side without an arm.
+
+wg-body-rig-stat-limb-share = All limbs
+wg-body-rig-stat-limb-share-value = { $number }%
+wg-body-rig-stat-limb-share-tooltip = All the limbs of a body together take no more damage than the limbs of a human. Your limbs are more or larger, so each takes { $number }% of what it would. The limbs below include this.
+wg-body-rig-stat-limb = { $name }
+wg-body-rig-stat-limb-value = { $number }%
+wg-body-rig-stat-limb-tooltip = It takes { $number }% of the damage that this limb of a human takes before it comes off. Its size to aim at is { $extra }%.
+wg-body-rig-stat-limb-bare = { $name }
+wg-body-rig-stat-limb-bare-value = { $number }%, no armor
+wg-body-rig-stat-limb-bare-tooltip = It takes { $number }% of the damage that this limb of a human takes before it comes off. Its size to aim at is { $extra }%. No outer clothing is drawn on it, so body armor does not protect it. Use the Clothing mode to dress it.
+
 ## A species' parts
 
 wg-body-rig-default-name = My body

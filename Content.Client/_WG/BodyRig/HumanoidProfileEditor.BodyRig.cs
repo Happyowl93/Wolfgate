@@ -1,5 +1,7 @@
 using Content.Client._WG.BodyRig;
+using Content.Client._WG.BodyRig.UI;
 using Content.Client._WG.CharacterStudio.UI;
+using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.BodyRig;
 using Robust.Shared.Utility;
 
@@ -8,8 +10,17 @@ namespace Content.Client.Lobby.UI;
 /// <summary>The Custom body button in the Body card, which opens the character studio for the character being edited.</summary>
 public sealed partial class HumanoidProfileEditor
 {
+    private readonly BodyRigStatsPanel _bodyRigStats = new(true);
+
     private void InitializeBodyRig()
     {
+        BodyRigStatsHolder.AddChild(new WolfgateNestedScrollContainer
+        {
+            ReturnMeasure = true,
+            MaxHeight = 190,
+            HorizontalExpand = true,
+            Children = { _bodyRigStats },
+        });
         BodyRigButton.OnPressed += _ => OpenBodyRig();
         BodyRigMarkingsNote.SetMessage(FormattedMessage.FromUnformatted(Loc.GetString("wg-body-rig-creator-markings")));
     }
@@ -27,6 +38,15 @@ public sealed partial class HumanoidProfileEditor
             ? "wg-body-rig-creator-button-none"
             : "wg-body-rig-creator-button-worn");
         BodyRigMarkingsNote.Visible = Profile?.BodyRig != null && BodyRigButton.Visible;
+        UpdateBodyRigStats();
+    }
+
+    /// <summary>Lists, beside the preview, what the character's custom body changes in play.</summary>
+    private void UpdateBodyRigStats()
+    {
+        var hash = BodyRigButton.Visible ? Profile?.BodyRig : null;
+        BodyRigStatsBox.Visible = hash != null;
+        _bodyRigStats.Show(hash, Profile?.Species.Id ?? string.Empty);
     }
 
     private void OpenBodyRig()

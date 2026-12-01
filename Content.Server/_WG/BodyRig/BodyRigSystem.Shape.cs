@@ -31,9 +31,6 @@ public sealed partial class BodyRigSystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
 
-    /// <summary>The least of a limb's toughness that is left when a body has a lot of them.</summary>
-    private const float MinShare = 0.25f;
-
     private void InitializeShape()
     {
         SubscribeLocalEvent<BodyRigShapeComponent, StartingGearEquippedEvent>(OnStartingGear);
@@ -109,30 +106,7 @@ public sealed partial class BodyRigSystem
         if (!_cfg.GetCVar(BodyRigCVars.ShapeStats))
             return 1f;
 
-        var human = 0f;
-        var own = 0f;
-        foreach (var (type, side) in HumanLimbs.Keys)
-        {
-            var stock = Stock(type, side);
-            if (type is not (BodyPartType.Tail or BodyPartType.Segment))
-                human += stock;
-
-            foreach (var part in BodyRigRules.Limbs(rig, type, side))
-            {
-                own += stock * BodyRigSize.Toughness(rig.Parts[part]);
-            }
-        }
-
-        var share = own > human && human > 0f ? Math.Max(MinShare, human / own) : 1f;
-        return BodyRigSize.Toughness(rig.Parts[index]) * share;
-    }
-
-    /// <summary>What a human's limb takes, or the tail or segment that a human would have.</summary>
-    private float Stock(BodyPartType type, BodyPartSymmetry side)
-    {
-        return _prototypes.Index(HumanLimbs[(type, side)]).TryComp(out WolfmedBodyPartComponent? part, EntityManager.ComponentFactory)
-            ? part.MaxDamage.Float()
-            : 0f;
+        return BodyRigSize.Toughness(rig.Parts[index]) * _shape.LimbShare(rig);
     }
 
     /// <summary>Makes a limb as tough as its size says and as easily aimed at, and protected by what it is drawn in.</summary>

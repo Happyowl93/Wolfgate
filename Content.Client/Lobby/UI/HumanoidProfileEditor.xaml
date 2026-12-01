@@ -468,6 +468,12 @@
             <Button Name="PreviewBackgroundButton" HorizontalAlignment="Center" StyleClasses="CreatorToggle" />
             <Button Name="ShowClothes" Pressed="True" ToggleMode="True" StyleClasses="CreatorToggle"
                     Text="{Loc 'humanoid-profile-editor-clothing'}" HorizontalAlignment="Center" />
+            <!-- WOLFGATE(BodyRig): what the custom body changes in play (HumanoidProfileEditor.BodyRig.cs) -->
+            <BoxContainer Name="BodyRigStatsBox" Orientation="Vertical" SeparationOverride="4" Visible="False">
+                <Label Text="{Loc 'wg-body-rig-stats'}" StyleClasses="CreatorFieldLabel"
+                       ToolTip="{Loc 'wg-body-rig-stats-note'}" MouseFilter="Pass" />
+                <PanelContainer Name="BodyRigStatsHolder" StyleClasses="CreatorInset" HorizontalExpand="True" />
+            </BoxContainer>
             <!-- WOLFGATE(Humanoid): description moved out of its own tab and under the preview. The editor is capped
                  and scrolls, so a long description cannot stretch the pane; Expand opens a full-size editor. -->
             <BoxContainer Name="DescriptionBox" Orientation="Vertical" SeparationOverride="4" Margin="0 6 0 0">

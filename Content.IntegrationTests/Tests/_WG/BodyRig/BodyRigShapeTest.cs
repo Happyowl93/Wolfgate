@@ -455,7 +455,7 @@ public sealed class BodyRigShapeTest : InteractionTest
             var mask = SEntMan.SpawnEntity("ClothingMaskBreath", at);
             var tank = SEntMan.SpawnEntity("OxygenTankFilled", at);
             var internals = SEntMan.EnsureComponent<InternalsComponent>(SPlayer);
-            internals.BreathTools.Add(mask);
+            SEntMan.System<SharedInternalsSystem>().ConnectBreathTool((SPlayer, internals), mask);
             internals.GasTankEntity = tank;
 
             float Breath()
