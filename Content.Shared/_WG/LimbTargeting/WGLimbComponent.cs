@@ -13,4 +13,8 @@ public sealed partial class WGLimbComponent : Component
     /// <summary>A hit on a zone lands on one of its limbs by this weight.</summary>
     [ViewVariables, AutoNetworkedField]
     public float Size = 1f;
+
+    /// <summary>How large it is to aim at, to another of its kind.</summary>
+    [ViewVariables, AutoNetworkedField]
+    public float Aim = 1f;
 }

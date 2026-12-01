@@ -59,6 +59,7 @@ public sealed partial class BodyRigSystem
             places.Places.Add(new WGLimbPlace(index, ent.Comp.Places[index].On, Name(ent.Comp.Shows[index]), own, hit));
         }
 
+        places.HidesHead = BodyRigRules.Count(rig, BodyRigKind.Head) == 0;
         places.Handless = BodyRigRules.Count(rig, BodyRigAbility.Holds) == 0;
         Dirty(ent, places);
     }

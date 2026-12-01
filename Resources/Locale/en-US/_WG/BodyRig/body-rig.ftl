@@ -164,3 +164,6 @@ wg-body-rig-limb-kind = { $side ->
 }
 surgery-popup-step-WGSurgeryStepReattachLimb = {$user} attaches a limb to {$target}'s {$part}.
 surgery-popup-step-WGSurgeryStepSealLimb = {$user} seals the wounds on {$target}'s {$part}.
+
+wg-body-rig-spawn-wait = Your custom body is not loaded yet. You will join the round when it is.
+wg-body-rig-slot-closed = This body has nothing to wear that on.

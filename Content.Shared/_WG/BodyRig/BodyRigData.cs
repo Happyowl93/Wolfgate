@@ -143,6 +143,10 @@ public sealed class BodyRigData
 
     public List<BodyRigAnchor> Anchors = new();
 
+    /// <summary>How many pixels it shows over all facings, where the server keeps it without its art.</summary>
+    [NonSerialized]
+    public int? Area;
+
     /// <summary>What the body does while something happens to it: a walk at most, and any poses and loops.</summary>
     public List<BodyRigAnimation> Animations = new();
 

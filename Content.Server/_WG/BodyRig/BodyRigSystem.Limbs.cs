@@ -3,7 +3,6 @@ using System.Numerics;
 using Content.Server._Mono.Body.Systems;
 using Content.Server.Polymorph.Components;
 using Content.Shared._Shitmed.Body.Events;
-using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.GearMounts;
 using Content.Shared._WG.LimbTargeting;
@@ -82,8 +81,6 @@ public sealed partial class BodyRigSystem
     private void InitializeLimbs()
     {
         InitializeReattach();
-        // Shitmed owns (BodyComponent, ProfileLoadFinishedEvent) and Genitals (HumanoidAppearanceComponent, ...).
-        SubscribeLocalEvent<HandsComponent, ProfileLoadFinishedEvent>(OnProfileLoaded);
         SubscribeLocalEvent<BodyRigLimbsComponent, CloningEvent>(OnCloned);
         // Before the items are handed over, so the copy has the hands and mounts for them.
         SubscribeLocalEvent<PolymorphedEntityComponent, ComponentStartup>(OnPolymorphing);
@@ -93,20 +90,6 @@ public sealed partial class BodyRigSystem
         SubscribeLocalEvent<BodyRigLimbsComponent, RejuvenateEvent>(OnRejuvenate, after: new[] { typeof(BodyRejuvenateSystem) });
         SubscribeLocalEvent<BodyRigGrantedPartComponent, BodyPartComponentsModifyEvent>(OnPartToggled);
         SubscribeLocalEvent<BodyRigLimbsComponent, BodyRigOneLegEvent>(OnOneLeg);
-    }
-
-    private void OnProfileLoaded(Entity<HandsComponent> ent, ref ProfileLoadFinishedEvent args)
-    {
-        if (!TryComp<HumanoidAppearanceComponent>(ent, out var humanoid))
-            return;
-
-        if (humanoid.BodyRig is not { } hash)
-        {
-            RestoreSpecies(ent);
-            return;
-        }
-
-        FitWhenLoaded(ent, hash);
     }
 
     private void OnCloned(Entity<BodyRigLimbsComponent> ent, ref CloningEvent args)
@@ -132,27 +115,6 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>
-    /// Fits a body made from a stored appearance to the custom body in it, and takes that off if there is none to use.
-    /// </summary>
-    public async void FitStored(EntityUid uid)
-    {
-        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) || humanoid.BodyRig is not { } hash)
-            return;
-
-        var rig = await GetBody(hash);
-        if (TerminatingOrDeleted(uid) || humanoid.BodyRig != hash)
-            return;
-
-        if (rig == null)
-            TakeOff((uid, humanoid));
-        else
-            FitLimbs(uid, hash, rig);
-
-        var ev = new BodyRigFittedEvent();
-        RaiseLocalEvent(uid, ref ev);
-    }
-
-    /// <summary>
     /// Takes back all a custom body gave its wearer but the limbs: abilities, names, sockets, mounts and poses.
     /// </summary>
     private void GiveUpBody(EntityUid uid)
@@ -175,6 +137,8 @@ public sealed partial class BodyRigSystem
             {
                 RemComp<BodyRigSocketsComponent>(part);
                 RemComp<WGLimbComponent>(part);
+                RemComp<BodyRigWearsComponent>(part);
+                SetToughness(part, 1f);
                 Rename(part, null);
             }
 
@@ -182,6 +146,7 @@ public sealed partial class BodyRigSystem
                 StandUnfitted((uid, body), limbs, fallen);
         }
 
+        GiveUpShape(uid);
         RemComp<BodyRigLimbsComponent>(uid);
         RemComp<BodyRigWoundsComponent>(uid);
         RemComp<WGLimbPlacesComponent>(uid);
@@ -208,25 +173,6 @@ public sealed partial class BodyRigSystem
         _movement.RefreshMovementSpeedModifiers(body);
         if (fallen)
             _standing.Stand(body, force: !HasComp<LayingDownComponent>(body));
-    }
-
-    private async void FitWhenLoaded(EntityUid uid, string hash)
-    {
-        var rig = await GetBody(hash);
-        if (TerminatingOrDeleted(uid) || !TryComp<HumanoidAppearanceComponent>(uid, out var humanoid))
-            return;
-
-        // Another was given to it meanwhile, which says so itself once it is fitted.
-        if (humanoid.BodyRig != null && humanoid.BodyRig != hash)
-            return;
-
-        if (rig != null && humanoid.BodyRig == hash)
-            FitLimbs(uid, hash, rig);
-        else if (humanoid.BodyRig == hash)
-            TakeOff((uid, humanoid));
-
-        var ev = new BodyRigFittedEvent();
-        RaiseLocalEvent(uid, ref ev);
     }
 
     /// <summary>Adds and takes away limbs until the body has one for each of the custom body's limb parts.</summary>
@@ -259,7 +205,8 @@ public sealed partial class BodyRigSystem
         limbs.Fitted = false;
         limbs.Mounts.Clear();
 
-        // The torso and head stand for the custom body's own; with no head part, head wounds show on the torso.
+        // The torso and head stand for the custom body's own. With no head part the head is hidden: hits on it land on
+        // the torso, and what hurts it all the same shows there.
         var torsoPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Torso);
         var headPart = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
         limbs.Parts[torso] = torsoPart;
@@ -331,6 +278,7 @@ public sealed partial class BodyRigSystem
         var wounds = EnsureComp<BodyRigWoundsComponent>(uid);
         wounds.Tiers = new List<byte>(new byte[rig.Parts.Count * 2]);
         Dirty(uid, wounds);
+        FitShape((uid, limbs), rig);
         var ev = new BodyRigPresentEvent();
         RaiseLocalEvent(uid, ref ev);
     }
@@ -377,7 +325,8 @@ public sealed partial class BodyRigSystem
     {
         var limb = EnsureComp<WGLimbComponent>(entity);
         limb.Order = index;
-        limb.Size = Math.Max(1, rig.Parts[index].Area ?? BodyRigRules.OpaquePixels(rig.Parts[index]));
+        limb.Size = Math.Max(1, BodyRigSize.Area(rig.Parts[index]));
+        Toughen(entity, limb, rig, index);
         Dirty(entity, limb);
         if (rig.Parts[index].Kind is not (BodyRigKind.Torso or BodyRigKind.Head))
             Rename(entity, rig.Parts[index].Name);
@@ -583,11 +532,14 @@ public sealed partial class BodyRigSystem
         }
     }
 
-    /// <summary>A segment the torso or head is drawn on stays.</summary>
+    /// <summary>A segment the torso or head is drawn on stays, and so does a head that isn't drawn.</summary>
     private void OnDetachAttempt(Entity<BodyRigLimbsComponent> ent, ref WolfmedDetachAttemptEvent args)
     {
-        if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Stays & 1UL << part) != 0)
+        if (ent.Comp.Parts.TryGetValue(args.Part, out var part) && (ent.Comp.Stays & 1UL << part) != 0
+            || _targets.IsHidden(ent, args.Part))
+        {
             args.Cancelled = true;
+        }
     }
 
     /// <summary>
@@ -606,17 +558,20 @@ public sealed partial class BodyRigSystem
     /// <summary>Rejuvenation leaves the limbs to the custom body, which is fitted again if any are missing.</summary>
     private void OnRejuvenate(Entity<BodyRigLimbsComponent> ent, ref RejuvenateEvent args)
     {
-        if (ent.Comp.Body is not { } rig)
-            return;
+        if (ent.Comp.Body is { } rig && !IsWhole(ent, rig))
+            FitLimbs(ent, ent.Comp.Hash, rig);
+    }
 
+    /// <summary>Whether a fitted body has all its limbs, and no others.</summary>
+    private bool IsWhole(Entity<BodyRigLimbsComponent> ent, BodyRigData rig)
+    {
         // A body that draws no head still has one.
         var heads = BodyRigRules.Count(rig, BodyRigKind.Head) > 0;
         var limbs = _body.GetBodyChildren(ent)
             .Where(part => heads || part.Component.PartType != BodyPartType.Head)
             .Select(part => part.Id)
             .ToHashSet();
-        if (ent.Comp.Shows.Count <= ent.Comp.Places.Count || !limbs.SetEquals(ent.Comp.Shows.Values))
-            FitLimbs(ent, ent.Comp.Hash, rig);
+        return ent.Comp.Shows.Count > ent.Comp.Places.Count && limbs.SetEquals(ent.Comp.Shows.Values);
     }
 
     private void OnPartRemoved(Entity<BodyRigLimbsComponent> ent, ref BodyPartRemovedEvent args)

@@ -459,6 +459,7 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
             return false;
 
         var aabb = _lookup.GetAABBNoContainer(toAdd, Vector2.Zero, 0);
+        aabb = EntityManager.System<Content.Shared._WG.BodyRig.BodyRigShapeSystem>().Bounds(toAdd, aabb); // WOLFGATE(BodyRig): a large body fits where its movement fixture does
         if (component.MaxSize < aabb.Size.X || component.MaxSize < aabb.Size.Y)
             return false;
 

@@ -91,37 +91,28 @@ public sealed partial class WGAugmentSystem
             && _mind.TryGetMind(args.Mob, out var mind, out _))
             slot = new WGAugmentSpawnSlot(prefs.SelectedCharacterIndex, mind);
 
-        // What it spawned with is read once its augments are in.
-        var spawn = new WGAugmentSpawn(args.Player.UserId, args.Profile, slot);
-        if (TryComp<WGAugmentsPendingComponent>(args.Mob, out var pending))
-        {
-            pending.Spawn = spawn;
-            return;
-        }
-
         ReapplyOverTraits(args.Mob, args.Profile);
-        OnSpawned(args.Mob, spawn);
+        OnSpawned(args.Mob, args.Player.UserId, args.Profile, slot);
     }
 
     /// <summary>Notes which augments a character spawned with, and marks the paid-for ones as its own.</summary>
-    private void OnSpawned(EntityUid mob, WGAugmentSpawn spawn)
+    internal void OnSpawned(EntityUid mob, NetUserId user, HumanoidCharacterProfile profile, WGAugmentSpawnSlot? spawnSlot)
     {
-        var unfitted = Unfitted(mob, spawn.Profile);
+        var unfitted = Unfitted(mob, profile);
         if (unfitted.Count > 0)
-            Log.Warning($"User {spawn.User}'s {spawn.Profile.Name} spawned without picked augments: {string.Join(", ", unfitted)}.");
+            Log.Warning($"User {user}'s {profile.Name} spawned without picked augments: {string.Join(", ", unfitted)}.");
 
-        if (spawn.Slot is not { } slot)
+        if (spawnSlot is not { } slot)
             return;
 
-        Track(spawn.User, new PlayedCharacter(slot.Slot,
+        Track(user, new PlayedCharacter(slot.Slot,
             slot.Mind,
             mob,
-            new(spawn.Profile.Augments),
-            new(spawn.Profile.AugmentImplants)) { Unfitted = unfitted });
+            new(profile.Augments),
+            new(profile.AugmentImplants)) { Unfitted = unfitted });
 
-        // As it is stored now: what was sold while the body was fetched must not be marked.
-        if (_preferences.GetPreferencesOrNull(spawn.User)?.Characters.GetValueOrDefault(slot.Slot) is HumanoidCharacterProfile stored)
-            MarkPaid(mob, stored, new WGAugmentOwner(spawn.User, slot.Slot));
+        if (_preferences.GetPreferencesOrNull(user)?.Characters.GetValueOrDefault(slot.Slot) is HumanoidCharacterProfile stored)
+            MarkPaid(mob, stored, new WGAugmentOwner(user, slot.Slot));
     }
 
     internal void Track(NetUserId user, PlayedCharacter character)

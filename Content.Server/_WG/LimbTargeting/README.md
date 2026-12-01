@@ -9,7 +9,7 @@ are in the groin zone, with the torso.
 A limb keeps its number while others are off (`WGLimbPlacesComponent`). Aiming at one that is off hits, or treats, what
 it hung from. Where a body was made without arms on a side, aiming at that arm hits its hands there, and with no hands
 either whatever holds items; the same goes for legs, feet and what carries the body. A part in the middle is on both
-sides. While a custom body is under the cursor, the doll names what the aim lands on: "Left arm, Left foreleg".
+sides. A custom body drawn without a head has none to hit: that is its torso. While a custom body is under the cursor, the doll names what the aim lands on: "Left arm, Left foreleg".
 
 Treatments (bandages, splints, tourniquets, cautery, relocating, pulling things out) are given to the limb aimed at,
 or with any to the worst hurt one they can treat. The health analyzer lists every limb, by the name its custom body

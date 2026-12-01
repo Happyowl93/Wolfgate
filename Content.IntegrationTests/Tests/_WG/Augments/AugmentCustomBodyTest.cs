@@ -93,17 +93,12 @@ public sealed class AugmentCustomBodyTest
         return (hash, rig);
     }
 
-    private static async Task<EntityUid> Spawn(TestPair pair, EntityCoordinates at, HumanoidCharacterProfile profile, WGAugmentSpawn? spawn = null)
+    private static async Task<EntityUid> Spawn(TestPair pair, EntityCoordinates at, HumanoidCharacterProfile profile)
     {
         var server = pair.Server;
         EntityUid mob = default;
-        await server.WaitPost(() =>
-        {
-            mob = server.System<StationSpawningSystem>().SpawnPlayerMob(at, job: null, profile, station: null);
-            if (spawn != null && server.EntMan.TryGetComponent(mob, out WGAugmentsPendingComponent? pending))
-                pending.Spawn = spawn;
-        });
-        await PoolManager.WaitUntil(server, () => !server.EntMan.HasComponent<WGAugmentsPendingComponent>(mob), maxTicks: 300);
+        await server.WaitPost(() => mob = server.System<StationSpawningSystem>().SpawnPlayerMob(at, job: null, profile, station: null));
+        await PoolManager.WaitUntil(server, () => server.EntMan.HasComponent<BodyRigLimbsComponent>(mob), maxTicks: 300);
         return mob;
     }
 
@@ -258,12 +253,11 @@ public sealed class AugmentCustomBodyTest
             await server.WaitPost(() =>
             {
                 mob = server.System<StationSpawningSystem>().SpawnPlayerMob(map.GridCoords, job: null, profile, station: null);
-                Assert.That(entities.HasComponent<WGAugmentsPendingComponent>(mob), Is.EqualTo(fetched));
+                Assert.That(rigs.IsFitted(mob), Is.Not.EqualTo(fetched));
                 entities.AddComponent<PrybarProstheticsComponent>(mob);
-                if (!fetched)
-                    augments.ReapplyOverTraits(mob, profile);
+                augments.ReapplyOverTraits(mob, profile);
             });
-            await PoolManager.WaitUntil(server, () => !entities.HasComponent<WGAugmentsPendingComponent>(mob), maxTicks: 300);
+            await PoolManager.WaitUntil(server, () => rigs.IsFitted(mob), maxTicks: 300);
             await server.WaitAssertion(() =>
             {
                 var limbs = entities.GetComponent<BodyRigLimbsComponent>(mob);
@@ -280,7 +274,6 @@ public sealed class AugmentCustomBodyTest
                     Assert.That(entities.GetComponent<HandsComponent>(mob).Count, Is.EqualTo(4));
                     Assert.That(limbs.Parts, Has.Count.EqualTo(rig.Parts.Count));
                     Assert.That(entities.HasComponent<PryingComponent>(mob), Is.True);
-                    Assert.That(entities.HasComponent<WGTraitLimbsPendingComponent>(mob), Is.False);
                 });
                 entities.DeleteEntity(mob);
             });
@@ -292,10 +285,9 @@ public sealed class AugmentCustomBodyTest
         {
             plain = entities.SpawnEntity("MobHuman", map.GridCoords);
             entities.GetComponent<HumanoidAppearanceComponent>(plain).BodyRig = new string('0', hash.Length);
+            rigs.FitStored(plain, null);
             entities.AddComponent<PrybarProstheticsComponent>(plain);
-            rigs.FitStored(plain);
         });
-        await PoolManager.WaitUntil(server, () => !entities.HasComponent<WGTraitLimbsPendingComponent>(plain), maxTicks: 300);
         await server.WaitAssertion(() =>
         {
             Assert.That(augments.ReadInstalled(plain), Does.Contain((ProtoId<WGAugmentPrototype>) "WGAugmentJawsOfLifeLeftArm"));
@@ -308,7 +300,7 @@ public sealed class AugmentCustomBodyTest
 
     /// <summary>
     /// Two bought hands are marked one by one once they are in. One stolen is lost by itself, and one for an arm the
-    /// body lacks is kept with its unlock, though the body is fitted long after the character spawned.
+    /// body lacks is kept with its unlock.
     /// </summary>
     [Test]
     public async Task CopiesAreLostOneByOne()
@@ -347,8 +339,8 @@ public sealed class AugmentCustomBodyTest
         var profile = Character(hash).WithAugments(picked).WithAugmentUnlocks(new ProtoId<WGAugmentPrototype>[] { Hand, Hand, Hand });
         await Run(() => prefs.SetProfile(user, slot, profile));
 
-        // As the spawn leaves it: the body wasn't there yet, so nothing was in when the character was complete.
-        var mob = await Spawn(pair, map.GridCoords, profile, new WGAugmentSpawn(user, profile, new WGAugmentSpawnSlot(slot, EntityUid.Invalid)));
+        var mob = await Spawn(pair, map.GridCoords, profile);
+        await server.WaitPost(() => augments.OnSpawned(mob, user, profile, new WGAugmentSpawnSlot(slot, EntityUid.Invalid)));
         var unfitted = new HashSet<WGAugmentPick>();
         EntityUid first = default;
         await server.WaitAssertion(() =>

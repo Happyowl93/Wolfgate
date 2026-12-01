@@ -13,6 +13,7 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
+using Content.Shared.Preferences;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
@@ -327,8 +328,7 @@ public sealed class GearMountsTest : InteractionTest
         var bags = await Equip();
         await Server.WaitAssertion(() =>
         {
-            SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer).BodyRig = null;
-            SEntMan.EventBus.RaiseLocalEvent(SPlayer, new Content.Shared._Shitmed.Humanoid.Events.ProfileLoadFinishedEvent());
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
             Assert.That(_inventory.HasSlot(SPlayer, _slot), Is.False);
             Assert.That(_inventory.TryGetContainingSlot(bags, out _), Is.False);
         });

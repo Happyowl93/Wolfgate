@@ -21,6 +21,7 @@ public sealed class WGCloneTemplateSystem : EntitySystem
         var template = new WGCloneTemplate
         {
             EmoteVoices = _emoteVoice.GetVoices(body),
+            Body = _bodyRig.BodyOf(body),
         };
 
         if (TryComp<SpeechVoiceComponent>(body, out var voice))
@@ -41,6 +42,12 @@ public sealed class WGCloneTemplateSystem : EntitySystem
         return template;
     }
 
+    /// <summary>Gives a clone whose appearance is already set its limbs, before its traits.</summary>
+    public void ApplyBody(EntityUid clone, WGCloneTemplate template)
+    {
+        _bodyRig.FitStored(clone, template.Body);
+    }
+
     /// <summary>Applies a template to a clone whose appearance is already set.</summary>
     public void Apply(EntityUid clone, WGCloneTemplate template)
     {
@@ -59,7 +66,5 @@ public sealed class WGCloneTemplateSystem : EntitySystem
 
         if (template.HasGenitals)
             _genitals.ApplyCloneTemplate(clone, template.Genitals);
-
-        _bodyRig.FitStored(clone);
     }
 }

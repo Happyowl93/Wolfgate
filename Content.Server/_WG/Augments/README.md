@@ -51,13 +51,13 @@ remembers the limb it was in, so the pick that goes with a stolen part is that l
 
 The server only counts a custom body's limbs when it is fitted, so the rules accept a pick for any limb of one. One for
 a limb the body lacks isn't fitted and isn't lost (`Unfitted`): it stays on the profile, and the tab lists it as not on
-this body until it is moved or sold. On a custom body augments go in after its limbs are fitted
-(`WGAugmentsPendingComponent`, `BodyRigFittedEvent`), each with `BodyRigSystem.ReplaceLimb`, which keeps what hangs
+this body until it is moved or sold. On a custom body augments go in after its limbs, which are
+fitted as the profile loads, each with `BodyRigSystem.ReplaceLimb`, which keeps what hangs
 from the limb. The tab draws the body as it is, picks limbs by their own art (`WGAugmentBodyShape`) or from a list, and
 offers no styles: the body's art doesn't change. A deployable folds out into the hand of the limb it is in
 (`BodyRigSystem.HandOf`). An autosurgeon used in the round takes the first limb without its upgrade.
-Traits' limbs are only ever the first of their slots. They replace those one by one too (`FitTraitLimbs`), and wait for
-a custom body that isn't fitted yet (`WGTraitLimbsPendingComponent`); augments go in after them.
+Traits' limbs are only ever the first of their slots. They replace those one by one too (`FitTraitLimbs`);
+augments go in after them.
 
 Implants (`kind: Upgrade`) are a set of their own (`AugmentImplants`), not slot choices: an implant's `slot` is the
 part it goes in, matching its autosurgeon's target. A part holds `implantSlots` of them (a J.W.L arm or S.P.E.E.D leg
@@ -258,7 +258,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Server/_WG/Augments/WGAugmentDropRetractSystem.cs`](WGAugmentDropRetractSystem.cs)
 - [`Content.Server/_WG/Augments/WGAugmentPaidComponent.cs`](WGAugmentPaidComponent.cs)
 - [`Content.Server/_WG/Augments/WGAugmentScavengeSpawnerComponent.cs`](WGAugmentScavengeSpawnerComponent.cs)
-- [`Content.Server/_WG/Augments/WGAugmentsPendingComponent.cs`](WGAugmentsPendingComponent.cs)
+- [`Content.Server/_WG/Augments/WGAugmentSpawnSlot.cs`](WGAugmentSpawnSlot.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.cs`](WGAugmentSystem.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Paid.cs`](WGAugmentSystem.Paid.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Persistence.cs`](WGAugmentSystem.Persistence.cs)
@@ -274,7 +274,6 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Server/_WG/Augments/WGReflexBoosterServerSystem.cs`](WGReflexBoosterServerSystem.cs)
 - [`Content.Server/_WG/Augments/WGReviverSystem.cs`](WGReviverSystem.cs)
 - [`Content.Server/_WG/Augments/WGShoulderCannonSystem.cs`](WGShoulderCannonSystem.cs)
-- [`Content.Server/_WG/Augments/WGTraitLimbsPendingComponent.cs`](WGTraitLimbsPendingComponent.cs)
 
 ### Shared
 

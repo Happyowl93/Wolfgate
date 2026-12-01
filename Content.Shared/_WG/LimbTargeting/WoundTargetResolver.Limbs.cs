@@ -55,6 +55,23 @@ public sealed partial class WoundTargetResolver
         return CompOrNull<WGLimbPlacesComponent>(body)?.Places.Where(place => (place.Zones & zone) != 0).ToList() ?? new List<WGLimbPlace>();
     }
 
+    /// <summary>Whether a part is the head of a body that draws none, which nothing hits.</summary>
+    public bool IsHidden(EntityUid body, EntityUid part)
+    {
+        return HidesHead(body) && CompOrNull<BodyPartComponent>(part)?.PartType == BodyPartType.Head;
+    }
+
+    private bool HidesHead(EntityUid body)
+    {
+        return CompOrNull<WGLimbPlacesComponent>(body)?.HidesHead == true;
+    }
+
+    /// <summary>The zone what is aimed at one hits.</summary>
+    private TargetBodyPart HitZone(EntityUid body, TargetBodyPart zone)
+    {
+        return zone == TargetBodyPart.Head && HidesHead(body) ? TargetBodyPart.Torso : zone;
+    }
+
     private EntityUid? LimbAt(EntityUid body, int order)
     {
         foreach (var (id, _) in _body.GetBodyChildren(body))
@@ -153,6 +170,7 @@ public sealed partial class WoundTargetResolver
     /// </summary>
     public List<EntityUid> Aimed(EntityUid body, TargetBodyPart zone, byte limb, out string? lost)
     {
+        zone = HitZone(body, zone);
         var (type, symmetry) = _body.ConvertTargetBodyPart(zone);
         var found = AimedIn(body, zone, limb, out lost);
         if (found.Count == 0 && type is BodyPartType.Hand or BodyPartType.Foot
@@ -196,6 +214,7 @@ public sealed partial class WoundTargetResolver
     /// </summary>
     private bool TryPick(EntityUid body, TargetBodyPart zone, byte limb, out EntityUid part)
     {
+        zone = HitZone(body, zone);
         if (TryNumbered(body, zone, limb, out part, out _))
             return true;
 

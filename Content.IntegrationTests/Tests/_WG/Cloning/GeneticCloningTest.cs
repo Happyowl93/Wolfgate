@@ -143,10 +143,8 @@ public sealed class GeneticCloningTest
         rig.Parts.Add(new BodyRigPart { Name = $"{Guid.NewGuid().ToString("N")[..8]}", Kind = BodyRigKind.Tail, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
         var hash = BodyRigSystem.Hash(rig);
         Assert.That((await db.SaveBodyRigAsync(Guid.NewGuid(), 0, "cloned", hash, BodyRigCodec.Encode(rig, true), 8)).Error, Is.Null);
-        if (blocked)
-            await db.SetBodyRigBlockedAsync(hash, true);
-
         EntityUid clone = default;
+        GeneticRecord record = null;
         await server.WaitAssertion(() =>
         {
             var cloning = entMan.System<GeneticCloningSystem>();
@@ -160,20 +158,28 @@ public sealed class GeneticCloningTest
             var mind = minds.CreateMind(session.UserId, "Tester");
             minds.TransferTo(mind, source, mind: mind.Comp);
             minds.SetUserId(mind, session.UserId, mind.Comp);
-            var record = cloning.CreateRecord(source, out var failReason);
+            record = cloning.CreateRecord(source, out var failReason);
             Assert.That(record, Is.Not.Null, failReason);
             entMan.DeleteEntity(source);
+        });
+
+        if (blocked)
+        {
+            Task<bool> blocking = null;
+            await server.WaitPost(() => blocking = bodies.SetBlocked(hash, true, "test"));
+            await PoolManager.WaitUntil(server, () => blocking.IsCompleted, maxTicks: 300);
+            Assert.That(await blocking, Is.True);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var cloning = entMan.System<GeneticCloningSystem>();
             var pod = entMan.Spawn("CloningPod", map.MapCoords);
             var podComp = entMan.GetComponent<CloningPodComponent>(pod);
             entMan.System<MaterialStorageSystem>().TryChangeMaterialAmount(pod, podComp.RequiredMaterial, 100000);
             Assert.That(cloning.TryCloning(pod, record!, podComp), Is.True);
             clone = podComp.BodyContainer.ContainedEntity!.Value;
         });
-        for (var i = 0; i < 40 && entMan.HasComponent<BodyRigLimbsComponent>(clone) == blocked; i++)
-        {
-            await pair.RunTicksSync(5);
-        }
-
         await pair.RunTicksSync(10);
         await server.WaitAssertion(() =>
         {

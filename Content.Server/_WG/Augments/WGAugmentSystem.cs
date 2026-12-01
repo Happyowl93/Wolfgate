@@ -22,7 +22,7 @@ namespace Content.Server._WG.Augments;
 /// <summary>
 /// Swaps a body's parts and organs for the augments its profile picked, then puts its implants in. The old part or
 /// organ is cut loose from the body before it is deleted, so its loss doesn't read as an injury; a hand keeps what it
-/// holds. A custom body's limbs are fitted first, so each augment goes in the limb it was picked for.
+/// holds. A custom body's limbs are fitted before, so each augment goes in the limb it was picked for.
 /// </summary>
 public sealed partial class WGAugmentSystem : EntitySystem
 {
@@ -38,7 +38,6 @@ public sealed partial class WGAugmentSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<BodyComponent, WGApplyAugmentsEvent>(OnApplyAugments);
-        SubscribeLocalEvent<BodyComponent, BodyRigFittedEvent>(OnBodyRigFitted);
         InitializePersistence();
         InitializePaid();
         InitializeScavenge();
@@ -49,26 +48,7 @@ public sealed partial class WGAugmentSystem : EntitySystem
         if (LifeStage(ent) < EntityLifeStage.MapInitialized || TerminatingOrDeleted(ent))
             return;
 
-        // The custom body is fitted at the end of the profile load, or later if it has to be fetched. What waits for one
-        // is put in when that is over, even if this profile has none.
-        if (HasComp<WGAugmentsPendingComponent>(ent)
-            || CompOrNull<HumanoidAppearanceComponent>(ent)?.BodyRig != null && HasComp<HandsComponent>(ent))
-            EnsureComp<WGAugmentsPendingComponent>(ent).Profile = args.Profile;
-        else
-            Apply(ent, args.Profile);
-    }
-
-    private void OnBodyRigFitted(Entity<BodyComponent> ent, ref BodyRigFittedEvent args)
-    {
-        // Before the augments, which sit in them.
-        FitPendingTraitLimbs(ent);
-        if (!TryComp<WGAugmentsPendingComponent>(ent, out var pending))
-            return;
-
-        RemComp(ent, pending);
-        Apply(ent, pending.Profile);
-        if (pending.Spawn is { } spawn)
-            OnSpawned(ent, spawn);
+        Apply(ent, args.Profile);
     }
 
     /// <summary>Puts a profile's augments in a body whose limbs are the ones it has from now on.</summary>

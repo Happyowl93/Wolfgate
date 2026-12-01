@@ -1,3 +1,4 @@
+using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared._WG.Wolfmed.CCVar;
 using Content.Shared.Body.Part;
@@ -20,6 +21,7 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private WoundTargetResolver _targets = default!;
 
     /// <summary>Test seam: replaces the rolls (aim roll, then neighbour pick) with this value.</summary>
     public float? ForcedRoll;
@@ -68,6 +70,11 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
 
     private float PartSize(EntityUid part, BodyPartComponent comp)
     {
+        return KindSize(part, comp) * (CompOrNull<WGLimbComponent>(part)?.Aim ?? 1f);
+    }
+
+    private float KindSize(EntityUid part, BodyPartComponent comp)
+    {
         if (TryComp(part, out WolfmedBodyPartComponent? profile) && profile.AimSize > 0f)
             return profile.AimSize;
 
@@ -90,7 +97,7 @@ public sealed partial class WolfmedAimScatterSystem : EntitySystem
         var total = 0f;
         foreach (var (id, part) in _body.GetBodyChildren(body))
         {
-            if (part == aimed)
+            if (part == aimed || _targets.IsHidden(body, id))
                 continue;
 
             var weight = NeighbourWeight(aimed, part);

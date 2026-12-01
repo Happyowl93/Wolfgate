@@ -8,7 +8,6 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared.Administration;
 using Content.Shared.CCVar;
 using Content.Shared.Database;
-using Content.Shared.GameTicking;
 using Content.Shared.Humanoid;
 using Content.Shared.Verbs;
 using Robust.Server.Player;
@@ -33,16 +32,9 @@ public sealed partial class BodyRigSystem : EntitySystem
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private const int MaxCached = 512;
-
-    /// <summary>The most bytes of encoded bodies kept; past it all are read anew.</summary>
-    private const long MaxCachedBytes = 64 * 1024 * 1024;
-
     /// <summary>The most a body may take up encoded, which is what everyone who sees it downloads.</summary>
     public const int MaxEncodedBytes = 512 * 1024;
 
-    /// <summary>How often a body is read when it changes while it is.</summary>
-    private const int MaxReads = 3;
     private static readonly TimeSpan SaveCooldown = TimeSpan.FromSeconds(2);
 
     /// <summary>Body requests a session may have outstanding; one comes back every <see cref="RequestRefill"/>.</summary>
@@ -63,15 +55,6 @@ public sealed partial class BodyRigSystem : EntitySystem
     private const int LibraryBudget = 16;
     private static readonly TimeSpan LibraryRefill = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Encoded bodies by hash as read from the database; null where it has none to show.</summary>
-    private readonly Dictionary<string, Task<byte[]?>> _data = new();
-
-    /// <summary>The bytes read since <see cref="_data"/> was last empty.</summary>
-    private long _dataBytes;
-
-    /// <summary>Decoded bodies by hash, for fitting limbs.</summary>
-    private readonly Dictionary<string, BodyRigData?> _decoded = new();
-
     private readonly Dictionary<ICommonSession, TimeSpan> _nextSave = new();
     private readonly Dictionary<ICommonSession, TimeSpan> _requestBudgetFull = new();
     private readonly Dictionary<ICommonSession, TimeSpan> _byteBudgetFull = new();
@@ -89,11 +72,12 @@ public sealed partial class BodyRigSystem : EntitySystem
         SubscribeNetworkEvent<BodyRigSharedRequestEvent>(OnSharedRequest);
         SubscribeNetworkEvent<BodyRigArtRequestEvent>(OnArtRequest);
         SubscribeLocalEvent<GetVerbsEvent<Verb>>(OnGetVerbs);
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
 
         _player.PlayerStatusChanged += OnPlayerStatusChanged;
 
+        InitializeLoad();
         InitializeLimbs();
+        InitializeShape();
         PurgeUnused();
     }
 
@@ -254,9 +238,9 @@ public sealed partial class BodyRigSystem : EntitySystem
 
         if (result.Entry != null && hash != null)
         {
-            // Read anew when wanted: what was saved may have been blocked since, and before that there was none.
-            _data.Remove(hash);
-            _decoded.Remove(hash);
+            // Read anew: what was saved may have been blocked since, and before that there was none.
+            Forget(hash);
+            Preload(hash, session);
             _adminLog.Add(LogType.Identity, LogImpact.Low, $"{session:player} saved custom body \"{name}\" as {hash}");
         }
 
@@ -448,84 +432,6 @@ public sealed partial class BodyRigSystem : EntitySystem
         return true;
     }
 
-    /// <summary>The encoded body for a hash, read from the database the first time.</summary>
-    public Task<byte[]?> GetData(string hash)
-    {
-        if (_data.TryGetValue(hash, out var known))
-            return known;
-
-        if (_data.Count >= MaxCached || _dataBytes >= MaxCachedBytes)
-        {
-            _data.Clear();
-            _dataBytes = 0;
-        }
-
-        return _data[hash] = ReadData(hash);
-    }
-
-    private async Task<byte[]?> ReadData(string hash)
-    {
-        try
-        {
-            var data = await _db.GetBodyRigDataAsync(hash);
-            _dataBytes += data?.Length ?? 0;
-            return data;
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Reading custom body {hash} threw: {e}");
-            _data.Remove(hash);
-            return null;
-        }
-    }
-
-    /// <summary>The decoded body for a hash, without its art, or null when there is none to use.</summary>
-    public async Task<BodyRigData?> GetBody(string hash)
-    {
-        for (var attempt = 0; attempt < MaxReads; attempt++)
-        {
-            if (_decoded.TryGetValue(hash, out var known))
-                return known;
-
-            var reading = GetData(hash);
-            var data = await reading;
-            var rig = await Task.Run(() => Decode(data));
-
-            // Saved or blocked while it was read, so what was read may be out of date.
-            if (_data.GetValueOrDefault(hash) != reading)
-                continue;
-
-            if (_decoded.Count >= MaxCached)
-                _decoded.Clear();
-
-            return _decoded[hash] = rig;
-        }
-
-        return null;
-    }
-
-    private static BodyRigData? Decode(byte[]? data)
-    {
-        var rig = BodyRigCodec.Decode(data, BodyRigPixels.Read);
-        if (rig == null || BodyRigRules.Validate(rig, BodyRigRules.Limits.Widest) != null)
-            return null;
-
-        // Only clients draw it, and the art of many bodies is a lot to keep.
-        foreach (var part in rig.Parts)
-        {
-            part.Area = BodyRigRules.OpaquePixels(part);
-            part.Pixels = Array.Empty<byte>();
-        }
-
-        foreach (var part in rig.Animations.SelectMany(animation => animation.Frames).SelectMany(frame => frame.Parts))
-        {
-            if (part.Pixels != null)
-                part.Pixels = Array.Empty<byte>();
-        }
-
-        return rig;
-    }
-
     /// <summary>As <see cref="SetBlocked"/>, for callers nothing waits for; what goes wrong is logged. Null when something did.</summary>
     public async Task<bool?> TrySetBlocked(string hash, bool blocked, string actor)
     {
@@ -549,19 +455,20 @@ public sealed partial class BodyRigSystem : EntitySystem
         if (!BodyRigRules.IsValidHash(hash) || await _db.SetBodyRigBlockedAsync(hash, blocked) is not { } stored)
             return false;
 
-        _data.Remove(hash);
-        _decoded.Remove(hash);
+        Forget(hash);
         _adminLog.Add(LogType.Identity, LogImpact.Medium,
             $"{actor} {(blocked ? "blocked" : "unblocked")} custom body {hash}, first saved by {stored.Uploader}");
 
         if (!blocked)
         {
+            _blocked.Remove(hash);
             // Clients that were told there is none ask again.
             RaiseNetworkEvent(new BodyRigArtEvent(hash, null, true));
             await SendLibraries(stored.Owners);
             return true;
         }
 
+        _blocked.Add(hash);
         var query = AllEntityQuery<HumanoidAppearanceComponent>();
         while (query.MoveNext(out var uid, out var humanoid))
         {
@@ -620,13 +527,6 @@ public sealed partial class BodyRigSystem : EntitySystem
             ConfirmationPopup = true,
             Act = async () => await TrySetBlocked(hash, true, admin),
         });
-    }
-
-    private void OnRoundRestart(RoundRestartCleanupEvent ev)
-    {
-        _data.Clear();
-        _dataBytes = 0;
-        _decoded.Clear();
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)

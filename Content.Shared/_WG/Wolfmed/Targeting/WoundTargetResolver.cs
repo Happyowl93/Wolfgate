@@ -80,8 +80,15 @@ public sealed partial class WoundTargetResolver : EntitySystem
             if (GetZone(component) is not { } target)
                 continue;
 
-            if ((mask & target) != 0 && seen.Add(part))
-                parts.Add(part);
+            if ((mask & target) == 0)
+                continue;
+
+            var hit = part;
+            if (IsHidden(body, part) && !TryFind(body, BodyPartType.Torso, BodyPartSymmetry.None, out hit))
+                continue;
+
+            if (seen.Add(hit))
+                parts.Add(hit);
         }
 
         return parts;

@@ -17,7 +17,8 @@ and wounds must show on its parts. No per-body code, prototype, PR or client bui
 Not goals:
 
 - Engine changes. Everything here works with the shaders and sprite API that exist.
-- Player-set stats. Players pick parts; what a part does is fixed by its role.
+- Player-set stats. Players pick parts; what a part does is fixed by its role. Its size changes what it takes, but a
+  body's limbs together take no more than a human's.
 - Replacing species. Voice, languages, diet, damage modifiers and Biotype stay with the species the character has.
 - Tailored clothing. A shape with no human equivalent gets clothing cut away or placed, never redrawn.
 - Payment or staff approval. Limits are enforced by code, uploads are logged and admins can block art afterwards,
@@ -89,13 +90,27 @@ Where the code differs from the plan below, and why:
   limb's art counts for half to one and a half times its zone's average when a hit picks one. Only pixels at least half
   opaque count as shown. `Limits.Fair` checks the first two on saving only: a body saved before is still worn, and a
   limb its torso is drawn on is lost like any.
+- **One body from the spawn on.** The body used to be fitted on top of the species' once the database had answered,
+  after clothes, traits and augments, each of which waited for it in its own way, and a failed read left the species'
+  body for the round. Now it is at hand before the spawn (`BodyRigSystem.Load`, `GameTicker.BodyRig`) and `Apply` puts
+  it on while the profile loads. A read that fails is tried again every half second and the spawn waits. The species'
+  body prototype is still what the limbs are fitted to, so the torso, the head and the organs are always its own.
+- **The shape counts.** `BodyRigSize` reads a body's silhouette, the largest of its facings with overlap counted once,
+  and gives radius and mass in steps, so a few pixels change nothing and the human is as ever. A larger body has a
+  second fixture to be hit in, without a mask; systems that give every fixture one (space wind) are refused at
+  `PreventCollideEvent`. Its own circle moves it, so doors and lockers take it. A limb's toughness goes by its area to a
+  human's, and where the sum passes a human's all of them are scaled down, so more limbs or larger ones are never a
+  better tank. `BodyRigWearsComponent` on a tail or segment says what armour protects it.
+- **Headless is a look.** The head of a body that draws none stays, as the brain has to be somewhere, but
+  `WGLimbPlacesComponent.HidesHead` takes it out of everything that picks a part to hit, and it can't come off. Only the
+  slots for hats are closed: without a mask or a headset the body would suffocate or be deaf.
 - **Injuries slow what does the work.** What carries the body slows it when hurt, whatever its kind, as a leg does; what
   holds an item slows work with it, along with the limbs it hangs from, instead of every arm of that side
   (`FractureEffectSystem.BodyRig`). Tails and segments break, dislocate and have tendons cut, and take splints. Those of
   a body whose torso has no bones have none.
 - **What other systems make of an odd body.** A foot counts as lost, and slows, only if the body was made with it
-  (`BodyRigSocketsComponent.Open`). Armour for the torso protects tails and segments and hides their wounds
-  (`WolfmedPartArmorSystem.Includes`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
+  (`BodyRigSocketsComponent.Open`). Armour protects tails and segments, and hides their wounds, by what they
+  are drawn in (`WolfmedPartArmorSystem.Worn`). A tail comes off like an arm. An artery in a tail or segment can be tied off,
   unless the torso or head is drawn on it. A body with no hands buckles itself in and out, and one made without them
   climbs out of disposal units. On low power a synthetic's arm that hangs from another is powered through it, and only
   its own hand works.
@@ -141,7 +156,7 @@ Where the code differs from the plan below, and why:
   displacement layer loads a stored stand-in map by path, and the clothing hook swaps in the body's own RSI.
   At most 64 variants are kept. The files a sprite was loaded from are removed as soon as it is.
 - **Copies.** A clone's limbs are fitted at `CloningEvent`, and one grown from a genetic record once the record is
-  applied (`FitStored`): its body is read anew, so a clone of somebody whose body was blocked since has none. A polymorph's are fitted when it gets its
+  applied (`FitStored`): the record has the body itself, and a clone of somebody whose body was blocked since has none. A polymorph's are fitted when it gets its
   `PolymorphedEntityComponent`, before the items are handed over, so its mounts and extra hands take what the body
   carries. Any polymorph that copies the appearance is fitted, forced ones too. A lost limb is there again on the copy,
   as it is for other bodies.
@@ -187,8 +202,9 @@ Where the code differs from the plan below, and why:
 - **Gameplay** follows the body at profile load: arms, hands, legs and feet are added from the species' or the
   human prototypes or removed without injury events, `RequiredLegs` is the leg count, and a lost part clears its
   bit so the variant without it is drawn. Gloves are refused when nothing holds items and shoes when nothing carries the body, as the check Shitmed
-  has for it never matches a humanoid's slots; a hoof takes shoes and a grasping tail gloves; what is put on by force (a modsuit, spawn gear) still goes on. Other
-  warped slots are not closed. A part joins the body only in a slot whose name contains its own ("left arm"), and a
+  has for it never matches a humanoid's slots; a hoof takes shoes and a grasping tail gloves; what is put on by force (a modsuit, spawn gear) still goes on. Hats
+  without a head and armbands without an arm are refused too (`BodyRigShapeSystem`), and those put on by force go in the
+  bag; no other warped slot is closed. A part joins the body only in a slot whose name contains its own ("left arm"), and a
   hand is named after its slot, so further limbs of a side go in numbered slots ("left arm 1", "left hand 1").
 - **Pixels are read by each side.** The sandbox lets shared code write an image's pixels but not read them, so
   `BodyRigCodec` takes a reader: the client's goes through its pixel span, the server's by index.
@@ -236,7 +252,7 @@ Where the code differs from the plan below, and why:
   a tail, or a hand on the torso. What the powered one hangs from has power too.
 - **A stump** has the slot it was left in, so putting one of several like limbs back closes its own.
 - **Added limbs are the species' own** (`NaturalLimbs`, from the body prototype), not copies of the ones worn, so a
-  cybernetic arm is never given again. Augments go in after the fit (`BodyRigFittedEvent`), in the limb they were picked
+  cybernetic arm is never given again. Augments go in after the fit, in the limb they were picked
   for: `ReplaceLimb` puts the new one in the same slot, moves what hangs from the old one and keeps its part, so nothing
   reads as lost. Limbs are numbered by `BodyRigRules.Limbs`, in part order within a type and side.
 - **Chassis get chassis limbs.** What a body needs and the species has none of is made like the torso: `SyntheticLimbs`
@@ -260,7 +276,7 @@ Where the code differs from the plan below, and why:
 - **Markings over a looping part** are cut apart (`CustomMarkingSystem.PiecesOf`): its piece moves with it. Where a
   step draws the part again the piece stays as it is and can't follow the new shape. A marking on the hair is one piece.
 - **Stored in version 7**, written only for a body that has loops, so no other body's hash changes.
-- **At most 192 baked frames** are kept over all bodies beyond those shown.
+- **At most 128 MB of baked frames** are kept over all bodies beyond those shown.
 - **What a frame moves besides the parts**: hair, hats, masks, held items and mounted gear go with the part that carries
   them (`BodyRigPose.Carrier`), and markings pixel by pixel with the part under them. Wounds shift with their part.
 - **Gaps in frames.** Things in slots without an anchor, cuffs and sprites too large for a warped slot stay where they
@@ -416,8 +432,7 @@ The character keeps its species' body prototype, organs and Biotype. After that 
 - **Slots**: a warped slot that no present part wears is closed. There is no slot-disabling API, so cancel the
   equip attempt and show the slot as blocked; a loadout item for a closed slot goes to the bag or the floor. A body
   with no feet therefore has no magboots, which is a real cost and needs no extra rule.
-- **Collision** stays as it is. Doors are one tile wide, so a body larger than a tile is a large picture around a
-  normal hitbox. This is accepted.
+- **Collision**: what moves stays as it is or is smaller, as doors are one tile wide. What is hit follows the art.
 - **Budget**: parts beyond a human's cost points and parts fewer than a human's give some back, from a prototype
   the designers tune (`wgBodyRigCost`: extra hand, extra leg, the 64 canvas, missing hand, missing leg). The numbers
   are the project owner's to set; it ships with every cost at zero (`costs.yml`) and no budget (`wg.body_rig.budget`,

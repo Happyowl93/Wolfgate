@@ -1,0 +1,310 @@
+using System.Collections.Generic;
+using System.Linq;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.Wolfmed.Armor;
+using Content.Shared._WG.Wolfmed.Body;
+using Content.Shared._WG.Wolfmed.Compat;
+using Content.Shared._WG.Wolfmed.Targeting;
+using Content.Shared.Armor;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid;
+using Content.Shared.Inventory;
+using Content.Shared.Preferences;
+using Content.Shared.Roles;
+using Content.Shared.Physics;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics;
+using Robust.Shared.Physics.Systems;
+using ClientBodyRigSystem = Content.Client._WG.BodyRig.BodyRigSystem;
+using ServerBodyRigSystem = Content.Server._WG.BodyRig.BodyRigSystem;
+
+namespace Content.IntegrationTests.Tests._WG.BodyRig;
+
+/// <summary>What the shape of a custom body changes: what it is hit in, what its limbs take, what it wears and what that protects.</summary>
+[TestOf(typeof(ServerBodyRigSystem))]
+public sealed class BodyRigShapeTest : InteractionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+
+    private BodyRigData _human = default!;
+    private SharedBodySystem _bodies = default!;
+
+    public override async Task Setup()
+    {
+        await base.Setup();
+        _bodies = SEntMan.System<SharedBodySystem>();
+        await Client.WaitPost(() => _human = CEntMan.System<ClientBodyRigSystem>().Template("Human", Sex.Male)!);
+        Assert.That(_human, Is.Not.Null, "The client couldn't read the human art.");
+    }
+
+    private void Fit(BodyRigData rig)
+    {
+        var humanoid = SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer);
+        humanoid.BodyRig = ServerBodyRigSystem.Hash(rig);
+        SEntMan.Dirty(SPlayer, humanoid);
+        SEntMan.System<ServerBodyRigSystem>().FitLimbs(SPlayer, humanoid.BodyRig, rig);
+    }
+
+    /// <summary>The human with another part, drawn as a block over all of its frame or over nothing new.</summary>
+    private static BodyRigPart Add(BodyRigData rig, BodyRigKind kind, bool large)
+    {
+        var part = new BodyRigPart { Name = $"{kind} {rig.Parts.Count}", Kind = kind, Parent = 0 };
+        part.Pixels = (byte[]) rig.Parts[0].Pixels.Clone();
+        if (large)
+            Array.Fill(part.Pixels, (byte) 255);
+
+        rig.Parts.Add(part);
+        return part;
+    }
+
+    private BodyRigData Headless()
+    {
+        var rig = _human.Clone();
+        var head = rig.Parts.FindIndex(p => p.Kind == BodyRigKind.Head);
+        rig.Parts.RemoveAt(head);
+        foreach (var part in rig.Parts.Where(p => p.Parent > head))
+        {
+            part.Parent--;
+        }
+
+        return rig;
+    }
+
+    private EntityUid Only(BodyPartType type) => _bodies.GetBodyChildrenOfType(SPlayer, type).Single().Id;
+
+    private float Radius(string fixture)
+    {
+        return SEntMan.GetComponent<FixturesComponent>(SPlayer).Fixtures.TryGetValue(fixture, out var found) ? found.Shape.Radius : 0f;
+    }
+
+    /// <summary>A large body is hit in a large circle but moves in its species', a small one is small, and neither stays so.</summary>
+    [Test]
+    public async Task HitShapeFollowsTheArt()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var physics = SEntMan.GetComponent<PhysicsComponent>(SPlayer);
+            var mass = physics.FixturesMass;
+            var radius = Radius(BodyRigShapeSystem.BodyFixture);
+
+            Fit(_human);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(radius).Within(0.001f));
+                Assert.That(Radius(BodyRigShapeSystem.HitFixture), Is.Zero);
+                Assert.That(physics.FixturesMass, Is.EqualTo(mass).Within(mass * 0.01f));
+            });
+
+            var large = _human.Clone();
+            Add(large, BodyRigKind.None, true);
+            Fit(large);
+            Fit(large);
+            var hit = SEntMan.GetComponent<FixturesComponent>(SPlayer).Fixtures[BodyRigShapeSystem.HitFixture];
+            Assert.Multiple(() =>
+            {
+                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(radius).Within(0.001f), "It must fit through doors.");
+                Assert.That(hit.Shape.Radius, Is.EqualTo(0.65f).Within(0.001f));
+                Assert.That(hit.CollisionLayer & (int) CollisionGroup.BulletImpassable, Is.Not.Zero);
+                Assert.That(hit.CollisionMask, Is.Zero, "It must block nothing.");
+                Assert.That(physics.FixturesMass, Is.EqualTo(mass * 2).Within(mass * 0.01f));
+            });
+
+            var small = _human.Clone();
+            small.Parts.RemoveAll(p => p.Kind != BodyRigKind.Torso);
+            Fit(small);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(0.25f).Within(0.001f));
+                Assert.That(Radius(BodyRigShapeSystem.HitFixture), Is.Zero);
+                Assert.That(physics.FixturesMass, Is.EqualTo(mass / 2).Within(mass * 0.01f));
+            });
+
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Radius(BodyRigShapeSystem.BodyFixture), Is.EqualTo(radius).Within(0.001f));
+                Assert.That(physics.FixturesMass, Is.EqualTo(mass).Within(mass * 0.01f));
+                Assert.That(SEntMan.HasComponent<BodyRigShapeComponent>(SPlayer), Is.False);
+            });
+        });
+    }
+
+    /// <summary>The circle a large body is hit in doesn't stop it at a wall its own doesn't touch, whatever mask it was given.</summary>
+    [Test]
+    public async Task HitShapeBlocksNothing()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var large = _human.Clone();
+            Add(large, BodyRigKind.None, true);
+            Fit(large);
+            var wall = SEntMan.SpawnEntity("WallSolid", SEntMan.GetCoordinates(TargetCoords));
+            var fixtures = SEntMan.GetComponent<FixturesComponent>(SPlayer);
+            var hit = fixtures.Fixtures[BodyRigShapeSystem.HitFixture];
+            SEntMan.System<SharedPhysicsSystem>().SetCollisionMask(SPlayer, BodyRigShapeSystem.HitFixture, hit, (int) CollisionGroup.MobMask, fixtures);
+
+            bool Collides(Fixture own)
+            {
+                var ev = new Robust.Shared.Physics.Events.PreventCollideEvent(SPlayer,
+                    wall,
+                    SEntMan.GetComponent<PhysicsComponent>(SPlayer),
+                    SEntMan.GetComponent<PhysicsComponent>(wall),
+                    own,
+                    SEntMan.GetComponent<FixturesComponent>(wall).Fixtures.Values.First());
+                SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref ev);
+                return !ev.Cancelled;
+            }
+
+            Assert.That(Collides(hit), Is.False);
+            Assert.That(Collides(fixtures.Fixtures[BodyRigShapeSystem.BodyFixture]), Is.True);
+            SEntMan.DeleteEntity(wall);
+        });
+    }
+
+    /// <summary>A large limb takes more than a small one, but all of a body's together no more than a human's.</summary>
+    [Test]
+    public async Task LimbsShareAHumansToughness()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            float Takes(EntityUid limb) => SEntMan.GetComponent<WolfmedBodyPartComponent>(limb).MaxDamage.Float();
+            Dictionary<EntityUid, float> Limbs() => _bodies.GetBodyChildren(SPlayer)
+                .Where(part => part.Component.PartType is not (BodyPartType.Torso or BodyPartType.Head))
+                .ToDictionary(part => part.Id, part => Takes(part.Id));
+
+            float Stock(EntityUid limb)
+            {
+                SEntMan.GetComponent<MetaDataComponent>(limb).EntityPrototype!.TryComp(out WolfmedBodyPartComponent stock, SEntMan.ComponentFactory);
+                return stock!.MaxDamage.Float();
+            }
+
+            Fit(_human);
+            Assert.That(Limbs().All(limb => limb.Value.Equals(Stock(limb.Key))), Is.True, "A body like a human's isn't like a human's.");
+            var human = Limbs().Values.Sum();
+            var torso = Takes(Only(BodyPartType.Torso));
+
+            var rig = _human.Clone();
+            foreach (var kind in new[] { BodyRigKind.Segment, BodyRigKind.Segment, BodyRigKind.Tail, BodyRigKind.Tail })
+            {
+                Add(rig, kind, true);
+            }
+
+            Fit(rig);
+            var arm = SEntMan.GetComponent<WolfmedBodyPartComponent>(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Limbs(), Has.Count.EqualTo(12));
+                Assert.That(Limbs().Values.Sum(), Is.EqualTo(human).Within(2f), "Spare limbs make a better tank.");
+                Assert.That(Takes(Only(BodyPartType.Torso)), Is.EqualTo(torso));
+                Assert.That(arm.AmputationThresholds["Slash"].Float(), Is.LessThan(130f));
+            });
+
+            rig = _human.Clone();
+            var hands = rig.Parts.FindAll(p => p.Kind == BodyRigKind.Arm);
+            Array.Fill(hands[0].Pixels, (byte) 255);
+            Array.Clear(hands[1].Pixels);
+            hands[1].Pixels[3] = 255;
+            Fit(rig);
+            var sides = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).ToDictionary(part => part.Component.Symmetry, part => Takes(part.Id));
+            Assert.That(sides[BodyPartSymmetry.Right], Is.GreaterThan(sides[BodyPartSymmetry.Left] * 2));
+        });
+    }
+
+    /// <summary>A body drawn without a head has none to hit, lose or put a hat on, though it has one to think with.</summary>
+    [Test]
+    public async Task HeadlessIsALook()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var targets = SEntMan.System<WoundTargetResolver>();
+            var routing = SEntMan.System<WoundDamageRoutingSystem>();
+            var detach = SEntMan.System<WolfmedBodySystem>();
+            var inventory = SEntMan.System<InventorySystem>();
+            var head = Only(BodyPartType.Head);
+            var torso = Only(BodyPartType.Torso);
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            EntityUid Item(string id) => SEntMan.SpawnEntity(id, coords);
+            bool Wears(string id, string slot) => inventory.CanEquip(SPlayer, Item(id), slot, out _);
+
+            Fit(_human);
+            Assert.That(targets.TryResolveAvailable(SPlayer, TargetBodyPart.Head, out var part) ? part : default, Is.EqualTo(head));
+            Assert.That(detach.MayDetach(head), Is.True);
+            Assert.That(Wears("ClothingHeadHatTophat", "head"), Is.True);
+
+            Fit(Headless());
+            Assert.Multiple(() =>
+            {
+                Assert.That(Only(BodyPartType.Head), Is.EqualTo(head));
+                Assert.That(targets.TryResolveAvailable(SPlayer, TargetBodyPart.Head, out part) ? part : default, Is.EqualTo(torso));
+                Assert.That(targets.GetMatchingParts(SPlayer, TargetBodyPart.Head), Is.EqualTo(new[] { torso }));
+                Assert.That(targets.GetMatchingParts(SPlayer, TargetBodyPart.Head | TargetBodyPart.Torso), Is.EqualTo(new[] { torso }));
+                Assert.That(targets.Aimed(SPlayer, TargetBodyPart.Head, 0, out _), Is.EqualTo(new[] { torso }));
+                Assert.That(Enumerable.Range(0, 200).Select(_ => routing.ResolveDamagePart(SPlayer, null)), Has.None.EqualTo(head));
+                Assert.That(detach.MayDetach(head), Is.False);
+                Assert.That(detach.TryDetachPart(head), Is.False);
+                Assert.That(Wears("ClothingHeadHatTophat", "head"), Is.False);
+                Assert.That(Wears("ClothingMaskBreath", "mask"), Is.True, "It still breathes.");
+                Assert.That(Wears("ClothingHeadsetGrey", "ears"), Is.True, "It still hears.");
+            });
+
+            // Dressed without being asked, as a job does.
+            var bag = Item("ClothingBackpack");
+            var hat = Item("ClothingHeadHatTophat");
+            Assert.That(inventory.TryEquip(SPlayer, bag, "back", force: true), Is.True);
+            Assert.That(inventory.TryEquip(SPlayer, hat, "head", force: true), Is.True);
+            var gear = new StartingGearEquippedEvent(SPlayer);
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref gear);
+            Assert.That(inventory.TryGetSlotEntity(SPlayer, "head", out _), Is.False);
+            Assert.That(SEntMan.GetComponent<TransformComponent>(hat).ParentUid, Is.EqualTo(bag));
+
+            Fit(_human);
+            Assert.That(Wears("ClothingHeadHatTophat", "head"), Is.True);
+        });
+    }
+
+    /// <summary>A vest protects what is drawn in it: not a segment, unless that wears the vest, and what covers legs wraps it.</summary>
+    [Test]
+    public async Task ArmorProtectsWhatIsDrawnInIt()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var armor = SEntMan.System<WolfmedPartArmorSystem>();
+            var inventory = SEntMan.System<InventorySystem>();
+            var suit = SEntMan.SpawnEntity("ClothingOuterArmorBasic", SEntMan.GetCoordinates(TargetCoords));
+            var comp = SEntMan.GetComponent<ArmorComponent>(suit);
+            Assert.That(inventory.TryEquip(SPlayer, suit, "outerClothing", force: true), Is.True);
+
+            bool Protects(BodyRigWear wear)
+            {
+                var rig = _human.Clone();
+                Add(rig, BodyRigKind.Segment, false).WearAll(wear);
+                Fit(rig);
+                var segment = Only(BodyPartType.Segment);
+                return armor.Protects((suit, comp), segment, SEntMan.GetComponent<BodyPartComponent>(segment));
+            }
+
+            comp.Coverage = new HashSet<BodyPartType> { BodyPartType.Torso };
+            Assert.Multiple(() =>
+            {
+                Assert.That(Protects(BodyRigWear.None), Is.False);
+                Assert.That(Protects(BodyRigWear.Wrap), Is.False);
+                Assert.That(Protects(BodyRigWear.Torso), Is.True);
+                Assert.That(Protects(BodyRigWear.Under), Is.True);
+            });
+
+            comp.Coverage.Add(BodyPartType.Leg);
+            Assert.That(Protects(BodyRigWear.Wrap), Is.True);
+            Assert.That(Protects(BodyRigWear.None), Is.False);
+
+            var torso = Only(BodyPartType.Torso);
+            Assert.That(armor.Protects((suit, comp), torso, SEntMan.GetComponent<BodyPartComponent>(torso)), Is.True);
+        });
+    }
+}

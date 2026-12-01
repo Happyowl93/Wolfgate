@@ -15,6 +15,10 @@ public sealed partial class WGLimbPlacesComponent : Component
     /// <summary>Whether none of them holds anything, so that having no hands is no loss.</summary>
     [ViewVariables, AutoNetworkedField]
     public bool Handless;
+
+    /// <summary>Whether its head isn't drawn: what is aimed at that hits the torso.</summary>
+    [ViewVariables, AutoNetworkedField]
+    public bool HidesHead;
 }
 
 /// <summary>One limb of a custom body: its <see cref="WGLimbComponent.Order"/>, and that of what it hangs from.</summary>

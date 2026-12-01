@@ -6,7 +6,6 @@ using Content.Shared.Inventory;
 using Content.Server._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._Shitmed.Body.Events;
-using Content.Shared._Shitmed.Humanoid.Events;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Server.Database;
@@ -279,9 +278,8 @@ public sealed class BodyRigLimbsTest : InteractionTest
             var tail = bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Tail).Single().Id;
             Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Does.Contain(tail));
 
-            humanoid.BodyRig = null;
-            var loaded = new ProfileLoadFinishedEvent();
-            SEntMan.EventBus.RaiseLocalEvent(SPlayer, loaded);
+            var loaded = new BodyRigApplyEvent(HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref loaded);
             Assert.Multiple(() =>
             {
                 Assert.That(SEntMan.GetComponent<BodyComponent>(SPlayer).LegEntities, Does.Not.Contain(tail));

@@ -3,6 +3,8 @@ using Content.Shared.Body.Part;
 using Content.Shared.Damage;
 using Content.Shared.Inventory;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._WG.BodyRig;
+using Robust.Shared.Containers;
 
 namespace Content.Shared._WG.Wolfmed.Armor;
 
@@ -18,8 +20,10 @@ namespace Content.Shared._WG.Wolfmed.Armor;
 /// Modifiers reach a part only when Coverage/CoverageSymmetry admit it. Both branches wrap PenetrateArmor (D23)
 /// or every AP weapon silently stops working. Onyx's MaskComponent.IsToggled gate is deliberately not ported.
 /// </remarks>
-public sealed class WolfmedPartArmorSystem : EntitySystem
+public sealed partial class WolfmedPartArmorSystem : EntitySystem
 {
+    [Dependency] private SharedContainerSystem _containers = default!;
+
     /// <inheritdoc />
     public override void Initialize()
     {
@@ -31,9 +35,13 @@ public sealed class WolfmedPartArmorSystem : EntitySystem
     /// <summary>Applies this armour's per-part or global penetration-adjusted modifiers to the routed part's damage.</summary>
     private void OnPartDamageModify(EntityUid uid, ArmorComponent component, InventoryRelayedEvent<PartDamageModifyEvent> args)
     {
+        var worn = Worn(uid, args.Args.Part);
+        if (worn is { Length: 0 })
+            return;
+
         foreach (var profile in component.PartModifiers) // Onyx SharedArmorSystem.cs:114-122, first match wins.
         {
-            if (profile.Parts.Count != 0 && !Includes(profile.Parts, args.Args.PartType) ||
+            if (profile.Parts.Count != 0 && !Includes(profile.Parts, args.Args.PartType, worn) ||
                 profile.Symmetry.Count != 0 && !profile.Symmetry.Contains(args.Args.Symmetry))
                 continue;
 
@@ -44,11 +52,39 @@ public sealed class WolfmedPartArmorSystem : EntitySystem
 
         // The coverage gate scopes the global fallback only, matching Onyx's <Onyx-ArmorGlobalProtection> comment;
         // moving it above the loop makes a partModifiers entry unreachable on any part outside Coverage.
-        if (!Covers(component, args.Args.PartType, args.Args.Symmetry))
+        if (!Covers(component, args.Args.PartType, args.Args.Symmetry, worn))
             return;
 
         args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage,
             DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.ArmorPenetration));
+    }
+
+    /// <summary>Whether worn armour protects a part of its wearer.</summary>
+    public bool Protects(Entity<ArmorComponent> armor, EntityUid part, BodyPartComponent comp)
+    {
+        return Covers(armor.Comp, comp.PartType, comp.Symmetry, Worn(armor, part));
+    }
+
+    /// <summary>
+    /// The body parts an item has to be made for to protect a custom body's tail or segment, by what that wears in the
+    /// item's slot. Empty if it wears nothing there; null if it goes by its type, as any other part does.
+    /// </summary>
+    public BodyPartType[]? Worn(EntityUid item, EntityUid part)
+    {
+        if (!TryComp<BodyRigWearsComponent>(part, out var wears)
+            || !_containers.TryGetContainingContainer((item, null, null), out var slot)
+            || BodyRigRules.WarpedIndex(slot.ID) is var index && (index < 0 || index >= wears.Wears.Length))
+        {
+            return null;
+        }
+
+        return BodyRigSize.Protects(wears.Wears[index]);
+    }
+
+    /// <summary>As <see cref="Includes(HashSet{BodyPartType}, BodyPartType)"/>, for a part that wears something there.</summary>
+    public static bool Includes(HashSet<BodyPartType> parts, BodyPartType type, BodyPartType[]? worn)
+    {
+        return worn == null ? Includes(parts, type) : worn.Length > 0 && Array.TrueForAll(worn, parts.Contains);
     }
 
     /// <summary>
@@ -62,9 +98,9 @@ public sealed class WolfmedPartArmorSystem : EntitySystem
 
     /// <summary>Whether this armour's global modifiers reach the given part. Unset or empty covers everything.</summary>
     /// <remarks>Public since P6, so the coverage content pass can be asserted against the shipped prototypes.</remarks>
-    public static bool Covers(ArmorComponent component, BodyPartType type, BodyPartSymmetry symmetry)
+    public static bool Covers(ArmorComponent component, BodyPartType type, BodyPartSymmetry symmetry, BodyPartType[]? worn = null)
     {
-        if (component.Coverage is { Count: > 0 } parts && !Includes(parts, type))
+        if (worn is { Length: 0 } || component.Coverage is { Count: > 0 } parts && !Includes(parts, type, worn))
             return false;
 
         return component.CoverageSymmetry is not { Count: > 0 } sides || sides.Contains(symmetry);

@@ -57,6 +57,7 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!; // M2
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private WolfmedPartArmorSystem _partArmor = default!;
     [Dependency] private PainSystem _pain = default!;
     [Dependency] private WoundSystem _wounds = default!;
     [Dependency] private WolfmedWoundTraitSystem _traits = default!;
@@ -151,7 +152,7 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
         foreach (var (part, component) in parts)
         {
             var found = new WolfmedLookPart { Name = PartName(part, component) };
-            var covered = coverage != null && IsCovered(coverage, component.PartType, component.Symmetry);
+            var covered = coverage != null && IsCovered(coverage, part, component.PartType, component.Symmetry);
             hidden |= AddPartFindings(part, self, detailed, covered, profile, found);
             if (found.Findings.Count == 0)
                 continue;
@@ -604,11 +605,11 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
     }
 
     /// <summary>What every worn item hides, resolved once per examine.</summary>
-    private List<(HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)> GetCoverage(
+    private List<(EntityUid Item, HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)> GetCoverage(
         EntityUid examined,
         WolfmedLookProfilePrototype profile)
     {
-        var coverage = new List<(HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)>();
+        var coverage = new List<(EntityUid Item, HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)>();
         if (!_inventory.TryGetContainerSlotEnumerator(examined, out var slots, SlotFlags.WITHOUT_POCKET))
             return coverage;
 
@@ -617,12 +618,12 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
             // Locational armour already says what it protects; ordinary clothing falls back to its slot.
             if (TryComp(item, out ArmorComponent? armor) && armor.Coverage is { Count: > 0 } parts)
             {
-                coverage.Add((parts, armor.CoverageSymmetry));
+                coverage.Add((item, parts, armor.CoverageSymmetry));
                 continue;
             }
 
             if (GetSlotCoverage(profile, slot.SlotFlags) is { } fallback)
-                coverage.Add((fallback, null));
+                coverage.Add((item, fallback, null));
         }
 
         return coverage;
@@ -642,14 +643,15 @@ public sealed partial class WolfmedVisualInspectionSystem : EntitySystem
         return null;
     }
 
-    private static bool IsCovered(
-        List<(HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)> coverage,
+    private bool IsCovered(
+        List<(EntityUid Item, HashSet<BodyPartType> Parts, HashSet<BodyPartSymmetry>? Sides)> coverage,
+        EntityUid part,
         BodyPartType type,
         BodyPartSymmetry symmetry)
     {
-        foreach (var (parts, sides) in coverage)
+        foreach (var (item, parts, sides) in coverage)
         {
-            if (WolfmedPartArmorSystem.Includes(parts, type) && (sides is not { Count: > 0 } || sides.Contains(symmetry)))
+            if (WolfmedPartArmorSystem.Includes(parts, type, _partArmor.Worn(item, part)) && (sides is not { Count: > 0 } || sides.Contains(symmetry)))
                 return true;
         }
 

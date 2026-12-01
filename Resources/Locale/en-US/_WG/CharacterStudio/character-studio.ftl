@@ -226,7 +226,7 @@ wg-character-studio-kind-leg = Leg
 wg-character-studio-kind-foot = Foot
 wg-character-studio-kind-tail = Tail
 wg-character-studio-kind-segment = Body segment
-wg-character-studio-kind-tooltip = What the part is in the game. A body segment is a large part that is not a limb. It can take damage and it can be cut off, with all the limbs attached to it. A decoration has no function.
+wg-character-studio-kind-tooltip = What the part is in the game. A body segment is a large part that is not a limb. It can take damage and it can be cut off, with all the limbs attached to it. A decoration has no function. A large limb can take more damage before it comes off, but it is easier to hit. The more limbs a body has, the less damage each one can take.
 
 wg-character-studio-side = Side
 wg-character-studio-side-middle = Middle
@@ -279,7 +279,7 @@ wg-character-studio-clothing-open = Clothing
 wg-character-studio-clothing-pick = No limb selected
 wg-character-studio-clothing-note = Click a limb on the canvas or in the list. A new limb wears the clothing for its kind and side. Two limbs can use the same clothing. Body segments also wear clothing.
 wg-character-studio-clothing-bare = Bare
-wg-character-studio-clothing-bare-tooltip = The limb wears no clothing. The game removes the clothing where the limb is.
+wg-character-studio-clothing-bare-tooltip = The limb wears no clothing. The game removes the clothing where the limb is. Armor does not protect a tail or a body segment that wears no clothing.
 wg-character-studio-clothing-under = Under
 wg-character-studio-clothing-under-tooltip = The clothing covers the limb and does not change its shape. Use this for a face, fur and other flat parts.
 wg-character-studio-clothing-auto = By its kind
