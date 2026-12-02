@@ -77,6 +77,10 @@ public sealed partial class CharacterStudioWindow
     private BoxContainer _usedColours = default!;
     private Label _noUsedColours = default!;
     private CustomMarkingIconButton _symmetry = default!;
+    private Label _brush = default!;
+    private CustomMarkingIconButton _smallerBrush = default!;
+    private CustomMarkingIconButton _largerBrush = default!;
+    private BoxContainer _brushRow = default!;
     private CustomMarkingIconButton _sideMirror = default!;
     private CustomMarkingIconButton _flipButton = default!;
     private CustomMarkingIconButton _mirrorButton = default!;
@@ -177,7 +181,7 @@ public sealed partial class CharacterStudioWindow
 
         _layerBox = layers;
         // The layers are hidden while there is nothing to pick between, the facing never is.
-        var second = Row(_canvasHeading, layers);
+        var second = Row(_canvasHeading, layers, BuildBrush());
         second.MinHeight = 30;
         // Wrapping text asks for all the width it could use; this leaves it what the canvas has.
         _hintBox = new ScrollContainer { HScrollEnabled = false, Children = { _toolHint } };
@@ -195,6 +199,31 @@ public sealed partial class CharacterStudioWindow
     {
         _hintBox.MinHeight = availableSize.Y < WantedSize.Y - 60 ? 36 : 58;
         return base.MeasureOverride(availableSize);
+    }
+
+    /// <summary>
+    /// The brush size, in the row over the canvas: the tools are three buttons wide, and a row more anywhere else would
+    /// crowd a small screen.
+    /// </summary>
+    private Control BuildBrush()
+    {
+        _smallerBrush = Command("remove", "wg-character-studio-brush-smaller", () => SetBrush(_sketch.Brush - 1));
+        _brush = new Label
+        {
+            Align = Label.AlignMode.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 36,
+            MouseFilter = MouseFilterMode.Pass,
+            ToolTip = Loc.GetString("wg-character-studio-brush-tooltip"),
+        };
+        _largerBrush = Command("add", "wg-character-studio-brush-larger", () => SetBrush(_sketch.Brush + 1));
+        // No label: with a marking's layers beside it, the row is as wide as the canvas allows. The tooltip names it.
+        _brushRow = Row(_smallerBrush, _brush, _largerBrush);
+        _brushRow.SeparationOverride = 2;
+        _brushRow.HorizontalExpand = true;
+        _brushRow.Align = BoxContainer.AlignMode.End;
+        SetBrush(1);
+        return _brushRow;
     }
 
     /// <summary>Tools, in blocks three wide down the left of the canvas: drawing, what can be done to the facing shown, and the view.</summary>
@@ -265,7 +294,7 @@ public sealed partial class CharacterStudioWindow
         _colour = new WolfgateColorPicker { Color = Color.Black, VerticalAlignment = VAlignment.Center };
         _colour.OnColorChanged += _ => DrawAgain();
         var colours = Column(_colour);
-        _opacity = new Slider { MinValue = 5, MaxValue = 100, Value = 100, MinWidth = 90, VerticalAlignment = VAlignment.Center, HorizontalExpand = true };
+        _opacity = new Slider { Name = "Opacity", MinValue = 5, MaxValue = 100, Value = 100, MinWidth = 90, VerticalAlignment = VAlignment.Center, HorizontalExpand = true };
         _opacityValue = new FloatSpinBox(1f, 0)
         {
             Name = "OpacityValue",
@@ -378,7 +407,7 @@ public sealed partial class CharacterStudioWindow
         // Nothing to draw on: a blank canvas the size of the body keeps the rest of the window working.
         art ??= new CustomMarkingArt(_doc.Body?.Canvas ?? CustomMarkingRules.FrameSize);
         var resized = art.Size != Art.Size;
-        _sketch = new CustomMarkingSketch(art) { Mirror = _sketch.Mirror, SideMirror = _sketch.SideMirror };
+        _sketch = new CustomMarkingSketch(art) { Mirror = _sketch.Mirror, SideMirror = _sketch.SideMirror, Brush = _sketch.Brush };
         _committed = art;
         _bakedArt = art;
         _canvas.Art = Art;
@@ -656,6 +685,17 @@ public sealed partial class CharacterStudioWindow
         SetMode(StudioMode.Draw);
     }
 
+    /// <summary>Sets how many pixels across the pencil, the eraser and the glow draw.</summary>
+    private void SetBrush(int size)
+    {
+        size = Math.Clamp(size, 1, CustomMarkingSketch.MaxBrush);
+        _sketch.Brush = size;
+        _canvas.Brush = size;
+        _brush.Text = Loc.GetString("wg-character-studio-brush-size", ("size", size));
+        _smallerBrush.Disabled = size <= 1;
+        _largerBrush.Disabled = size >= CustomMarkingSketch.MaxBrush;
+    }
+
     /// <summary>Turns mirror drawing on or off, with a line on the canvas where the mirror stands.</summary>
     private void SetMirror(bool on)
     {
@@ -791,6 +831,7 @@ public sealed partial class CharacterStudioWindow
     private void UpdateTools()
     {
         _layerBox.Visible = PickedMarking != null && _layerButtons.Count > 1;
+        _brushRow.Visible = _mode == StudioMode.Draw && CanDraw;
         foreach (var (layer, button) in _layerButtons)
         {
             button.Pressed = layer == _layer;

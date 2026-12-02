@@ -90,8 +90,31 @@ public sealed partial class CharacterStudioWindow
     private OptionButton _placement = default!;
     private Label _placementSummary = default!;
     private Button _largeCanvas = default!;
+    /// <summary>The opacity slider of the marking panel and that of the part panel, as a control can have one parent.</summary>
+    private Fader _markingFade = default!;
 
-    private static readonly TimeSpan ColourDelay = TimeSpan.FromMilliseconds(60);
+    private Fader _partFade = default!;
+
+    /// <summary>The least share of its opacity a layer can be faded to at once, in percent.</summary>
+    private const int MinFade = 5;
+
+    private const int FullFade = 100;
+
+    private sealed record Fader(Slider Slider, Label Value, Control Row);
+
+    /// <summary>
+    /// The layer being faded and the run of edits that fades it, which fades from where the run began. Any other edit
+    /// ends the run, and the next fade starts from what that left.
+    /// </summary>
+    private StudioPick _fadePick;
+
+    private int _fadeRun;
+
+    /// <summary>The share picked for the layer and not in the document yet, in percent.</summary>
+    private int? _dueFade;
+
+    /// <summary>How long a control dragged about waits before its edit is taken, as each one redraws the body.</summary>
+    private static readonly TimeSpan EditDelay = TimeSpan.FromMilliseconds(60);
 
     /// <summary>How soon after a colour another one belongs to the same step.</summary>
     private static readonly TimeSpan ColourRun = TimeSpan.FromSeconds(1);
@@ -285,10 +308,12 @@ public sealed partial class CharacterStudioWindow
             SetMode(StudioMode.Clothing);
         });
         clothing.ToolTip = Loc.GetString("wg-character-studio-mode-clothing-tooltip");
+        _partFade = MakeFader("PartFade", "wg-character-studio-part-fade-tooltip");
         return Column(
             Heading("wg-character-studio-inspector-part"),
             Field("wg-character-studio-name", _partName),
             left,
+            _partFade.Row,
             Row(clothing, advanced, same),
             cells,
             Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export), _keepPart));
@@ -391,12 +416,14 @@ public sealed partial class CharacterStudioWindow
             StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
         };
         _largeCanvas.OnToggled += args => SetCanvas(args.Pressed ? CustomMarkingRules.LargeFrameSize : CustomMarkingRules.FrameSize);
+        _markingFade = MakeFader("MarkingFade", "wg-character-studio-marking-fade-tooltip");
         return Column(
             Heading("wg-character-studio-inspector-marking"),
             Field("wg-character-studio-name", _markingName),
             Field("wg-custom-marking-editor-placement", _placement),
             _placementSummary,
             _largeCanvas,
+            _markingFade.Row,
             _frames,
             Row(TextButton("wg-character-studio-import", Import), TextButton("wg-character-studio-export", Export)));
     }
@@ -446,6 +473,7 @@ public sealed partial class CharacterStudioWindow
         _side.SelectId((int) part.Side);
         _attached.Text = part.Parent < 0 ? Loc.GetString("wg-character-studio-attached-none") : PartName(part.Parent);
         _tint.SelectId((int) part.Tint);
+        FillFade(_partFade);
         _tintColourRow.Visible = part.Tint == BodyRigTint.Custom;
         _tintColour.Color = BodyRigRules.FromColour(part.Colour);
         FillAbility(body, part, _holds, BodyRigAbility.Holds, _bodies.Limits.MaxHolders);
@@ -470,7 +498,7 @@ public sealed partial class CharacterStudioWindow
         var waits = _dueColour != null;
         _dueColour = BodyRigRules.ToColour(colour);
         if (!waits)
-            Timer.Spawn(ColourDelay, FlushColour, _closed.Token);
+            Timer.Spawn(EditDelay, FlushColour, _closed.Token);
     }
 
     /// <summary>Takes the colour that waits, if one does. Colours picked shortly after one another are one step.</summary>
@@ -485,7 +513,7 @@ public sealed partial class CharacterStudioWindow
 
         var now = _timing.RealTime;
         if (_coloured != _pick || now - _colouredAt > ColourRun)
-            _colourRun++;
+            _colourRun = _doc.NewRun();
 
         (_coloured, _colouredAt) = (_pick, now);
         EndStroke();
@@ -753,6 +781,117 @@ public sealed partial class CharacterStudioWindow
             marking.Entry != null || marking.Worn != null ? Loc.GetString("wg-character-studio-reason-canvas")
             : _doc.Body?.Canvas != CustomMarkingRules.LargeFrameSize ? Loc.GetString("wg-character-studio-reason-frame")
             : null);
+
+        FillFade(_markingFade);
+    }
+
+    private Fader MakeFader(string name, string tooltip)
+    {
+        var slider = new Slider
+        {
+            Name = name,
+            MinValue = MinFade,
+            MaxValue = FullFade,
+            Value = FullFade,
+            MinWidth = 90,
+            VerticalAlignment = VAlignment.Center,
+        };
+        var value = new Label { MinWidth = 40, Align = Label.AlignMode.Right, Text = FadeText(FullFade) };
+        var row = Field("wg-character-studio-marking-fade", Row(slider, value));
+        slider.HorizontalExpand = true;
+        row.ToolTip = Loc.GetString(tooltip);
+        var fader = new Fader(slider, value, row);
+        slider.OnValueChanged += _ => Fade(fader);
+        return fader;
+    }
+
+    /// <summary>Whether the picked layer has art to fade here: any part, or a marking whose art has arrived.</summary>
+    private bool CanFade => PickedPart != null || PickedMarking?.Art != null;
+
+    /// <summary>Shows how opaque the picked layer is, unless it is still being faded and the slider says so already.</summary>
+    private void FillFade(Fader fader)
+    {
+        fader.Row.Visible = CanFade;
+        if (!CanFade || _fadePick == _pick && _doc.BeforeRun(_fadeRun) != null)
+            return;
+
+        _fadeRun = 0;
+        _dueFade = null;
+        var percent = Percent(AlphaOf(_doc.Body, _doc.Markings));
+        fader.Slider.Value = percent;
+        fader.Value.Text = FadeText(percent);
+    }
+
+    /// <summary>The opacity of the picked layer's most opaque pixel in a state of the document; 0 when it draws nothing.</summary>
+    private byte AlphaOf(BodyRigData? body, IReadOnlyList<StudioMarking> markings)
+    {
+        return PickedPart != null
+            ? StudioBody.Opacity(body!, _pick.Id)
+            : CustomMarkingArt.MaxAlpha(markings.First(marking => marking.Key == _pick.Id).Art!.Pixels);
+    }
+
+    private static int Percent(byte alpha)
+    {
+        return (int) MathF.Round(alpha * 100f / byte.MaxValue);
+    }
+
+    private static string FadeText(int percent)
+    {
+        return Loc.GetString("ui-options-value-percent", ("value", percent / 100f));
+    }
+
+    /// <summary>Fades the picked layer as its slider moves; only the last of some moves is taken.</summary>
+    private void Fade(Fader fader)
+    {
+        if (_filling)
+            return;
+
+        var percent = (int) MathF.Round(fader.Slider.Value);
+        fader.Value.Text = FadeText(percent);
+        var waits = _dueFade != null;
+        _dueFade = percent;
+        if (!waits)
+            Timer.Spawn(EditDelay, FlushFade, _closed.Token);
+    }
+
+    /// <summary>
+    /// Takes the opacity that waits, if one does: the layer's art from when the fading began, scaled so its most opaque
+    /// pixel has it, so fading can be undone by the slider too.
+    /// </summary>
+    private void FlushFade()
+    {
+        if (_dueFade is not { } percent)
+            return;
+
+        _dueFade = null;
+        EndStroke();
+        if (!CanFade)
+            return;
+
+        var going = _fadePick == _pick && _doc.BeforeRun(_fadeRun) != null;
+        var (body, markings) = going ? _doc.BeforeRun(_fadeRun)!.Value : (_doc.Body, _doc.Markings);
+        var alpha = AlphaOf(body, markings);
+        var same = alpha == 0 || percent == Percent(alpha);
+        if (!going)
+        {
+            if (same)
+                return;
+
+            (_fadePick, _fadeRun) = (_pick, _doc.NewRun());
+        }
+
+        var scale = same ? 1f : percent * byte.MaxValue / (100f * alpha);
+        if (PickedPart != null)
+        {
+            _doc.EditBody(edited => StudioBody.Fade(edited, body!, _pick.Id, scale), _fadeRun);
+        }
+        else
+        {
+            var before = markings.First(marking => marking.Key == _pick.Id);
+            _doc.EditMarking(_pick.Id, marking => marking with { Art = same ? before.Art : before.Art!.Faded(scale), Hash = same ? before.Hash : null }, _fadeRun);
+        }
+
+        AfterEdit();
     }
 
     /// <summary>

@@ -2,16 +2,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.CustomMarkings;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Tests._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Actions;
+using Content.Shared.Chat;
 using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
+using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Maths;
@@ -52,6 +55,11 @@ public sealed class BodyRigMotionTest : InteractionTest
         walk.Frames.Add(new BodyRigFrame { Parts = { new BodyRigFramePart { Part = _head, X = new[] { 1, 1, 1, 1 }, Y = new[] { 2, 2, 2, 2 } } } });
         walk.Frames.Add(new BodyRigFrame { Parts = { new BodyRigFramePart { Part = _leg, Y = new[] { -3, -3, -3, -3 } } } });
         _rig.Animations.Add(walk);
+
+        // The head nods while it talks.
+        var talk = new BodyRigAnimation { Trigger = BodyRigTrigger.Talk };
+        talk.Frames.Add(new BodyRigFrame { Parts = { new BodyRigFramePart { Part = _head, Y = new[] { 1, 1, 1, 1 } } } });
+        _rig.Animations.Add(talk);
         Assert.That(BodyRigRules.Validate(_rig, BodyRigRules.Limits.Default), Is.Null);
 
         var hash = ServerBodyRigSystem.Hash(_rig);
@@ -203,6 +211,42 @@ public sealed class BodyRigMotionTest : InteractionTest
         await RunTicks(5);
         await Watch(20);
         Assert.That(seen, Is.EquivalentTo(new[] { -1 }), "It stands again.");
+    }
+
+    /// <summary>A body plays its talk while it is heard saying something out loud, and stands again once it is said.</summary>
+    [Test]
+    public async Task TalksWhileHeard([Values(ChatChannel.Local, ChatChannel.Whisper, ChatChannel.Radio)] ChatChannel channel)
+    {
+        var seen = new HashSet<BodyRigTrigger?>();
+
+        async Task Watch(int ticks)
+        {
+            seen.Clear();
+            for (var i = 0; i < ticks; i++)
+            {
+                await RunTicks(1);
+                await Client.WaitPost(() => seen.Add(_bodies.PoseOf(CPlayer)?.Trigger));
+            }
+        }
+
+        await Watch(10);
+        Assert.That(seen, Is.EquivalentTo(new BodyRigTrigger?[] { null }), "It stands still.");
+
+        await Client.WaitPost(() => Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>()
+            .ProcessChatMessage(new ChatMessage(channel, "Hi.", "Hi.", CEntMan.GetNetEntity(CPlayer), null), false));
+        await Watch(10);
+        if (channel == ChatChannel.Radio)
+        {
+            Assert.That(seen, Is.EquivalentTo(new BodyRigTrigger?[] { null }), "Nobody sees a radio talk.");
+            return;
+        }
+
+        Assert.That(seen, Does.Contain(BodyRigTrigger.Talk), "It talks.");
+
+        // The shortest line is said in under a second and a half.
+        await RunSeconds(1.5f);
+        await Watch(10);
+        Assert.That(seen, Is.EquivalentTo(new BodyRigTrigger?[] { null }), "It stands again.");
     }
 
     /// <summary>The body with three poses: one held still, one kept while moving and one that ends by itself.</summary>

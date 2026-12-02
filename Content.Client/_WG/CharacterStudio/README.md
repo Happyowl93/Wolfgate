@@ -16,15 +16,18 @@ under the layer list, makes a decoration part of one, on its limb and in the col
   turned off), Clothing (what each limb is dressed as,
   in all garments or one by one), Anchors (drag, turn, flip or hide hats, hair, bags, held items, mounted gear and anatomy, on the standing body or in a frame) and Frame (where a human's square sits on a 64
   canvas), picked with Shift+1 to Shift+5. Ctrl+click picks the part or
-  marking under the cursor; the marking editor's other shortcuts are kept.
+  marking under the cursor; the marking editor's other shortcuts are kept. The pencil, eraser and glow draw with a
+  brush 1 to 8 pixels across (over the canvas, or - and =), square up to 3 and round above; fill is unchanged.
 - **Anatomy** is listed among the anchors only for the organs the character has and only while the player is shown
   anatomy at all. It starts where the game puts it; **On** says the part, **View** the side of the art that shows in the
   facing, **Draw** what it is in front of, and **Automatic position** goes back.
 - The **inspector** says what the picked layer is: a part's kind, whether it holds items or carries the body, its color
-  (as drawn, the skin's, the eyes' or a custom one, so that art drawn in gray can be shared and colored), its gear mount, and under Advanced where it draws; a marking's placement and frames.
-- **Animations**, at the top of the inspector, holds the frames the game plays while the character walks, and the poses
+  (as drawn, the skin's, the eyes' or a custom one, so that art drawn in gray can be shared and colored), its gear mount, and under Advanced where it draws; a marking's placement, frames and **Opacity**, which fades all of it at once as one
+  step. A part has the same Opacity, which also fades the frames that draw it again, so a species marking added as
+  decoration can be made see-through.
+- **Animations**, at the top of the inspector, holds the frames the game plays while the character walks or talks, and the poses
   it strikes on request, and the loops of parts. Press **New loop** with a part picked to have that part move by itself, and
-  choose under **Plays** when it does. Press **Make frames** for a walk or **New pose** for a pose, which gets a name, what comes after its
+  choose under **Plays** when it does. Press **Make frames** for the walk or the talk or **New pose** for a pose, which gets a name, what comes after its
   last frame, and whether it is kept while moving. Then pick a frame by its number: Arrange moves a part there, Draw draws it again for that frame only,
   and **Standing** goes back. Frames have times, can be copied, reordered and played on the dolls (Space; `[` and `]`
   go from one to the next).

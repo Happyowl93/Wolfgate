@@ -61,6 +61,8 @@ public sealed class StudioDocument
     /// <summary>The run of edits that the last step is made of, or null when it is a single one.</summary>
     private int? _run;
 
+    private int _lastRun;
+
     /// <summary>The custom body, or null for the species' own. Read only: change it through <see cref="EditBody"/>.</summary>
     public BodyRigData? Body => _state.Body;
 
@@ -179,7 +181,7 @@ public sealed class StudioDocument
     }
 
     /// <summary>Changes a copy of the body, as a step of its own.</summary>
-    /// <param name="run">Edits made one after another under the same number are one step, such as a colour dragged about.</param>
+    /// <param name="run">From <see cref="NewRun"/>: edits made one after another under it are one step, such as a slider dragged about.</param>
     public void EditBody(Action<BodyRigData> edit, int? run = null)
     {
         if (Body == null)
@@ -188,10 +190,7 @@ public sealed class StudioDocument
         var copy = Copy(Body);
         edit(copy);
         StudioBody.PruneLoops(copy);
-        if (run == null || run != _run)
-            Push();
-
-        _run = run;
+        Push(run);
         _state = _state with { Body = copy };
     }
 
@@ -226,10 +225,23 @@ public sealed class StudioDocument
     }
 
     /// <summary>Changes a marking, as a step of its own.</summary>
-    public void EditMarking(int key, Func<StudioMarking, StudioMarking> edit)
+    /// <param name="run">As for <see cref="EditBody"/>.</param>
+    public void EditMarking(int key, Func<StudioMarking, StudioMarking> edit, int? run = null)
     {
-        Push();
+        Push(run);
         _state = _state with { Markings = Changed(_state.Markings, key, edit) };
+    }
+
+    /// <summary>A number for a run of edits that are to be one step, which no other run has.</summary>
+    public int NewRun()
+    {
+        return ++_lastRun;
+    }
+
+    /// <summary>The body and markings as they were before a run of edits, or null unless the last step is that run.</summary>
+    public (BodyRigData? Body, IReadOnlyList<StudioMarking> Markings)? BeforeRun(int run)
+    {
+        return _run == run && _undo.Count > 0 ? (_undo[^1].Body, _undo[^1].Markings) : null;
     }
 
     /// <summary>
@@ -267,6 +279,15 @@ public sealed class StudioDocument
         _state = from[^1];
         from.RemoveAt(from.Count - 1);
         return true;
+    }
+
+    /// <summary>Starts a step, unless the edit goes on with the run the last step is.</summary>
+    private void Push(int? run)
+    {
+        if (run == null || run != _run)
+            Push();
+
+        _run = run;
     }
 
     private void Push()

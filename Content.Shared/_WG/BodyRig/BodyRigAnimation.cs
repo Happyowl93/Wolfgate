@@ -15,6 +15,9 @@ public enum BodyRigTrigger : byte
 
     /// <summary>It plays on one part and all attached to it, whatever the rest of the body does. Several, with names too.</summary>
     Loop,
+
+    /// <summary>Talking aloud, over and over while the body is heard saying something and doesn't walk.</summary>
+    Talk,
 }
 
 /// <summary>When a loop plays.</summary>

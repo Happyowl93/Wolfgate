@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CustomMarkings;
 
 namespace Content.Client._WG.CharacterStudio;
 
@@ -139,6 +140,38 @@ public static partial class StudioBody
             if (frame.Get(index) is { Pixels: { } drawn } changed)
                 changed.Pixels = BodyRigPose.Shift(drawn, body.Canvas, by);
         }
+    }
+
+    /// <summary>
+    /// Gives a part the art it had in an earlier state of the same body with its opacity scaled: standing, and in each
+    /// frame that draws it anew. Frames are matched by place, so nothing else may differ.
+    /// </summary>
+    public static void Fade(BodyRigData body, BodyRigData before, int part, float scale)
+    {
+        byte[] Faded(byte[] sheet) => scale == 1f ? sheet : CustomMarkingArt.FadeAlpha(sheet, scale);
+
+        body.Parts[part].Pixels = Faded(before.Parts[part].Pixels);
+        for (var a = 0; a < body.Animations.Count; a++)
+        {
+            for (var f = 0; f < body.Animations[a].Frames.Count; f++)
+            {
+                if (body.Animations[a].Frames[f].Get(part) is { Pixels: not null } drawn)
+                    drawn.Pixels = Faded(before.Animations[a].Frames[f].Get(part)!.Pixels!);
+            }
+        }
+    }
+
+    /// <summary>The opacity of a part's most opaque pixel, standing or in a frame that draws it anew.</summary>
+    public static byte Opacity(BodyRigData body, int part)
+    {
+        var most = CustomMarkingArt.MaxAlpha(body.Parts[part].Pixels);
+        foreach (var frame in Frames(body))
+        {
+            if (frame.Get(part) is { Pixels: { } drawn })
+                most = Math.Max(most, CustomMarkingArt.MaxAlpha(drawn));
+        }
+
+        return most;
     }
 
     /// <summary>Drops what loops do to parts that are no longer on the one they play on, as saving would.</summary>

@@ -40,6 +40,9 @@ public sealed partial class BodyRigSystem
     /// <summary>Alpha of a wound overlay at each tier above none.</summary>
     private static readonly float[] WoundAlpha = { 0.45f, 0.75f, 1f };
 
+    /// <summary>The wound type drawn in the wearer's blood colour; burns keep the colours they are drawn in.</summary>
+    private const int BruteType = 0;
+
     /// <summary>Layers every custom body hides when the sprite has them.</summary>
     private static readonly List<object> HiddenKeys = BuildHiddenKeys();
 
@@ -598,6 +601,7 @@ public sealed partial class BodyRigSystem
         // Those that wear no custom body are among these.
         ForgetGone(_overlays);
         ForgetGone(_shown);
+        ForgetGone(_talking);
     }
 
     private void ForgetGone<T>(Dictionary<EntityUid, T> known)
@@ -731,13 +735,15 @@ public sealed partial class BodyRigSystem
     {
         var sprite = new Entity<SpriteComponent?>(uid, Comp<SpriteComponent>(uid));
         TryComp<BodyRigWoundsComponent>(uid, out var wounds);
+        var blood = wounds?.Blood ?? Color.White;
         foreach (var part in worn.Variant.WoundParts)
         {
             for (var type = 0; type < WoundTypes.Length; type++)
             {
                 var tier = wounds != null && part * 2 + type < wounds.Tiers.Count ? wounds.Tiers[part * 2 + type] : 0;
-                UpdateWound(sprite, worn, part, type, tier, false);
-                UpdateWound(sprite, worn, part, type, tier, true);
+                var colour = type == BruteType ? blood : Color.White;
+                UpdateWound(sprite, worn, part, type, tier, colour, false);
+                UpdateWound(sprite, worn, part, type, tier, colour, true);
             }
         }
 
@@ -745,7 +751,7 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>Shows or hides the wounds of a part in the facings that draw it over clothing, or in the others.</summary>
-    private void UpdateWound(Entity<SpriteComponent?> sprite, Worn worn, int part, int type, int tier, bool front)
+    private void UpdateWound(Entity<SpriteComponent?> sprite, Worn worn, int part, int type, int tier, Color colour, bool front)
     {
         var variant = worn.Variant;
         var key = $"wg-body-rig-wound-{part}-{type}{(front ? "-front" : "")}";
@@ -771,7 +777,7 @@ public sealed partial class BodyRigSystem
         }
 
         var alpha = WoundAlpha[Math.Clamp(tier, 1, WoundAlpha.Length) - 1];
-        _sprite.LayerSetColor(sprite, index, Color.White.WithAlpha(alpha));
+        _sprite.LayerSetColor(sprite, index, colour.WithAlpha(alpha));
     }
 
     /// <summary>Of a part's wounds shows those at the depth it is drawn at in the facing shown.</summary>

@@ -1,6 +1,8 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._Mono.Body.Systems;
+using Content.Server._WG.Wolfmed.Damage;
+using Content.Server._WG.Wolfmed.Gore;
 using Content.Server.Polymorph.Components;
 using Content.Shared._Shitmed.Body.Events;
 using Content.Shared._WG.BodyRig;
@@ -42,6 +44,7 @@ public sealed partial class BodyRigSystem
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private WolfmedWoundTraitSystem _traits = default!;
+    [Dependency] private WolfmedGoreSystem _gore = default!;
 
     /// <summary>The limbs a species lacking one of its own is given.</summary>
     private static Dictionary<(BodyPartType Type, BodyPartSymmetry Side), EntProtoId> HumanLimbs => BodyRigShapeSystem.HumanLimbs;
@@ -779,7 +782,9 @@ public sealed partial class BodyRigSystem
                 continue;
 
             limbs.NextWoundUpdate = now + WoundUpdate;
-            var changed = false;
+            var blood = _gore.GetBloodColor(uid) ?? WolfmedWoundOverlaySystem.FallbackBlood;
+            var changed = wounds.Blood != blood;
+            wounds.Blood = blood;
             var headless = limbs.Body is { } rig && BodyRigRules.Count(rig, BodyRigKind.Head) == 0;
             for (var i = 0; i * 2 + 1 < wounds.Tiers.Count; i++)
             {

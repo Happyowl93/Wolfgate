@@ -48,16 +48,18 @@ def strokes(rng, count, length, width):
 
 
 def brute(rng):
+    """Grey, as the client tints it with the wearer's blood colour: bruises darker, cuts the full colour."""
     bruise = periodic_noise(rng, 3)
     cuts = strokes(rng, 7, 9, 1)
     image = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
     blot = np.clip((bruise - 0.55) / 0.3, 0, 1)
-    image[..., 0] = 110 + 40 * bruise
-    image[..., 1] = 20 + 10 * bruise
-    image[..., 2] = 40 + 30 * (1 - bruise)
+    shade = (170 + 60 * bruise).astype(np.uint8)
+    image[..., 0] = shade
+    image[..., 1] = shade
+    image[..., 2] = shade
     image[..., 3] = (blot * 170).astype(np.uint8)
     cut = cuts > 0
-    image[cut] = (150, 12, 18, 235)
+    image[cut] = (255, 255, 255, 235)
     return image
 
 

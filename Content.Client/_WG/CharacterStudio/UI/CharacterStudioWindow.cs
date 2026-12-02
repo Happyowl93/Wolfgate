@@ -695,6 +695,14 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
             case Keyboard.Key.S:
                 SetSideMirror(!_sketch.SideMirror);
                 return true;
+            case Keyboard.Key.Minus:
+            case Keyboard.Key.NumpadSubtract:
+                SetBrush(_sketch.Brush - 1);
+                return true;
+            case Keyboard.Key.Equal:
+            case Keyboard.Key.NumpadAdd:
+                SetBrush(_sketch.Brush + 1);
+                return true;
             case Keyboard.Key.Num1 when shift:
                 SetMode(StudioMode.Draw);
                 return true;

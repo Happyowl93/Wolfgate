@@ -1085,6 +1085,60 @@ public sealed class CharacterStudioTest : InteractionTest
         });
     }
 
+    /// <summary>A part fades as a marking does, in the frames that draw it again too, and a drag of the slider is one step.</summary>
+    [Test]
+    public async Task PartsFade()
+    {
+        await Click("_customButton");
+        var part = Doc.Body!.Parts.FindIndex(p => Opaque(p) > 0);
+        var before = Doc.Body.Parts[part].Pixels;
+        var solid = Enumerable.Range(0, before.Length / 4).First(i => before[i * 4 + 3] == 255) * 4 + 3;
+        await Client.WaitPost(() => Doc.EditBody(body => body.Animations.Add(new BodyRigAnimation
+        {
+            Frames = { new BodyRigFrame { Parts = { new BodyRigFramePart { Part = part, Pixels = body.Parts[part].Pixels } } } },
+        })));
+        await Pick(StudioPick.Part(part));
+
+        var slider = Descendants(_window).OfType<Slider>().Single(control => control.Name == "PartFade");
+        Assert.That(slider.VisibleInTree, Is.True);
+        await Client.WaitPost(() =>
+        {
+            foreach (var percent in new[] { 80, 40 })
+            {
+                slider.Value = percent;
+                Invoke("FlushFade");
+            }
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Doc.Body!.Parts[part].Pixels[solid], Is.EqualTo(102));
+            Assert.That(Doc.Body.Frames(BodyRigTrigger.Walk)![0].Get(part)!.Pixels![solid], Is.EqualTo(102), "the frame is faded too");
+            Assert.That(before[solid], Is.EqualTo(255), "the art it was faded from is left as it was");
+        });
+
+        // The slider says how opaque the part is, so after another edit and another pick it is where it was left, and
+        // can go back up.
+        await Client.WaitPost(() => Doc.EditBody(_ => { }));
+        await Pick(StudioPick.Body);
+        await Pick(StudioPick.Part(part));
+        Assert.That(slider.Value, Is.EqualTo(40));
+        await Client.WaitPost(() =>
+        {
+            slider.Value = 100;
+            Invoke("FlushFade");
+        });
+        Assert.That(Doc.Body!.Parts[part].Pixels[solid], Is.EqualTo(255));
+
+        await Client.WaitPost(() =>
+        {
+            Doc.Undo();
+            Doc.Undo();
+            Doc.Undo();
+        });
+        Assert.That(Doc.Body!.Parts[part].Pixels, Is.SameAs(before), "each fading of a part is one step");
+    }
+
     /// <summary>A part has a colour of its own on the dolls too, and colours picked in a row are one step.</summary>
     [Test]
     public async Task PartsHaveTheirOwnColour()
@@ -1801,7 +1855,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await Click("_newPose");
         Assert.That(Doc.Body!.Count(BodyRigTrigger.Pose), Is.EqualTo(2));
         Assert.That(Doc.Body!.Animation(BodyRigTrigger.Pose, 1)!.Name, Is.Not.EqualTo(Doc.Body!.Animation(BodyRigTrigger.Pose)!.Name));
-        Assert.That(Control<OptionButton>("_motionPick").ItemCount, Is.EqualTo(3));
+        Assert.That(Control<OptionButton>("_motionPick").ItemCount, Is.EqualTo(4), "The walk, the talk and both poses.");
         Assert.That(Control<OptionButton>("_motionPick").SelectedId, Is.EqualTo(2));
         Assert.That(Control<Control>("_poseSettings").VisibleInTree, Is.True);
 

@@ -73,7 +73,8 @@ it doesn't get it asks for again. It keeps 192 MB of baked bodies and 128 MB of 
 
 A body can have a walking animation, up to `wg.body_rig.max_frames` frames (8; 0 turns animations off) which the player makes
 in the studio: in each, parts are moved or drawn again. Clients play it while the character walks or runs, with
-clothing refitted to each frame. Nothing is animated unless its player made frames.
+clothing refitted to each frame. Nothing is animated unless its player made frames. A talking animation is made the same
+way and plays while clients hear the character say something out loud and it doesn't walk.
 
 It can also have poses, up to `wg.body_rig.max_poses` (8; 0 turns them off), which the player makes and names as they like.
 In game each is an action with its number on the button: it strikes the pose, and drops it when used again. A pose ends
@@ -229,6 +230,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Rsi.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Severed.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Severed.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Sprite.cs)
+- [`Content.Client/_WG/BodyRig/BodyRigSystem.Talk.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Talk.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Template.cs)
 - [`Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs`](../../../Content.Client/_WG/BodyRig/BodyRigSystem.Wrap.cs)
 - [`Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs`](../../../Content.Client/_WG/BodyRig/ClickMapManager.BodyRig.cs)

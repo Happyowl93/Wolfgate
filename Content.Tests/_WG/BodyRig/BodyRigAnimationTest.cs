@@ -174,6 +174,33 @@ public sealed class BodyRigAnimationTest
         }
     }
 
+    /// <summary>The talk is stored and checked as the walk is: a body has one, and it goes after the walk.</summary>
+    [Test]
+    public void StoresTheTalk()
+    {
+        var rig = Walker();
+        var talk = rig.Animations[0].Clone();
+        talk.Trigger = BodyRigTrigger.Talk;
+        talk.Frames[1].Time = 200;
+        rig.Animations.Insert(0, talk);
+        Assert.That(Check(rig), Is.Null);
+        Assert.That(rig.Animations.ConvertAll(animation => animation.Trigger), Is.EqualTo(new[] { BodyRigTrigger.Walk, BodyRigTrigger.Talk }));
+
+        var read = BodyRigCodec.Decode(BodyRigCodec.Encode(rig, true), BodyRigTestPixels.Read);
+        Assert.That(read, Is.Not.Null);
+        Assert.That(read!.Frames(BodyRigTrigger.Talk)![1].Time, Is.EqualTo(200));
+        Assert.That(BodyRigCodec.Encode(read, false), Is.EqualTo(BodyRigCodec.Encode(rig, false)));
+
+        // Nothing new is stored for it, so a body that only talks is written as one that only walks.
+        var talker = Walker();
+        talker.Animations[0].Trigger = BodyRigTrigger.Talk;
+        Assert.That(Check(talker), Is.Null);
+        Assert.That(BodyRigCodec.Encode(talker, false)[4], Is.EqualTo(5));
+
+        rig.Animations.Add(talk.Clone());
+        Assert.That(Check(rig), Is.EqualTo("wg-body-rig-error-invalid"), "a body has one talk");
+    }
+
     [Test]
     public void RejectsBadAnimations()
     {

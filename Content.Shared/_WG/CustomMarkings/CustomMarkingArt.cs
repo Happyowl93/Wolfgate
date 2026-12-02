@@ -199,6 +199,43 @@ public sealed class CustomMarkingArt
         return resized;
     }
 
+    /// <summary>A copy with every drawn pixel's opacity multiplied by a scale, up to full. No pixel fades out entirely.</summary>
+    public CustomMarkingArt Faded(float scale)
+    {
+        var faded = Clone();
+        ScaleAlpha(faded.Pixels, scale);
+        return faded;
+    }
+
+    /// <summary>A copy of straight-alpha RGBA with every drawn pixel's opacity multiplied by a scale, up to full.</summary>
+    public static byte[] FadeAlpha(byte[] rgba, float scale)
+    {
+        var faded = (byte[]) rgba.Clone();
+        ScaleAlpha(faded, scale);
+        return faded;
+    }
+
+    private static void ScaleAlpha(byte[] rgba, float scale)
+    {
+        for (var i = 3; i < rgba.Length; i += 4)
+        {
+            if (rgba[i] != 0)
+                rgba[i] = (byte) Math.Clamp((int) MathF.Round(rgba[i] * scale), 1, byte.MaxValue);
+        }
+    }
+
+    /// <summary>The opacity of the most opaque pixel of straight-alpha RGBA; 0 when none is drawn.</summary>
+    public static byte MaxAlpha(byte[] rgba)
+    {
+        byte most = 0;
+        for (var i = 3; i < rgba.Length; i += 4)
+        {
+            most = Math.Max(most, rgba[i]);
+        }
+
+        return most;
+    }
+
     /// <summary>Whether nothing is drawn on any facing of any frame. The erase mask doesn't count.</summary>
     public bool IsBlank()
     {

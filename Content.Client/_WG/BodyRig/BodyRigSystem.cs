@@ -88,6 +88,7 @@ public sealed partial class BodyRigSystem : EntitySystem
         InitializeSprite();
         InitializeClothing();
         InitializeMotion();
+        InitializeTalk();
         InitializeLibrary();
         InitializeSevered();
     }
@@ -95,6 +96,7 @@ public sealed partial class BodyRigSystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
+        ShutdownTalk();
 
         // Click maps are kept for the whole run of the game, and would keep the bodies of this server with them.
         EvictAll();

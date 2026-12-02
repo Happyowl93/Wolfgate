@@ -130,7 +130,7 @@ public sealed class CustomMarkingWindowsTest
 
             // Opacity can be typed as well as dragged, and the two follow each other.
             var opacityBox = Descendants(editor).OfType<FloatSpinBox>().Single(box => box.Name == "OpacityValue");
-            var opacitySlider = Descendants(editor).OfType<Slider>().Single(slider => slider.MaxValue == 100);
+            var opacitySlider = Descendants(editor).OfType<Slider>().Single(slider => slider.Name == "Opacity");
             opacitySlider.Value = 40;
             Assert.That(opacityBox.Value, Is.EqualTo(40f));
 

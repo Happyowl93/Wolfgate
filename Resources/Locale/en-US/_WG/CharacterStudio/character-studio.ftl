@@ -85,6 +85,13 @@ wg-character-studio-markings = Markings ({ $count } of { $max })
 wg-character-studio-marking-add = Draw new
 wg-character-studio-marking-remove = Remove
 wg-character-studio-marking-remove-tooltip = Remove the selected marking from the list. If you saved it, it stays in your library.
+wg-character-studio-marking-fade = Opacity
+wg-character-studio-part-fade-tooltip = How opaque the most opaque pixel of this part is. The rest of the part, and the frames that draw it again, keep their opacity relative to it. Only pixels that are at least 50% opaque count toward the body's size and the pixels it must show.
+wg-character-studio-marking-fade-tooltip = How opaque the most opaque pixel of this marking is. The rest of the marking, in every facing and frame, keeps its opacity relative to it.
+wg-character-studio-brush-size = { $size } px
+wg-character-studio-brush-smaller = Smaller brush (-)
+wg-character-studio-brush-larger = Larger brush (=)
+wg-character-studio-brush-tooltip = Brush size: how many pixels across the pencil, the eraser and the glow draw. Fill is not changed. Keys: - and =.
 wg-character-studio-make-custom = Make custom body
 wg-character-studio-make-species = Use the species body
 wg-character-studio-parts = Part
@@ -151,7 +158,8 @@ wg-character-studio-used-colours = Used
 
 wg-character-studio-motion = Animations
 wg-character-studio-motion-walk = Walk
-wg-character-studio-motion-pick-tooltip = Select the walk, a pose or a loop to change its frames.
+wg-character-studio-motion-talk = Talk
+wg-character-studio-motion-pick-tooltip = Select the walk, the talk, a pose or a loop to change its frames.
 wg-character-studio-pose-item = Pose { $number }: { $name }
 wg-character-studio-pose-default = Pose { $number }
 wg-character-studio-pose-new = New pose
@@ -180,6 +188,7 @@ wg-character-studio-loop-when-moving = When you move
 wg-character-studio-loop-when-button = With a button
 wg-character-studio-motion-make = Make frames
 wg-character-studio-motion-make-tooltip = Add the first frame of the walk. The game plays the frames when your character walks or runs. Without frames, the body does not move its parts.
+wg-character-studio-motion-make-talk-tooltip = Add the first frame of the talk. The game plays the frames while your character says something out loud and stands still. Walking and poses play instead of it.
 wg-character-studio-motion-standing = Standing
 wg-character-studio-motion-standing-tooltip = Change the body as it stands. A frame uses this art until you redraw the part in that frame.
 wg-character-studio-motion-frame-tooltip = Change this frame. Arrange moves a part, and the parts attached to it, in this frame. Draw changes the art of the part in this frame only.

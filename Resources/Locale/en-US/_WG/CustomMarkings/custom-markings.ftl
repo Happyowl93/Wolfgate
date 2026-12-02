@@ -146,7 +146,7 @@ wg-custom-marking-hint-fill = { $layer ->
     *[other] Left click: fill an area of one color. Right click: clear it.
 }
 wg-custom-marking-hint-picker = Click a pixel to copy its color.
-wg-custom-marking-hint-keys = Shift+click: draw a line. Alt+click: copy a color.
+wg-custom-marking-hint-keys = Shift+click: draw a line. Alt+click: copy a color. - and =: brush size.
 
 wg-custom-marking-facing-south = Front
 wg-custom-marking-facing-north = Back

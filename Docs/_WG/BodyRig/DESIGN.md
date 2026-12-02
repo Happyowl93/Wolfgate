@@ -203,7 +203,9 @@ Where the code differs from the plan below, and why:
   markings on the underwear layers do both.
 - **Wounds** are drawn by the module from two shipped tiling textures (`wounds.rsi`, `wounds.py`), baked per part
   into the body RSI and shown at three alpha tiers from the part entity's brute and burn damage
-  (`BodyRigWoundsComponent`, 10/35/70). Bandages and treatments don't show on a custom body yet.
+  (`BodyRigWoundsComponent`, 10/35/70). The brute texture is grey and drawn in the wearer's blood, which the server
+  sends with the tiers (`BodyRigWoundsComponent.Blood`, the colour Wolfmed tints its wounds with). Burns keep their own
+  colours. Bandages and treatments don't show on a custom body yet.
 - **Gameplay** follows the body at profile load: arms, hands, legs and feet are added from the species' or the
   human prototypes or removed without injury events, `RequiredLegs` is the leg count, and a lost part clears its
   bit so the variant without it is drawn. Gloves are refused when nothing holds items and shoes when nothing carries the body, as the check Shitmed
@@ -232,6 +234,10 @@ Where the code differs from the plan below, and why:
   one with only a walk keeps version 5.
 - **Walking is read on each client** from the mob's held movement keys, so nothing is sent for it. Frames last longer
   at a walk than at a run.
+- **Talking is read on each client** from the local and whispered lines it hears of the mob (`BodyRigSystem.Talk.cs`),
+  for as long as a line takes to say, so nothing is sent for it either. A body has at most one talk
+  (`BodyRigTrigger.Talk`), played over and over like the walk; a pose or the walk goes before it. It is stored as the
+  walk is, so no version was needed.
 - **Poses are actions.** `BodyRigPoseSystem` gives the wearer an action for each pose, with its number as the icon and its
   name as the tooltip, when its limbs are fitted. `BodyRigPosesComponent` sends which one is held and since when, and
   each client finds the frame from that. Moving, falling and getting up end a pose that isn't kept, and losing

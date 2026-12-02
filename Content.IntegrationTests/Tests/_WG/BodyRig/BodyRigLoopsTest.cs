@@ -12,6 +12,8 @@ using Content.Shared.Inventory;
 using Content.Client._WG.CustomMarkings;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.BodyRig;
+using Content.Server.Body.Components;
+using Content.Shared._WG.BloodColour;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared.Actions;
@@ -534,6 +536,51 @@ public sealed class BodyRigLoopsTest : InteractionTest
         }
 
         Assert.That(seen, Is.SupersetOf(new[] { 1, 2 }));
+    }
+
+    /// <summary>Brute wounds are drawn in the wearer's blood, which the server sends with them; burns keep their own colours.</summary>
+    [Test]
+    public async Task WoundsAreTheColourOfTheBlood()
+    {
+        await Wear(Array.Empty<string>());
+        var green = Color.FromHex("#20C040");
+        var blue = Color.FromHex("#3050E0");
+        var torso = _rig.Parts.FindIndex(part => part.Kind == BodyRigKind.Torso);
+
+        // The server reads the profile's blood colour on its next look at the wounds.
+        await Server.WaitPost(() =>
+        {
+            var blood = SEntMan.EnsureComponent<WGBloodColourComponent>(SPlayer);
+            blood.Color = green;
+            blood.Reagent = SEntMan.GetComponent<BloodstreamComponent>(SPlayer).BloodReagent;
+            SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).NextWoundUpdate = TimeSpan.Zero;
+        });
+        await RunTicks(2);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<BodyRigWoundsComponent>(SPlayer).Blood, Is.EqualTo(green)));
+
+        // Shown at their worst, and kept so, as nothing is hurt.
+        async Task Wound(Color blood)
+        {
+            await Server.WaitPost(() =>
+            {
+                var wounds = SEntMan.GetComponent<BodyRigWoundsComponent>(SPlayer);
+                wounds.Tiers = Enumerable.Repeat(3, _rig.Parts.Count * 2).Select(tier => (byte) tier).ToList();
+                wounds.Blood = blood;
+                SEntMan.Dirty(SPlayer, wounds);
+                SEntMan.GetComponent<BodyRigLimbsComponent>(SPlayer).NextWoundUpdate = TimeSpan.MaxValue;
+            });
+            await RunTicks(5);
+        }
+
+        await Wound(green);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Layer($"wg-body-rig-wound-{torso}-0").Color, Is.EqualTo(green), "Brute is drawn in the blood.");
+            Assert.That(Layer($"wg-body-rig-wound-{torso}-1").Color, Is.EqualTo(Color.White), "Burns keep their colours.");
+        });
+
+        await Wound(blue);
+        await Client.WaitAssertion(() => Assert.That(Layer($"wg-body-rig-wound-{torso}-0").Color, Is.EqualTo(blue)));
     }
 
     /// <summary>An item held is placed from where it is drawn, not from where the one before it was.</summary>

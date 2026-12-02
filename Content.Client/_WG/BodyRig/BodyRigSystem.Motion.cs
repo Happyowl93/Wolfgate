@@ -11,10 +11,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Client._WG.BodyRig;
 
-// A body's walk and poses. The walk is played here for whoever holds a move key, and nothing is sent for it; a pose for
-// whoever the server says holds one. A frame is baked when it is first needed, at most one each time the screen is drawn,
-// and the body stands until all of them are here. Showing one only swaps the art of layers that are there already, so
-// clothing isn't built again.
+// A body's walk, talk and poses. The walk is played here for whoever holds a move key and the talk for whoever was just
+// heard speaking, and nothing is sent for either; a pose for whoever the server says holds one. A frame is baked when
+// it is first needed, at most one each time the screen is drawn, and the body stands until all of them are here.
+// Showing one only swaps the art of layers that are there already, so clothing isn't built again.
 public sealed partial class BodyRigSystem
 {
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
@@ -127,7 +127,7 @@ public sealed partial class BodyRigSystem
                 return null;
 
             if (doll.Frame is not { } only)
-                return doll.Trigger == BodyRigTrigger.Pose ? Rehearse(worn, doll.Number, frameTime) : Cycle(worn, frameTime);
+                return doll.Trigger == BodyRigTrigger.Pose ? Rehearse(worn, doll.Number, frameTime) : Cycle(worn, frameTime, doll.Trigger);
 
             var pose = worn.Variant.Poses.Find(pose => pose.Trigger == doll.Trigger && pose.Number == doll.Number && pose.Index == only);
             return pose != null && BakePose(worn.Variant, pose) ? pose : null;
@@ -141,7 +141,10 @@ public sealed partial class BodyRigSystem
         }
 
         if (_animate && IsMoving(uid, out var speed))
-            return Cycle(worn, frameTime * speed);
+            return Cycle(worn, frameTime * speed, BodyRigTrigger.Walk);
+
+        if (_animate && IsTalking(uid) && Cycle(worn, frameTime, BodyRigTrigger.Talk) is { } talking)
+            return talking;
 
         worn.Step = 0;
         worn.Elapsed = 0;
@@ -194,10 +197,10 @@ public sealed partial class BodyRigSystem
         return Struck(worn, number, time);
     }
 
-    /// <summary>The frame of the walk after some more time.</summary>
-    private BodyRigPosed? Cycle(Worn worn, float time)
+    /// <summary>The frame of the walk or the talk after some more time.</summary>
+    private BodyRigPosed? Cycle(Worn worn, float time, BodyRigTrigger trigger)
     {
-        if (!Ready(worn.Variant, BodyRigTrigger.Walk, 0, out var first, out var count))
+        if (!Ready(worn.Variant, trigger, 0, out var first, out var count))
             return null;
 
         // At most one lap: after a hitch the frames skip ahead rather than spin here.

@@ -125,6 +125,9 @@ public sealed partial class CustomMarkingCanvas : Control
     /// <summary>What the art is multiplied by when drawn, as a part that takes the skin colour is.</summary>
     public Color ArtTint = Color.White;
 
+    /// <summary>How many pixels across the brush is, as <see cref="CustomMarkingSketch.Brush"/>; its tip is outlined at the cursor.</summary>
+    public int Brush = 1;
+
     /// <summary>The pixel under the cursor, outlined when the canvas takes input.</summary>
     public Vector2i? Hover { get; private set; }
 
@@ -233,9 +236,30 @@ public sealed partial class CustomMarkingCanvas : Control
         if (Hover is not { } hover)
             return;
 
-        handle.DrawRect(Cells(hover.X, hover.Y, 1, cell), HoverLine, false);
+        DrawTip(handle, hover.X, hover.Y, cell, HoverLine, false);
         if (MirrorAxis is { } mirror && CustomMarkingArt.InFrame(mirror - hover.X, hover.Y, Size))
-            handle.DrawRect(Cells(mirror - hover.X, hover.Y, 1, cell), MirrorHoverLine, false);
+            DrawTip(handle, mirror - hover.X, hover.Y, cell, MirrorHoverLine, true);
+    }
+
+    /// <summary>
+    /// Outlines the pixels the brush covers about one: only the outer edges, so the outline is its shape and not a
+    /// grid. Where it is mirrored it is turned left for right.
+    /// </summary>
+    private void DrawTip(DrawingHandleScreen handle, int x, int y, float cell, Color colour, bool mirrored)
+    {
+        foreach (var offset in CustomMarkingSketch.Tip(Brush))
+        {
+            var box = Cells(x + (mirrored ? -offset.X : offset.X), y + offset.Y, 1, cell);
+            var (left, right) = mirrored ? (box.Right, box.Left) : (box.Left, box.Right);
+            if (!CustomMarkingSketch.InTip(Brush, offset.X - 1, offset.Y))
+                handle.DrawLine(new Vector2(left, box.Top), new Vector2(left, box.Bottom), colour);
+            if (!CustomMarkingSketch.InTip(Brush, offset.X + 1, offset.Y))
+                handle.DrawLine(new Vector2(right, box.Top), new Vector2(right, box.Bottom), colour);
+            if (!CustomMarkingSketch.InTip(Brush, offset.X, offset.Y - 1))
+                handle.DrawLine(box.TopLeft, box.TopRight, colour);
+            if (!CustomMarkingSketch.InTip(Brush, offset.X, offset.Y + 1))
+                handle.DrawLine(box.BottomLeft, box.BottomRight, colour);
+        }
     }
 
     /// <summary>

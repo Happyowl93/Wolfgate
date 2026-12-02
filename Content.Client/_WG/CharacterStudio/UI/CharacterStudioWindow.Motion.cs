@@ -9,7 +9,7 @@ using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client._WG.CharacterStudio.UI;
 
-// The body's animations, the walk and the poses and loops its player makes: which is worked on, its frames, and the
+// The body's animations, the walk, the talk and the poses and loops its player makes: which is worked on, its frames, and the
 // body as it is in the one picked, whose parts are arranged and drawn on like the standing body's.
 public sealed partial class CharacterStudioWindow
 {
@@ -45,6 +45,9 @@ public sealed partial class CharacterStudioWindow
 
     /// <summary>The ids of the loops in the list of animations start here; the walk is 0, and the poses follow it.</summary>
     private const int FirstLoop = 100;
+
+    /// <summary>The id of the talk in the list of animations, which no pose reaches.</summary>
+    private const int TalkItem = FirstLoop - 1;
 
     /// <summary>The animation worked on: the walk, or a pose or a loop by its place among the body's.</summary>
     private (BodyRigTrigger Trigger, int Number) _motion = (BodyRigTrigger.Walk, 0);
@@ -123,6 +126,8 @@ public sealed partial class CharacterStudioWindow
         {
             if (args.Id >= FirstLoop)
                 PickMotion(BodyRigTrigger.Loop, args.Id - FirstLoop);
+            else if (args.Id == TalkItem)
+                PickMotion(BodyRigTrigger.Talk, 0);
             else
                 PickMotion(args.Id == 0 ? BodyRigTrigger.Walk : BodyRigTrigger.Pose, Math.Max(0, args.Id - 1));
         };
@@ -217,14 +222,16 @@ public sealed partial class CharacterStudioWindow
         var reason = picked == null ? Loc.GetString("wg-character-studio-reason-pose") : null;
         var full = FullReason();
         Allow(_addPose, Loc.GetString("wg-character-studio-motion-add"), full);
-        Allow(_makeMotion, Loc.GetString("wg-character-studio-motion-make-tooltip"), full);
+        Allow(_makeMotion, Loc.GetString(_motion.Trigger == BodyRigTrigger.Talk
+            ? "wg-character-studio-motion-make-talk-tooltip"
+            : "wg-character-studio-motion-make-tooltip"), full);
         Allow(_removePose, Loc.GetString("wg-character-studio-motion-remove"), reason);
         Allow(_poseEarlier, Loc.GetString("wg-character-studio-motion-earlier"), reason);
         Allow(_poseLater, Loc.GetString("wg-character-studio-motion-later"), reason);
         Allow(_poseTimeAll, Loc.GetString("wg-character-studio-motion-time-all"), reason);
         _poseTimeRow.Visible = picked != null;
         _poseTimeRow.ToolTip = Loc.GetString(
-            PickedPose == null ? "wg-character-studio-motion-time-tooltip" : "wg-character-studio-pose-time-tooltip",
+            _motion.Trigger == BodyRigTrigger.Walk ? "wg-character-studio-motion-time-tooltip" : "wg-character-studio-pose-time-tooltip",
             ("min", BodyRigRules.MinFrameTime / 1000f),
             ("max", BodyRigRules.MaxFrameTime / 1000f));
         _poseTime.Value = (picked?.Time ?? BodyRigFrame.DefaultTime) / 1000f;
@@ -273,6 +280,7 @@ public sealed partial class CharacterStudioWindow
     {
         _motionPick.Clear();
         _motionPick.AddItem(Loc.GetString("wg-character-studio-motion-walk"), 0);
+        _motionPick.AddItem(Loc.GetString("wg-character-studio-motion-talk"), TalkItem);
         var number = 0;
         var loops = 0;
         foreach (var animation in _doc.Body?.Animations ?? new List<BodyRigAnimation>())
@@ -292,6 +300,7 @@ public sealed partial class CharacterStudioWindow
         {
             BodyRigTrigger.Pose => _motion.Number + 1,
             BodyRigTrigger.Loop => FirstLoop + _motion.Number,
+            BodyRigTrigger.Talk => TalkItem,
             _ => 0,
         });
         _newPose.Visible = MaxPoses > 0;
