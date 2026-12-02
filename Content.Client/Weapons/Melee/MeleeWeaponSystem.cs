@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._WG.MeleeCombat; // WOLFGATE(MeleeCombat)
 using Content.Client.Gameplay;
 using Content.Shared._White.Blink;
 using Content.Shared.CombatMode;
@@ -33,6 +34,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     [Dependency] private SharedColorFlashEffectSystem _color = default!;
     [Dependency] private MapSystem _map = default!;
     [Dependency] private TransformSystem _transform = default!; // Goobstation
+    [Dependency] private WGMeleeWindupInputSystem _wgWindup = default!; // WOLFGATE(MeleeCombat): a fighter's heavy blow winds up first
 
     private EntityQuery<TransformComponent> _xformQuery;
 
@@ -175,6 +177,10 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
                 return;
             }
             // WD EDIT END
+
+            // WOLFGATE(MeleeCombat): a fighter winds a heavy blow up first; it lands when the windup ends
+            if (_wgWindup.HandleHeavyInput(userOverride, weaponUid, weapon))
+                return;
 
             ClientHeavyAttack(userOverride, coordinates, weaponUid, weapon);
             return;

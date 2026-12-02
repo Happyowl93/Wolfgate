@@ -1,0 +1,35 @@
+wg-melee-too-tired = You're too winded.
+wg-melee-evaded = { CAPITALIZE(THE($target)) } slips the blow!
+wg-melee-guard-broken-self = Your guard breaks!
+wg-melee-guard-broken = { CAPITALIZE(THE($target)) } loses { POSS-ADJ($target) } guard!
+wg-melee-interrupted-self = Your swing is knocked aside!
+wg-melee-interrupted = { CAPITALIZE(THE($target)) } is knocked out of { POSS-ADJ($target) } swing!
+wg-melee-parried = { CAPITALIZE(THE($target)) } parries { THE($attacker) }!
+wg-melee-bind = { CAPITALIZE(THE($target)) } catches { THE($attacker) } in a bind!
+wg-melee-clash = { CAPITALIZE(THE($attacker)) } and { THE($target) } clash!
+wg-melee-clash-won = { CAPITALIZE(THE($winner)) } knocks { THE($loser) } off guard!
+wg-melee-windup = { CAPITALIZE(THE($user)) } winds up a heavy blow with { THE($weapon) }!
+wg-melee-feint-cooldown = You can't feint again so soon.
+wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
+wg-melee-bait-cooldown = You can't bait again so soon.
+wg-melee-bait-nobody = There's no one in front of you to bait.
+wg-melee-bait-missed-self = Nobody takes the bait.
+wg-melee-bait-missed = { CAPITALIZE(THE($user)) } leaves an opening nobody takes.
+wg-melee-baited = { CAPITALIZE(THE($target)) } takes { THE($user) }'s bait!
+wg-melee-mode-single = This weapon has only one way to strike.
+wg-melee-mode = { $mode }: { $description }
+
+wg-melee-mode-slash = Slash
+wg-melee-mode-slash-desc = draws the edge across; opens arteries and tendons.
+wg-melee-mode-stab = Stab
+wg-melee-mode-stab-desc = thrusts the point; pierces armour and finds organs, and is quick to throw.
+wg-melee-mode-blunt = Strike
+wg-melee-mode-blunt-desc = crushes and staggers; tires the target and rattles skulls and joints.
+wg-melee-mode-sunder = Sunder
+wg-melee-mode-sunder-desc = hacks at armour and guards; deep penetration, heavy on stamina, light on flesh.
+
+ui-options-header-wg-melee = Melee combat
+ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup to feint)
+ui-options-function-wg-melee-dodge = Dodge (while moving)
+ui-options-function-wg-melee-bait = Bait
+ui-options-function-wg-melee-cycle-mode = Cycle attack mode

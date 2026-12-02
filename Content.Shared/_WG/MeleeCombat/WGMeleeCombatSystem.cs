@@ -1,0 +1,531 @@
+using System.Numerics;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared.Blocking.Components;
+using Content.Shared.CombatMode;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Systems;
+using Content.Shared.Popups;
+using Content.Shared.Standing;
+using Content.Shared.Stunnable;
+using Content.Shared.Throwing;
+using Content.Shared.Gravity;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Melee.Components;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Input;
+using Robust.Shared.Input.Binding;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._WG.MeleeCombat;
+
+/// <summary>
+/// Stamina-driven, deterministic melee: guard and parry, dodges, telegraphed heavy blows, attack modes, feints, baits,
+/// binds and clashes. Every number is read through <see cref="WGMeleeStatEvent"/>; no outcome is rolled.
+/// </summary>
+public sealed partial class WGMeleeCombatSystem : EntitySystem
+{
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedGravitySystem _gravity = default!;
+    [Dependency] private SharedCombatModeSystem _combatMode = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedMeleeWeaponSystem _melee = default!;
+    [Dependency] private SharedMoverController _mover = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private StaminaSystem _stamina = default!;
+    [Dependency] private StandingStateSystem _standing = default!;
+    [Dependency] private ThrowingSystem _throwing = default!;
+
+    private static readonly ProtoId<WGMeleeTuningPrototype> DefaultTuning = "WGMeleeDefault";
+
+    private static readonly SoundSpecifier GuardSound = new SoundPathSpecifier("/Audio/Weapons/block_metal1.ogg",
+        AudioParams.Default.WithVariation(0.1f));
+    private static readonly SoundSpecifier ParrySound = new SoundPathSpecifier("/Audio/Effects/clang.ogg",
+        AudioParams.Default.WithVariation(0.05f));
+    private static readonly SoundSpecifier ClashSound = new SoundPathSpecifier("/Audio/_WG/Barricades/metalhit.ogg",
+        AudioParams.Default.WithVolume(4f));
+    private static readonly SoundSpecifier WindupSound = new SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg",
+        AudioParams.Default.WithVariation(0.1f).WithVolume(-2f));
+    private static readonly SoundSpecifier FeintSound = new SoundPathSpecifier("/Audio/Weapons/punchmiss.ogg",
+        AudioParams.Default.WithVariation(0.1f));
+    private static readonly SoundSpecifier DodgeSound = new SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg",
+        AudioParams.Default.WithPitchScale(1.4f).WithVolume(-4f));
+
+    /// <summary>Seconds between stamina ticks while holding guard, so a held guard doesn't dirty stamina every tick.</summary>
+    private const float HoldDrainInterval = 0.25f;
+
+    private float _holdDrainAccumulator;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeAllEvent<WGHeavyWindupStartEvent>(OnWindupStart);
+
+        SubscribeLocalEvent<WGMeleeCombatantComponent, RefreshMovementSpeedModifiersEvent>(OnCombatantSpeed);
+        SubscribeLocalEvent<WGMeleeCombatantComponent, GetMeleeDamageEvent>(OnGetMeleeDamage);
+        // Ahead of Wolfmed's routing, which reads the armour penetration this adds.
+        SubscribeLocalEvent<WGMeleeCombatantComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
+            before: [typeof(WoundDamageRoutingSystem)]);
+        SubscribeLocalEvent<WGMeleeCombatantComponent, WolfmedWoundRuleAttemptEvent>(OnWoundRuleAttempt);
+
+        SubscribeLocalEvent<WGMeleeStatusComponent, RefreshMovementSpeedModifiersEvent>(OnStatusSpeed);
+        SubscribeLocalEvent<WGMeleeStatusComponent, AttackAttemptEvent>(OnStatusAttackAttempt);
+        SubscribeLocalEvent<WGMeleeStatusComponent, AttackedEvent>(OnStatusAttacked);
+
+        CommandBinds.Builder
+            .Bind(WGMeleeKeys.WGMeleeGuard, new MeleeKeyHandler(this, MeleeKey.Guard))
+            .Bind(WGMeleeKeys.WGMeleeDodge, new MeleeKeyHandler(this, MeleeKey.Dodge))
+            .Bind(WGMeleeKeys.WGMeleeBait, new MeleeKeyHandler(this, MeleeKey.Bait))
+            .Bind(WGMeleeKeys.WGMeleeCycleMode, new MeleeKeyHandler(this, MeleeKey.CycleMode))
+            .Register<WGMeleeCombatSystem>();
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        CommandBinds.Unregister<WGMeleeCombatSystem>();
+    }
+
+    #region Stats
+
+    /// <summary>A melee number for a body and the weapon it uses, after every modifier has had its say.</summary>
+    public float Stat(EntityUid user, EntityUid? weapon, WGMeleeStat stat)
+    {
+        var tuning = TryComp<WGMeleeCombatantComponent>(user, out var combatant) ? combatant.Tuning : DefaultTuning;
+        var value = 0f;
+        if (_proto.TryIndex(tuning, out var proto))
+            proto.Stats.TryGetValue(stat, out value);
+
+        // The weapon's own numbers, then anything else in hand that changes its holder's.
+        if (weapon is { } swung && TryComp<WGMeleeStatModifiersComponent>(swung, out var own))
+            value = own.Apply(stat, value);
+        foreach (var item in _hands.EnumerateHeld(user))
+        {
+            if (item != weapon && TryComp<WGMeleeStatModifiersComponent>(item, out var offhand) && offhand.Offhand)
+                value = offhand.Apply(stat, value);
+        }
+
+        if (stat is WGMeleeStat.GuardArc or WGMeleeStat.GuardStaminaRatio && RaisedShield(user) is { } shield)
+        {
+            value = stat == WGMeleeStat.GuardArc
+                ? value + Stat(user, shield, WGMeleeStat.ShieldGuardArc)
+                : value * Stat(user, shield, WGMeleeStat.ShieldGuardCost);
+        }
+
+        var ev = new WGMeleeStatEvent(stat, user, weapon, value);
+        if (weapon is { } held && held != user)
+            RaiseLocalEvent(held, ref ev);
+        RaiseLocalEvent(user, ref ev);
+        return ev.Value;
+    }
+
+    /// <summary>A shield in hand whose block is raised: it widens and cheapens the guard while it holds you in place.</summary>
+    private EntityUid? RaisedShield(EntityUid user)
+    {
+        foreach (var item in _hands.EnumerateHeld(user))
+        {
+            if (TryComp<BlockingComponent>(item, out var blocking) && blocking.IsBlocking && blocking.User == user)
+                return item;
+        }
+
+        return null;
+    }
+
+    private TimeSpan Seconds(EntityUid user, EntityUid? weapon, WGMeleeStat stat)
+    {
+        return TimeSpan.FromSeconds(MathF.Max(Stat(user, weapon, stat), 0f));
+    }
+
+    #endregion
+
+    #region Status
+
+    private WGMeleeStatusComponent Status(EntityUid uid)
+    {
+        return EnsureComp<WGMeleeStatusComponent>(uid);
+    }
+
+    public bool IsExposed(EntityUid uid)
+    {
+        return TryComp<WGMeleeStatusComponent>(uid, out var status) && _timing.CurTime < status.ExposedUntil;
+    }
+
+    public bool IsVulnerable(EntityUid uid)
+    {
+        return TryComp<WGMeleeStatusComponent>(uid, out var status) && _timing.CurTime < status.VulnerableUntil;
+    }
+
+    public bool IsAttackLocked(EntityUid uid)
+    {
+        return TryComp<WGMeleeStatusComponent>(uid, out var status) && _timing.CurTime < status.AttackLockUntil;
+    }
+
+    /// <summary>Leaves a body open: blows on it hit harder, it can't guard, and it moves slower.</summary>
+    public void Expose(EntityUid uid, EntityUid? weapon, TimeSpan duration)
+    {
+        var status = Status(uid);
+        var until = _timing.CurTime + duration;
+        if (until > status.ExposedUntil)
+            status.ExposedUntil = until;
+        status.ExposedBonus = Stat(uid, weapon, WGMeleeStat.ExposedDamageBonus);
+        Slow(uid, status, Stat(uid, weapon, WGMeleeStat.ExposedSpeed), duration);
+        Dirty(uid, status);
+        LowerGuard(uid);
+    }
+
+    public void LockAttacks(EntityUid uid, TimeSpan duration)
+    {
+        var status = Status(uid);
+        var until = _timing.CurTime + duration;
+        if (until <= status.AttackLockUntil)
+            return;
+
+        status.AttackLockUntil = until;
+        Dirty(uid, status);
+    }
+
+    private void Slow(EntityUid uid, WGMeleeStatusComponent status, float factor, TimeSpan duration)
+    {
+        var until = _timing.CurTime + duration;
+        if (until > status.SlowUntil)
+            status.SlowUntil = until;
+        status.SlowFactor = Math.Clamp(factor, 0f, 1f);
+        status.WasSlowed = true;
+        _movementSpeed.RefreshMovementSpeedModifiers(uid);
+    }
+
+    private void OnStatusSpeed(Entity<WGMeleeStatusComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+    {
+        if (_timing.CurTime < ent.Comp.SlowUntil)
+            args.ModifySpeed(ent.Comp.SlowFactor, ent.Comp.SlowFactor);
+    }
+
+    private void OnStatusAttackAttempt(EntityUid uid, WGMeleeStatusComponent status, AttackAttemptEvent args)
+    {
+        if (_timing.CurTime < status.AttackLockUntil)
+            args.Cancel();
+    }
+
+    private void OnStatusAttacked(EntityUid uid, WGMeleeStatusComponent status, AttackedEvent args)
+    {
+        if (_timing.CurTime >= status.ExposedUntil || status.ExposedBonus <= 0f ||
+            !TryComp<MeleeWeaponComponent>(args.Used, out var melee))
+            return;
+
+        args.BonusDamage += _melee.GetDamage(args.Used, args.User, melee) * status.ExposedBonus;
+    }
+
+    #endregion
+
+    #region Swing hooks
+
+    /// <summary>
+    /// Called by the melee system before a swing spends its cooldown. A light blow needs the stamina for it and nothing
+    /// swings mid-windup. A heavy blow from the player's key needs a finished windup; one made by code (multihit
+    /// follow-ups, scripted attacks) doesn't.
+    /// </summary>
+    public bool CanSwing(EntityUid attacker, EntityUid weapon, AttackEvent attack, bool fromInput)
+    {
+        if (!TryComp<WGMeleeCombatantComponent>(attacker, out var combatant))
+            return true;
+
+        combatant.Releasing = false;
+        var now = _timing.CurTime;
+
+        switch (attack)
+        {
+            case HeavyAttackEvent:
+                if (combatant.WindupWeapon == weapon && now + TimeSpan.FromSeconds(0.05) >= combatant.WindupEnd)
+                {
+                    combatant.Releasing = true;
+                    EndWindup((attacker, combatant));
+                    return true;
+                }
+
+                // Guns that club with their alt key swing at once.
+                return !fromInput || HasComp<AltFireMeleeComponent>(weapon);
+            case LightAttackEvent:
+                if (combatant.WindupWeapon != null)
+                    return false;
+
+                var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost);
+                if (CanAfford(attacker, cost))
+                    return true;
+
+                TooTired(attacker);
+                return false;
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>Called by the melee system once a swing is made: it costs stamina and drops the guard.</summary>
+    public void OnSwing(EntityUid attacker, EntityUid weapon, AttackEvent attack, int swings)
+    {
+        if (!TryComp<WGMeleeCombatantComponent>(attacker, out var combatant))
+            return;
+
+        if (attack is LightAttackEvent)
+        {
+            var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost) * swings;
+            if (cost > 0f)
+                _stamina.TakeStaminaDamage(attacker, cost, visual: false, immediate: false);
+        }
+
+        combatant.Releasing = false;
+        if (_timing.CurTime < combatant.RiposteUntil)
+            combatant.RiposteUntil = TimeSpan.Zero;
+
+        if (combatant.Guarding)
+            SetGuarding((attacker, combatant), false);
+        else
+            Dirty(attacker, combatant);
+    }
+
+    private float SwingCost(EntityUid user, EntityUid weapon, WGMeleeStat stat)
+    {
+        return Stat(user, weapon, stat) * CurrentMode(user, weapon).StaminaMultiplier;
+    }
+
+    private bool CanAfford(EntityUid uid, float cost)
+    {
+        return !TryComp<StaminaComponent>(uid, out var stamina) ||
+               !stamina.Critical && stamina.StaminaDamage + cost < stamina.CritThreshold;
+    }
+
+    private void TooTired(EntityUid uid)
+    {
+        _popup.PopupClient(Loc.GetString("wg-melee-too-tired"), uid, uid, PopupType.SmallCaution);
+    }
+
+    #endregion
+
+    #region Damage hooks
+
+    private void OnGetMeleeDamage(Entity<WGMeleeCombatantComponent> ent, ref GetMeleeDamageEvent args)
+    {
+        // Raised on the weapon, then the user; fists are both, so only take the user's pass.
+        if (args.Weapon == ent.Owner && args.User != ent.Owner)
+            return;
+
+        var mode = CurrentMode(ent, args.Weapon);
+        var damage = new DamageSpecifier(args.Damage);
+        foreach (var conversion in mode.Convert)
+        {
+            if (!damage.DamageDict.TryGetValue(conversion.From, out var amount) || amount <= FixedPoint2.Zero)
+                continue;
+
+            var moved = amount * conversion.Share;
+            damage.DamageDict[conversion.From] = amount - moved;
+            damage.DamageDict[conversion.To] = damage.DamageDict.GetValueOrDefault(conversion.To) + moved;
+        }
+
+        var multiplier = mode.DamageMultiplier;
+        if (ent.Comp.Releasing)
+            multiplier *= Stat(ent, args.Weapon, WGMeleeStat.HeavyDamageMultiplier);
+        if (_timing.CurTime < ent.Comp.RiposteUntil)
+            multiplier *= 1f + Stat(ent, args.Weapon, WGMeleeStat.RiposteDamageBonus);
+
+        args.Damage = damage * multiplier;
+    }
+
+    private void OnBeforeDamage(Entity<WGMeleeCombatantComponent> ent, ref BeforeDamageChangedEvent args)
+    {
+        // Only a blow from a fighter's own hand: a thrown knife or a beast's bite keeps its plain damage.
+        if (args.Cancelled || args.Tool is not { } tool || args.Origin is not { } attacker ||
+            !HasComp<WGMeleeCombatantComponent>(attacker) || HeldWeapon(attacker) != tool)
+            return;
+
+        // Wolfmed's routed pass re-raises the same blow; its penetration already carries the mode's.
+        if (ent.Comp.IncomingTick == _timing.CurTick && ent.Comp.IncomingTool == tool)
+            return;
+
+        var mode = CurrentMode(attacker, tool);
+        ent.Comp.IncomingMode = mode;
+        ent.Comp.IncomingTool = tool;
+        ent.Comp.IncomingTick = _timing.CurTick;
+        args.ArmorPenetration += mode.ArmorPenetration;
+    }
+
+    private void OnWoundRuleAttempt(Entity<WGMeleeCombatantComponent> ent, ref WolfmedWoundRuleAttemptEvent args)
+    {
+        if (ent.Comp.IncomingTick != _timing.CurTick || ent.Comp.IncomingMode is not { } mode || args.Rule is not { } rule ||
+            (args.Cause & (WolfmedWoundCause.Melee | WolfmedWoundCause.Unarmed)) == 0)
+            return;
+
+        if (mode.WoundRules.TryGetValue(rule, out var multiplier))
+            args.MinDamageMultiplier *= multiplier;
+    }
+
+    #endregion
+
+    #region Update
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var now = _timing.CurTime;
+        var drain = false;
+        if (_net.IsServer)
+        {
+            _holdDrainAccumulator += frameTime;
+            if (_holdDrainAccumulator >= HoldDrainInterval)
+            {
+                drain = true;
+                _holdDrainAccumulator -= HoldDrainInterval;
+            }
+        }
+
+        var combatants = EntityQueryEnumerator<WGMeleeCombatantComponent>();
+        while (combatants.MoveNext(out var uid, out var combatant))
+        {
+            if (!combatant.Guarding && combatant.WindupWeapon == null)
+                continue;
+
+            var ent = (uid, combatant);
+            if (!CanFight(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
+            {
+                LowerGuard(uid);
+                CancelWindup(ent);
+                continue;
+            }
+
+            // A windup whose blow never came (the weapon left the hand, combat mode dropped) lapses.
+            if (combatant.WindupWeapon != null && now > combatant.WindupEnd + TimeSpan.FromSeconds(1))
+                CancelWindup(ent);
+
+            if (drain && combatant.Guarding)
+            {
+                var held = HeldWeapon(uid);
+                var cost = Stat(uid, held, WGMeleeStat.GuardHoldDrain) * HoldDrainInterval;
+                if (cost > 0f)
+                    _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
+            }
+        }
+
+        var statuses = EntityQueryEnumerator<WGMeleeStatusComponent>();
+        while (statuses.MoveNext(out var uid, out var status))
+        {
+            if (status.WasSlowed && now >= status.SlowUntil)
+            {
+                status.WasSlowed = false;
+                _movementSpeed.RefreshMovementSpeedModifiers(uid);
+            }
+
+            if (status.BaitStacks > 0 && now >= status.BaitStacksResetAt)
+            {
+                status.BaitStacks = 0;
+                Dirty(uid, status);
+            }
+
+            if (_net.IsServer && !status.WasSlowed && status.BaitStacks == 0 && now >= status.ExposedUntil &&
+                now >= status.AttackLockUntil && now >= status.VulnerableUntil)
+                RemCompDeferred(uid, status);
+        }
+    }
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>Whether a body is fit to fight: alive, standing, unstunned and in combat mode.</summary>
+    public bool CanFight(EntityUid uid)
+    {
+        return _mobState.IsAlive(uid) && !_standing.IsDown(uid) && !HasComp<StunnedComponent>(uid) &&
+               _combatMode.IsInCombatMode(uid);
+    }
+
+    /// <summary>The melee weapon a body holds, or the body itself when it fights with its fists.</summary>
+    public EntityUid HeldWeapon(EntityUid uid)
+    {
+        return _melee.TryGetWeapon(uid, out var weapon, out _) ? weapon : uid;
+    }
+
+    /// <summary>Whether <paramref name="other"/> stands inside <paramref name="body"/>'s front cone.</summary>
+    public bool Faces(EntityUid body, EntityUid other, float arcDegrees)
+    {
+        var from = _transform.GetWorldPosition(other) - _transform.GetWorldPosition(body);
+        if (from.LengthSquared() < 1e-6f)
+            return true;
+
+        var facing = _transform.GetWorldRotation(body).ToWorldVec();
+        return Vector2.Dot(facing, Vector2.Normalize(from)) >= MathF.Cos(MathHelper.DegreesToRadians(arcDegrees) / 2f);
+    }
+
+    /// <summary>The body region a targeting choice falls in: head, torso, arms or legs.</summary>
+    private static TargetBodyPart Region(TargetBodyPart part)
+    {
+        if ((part & TargetBodyPart.Head) != 0)
+            return TargetBodyPart.Head;
+        if ((part & (TargetBodyPart.Arms | TargetBodyPart.Hands)) != 0)
+            return TargetBodyPart.Arms;
+        if ((part & (TargetBodyPart.Legs | TargetBodyPart.Feet)) != 0)
+            return TargetBodyPart.Legs;
+        return TargetBodyPart.Torso;
+    }
+
+    private TargetBodyPart AimedRegion(EntityUid uid)
+    {
+        return TryComp<TargetingComponent>(uid, out var targeting) ? Region(targeting.Target) : TargetBodyPart.Torso;
+    }
+
+    #endregion
+
+    private enum MeleeKey : byte
+    {
+        Guard,
+        Dodge,
+        Bait,
+        CycleMode,
+    }
+
+    private sealed class MeleeKeyHandler(WGMeleeCombatSystem system, MeleeKey key) : InputCmdHandler
+    {
+        public override bool HandleCmdMessage(IEntityManager entManager, ICommonSession? session, IFullInputCmdMessage message)
+        {
+            if (session?.AttachedEntity is not { } uid || !entManager.HasComponent<WGMeleeCombatantComponent>(uid))
+                return false;
+
+            var down = message.State == BoundKeyState.Down;
+            switch (key)
+            {
+                case MeleeKey.Guard:
+                    system.GuardKey(uid, down);
+                    break;
+                case MeleeKey.Dodge when down:
+                    system.OnDodgeKey(uid);
+                    break;
+                case MeleeKey.Bait when down:
+                    system.TryBait(uid);
+                    break;
+                case MeleeKey.CycleMode when down:
+                    system.CycleMode(uid);
+                    break;
+            }
+
+            return false;
+        }
+    }
+}

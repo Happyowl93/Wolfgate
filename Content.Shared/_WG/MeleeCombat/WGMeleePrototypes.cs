@@ -1,0 +1,184 @@
+using Content.Shared.Damage.Prototypes;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._WG.MeleeCombat;
+
+/// <summary>Every tunable number in melee combat, by name. Read through <see cref="WGMeleeStatEvent"/>.</summary>
+public enum WGMeleeStat : byte
+{
+    /// <summary>Width of the guarded cone, in degrees.</summary>
+    GuardArc,
+    /// <summary>Stamina spent per point of damage a guard stops.</summary>
+    GuardStaminaRatio,
+    /// <summary>Stamina per second spent holding guard.</summary>
+    GuardHoldDrain,
+    /// <summary>Movement multiplier while guarding.</summary>
+    GuardSpeed,
+    /// <summary>Guard cost multiplier for a body with no weapon.</summary>
+    UnarmedGuardMultiplier,
+    /// <summary>Exposure after a broken guard, in seconds.</summary>
+    GuardBreakTime,
+    /// <summary>Seconds after raising guard in which a blow is parried.</summary>
+    ParryWindow,
+    /// <summary>Seconds after raising guard before another raise opens a parry window.</summary>
+    ParryCooldown,
+    /// <summary>Stamina a parried attacker loses.</summary>
+    ParryAttackerStamina,
+    /// <summary>Seconds a parried attacker can't attack.</summary>
+    ParryAttackLock,
+    /// <summary>Seconds an exposed body stays exposed.</summary>
+    ExposedTime,
+    /// <summary>Extra share of melee damage an exposed body takes.</summary>
+    ExposedDamageBonus,
+    /// <summary>Movement multiplier while exposed.</summary>
+    ExposedSpeed,
+    /// <summary>Seconds a riposte stays ready after a parry.</summary>
+    RiposteTime,
+    /// <summary>Extra share of damage on a riposte.</summary>
+    RiposteDamageBonus,
+    /// <summary>Stamina per light swing.</summary>
+    LightStaminaCost,
+    /// <summary>Stamina per heavy windup.</summary>
+    HeavyStaminaCost,
+    /// <summary>Windup, in seconds, of a weapon swinging once a second; scales with the weapon's attack rate.</summary>
+    WindupTime,
+    /// <summary>Shortest windup, in seconds.</summary>
+    WindupMin,
+    /// <summary>Longest windup, in seconds.</summary>
+    WindupMax,
+    /// <summary>Movement multiplier while winding up.</summary>
+    WindupSpeed,
+    /// <summary>Damage multiplier of a finished heavy.</summary>
+    HeavyDamageMultiplier,
+    /// <summary>Stamina lost when a blow breaks a windup.</summary>
+    InterruptStamina,
+    /// <summary>Share of a windup past which a blow on it clashes instead of breaking it.</summary>
+    ClashWindupShare,
+    DodgeStaminaCost,
+    /// <summary>Extra stamina per dodge already in the chain.</summary>
+    DodgeChainCost,
+    DodgeCooldown,
+    /// <summary>Seconds without dodging before the chain resets.</summary>
+    DodgeChainReset,
+    /// <summary>Tiles a dodge covers.</summary>
+    DodgeDistance,
+    DodgeSpeed,
+    /// <summary>Seconds of a dodge in which blows miss.</summary>
+    DodgeEvadeTime,
+    FeintStaminaCost,
+    FeintCooldown,
+    /// <summary>Seconds a feinted body stays vulnerable.</summary>
+    FeintVulnerableTime,
+    /// <summary>Stamina a missed bait costs.</summary>
+    BaitStaminaCost,
+    BaitCooldown,
+    /// <summary>Stamina a baited body loses.</summary>
+    BaitTargetStamina,
+    /// <summary>Seconds a baited body can't attack.</summary>
+    BaitAttackLock,
+    /// <summary>Seconds of knockdown when a second bait lands within the stack window.</summary>
+    BaitKnockdownTime,
+    /// <summary>Seconds a bait stack lasts.</summary>
+    BaitStackTime,
+    BindCooldown,
+    /// <summary>Stamina a bind's winner gets back.</summary>
+    BindStaminaRefund,
+    /// <summary>Seconds a bind's loser can't attack.</summary>
+    BindAttackLock,
+    /// <summary>Extra seconds of parry window a bind's winner gets.</summary>
+    BindParryBonus,
+    /// <summary>Seconds the parry bonus lasts.</summary>
+    BindBonusTime,
+    /// <summary>Clash power one side needs over the other, as a ratio, to disarm it.</summary>
+    ClashMargin,
+    /// <summary>Clash power multiplier for a wielded weapon.</summary>
+    ClashWieldedBonus,
+    /// <summary>Stamina each side loses in a drawn clash.</summary>
+    ClashDrawStamina,
+    /// <summary>Seconds each side can't attack after a clash.</summary>
+    ClashAttackLock,
+    /// <summary>Degrees a raised shield block adds to the guard cone; read with the shield as the weapon.</summary>
+    ShieldGuardArc,
+    /// <summary>Guard cost multiplier while a shield block is raised; read with the shield as the weapon.</summary>
+    ShieldGuardCost,
+}
+
+/// <summary>The base melee numbers a combatant starts from.</summary>
+[Prototype("wgMeleeTuning")]
+public sealed partial class WGMeleeTuningPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public Dictionary<WGMeleeStat, float> Stats = new();
+
+    /// <summary>Modes a weapon offers by the damage type it deals most of.</summary>
+    [DataField]
+    public Dictionary<ProtoId<DamageTypePrototype>, List<ProtoId<WGMeleeModePrototype>>> AutoModes = new();
+
+    /// <summary>Modes of a weapon none of <see cref="AutoModes"/> fits, and of fists.</summary>
+    [DataField]
+    public List<ProtoId<WGMeleeModePrototype>> FallbackModes = new();
+}
+
+/// <summary>How a blow is thrown: what its damage turns into and what it does to guards, armour and wounds.</summary>
+[Prototype("wgMeleeMode")]
+public sealed partial class WGMeleeModePrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public LocId Name;
+
+    [DataField(required: true)]
+    public LocId Description;
+
+    /// <summary>Damage moved from one type to another before the blow lands.</summary>
+    [DataField]
+    public List<WGDamageConversion> Convert = new();
+
+    [DataField]
+    public float DamageMultiplier = 1f;
+
+    /// <summary>Armour penetration added to the weapon's own.</summary>
+    [DataField]
+    public float ArmorPenetration;
+
+    [DataField]
+    public float WindupMultiplier = 1f;
+
+    /// <summary>Multiplies the swing's stamina cost.</summary>
+    [DataField]
+    public float StaminaMultiplier = 1f;
+
+    /// <summary>Multiplies what guarding against this blow costs.</summary>
+    [DataField]
+    public float GuardDrainMultiplier = 1f;
+
+    /// <summary>Stamina the target loses per point of damage that lands.</summary>
+    [DataField]
+    public float StaggerStamina;
+
+    [DataField]
+    public float ClashMultiplier = 1f;
+
+    /// <summary>Wolfmed wound rules this blow opens more easily: rule id to a multiplier on its damage threshold.</summary>
+    [DataField]
+    public Dictionary<string, float> WoundRules = new();
+}
+
+[DataDefinition]
+public sealed partial class WGDamageConversion
+{
+    [DataField(required: true)]
+    public ProtoId<DamageTypePrototype> From;
+
+    [DataField(required: true)]
+    public ProtoId<DamageTypePrototype> To;
+
+    /// <summary>Share of <see cref="From"/> moved.</summary>
+    [DataField(required: true)]
+    public float Share;
+}

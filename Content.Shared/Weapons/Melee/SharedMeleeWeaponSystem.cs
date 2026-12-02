@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
 using Content.Shared._WG.Barricades; // WOLFGATE(Barricades)
+using Content.Shared._WG.MeleeCombat; // WOLFGATE(MeleeCombat)
 using Content.Shared._WG.Wolfmed.Sounds; // WOLFGATE(Wolfmed)
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
@@ -52,6 +53,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private   StaminaSystem           _stamina         = default!;
     [Dependency] private   WolfmedOrganicSoundSystem _wolfmedSounds = default!; // WOLFGATE(Wolfmed): Bob's stab and melee hit sounds on flesh
     [Dependency] private   BarricadeMeleeBlockSystem _barricadeMelee = default!; // WOLFGATE(Barricades): melee hits on barricades in the way
+    [Dependency] private   WGMeleeCombatSystem _wgMeleeCombat = default!; // WOLFGATE(MeleeCombat): guard, parry and windups decide each swing
 
     private const int AttackMask = (int) (CollisionGroup.MobMask | CollisionGroup.Opaque);
 
@@ -454,6 +456,10 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             _barricadeMelee.TryRedirectAttack(attacker, target.Value, weaponUid, ref attack);
         // WOLFGATE END
 
+        // WOLFGATE(MeleeCombat): a player's heavy blow needs a finished windup and a light one the stamina to swing
+        if (!_wgMeleeCombat.CanSwing(attacker, weaponUid, attack, session != null))
+            return false;
+
         // Windup time checked elsewhere.
         var fireRate = TimeSpan.FromSeconds(1f / GetAttackRate(weaponUid, attacker, weapon));
         var swings = 0;
@@ -514,6 +520,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             DoLungeAnimation(attacker, user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
         }
 
+        _wgMeleeCombat.OnSwing(attacker, weaponUid, attack, swings); // WOLFGATE(MeleeCombat): a swing costs stamina and drops the guard
+
         var attackEv = new MeleeAttackEvent(weaponUid);
         RaiseLocalEvent(attacker, ref attackEv);
 
@@ -562,6 +570,10 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         }
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
+
+        // WOLFGATE(MeleeCombat): an evasion, guard, parry or bind stops the blow before it hits
+        if (_wgMeleeCombat.TryDefend(user, target.Value, meleeUid, component, false))
+            return;
 
         // Raise event before doing damage so we can cancel damage if the event is handled
         var hitEvent = new MeleeHitEvent(new List<EntityUid> { target.Value }, user, meleeUid, damage, null);
@@ -718,6 +730,15 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
+        // WOLFGATE(MeleeCombat) START: an evasion, guard, parry or clash stops the blow on that body before it hits
+        for (var i = targets.Count - 1; i >= 0; i--)
+        {
+            if (Blocker.CanAttack(user, targets[i], (meleeUid, component)) &&
+                _wgMeleeCombat.TryDefend(user, targets[i], meleeUid, component, true))
+                targets.RemoveAt(i);
+        }
+        // WOLFGATE END
+
         // Raise event before doing damage so we can cancel damage if the event is handled
         var hitEvent = new MeleeHitEvent(targets, user, meleeUid, damage, direction);
         RaiseLocalEvent(meleeUid, hitEvent);
@@ -799,10 +820,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             DoDamageEffect(targets, playerUid, Transform(targets[0]));
         }
 
-        // goob edit - stunmeta
-        if (TryComp<StaminaComponent>(user, out var stamina))
-            // make it not immediate to prevent annoying stamcrits // Mono - scale with targets count
-            _stamina.TakeStaminaDamage(user, component.HeavyStaminaCost * (targets.Count - 1), stamina, visual: false, immediate: false);
+        // WOLFGATE(MeleeCombat) START: a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
+        // // goob edit - stunmeta
+        // if (TryComp<StaminaComponent>(user, out var stamina))
+        //     // make it not immediate to prevent annoying stamcrits // Mono - scale with targets count
+        //     _stamina.TakeStaminaDamage(user, component.HeavyStaminaCost * (targets.Count - 1), stamina, visual: false, immediate: false);
+        // WOLFGATE END
 
         return true;
     }
