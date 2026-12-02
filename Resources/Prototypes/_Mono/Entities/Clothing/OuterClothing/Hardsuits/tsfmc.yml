@@ -185,11 +185,16 @@
     id: ClothingOuterHardsuitTacsuitHighValue
 
 - type: entity
-  parent: [ClothingOuterHardsuitBaseNoPlateholder, MonoEnergyShieldClothing, BaseFactionGearTSFT3 ] # Jugger Suit
+  # WOLFGATE(EnergyShield) START: suit shields are retired; worn energy shield emitters replace them.
+  # parent: [ClothingOuterHardsuitBaseNoPlateholder, MonoEnergyShieldClothing, BaseFactionGearTSFT3 ] # Jugger Suit
+  parent: [ClothingOuterHardsuitBaseNoPlateholder, BaseFactionGearTSFT3 ] # Jugger Suit
+  # WOLFGATE END
   id: ClothingOuterHardsuitNfsdExperimental
   name: TSFMC M92-X tacsuit
-  description: An experimental modification of the M92 tacsuit for TSFMC spec-ops units. Durable, with an integrated soft shield and numerous gadgets, at the cost of insulation and solid armor. # WOLFGATE(SoftShield): soft shield
+  description: An experimental modification of the M92 tacsuit for TSFMC spec-ops units. Durable, with integrated manoeuvring thrusters and numerous gadgets, at the cost of insulation and solid armor. # WOLFGATE(EnergyShield): suit thrusters replace its retired shield.
   components:
+  # WOLFGATE(EnergyShield): suit thrusters, in place of the retired shield.
+  - type: WGSuitThrusters
   - type: Sprite
     sprite: _Mono/Clothing/OuterClothing/Hardsuits/tsfmc_experimental.rsi # Mono
   - type: Clothing
@@ -232,47 +237,50 @@
     coefficient: 0.25
   - type: PirateBountyItem # Mono
     id: ClothingOuterHardsuitTacsuitHighValue
-  - type: WGSoftShield # WOLFGATE(SoftShield): brute damage bleeds through the field dampened.
-  # Mono - Shielding comps
-  - type: PersonalShield
-    visuals:
-      fillLevel: 0.2
-      hexDensity: 6
-      pixelGrid: 192
-      color: "#E0FFFF"
-      scale: 2.3
-    shield:
-      maxCharge: 200
-      regenRate: 5
-      spinupTime: 2.5
-      breakCooldown: 20
-      powerDraw: 0.5
-      blockModifier:
-        coefficients:
-          Piercing: 0.5
-          Heat: 1.5
-          Radiation: 2.5
-          Shock: 2.5
-  - type: Battery
-    maxCharge: 100
-    startingCharge: 100
-  - type: BatterySelfRecharger
-    autoRecharge: true
-    autoRechargeRate: 5
-    autoRechargePauseTime: 5
-  - type: UseDelay
-    delay: 10
+  # WOLFGATE(EnergyShield) START: suit shields are retired; worn energy shield emitters replace them.
+  # # Mono - Shielding comps
+  # - type: PersonalShield
+  #   visuals:
+  #     fillLevel: 0.2
+  #     hexDensity: 6
+  #     pixelGrid: 192
+  #     color: "#E0FFFF"
+  #     scale: 2.3
+  #   shield:
+  #     maxCharge: 200
+  #     regenRate: 5
+  #     spinupTime: 2.5
+  #     breakCooldown: 20
+  #     powerDraw: 0.5
+  #     blockModifier:
+  #       coefficients:
+  #         Piercing: 0.5
+  #         Heat: 1.5
+  #         Radiation: 2.5
+  #         Shock: 2.5
+  # - type: Battery
+  #   maxCharge: 100
+  #   startingCharge: 100
+  # - type: BatterySelfRecharger
+  #   autoRecharge: true
+  #   autoRechargeRate: 5
+  #   autoRechargePauseTime: 5
+  # - type: UseDelay
+  #   delay: 10
+  # WOLFGATE END
   - type: FootstepModifier # Mono
     footstepSoundCollection:
       path: /Audio/Mecha/sound_mecha_powerloader_step.ogg
-  - type: ExtendDescription
-    descriptionList:
-    - description: Alt-click or otherwise interact to toggle additional shielding.
-      color: "#4f94ad"
-      requireDetailRange: true
-    - description: The M92-x soft-shield lets blows and rounds through but bleeds off much of their force, and keeps its wearer from bleeding while it holds. It does nothing against lasers or fire. # WOLFGATE(SoftShield): soft shield
-      color: "#94768c"
-      requireDetailRange: true
+  # WOLFGATE(EnergyShield) START: the shield these lines described is retired.
+  # - type: ExtendDescription
+  #   descriptionList:
+  #   - description: Alt-click or otherwise interact to toggle additional shielding.
+  #     color: "#4f94ad"
+  #     requireDetailRange: true
+  #   - description: The M92-x soft-shield lets blows and rounds through but bleeds off much of their force, and keeps its wearer from bleeding while it holds. It does nothing against lasers or fire.
+  #     color: "#94768c"
+  #     requireDetailRange: true
+  # WOLFGATE END
 
 # MARSOC only
 

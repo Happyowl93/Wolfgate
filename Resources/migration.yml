@@ -5292,3 +5292,7 @@ WGKitCratePdvAkinciRaider: WGKitPdvAkinci
 WGKitPdvTopcu: null
 WGKitCratePdvTopcu: null
 # WOLFGATE END
+
+# WOLFGATE(EnergyShield) START: suit-integrated shields gave way to worn energy shield emitters
+ModsuitModuleEnergyShield: null
+# WOLFGATE END

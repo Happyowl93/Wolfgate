@@ -1,0 +1,226 @@
+# Worn energy shield emitters. Mono's PersonalShield runs the field (charge, spin-up, regen, visuals); WGEnergyShield
+# decides what it stops: shots, beams and thrown objects, never melee. One runs per body, in any neck slot.
+
+- type: entity
+  id: WGActionToggleEnergyShield
+  name: Toggle energy shield
+  description: Switches your energy shield emitter on or off. The field stops shots and thrown objects, but blades pass straight through.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    event: !type:PersonalShieldActionEvent
+    itemIconStyle: BigAction
+    icon:
+      sprite: _WG/EnergyShield/emitter.rsi
+      state: icon
+    useDelay: 1
+    priority: 3
+
+- type: entity
+  abstract: true
+  parent: ClothingNeckBase
+  id: WGEnergyShieldEmitterBase
+  components:
+  - type: Sprite
+    sprite: _WG/EnergyShield/emitter.rsi
+    layers:
+    - state: icon
+    - state: icon-colors
+      color: "#88ccff"
+  - type: Clothing
+    sprite: _WG/EnergyShield/emitter.rsi
+    equippedPrefix: civilian
+  - type: Item
+    size: Small
+  - type: PersonalShield
+    visuals:
+      color: "#88ccffF2"
+      fillLevel: 0.06
+    shield:
+      requiredSlot: NECK
+      maxCharge: 150
+      regenRate: 10
+      spinupTime: 2
+      breakCooldown: 15
+      powerDraw: 0
+      blockModifier:
+        coefficients:
+          Heat: 1.75
+          Shock: 1.75
+          Structural: 0
+  - type: WGEnergyShield
+    maxArmorClass: Light
+    rechargeDelay: 5
+  - type: ItemToggle
+    onUse: false
+    onAltUse: true
+    onActivate: false
+    soundActivate:
+      path: /Audio/_WG/ShipShields/shield_on.ogg
+      params:
+        volume: -6
+    soundDeactivate:
+      path: /Audio/_WG/ShipShields/shield_off.ogg
+      params:
+        volume: -6
+    soundFailToActivate:
+      path: /Audio/Machines/button.ogg
+      params:
+        variation: 0.250
+  - type: ActionGrant
+    actions:
+    - WGActionToggleEnergyShield
+  - type: ItemActionGrant
+    actions:
+    - WGActionToggleEnergyShield
+  - type: StaticPrice
+    price: 400
+
+- type: entity
+  parent: WGEnergyShieldEmitterBase
+  id: WGEnergyShieldCivilian
+  name: civilian energy shield emitter
+  description: A mass-market shield emitter clipped at the collar, sold to freight crews and colonists who work beyond the patrol lanes. It stops a few shots, not a fight, and won't form over anything heavier than light armor.
+
+- type: entity
+  parent: [ WGEnergyShieldEmitterBase, BaseC2Contraband ]
+  id: WGEnergyShieldMilitary
+  name: tactical energy shield emitter
+  description: A hardened shield emitter issued to security and faction troops. Its field holds over a vest or a light hardsuit, and soaks most of a rifle magazine.
+  components:
+  - type: Sprite
+    layers:
+    - state: icon
+    - state: icon-colors
+      color: "#4488ff"
+  - type: Clothing
+    equippedPrefix: military
+  - type: PersonalShield
+    visuals:
+      color: "#4488ffF2"
+      fillLevel: 0.08
+    shield:
+      requiredSlot: NECK
+      maxCharge: 250
+      regenRate: 15
+      spinupTime: 1.5
+      breakCooldown: 15
+      powerDraw: 0
+      blockModifier:
+        coefficients:
+          Heat: 1.75
+          Shock: 1.75
+          Structural: 0
+  - type: WGEnergyShield
+    maxArmorClass: Medium
+    rechargeDelay: 4
+  - type: StaticPrice
+    price: 1500
+
+- type: entity
+  parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
+  id: WGEnergyShieldSyndicate
+  name: overclocked energy shield emitter
+  description: A black-market emitter with hardened coils. It recovers quickly, rides out half an EMP, and holds over medium armor.
+  components:
+  - type: Sprite
+    layers:
+    - state: icon
+    - state: icon-colors
+      color: "#ff2244"
+  - type: Clothing
+    equippedPrefix: syndicate
+  - type: PersonalShield
+    visuals:
+      color: "#ff2244F2"
+      fillLevel: 0.08
+    shield:
+      requiredSlot: NECK
+      maxCharge: 320
+      regenRate: 20
+      spinupTime: 1
+      breakCooldown: 12
+      powerDraw: 0
+      blockModifier:
+        coefficients:
+          Heat: 1.75
+          Shock: 1.75
+          Structural: 0
+  - type: WGEnergyShield
+    maxArmorClass: Medium
+    rechargeDelay: 3
+    empRetention: 0.5
+  - type: StaticPrice
+    price: 3000
+
+- type: entity
+  parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
+  id: WGEnergyShieldBulwark
+  name: bulwark shield generator
+  description: A heavy graviton emitter that throws a field strong enough to stop a firing squad and forms over any armor. The field drags at its wearer's every step.
+  components:
+  - type: Sprite
+    layers:
+    - state: icon
+    - state: icon-colors
+      color: "#ff6644"
+  - type: Clothing
+    equippedPrefix: bulwark
+  - type: Item
+    size: Normal
+  - type: PersonalShield
+    visuals:
+      color: "#ff6644F2"
+      fillLevel: 0.14
+      hexDensity: 3
+    shield:
+      requiredSlot: NECK
+      maxCharge: 500
+      regenRate: 15
+      spinupTime: 3
+      breakCooldown: 20
+      powerDraw: 0
+      blockModifier:
+        coefficients:
+          Heat: 1.75
+          Shock: 1.75
+          Structural: 0
+  - type: WGEnergyShield
+    maxArmorClass: Heavy
+    rechargeDelay: 5
+    empRetention: 0.25
+    speedModifier: 0.75
+  - type: StaticPrice
+    price: 4000
+
+- type: entity
+  parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
+  id: WGEnergyShieldStamina
+  name: low-energy deflector
+  description: A specialist emitter tuned to the wavelengths of stun bolts and rubber shot. Lethal rounds and blades pass through it untouched, and its weak field conforms to any armor.
+  components:
+  - type: Sprite
+    layers:
+    - state: icon
+    - state: icon-colors
+      color: "#ffaa33"
+  - type: Clothing
+    equippedPrefix: stamina
+  - type: PersonalShield
+    visuals:
+      color: "#ffaa33D0"
+      fillLevel: 0.04
+    shield:
+      requiredSlot: NECK
+      maxCharge: 200
+      regenRate: 15
+      spinupTime: 1
+      breakCooldown: 15
+      powerDraw: 0
+  - type: WGEnergyShield
+    blocksRanged: false
+    blocksStamina: true
+    maxArmorClass: Heavy
+    rechargeDelay: 5
+  - type: StaticPrice
+    price: 2000

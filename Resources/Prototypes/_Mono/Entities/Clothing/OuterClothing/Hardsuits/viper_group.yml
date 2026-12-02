@@ -156,11 +156,19 @@
     - RogueHardsuit
 
 - type: entity
-  parent: [ ClothingOuterHardsuitBase, MonoEnergyShieldClothing ]
+  # WOLFGATE(EnergyShield) START: suit shields are retired; worn energy shield emitters replace them.
+  # parent: [ ClothingOuterHardsuitBase, MonoEnergyShieldClothing ]
+  parent: ClothingOuterHardsuitBase
+  # WOLFGATE END
   id: ClothingOuterHardsuitViperGroupShield
   name: MEDUSA mk.VI viper hardsuit
-  description: A heavy combat hardsuit adorned with signature markings of the Viper Group. The armor features a soft shield projector integrated into the suit. # WOLFGATE(ArmorBalance): grammar pass.
+  description: A heavy combat hardsuit adorned with signature markings of the Viper Group. The armor carries an ablative gel coat over its plating. # WOLFGATE(EnergyShield): the ablative coat replaces its retired shield.
   components:
+  # WOLFGATE(EnergyShield): a brute ablative coat, in place of the retired shield.
+  - type: WGAblativeCoat
+    damageGroup: Brute
+    maxCharge: 60
+    charge: 60
   - type: Sprite
     sprite: _Mono/Clothing/OuterClothing/Hardsuits/viper_group_shield.rsi
   - type: Item
@@ -189,51 +197,51 @@
     walkModifier: 0.75
     sprintModifier: 0.75
   - type: HeldSpeedModifier
-  # Mono - Shielding comps
-  - type: WGSoftShield # WOLFGATE(SoftShield): hard shields are retired; brute damage bleeds through the field dampened.
-  - type: PersonalShield
-    visuals:
-      fillLevel: 0.2
-      hexDensity: 4
-      pixelGrid: 192
-      color: "#eb772a"
-      scale: 1.6
-    shield:
-      maxCharge: 125
-      regenRate: 5
-      spinupTime: 1
-      breakCooldown: 20
-      powerDraw: 0.5
-      blockModifier:
-        coefficients:
-          Slash: 2.5
-          Piercing: 0.5
-          Heat: 1.5
-          Radiation: 2.5
-          Shock: 2.5
-  - type: Battery
-    maxCharge: 100
-    startingCharge: 100
-  - type: BatterySelfRecharger
-    autoRecharge: true
-    autoRechargeRate: 10
-    autoRechargePauseTime: 10
-  - type: UseDelay
-    delay: 10
+  # WOLFGATE(EnergyShield) START: suit shields are retired; worn energy shield emitters replace them.
+  # # Mono - Shielding comps
+  # - type: PersonalShield
+  #   visuals:
+  #     fillLevel: 0.2
+  #     hexDensity: 4
+  #     pixelGrid: 192
+  #     color: "#eb772a"
+  #     scale: 1.6
+  #   shield:
+  #     maxCharge: 125
+  #     regenRate: 5
+  #     spinupTime: 1
+  #     breakCooldown: 20
+  #     powerDraw: 0.5
+  #     blockModifier:
+  #       coefficients:
+  #         Slash: 2.5
+  #         Piercing: 0.5
+  #         Heat: 1.5
+  #         Radiation: 2.5
+  #         Shock: 2.5
+  # - type: Battery
+  #   maxCharge: 100
+  #   startingCharge: 100
+  # - type: BatterySelfRecharger
+  #   autoRecharge: true
+  #   autoRechargeRate: 10
+  #   autoRechargePauseTime: 10
+  # - type: UseDelay
+  #   delay: 10
+  # WOLFGATE END
   - type: FootstepModifier # Mono
     footstepSoundCollection:
       path: /Audio/Mecha/sound_mecha_powerloader_step.ogg
-  - type: ExtendDescription
-    descriptionList:
-    - description: Alt-click or otherwise interact to toggle additional shielding.
-      color: "#4f94ad"
-      requireDetailRange: true
-    # WOLFGATE(SoftShield) START: the description matches the soft shield it now has.
-    # - description: The MEDUSA shield projector is designed to inhibit the velocity of incoming conventional firearms. However, it struggles against anything involving high-energy particles and close-range directed force.
-    - description: The MEDUSA soft-shield lets blows and rounds through but bleeds off much of their force, and keeps its wearer from bleeding while it holds. It does nothing against lasers or fire.
-    # WOLFGATE END
-      color: "#94768c"
-      requireDetailRange: true
+  # WOLFGATE(EnergyShield) START: the shield these lines described is retired.
+  # - type: ExtendDescription
+  #   descriptionList:
+  #   - description: Alt-click or otherwise interact to toggle additional shielding.
+  #     color: "#4f94ad"
+  #     requireDetailRange: true
+  #   - description: The MEDUSA shield projector is designed to inhibit the velocity of incoming conventional firearms. However, it struggles against anything involving high-energy particles and close-range directed force.
+  #     color: "#94768c"
+  #     requireDetailRange: true
+  # WOLFGATE END
   - type: ToggleableClothing # Goobstation - Modsuits change - Mono - this is a solution for helmet attachment/cover to not fit on hardsuits
     requiredSlot: outerclothing
     blockUnequipWhenAttached: false

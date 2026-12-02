@@ -1,0 +1,396 @@
+using Content.Shared._Mono.PersonalShield;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared.Armor;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Emp;
+using Content.Shared.Examine;
+using Content.Shared.FixedPoint;
+using Content.Shared.Inventory;
+using Content.Shared.Inventory.Events;
+using Content.Shared.Item.ItemToggle;
+using Content.Shared.Item.ItemToggle.Components;
+using Content.Shared.Movement.Systems;
+using Content.Shared.Popups;
+using Content.Shared.Projectiles;
+using Content.Shared.Throwing;
+using Content.Shared.Weapons.Hitscan.Components;
+using Content.Shared.Weapons.Melee;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._WG.EnergyShield;
+
+/// <summary>
+/// Energy shields on top of Mono's personal shield: stops shots, beams and thrown objects from its charge (lasers
+/// cost more through the shield's block modifier), lets melee through, collapses to EMP, refuses heavy armour and
+/// runs one per body. Mono's system keeps spin-up, regen, power and the visuals.
+/// </summary>
+public sealed class WGEnergyShieldSystem : EntitySystem
+{
+    [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private ItemToggleSystem _toggle = default!;
+    [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedPersonalShieldSystem _shield = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+
+    private const string OuterSlot = "outerClothing";
+
+    /// <summary>Average reduction across Blunt, Slash, Piercing and Heat at or below which armour is light.</summary>
+    public const float LightArmorLimit = 0.2f;
+
+    /// <summary>Average reduction at or below which armour is medium; anything above is heavy.</summary>
+    public const float MediumArmorLimit = 0.4f;
+
+    private static readonly string[] ClassTypes = { "Blunt", "Slash", "Piercing", "Heat" };
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<WGEnergyShieldComponent, ItemToggleActivateAttemptEvent>(OnActivateAttempt);
+        SubscribeLocalEvent<WGEnergyShieldComponent, ItemToggledEvent>(OnToggled);
+        SubscribeLocalEvent<WGEnergyShieldComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<WGEnergyShieldComponent, GetPersonalShieldStatsEvent>(OnGetStats);
+        SubscribeLocalEvent<WGEnergyShieldComponent, EmpPulseEvent>(OnEmp);
+        SubscribeLocalEvent<WGEnergyShieldComponent, ExaminedEvent>(OnExamined);
+
+        // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself.
+        SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
+            before: [typeof(WoundDamageRoutingSystem)]);
+        SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeStaminaDamageEvent>(OnBeforeStamina);
+        SubscribeLocalEvent<WGEnergyShieldWearerComponent, DidEquipEvent>(OnWearerEquipped);
+        SubscribeLocalEvent<WGEnergyShieldWearerComponent, RefreshMovementSpeedModifiersEvent>(OnRefreshSpeed);
+    }
+
+    private void OnActivateAttempt(Entity<WGEnergyShieldComponent> ent, ref ItemToggleActivateAttemptEvent args)
+    {
+        if (args.Cancelled || !_inventory.TryGetContainingEntity(ent.Owner, out var wearer))
+            return;
+
+        if (TryComp<WGEnergyShieldWearerComponent>(wearer, out var running) && running.Shield != ent.Owner &&
+            Exists(running.Shield))
+        {
+            args.Cancelled = true;
+            args.Popup = Loc.GetString("wg-energy-shield-already-running");
+            return;
+        }
+
+        if (GetWornArmorClass(wearer.Value) > ent.Comp.MaxArmorClass)
+        {
+            args.Cancelled = true;
+            args.Popup = Loc.GetString("wg-energy-shield-too-heavy");
+        }
+    }
+
+    private void OnToggled(Entity<WGEnergyShieldComponent> ent, ref ItemToggledEvent args)
+    {
+        if (args.Activated && _inventory.TryGetContainingEntity(ent.Owner, out var wearer))
+        {
+            ClearWearer(ent);
+            ent.Comp.Wearer = wearer;
+            // A marker cleared earlier this tick is still waiting on its deferred removal.
+            if (TryComp<WGEnergyShieldWearerComponent>(wearer, out var stale) && !stale.Shield.IsValid())
+                RemComp(wearer.Value, stale);
+            var marker = EnsureComp<WGEnergyShieldWearerComponent>(wearer.Value);
+            marker.Shield = ent.Owner;
+            Dirty(wearer.Value, marker);
+            Dirty(ent);
+            _movementSpeed.RefreshMovementSpeedModifiers(wearer.Value);
+            return;
+        }
+
+        if (!args.Activated)
+            ClearWearer(ent);
+    }
+
+    private void OnShutdown(Entity<WGEnergyShieldComponent> ent, ref ComponentShutdown args)
+    {
+        ClearWearer(ent, false);
+    }
+
+    private void ClearWearer(Entity<WGEnergyShieldComponent> ent, bool dirty = true)
+    {
+        if (ent.Comp.Wearer is not { } wearer)
+            return;
+
+        ent.Comp.Wearer = null;
+        if (dirty)
+            Dirty(ent);
+
+        if (!TryComp<WGEnergyShieldWearerComponent>(wearer, out var marker) || marker.Shield != ent.Owner)
+            return;
+
+        // Deferred: this often runs inside the marker's own damage handler, when a hit collapses the field.
+        marker.Shield = EntityUid.Invalid;
+        RemCompDeferred(wearer, marker);
+        _movementSpeed.RefreshMovementSpeedModifiers(wearer);
+    }
+
+    private void OnGetStats(Entity<WGEnergyShieldComponent> ent, ref GetPersonalShieldStatsEvent args)
+    {
+        if (_timing.CurTime < ent.Comp.RechargeAt)
+            args.RegenRate = 0f;
+    }
+
+    private void OnEmp(Entity<WGEnergyShieldComponent> ent, ref EmpPulseEvent args)
+    {
+        if (!TryComp<PersonalShieldComponent>(ent, out var shield) || shield.Runtime.Charge <= 0f)
+            return;
+
+        args.Affected = true;
+        shield.Runtime.Charge *= Math.Clamp(ent.Comp.EmpRetention, 0f, 1f);
+        ent.Comp.RechargeAt = _timing.CurTime + ent.Comp.RechargeDelay;
+        Dirty(ent);
+
+        if (shield.Runtime.Charge <= 0f || !shield.IsUp)
+            Collapse(ent, shield);
+        else
+            Dirty(ent, shield);
+    }
+
+    private void OnExamined(Entity<WGEnergyShieldComponent> ent, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        using (args.PushGroup(nameof(WGEnergyShieldComponent)))
+        {
+            if (ent.Comp.BlocksRanged)
+                args.PushMarkup(Loc.GetString("wg-energy-shield-examine-ranged"));
+            if (ent.Comp.BlocksStamina)
+                args.PushMarkup(Loc.GetString("wg-energy-shield-examine-stamina"));
+            args.PushMarkup(Loc.GetString("wg-energy-shield-examine-melee"));
+            args.PushMarkup(Loc.GetString("wg-energy-shield-examine-armor",
+                ("class", ArmorClassName(ent.Comp.MaxArmorClass))));
+            args.PushMarkup(ent.Comp.EmpRetention > 0f
+                ? Loc.GetString("wg-energy-shield-examine-emp-hardened",
+                    ("percent", (int) MathF.Round(ent.Comp.EmpRetention * 100f)))
+                : Loc.GetString("wg-energy-shield-examine-emp"));
+            if (ent.Comp.SpeedModifier < 1f)
+                args.PushMarkup(Loc.GetString("wg-energy-shield-examine-slow",
+                    ("percent", (int) MathF.Round((1f - ent.Comp.SpeedModifier) * 100f))));
+        }
+    }
+
+    private void OnBeforeDamage(Entity<WGEnergyShieldWearerComponent> ent, ref BeforeDamageChangedEvent args)
+    {
+        if (_net.IsClient || args.Cancelled || !args.Damage.AnyPositive())
+            return;
+
+        // The routed pass of a hit already charged re-raises with the same tool in the same tick.
+        if (args.Tool is { } routed && routed == ent.Comp.LastTool && _timing.CurTick == ent.Comp.LastTick)
+            return;
+
+        if (!TryGetRunningShield(ent, out var shield, out var personal))
+            return;
+
+        if (args.Tool is { } breaker && HasComp<PersonalShieldBreakerComponent>(breaker))
+        {
+            Collapse(shield, personal);
+            return;
+        }
+
+        var kind = Classify(args.Tool);
+        var attempt = new WGEnergyShieldBlockAttemptEvent(ent, args.Origin, args.Tool, kind, false,
+            shield.Comp.BlocksRanged && kind != WGShieldHitKind.Other);
+        RaiseLocalEvent(shield, ref attempt);
+        if (!attempt.Blocked)
+            return;
+
+        var cost = GetCost(args.Damage, personal.Shield.BlockDamageModifier) * attempt.CostMultiplier;
+        if (cost <= 0f)
+            return;
+
+        ent.Comp.LastTool = args.Tool;
+        ent.Comp.LastTick = _timing.CurTick;
+        args.Cancelled = true;
+
+        if (cost <= personal.Runtime.Charge)
+        {
+            Spend(shield, personal, cost);
+            return;
+        }
+
+        // Not enough charge for the whole hit: the field takes what it can and the rest lands.
+        var through = 1f - personal.Runtime.Charge / cost;
+        Spend(shield, personal, personal.Runtime.Charge);
+
+        var rest = new DamageSpecifier();
+        foreach (var (type, amount) in args.Damage.DamageDict)
+            rest.DamageDict[type] = amount > FixedPoint2.Zero ? amount * through : amount;
+
+        args.Applied = _damageable.TryChangeDamage(ent.Owner, rest, args.IgnoreResistances, args.InterruptsDoAfters,
+            origin: args.Origin, armorPenetration: args.ArmorPenetration, partMultiplier: args.PartMultiplier,
+            targetPart: args.TargetPart, tool: args.Tool, originFlag: args.OriginFlag);
+    }
+
+    private void OnBeforeStamina(Entity<WGEnergyShieldWearerComponent> ent, ref BeforeStaminaDamageEvent args)
+    {
+        if (_net.IsClient || args.Cancelled || args.Value <= 0f || args.Source is not { } source || source == ent.Owner)
+            return;
+
+        if (!TryGetRunningShield(ent, out var shield, out var personal))
+            return;
+
+        // Blades, batons and fists pass like any blow; anything else that tires is a shot or a beam.
+        var blow = args.With is { } with && HasComp<MeleeWeaponComponent>(with) && !HasComp<ProjectileComponent>(with);
+        var kind = blow ? WGShieldHitKind.Other : Classify(args.With);
+        var attempt = new WGEnergyShieldBlockAttemptEvent(ent, source, args.With, kind, true,
+            shield.Comp.BlocksStamina && !blow);
+        RaiseLocalEvent(shield, ref attempt);
+        if (!attempt.Blocked)
+            return;
+
+        var cost = args.Value * shield.Comp.StaminaCost * attempt.CostMultiplier;
+        if (cost > personal.Runtime.Charge)
+        {
+            // A partial stop: the field soaks what it can and the rest still tires the wearer.
+            args.Value *= 1f - personal.Runtime.Charge / cost;
+            Spend(shield, personal, personal.Runtime.Charge);
+            return;
+        }
+
+        args.Cancelled = true;
+        Spend(shield, personal, cost);
+    }
+
+    private void OnWearerEquipped(Entity<WGEnergyShieldWearerComponent> ent, ref DidEquipEvent args)
+    {
+        if (args.Slot != OuterSlot || !TryComp<WGEnergyShieldComponent>(ent.Comp.Shield, out var shield) ||
+            GetArmorClass(args.Equipment) <= shield.MaxArmorClass)
+            return;
+
+        _toggle.TryDeactivate(ent.Comp.Shield, ent.Owner);
+        if (_net.IsServer)
+            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
+    }
+
+    private void OnRefreshSpeed(Entity<WGEnergyShieldWearerComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+    {
+        if (TryComp<WGEnergyShieldComponent>(ent.Comp.Shield, out var shield) && shield.SpeedModifier != 1f)
+            args.ModifySpeed(shield.SpeedModifier, shield.SpeedModifier);
+    }
+
+    /// <summary>How a hit was delivered, read off the tool that dealt it.</summary>
+    public WGShieldHitKind Classify(EntityUid? tool)
+    {
+        if (tool is not { } with)
+            return WGShieldHitKind.Other;
+        if (HasComp<ProjectileComponent>(with))
+            return WGShieldHitKind.Projectile;
+        if (HasComp<HitscanBasicDamageComponent>(with))
+            return WGShieldHitKind.Hitscan;
+        if (HasComp<ThrownItemComponent>(with))
+            return WGShieldHitKind.Thrown;
+        return WGShieldHitKind.Other;
+    }
+
+    /// <summary>The armour class of whatever the body wears in its outer clothing slot.</summary>
+    public WGShieldArmorClass GetWornArmorClass(EntityUid body)
+    {
+        return _inventory.TryGetSlotEntity(body, OuterSlot, out var suit)
+            ? GetArmorClass(suit.Value)
+            : WGShieldArmorClass.Light;
+    }
+
+    /// <summary>
+    /// A suit's armour class: its override if it has one, else its average reduction across Blunt, Slash, Piercing
+    /// and Heat.
+    /// </summary>
+    public WGShieldArmorClass GetArmorClass(EntityUid suit)
+    {
+        if (TryComp<WGShieldArmorClassComponent>(suit, out var forced))
+            return forced.Class;
+
+        if (!TryComp<ArmorComponent>(suit, out var armor))
+            return WGShieldArmorClass.Light;
+
+        var reduction = 0f;
+        foreach (var type in ClassTypes)
+            reduction += 1f - armor.Modifiers.Coefficients.GetValueOrDefault(type, 1f);
+        reduction /= ClassTypes.Length;
+
+        return reduction <= LightArmorLimit ? WGShieldArmorClass.Light
+            : reduction <= MediumArmorLimit ? WGShieldArmorClass.Medium
+            : WGShieldArmorClass.Heavy;
+    }
+
+    private string ArmorClassName(WGShieldArmorClass armorClass)
+    {
+        return Loc.GetString(armorClass switch
+        {
+            WGShieldArmorClass.Light => "wg-energy-shield-class-light",
+            WGShieldArmorClass.Medium => "wg-energy-shield-class-medium",
+            _ => "wg-energy-shield-class-heavy",
+        });
+    }
+
+    private static float GetCost(DamageSpecifier damage, DamageModifierSet modifiers)
+    {
+        var cost = 0f;
+        foreach (var (type, amount) in damage.DamageDict)
+        {
+            if (amount > FixedPoint2.Zero)
+                cost += amount.Float() * modifiers.Coefficients.GetValueOrDefault(type, 1f);
+        }
+
+        return cost;
+    }
+
+    private bool TryGetRunningShield(Entity<WGEnergyShieldWearerComponent> ent,
+        out Entity<WGEnergyShieldComponent> shield, out PersonalShieldComponent personal)
+    {
+        shield = default;
+        personal = default!;
+        if (!TryComp<WGEnergyShieldComponent>(ent.Comp.Shield, out var comp) ||
+            !TryComp(ent.Comp.Shield, out personal!) ||
+            !personal.IsUp || personal.Runtime.Charge <= 0f ||
+            !_inventory.InSlotWithFlags(ent.Comp.Shield, personal.Shield.RequiredSlot))
+            return false;
+
+        shield = (ent.Comp.Shield, comp);
+        return true;
+    }
+
+    private void Spend(Entity<WGEnergyShieldComponent> shield, PersonalShieldComponent personal, float cost)
+    {
+        personal.Runtime.Charge = MathF.Max(personal.Runtime.Charge - cost, 0f);
+        shield.Comp.RechargeAt = _timing.CurTime + shield.Comp.RechargeDelay;
+        Dirty(shield);
+
+        if (personal.Runtime.Charge <= 0f)
+        {
+            Collapse(shield, personal);
+            return;
+        }
+
+        if (personal.Visuals.DamageFlareTime > 0f)
+            personal.Runtime.DamageFlareUntil = _timing.CurTime + TimeSpan.FromSeconds(personal.Visuals.DamageFlareTime);
+        Dirty(shield, personal);
+
+        if (shield.Comp.Wearer is { } wearer)
+            _audio.PlayPvs(shield.Comp.BlockSound, wearer, AudioParams.Default.WithVariation(0.05f));
+    }
+
+    private void Collapse(Entity<WGEnergyShieldComponent> shield, PersonalShieldComponent personal)
+    {
+        var wearer = shield.Comp.Wearer;
+        _shield.Fracture((shield, personal));
+
+        if (wearer is not { } body)
+            return;
+
+        _audio.PlayPvs(shield.Comp.CollapseSound, body);
+        _popup.PopupEntity(Loc.GetString("wg-energy-shield-collapse-others", ("wearer", body)), body,
+            Filter.PvsExcept(body), true, PopupType.MediumCaution);
+        _popup.PopupEntity(Loc.GetString("wg-energy-shield-collapse-self"), body, body, PopupType.LargeCaution);
+    }
+}

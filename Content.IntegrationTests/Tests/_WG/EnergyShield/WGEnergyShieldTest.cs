@@ -1,0 +1,261 @@
+using Content.IntegrationTests.Pair;
+using Content.Shared._Mono.PersonalShield;
+using Content.Shared._WG.EnergyShield;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Emp;
+using Content.Shared.FixedPoint;
+using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
+using Content.Shared.Item.ItemToggle.Components;
+using Content.Shared.Movement.Components;
+using Content.Shared.Throwing;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+
+namespace Content.IntegrationTests.Tests._WG.EnergyShield;
+
+/// <summary>Checks worn energy shields stop shots and thrown objects, let melee through and obey their limits.</summary>
+[TestFixture]
+public sealed class WGEnergyShieldTest
+{
+    private const string Bullet = "Bullet45_ACPFMJ";
+    private const string Laser = "RedLaser";
+    private const string Knife = "CombatKnife";
+    private const string HeavySuit = "ClothingOuterHardsuitUIEnforcer";
+    private const string MediumVest = "ClothingOuterArmorBasic";
+
+    private static DamageSpecifier Damage(string type, int amount)
+    {
+        var damage = new DamageSpecifier();
+        damage.DamageDict[type] = FixedPoint2.New(amount);
+        return damage;
+    }
+
+    private sealed class Rig
+    {
+        public required IEntityManager Entities;
+        public required MapCoordinates Coords;
+        public EntityUid Human;
+        public EntityUid Shooter;
+        public EntityUid Emitter;
+
+        public PersonalShieldComponent Field => Entities.GetComponent<PersonalShieldComponent>(Emitter);
+        public FixedPoint2 Total => Entities.GetComponent<DamageableComponent>(Human).TotalDamage;
+    }
+
+    private static async Task<Rig> Raise(TestPair pair, string emitter, string? suit = null)
+    {
+        var server = pair.Server;
+        var entities = server.ResolveDependency<IEntityManager>();
+        var inventory = entities.System<InventorySystem>();
+        var toggle = entities.System<ItemToggleSystem>();
+        Rig rig = null!;
+
+        await server.WaitAssertion(() =>
+        {
+            entities.System<SharedMapSystem>().CreateMap(out var mapId);
+            rig = new Rig { Entities = entities, Coords = new MapCoordinates(0, 0, mapId) };
+            rig.Human = entities.SpawnEntity("MobHuman", rig.Coords);
+            rig.Shooter = entities.SpawnEntity("MobHuman", new MapCoordinates(3, 0, mapId));
+            rig.Emitter = entities.SpawnEntity(emitter, rig.Coords);
+            if (suit != null)
+                Assert.That(inventory.TryEquip(rig.Human, entities.SpawnEntity(suit, rig.Coords), "outerClothing", silent: true, force: true));
+            Assert.That(inventory.TryEquip(rig.Human, rig.Emitter, "neck", silent: true, force: true), Is.True);
+            Assert.That(toggle.TryActivate(rig.Emitter, rig.Human, predicted: false), Is.True);
+        });
+
+        await server.WaitRunTicks(300);
+        await server.WaitAssertion(() => Assert.That(rig.Field.IsUp, Is.True, "The field should be up after spin-up."));
+        return rig;
+    }
+
+    [Test]
+    public async Task StopsShotsAndBeamsButNotBlades()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        var entities = rig.Entities;
+        var damageable = entities.System<DamageableSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            // The rig stands in vacuum, which the field rightly lets through; measure from here.
+            var start = rig.Total;
+            var charge = rig.Field.Runtime.Charge;
+            var bullet = entities.SpawnEntity(Bullet, rig.Coords);
+            damageable.TryChangeDamage(rig.Human, Damage("Piercing", 20), origin: rig.Shooter, tool: bullet);
+            Assert.That(rig.Total, Is.EqualTo(start), "A bullet stops at the field.");
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge - 20f).Within(0.01f), "The round costs its damage, once.");
+
+            charge = rig.Field.Runtime.Charge;
+            var beam = entities.SpawnEntity(Laser, rig.Coords);
+            damageable.TryChangeDamage(rig.Human, Damage("Heat", 20), origin: rig.Shooter, tool: beam);
+            Assert.That(rig.Total, Is.EqualTo(start), "A laser stops at the field.");
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge - 35f).Within(0.01f), "Lasers drain the field 1.75 times as fast.");
+
+            charge = rig.Field.Runtime.Charge;
+            var rock = entities.SpawnEntity("SheetSteel1", rig.Coords);
+            entities.EnsureComponent<ThrownItemComponent>(rock);
+            damageable.TryChangeDamage(rig.Human, Damage("Blunt", 10), origin: rig.Shooter, tool: rock);
+            Assert.That(rig.Total, Is.EqualTo(start), "A thrown object stops at the field.");
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge - 10f).Within(0.01f));
+
+            charge = rig.Field.Runtime.Charge;
+            var knife = entities.SpawnEntity(Knife, rig.Coords);
+            damageable.TryChangeDamage(rig.Human, Damage("Slash", 20), origin: rig.Shooter, tool: knife);
+            Assert.That(rig.Total, Is.GreaterThan(start), "A blade passes straight through.");
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge).Within(0.01f), "A blade costs the field nothing.");
+
+            var before = rig.Total;
+            damageable.TryChangeDamage(rig.Human, Damage("Blunt", 10), origin: rig.Shooter);
+            Assert.That(rig.Total, Is.GreaterThan(before), "A blast or blow with no ranged tool passes through.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task OverflowLandsAndCollapsesTheField()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        var entities = rig.Entities;
+
+        await server.WaitAssertion(() =>
+        {
+            var start = rig.Total;
+            rig.Field.Runtime.Charge = 5f;
+            var bullet = entities.SpawnEntity(Bullet, rig.Coords);
+            entities.System<DamageableSystem>().TryChangeDamage(rig.Human, Damage("Piercing", 20), origin: rig.Shooter, tool: bullet);
+
+            Assert.That((rig.Total - start).Float(), Is.EqualTo(15f).Within(1f), "The field takes 5 and the other 15 lands.");
+            Assert.That(rig.Field.IsUp, Is.False, "An emptied field collapses.");
+            Assert.That(entities.GetComponent<ItemToggleComponent>(rig.Emitter).Activated, Is.False);
+        });
+
+        await server.WaitRunTicks(1);
+        await server.WaitAssertion(() =>
+            Assert.That(entities.HasComponent<WGEnergyShieldWearerComponent>(rig.Human), Is.False,
+                "A collapsed field stops marking its wearer."));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task StaminaPassesUnlessTheDeflectorStopsIt()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        var stamina = rig.Entities.System<StaminaSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var bolt = rig.Entities.SpawnEntity(Bullet, rig.Coords);
+            stamina.TakeStaminaDamage(rig.Human, 30f, source: rig.Shooter, with: bolt);
+            Assert.That(rig.Entities.GetComponent<StaminaComponent>(rig.Human).StaminaDamage, Is.GreaterThan(0f),
+                "Stun bolts pass a standard field, so security can still stun.");
+        });
+
+        var deflector = await Raise(pair, "WGEnergyShieldStamina");
+        await server.WaitAssertion(() =>
+        {
+            var entities = deflector.Entities;
+            var charge = deflector.Field.Runtime.Charge;
+            var start = deflector.Total;
+            var bolt = entities.SpawnEntity(Bullet, deflector.Coords);
+            stamina.TakeStaminaDamage(deflector.Human, 30f, source: deflector.Shooter, with: bolt);
+            Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.EqualTo(0f),
+                "The deflector stops stun bolts.");
+            Assert.That(deflector.Field.Runtime.Charge, Is.EqualTo(charge - 30f).Within(0.01f));
+
+            var baton = entities.SpawnEntity(Knife, deflector.Coords);
+            stamina.TakeStaminaDamage(deflector.Human, 30f, source: deflector.Shooter, with: baton);
+            Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.GreaterThan(0f),
+                "A baton or blade still tires a deflector's wearer.");
+
+            var bullet = entities.SpawnEntity(Bullet, deflector.Coords);
+            entities.System<DamageableSystem>().TryChangeDamage(deflector.Human, Damage("Piercing", 20),
+                origin: deflector.Shooter, tool: bullet);
+            Assert.That(deflector.Total, Is.GreaterThan(start), "Lethal rounds pass the deflector.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task EmpCollapsesOrDrainsByRetention()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+
+        var civilian = await Raise(pair, "WGEnergyShieldCivilian");
+        var hardened = await Raise(pair, "WGEnergyShieldSyndicate");
+        var emp = civilian.Entities.System<SharedEmpSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var full = hardened.Field.Runtime.Charge;
+            emp.EmpPulse(civilian.Coords, 2f, 1000f, TimeSpan.FromSeconds(5));
+            emp.EmpPulse(hardened.Coords, 2f, 1000f, TimeSpan.FromSeconds(5));
+
+            Assert.That(civilian.Field.IsUp, Is.False, "An EMP collapses a civilian field.");
+            Assert.That(hardened.Field.IsUp, Is.True, "A hardened field rides it out.");
+            Assert.That(hardened.Field.Runtime.Charge, Is.EqualTo(full * 0.5f).Within(0.5f), "It keeps half its charge.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ArmorLockoutAndOneFieldPerBody()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.ResolveDependency<IEntityManager>();
+        var inventory = entities.System<InventorySystem>();
+        var toggle = entities.System<ItemToggleSystem>();
+        var shields = entities.System<WGEnergyShieldSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            entities.System<SharedMapSystem>().CreateMap(out var mapId);
+            var coords = new MapCoordinates(0, 0, mapId);
+
+            Assert.That(shields.GetArmorClass(entities.SpawnEntity(HeavySuit, coords)), Is.EqualTo(WGShieldArmorClass.Heavy));
+            Assert.That(shields.GetArmorClass(entities.SpawnEntity(MediumVest, coords)), Is.EqualTo(WGShieldArmorClass.Medium));
+
+            var heavy = entities.SpawnEntity("MobHuman", coords);
+            Assert.That(inventory.TryEquip(heavy, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
+            var civilian = entities.SpawnEntity("WGEnergyShieldCivilian", coords);
+            var bulwark = entities.SpawnEntity("WGEnergyShieldBulwark", coords);
+            Assert.That(inventory.TryEquip(heavy, civilian, "neck", silent: true, force: true));
+            Assert.That(inventory.TryEquip(heavy, bulwark, "neck2", silent: true, force: true));
+            Assert.That(toggle.TryActivate(civilian, heavy, predicted: false), Is.False, "A civilian field won't form over heavy armor.");
+            var walk = entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier;
+            Assert.That(toggle.TryActivate(bulwark, heavy, predicted: false), Is.True, "A bulwark forms over anything.");
+            Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier,
+                Is.EqualTo(walk * 0.75f).Within(0.01f), "The bulwark slows its wearer by a quarter.");
+
+            var vested = entities.SpawnEntity("MobHuman", coords);
+            var first = entities.SpawnEntity("WGEnergyShieldMilitary", coords);
+            var second = entities.SpawnEntity("WGEnergyShieldCivilian", coords);
+            Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(MediumVest, coords), "outerClothing", silent: true, force: true));
+            Assert.That(inventory.TryEquip(vested, first, "neck", silent: true, force: true));
+            Assert.That(inventory.TryEquip(vested, second, "neck3", silent: true, force: true));
+            Assert.That(toggle.TryActivate(first, vested, predicted: false), Is.True, "A tactical field forms over a vest.");
+            Assert.That(toggle.TryActivate(second, vested, predicted: false), Is.False, "A body runs one field at a time.");
+
+            Assert.That(inventory.TryUnequip(vested, "outerClothing", silent: true, force: true));
+            Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
+            Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.False,
+                "Putting on heavy armor shuts a tactical field down.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+}

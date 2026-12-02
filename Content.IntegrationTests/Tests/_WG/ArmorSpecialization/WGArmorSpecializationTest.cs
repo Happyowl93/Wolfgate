@@ -3,7 +3,7 @@ using System.Linq;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.ArmorSpecialization;
-using Content.Shared._WG.SoftShield;
+using Content.Shared._Mono.PersonalShield;
 using Content.Shared._WG.Wolfmed.Reagents;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Body.Part;
@@ -285,7 +285,7 @@ public sealed class WGArmorSpecializationTest
     }
 
     [Test]
-    public async Task LastHardShieldsAreSoft()
+    public async Task RetiredShieldSuitsCarrySpecializations()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -294,8 +294,20 @@ public sealed class WGArmorSpecializationTest
 
         await server.WaitAssertion(() =>
         {
-            foreach (var id in new[] { "ClothingOuterHardsuitViperGroupShield", "ClothingOuterHardsuitUIEnforcerMKII" })
-                Assert.That(prototypes.Index<EntityPrototype>(id).TryComp<WGSoftShieldComponent>(out _, factory), Is.True, id);
+            var suits = new (string Id, string Specialization)[]
+            {
+                ("ClothingOuterHardsuitAshenElite", "WGBlastLiner"),
+                ("ClothingOuterHardsuitNfsdExperimental", "WGSuitThrusters"),
+                ("ClothingOuterHardsuitUIEnforcerMKII", "WGPainDampener"),
+                ("ClothingOuterHardsuitViperGroupShield", "WGAblativeCoat"),
+            };
+
+            foreach (var (id, specialization) in suits)
+            {
+                var proto = prototypes.Index<EntityPrototype>(id);
+                Assert.That(proto.TryComp<PersonalShieldComponent>(out _, factory), Is.False, $"{id} still has a suit shield");
+                Assert.That(proto.Components.ContainsKey(specialization), Is.True, $"{id} lacks {specialization}");
+            }
         });
 
         await pair.CleanReturnAsync();
