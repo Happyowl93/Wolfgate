@@ -3,6 +3,7 @@ using Content.Client.Clickable;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.Humanoid;
 using Robust.Shared.Prototypes;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Configuration;
@@ -78,6 +79,8 @@ public sealed partial class BodyRigSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        // Damage visuals show the species' wounds again in their appearance update; this hides them in the same frame.
+        UpdatesAfter.Add(typeof(AppearanceSystem));
 
         _resources = BodyRigResources.For(_resManager);
         StorePlaceholderMaps();
