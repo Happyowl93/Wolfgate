@@ -9,8 +9,10 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
+using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.MouseRotator;
+using Content.Shared.Movement.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
@@ -110,7 +112,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Stamina(rig.Attacker), Is.GreaterThan(attackerStamina), "A parry winds the attacker.");
             Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "The defender's next blow is a riposte.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A parry spends its window.");
-            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 11f).Within(0.01f), "A parry gives back the raise and a little more.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 8f).Within(0.01f), "A parry gives back the raise and a little more.");
             Assert.That(rig.Def.ParryReadyAt, Is.GreaterThan(rig.Now), "The next parry needs a moment.");
 
             // The window's end is exclusive: a blow at that instant is only guarded.
@@ -576,6 +578,7 @@ public sealed class WGMeleeCombatTest
         {
             var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
             Assert.That(rotator.RotationSpeed, Is.EqualTo(90d).Within(0.01d), "Past the commit point the body turns only slowly.");
+            Assert.That(rig.Att.CommitCued, "Committing plays its cue once.");
             Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "A committed windup can still be feinted.");
 
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
@@ -597,6 +600,75 @@ public sealed class WGMeleeCombatTest
                 rig.Entities.GetNetCoordinates(ahead));
             Assert.That(rig.Combat.CanSwing(rig.Attacker, rig.AttackerKnife, heavy, true), "A heavy aimed ahead releases.");
             Assert.That(rotator.RotationSpeed, Is.EqualTo((double) float.MaxValue), "Turning is free again after the windup.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AReelingBodyCantDodge()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            // The test map has no gravity; stand the attacker on its feet and have it move.
+            rig.Entities.GetComponent<GravityAffectedComponent>(rig.Attacker).Weightless = false;
+            var mover = rig.Entities.GetComponent<InputMoverComponent>(rig.Attacker);
+
+            void Ready()
+            {
+                rig.Att.NextDodge = rig.Now;
+                mover.WishDir = new System.Numerics.Vector2(1f, 0f);
+            }
+
+            Ready();
+            Assert.That(combat.TryDodge(rig.Attacker), "A fighter on its feet dodges.");
+
+            Ready();
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The parry lands.");
+            Assert.That(combat.TryDodge(rig.Attacker), Is.False, "A parried attacker can't dodge the riposte.");
+            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
+
+            // A committed heavy can still be dodged out of before the bright rim, not after.
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
+            rig.Att.WindupStart = rig.Now - duration * 0.85;
+            rig.Att.WindupEnd = rig.Att.WindupStart + duration;
+            Ready();
+            Assert.That(combat.TryDodge(rig.Attacker), Is.False, "Past the feint cutoff the heavy is coming.");
+            rig.Att.WindupStart = rig.Now - duration * 0.6;
+            rig.Att.WindupEnd = rig.Att.WindupStart + duration;
+            Assert.That(combat.TryDodge(rig.Attacker), "Before the cutoff a dodge breaks off the windup.");
+            Assert.That(rig.Att.WindupWeapon, Is.Null);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AWindupEndsWhenItsWeaponLeavesTheHand()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            Assert.That(rig.Entities.System<SharedHandsSystem>().TryDrop(rig.Attacker, rig.AttackerKnife, checkActionBlocker: false));
+        });
+
+        await pair.Server.WaitRunTicks(1);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Att.WindupWeapon, Is.Null, "Dropping the weapon ends its windup at once.");
+            Assert.That(rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker).RotationSpeed,
+                Is.EqualTo((double) float.MaxValue), "Turning is free again.");
         });
 
         await pair.CleanReturnAsync();

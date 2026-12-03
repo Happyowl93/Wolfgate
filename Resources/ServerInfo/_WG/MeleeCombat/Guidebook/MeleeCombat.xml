@@ -27,8 +27,8 @@
   - [color=#4fa3ff]Blue wedge[/color]: a raised guard. It flashes [color=#bfe0ff]pale blue[/color] while the parry
     window is open.
   - [color=#ff4040]Red wedge[/color]: a heavy blow winding up, as wide and as long as the blow will sweep. It grows
-    until the blow lands. Halfway through it turns a [color=#ff2020]deeper red[/color]: the blow is committed and
-    can't be jabbed out. Near the end it gains a [color=#ffe0d0]bright rim[/color]: too late to feint. A thin band
+    until the blow lands. Halfway through it turns a [color=#b80000]darker, solid red[/color] with a metal scrape
+    everyone nearby hears: the blow is committed and can't be jabbed out. Near the end it gains a [color=#ffe0d0]bright rim[/color]: too late to feint. A thin band
     past its edge shows the blow's [bold]attack mode[/bold] in that mode's colour, so you can tell a Sunder coming.
 
   Under that, each fighter shows at most one ring, the most pressing:
@@ -86,7 +86,7 @@
 
   Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second,
   and only if you have a little stamina left: an exhausted fighter can still guard but can't parry. A
-  light blow that lands inside it is parried: the attacker is exposed, can't attack for a moment, slows down and
+  light blow that lands inside it is parried: the attacker is exposed, can't attack or dodge for a moment, slows down and
   loses stamina, and you get back what raising your guard cost and a little more. For the next second and a half your next light blow is a
   [bold]riposte[/bold]: it does 30% more damage and can't be parried. That bonus replaces the exposed bonus rather
   than adding to it, and a heavy blow doesn't take it. After a parry you can parry again a moment later, not at
@@ -110,7 +110,7 @@
   Press guard during your own heavy windup to [bold]feint[/bold]: the windup ends without a blow. The heavy's stamina
   is already spent and the feint costs a little more, though a feint that catches someone gives most of it back. Anyone in front of you, up to half a tile past your
   weapon's reach, who raised their guard after your windup began, and is still holding it or dropped it only a
-  moment ago, loses their parry, can't attack for a moment, and is left [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A quick parry tap
+  moment ago, loses their parry, can't attack or dodge for a moment, and is left [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A quick parry tap
   against the windup is caught too. A feint has its own cooldown, so you can't feint every heavy, and it only works
   until the bright rim shows; after that the blow is coming.
 
@@ -122,11 +122,12 @@
   Press dodge while moving to dash a short way in that direction. For a moment blows miss you completely, and the
   first blow you slip gives you a little stamina back. Each dodge soon after the last costs more stamina, so dodging
   works for escaping one blow, not for dancing around a whole fight. A dodge needs footing: with no gravity there is
-  nothing to push off.
+  nothing to push off. You can't dodge while reeling from a parry, deflection, clash or feint, and once your own heavy
+  shows its bright rim you can't dodge out of it either.
 
   ## Clashes and disarms
 
-  A heavy blow into a heavy windup that is past halfway (the deeper red wedge) [bold]clashes[/bold].
+  A heavy blow into a heavy windup that is past halfway (the darker red wedge) [bold]clashes[/bold].
   Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
   how much stamina they have left. If one side is clearly stronger, the weaker weapon is knocked out of its owner's
   hand and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment. Either way the

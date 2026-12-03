@@ -54,6 +54,7 @@ public sealed partial class WGMeleeCombatSystem
         combatant.Guarding = false;
         combatant.ParryWindowEnd = TimeSpan.Zero;
         combatant.WindupWeapon = weapon;
+        combatant.CommitCued = false;
         combatant.WindupStart = now;
         combatant.WindupEnd = now + TimeSpan.FromSeconds(MathF.Max(seconds, 0f));
         Exert(combatant);
@@ -231,8 +232,11 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
+        // A body reeling from a parry, deflection, clash or feint can't slip away from the punish, and a heavy past
+        // its feint cutoff is coming.
         var now = _timing.CurTime;
-        if (now < combatant.NextDodge)
+        if (now < combatant.NextDodge || IsAttackLocked(uid) ||
+            combatant.WindupWeapon is { } windup && FeintLocked(uid, combatant, windup))
         {
             NotReady(uid);
             return false;

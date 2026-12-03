@@ -24,7 +24,7 @@ public sealed class WGMeleeOverlay : Overlay
     private static readonly Color GuardColor = Color.FromHex("#4fa3ff").WithAlpha(0.35f);
     private static readonly Color ParryColor = Color.FromHex("#bfe0ff").WithAlpha(0.55f);
     private static readonly Color WindupColor = Color.FromHex("#ff4040").WithAlpha(0.4f);
-    private static readonly Color CommittedColor = Color.FromHex("#ff2020").WithAlpha(0.55f);
+    private static readonly Color CommittedColor = Color.FromHex("#b80000").WithAlpha(0.75f);
     private static readonly Color CommittedRimColor = Color.FromHex("#ffe0d0").WithAlpha(0.9f);
     private static readonly Color ExposedColor = Color.FromHex("#ff9a2e").WithAlpha(0.6f);
     private static readonly Color RiposteColor = Color.FromHex("#ffd75e").WithAlpha(0.8f);

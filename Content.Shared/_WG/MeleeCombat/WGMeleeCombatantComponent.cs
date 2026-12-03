@@ -81,6 +81,10 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [ViewVariables]
     public bool SwingStopped;
 
+    /// <summary>Server-side: whether this windup has already played its commit sound.</summary>
+    [ViewVariables]
+    public bool CommitCued;
+
     /// <summary>The attack mode of the blow being taken this tick, for Wolfmed's wound rules.</summary>
     [ViewVariables]
     public WGMeleeModePrototype? IncomingMode;

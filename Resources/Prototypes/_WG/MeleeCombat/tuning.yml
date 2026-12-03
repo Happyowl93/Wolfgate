@@ -17,11 +17,11 @@
     ParryWindow: 0.25
     ParryCooldown: 1
     ParryRecovery: 0.4
-    ParryStaminaRefund: 8
+    ParryStaminaRefund: 5
     ParryMinStamina: 10 # an exhausted fighter can still guard, but not parry
     ParryAttackerStamina: 15
     ParryAttackLock: 1
-    ExposedTime: 2.5
+    ExposedTime: 2
     ExposedDamageBonus: 0.25
     ExposedSpeed: 0.75
     RiposteTime: 1.5
@@ -60,7 +60,7 @@
     FeintVulnerableTime: 2.5
     FeintGuardMemory: 0.2
     FeintCatchRefund: 8
-    FeintCatchLock: 0.4
+    FeintCatchLock: 0.6
     FeintReach: 0.5
     # Clash: two heavy blows meet.
     ClashMargin: 1.25

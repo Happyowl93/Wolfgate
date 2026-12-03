@@ -72,6 +72,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         AudioParams.Default.WithVariation(0.1f));
     private static readonly SoundSpecifier DodgeSound = new SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg",
         AudioParams.Default.WithPitchScale(1.4f).WithVolume(-4f));
+    /// <summary>Heard by everyone nearby when a heavy windup commits: from here a jab no longer stops it.</summary>
+    private static readonly SoundSpecifier CommitSound = new SoundPathSpecifier("/Audio/Effects/metal_scrape1.ogg",
+        AudioParams.Default.WithPitchScale(1.3f).WithVolume(-4f));
     /// <summary>Heard only by the fighter whose dodge or parry wasn't ready, so the press doesn't feel dropped.</summary>
     private static readonly SoundSpecifier NotReadySound = new SoundPathSpecifier("/Audio/Machines/button.ogg",
         AudioParams.Default.WithVolume(-8f).WithPitchScale(1.3f));
@@ -448,9 +451,17 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                 continue;
             }
 
-            // A windup whose blow never came (the weapon left the hand, combat mode dropped) lapses.
-            if (combatant.WindupWeapon != null && now > combatant.WindupEnd + TimeSpan.FromSeconds(1))
+            // A windup ends at once when its weapon leaves the hand, and lapses if its blow never came.
+            if (combatant.WindupWeapon is { } winding &&
+                (HeldWeapon(uid) != winding || now > combatant.WindupEnd + TimeSpan.FromSeconds(1)))
                 CancelWindup(ent);
+
+            if (_net.IsServer && combatant.WindupWeapon is { } committing && !combatant.CommitCued &&
+                Committed(uid, combatant, committing))
+            {
+                combatant.CommitCued = true;
+                _audio.PlayPvs(CommitSound, uid);
+            }
             HoldWindupAim(ent);
 
             if (drain && combatant.Guarding)
