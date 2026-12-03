@@ -9,7 +9,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | Key | Default | What it does |
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
-| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
+| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, and refunds the raise plus `ParryStaminaRefund`; the exposure is the opening, so a parry grants no riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. A mode with `deflectable: false` (Sunder) isn't deflected: a fresh guard pays the held price and can break. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
 | Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, and a metal scrape heard nearby, played once per windup by the server): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. A band past the wedge's edge, and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
 | (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. Nor can an attack-locked body, or one whose own windup is past `FeintCutoffShare`. |
@@ -20,11 +20,11 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
   take it. A parry leaves `ParryRecovery` before the next.
 - **Clash**: a heavy blow into a committed heavy windup clashes. Clash power is
-  heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon is knocked from its
-  hand. Otherwise both sides reel.
+  heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon drops from its
+  hand at its feet. Otherwise both sides reel.
 - **Modes** convert damage (Stab turns most Slash to Piercing) and change armour penetration, windup, stamina, guard
   drain and clash power. They also lower Wolfmed's thresholds for their wounds: Slash for arteries and tendons, Stab
-  for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards. A mode with `minItemSize` (Sunder)
+  for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards, and can't be deflected. A mode with `minItemSize` (Sunder)
   is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
   cost; a gun opens no parry window, so it can't parry or deflect.
@@ -33,7 +33,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 - **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a
   move for `BreathDelay` recovers `BreathRegen` per second on top (server-side, on the hold-drain tick). Guarding
   and winding up count as spending; `LastExertion` records the last move.
-- NPC humanoids read telegraphs: one with the windup in its front half turns and guards a quarter second in, until
+- NPC humanoids read telegraphs: one with the windup in its front half turns and guards 0.2 to 0.4 s in (fixed per NPC and windup, so a feint can't be timed to the tick), until
   it has passed. One that takes three light blows within three seconds from its front half turns and guards for a
   moment. NPCs never parry, and an NPC doesn't swing while its reflex guard (`NpcGuardUntil`) is up.
 
@@ -68,7 +68,7 @@ back stamina on a heavy blow that hit nothing.
 `WGMeleeCombatTest` covers per-item modifiers, parry window edges and rewards, guard break, the exposed bonus,
 interrupted windups, the windup's aim lock and feint cutoff, mode conversion and size gating, wound bias, feints,
 dodges (none when weightless, attack-locked or past the feint cutoff), deflections (with a riposte, and holding when short of stamina), a deflection
-stopping the whole cleave, gun guards, clashes, the stamina floor, breath,
+stopping the whole cleave, Sunder through a fresh guard, gun guards, clashes, the stamina floor, breath,
 the cone setback, a windup ending when its weapon is dropped, the commit cue, and the NPC light-blow guard, during
 which the NPC doesn't swing.
 

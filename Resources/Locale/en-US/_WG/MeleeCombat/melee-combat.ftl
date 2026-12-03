@@ -38,7 +38,7 @@ wg-melee-mode-stab-desc = thrusts the point; pierces armour and finds organs, an
 wg-melee-mode-blunt = Strike
 wg-melee-mode-blunt-desc = crushes and staggers; tires the target and rattles skulls and joints.
 wg-melee-mode-sunder = Sunder
-wg-melee-mode-sunder-desc = hacks at armour and guards; deep penetration, heavy on stamina, light on flesh.
+wg-melee-mode-sunder-desc = hacks at armour and guards; deep penetration, a heavy blow no guard can turn aside, heavy on stamina, light on flesh.
 
 ui-options-header-wg-melee = Melee combat
 ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup to feint)

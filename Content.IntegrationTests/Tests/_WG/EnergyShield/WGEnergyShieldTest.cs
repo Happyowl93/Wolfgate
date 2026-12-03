@@ -2,6 +2,7 @@ using Content.IntegrationTests.Pair;
 using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._WG.EnergyShield;
+using Content.Shared.Armor;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -17,6 +18,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._WG.EnergyShield;
 
@@ -287,6 +289,25 @@ public sealed class WGEnergyShieldTest
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
             Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.False,
                 "Putting on heavy armor shuts a tactical field down.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task OuterArmorNamesItsShieldClass()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.ResolveDependency<IEntityManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            entities.System<SharedMapSystem>().CreateMap(out var mapId);
+            var suit = entities.SpawnEntity(HeavySuit, new MapCoordinates(0, 0, mapId));
+            var ev = new ArmorExamineEvent(new FormattedMessage());
+            entities.EventBus.RaiseLocalEvent(suit, ref ev);
+            Assert.That(ev.Msg.ToString(), Does.Contain("heavy"), "A hardsuit's armour examine names its shield class.");
         });
 
         await pair.CleanReturnAsync();

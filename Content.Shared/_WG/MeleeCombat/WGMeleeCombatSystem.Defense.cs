@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Shared.Damage.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
@@ -168,8 +167,8 @@ public sealed partial class WGMeleeCombatSystem
                 return true;
             }
 
-            // A heavy blow is too much to throw back; a fresh guard turns it aside instead.
-            deflect = true;
+            // A heavy blow is too much to throw back; a fresh guard turns it aside instead, unless it's a guard breaker.
+            deflect = mode.Deflectable;
         }
 
         var cost = damage * Stat(target, defense, WGMeleeStat.GuardStaminaRatio) * mode.GuardDrainMultiplier;
@@ -227,8 +226,8 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A light blow met fresh: the attacker is thrown open, the defender catches its breath and its next light blow is
-    /// a riposte.
+    /// A light blow met fresh: the attacker is thrown open, already the opening a riposte would give, and the defender
+    /// catches its breath.
     /// </summary>
     private void Parry(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
@@ -239,7 +238,6 @@ public sealed partial class WGMeleeCombatSystem
         _stamina.TakeStaminaDamage(defender, -(Stat(defender, defense, WGMeleeStat.ParryStaminaRefund) +
                                                Stat(defender, defense, WGMeleeStat.GuardRaiseCost)), visual: false);
 
-        defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
         defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
         defender.Comp.ParryWindowEnd = now;
         Dirty(defender);
@@ -339,7 +337,7 @@ public sealed partial class WGMeleeCombatSystem
         return damage;
     }
 
-    /// <summary>The loser of a clash: its weapon flies aside and it's left open.</summary>
+    /// <summary>The loser of a clash: its weapon drops at its feet and it's left open.</summary>
     private void Disarm(EntityUid loser, EntityUid weapon, EntityUid winner)
     {
         Expose(loser, weapon, Seconds(loser, weapon, WGMeleeStat.ExposedTime));
@@ -347,12 +345,8 @@ public sealed partial class WGMeleeCombatSystem
             loser, winner, PopupType.MediumCaution);
 
         // Moving an item out of someone else's hand doesn't predict cleanly; the server does it.
-        if (weapon == loser || !_net.IsServer || !_hands.TryDrop(loser, weapon, checkActionBlocker: false))
-            return;
-
-        var away = _transform.GetWorldPosition(loser) - _transform.GetWorldPosition(winner);
-        var side = away.LengthSquared() > 1e-6f ? new Vector2(-away.Y, away.X) / away.Length() : Vector2.UnitX;
-        _throwing.TryThrow(weapon, side * 1.5f, 6f, recoil: false, playSound: false);
+        if (weapon != loser && _net.IsServer)
+            _hands.TryDrop(loser, weapon, checkActionBlocker: false);
     }
 
     private void StopSwing(EntityUid attacker)

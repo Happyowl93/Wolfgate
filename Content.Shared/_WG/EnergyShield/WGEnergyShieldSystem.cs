@@ -2,6 +2,7 @@ using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared.Armor;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Emp;
@@ -74,6 +75,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         SubscribeLocalEvent<WGEnergyShieldComponent, EmpPulseEvent>(OnEmp);
         SubscribeLocalEvent<WGEnergyShieldComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<WGEnergyShieldComponent, InventoryRelayedEvent<SelfBeforeGunShotEvent>>(OnWearerShoot);
+        SubscribeLocalEvent<ArmorComponent, ArmorExamineEvent>(OnArmorExamine);
 
         // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself.
         SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
@@ -99,7 +101,9 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (GetWornArmorClass(wearer.Value) > ent.Comp.MaxArmorClass)
         {
             args.Cancelled = true;
-            args.Popup = Loc.GetString("wg-energy-shield-too-heavy");
+            args.Popup = Loc.GetString("wg-energy-shield-too-heavy",
+                ("worn", ArmorClassName(GetWornArmorClass(wearer.Value))),
+                ("max", ArmorClassName(ent.Comp.MaxArmorClass)));
         }
     }
 
@@ -151,6 +155,17 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     {
         if (_timing.CurTime < ent.Comp.RechargeAt)
             args.RegenRate = 0f;
+    }
+
+    /// <summary>Names an outer suit's armour class in its armour examine, so a wearer knows which emitters form over it.</summary>
+    private void OnArmorExamine(Entity<ArmorComponent> ent, ref ArmorExamineEvent args)
+    {
+        if (!TryComp<ClothingComponent>(ent, out var clothing) || (clothing.Slots & SlotFlags.OUTERCLOTHING) == 0)
+            return;
+
+        args.Msg.PushNewline();
+        args.Msg.AddMarkupOrThrow(Loc.GetString("wg-energy-shield-armor-class",
+            ("class", ArmorClassName(GetArmorClass(ent)))));
     }
 
     /// <summary>A gun fired from inside the field puts off its recharge, so a gunner can't shoot and refill at once.</summary>

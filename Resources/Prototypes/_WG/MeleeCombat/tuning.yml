@@ -30,7 +30,7 @@
     LightStaminaCost: 3
     HeavyStaminaCost: 10
     WindupTime: 0.6
-    WindupMin: 0.3
+    WindupMin: 0.4
     WindupMax: 1
     WindupSpeed: 0.9
     HeavyDamageMultiplier: 1.75

@@ -110,7 +110,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.IsExposed(rig.Attacker), "A parried attacker is exposed.");
             Assert.That(combat.IsAttackLocked(rig.Attacker), "A parried attacker can't attack for a moment.");
             Assert.That(rig.Stamina(rig.Attacker), Is.GreaterThan(attackerStamina), "A parry winds the attacker.");
-            Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "The defender's next blow is a riposte.");
+            Assert.That(rig.Def.RiposteUntil, Is.LessThanOrEqualTo(rig.Now), "A parry's opening is the exposure; it grants no riposte.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A parry spends its window.");
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 8f).Within(0.01f), "A parry gives back the raise and a little more.");
             Assert.That(rig.Def.ParryReadyAt, Is.GreaterThan(rig.Now), "The next parry needs a moment.");
@@ -446,6 +446,41 @@ public sealed class WGMeleeCombatTest
             Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
                 new List<EntityUid> { rig.Defender, bystander }, coords));
             Assert.That(rig.Total(bystander), Is.GreaterThan(health), "An undefended cleave lands on everyone in it.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SunderBreaksThroughAFreshGuard()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        // Armed, so the guard isn't paying the bare-handed double.
+        var rig = await Setup(pair, defenderArmed: true);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            var modes = rig.Entities.EnsureComponent<WGMeleeModesComponent>(rig.AttackerKnife);
+            modes.Modes = new List<ProtoId<WGMeleeModePrototype>> { "WGMeleeModeSunder" };
+            Assert.That(combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeSunder"));
+            rig.Att.Releasing = true;
+
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(rig.Def.ParryWindowEnd, Is.GreaterThan(rig.Now));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A rested guard still stops it.");
+            Assert.That(combat.IsAttackLocked(rig.Attacker), Is.False, "A Sunder heavy isn't deflected.");
+            Assert.That(rig.Def.RiposteUntil, Is.LessThanOrEqualTo(rig.Now), "...so it earns no riposte.");
+
+            // Without the stamina for a held guard's price, a fresh guard breaks under it.
+            combat.LowerGuard(rig.Defender);
+            rig.Def.ParryReadyAt = rig.Now;
+            var stamina = rig.Entities.GetComponent<StaminaComponent>(rig.Defender);
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, stamina.CritThreshold - 23f - stamina.StaminaDamage);
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(rig.Def.ParryWindowEnd, Is.GreaterThan(rig.Now), "There is enough left to parry.");
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), Is.False, "The Sunder breaks the guard.");
+            Assert.That(combat.IsExposed(rig.Defender));
         });
 
         await pair.CleanReturnAsync();
@@ -852,7 +887,8 @@ public sealed class WGMeleeCombatTest
         await server.WaitRunTicks(Ticks(0.1));
         await server.WaitAssertion(() => Assert.That(rig.Def.Guarding, Is.False, "An NPC takes a moment to react."));
 
-        await server.WaitRunTicks(Ticks(0.3));
+        // Reactions vary between 0.2 and 0.4 s into the windup.
+        await server.WaitRunTicks(Ticks(0.45));
         await server.WaitAssertion(() =>
         {
             Assert.That(rig.Def.Guarding, "An NPC facing a windup guards against it.");

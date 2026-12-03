@@ -26,7 +26,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
   medium up to 40%, heavy above, counting what an inserted armour plate absorbs. `WGShieldArmorClass` on a suit
   overrides it. Running fields are checked every half second, so a plate slotted into a worn suit shuts the field
-  down at once.
+  down at once. An outer suit's armour examine names its class, and an emitter that won't form names what you wear
+  and what it allows.
 - A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and at most every ten
   seconds a popup says melee gets in.
 

@@ -29,8 +29,9 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
     /// <summary>Degrees in front of an NPC in which it sees a windup; blows from behind catch it unguarded.</summary>
     private const float VisionArc = 180f;
 
-    /// <summary>How far into a windup an NPC reacts to it.</summary>
-    private static readonly TimeSpan Reaction = TimeSpan.FromSeconds(0.25);
+    /// <summary>How far into a windup an NPC reacts to it: each NPC picks its own moment in this range per windup.</summary>
+    private static readonly TimeSpan MinReaction = TimeSpan.FromSeconds(0.2);
+    private static readonly TimeSpan MaxReaction = TimeSpan.FromSeconds(0.4);
 
     /// <summary>How long after a blow lands an NPC keeps its guard up.</summary>
     private static readonly TimeSpan Linger = TimeSpan.FromSeconds(0.4);
@@ -97,6 +98,16 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
             npc.Comp.NpcGuardUntil = until;
     }
 
+    /// <summary>
+    /// An NPC's reaction time to one windup: fixed for that pair, so it doesn't reroll every check, but different from
+    /// one windup to the next so a feint can't be timed to the tick.
+    /// </summary>
+    private static TimeSpan Reaction(EntityUid npc, TimeSpan windupStart)
+    {
+        var roll = (uint) HashCode.Combine(npc, windupStart.Ticks) % 1000u / 999f;
+        return MinReaction + (MaxReaction - MinReaction) * roll;
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -121,13 +132,14 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
         var attackers = EntityQueryEnumerator<WGMeleeCombatantComponent>();
         while (attackers.MoveNext(out var attacker, out var winding))
         {
-            if (winding.WindupWeapon is not { } weapon || now - winding.WindupStart < Reaction)
+            if (winding.WindupWeapon is not { } weapon || now - winding.WindupStart < MinReaction)
                 continue;
 
             var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range + 0.5f : 2f;
             foreach (var npc in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(attacker).Coordinates, range))
             {
-                if (npc.Owner == attacker || npc.Comp.Guarding || !IsNpc(npc) || !CanGuard(npc) ||
+                if (npc.Owner == attacker || npc.Comp.Guarding || !IsNpc(npc) ||
+                    now - winding.WindupStart < Reaction(npc, winding.WindupStart) || !CanGuard(npc) ||
                     !_combat.Faces(npc, attacker, VisionArc))
                     continue;
 

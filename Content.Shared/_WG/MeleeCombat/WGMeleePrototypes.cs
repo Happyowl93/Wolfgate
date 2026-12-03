@@ -183,6 +183,10 @@ public sealed partial class WGMeleeModePrototype : IPrototype
     [DataField]
     public float GuardDrainMultiplier = 1f;
 
+    /// <summary>Whether a fresh guard can deflect this mode's heavy blow; if not, it pays as a held guard would.</summary>
+    [DataField]
+    public bool Deflectable = true;
+
     /// <summary>Stamina the target loses per point of damage that lands.</summary>
     [DataField]
     public float StaggerStamina;

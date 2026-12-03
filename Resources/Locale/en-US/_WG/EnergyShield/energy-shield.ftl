@@ -1,5 +1,5 @@
 wg-energy-shield-already-running = Another energy shield is already running on you.
-wg-energy-shield-too-heavy = Your armor is too heavy for the field to form.
+wg-energy-shield-too-heavy = Your {$worn} armor is too heavy; this field forms over {$max} armor or lighter.
 wg-energy-shield-disrupted = Your armor disrupts the energy shield, and it shuts down.
 wg-energy-shield-collapse-self = Your energy shield collapses!
 wg-energy-shield-collapse-others = {CAPITALIZE(THE($wearer))}'s energy shield collapses!
@@ -12,6 +12,8 @@ wg-energy-shield-examine-armor = It forms over [color=yellow]{$class}[/color] ar
 wg-energy-shield-examine-emp = An EMP [color=red]collapses[/color] it.
 wg-energy-shield-examine-emp-hardened = It keeps [color=yellow]{$percent}%[/color] of its charge through an EMP.
 wg-energy-shield-examine-slow = While on, it slows its wearer by [color=yellow]{$percent}%[/color].
+
+wg-energy-shield-armor-class = Energy shields count this as [color=yellow]{$class}[/color] armor.
 
 wg-energy-shield-class-light = light
 wg-energy-shield-class-medium = medium

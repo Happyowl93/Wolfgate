@@ -35,7 +35,7 @@
 
   - [color=#ff9a2e]Solid orange ring[/color]: the fighter is [bold]exposed[/bold].
   - [color=#b05cff]Dashed purple ring[/color]: the fighter fell for a feint and is [bold]vulnerable[/bold].
-  - [color=#ffd75e]Small gold ring[/color]: the fighter just parried and their next light blow is a
+  - [color=#ffd75e]Small gold ring[/color]: the fighter just deflected a heavy blow and their next light blow is a
     [bold]riposte[/bold].
 
   Your stamina is the usual stamina bar. Watch it: the fighter with more of it can keep guarding, swinging and
@@ -82,21 +82,24 @@
   firing a gun from inside it. Against
   someone behind a personal energy shield, close in and stay close.
 
-  ## Parry and riposte
+  ## Parry, deflect and riposte
 
   Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second,
   and only if you have a little stamina left: an exhausted fighter can still guard but can't parry. A
   light blow that lands inside it is parried: the attacker is exposed, can't attack or dodge for a moment, slows down and
-  loses stamina, and you get back what raising your guard cost and a little more. For the next second and a half your next light blow is a
-  [bold]riposte[/bold]: it does 30% more damage and can't be parried. That bonus replaces the exposed bonus rather
-  than adding to it, and a heavy blow doesn't take it. After a parry you can parry again a moment later, not at
-  once.
+  loses stamina, and you get back what raising your guard cost and a little more. The exposed attacker is your
+  opening. After a parry you can parry again a moment later, not at once.
 
   A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
   turns it aside for half the usual guard cost, a third of what holding guard against it would cost, and gives back
   what raising it cost. The attacker staggers, loses some stamina and can't attack for a moment, and the blow stops
   there: it cleaves no one else beside you. Nobody is disarmed. A deflection always holds, even when it costs more
-  stamina than you have left, and your next light blow is a [bold]riposte[/bold], as after a parry.
+  stamina than you have left. For the next second and a half your next light blow is a [bold]riposte[/bold]: it does
+  30% more damage and can't be parried. That bonus replaces the exposed bonus rather than adding to it, and a heavy
+  blow doesn't take it.
+
+  A [bold]Sunder[/bold] heavy can't be deflected: a fresh guard pays for it as a held one would, and it can break.
+  Read the band on its wedge and dodge it, clash it or step out of reach.
 
   Holding guard all the time wastes the parry. Raise it as the blow comes.
 
@@ -130,7 +133,7 @@
   A heavy blow into a heavy windup that is past halfway (the darker red wedge) [bold]clashes[/bold].
   Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
   how much stamina they have left. If one side is clearly stronger, the weaker weapon is knocked out of its owner's
-  hand and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment. Either way the
+  hand to the floor at their feet, and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment. Either way the
   heavy blow stops there and hits no one else.
 
   ## Attack modes
@@ -146,15 +149,15 @@
     winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
   - [bold]Strike[/bold]: crushes and staggers. Every blow that lands also tires the target, and it rattles skulls and
     joints into concussions and dislocations. Stronger in a clash.
-  - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration and twice the guard drain, but less
-    damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash. Only weapons of normal size or
+  - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration, twice the guard drain, and a heavy
+    blow no guard can deflect, but less damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash. Only weapons of normal size or
     larger, or ones made to be wielded in both hands, can sunder; knives and fists can't.
 
   The wounds each mode favours are described in [textlink="Wounds" link="WGWounds"].
 
   ## Fighting creatures
 
-  Humanoid NPCs read telegraphs too: one that can see your heavy windup will turn toward you after a moment and raise
+  Humanoid NPCs read telegraphs too: one that can see your heavy windup will turn toward you after a moment (a little sooner or later each time) and raise
   its guard until the blow has passed, and one that takes three light blows in a row from in front guards against
   them for a moment. They guard but never parry, they don't swing out of that guard, and they can't see a windup or a blow
   behind them.
