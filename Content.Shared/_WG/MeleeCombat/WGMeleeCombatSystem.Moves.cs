@@ -62,8 +62,9 @@ public sealed partial class WGMeleeCombatSystem
         SetTurnSpeed(user, Stat(user, weapon, WGMeleeStat.WindupTurnSpeed));
 
         _audio.PlayPredicted(WindupSound, user, user);
-        _popup.PopupPredicted(null, Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon)), user, user,
-            PopupType.SmallCaution);
+        var mode = Loc.GetString(CurrentMode(user, weapon).Name);
+        _popup.PopupPredicted(null, Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon), ("mode", mode)),
+            user, user, PopupType.SmallCaution);
         return true;
     }
 
@@ -250,9 +251,10 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         var direction = _mover.GetWishDir(uid);
-        direction = direction.LengthSquared() > 1e-4f
-            ? Vector2.Normalize(direction)
-            : -_transform.GetWorldRotation(uid).ToWorldVec();
+        if (direction.LengthSquared() <= 1e-4f)
+            return false;
+
+        direction = Vector2.Normalize(direction);
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
         CancelWindup((uid, combatant));

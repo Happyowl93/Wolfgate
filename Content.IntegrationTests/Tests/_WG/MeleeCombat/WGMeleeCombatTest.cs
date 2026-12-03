@@ -395,6 +395,23 @@ public sealed class WGMeleeCombatTest
             Assert.That(deflectCost, Is.GreaterThan(3f), "The blow costs more than the raise.");
             Assert.That(rig.Stamina(rig.Defender) - stamina, Is.EqualTo(deflectCost * 3f).Within(0.05f),
                 "A held guard pays 1.5x for a heavy, a deflection 0.5x.");
+            Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "A deflection earns a riposte.");
+
+            // A deflection that costs more than is left still holds, and the fighter stays on its feet.
+            Assert.That(deflectCost, Is.GreaterThan(10f), "The deflection must cost more than a parry needs left.");
+            combat.LowerGuard(rig.Defender);
+            rig.Def.ParryReadyAt = rig.Now;
+            var staminaComp = rig.Entities.GetComponent<StaminaComponent>(rig.Defender);
+            var left = (10f + deflectCost) / 2f;
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender,
+                staminaComp.CritThreshold - (left + 3f) - staminaComp.StaminaDamage);
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(rig.Def.ParryWindowEnd, Is.GreaterThan(rig.Now), "There is just enough left to parry.");
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true),
+                "A timed deflection holds even when it costs more than is left.");
+            Assert.That(rig.Def.Guarding, "The guard doesn't break.");
+            Assert.That(combat.IsExposed(rig.Defender), Is.False);
+            Assert.That(staminaComp.Critical, Is.False, "The deflection only winds the defender.");
         });
 
         await pair.CleanReturnAsync();
@@ -427,6 +444,37 @@ public sealed class WGMeleeCombatTest
             Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
                 new List<EntityUid> { rig.Defender, bystander }, coords));
             Assert.That(rig.Total(bystander), Is.GreaterThan(health), "An undefended cleave lands on everyone in it.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AGunGuardsLikeBareHands()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            var hands = rig.Entities.System<SharedHandsSystem>();
+            var gun = rig.Entities.Spawn("WeaponPistolMk58", rig.Coords);
+            rig.Entities.EnsureComponent<MeleeWeaponComponent>(gun);
+            Assert.That(hands.TryPickup(rig.Defender, gun, checkActionBlocker: false, animate: false));
+            Assert.That(combat.HeldWeapon(rig.Defender), Is.EqualTo(gun), "The gun's stock is the defender's weapon.");
+
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)), "A gunner can raise a guard.");
+            Assert.That(rig.Def.ParryWindowEnd, Is.LessThanOrEqualTo(rig.Now), "...but a gun opens no parry window.");
+            var stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The stock blocks the blow.");
+            Assert.That(combat.IsExposed(rig.Attacker), Is.False, "Nothing is parried.");
+            var withGun = rig.Stamina(rig.Defender) - stamina;
+
+            Assert.That(hands.TryDrop(rig.Defender, gun, checkActionBlocker: false));
+            stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false));
+            Assert.That(withGun, Is.EqualTo(rig.Stamina(rig.Defender) - stamina).Within(0.01f), "A gun guards at the bare-handed cost.");
         });
 
         await pair.CleanReturnAsync();
@@ -661,6 +709,11 @@ public sealed class WGMeleeCombatTest
             Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.Attacker, fists, rig.Defender));
             Assert.That(rig.Def.Guarding, "The third in a row does.");
             Assert.That(rig.Def.ParryWindowEnd, Is.LessThanOrEqualTo(rig.Def.GuardRaisedAt), "A reflex guard never parries.");
+
+            var own = rig.Combat.HeldWeapon(rig.Defender);
+            var swing = new LightAttackEvent(rig.Entities.GetNetEntity(rig.Attacker), rig.Entities.GetNetEntity(own),
+                rig.Entities.GetNetCoordinates(rig.Entities.GetComponent<TransformComponent>(rig.Attacker).Coordinates));
+            Assert.That(rig.Combat.CanSwing(rig.Defender, own, swing, false), Is.False, "An NPC doesn't swing out of its reflex guard.");
         });
 
         await pair.CleanReturnAsync();

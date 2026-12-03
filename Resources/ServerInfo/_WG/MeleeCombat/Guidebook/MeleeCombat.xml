@@ -28,7 +28,8 @@
     window is open.
   - [color=#ff4040]Red wedge[/color]: a heavy blow winding up, as wide and as long as the blow will sweep. It grows
     until the blow lands. Halfway through it turns a [color=#ff2020]deeper red[/color]: the blow is committed and
-    can't be jabbed out. Near the end it gains a [color=#ffe0d0]bright rim[/color]: too late to feint.
+    can't be jabbed out. Near the end it gains a [color=#ffe0d0]bright rim[/color]: too late to feint. A thin band
+    past its edge shows the blow's [bold]attack mode[/bold] in that mode's colour, so you can tell a Sunder coming.
 
   Under that, each fighter shows at most one ring, the most pressing:
 
@@ -67,7 +68,8 @@
   Raising your guard costs a little stamina, which a parry or deflection gives back, so raising it on every
   feint you suspect adds up. Guarding slows you down and drains stamina slowly while held. Blocking a blow costs stamina according to how hard
   it hit, and a heavy blow costs half as much again: holding guard against heavies is a losing trade, so deflect,
-  dodge or clash them instead. With bare hands, guarding costs twice as much.
+  dodge or clash them instead. With bare hands or a gun, guarding costs twice as much, and a gun's
+  stock can block but can't parry or deflect: draw a blade, or back off, when someone closes in.
 
   If your stamina runs out while guarding, your [bold]guard breaks[/bold]: the blow lands and you are exposed for a
   couple of seconds.
@@ -93,7 +95,8 @@
   A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
   turns it aside for half the usual guard cost, a third of what holding guard against it would cost, and gives back
   what raising it cost. The attacker staggers, loses some stamina and can't attack for a moment, and the blow stops
-  there: it cleaves no one else beside you. Nobody is disarmed.
+  there: it cleaves no one else beside you. Nobody is disarmed. A deflection always holds, even when it costs more
+  stamina than you have left, and your next light blow is a [bold]riposte[/bold], as after a parry.
 
   Holding guard all the time wastes the parry. Raise it as the blow comes.
 
@@ -152,6 +155,7 @@
 
   Humanoid NPCs read telegraphs too: one that can see your heavy windup will turn toward you after a moment and raise
   its guard until the blow has passed, and one that takes three light blows in a row from in front guards against
-  them for a moment. They guard but never parry, and they can't see a windup or a blow behind them.
+  them for a moment. They guard but never parry, they don't swing out of that guard, and they can't see a windup or a blow
+  behind them.
   Feint them, flank them, or catch them while they are busy with someone else.
 </Document>

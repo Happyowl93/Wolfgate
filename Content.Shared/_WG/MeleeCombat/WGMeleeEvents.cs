@@ -41,7 +41,7 @@ public static class WGMeleeKeys
     /// <summary>Held to guard; tapped in time to parry; pressed during a windup to feint.</summary>
     public static readonly BoundKeyFunction WGMeleeGuard = "WGMeleeGuard";
 
-    /// <summary>Dashes the way the body is moving, or back.</summary>
+    /// <summary>Dashes the way the body is moving.</summary>
     public static readonly BoundKeyFunction WGMeleeDodge = "WGMeleeDodge";
 
     /// <summary>Cycles the held weapon's attack mode.</summary>

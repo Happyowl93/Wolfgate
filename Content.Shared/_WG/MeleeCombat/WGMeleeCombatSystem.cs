@@ -274,6 +274,10 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         combatant.SwingStopped = false;
         var now = _timing.CurTime;
 
+        // An NPC holding a reflex guard keeps it up instead of swinging out of it.
+        if (combatant.Guarding && now < combatant.NpcGuardUntil)
+            return false;
+
         switch (attack)
         {
             case HeavyAttackEvent:

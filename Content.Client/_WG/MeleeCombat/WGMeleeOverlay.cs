@@ -11,7 +11,7 @@ namespace Content.Client._WG.MeleeCombat;
 /// <summary>
 /// Telegraphs melee states under each fighter: a blue arc for a raised guard, a red wedge the size of the heavy blow's
 /// real reach and arc that grows as it winds up, deepens once committed and gains a bright rim once too late to feint,
-/// and one status ring:
+/// edged in the colour of its attack mode, and one status ring:
 /// orange while exposed, else dashed purple while vulnerable, else gold while a riposte is ready.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
@@ -39,6 +39,11 @@ public sealed class WGMeleeOverlay : Overlay
 
     private readonly Vector2[] _vertices = new Vector2[Segments + 3];
     private readonly Vector2[] _dashes = new Vector2[Dashes * 2];
+    private readonly Vector2[] _band = new Vector2[(Segments + 1) * 2];
+
+    /// <summary>Gap and width of the mode-coloured band just past a heavy wedge's edge.</summary>
+    private const float ModeBandGap = 0.03f;
+    private const float ModeBandWidth = 0.08f;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
@@ -88,6 +93,11 @@ public sealed class WGMeleeOverlay : Overlay
                 DrawWedge(handle, position, rotation, arc, radius, fill);
                 if (_combat.FeintLocked(uid, combatant, windup))
                     DrawWedgeOutline(handle, position, rotation, arc, radius, CommittedRimColor);
+
+                // The mode tells the defender what is coming: a Sunder is one to dodge, not guard.
+                var modeColor = _combat.CurrentMode(uid, windup).Color.WithAlpha(0.9f);
+                DrawArcBand(handle, position, rotation, arc, radius + ModeBandGap, radius + ModeBandGap + ModeBandWidth,
+                    modeColor);
             }
 
             // Only the most pressing status: an exposed or vulnerable ring hides the riposte one.
@@ -143,6 +153,21 @@ public sealed class WGMeleeOverlay : Overlay
         FillVertices(center, facing, arcDegrees, radius);
         _vertices[Segments + 2] = center;
         handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, _vertices, color);
+    }
+
+    /// <summary>A thin curved strip along a wedge's arc, between two radii.</summary>
+    private void DrawArcBand(DrawingHandleWorld handle, Vector2 center, Angle facing, float arcDegrees, float inner,
+        float outer, Color color)
+    {
+        var half = MathHelper.DegreesToRadians(arcDegrees) / 2f;
+        for (var i = 0; i <= Segments; i++)
+        {
+            var direction = (facing + new Angle(-half + 2f * half * i / Segments)).ToWorldVec();
+            _band[i * 2] = center + direction * inner;
+            _band[i * 2 + 1] = center + direction * outer;
+        }
+
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleStrip, _band, color);
     }
 
     /// <summary>The wedge's centre, then its arc from one edge to the other.</summary>

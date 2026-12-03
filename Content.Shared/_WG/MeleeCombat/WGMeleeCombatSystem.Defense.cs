@@ -3,6 +3,7 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Wieldable.Components;
 
 namespace Content.Shared._WG.MeleeCombat;
@@ -45,6 +46,8 @@ public sealed partial class WGMeleeCombatSystem
 
         var now = _timing.CurTime;
         var weapon = HeldWeapon(uid);
+        // A gun's stock blocks, but it's no fencing weapon.
+        parry &= !HasComp<GunComponent>(weapon);
         combatant.GuardRaisedAt = now;
         Exert(combatant);
         Wind(uid, Stat(uid, weapon, WGMeleeStat.GuardRaiseCost));
@@ -170,7 +173,7 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         var cost = damage * Stat(target, defense, WGMeleeStat.GuardStaminaRatio) * mode.GuardDrainMultiplier;
-        if (defense == target)
+        if (defense == target || HasComp<GunComponent>(defense))
             cost *= Stat(target, defense, WGMeleeStat.UnarmedGuardMultiplier);
         if (vulnerable)
             cost *= 2f;
@@ -179,15 +182,17 @@ public sealed partial class WGMeleeCombatSystem
         else if (heavy)
             cost *= Stat(target, defense, WGMeleeStat.HeavyGuardDrain);
 
+        // A timed deflection always holds; its cost only winds the defender.
+        if (deflect)
+        {
+            Wind(target, cost, attacker, weapon);
+            Deflect(attacker, weapon, (target, defender), defense);
+            return true;
+        }
+
         if (!TryComp<StaminaComponent>(target, out var stamina) ||
             _stamina.TryTakeStamina(target, cost, stamina, attacker, weapon))
         {
-            if (deflect)
-            {
-                Deflect(attacker, weapon, (target, defender), defense);
-                return true;
-            }
-
             _audio.PlayPredicted(GuardSound, target, attacker);
             Defended(target, attacker, weapon, WGMeleeDefense.Guarded);
             return true;
@@ -246,8 +251,8 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A heavy blow turned aside by a fresh guard: the attacker staggers, the swing goes no further, and the guard holds
-    /// cheaply and gets back what raising it cost.
+    /// A heavy blow turned aside by a fresh guard: the attacker staggers, the swing goes no further, the guard holds
+    /// cheaply and gets back what raising it cost, and the defender's next light blow is a riposte.
     /// </summary>
     private void Deflect(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
@@ -257,6 +262,7 @@ public sealed partial class WGMeleeCombatSystem
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
 
         defender.Comp.ParryWindowEnd = _timing.CurTime;
+        defender.Comp.RiposteUntil = _timing.CurTime + Seconds(defender, defense, WGMeleeStat.RiposteTime);
         Dirty(defender);
 
         _audio.PlayPredicted(ParrySound, defender, attacker);

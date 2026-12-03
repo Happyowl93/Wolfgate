@@ -32,7 +32,7 @@
     WindupTime: 0.6
     WindupMin: 0.3
     WindupMax: 1
-    WindupSpeed: 0.75
+    WindupSpeed: 0.9
     HeavyDamageMultiplier: 1.75
     HeavyArmorPenetration: 0.15
     InterruptStamina: 10

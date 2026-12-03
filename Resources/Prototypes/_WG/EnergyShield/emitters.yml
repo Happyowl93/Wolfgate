@@ -121,7 +121,7 @@
   parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
   id: WGEnergyShieldSyndicate
   name: overclocked energy shield emitter
-  description: A black-market emitter with hardened coils. It recovers quickly, rides out half an EMP, and holds over medium armor.
+  description: A black-market emitter with hardened coils. It recovers quickly, keeps a quarter of its charge through an EMP, and holds over medium armor.
   components:
   - type: Sprite
     layers:

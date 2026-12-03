@@ -9,8 +9,8 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | Key | Default | What it does |
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
-| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, and the attacker staggers. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (deeper red): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. The blow goes along the facing, not to the cursor. |
+| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (deeper red): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. A band past the wedge's edge, and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. |
 | (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
@@ -26,7 +26,8 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   drain and clash power. They also lower Wolfmed's thresholds for their wounds: Slash for arteries and tendons, Stab
   for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards. A mode with `minItemSize` (Sunder)
   is left out of a weapon's auto modes when it's smaller and not wieldable.
-- Light swings cost a little stamina each. Unarmed bodies guard at double cost.
+- Light swings cost a little stamina each. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
+  cost; a gun opens no parry window, so it can't parry or deflect.
 - Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
   goes through `Wind`, which stops just short of the crit threshold. Only stun weapons knock a fighter down.
 - **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a
@@ -34,8 +35,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   and winding up count as spending; `LastExertion` records the last move.
 - NPC humanoids read telegraphs: one with the windup in its front half turns and guards a quarter second in, until
   it has passed. One that takes three light blows within three seconds from its front half turns and guards for a
-  moment. NPCs never
-  parry.
+  moment. NPCs never parry, and an NPC doesn't swing while its reflex guard (`NpcGuardUntil`) is up.
 
 Entry points:
 
@@ -67,8 +67,9 @@ back stamina on a heavy blow that hit nothing.
 
 `WGMeleeCombatTest` covers per-item modifiers, parry window edges and rewards, guard break, the exposed bonus,
 interrupted windups, the windup's aim lock and feint cutoff, mode conversion and size gating, wound bias, feints,
-dodges (none when weightless), deflections, a deflection stopping the whole cleave, clashes, the stamina floor, breath,
-the cone setback and the NPC light-blow guard.
+dodges (none when weightless), deflections (with a riposte, and holding when short of stamina), a deflection
+stopping the whole cleave, gun guards, clashes, the stamina floor, breath,
+the cone setback and the NPC light-blow guard, during which the NPC doesn't swing.
 
 ## Credits
 
