@@ -26,6 +26,7 @@ Each specialization is one small, reusable component on the suit. Most hook a po
 | **Ablative coat** | The first burn after a lull is soaked, then the coat needs time to recover | a small charge pool for one damage group or type |
 
 Rules of thumb:
+- Every main faction has at least one combat suit that manages bleeds (auto-tourniquet or trauma gel).
 - A specialization costs budget like speed does. Strong ones, like limb lock or ricochet, go on high-tier or rule-of-cool suits.
 - One headline specialization per suit, two at most. If a suit does everything, nothing feels special.
 - Every specialization needs a counter, and the counter should be a weapon choice: AP rounds beat ricochet, and so on.
@@ -40,7 +41,7 @@ current armour (Blunt / Slash / Piercing / Heat, damage taken).
 | Suit | Current | Specialization | Why |
 |---|---|---|---|
 | M82c generalist | 0.6 / 0.6 / 0.6 / 0.7 | **Spall liner** | Standard issue that keeps marines out of surgery |
-| M82b burn / environment | 0.7 / 0.65 / 0.75 / 0.4 | **Sealed layer** | Already the NBC suit; no chem burns or infection |
+| M82b burn / environment | 0.7 / 0.65 / 0.75 / 0.4 | **Sealed layer** + auto-tourniquet | Already the NBC suit; no chem burns or infection. The corpsman suit is TSF's bleed suit |
 | M86 Mk.3 heavy | 0.5 / 0.5 / 0.5 / 0.6 | **Bone plating** | The slow tank shrugs off fractures and dislocations |
 | M86 Mk.4 fast heavy | 0.65 / 0.6 / 0.6 / 0.65 | **Shock absorbers** | Moves fast, so it's built to take falls and blunt hits |
 | M92-X | 0.7 / 0.7 / 0.7 / 0.6 | **Built-in energy shield** (Aegis grade) | The spec-ops suit keeps its shield, on the EnergyShield rules |
@@ -53,7 +54,7 @@ current armour (Blunt / Slash / Piercing / Heat, damage taken).
 | SCAF burn | 0.7 / 0.7 / 0.65 / 0.45 | **Ablative coat** | Cheap, rough-and-ready laser protection |
 | CV-32 anti-ballistic | 0.75 / 0.65 / 0.4 / 0.7 | **Spall liner** | Rounds stop in the plate instead of in you |
 | CV-280 skirmisher | 0.7 / 0.65 / 0.6 / 0.75 | **Limb lock** (light) | A boarder who keeps their limbs in close quarters |
-| CV-53 | 0.75 / 0.75 / 0.7 / 0.7 | **Blast liner** | Built for hostile environments; replaces its retired shield |
+| CV-53 | 0.75 / 0.75 / 0.7 / 0.7 | **Blast liner** + auto-tourniquet | Built for hostile environments; the tourniquet keeps part of its retired shield's bleed stop |
 | CV-82 fast medic | 0.65 / 0.6 / 0.6 / 0.6 | **Auto-tourniquet** | The medic who doesn't bleed out while working |
 | CV-67 Vizier (commander) | 0.35 / 0.35 / 0.27 / 0.4 | **Concussion ward** + **trauma gel** ("Commander's Weave") | A boarding-squad leader who stays upright and doesn't bleed out |
 | Juggernaut | 0.2 across | Ricochet, plus **limb lock** | Rule of cool: nothing small gets through, nothing comes off |
@@ -75,7 +76,7 @@ The VG line is already strongly anti-slash (several suits take 0.34 Slash), whic
 | Suit | Current | Specialization | Why |
 |---|---|---|---|
 | L-10 / L-10-A lightsuits | 0.8 / 0.8 / 0.8 / 0.75 | **Sealed layer** (frostbite) | Light naval suits built for the cold |
-| M-10 scoutsuit | 0.8 / 0.8 / 0.7 / 0.7 | **Pain dampener** | A scout who keeps moving when hit |
+| M-10 scoutsuit | 0.8 / 0.8 / 0.7 / 0.7 | **Pain dampener** + auto-tourniquet | A scout who keeps moving when hit, with no medic nearby |
 | L-27 tacsuit | 0.6 / 0.7 / 0.45 / 0.65 | **Spall liner** | The line infantry suit |
 | L-30 / UF-16 commissar | 0.6 / 0.45 / 0.4 / 0.8 and 0.55 / 0.4 / 0.35 / 0.75 | **Wound ward (concussion)** + pain dampener | The commissar stays upright and in charge |
 
@@ -86,7 +87,7 @@ The VG line is already strongly anti-slash (several suits take 0.34 Slash), whic
 | Engineering hardsuit | 0.8 / 0.8 / 0.65 / 0.6 | **Insulation** + bone plating (crush) | Electrical and industrial accidents |
 | Pilot voidsuit | 0.8 / 0.8 / 0.65 / 0.6 | **Shock absorbers** | Built for hard landings |
 | ENFORCER | 0.5 / 0.45 / 0.4 / 0.65 | **Insulation** | Security that's ready for stun weapons and shock traps |
-| ENFORCER MKII | 0.7 / 0.75 / 0.6 / 0.5 | **Pain dampener** | Replaces its retired shield |
+| ENFORCER MKII | 0.7 / 0.75 / 0.6 / 0.5 | **Trauma gel** | Keeps its retired shield's bleed stop, for arterial cuts |
 | VK-1 experimental (Director) | 0.35 / 0.35 / 0.45 / 0.5 | **Ricochet plating** | A corporate prototype with rule-of-cool plating |
 
 ### Smaller factions
@@ -178,7 +179,7 @@ specializations at most": their extras are tools for treating others, not more p
 | VG RIPPER (faction) | Tendon Guards (existing) + Steady Hands + Plasma Reserve |
 | Armed Trauma T-23 (faction) | Auto-Tourniquet (existing) + Steady Hands + Plasma Reserve |
 | Armed Trauma T-53 (faction) | Trauma Gel (existing) + Emergency Stasis Weave + Plasma Reserve |
-| TSF M82b corpsman (faction) | Sealed Spall Liner (existing) + Sterile Weave + Plasma Reserve |
+| TSF M82b corpsman (faction) | Sealed Spall Liner (existing) + Auto-Tourniquet + Sterile Weave + Plasma Reserve |
 | Blood-red medic hardsuit | Auto-Tourniquet + Steady Hands + Plasma Reserve |
 
 ### Security

@@ -181,8 +181,9 @@
   name: PDV CV-53 combat tacsuit
   description: Originally based on the CV-32 hardsuit, the CV-53 tacsuit sacrifices conventional armor plating for environmental protection and a blast liner. # WOLFGATE(EnergyShield): the blast liner replaces its retired shield.
   components:
-  # WOLFGATE(EnergyShield): blast liner, in place of the retired shield.
+  # WOLFGATE(EnergyShield): blast liner and auto-tourniquet, in place of the retired shield.
   - type: WGBlastLiner
+  - type: WGAutoTourniquet
   - type: Sprite
     sprite: _Mono/Clothing/OuterClothing/Hardsuits/syndieelite.rsi
   - type: Clothing

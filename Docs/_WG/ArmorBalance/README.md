@@ -12,7 +12,7 @@ below 0.4 or above 0.8. Suits no longer carry shields; energy shields are worn e
 | T2 | SCAF | PDV burn |
 | T2 | CV-32 | Anti-ballistic |
 | T2 | CV-280 | Mobility |
-| T2 | CV-53 | Blast liner |
+| T2 | CV-53 | Blast liner and auto-tourniquet |
 | T3 | M86 Mk.3 | Slow, tough generalist |
 | T3 | M86 Mk.4 | Fast heavy; its hard shield is removed |
 | T3 | M92-X | Fast suit with a built-in Aegis-grade energy shield; 1.15 speed by design, outside the budget |

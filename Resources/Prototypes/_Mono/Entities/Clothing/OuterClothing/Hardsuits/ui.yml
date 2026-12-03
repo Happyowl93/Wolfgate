@@ -52,8 +52,11 @@
   name: U.I. ENFORCER MKII combat tacsuit
   description: Based on the infamous MKI design, with versatility in mind. This is Ullman Industries' top-of-the-line combat suit. Whether it be slipping away from the feds, taking out the competition, or serving your corporate overlords, this marvel of engineering will make sure that you get it done. # WOLFGATE(ArmorBalance): grammar pass.
   components:
-  # WOLFGATE(EnergyShield): pain dampener, in place of the retired shield.
-  - type: WGPainDampener
+  # WOLFGATE(EnergyShield): trauma gel, in place of the retired shield's bleed stop.
+  - type: WGWoundWard
+    examine: wg-armor-spec-trauma-gel-examine
+    blocks:
+    - WGWolfmedArterialBleedWound
   - type: Sprite
     sprite: _Mono/Clothing/OuterClothing/Hardsuits/ullman_industries_enforcermkii.rsi
   - type: Clothing

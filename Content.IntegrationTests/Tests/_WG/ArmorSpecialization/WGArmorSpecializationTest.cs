@@ -298,7 +298,8 @@ public sealed class WGArmorSpecializationTest
             var suits = new (string Id, string Specialization)[]
             {
                 ("ClothingOuterHardsuitAshenElite", "WGBlastLiner"),
-                ("ClothingOuterHardsuitUIEnforcerMKII", "WGPainDampener"),
+                ("ClothingOuterHardsuitAshenElite", "WGAutoTourniquet"),
+                ("ClothingOuterHardsuitUIEnforcerMKII", "WGWoundWard"),
                 ("ClothingOuterHardsuitViperGroupShield", "WGAblativeCoat"),
             };
 
@@ -308,6 +309,43 @@ public sealed class WGArmorSpecializationTest
                 Assert.That(proto.TryComp<PersonalShieldComponent>(out _, factory), Is.False, $"{id} still has a suit shield");
                 Assert.That(proto.Components.ContainsKey(specialization), Is.True, $"{id} lacks {specialization}");
             }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Each main faction has a combat suit that clamps or prevents arterial bleeds.</summary>
+    [Test]
+    public async Task EveryFactionHasABleedSuit()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var prototypes = server.ResolveDependency<IPrototypeManager>();
+        var factory = server.ResolveDependency<IComponentFactory>();
+
+        await server.WaitAssertion(() =>
+        {
+            var suits = new[]
+            {
+                "ClothingOuterHardsuitM82b", // TSF
+                "ClothingOuterHardsuitPDVMedic", // PDV
+                "ClothingOuterHardsuitAshenElite", // PDV
+                "ClothingOuterHardsuitViperGroupStandard", // VG
+                "ClothingOuterHardsuitUsspM10", // USSP
+                "ClothingOuterHardsuitUIEnforcerMKII", // UI
+            };
+
+            Assert.Multiple(() =>
+            {
+                foreach (var id in suits)
+                {
+                    var proto = prototypes.Index<EntityPrototype>(id);
+                    var tourniquet = proto.TryComp<WGAutoTourniquetComponent>(out _, factory);
+                    var gel = proto.TryComp<WGWoundWardComponent>(out var ward, factory) &&
+                              ward.Blocks.Contains("WGWolfmedArterialBleedWound");
+                    Assert.That(tourniquet || gel, Is.True, $"{id} has neither an auto-tourniquet nor trauma gel");
+                }
+            });
         });
 
         await pair.CleanReturnAsync();

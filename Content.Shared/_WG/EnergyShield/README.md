@@ -105,7 +105,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml)
   - suit shields are retired; worn energy shield emitters replace them.
   - the blast liner replaces its retired shield.
-  - blast liner, in place of the retired shield.
+  - blast liner and auto-tourniquet, in place of the retired shield.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml)
   - its built-in shield stops shots, not blades.
@@ -113,7 +113,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml)
   - suit shields are retired; worn energy shield emitters replace them.
-  - pain dampener, in place of the retired shield.
+  - trauma gel, in place of the retired shield's bleed stop.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/viper_group.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/viper_group.yml)
   - suit shields are retired; worn energy shield emitters replace them.
