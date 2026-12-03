@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._WG.MeleeCombat;
 using Content.Shared._WG.PixelShift;
 using Content.Shared._WG.RMCCore.Input;
 using Content.Shared._WG.TurnInPlace;
@@ -72,6 +73,9 @@ public static class Ss13KeybindPreset
         (ContentKeyFunctions.ResetZoom, Key.NumpadNum5, Key.Control),
         (ContentKeyFunctions.OpenBackpack, Key.B, Key.Control),
         (ContentKeyFunctions.OpenSandboxWindow, Key.B, Key.Alt),
+        // Walk takes Alt and resting takes U; dodge gets the Shift that Walk left, and SS13's cycle-intent key cycles modes.
+        (WGMeleeKeys.WGMeleeDodge, Key.Shift, Key.Unknown),
+        (WGMeleeKeys.WGMeleeCycleMode, Key.Insert, Key.Unknown),
     };
 
     /// <summary>
