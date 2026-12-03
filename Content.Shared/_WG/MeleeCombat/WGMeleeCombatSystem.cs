@@ -7,6 +7,7 @@ using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
@@ -92,6 +93,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         SubscribeLocalEvent<WGMeleeStatusComponent, RefreshMovementSpeedModifiersEvent>(OnStatusSpeed);
         SubscribeLocalEvent<WGMeleeStatusComponent, AttackAttemptEvent>(OnStatusAttackAttempt);
         SubscribeLocalEvent<WGMeleeStatusComponent, AttackedEvent>(OnStatusAttacked);
+
+        SubscribeLocalEvent<MeleeWeaponComponent, ExaminedEvent>(OnWeaponExamined);
 
         CommandBinds.Builder
             .Bind(WGMeleeKeys.WGMeleeGuard, new MeleeKeyHandler(this, MeleeKey.Guard))

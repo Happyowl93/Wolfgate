@@ -14,7 +14,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | (Guard during a windup) | | Feint: breaks off the windup. Anyone who raised guard against it loses their parry and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move. Blows miss you for a moment. Each dodge in a chain costs more. |
 | Bait | N | Offer an opening at your targeted part. If the nearest fighter in front aims at the same part, they're exposed, can't attack and lose stamina, and a second bait within 30 s knocks them down. If nobody bites, it costs you. |
-| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. |
+| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. Examining a weapon names its current mode and the others. |
 
 - **Exposed** (orange ring): you take 25% more melee damage, can't guard, and move slower.
 - **Bind**: if your guard stops a blow aimed at the same body region you're targeting (head, arms or legs; not
@@ -93,12 +93,17 @@ scratch for SS14. No code was ported.
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/MeleeCombat/guidebook.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/guidebook.yml)
 - [`Resources/Prototypes/_WG/MeleeCombat/modes.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/modes.yml)
 - [`Resources/Prototypes/_WG/MeleeCombat/tuning.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/tuning.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/MeleeCombat/melee-combat.ftl`](../../../Resources/Locale/en-US/_WG/MeleeCombat/melee-combat.ftl)
+
+### Guidebook
+
+- [`Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.xml`](../../../Resources/ServerInfo/_WG/MeleeCombat/Guidebook/MeleeCombat.xml)
 
 ## Non-modular edits
 
@@ -115,6 +120,7 @@ scratch for SS14. No code was ported.
   - an evasion, guard, parry or clash stops the blow on that body before it hits
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge, bait and attack mode keys, on keys free in the human context
+- [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
 
 <!-- WOLFGATE-GENERATED END -->

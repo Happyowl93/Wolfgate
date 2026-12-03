@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
+using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Prototypes;
@@ -332,6 +334,31 @@ public sealed partial class WGMeleeCombatSystem
 
         var index = TryComp<WGMeleeModesComponent>(weapon, out var own) ? own.Index : 0;
         return _proto.TryIndex(modes[Math.Clamp(index, 0, modes.Count - 1)], out var mode) ? mode : NoMode;
+    }
+
+    /// <summary>Names a weapon's current attack mode and its others on examine.</summary>
+    private void OnWeaponExamined(Entity<MeleeWeaponComponent> ent, ref ExaminedEvent args)
+    {
+        if (!HasComp<ItemComponent>(ent))
+            return;
+
+        var modes = GetModes(args.Examiner, ent);
+        if (modes.Count == 0)
+            return;
+
+        var current = CurrentMode(args.Examiner, ent);
+        var others = new List<string>();
+        foreach (var id in modes)
+        {
+            if (id != current.ID && _proto.TryIndex(id, out var other))
+                others.Add(Loc.GetString(other.Name));
+        }
+
+        args.PushMarkup(Loc.GetString("wg-melee-mode-examine",
+            ("mode", Loc.GetString(current.Name)),
+            ("description", Loc.GetString(current.Description)),
+            ("others", string.Join(", ", others)),
+            ("count", others.Count)));
     }
 
     /// <summary>Switches the held weapon, or the fists, to its next attack mode.</summary>

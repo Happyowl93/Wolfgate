@@ -18,6 +18,10 @@ wg-melee-bait-missed = { CAPITALIZE(THE($user)) } leaves an opening nobody takes
 wg-melee-baited = { CAPITALIZE(THE($target)) } takes { THE($user) }'s bait!
 wg-melee-mode-single = This weapon has only one way to strike.
 wg-melee-mode = { $mode }: { $description }
+wg-melee-mode-examine = Attack mode: [color=yellow]{ $mode }[/color], { $description }{ $count ->
+    [0] {""}
+   *[other] {" "}Also: { $others }.
+}
 
 wg-melee-mode-slash = Slash
 wg-melee-mode-slash-desc = draws the edge across; opens arteries and tendons.
@@ -33,3 +37,5 @@ ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup 
 ui-options-function-wg-melee-dodge = Dodge (while moving)
 ui-options-function-wg-melee-bait = Bait
 ui-options-function-wg-melee-cycle-mode = Cycle attack mode
+
+guide-entry-wg-melee-combat = Melee Combat

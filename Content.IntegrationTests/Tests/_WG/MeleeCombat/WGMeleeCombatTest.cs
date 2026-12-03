@@ -7,6 +7,7 @@ using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Standing;
@@ -275,9 +276,14 @@ public sealed class WGMeleeCombatTest
         {
             var slash = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeSlash"), "A blade starts on Slash.");
+            var examine = rig.Entities.System<ExamineSystemShared>();
+            var text = examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString();
+            Assert.That(text, Does.Contain("Attack mode: Slash").And.Contain("Also: Stab, Sunder."), "Examine names the mode and the others.");
+            Assert.That(examine.GetExamineText(rig.Defender, rig.Attacker).ToString(), Does.Not.Contain("Attack mode"), "Bodies don't list fist modes.");
 
             rig.Combat.CycleMode(rig.Attacker);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"));
+            Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash, Sunder."));
             var stab = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee);
             Assert.That(stab.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero), Is.GreaterThan(slash.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero)), "Stab turns the edge into a point.");
             Assert.That(stab.DamageDict.GetValueOrDefault("Slash", FixedPoint2.Zero), Is.LessThan(slash.DamageDict.GetValueOrDefault("Slash", FixedPoint2.Zero)));

@@ -1,0 +1,130 @@
+<Document>
+  # Melee Combat
+
+  Melee is a fight over [bold]stamina[/bold]. Every swing, guard, dodge and trick costs some, and a fighter who runs
+  out can't guard, swing or dodge. Nothing is rolled: the same moves at the same moment always end the same way, so
+  timing and reading your opponent decide the fight, not luck.
+
+  Everything on this page works only in [bold]combat mode[/bold], while you are standing and not stunned. The keys
+  below are your current binds; change them under Options, Controls, [italic]Melee combat[/italic].
+
+  ## Controls
+
+  - [bold]Light attack[/bold] ([keybind="Use"]): a quick, cheap swing that lands at once.
+  - [bold]Heavy attack[/bold] ([keybind="UseSecondary"]): winds up a telegraphed blow that lands on its own when the
+    windup ends.
+  - [bold]Guard[/bold] (hold [keybind="WGMeleeGuard"]): raise your guard against blows from the front.
+  - [bold]Parry[/bold] (tap [keybind="WGMeleeGuard"] just before a light blow lands).
+  - [bold]Feint[/bold] ([keybind="WGMeleeGuard"] during your own heavy windup): break it off to catch an early guard.
+  - [bold]Dodge[/bold] ([keybind="WGMeleeDodge"] while moving): dash the way you are moving.
+  - [bold]Bait[/bold] ([keybind="WGMeleeBait"]): offer an opening at the body part you are targeting.
+  - [bold]Attack mode[/bold] ([keybind="WGMeleeCycleMode"]): cycle how you strike with the held weapon.
+
+  ## Reading the fight
+
+  Fighters show what they are doing on the floor around them:
+
+  - [color=#4fa3ff]Blue wedge[/color]: a raised guard. It flashes [color=#bfe0ff]pale blue[/color] while the parry
+    window is open.
+  - [color=#ff4040]Red wedge[/color]: a heavy blow winding up. It grows until the blow lands.
+  - [color=#ff9a2e]Orange ring[/color]: the fighter is [bold]exposed[/bold].
+
+  Your stamina is the usual stamina bar. Watch it: the fighter with more of it can keep guarding, swinging and
+  dodging after the other has to stop.
+
+  ## Attacking
+
+  Light swings cost a little stamina each and land at once. They are how you press an opponent and how you punish
+  one who is exposed.
+
+  A [bold]heavy attack[/bold] does 1.5 times the damage, but it winds up first. You pay its stamina when you start,
+  you move slower while winding up, and everyone nearby sees the red wedge and a warning. A blow that lands on you
+  during the windup knocks you out of it and costs you stamina, so a heavy works best on someone who is busy,
+  exposed or out of reach of a counter. Heavier and slower weapons wind up longer.
+
+  ## Guarding
+
+  Hold guard to turn the blows coming from in front of you (a 120 degree cone) into stamina loss instead of injury.
+  Guarding slows you down and drains stamina slowly while held. Blocking a blow costs stamina according to how hard
+  it hit. With bare hands, guarding costs twice as much.
+
+  If your stamina runs out while guarding, your [bold]guard breaks[/bold]: the blow lands and you are exposed for a
+  couple of seconds.
+
+  [bold]Shields[/bold]: while a shield's block is raised (which roots you in place), your guard covers a wider cone
+  and costs half as much. A blow that still gets through meets the shield's own protection.
+
+  ## Parry and riposte
+
+  Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second. A
+  light blow that lands inside it is parried: the attacker is exposed, can't attack for a moment, slows down and
+  loses stamina. For the next second and a half your own blow is a [bold]riposte[/bold] and does extra damage. A
+  riposte can't itself be parried.
+
+  Holding guard all the time wastes the parry. Raise it as the blow comes.
+
+  ## Exposed
+
+  An exposed fighter takes 25% more melee damage, can't guard and moves slower. You become exposed when your guard
+  breaks, when your attack is parried, when you lose a clash, or when you take a bait. Exposure is the moment to
+  strike.
+
+  ## Feints
+
+  Press guard during your own heavy windup to [bold]feint[/bold]: the windup ends without a blow. The heavy's stamina
+  is already spent and the feint costs a little more. Anyone in front of you who raised their guard after your
+  windup began, and is still holding it, loses their parry and is left [bold]vulnerable[/bold] for a few seconds:
+  they can't parry and their guard costs twice as much. A feint has its own cooldown, so you can't feint every
+  heavy.
+
+  Against a fighter who parries every heavy early, a feint and then a real blow wins.
+
+  ## Dodging
+
+  Press dodge while moving to dash a short way in that direction. For a moment blows miss you completely. Each
+  dodge soon after the last costs more stamina, so dodging works for escaping one blow, not for dancing around a
+  whole fight.
+
+  ## Baiting
+
+  Bait offers an opening at the body part you are targeting with the body part selector. It reads the nearest
+  fighter in front of you within your weapon's reach. If they are aiming at the same region (head, arms, legs or
+  torso), they take the bait: they are exposed, can't attack for a moment and lose stamina. A second bait that
+  lands on them within 30 seconds knocks them down.
+
+  If they are aiming somewhere else, nobody bites and you lose the stamina instead.
+
+  ## Binds
+
+  If your guard stops a blow aimed at the same region you are targeting (head, arms or legs, not the torso), the
+  weapons [bold]bind[/bold]. The attacker can't attack for a moment and slows down, you get some stamina back, and
+  your next parry window is wider. A bind has a long cooldown.
+
+  ## Clashes and disarms
+
+  A heavy blow into a guard that was just raised, or into a heavy windup that is nearly done, [bold]clashes[/bold].
+  Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
+  how much stamina they have left. If one side is clearly stronger, the weaker weapon is knocked out of its owner's
+  hand and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment.
+
+  ## Attack modes
+
+  Most weapons can strike in more than one way. Cycle the mode with [keybind="WGMeleeCycleMode"]; which modes a
+  weapon offers depends on the kind of damage it deals. Examine a weapon to see the mode it is set to and the others
+  it offers. Each weapon remembers its own mode.
+
+  - [bold]Slash[/bold]: draws the edge across. Opens arteries and cuts tendons more easily.
+  - [bold]Stab[/bold]: thrusts the point. Turns much of a blade's slashing into piercing, gets through some armour,
+    winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
+  - [bold]Strike[/bold]: crushes and staggers. Every blow that lands also tires the target, and it rattles skulls and
+    joints into concussions and dislocations. Stronger in a clash.
+  - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration and twice the guard drain, but less
+    damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash.
+
+  The wounds each mode favours are described in [textlink="Wounds" link="WGWounds"].
+
+  ## Fighting creatures
+
+  Humanoid NPCs read telegraphs too: one facing your heavy windup will turn toward you and raise its guard until the
+  blow has passed. Bait them, feint them, or catch them while they are busy with someone else.
+</Document>
