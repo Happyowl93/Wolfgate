@@ -117,6 +117,48 @@
   - type: StaticPrice
     price: 1500
 
+# The tactical emitter in TSF navy, for the Marine Corps and the Caelestinus Judges; it prints on both their techfabs.
+- type: entity
+  parent: WGEnergyShieldEmitterBase
+  id: WGEnergyShieldPatrol
+  name: patrol energy shield emitter
+  description: A tactical shield emitter in TSF navy, issued to Marine Corps patrols and the Caelestinus Judges. Its field holds over a vest or a light hardsuit, and soaks most of a rifle magazine.
+  components:
+  - type: Sprite
+    layers:
+    - state: icon-tsf
+    - state: icon-tsf-colors
+      color: "#4fd0e8"
+  - type: Clothing
+    equippedPrefix: tsf
+  - type: PersonalShield
+    visuals:
+      color: "#4fd0e8F2"
+      fillLevel: 0.08
+    shield:
+      requiredSlot: NECK
+      maxCharge: 250
+      regenRate: 15
+      spinupTime: 1.5
+      breakCooldown: 15
+      powerDraw: 0
+      blockModifier:
+        coefficients:
+          Heat: 1.75
+          Shock: 1.75
+          Structural: 0
+  - type: WGEnergyShield
+    maxArmorClass: Medium
+    rechargeDelay: 4
+  - type: Contraband
+    severity: FactionGear2
+    allowedDepartments: [ Security ]
+    allowedJobs: [ SecurityGuard ]
+    turnInValues:
+      Doubloon: 30
+  - type: StaticPrice
+    price: 1500
+
 - type: entity
   parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
   id: WGEnergyShieldSyndicate
