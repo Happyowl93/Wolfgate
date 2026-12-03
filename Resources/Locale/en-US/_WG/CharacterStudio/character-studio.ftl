@@ -44,6 +44,7 @@ wg-character-studio-browser-loading = Loading...
 wg-character-studio-browser-none = No items found.
 wg-character-studio-browser-page = Page { $page } (newest first)
 wg-character-studio-browser-bodies-count = { $count } of { $limit } bodies saved
+wg-character-studio-browser-bodies-count-elsewhere = { $count } of { $limit } bodies saved. { $elsewhere } of them are for your other characters and do not show here.
 wg-character-studio-browser-parts-count = { $count } of { $limit } parts saved. To save more parts, use Keep part in the studio.
 wg-character-studio-browser-author = By { $author }
 wg-character-studio-browser-add = Add

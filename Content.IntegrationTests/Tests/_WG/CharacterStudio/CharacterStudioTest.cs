@@ -72,9 +72,9 @@ public sealed class CharacterStudioTest : InteractionTest
     private StudioDocument Doc => _window.Document;
 
     /// <summary>Opens the studio on the test's character, which wears what it is told to.</summary>
-    private CharacterStudioWindow Open()
+    private CharacterStudioWindow Open(int? slot = null)
     {
-        var window = new CharacterStudioWindow(() => _profile)
+        var window = new CharacterStudioWindow(() => _profile, slot)
         {
             OnBodyChanged = hash => _profile = _profile.WithBodyRig(hash),
             OnWornChanged = worn => _profile = _profile.WithCustomMarkings(worn),
@@ -847,6 +847,55 @@ public sealed class CharacterStudioTest : InteractionTest
         await WaitFor(() => !Doc.Markings[0].Unsaved);
         Assert.That(Doc.Markings[0].Entry, Is.Not.Null, Control<Label>("_status").Text);
         Assert.That(_profile.CustomMarkings, Is.Empty);
+    }
+
+    /// <summary>
+    /// A body saved for one character is the one another character goes on with, and is listed there while shared;
+    /// what is saved new once the creator moved on is every character's.
+    /// </summary>
+    [Test]
+    public async Task BodiesOfOtherCharactersAreReached()
+    {
+        var bodies = CEntMan.System<ClientBodyRigSystem>();
+        await Client.WaitPost(() =>
+        {
+            CloseStudio(_window);
+            _window = Open(0);
+        });
+        await RunTicks(10);
+        await Click("_customButton");
+        await Client.WaitPost(() => _window.Save(true, false));
+        await WaitFor(() => !Doc.BodyUnsaved && Value("_saving") is false, 400);
+        var first = Doc.BodyEntry;
+        Assert.That(first, Is.Not.Zero, Control<Label>("_status").Text);
+        Assume.That(bodies.Library!.Single(e => e.Id == first).Slot, Is.Zero, "The test player has no character in slot 0.");
+
+        await Client.WaitPost(() =>
+        {
+            CloseStudio(_window);
+            _window = Open(1);
+        });
+        await WaitFor(() => Doc.BodyEntry != 0, 200);
+        Assert.That(Doc.BodyEntry, Is.EqualTo(first), "Saving would make a copy rather than go over it.");
+
+        await Client.WaitPost(() => bodies.Publish(first, true));
+        await WaitFor(() => bodies.Library!.Single(e => e.Id == first).Published, 200);
+        Assert.That(bodies.Library!.Single(e => e.Id == first).ListedFor(1), Is.True, "Shared, it can be stopped from here.");
+        await Client.WaitPost(() => bodies.Publish(first, false));
+
+        await Client.WaitPost(() => _window.Release());
+        await Click("_saveNewButton");
+        await WaitFor(() => Value("_saving") is false && Doc.BodyEntry != first, 400);
+        var copy = bodies.Library!.SingleOrDefault(e => e.Id == Doc.BodyEntry);
+        Assert.That(copy, Is.Not.Null, Control<Label>("_status").Text);
+        Assert.That(copy!.Slot, Is.Null, "Saved after moving on, it is for every character.");
+
+        await Client.WaitPost(() =>
+        {
+            bodies.Delete(first);
+            bodies.Delete(copy.Id);
+        });
+        await RunTicks(10);
     }
 
     private async Task AssertStatus(string loc)
@@ -1998,7 +2047,7 @@ public sealed class CharacterStudioTest : InteractionTest
         await WaitFor(() => bodies.Library?.Any(e => e.Part && e.Name == "Kept arm") == true);
         var entry = bodies.Library!.FirstOrDefault(e => e.Part && e.Name == "Kept arm");
         Assert.That(entry, Is.Not.Null, Control<Label>("_status").Text);
-        Assert.That(Control<OptionButton>("_library").ItemCount, Is.EqualTo(bodies.Library!.Count(e => !e.Part && e.OfferedTo(null))
+        Assert.That(Control<OptionButton>("_library").ItemCount, Is.EqualTo(bodies.Library!.Count(e => !e.Part && e.ListedFor(null))
             + CEntMan.System<CustomMarkingSystem>().Library!.Count(m => m.OfferedTo(null))),
             "A part isn't a body to open.");
 

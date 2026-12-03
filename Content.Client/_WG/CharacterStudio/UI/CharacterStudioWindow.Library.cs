@@ -120,7 +120,7 @@ public sealed partial class CharacterStudioWindow
         {
             foreach (var body in _bodies.Library ?? Array.Empty<BodyRigEntry>())
             {
-                if (!body.Part && body.OfferedTo(_slot))
+                if (!body.Part && body.ListedFor(_slot))
                     _items.Add(new LibraryItem(body, null));
             }
         }
@@ -215,8 +215,11 @@ public sealed partial class CharacterStudioWindow
             if (_doc.BodyEntry != 0 && bodies.All(e => e.Id != _doc.BodyEntry))
                 _doc.BodyEntryGone();
 
-            // The body the character wears may be one of these; it gets its saved name, unless it was renamed here.
-            if (_doc.BodyEntry == 0 && _doc.BodyHash is { } hash && bodies.FirstOrDefault(e => !e.Part && e.Hash == hash && e.OfferedTo(_slot)) is { } worn)
+            // The body the character wears may be one of these; it gets its saved name, unless it was renamed here. One
+            // saved for another character is still the player's, and saving goes over it rather than making a copy.
+            if (_doc.BodyEntry == 0 && _doc.BodyHash is { } hash
+                && (bodies.FirstOrDefault(e => !e.Part && e.Hash == hash && e.OfferedTo(_slot))
+                    ?? bodies.FirstOrDefault(e => !e.Part && e.Hash == hash)) is { } worn)
             {
                 var renamed = _doc.BodyName != _doc.SourceName;
                 _doc.BodySaved(_doc.BodyKey, body, worn.Id, worn.Hash, worn.Name);
@@ -543,7 +546,7 @@ public sealed partial class CharacterStudioWindow
         if (name.Length == 0)
             name = Loc.GetString("wg-character-studio-body-default");
 
-        _bodyRequest = _bodies.Save(sent.Entry, name, sent.Changed ? sent.Body : null, _slot);
+        _bodyRequest = _bodies.Save(sent.Entry, name, sent.Changed ? sent.Body : null, SaveSlot);
         _nextBodySave = _timing.RealTime + BodyPause;
     }
 
@@ -570,7 +573,7 @@ public sealed partial class CharacterStudioWindow
             name = Loc.GetString("wg-character-studio-part-copied", ("name", MarkingName(marking)));
 
         _markingRequest = _markings.Save(fresh ? 0 : marking.Entry?.Id ?? 0, CustomMarkingRules.CleanName(name), marking.Placement,
-            fresh || SendsArt(marking) ? marking.Art : null, marking.Slot);
+            fresh || SendsArt(marking) ? marking.Art : null, _released ? null : marking.Slot);
         _nextMarkingSave = _timing.RealTime + MarkingPause;
     }
 

@@ -198,6 +198,12 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     /// <summary>The slot of the character it was opened for, or null for one not saved yet.</summary>
     public int? Slot => _slot;
 
+    /// <summary>
+    /// The character what is saved new is offered to: the one it was opened for, or every character once the creator
+    /// moved on to another, which is likelier the one it was made for.
+    /// </summary>
+    private int? SaveSlot => _released ? null : _slot;
+
     private void Shutdown()
     {
         _closePrompt?.Close();

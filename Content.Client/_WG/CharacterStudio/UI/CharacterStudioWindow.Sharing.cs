@@ -131,7 +131,7 @@ public sealed partial class CharacterStudioWindow
 
         void Send()
         {
-            _keepRequest = _bodies.Save(0, BodyRigRules.CleanName(name), body, part ? null : _slot, part);
+            _keepRequest = _bodies.Save(0, BodyRigRules.CleanName(name), body, part ? null : SaveSlot, part);
             _nextBodySave = _timing.RealTime + BodyPause;
         }
     }

@@ -300,7 +300,7 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
     {
         _fillDue = false;
         var own = (_bodies.Library ?? Array.Empty<BodyRigEntry>())
-            .Where(entry => entry.Part == IsPart(_tab) && entry.OfferedTo(_slot))
+            .Where(entry => entry.Part == IsPart(_tab) && entry.ListedFor(_slot))
             .Where(entry => entry.Name.Contains(_search.Text, StringComparison.CurrentCultureIgnoreCase))
             .ToList();
         var shared = _shared?.Entries ?? new List<BodyRigShared>();
@@ -357,8 +357,14 @@ public sealed partial class StudioLibraryWindow : CustomMarkingWindow
             return Loc.GetString("wg-character-studio-browser-none");
 
         var part = IsPart(_tab);
-        return Loc.GetString(part ? "wg-character-studio-browser-parts-count" : "wg-character-studio-browser-bodies-count",
-            ("count", library.Count(entry => entry.Part == part)),
+        var count = library.Count(entry => entry.Part == part);
+        // The limit counts every character's; those of the others aren't listed.
+        var elsewhere = count - library.Count(entry => entry.Part == part && entry.ListedFor(_slot));
+        return Loc.GetString(part ? "wg-character-studio-browser-parts-count"
+                : elsewhere > 0 ? "wg-character-studio-browser-bodies-count-elsewhere"
+                : "wg-character-studio-browser-bodies-count",
+            ("count", count),
+            ("elsewhere", elsewhere),
             ("limit", _cfg.GetCVar(part ? BodyRigCVars.PartLimit : BodyRigCVars.LibraryLimit)));
     }
 

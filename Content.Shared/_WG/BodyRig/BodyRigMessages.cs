@@ -23,6 +23,15 @@ public sealed class BodyRigEntry(int id, string name, string hash, int? slot = n
     {
         return Slot == null || Slot == slot;
     }
+
+    /// <summary>
+    /// Whether the library lists it for the character in a slot: what that character is offered, and whatever is shared,
+    /// which has to be reachable to stop sharing it or save over it.
+    /// </summary>
+    public bool ListedFor(int? slot)
+    {
+        return OfferedTo(slot) || Published;
+    }
 }
 
 /// <summary>Client asks for its library.</summary>
