@@ -112,6 +112,8 @@ public sealed class WGEnergyShieldTest
             damageable.TryChangeDamage(rig.Human, Damage("Slash", 20), origin: rig.Shooter, tool: knife);
             Assert.That(rig.Total, Is.GreaterThan(start), "A blade passes straight through.");
             Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge).Within(0.01f), "A blade costs the field nothing.");
+            Assert.That(entities.GetComponent<WGEnergyShieldWearerComponent>(rig.Human).NextPassPopup,
+                Is.GreaterThan(server.Timing.CurTime), "A blade through the field cues the wearer, then holds off a while.");
 
             var before = rig.Total;
             damageable.TryChangeDamage(rig.Human, Damage("Blunt", 10), origin: rig.Shooter);
@@ -265,6 +267,28 @@ public sealed class WGEnergyShieldTest
             Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.False,
                 "Putting on heavy armor shuts a tactical field down.");
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task APlateSlottedIntoAWornSuitShutsTheFieldDown()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldMilitary", PlateReadyVest);
+        var entities = rig.Entities;
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.System<InventorySystem>().TryGetSlotEntity(rig.Human, "outerClothing", out var vest));
+            Assert.That(entities.System<SharedStorageSystem>().Insert(vest!.Value, entities.SpawnEntity(Plate, rig.Coords), out _,
+                playSound: false));
+        });
+
+        await server.WaitRunTicks(server.Timing.TickRate);
+        await server.WaitAssertion(() => Assert.That(entities.GetComponent<ItemToggleComponent>(rig.Emitter).Activated, Is.False,
+            "A plate slotted into the worn vest shuts the tactical field down without waiting for a hit."));
 
         await pair.CleanReturnAsync();
     }

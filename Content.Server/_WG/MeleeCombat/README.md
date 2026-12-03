@@ -8,20 +8,18 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 
 | Key | Default | What it does |
 |---|---|---|
-| Guard | Space (hold) | A frontal cone (120°) turns blows into stamina loss and slows you. Holding it drains stamina. If the stamina runs out, the guard breaks and you're exposed. |
+| Guard | Space (hold) | A frontal cone (120°) turns blows into stamina loss and slows you. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
 | (tap Guard) | | Raising guard opens a quarter-second parry window, once a second. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, gives you a little stamina back, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, and the attacker staggers. |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge) that lands on its own when the windup ends, for 1.5× damage. The stamina is paid up front and turning is slowed. A blow that lands in the first half of the windup breaks it; past that the heavy is committed (bright rim), only hurts, and the body stops turning. The blow goes along the facing, not to the cursor. |
-| (Guard during a windup) | | Feint: breaks off the windup. Anyone who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry and is vulnerable (no parry, double guard cost). |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge) that lands on its own when the windup ends, for 1.5× damage. The stamina is paid up front and turning is slowed. A blow that lands in the first half of the windup breaks it; past that the heavy is committed (bright rim): it only hurts, can't be feinted, and the body turns at `WindupCommitTurnSpeed`. The blow goes along the facing, not to the cursor. |
+| (Guard during a windup) | | Feint: breaks off the windup before its commit point. Anyone who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. |
-| Bait | N | Drops your guard in plain view (teal outline) for `BaitWindow`. A blow from in front in that moment bites: it misses, and the attacker is exposed, can't attack and loses stamina; biting twice within 30 s knocks them down. Guard, a swing or a dodge ends it early. |
+| Bait | N | Drops your guard in plain view (teal outline) for `BaitWindow`. A light blow from in front in that moment bites: it misses, and the attacker is exposed, can't attack and loses stamina; biting twice within 30 s knocks them down. A heavy blow cleaves through and leaves the baiter exposed. Guard, a swing or a dodge ends it early. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
 
-- **Riposte ready** (gold ring) and **vulnerable** (purple ring) show too. A riposte's bonus replaces the exposed
-  bonus instead of stacking with it, and a heavy blow doesn't take it. A parry leaves `ParryRecovery` before the next.
-- **Exposed** (orange ring): you take 25% more melee damage, can't guard, and move slower.
-- **Bind**: a guard raised within `BindWindow` that meets a blow after its parry window has closed locks the weapons.
-  A guard held longer only blocks, and an NPC's reflex guard never binds. The attacker can't attack for a moment, and
-  you recover stamina and get a wider next parry. A bind has a cooldown.
+- **Exposed** (solid orange ring): you take 25% more melee damage, can't guard, and move slower. **Vulnerable**
+  (dashed purple ring) and **riposte ready** (small gold ring) show too; a fighter shows only the first of the three
+  that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
+  take it. A parry leaves `ParryRecovery` before the next.
 - **Clash**: a heavy blow into a heavy windup at least 70% done clashes. Clash power is
   heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon is knocked from its
   hand. Otherwise both sides reel.
@@ -32,7 +30,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies guard at double cost.
 - NPC humanoids read telegraphs: one with the windup in its front half turns and guards a quarter second in, until
-  it has passed. NPCs never parry or bind.
+  it has passed. NPCs never parry.
 
 Entry points:
 
@@ -63,7 +61,7 @@ Upstream's goob heavy-attack stamina line is commented out, since the windup pay
 back stamina on a heavy blow that hit nothing.
 
 `WGMeleeCombatTest` covers per-item modifiers, parry window edges and rewards, guard break, the exposed bonus,
-interrupted windups, the windup's aim lock, mode conversion and size gating, wound bias, feints, dodges, baits, binds,
+interrupted windups, the windup's aim lock, mode conversion and size gating, wound bias, feints, dodges, baits,
 deflections and clashes.
 
 ## Credits
@@ -127,7 +125,7 @@ scratch for SS14. No code was ported.
   - guard, parry and windups decide each swing
   - a player's heavy blow needs a finished windup and a light one the stamina to swing
   - a swing costs stamina and drops the guard
-  - an evasion, guard, parry or bind stops the blow before it hits
+  - an evasion, bait, guard or parry stops the blow before it hits
   - an evasion, guard, parry or clash stops the blow on that body before it hits
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge, bait and attack mode keys, on keys free in the human context

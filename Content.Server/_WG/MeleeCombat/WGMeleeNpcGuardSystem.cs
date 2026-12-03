@@ -75,7 +75,7 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
                 if (toward.LengthSquared() > 1e-6f)
                     _transform.SetWorldRotation(npc, toward.ToWorldAngle());
 
-                if (_combat.TryRaiseGuard(npc, read: false))
+                if (_combat.TryRaiseGuard(npc, parry: false))
                     npc.Comp.NpcGuardUntil = winding.WindupEnd + Linger;
             }
         }

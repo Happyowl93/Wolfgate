@@ -31,7 +31,6 @@ public enum WGMeleeDefense : byte
     Guarded,
     Parried,
     Deflected,
-    Bound,
     Clashed,
     Baited,
 }

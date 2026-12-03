@@ -34,10 +34,10 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// Raises guard. A guard raised as a <paramref name="read"/> can bind, and opens a parry window when raised fresh off
-    /// cooldown; a reflex guard (an NPC's) does neither. Raising guard ends a bait.
+    /// Raises guard. Raised fresh off cooldown, it opens a parry window unless <paramref name="parry"/> is false (an
+    /// NPC's reflex guard). Raising guard ends a bait.
     /// </summary>
-    public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool read = true)
+    public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool parry = true)
     {
         var (uid, combatant) = ent;
         if (combatant.Guarding || combatant.WindupWeapon != null || !CanFight(uid) || IsExposed(uid))
@@ -46,13 +46,10 @@ public sealed partial class WGMeleeCombatSystem
         var now = _timing.CurTime;
         var weapon = HeldWeapon(uid);
         combatant.GuardRaisedAt = now;
-        combatant.Reading = read;
         combatant.BaitUntil = TimeSpan.Zero;
-        if (read && now >= combatant.ParryReadyAt && !IsVulnerable(uid))
+        if (parry && now >= combatant.ParryReadyAt && !IsVulnerable(uid))
         {
             var window = Stat(uid, weapon, WGMeleeStat.ParryWindow);
-            if (now < combatant.BindBonusUntil)
-                window += Stat(uid, weapon, WGMeleeStat.BindParryBonus);
             combatant.ParryWindowEnd = now + TimeSpan.FromSeconds(MathF.Max(window, 0f));
             combatant.ParryReadyAt = now + Seconds(uid, weapon, WGMeleeStat.ParryCooldown);
         }
@@ -102,8 +99,8 @@ public sealed partial class WGMeleeCombatSystem
 
     /// <summary>
     /// Called by the melee system for each body a blow is about to land on. Returns true when the blow is stopped by an
-    /// evasion, a bait, a guard, a parry, a deflection, a bind or a clash; false when it lands, after breaking whatever
-    /// it broke on the way.
+    /// evasion, a bait, a guard, a parry, a deflection or a clash; false when it lands, after breaking whatever it broke
+    /// on the way.
     /// </summary>
     public bool TryDefend(EntityUid attacker, EntityUid target, EntityUid weapon, MeleeWeaponComponent melee, bool heavy)
     {
@@ -137,8 +134,16 @@ public sealed partial class WGMeleeCombatSystem
         var arc = Stat(target, defense, WGMeleeStat.GuardArc);
         if (now < defender.BaitUntil && Faces(target, attacker, arc))
         {
-            Bite(attacker, weapon, (target, defender), defense);
-            return true;
+            if (!heavy)
+            {
+                Bite(attacker, weapon, (target, defender), defense);
+                return true;
+            }
+
+            // A heavy blow cleaves through the dropped guard and catches the baiter open.
+            BreakBait(attacker, (target, defender), defense);
+            Land(attacker, target, weapon, defender, mode, damage);
+            return false;
         }
 
         // A heavy blow meeting a heavy nearly ready crosses it.
@@ -169,13 +174,6 @@ public sealed partial class WGMeleeCombatSystem
             // A heavy blow is too much to throw back; a fresh guard turns it aside instead.
             deflect = true;
         }
-        // A bind is a late read: a guard raised just too late to parry, against a blow it saw coming.
-        else if (!vulnerable && !riposte && defender.Reading && now >= defender.BindReadyAt &&
-                 now - defender.GuardRaisedAt <= Seconds(target, defense, WGMeleeStat.BindWindow))
-        {
-            Bind(attacker, weapon, (target, defender), defense);
-            return true;
-        }
 
         var cost = damage * Stat(target, defense, WGMeleeStat.GuardStaminaRatio) * mode.GuardDrainMultiplier;
         if (defense == target)
@@ -184,6 +182,8 @@ public sealed partial class WGMeleeCombatSystem
             cost *= 2f;
         if (deflect)
             cost *= Stat(target, defense, WGMeleeStat.DeflectGuardCost);
+        else if (heavy)
+            cost *= Stat(target, defense, WGMeleeStat.HeavyGuardDrain);
 
         if (!TryComp<StaminaComponent>(target, out var stamina) ||
             _stamina.TryTakeStamina(target, cost, stamina, attacker, weapon))
@@ -213,8 +213,7 @@ public sealed partial class WGMeleeCombatSystem
         WGMeleeModePrototype mode, float damage)
     {
         // Past the commit point the heavy keeps coming: the blow still hurts, but only an early read stops it.
-        if (defender is { WindupWeapon: { } windup } &&
-            WindupShare(defender) < Stat(target, windup, WGMeleeStat.WindupCommitShare))
+        if (defender is { WindupWeapon: { } windup } && !Committed(target, defender, windup))
         {
             CancelWindup((target, defender));
             _stamina.TakeStaminaDamage(target, Stat(target, windup, WGMeleeStat.InterruptStamina), source: attacker,
@@ -270,26 +269,6 @@ public sealed partial class WGMeleeCombatSystem
         Defended(defender, attacker, weapon, WGMeleeDefense.Deflected);
     }
 
-    /// <summary>A blow met by a guard raised just after the parry window: the attacker is held up, the defender recovers.</summary>
-    private void Bind(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
-    {
-        var now = _timing.CurTime;
-        var locked = Seconds(defender, defense, WGMeleeStat.BindAttackLock);
-        LockAttacks(attacker, locked);
-        Slow(attacker, Status(attacker), Stat(attacker, weapon, WGMeleeStat.ExposedSpeed), locked);
-        Dirty(attacker, Status(attacker));
-
-        _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.BindStaminaRefund), visual: false);
-        defender.Comp.BindBonusUntil = now + Seconds(defender, defense, WGMeleeStat.BindBonusTime);
-        defender.Comp.BindReadyAt = now + Seconds(defender, defense, WGMeleeStat.BindCooldown);
-        Dirty(defender);
-
-        _audio.PlayPredicted(GuardSound, defender, attacker);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-bind", ("target", defender.Owner), ("attacker", attacker)),
-            defender, attacker, PopupType.Medium);
-        Defended(defender, attacker, weapon, WGMeleeDefense.Bound);
-    }
-
     /// <summary>
     /// A blow thrown into a bait: it's slipped, and the attacker is thrown open, can't attack and tires. Biting twice in
     /// a row puts it down.
@@ -319,6 +298,16 @@ public sealed partial class WGMeleeCombatSystem
         _popup.PopupPredicted(Loc.GetString("wg-melee-baited", ("target", attacker), ("user", baiter.Owner)),
             baiter, attacker, PopupType.MediumCaution);
         Defended(baiter, attacker, weapon, WGMeleeDefense.Baited);
+    }
+
+    /// <summary>A heavy blow into a bait: the bait fails and leaves the baiter exposed to it.</summary>
+    private void BreakBait(EntityUid attacker, Entity<WGMeleeCombatantComponent> baiter, EntityUid bait)
+    {
+        baiter.Comp.BaitUntil = TimeSpan.Zero;
+        Dirty(baiter);
+        Expose(baiter, bait, Seconds(baiter, bait, WGMeleeStat.ExposedTime));
+        _popup.PopupPredicted(Loc.GetString("wg-melee-bait-broken", ("target", baiter.Owner), ("attacker", attacker)),
+            baiter, attacker, PopupType.MediumCaution);
     }
 
     /// <summary>

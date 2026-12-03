@@ -571,7 +571,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
-        // WOLFGATE(MeleeCombat): an evasion, guard, parry or bind stops the blow before it hits
+        // WOLFGATE(MeleeCombat): an evasion, bait, guard or parry stops the blow before it hits
         if (_wgMeleeCombat.TryDefend(user, target.Value, meleeUid, component, false))
             return;
 

@@ -9,8 +9,8 @@ namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
 /// Telegraphs melee states under each fighter: a blue arc for a raised guard, a teal outline for a dropped-guard bait,
-/// a red wedge that fills as a heavy blow winds up and gains a bright rim once it's committed, a gold ring while a
-/// riposte is ready, an orange ring while exposed and a purple one while vulnerable.
+/// a red wedge that fills as a heavy blow winds up and gains a bright rim once it's committed, and one status ring:
+/// orange while exposed, else dashed purple while vulnerable, else gold while a riposte is ready.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
@@ -32,8 +32,10 @@ public sealed class WGMeleeOverlay : Overlay
     private const float Radius = 0.75f;
     private const float WindupArc = 70f;
     private const int Segments = 16;
+    private const int Dashes = 12;
 
     private readonly Vector2[] _vertices = new Vector2[Segments + 3];
+    private readonly Vector2[] _dashes = new Vector2[Dashes * 2];
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
@@ -82,9 +84,8 @@ public sealed class WGMeleeOverlay : Overlay
 
             if (combatant.WindupWeapon is { } windup)
             {
-                var share = _combat.WindupShare(combatant);
-                var radius = Radius * (0.3f + 0.7f * share);
-                if (share < _combat.Stat(uid, windup, WGMeleeStat.WindupCommitShare))
+                var radius = Radius * (0.3f + 0.7f * _combat.WindupShare(combatant));
+                if (!_combat.Committed(uid, combatant, windup))
                 {
                     DrawWedge(handle, position, rotation, WindupArc, radius, WindupColor);
                 }
@@ -95,7 +96,9 @@ public sealed class WGMeleeOverlay : Overlay
                 }
             }
 
-            if (riposte)
+            // Only the most pressing status: an exposed or vulnerable ring hides the riposte one.
+            if (riposte && !(_entities.TryGetComponent<WGMeleeStatusComponent>(uid, out var own) &&
+                             (now < own.ExposedUntil || now < own.VulnerableUntil)))
                 handle.DrawCircle(position, Radius * 0.45f, RiposteColor, false);
         }
 
@@ -113,9 +116,24 @@ public sealed class WGMeleeOverlay : Overlay
 
             if (exposed)
                 handle.DrawCircle(position, Radius * 0.6f, ExposedColor, false);
-            if (vulnerable)
-                handle.DrawCircle(position, Radius * 0.7f, VulnerableColor, false);
+            else
+                DrawDashedCircle(handle, position, Radius * 0.6f, VulnerableColor);
         }
+    }
+
+    /// <summary>A ring of short dashes, so it reads apart from the solid rings by shape as well as colour.</summary>
+    private void DrawDashedCircle(DrawingHandleWorld handle, Vector2 center, float radius, Color color)
+    {
+        var step = MathF.Tau / Dashes;
+        for (var i = 0; i < Dashes; i++)
+        {
+            var from = new Angle(step * i);
+            var to = new Angle(step * (i + 0.5f));
+            _dashes[i * 2] = center + from.ToWorldVec() * radius;
+            _dashes[i * 2 + 1] = center + to.ToWorldVec() * radius;
+        }
+
+        handle.DrawPrimitives(DrawPrimitiveTopology.LineList, _dashes, color);
     }
 
     private void DrawWedge(DrawingHandleWorld handle, Vector2 center, Angle facing, float arcDegrees, float radius,

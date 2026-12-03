@@ -42,6 +42,11 @@ public sealed partial class WGEnergyShieldComponent : Component
     [DataField]
     public SoundSpecifier? BlockSound = new SoundCollectionSpecifier("RMCShieldImpact", AudioParams.Default.WithVolume(-4f));
 
+    /// <summary>Played when a blow passes through the field, so wearers learn that melee gets in.</summary>
+    [DataField]
+    public SoundSpecifier? PassSound = new SoundCollectionSpecifier("RMCShieldImpact",
+        AudioParams.Default.WithVolume(-10f).WithPitchScale(0.6f));
+
     [DataField]
     public SoundSpecifier? CollapseSound = new SoundPathSpecifier("/Audio/_WG/Xenonids/Bullets/shield_break_c1.ogg");
 

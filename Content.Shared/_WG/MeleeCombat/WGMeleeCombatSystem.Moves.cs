@@ -96,12 +96,20 @@ public sealed partial class WGMeleeCombatSystem
         EndWindup(ent);
     }
 
-    /// <summary>Holds a windup's aim: past the commit point the body stops turning, so its wedge shows where the blow goes.</summary>
+    /// <summary>
+    /// Holds a windup's aim: past the commit point the body turns only slowly, so its wedge shows where the blow goes
+    /// while it can still follow a sidestep a little.
+    /// </summary>
     private void HoldWindupAim(Entity<WGMeleeCombatantComponent> ent)
     {
-        if (ent.Comp.WindupWeapon is { } weapon &&
-            WindupShare(ent.Comp) >= Stat(ent, weapon, WGMeleeStat.WindupCommitShare))
-            SetTurnSpeed(ent, 0);
+        if (ent.Comp.WindupWeapon is { } weapon && Committed(ent, ent.Comp, weapon))
+            SetTurnSpeed(ent, Stat(ent, weapon, WGMeleeStat.WindupCommitTurnSpeed));
+    }
+
+    /// <summary>Whether a windup is past its commit point: no longer broken by blows, nor feinted.</summary>
+    public bool Committed(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
+    {
+        return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.WindupCommitShare);
     }
 
     /// <summary>Caps how fast a body steered by the mouse turns, in degrees per second.</summary>
@@ -130,8 +138,8 @@ public sealed partial class WGMeleeCombatSystem
     #region Feint
 
     /// <summary>
-    /// Breaks off a windup. Anyone in front who raised guard against it is caught: their parry is spent and they're
-    /// vulnerable for a while.
+    /// Breaks off a windup before its commit point. Anyone in front who raised guard against it is caught: their parry
+    /// is spent and they're vulnerable for a while.
     /// </summary>
     private void TryFeint(Entity<WGMeleeCombatantComponent> ent)
     {
@@ -143,6 +151,13 @@ public sealed partial class WGMeleeCombatSystem
         if (now < combatant.NextFeint)
         {
             _popup.PopupClient(Loc.GetString("wg-melee-feint-cooldown"), uid, uid, PopupType.Small);
+            return;
+        }
+
+        // The rim says the blow is coming; it can't be taken back.
+        if (Committed(uid, combatant, weapon))
+        {
+            _popup.PopupClient(Loc.GetString("wg-melee-feint-committed"), uid, uid, PopupType.Small);
             return;
         }
 

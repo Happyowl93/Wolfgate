@@ -53,6 +53,15 @@ public sealed class WGEnergyShieldSystem : EntitySystem
 
     private static readonly string[] ClassTypes = { "Blunt", "Slash", "Piercing", "Heat" };
 
+    /// <summary>Seconds between checks of running fields against the armour under them.</summary>
+    private const float ArmorCheckInterval = 0.5f;
+
+    /// <summary>Shortest gap between two "a blow passes through" popups on one wearer.</summary>
+    private static readonly TimeSpan PassPopupInterval = TimeSpan.FromSeconds(10);
+
+    private float _armorCheckAccumulator;
+    private readonly List<(EntityUid Body, EntityUid Shield)> _overArmored = new();
+
     public override void Initialize()
     {
         base.Initialize();
@@ -194,11 +203,10 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (!TryGetRunningShield(ent, out var shield, out var personal))
             return;
 
-        // A plate slotted into the suit after the field came up smothers it at the next hit.
+        // A plate slotted in since the last armour check: the field fails before this hit, not after.
         if (GetWornArmorClass(ent) > shield.Comp.MaxArmorClass)
         {
-            _toggle.TryDeactivate(shield.Owner, ent.Owner);
-            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
+            Disrupt(ent, shield);
             return;
         }
 
@@ -213,7 +221,12 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             shield.Comp.BlocksRanged && kind != WGShieldHitKind.Other);
         RaiseLocalEvent(shield, ref attempt);
         if (!attempt.Blocked)
+        {
+            if (kind == WGShieldHitKind.Other && args.Tool is { } blade && HasComp<MeleeWeaponComponent>(blade) &&
+                args.Origin != ent.Owner)
+                PassThrough(ent, shield, blade);
             return;
+        }
 
         var cost = GetCost(args.Damage, personal.Shield.BlockDamageModifier) * attempt.CostMultiplier;
         if (cost <= 0f)
@@ -397,6 +410,59 @@ public sealed class WGEnergyShieldSystem : EntitySystem
 
         if (shield.Comp.Wearer is { } wearer)
             _audio.PlayPvs(shield.Comp.BlockSound, wearer, AudioParams.Default.WithVariation(0.05f));
+    }
+
+    /// <summary>A blow the field let through: a muffled ripple, and now and then a popup saying why.</summary>
+    private void PassThrough(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield,
+        EntityUid blade)
+    {
+        // Wolfmed's routed pass of the same blow re-raises it this tick.
+        ent.Comp.LastTool = blade;
+        ent.Comp.LastTick = _timing.CurTick;
+
+        _audio.PlayPvs(shield.Comp.PassSound, ent, AudioParams.Default.WithVariation(0.05f));
+        if (_timing.CurTime < ent.Comp.NextPassPopup)
+            return;
+
+        ent.Comp.NextPassPopup = _timing.CurTime + PassPopupInterval;
+        _popup.PopupEntity(Loc.GetString("wg-energy-shield-melee-through", ("wearer", ent.Owner)), ent,
+            PopupType.SmallCaution);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        if (_net.IsClient)
+            return;
+
+        _armorCheckAccumulator += frameTime;
+        if (_armorCheckAccumulator < ArmorCheckInterval)
+            return;
+        _armorCheckAccumulator = 0f;
+
+        // A plate slotted into a worn suit changes its class without an equip event, so running fields are checked.
+        _overArmored.Clear();
+        var wearers = EntityQueryEnumerator<WGEnergyShieldWearerComponent>();
+        while (wearers.MoveNext(out var uid, out var wearer))
+        {
+            if (TryComp<WGEnergyShieldComponent>(wearer.Shield, out var shield) &&
+                GetWornArmorClass(uid) > shield.MaxArmorClass)
+                _overArmored.Add((uid, wearer.Shield));
+        }
+
+        foreach (var (body, shield) in _overArmored)
+        {
+            if (TryComp<WGEnergyShieldWearerComponent>(body, out var wearer) &&
+                TryComp<WGEnergyShieldComponent>(shield, out var comp))
+                Disrupt((body, wearer), (shield, comp));
+        }
+    }
+
+    /// <summary>Armour now too heavy for the running field: it shuts down.</summary>
+    private void Disrupt(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield)
+    {
+        _toggle.TryDeactivate(shield.Owner, ent.Owner);
+        _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
     }
 
     private void Collapse(Entity<WGEnergyShieldComponent> shield, PersonalShieldComponent personal)

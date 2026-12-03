@@ -31,8 +31,10 @@
     HeavyDamageMultiplier: 1.5
     InterruptStamina: 10
     ClashWindupShare: 0.7
-    WindupCommitShare: 0.5 # past this, a blow still hurts but the heavy keeps coming, and its aim is locked
+    WindupCommitShare: 0.5 # past this a blow still hurts but the heavy keeps coming, it can't be feinted and turns slowly
     WindupTurnSpeed: 180
+    WindupCommitTurnSpeed: 90
+    HeavyGuardDrain: 1.5 # a held guard pays more for a heavy blow; a fresh one deflects it
     # Deflect: guard raised just before a heavy blow turns it aside.
     DeflectGuardCost: 0.5
     DeflectAttackerStamina: 8
@@ -51,7 +53,7 @@
     FeintCooldown: 4
     FeintVulnerableTime: 2.5
     FeintGuardMemory: 0.2
-    # Bait: drop the guard in plain view; a blow thrown into it bites.
+    # Bait: drop the guard in plain view; a light blow thrown into it bites, a heavy one cleaves through.
     BaitStaminaCost: 10
     BaitCooldown: 8
     BaitWindow: 0.6
@@ -59,13 +61,6 @@
     BaitAttackLock: 2
     BaitKnockdownTime: 2
     BaitStackTime: 30
-    # Bind: a guard raised just after the parry window still reads the blow.
-    BindCooldown: 10
-    BindWindow: 0.6
-    BindStaminaRefund: 15
-    BindAttackLock: 1.4
-    BindParryBonus: 0.15
-    BindBonusTime: 3
     # Clash: two heavy blows meet.
     ClashMargin: 1.25
     ClashWieldedBonus: 1.3

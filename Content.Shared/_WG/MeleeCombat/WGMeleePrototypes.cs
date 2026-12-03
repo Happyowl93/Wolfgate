@@ -59,10 +59,14 @@ public enum WGMeleeStat : byte
     InterruptStamina,
     /// <summary>Share of a windup past which a blow on it clashes instead of breaking it.</summary>
     ClashWindupShare,
-    /// <summary>Share of a windup past which a blow that lands no longer breaks it, and the body stops turning.</summary>
+    /// <summary>Share of a windup past which a blow that lands no longer breaks it, it can't be feinted and turning slows.</summary>
     WindupCommitShare,
     /// <summary>Degrees per second a body can turn while winding up, before the commit point.</summary>
     WindupTurnSpeed,
+    /// <summary>Degrees per second a body can turn past the commit point.</summary>
+    WindupCommitTurnSpeed,
+    /// <summary>Guard cost multiplier for a heavy blow met by a held guard.</summary>
+    HeavyGuardDrain,
     /// <summary>Guard cost multiplier for a heavy blow turned aside by a fresh guard.</summary>
     DeflectGuardCost,
     /// <summary>Stamina a deflected attacker loses.</summary>
@@ -101,17 +105,6 @@ public enum WGMeleeStat : byte
     BaitKnockdownTime,
     /// <summary>Seconds a bait stack lasts.</summary>
     BaitStackTime,
-    BindCooldown,
-    /// <summary>Seconds after raising guard in which a blow past the parry window binds instead of only being guarded.</summary>
-    BindWindow,
-    /// <summary>Stamina a bind's winner gets back.</summary>
-    BindStaminaRefund,
-    /// <summary>Seconds a bind's loser can't attack.</summary>
-    BindAttackLock,
-    /// <summary>Extra seconds of parry window a bind's winner gets.</summary>
-    BindParryBonus,
-    /// <summary>Seconds the parry bonus lasts.</summary>
-    BindBonusTime,
     /// <summary>Clash power one side needs over the other, as a ratio, to disarm it.</summary>
     ClashMargin,
     /// <summary>Clash power multiplier for a wielded weapon.</summary>

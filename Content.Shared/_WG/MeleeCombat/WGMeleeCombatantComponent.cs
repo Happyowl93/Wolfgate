@@ -26,10 +26,6 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan GuardLoweredAt;
 
-    /// <summary>The guard was raised as a read and can bind; an NPC's reflex guard can't.</summary>
-    [DataField, AutoNetworkedField]
-    public bool Reading;
-
     /// <summary>A blow that lands before this is parried.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan ParryWindowEnd;
@@ -41,13 +37,6 @@ public sealed partial class WGMeleeCombatantComponent : Component
     /// <summary>Until then the next blow this body lands is a riposte.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan RiposteUntil;
-
-    /// <summary>A won bind widens parries until then.</summary>
-    [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan BindBonusUntil;
-
-    [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan BindReadyAt;
 
     /// <summary>The weapon being wound up for a heavy blow, if any.</summary>
     [DataField, AutoNetworkedField]
