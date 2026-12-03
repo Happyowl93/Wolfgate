@@ -107,6 +107,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 
 ### Unit tests
 
+- [`Content.Tests/_WG/CharacterStudio/StudioBodyTest.cs`](../../../Content.Tests/_WG/CharacterStudio/StudioBodyTest.cs)
 - [`Content.Tests/_WG/CharacterStudio/StudioDocumentTest.cs`](../../../Content.Tests/_WG/CharacterStudio/StudioDocumentTest.cs)
 
 ### Prototypes

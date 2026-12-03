@@ -251,6 +251,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSegmentTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigShapeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigShapeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSpawnTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSplitTailTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigSplitTailTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigStatsTest.cs)
 
 ### Unit tests

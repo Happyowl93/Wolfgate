@@ -67,6 +67,9 @@ public sealed partial class CharacterStudioWindow
 
     private bool _previewDue;
 
+    /// <summary>Whether the body open can't be drawn, so the dolls keep the last that could.</summary>
+    private bool _stale;
+
     /// <summary>What is left to do on the body.</summary>
     private List<StudioTask> _taskList = new();
 
@@ -249,6 +252,7 @@ public sealed partial class CharacterStudioWindow
     {
         if (_doc.Body is not { } body)
         {
+            SetStale(false);
             var gone = _localKey;
             _localKey = null;
             _localBody = null;
@@ -258,13 +262,25 @@ public sealed partial class CharacterStudioWindow
         if (ReferenceEquals(body, _localBody))
             return null;
 
-        if (!BodyRigRules.IsDrawable(BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest)))
+        var drawable = BodyRigRules.IsDrawable(BodyRigRules.Validate(StudioDocument.Copy(body), BodyRigRules.Limits.Widest));
+        SetStale(!drawable);
+        if (!drawable)
             return null;
 
         var old = _localKey;
         _localKey = _bodies.RegisterLocal(body);
         _localBody = body;
         return old;
+    }
+
+    /// <summary>Says while the dolls show an older body than the one open, which nothing else would.</summary>
+    private void SetStale(bool stale)
+    {
+        if (stale == _stale)
+            return;
+
+        _stale = stale;
+        SetStatus(stale ? Loc.GetString("wg-character-studio-dolls-stale") : string.Empty, stale);
     }
 
     /// <summary>Makes every doll again, for what they are dressed in or the kind of body they have.</summary>

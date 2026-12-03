@@ -57,6 +57,11 @@ public sealed partial class BodyRigSystem
     /// <summary>Looks are gathered on a canvas this much larger than the frame on every side, as tails and wings reach out of it.</summary>
     private const int LookMargin = (BodyRigRules.MaxCanvas - BodyRigRules.FrameSize) / 2;
 
+    /// <summary>What ends the states of a tail split for anatomy (WolfgateMarkingNames has the same).</summary>
+    private const string SplitFront = "_FRONT";
+
+    private const string SplitBehind = "_BEHIND";
+
     private BodyRigHuman? _human;
     private List<byte[]>? _humanSheets;
     private bool _humanFailed;
@@ -84,6 +89,12 @@ public sealed partial class BodyRigSystem
         public Color Colour;
         public BodyRigTint Tint;
         public BodyRigDepth Depth;
+
+        /// <summary>
+        /// For the back half of a tail split for anatomy (<c>_BEHIND</c>), which goes in one part with its front half
+        /// (<c>_FRONT</c>): the depth its own layer draws at, which the part has where this half is most of it.
+        /// </summary>
+        public BodyRigDepth? Back;
 
         /// <summary>The map and the outlines a marking on reshaped legs is drawn with; none on others.</summary>
         public (RSI Rsi, string State)? Map;
@@ -321,7 +332,44 @@ public sealed partial class BodyRigSystem
         // Clothing lies over a marking as over the part it is on.
         part.WearAll(BodyRigWear.Under);
         Array.Fill(part.Depth, first.Depth);
+        SplitDepths(part, group, art);
         return Blank(part.Pixels) ? null : part;
+    }
+
+    /// <summary>
+    /// Has a part with the back half of a split tail draw at that half's depth in the facings where it is most of the
+    /// art, as the south one is: the tail is then behind the body there, as on the species.
+    /// </summary>
+    private static void SplitDepths(BodyRigPart part, List<Look> group, Dictionary<(ResPath, string), StateArt> art)
+    {
+        if (group.Find(look => look.Back != null)?.Back is not { } back)
+            return;
+
+        for (var f = 0; f < BodyRigRules.Facings; f++)
+        {
+            int behind = 0, rest = 0;
+            foreach (var look in group)
+            {
+                if (!art.TryGetValue((look.Rsi.Path, look.State), out var state))
+                    continue;
+
+                var pixels = state.Facing(f);
+                var count = 0;
+                for (var i = 3; i < pixels.Length; i += 4)
+                {
+                    if (pixels[i] != 0)
+                        count++;
+                }
+
+                if (look.Back != null)
+                    behind += count;
+                else
+                    rest += count;
+            }
+
+            if (behind > rest)
+                part.Depth[f] = back;
+        }
     }
 
     /// <summary>Every layer of a doll its template keeps, lowest drawn first. Hair stays a sprite of its own.</summary>
@@ -382,8 +430,31 @@ public sealed partial class BodyRigSystem
                 look.Depth = look.Index < chest ? BodyRigDepth.Behind : look.Index > suit ? BodyRigDepth.Front : BodyRigDepth.Body;
         }
 
+        JoinSplitTails(looks);
+
         looks.Sort((a, b) => a.Index.CompareTo(b.Index));
         return looks;
+    }
+
+    /// <summary>
+    /// Puts the back half of each tail split for anatomy with its front half: a custom body places anatomy by its own
+    /// anchor, so the halves are one tail there. The back half takes the front's depth and place to group with it.
+    /// </summary>
+    private static void JoinSplitTails(List<Look> looks)
+    {
+        foreach (var look in looks)
+        {
+            if (look.Marking == null || !look.State.EndsWith(SplitBehind))
+                continue;
+
+            var front = look.State[..^SplitBehind.Length] + SplitFront;
+            if (looks.Find(other => other.Marking == look.Marking && other.Rsi == look.Rsi && other.State == front) is not { } half)
+                continue;
+
+            look.Back = look.Depth;
+            look.Depth = half.Depth;
+            look.Index = half.Index;
+        }
     }
 
     /// <summary>A layer of a doll as it is drawn, or null when it isn't.</summary>

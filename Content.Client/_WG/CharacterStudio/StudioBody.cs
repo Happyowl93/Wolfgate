@@ -37,6 +37,24 @@ public static partial class StudioBody
 {
     private const int MaxOrder = 255;
 
+    /// <summary>The facing seen from behind, in a part's per-facing arrays.</summary>
+    private const int North = 1;
+
+    /// <summary>Whether two versions of a body have the same parts at the same indices, so what is kept by index still fits.</summary>
+    public static bool SameParts(BodyRigData? a, BodyRigData? b)
+    {
+        if (a == null || b == null || a.Parts.Count != b.Parts.Count)
+            return false;
+
+        for (var i = 0; i < a.Parts.Count; i++)
+        {
+            if (a.Parts[i].Name != b.Parts[i].Name || a.Parts[i].Parent != b.Parts[i].Parent)
+                return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Adds an empty part attached to another, drawn over what is there, and returns its index.</summary>
     public static int Add(BodyRigData body, int parent, string name)
     {
@@ -561,6 +579,12 @@ public static partial class StudioBody
     {
         var part = body.Parts[index];
         Reclothe(part, kind, part.Side);
+        // Seen from behind, a tail is over the back and what is worn on it, as a species' is.
+        if (kind == BodyRigKind.Tail && part.Kind != BodyRigKind.Tail && part.Depth[North] == BodyRigDepth.Body)
+            part.Depth[North] = BodyRigDepth.Front;
+        else if (kind != BodyRigKind.Tail && part.Kind == BodyRigKind.Tail && part.Depth[North] == BodyRigDepth.Front)
+            part.Depth[North] = BodyRigDepth.Body;
+
         part.Kind = kind;
         if (!BodyRigRules.TakesAbilities(kind))
             part.Abilities = BodyRigAbility.None;

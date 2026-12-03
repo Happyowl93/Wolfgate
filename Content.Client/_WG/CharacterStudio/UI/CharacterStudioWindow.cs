@@ -397,21 +397,26 @@ public sealed partial class CharacterStudioWindow : CustomMarkingWindow
     private void Undo()
     {
         EndStroke();
-        Step(_doc.Undo());
+        var before = _doc.Body;
+        Step(_doc.Undo(), before);
     }
 
     private void Redo()
     {
         EndStroke();
-        Step(_doc.Redo());
+        var before = _doc.Body;
+        Step(_doc.Redo(), before);
     }
 
-    private void Step(bool taken)
+    /// <param name="before">The body before the step, to keep the parts hidden while it has the same ones.</param>
+    private void Step(bool taken, BodyRigData? before)
     {
         if (!taken)
             return;
 
-        _hidden.Clear();
+        if (!StudioBody.SameParts(before, _doc.Body))
+            _hidden.Clear();
+
         // A library entry may have gone since the step that comes back.
         MatchEntries();
         AfterEdit();

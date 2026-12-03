@@ -381,7 +381,8 @@ public sealed partial class CharacterStudioWindow
             return;
 
         EndStroke();
-        var key = _doc.AddMarking(new StudioMarking { Art = new CustomMarkingArt(), Slot = _slot });
+        // On a 64 custom body it reaches all of it; its size can't change once saved.
+        var key = _doc.AddMarking(new StudioMarking { Art = new CustomMarkingArt(_doc.Body?.Canvas ?? CustomMarkingRules.FrameSize), Slot = _slot });
         _pick = StudioPick.Marking(key);
         _layer = ArtLayer.Drawing;
         AfterEdit();

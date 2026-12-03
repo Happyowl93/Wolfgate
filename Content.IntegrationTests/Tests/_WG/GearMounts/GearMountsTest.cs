@@ -215,6 +215,7 @@ public sealed class GearMountsTest : InteractionTest
                 Assert.That(data.TryGetValue(_slot, out var slot) && slot.HeldEntity == worn, Is.True, "The player's slot button shows it.");
                 var cells = Slots(false).Where(s => s.SlotGroup == "Default").Select(s => s.UIWindowPosition).ToList();
                 Assert.That(cells, Is.Unique, "No two slots share a place in the window.");
+                Assert.That(cells, Has.No.Member(InventorySystem.WgToggleCell), "The button that closes the window stays clear.");
             });
         });
 

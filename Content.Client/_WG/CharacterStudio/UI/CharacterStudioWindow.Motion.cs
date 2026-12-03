@@ -232,8 +232,8 @@ public sealed partial class CharacterStudioWindow
         _poseTimeRow.Visible = picked != null;
         _poseTimeRow.ToolTip = Loc.GetString(
             _motion.Trigger == BodyRigTrigger.Walk ? "wg-character-studio-motion-time-tooltip" : "wg-character-studio-pose-time-tooltip",
-            ("min", BodyRigRules.MinFrameTime / 1000f),
-            ("max", BodyRigRules.MaxFrameTime / 1000f));
+            ("min", CustomMarkingFrameStrip.Seconds(BodyRigRules.MinFrameTime)),
+            ("max", CustomMarkingFrameStrip.Seconds(BodyRigRules.MaxFrameTime)));
         _poseTime.Value = (picked?.Time ?? BodyRigFrame.DefaultTime) / 1000f;
         Allow(_resetPose, Loc.GetString("wg-character-studio-motion-reset-tooltip"),
             PickedPart == null ? Loc.GetString("wg-character-studio-reason-pick-part") : null);

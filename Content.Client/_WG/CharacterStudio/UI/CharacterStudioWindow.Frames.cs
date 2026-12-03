@@ -91,8 +91,8 @@ public sealed partial class CharacterStudioWindow
         _frameTime.OnValueChanged += args => SetFrameTime(args.Value);
         _frameTimeRow = Row(FieldLabel("wg-custom-marking-editor-frame-time"), _frameTime);
         _frameTimeRow.ToolTip = Loc.GetString("wg-custom-marking-editor-frame-time-tooltip",
-            ("min", CustomMarkingRules.MinFrameTime / 1000f),
-            ("max", CustomMarkingRules.MaxFrameTime / 1000f));
+            ("min", CustomMarkingFrameStrip.Seconds(CustomMarkingRules.MinFrameTime)),
+            ("max", CustomMarkingFrameStrip.Seconds(CustomMarkingRules.MaxFrameTime)));
 
         var heading = Heading("wg-custom-marking-editor-frames");
         heading.HorizontalExpand = true;

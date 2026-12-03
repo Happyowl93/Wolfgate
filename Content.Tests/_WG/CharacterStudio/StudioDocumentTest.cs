@@ -27,4 +27,26 @@ public sealed class StudioDocumentTest
         doc.Redo();
         Assert.That(doc.BodyName, Is.EqualTo("Renamed"));
     }
+
+    /// <summary>Parts hidden by index stay hidden through a step that redraws a part, but not through one that moves parts.</summary>
+    [Test]
+    public void UndoKeepsHiddenPartsWhileThePartsStay()
+    {
+        var doc = new StudioDocument();
+        var body = new BodyRigData();
+        StudioBody.Add(body, 0, "Torso");
+        StudioBody.Add(body, 0, "Tail");
+        doc.NewBody(body, "Body");
+
+        doc.EditBody(edited => edited.Parts[1].Pixels[3] = 255);
+        var drawn = doc.Body;
+        doc.Undo();
+        Assert.That(StudioBody.SameParts(drawn, doc.Body), Is.True);
+
+        doc.EditBody(edited => StudioBody.Add(edited, 0, "Ear"));
+        var added = doc.Body;
+        doc.Undo();
+        Assert.That(StudioBody.SameParts(added, doc.Body), Is.False);
+        Assert.That(StudioBody.SameParts(doc.Body, null), Is.False);
+    }
 }

@@ -41,7 +41,7 @@ public abstract partial class InventorySystem
 
             slots.Add(SlotDefinition.WgMount(mount.Slot, label,
                 type,
-                WgFreeCell(slots, slot => slot.SlotGroup == "Default" ? slot.UIWindowPosition : null),
+                WgFreeCell(slots, slot => slot.SlotGroup == "Default" ? slot.UIWindowPosition : null, WgToggleCell),
                 WgFreeCell(slots, slot => slot.StrippingWindowPos)));
             var container = _containerSystem.EnsureContainer<ContainerSlot>(uid, mount.Slot);
             container.OccludesLight = false;
@@ -63,13 +63,16 @@ public abstract partial class InventorySystem
         WgMountSlotsChanged((uid, inv), removed);
     }
 
-    /// <summary>The first cell of a window no slot is in.</summary>
-    private static Vector2i WgFreeCell(List<SlotDefinition> slots, Func<SlotDefinition, Vector2i?> cellOf)
+    /// <summary>The inventory window's cell under the button that opens and closes it, which no slot may take.</summary>
+    public static readonly Vector2i WgToggleCell = Vector2i.Zero;
+
+    /// <summary>The first cell of a window no slot is in, other than <paramref name="taken"/>.</summary>
+    private static Vector2i WgFreeCell(List<SlotDefinition> slots, Func<SlotDefinition, Vector2i?> cellOf, Vector2i? taken = null)
     {
         for (var i = 0; ; i++)
         {
             var cell = new Vector2i(i % WgMountColumns, i / WgMountColumns);
-            if (!slots.Exists(slot => cellOf(slot) == cell))
+            if (cell != taken && !slots.Exists(slot => cellOf(slot) == cell))
                 return cell;
         }
     }
