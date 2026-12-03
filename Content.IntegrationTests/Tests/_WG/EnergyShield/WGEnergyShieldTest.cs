@@ -56,7 +56,7 @@ public sealed class WGEnergyShieldTest
         public FixedPoint2 Total => Entities.GetComponent<DamageableComponent>(Human).TotalDamage;
     }
 
-    private static async Task<Rig> Raise(TestPair pair, string emitter, string? suit = null, string slot = "neck")
+    private static async Task<Rig> Raise(TestPair pair, string emitter, string suit = null, string slot = "neck")
     {
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
