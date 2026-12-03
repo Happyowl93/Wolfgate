@@ -14,7 +14,9 @@ namespace Content.Client._WG.EnergyShield;
 /// <summary>
 /// Draws a personal shield as a hex skin pulled tight over its wearer's sprite: it wraps up from the feet while the
 /// field spins up, breaks away in flakes when switched off, bursts when knocked out, and ripples on the limb a hit
-/// lands on. It runs as a post-shader pass on the wearer's sprite, so it follows every limb, garment and held item.
+/// lands on. A field at full charge with nothing happening to it fades out after <see cref="Linger"/> and comes back
+/// for a hit or while it recharges. It runs as a post-shader pass on the wearer's sprite, so it follows every limb,
+/// garment and held item; a hidden skin drops the pass.
 /// </summary>
 public sealed class WGEnergyShieldSkinSystem : EntitySystem
 {
@@ -34,6 +36,16 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
 
     /// <summary>Seconds a hit's ripple runs.</summary>
     private const float HitTime = 0.6f;
+
+    /// <summary>How long a field stays shown after its last hit, charge loss or spin-up.</summary>
+    private static readonly TimeSpan Linger = TimeSpan.FromSeconds(5);
+
+    /// <summary>Seconds the skin takes to come back for a hit, and to fade out once idle.</summary>
+    private const float ShowTime = 0.15f;
+    private const float HideTime = 1f;
+
+    /// <summary>Charge short of full, in points, that counts as recharging.</summary>
+    private const float ChargeSlack = 0.5f;
 
     /// <summary>Ripples drawn at once; the shader has a slot for each.</summary>
     private const int MaxHits = 4;
@@ -97,7 +109,7 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         var skins = EntityQueryEnumerator<WGEnergyShieldSkinComponent, SpriteComponent>();
         while (skins.MoveNext(out var uid, out var skin, out var sprite))
         {
-            if (!UpdateSkin((uid, skin, sprite), now))
+            if (!UpdateSkin((uid, skin, sprite), now, frameTime))
                 _done.Add(uid);
         }
 
@@ -118,7 +130,7 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
     }
 
     /// <summary>Sets the skin's pass for this frame; false once there is nothing left to draw.</summary>
-    private bool UpdateSkin(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, TimeSpan now)
+    private bool UpdateSkin(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, TimeSpan now, float frameTime)
     {
         var (uid, skin, sprite) = ent;
         PersonalShieldComponent? shield = null;
@@ -156,12 +168,19 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         if (shield != null)
             skin.Color = shield.Visuals.Color;
 
+        if (!UpdatePresence(skin, shield, form, collapse > 0f || disperse > 0f, now, frameTime))
+        {
+            _sprite.RemovePostShader((uid, sprite), Pass);
+            return true;
+        }
+
         var shader = skin.Shader ??= _prototypes.Index(SkinShader).InstanceUnique();
         var size = _sprite.GetLocalBounds((uid, sprite)).Size * EyeManager.PixelsPerMeter;
         if (size.X <= 0f || size.Y <= 0f)
             size = new Vector2(EyeManager.PixelsPerMeter);
 
         shader.SetParameter("form", form);
+        shader.SetParameter("presence", skin.Presence);
         shader.SetParameter("disperse", disperse);
         shader.SetParameter("collapse", collapse);
         shader.SetParameter("field_color", skin.Color);
@@ -182,6 +201,35 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Moves the skin towards shown while the field is spinning up, short of charge, flaring or freshly hit, and
+    /// towards hidden once none of that has happened for <see cref="Linger"/>. False once fully hidden.
+    /// </summary>
+    private bool UpdatePresence(WGEnergyShieldSkinComponent skin, PersonalShieldComponent? shield, float form,
+        bool leaving, TimeSpan now, float frameTime)
+    {
+        // Switching off and bursting always show.
+        if (leaving)
+        {
+            skin.Presence = 1f;
+            return true;
+        }
+
+        var busy = form < 1f || Flare(shield, now) > 0f ||
+                   shield != null && shield.Runtime.Charge < shield.Shield.MaxCharge - ChargeSlack;
+        if (busy)
+            skin.ShowUntil = now + Linger;
+
+        if (skin.Hits.Count > 0 && skin.Hits[^1].At + Linger > skin.ShowUntil)
+            skin.ShowUntil = skin.Hits[^1].At + Linger;
+
+        skin.Presence = now < skin.ShowUntil
+            ? MathF.Min(skin.Presence + frameTime / ShowTime, 1f)
+            : MathF.Max(skin.Presence - frameTime / HideTime, 0f);
+
+        return skin.Presence > 0f;
     }
 
     /// <summary>A full field glows at its set brightness and dims towards its minimum as its charge runs down.</summary>

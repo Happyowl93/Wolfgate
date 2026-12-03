@@ -6,6 +6,7 @@ light_mode unshaded;
 uniform highp float form;       // 0..1: how far the field has wrapped up the body from the feet
 uniform highp float disperse;   // 0..1: how far a switched-off field has flaked away
 uniform highp float collapse;   // 0..1: how far a knocked-out field has burst
+uniform highp float presence;   // 0..1: how much of an idle field shows; below 1 its cells drop out in no order
 uniform highp vec4 field_color;
 uniform highp float brightness;
 uniform highp float flare;      // 0..1: a hit just landed somewhere on the field
@@ -135,7 +136,7 @@ void fragment() {
     highp float wrapped = step(height + seed * 0.08, front);
     highp float edge = (1.0 - smoothstep(0.0, 0.05, abs(height - front))) * step(form, 0.999);
     if (gone <= 0.0)
-        shown *= max(wrapped, edge);
+        shown *= max(wrapped, edge) * step(1.0 - presence, seed);
 
     // Breaking away: cells drop out in no order, each flashing as it goes.
     if (gone > 0.0) {

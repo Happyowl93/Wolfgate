@@ -316,8 +316,8 @@ public sealed class WGEnergyShieldTest
         {
             var human = client.EntMan.GetEntity(netHuman);
             Assert.That(client.EntMan.HasComponent<WGEnergyShieldSkinComponent>(human), "A running field puts a skin on its wearer.");
-            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass),
-                "The skin is drawn as a pass over the wearer's sprite.");
+            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass), Is.False,
+                "A full field with nothing happening to it stays hidden.");
         });
 
         await server.WaitAssertion(() =>
@@ -335,12 +335,25 @@ public sealed class WGEnergyShieldTest
             Assert.That(hits, Has.Count.EqualTo(1), "A stopped hit ripples the field.");
             Assert.That(hits[0].Part, Is.EqualTo(TargetBodyPart.LeftArm), "...on the limb it struck.");
             Assert.That(hits[0].Through, Is.False);
+            Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
+                "A hit shows the field, drawn as a pass over the wearer's sprite.");
         });
+
+        // It waits out its recharge delay, refills, lingers five seconds, then fades.
+        await pair.RunTicksSync(450);
+        await client.WaitAssertion(() =>
+            Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
+                Is.False, "Recharged and left alone, the field hides again."));
 
         await server.WaitAssertion(() =>
             Assert.That(rig.Entities.System<ItemToggleSystem>().TryDeactivate(rig.Emitter, rig.Human, predicted: false)));
         await pair.RunTicksSync(12);
-        await client.WaitAssertion(() => Assert.That(Skin().OffAt, Is.Not.Null, "Switched off, the field starts to break away."));
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(Skin().OffAt, Is.Not.Null, "Switched off, the field starts to break away.");
+            Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
+                "...and shows while it does, even from hidden.");
+        });
 
         await pair.RunTicksSync(90);
         await client.WaitAssertion(() =>

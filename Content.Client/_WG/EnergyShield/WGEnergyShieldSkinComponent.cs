@@ -26,6 +26,14 @@ public sealed partial class WGEnergyShieldSkinComponent : Component
     [ViewVariables]
     public Color Color = Color.White;
 
+    /// <summary>How much of the skin shows, from 0 (hidden, no pass on the sprite) to 1.</summary>
+    [ViewVariables]
+    public float Presence;
+
+    /// <summary>Until when an idle field stays shown after its last hit, charge loss or spin-up.</summary>
+    [ViewVariables]
+    public TimeSpan ShowUntil;
+
     /// <summary>Recent hits on the field, oldest first.</summary>
     [ViewVariables]
     public readonly List<WGEnergyShieldSkinHit> Hits = new();
