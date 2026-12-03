@@ -137,6 +137,7 @@ scratch for SS14. No code was ported.
   - an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge and attack mode keys, on keys free in the human context
+- [`Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml`](../../../Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml): IPCs fight with guard, parry, dodge and windups like other species
 - [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
 

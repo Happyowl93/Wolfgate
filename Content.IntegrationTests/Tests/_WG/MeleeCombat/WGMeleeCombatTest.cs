@@ -11,6 +11,7 @@ using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.MouseRotator;
 using Content.Shared.Movement.Components;
 using Content.Shared.Weapons.Melee;
@@ -121,6 +122,29 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The guard still stops the blow.");
             Assert.That(combat.IsExposed(rig.Attacker), Is.False, "A guarded blow isn't a parry.");
             Assert.That(rig.Stamina(rig.Defender), Is.GreaterThan(defenderStamina), "Guarding costs the defender stamina.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task EveryRoundstartSpeciesFightsWithTheRevamp()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var factory = server.ResolveDependency<IComponentFactory>();
+
+        await server.WaitAssertion(() =>
+        {
+            foreach (var species in server.ProtoMan.EnumeratePrototypes<SpeciesPrototype>())
+            {
+                if (!species.RoundStart)
+                    continue;
+
+                var body = server.ProtoMan.Index(species.Prototype);
+                Assert.That(body.TryGetComponent<WGMeleeCombatantComponent>(out _, factory), $"{species.ID} ({body.ID}) has no melee combatant.");
+                Assert.That(body.TryGetComponent<StaminaComponent>(out _, factory), $"{species.ID} ({body.ID}) has no stamina to spend.");
+            }
         });
 
         await pair.CleanReturnAsync();
