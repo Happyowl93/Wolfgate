@@ -242,6 +242,7 @@ outfits on every body, and asserts that every garment comes out unchanged on the
 
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigAnatomyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigAnatomyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigExtremeBodiesTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigFrontLayerTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigFrontLayerTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLibraryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLimbsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BodyRig/BodyRigLoopsTest.cs)

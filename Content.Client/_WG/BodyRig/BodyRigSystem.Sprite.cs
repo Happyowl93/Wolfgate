@@ -6,6 +6,7 @@ using Content.Client.Clothing;
 using Content.Client.Damage;
 using Content.Client.Hands.Systems;
 using Content.Client.Humanoid;
+using Content.Client.Inventory;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Genitals;
 using Content.Shared._WG.Wolfmed.Damage;
@@ -317,15 +318,17 @@ public sealed partial class BodyRigSystem
         _sprite.LayerSetOffset(sprite, body, offset);
 
         // Clothing is inserted after the layer named like its slot: gear on mounts goes over clothing and under the front.
+        var frontIndex = FrontIndex(sprite);
         foreach (var mount in _mounts.MountsOf(variant.Rig))
         {
-            int? at = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var below, false) ? below : null;
-            var bookmark = _sprite.AddLayer(sprite, new PrototypeLayerData { Visible = false }, at);
+            var bookmark = _sprite.AddLayer(sprite, new PrototypeLayerData { Visible = false }, frontIndex);
+            if (frontIndex != null)
+                frontIndex++;
+
             _sprite.LayerMapSet(sprite, mount.Slot, bookmark);
             worn.Bookmarks[mount.Slot] = mount.Part;
         }
 
-        int? frontIndex = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) ? cuffs : null;
         var front = _sprite.AddRsiLayer(sprite, BodyRigVariant.FrontState, variant.Body, frontIndex);
         _sprite.LayerMapSet(sprite, FrontKey, front);
         _sprite.LayerSetOffset(sprite, front, offset);
@@ -399,6 +402,51 @@ public sealed partial class BodyRigSystem
                 PlaceAt(sprite, worn, key, anchor, origin);
         }
     }
+
+    /// <summary>
+    /// Where what draws over clothing goes: under the restraints, as on a human, but over every layer of clothing, hair
+    /// and tail the species draws, as some species put the restraints under their clothing. Null for the top.
+    /// </summary>
+    private int? FrontIndex(Entity<SpriteComponent?> sprite)
+    {
+        int? at = _sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Handcuffs, out var cuffs, false) ? cuffs : null;
+        foreach (var key in CoveredKeys)
+        {
+            var found = key is Enum layer
+                ? _sprite.LayerMapTryGet(sprite, layer, out var index, false)
+                : _sprite.LayerMapTryGet(sprite, (string) key, out index, false);
+
+            if (found && at != null && index >= at)
+                at = index + 1;
+        }
+
+        // What is worn in those slots is drawn on layers of its own just over the slot's.
+        if (at != null && TryComp<InventorySlotsComponent>(sprite, out var slots))
+        {
+            foreach (var (slot, keys) in slots.VisualLayerKeys)
+            {
+                if (Array.IndexOf(CoveredKeys, slot) < 0)
+                    continue;
+
+                foreach (var key in keys)
+                {
+                    if (_sprite.LayerMapTryGet(sprite, key, out var index, false) && index >= at)
+                        at = index + 1;
+                }
+            }
+        }
+
+        return at;
+    }
+
+    /// <summary>The layers a human draws under the restraints that a custom body's front goes over.</summary>
+    private static readonly object[] CoveredKeys =
+    {
+        "jumpsuit", "outerClothing", "gloves", "shoes", "ears", "eyes", "id", "belt", "back", "neck", "neck2", "neck3",
+        "balaclava", "mask", "head", "helmetcover", "helmetattachment", "pocket1", "pocket2",
+        HumanoidVisualLayers.Hair, HumanoidVisualLayers.FacialHair, HumanoidVisualLayers.HeadSide,
+        HumanoidVisualLayers.HeadTop, HumanoidVisualLayers.Tail, HumanoidVisualLayers.TailOversuit,
+    };
 
     /// <summary>Where the baked layers go so the human frame's centre is the entity's position.</summary>
     public static Vector2 BodyOffset(BodyRigData rig)
