@@ -51,6 +51,7 @@
   - type: WGEnergyShield
     maxArmorClass: Light
     rechargeDelay: 5
+    speedModifier: 0.85
   - type: ItemToggle
     onUse: false
     onAltUse: true
@@ -114,6 +115,7 @@
   - type: WGEnergyShield
     maxArmorClass: Medium
     rechargeDelay: 4
+    speedModifier: 0.85
   - type: StaticPrice
     price: 1500
 
@@ -150,6 +152,7 @@
   - type: WGEnergyShield
     maxArmorClass: Medium
     rechargeDelay: 4
+    speedModifier: 0.85
   - type: Contraband
     severity: FactionGear2
     allowedDepartments: [ Security ]
@@ -161,45 +164,9 @@
 
 - type: entity
   parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
-  id: WGEnergyShieldSyndicate
-  name: overclocked energy shield emitter
-  description: A black-market emitter with hardened coils. It recovers quickly, keeps a quarter of its charge through an EMP, and holds over medium armor.
-  components:
-  - type: Sprite
-    layers:
-    - state: icon
-    - state: icon-colors
-      color: "#ff2244"
-  - type: Clothing
-    equippedPrefix: syndicate
-  - type: PersonalShield
-    visuals:
-      color: "#ff2244F2"
-      fillLevel: 0.08
-    shield:
-      requiredSlot: NECK
-      maxCharge: 320
-      regenRate: 20
-      spinupTime: 1
-      breakCooldown: 12
-      powerDraw: 0
-      blockModifier:
-        coefficients:
-          Heat: 1.75
-          Shock: 1.75
-          Structural: 0
-  - type: WGEnergyShield
-    maxArmorClass: Medium
-    rechargeDelay: 3
-    empRetention: 0.25
-  - type: StaticPrice
-    price: 3000
-
-- type: entity
-  parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
   id: WGEnergyShieldBulwark
   name: bulwark shield generator
-  description: A heavy graviton emitter that throws a field strong enough to stop a firing squad and forms over any armor. The field drags at its wearer's every step.
+  description: A heavy graviton emitter that throws a field strong enough to stop a firing squad and forms over any armor. The field drags hard at its wearer's every step.
   components:
   - type: Sprite
     layers:
@@ -231,7 +198,7 @@
     maxArmorClass: Heavy
     rechargeDelay: 5
     empRetention: 0.25
-    speedModifier: 0.75
+    speedModifier: 0.65
   - type: StaticPrice
     price: 4000
 
@@ -264,5 +231,6 @@
     blocksStamina: true
     maxArmorClass: Heavy
     rechargeDelay: 5
+    speedModifier: 0.85
   - type: StaticPrice
     price: 2000

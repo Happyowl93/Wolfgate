@@ -13,10 +13,10 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 | Civilian (`WGEnergyShieldCivilian`) | 150 | light | none | autolathe, the Wolfgate vendor |
 | Tactical (`WGEnergyShieldMilitary`) | 250 | medium | none | faction techfabs |
 | Patrol (`WGEnergyShieldPatrol`) | 250 | medium | none | TSFMC and Caelestinus security techfabs; the tactical emitter in TSF navy for TSF and the Judges |
-| Overclocked (`WGEnergyShieldSyndicate`) | 320 | medium | a quarter | uplink |
-| Bulwark (`WGEnergyShieldBulwark`) | 500 | heavy | a quarter | uplink; slows its wearer by a quarter |
+| Bulwark (`WGEnergyShieldBulwark`) | 500 | heavy | a quarter | uplink; slows its wearer by 35% |
 | Low-energy deflector (`WGEnergyShieldStamina`) | 200 | heavy | none | uplink; stops stun bolts only |
 
+- A running field slows its wearer by 15%, the bulwark's by 35%; an emitter switched off costs nothing.
 - Each blocked point of damage costs a point of charge; Heat and Shock cost 1.75, so lasers strip fields fastest.
   A hit bigger than the charge left is partly stopped, the rest lands and the field collapses.
 - The field stops recharging for a few seconds after each hit, so sustained fire wears it down.

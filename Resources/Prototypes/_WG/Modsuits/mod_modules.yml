@@ -615,10 +615,10 @@
         scale: 2.0
       shield:
         requiredSlot: BACK
-        maxCharge: 250
-        regenRate: 5
+        maxCharge: 300
+        regenRate: 12
         spinupTime: 1
-        breakCooldown: 20
+        breakCooldown: 15
         powerDraw: 0.5
         blockModifier:
           coefficients:
@@ -628,8 +628,9 @@
             Structural: 0
     - type: WGEnergyShield
       maxArmorClass: Heavy
-      rechargeDelay: 4
+      rechargeDelay: 3
       empRetention: 0.25
+      speedModifier: 0.85
     - type: ItemToggle
       onUse: false
       onAltUse: true

@@ -226,7 +226,7 @@ public sealed class WGEnergyShieldTest
         var server = pair.Server;
 
         var civilian = await Raise(pair, "WGEnergyShieldCivilian");
-        var hardened = await Raise(pair, "WGEnergyShieldSyndicate");
+        var hardened = await Raise(pair, "WGEnergyShieldBulwark");
         var emp = civilian.Entities.System<SharedEmpSystem>();
 
         await server.WaitAssertion(() =>
@@ -277,7 +277,7 @@ public sealed class WGEnergyShieldTest
             var walk = entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier;
             Assert.That(toggle.TryActivate(bulwark, heavy, predicted: false), Is.True, "A bulwark forms over anything.");
             Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier,
-                Is.EqualTo(walk * 0.75f).Within(0.01f), "The bulwark slows its wearer by a quarter.");
+                Is.EqualTo(walk * 0.65f).Within(0.01f), "The bulwark slows its wearer by 35%.");
 
             var vested = entities.SpawnEntity("MobHuman", coords);
             var first = entities.SpawnEntity("WGEnergyShieldMilitary", coords);
@@ -285,7 +285,10 @@ public sealed class WGEnergyShieldTest
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(MediumVest, coords), "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(vested, first, "neck", silent: true, force: true));
             Assert.That(inventory.TryEquip(vested, second, "neck3", silent: true, force: true));
+            var unshielded = entities.GetComponent<MovementSpeedModifierComponent>(vested).WalkSpeedModifier;
             Assert.That(toggle.TryActivate(first, vested, predicted: false), Is.True, "A tactical field forms over a vest.");
+            Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(vested).WalkSpeedModifier,
+                Is.EqualTo(unshielded * 0.85f).Within(0.01f), "A running field slows its wearer by 15%.");
             Assert.That(toggle.TryActivate(second, vested, predicted: false), Is.False, "A body runs one field at a time.");
 
             Assert.That(inventory.TryUnequip(vested, "outerClothing", silent: true, force: true));

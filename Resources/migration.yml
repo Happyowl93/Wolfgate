@@ -5295,4 +5295,5 @@ WGKitCratePdvTopcu: null
 
 # WOLFGATE(EnergyShield) START: suit-integrated shields gave way to worn energy shield emitters
 ModsuitModuleEnergyShield: null
+WGEnergyShieldSyndicate: WGEnergyShieldMilitary
 # WOLFGATE END
