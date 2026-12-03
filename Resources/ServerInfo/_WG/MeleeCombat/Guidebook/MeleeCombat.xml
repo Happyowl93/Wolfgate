@@ -118,8 +118,9 @@
   ## Attack modes
 
   Most weapons can strike in more than one way. Cycle the mode with [keybind="WGMeleeCycleMode"]; which modes a
-  weapon offers depends on the kind of damage it deals. Examine a weapon to see the mode it is set to and the others
-  it offers. Each weapon remembers its own mode.
+  weapon offers depends on the kind of damage it deals. In combat mode, a panel beside the body part selector shows
+  the held weapon's mode; hover it for the details, or click it to switch. Examining a weapon also names its mode.
+  Each weapon remembers its own mode.
 
   - [bold]Slash[/bold]: draws the edge across. Opens arteries and cuts tendons more easily.
   - [bold]Stab[/bold]: thrusts the point. Turns much of a blade's slashing into piercing, gets through some armour,

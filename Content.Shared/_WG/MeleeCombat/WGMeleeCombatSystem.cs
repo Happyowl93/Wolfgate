@@ -82,6 +82,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         base.Initialize();
 
         SubscribeAllEvent<WGHeavyWindupStartEvent>(OnWindupStart);
+        SubscribeAllEvent<WGCycleMeleeModeEvent>(OnCycleModeRequest);
 
         SubscribeLocalEvent<WGMeleeCombatantComponent, RefreshMovementSpeedModifiersEvent>(OnCombatantSpeed);
         SubscribeLocalEvent<WGMeleeCombatantComponent, GetMeleeDamageEvent>(OnGetMeleeDamage);

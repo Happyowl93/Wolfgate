@@ -19,6 +19,17 @@ wg-melee-bait-missed = { CAPITALIZE(THE($user)) } leaves an opening nobody takes
 wg-melee-baited = { CAPITALIZE(THE($target)) } takes { THE($user) }'s bait!
 wg-melee-mode-single = This weapon has only one way to strike.
 wg-melee-mode = { $mode }: { $description }
+wg-melee-mode-hud-caption = { $count ->
+    [1] Attack mode
+   *[other] Attack mode { $index }/{ $count }
+}
+wg-melee-mode-hud-tooltip = { $mode }: { $description }
+    Modes: { $modes }.
+    { $count ->
+        [1] This weapon has only one way to strike.
+       *[other] Press { $key } or click to switch.
+    }
+wg-melee-mode-hud-unbound = (unbound)
 wg-melee-mode-examine = Attack mode: [color=yellow]{ $mode }[/color], { $description }{ $count ->
     [0] {""}
    *[other] {" "}Also: { $others }.

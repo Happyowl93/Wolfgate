@@ -139,6 +139,10 @@ public sealed partial class WGMeleeModePrototype : IPrototype
     [DataField(required: true)]
     public LocId Description;
 
+    /// <summary>Colour of the mode's name on the HUD.</summary>
+    [DataField]
+    public Color Color = Color.White;
+
     /// <summary>Damage moved from one type to another before the blow lands.</summary>
     [DataField]
     public List<WGDamageConversion> Convert = new();

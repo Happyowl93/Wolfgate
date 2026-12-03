@@ -17,6 +17,10 @@ public sealed class WGHeavyWindupStartEvent(NetEntity weapon) : EntityEventArgs
     public NetEntity Weapon = weapon;
 }
 
+/// <summary>Sent by a client to cycle the held weapon's attack mode, from the HUD.</summary>
+[Serializable, NetSerializable]
+public sealed class WGCycleMeleeModeEvent : EntityEventArgs;
+
 /// <summary>Raised on a body after it parries, binds, breaks a guard or clashes, for sounds and other reactions.</summary>
 [ByRefEvent]
 public readonly record struct WGMeleeDefendedEvent(EntityUid Attacker, EntityUid Weapon, WGMeleeDefense Defense);

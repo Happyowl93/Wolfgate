@@ -370,6 +370,12 @@ public sealed partial class WGMeleeCombatSystem
             ("count", others.Count)));
     }
 
+    private void OnCycleModeRequest(WGCycleMeleeModeEvent msg, EntitySessionEventArgs args)
+    {
+        if (args.SenderSession.AttachedEntity is { } user && HasComp<WGMeleeCombatantComponent>(user))
+            CycleMode(user);
+    }
+
     /// <summary>Switches the held weapon, or the fists, to its next attack mode.</summary>
     public void CycleMode(EntityUid uid)
     {

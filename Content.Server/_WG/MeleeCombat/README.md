@@ -14,7 +14,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | (Guard during a windup) | | Feint: breaks off the windup. Anyone who raised guard against it loses their parry and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move. Blows miss you for a moment. Each dodge in a chain costs more. |
 | Bait | N | Offer an opening at your targeted part. If the nearest fighter in front aims at the same part, they're exposed, can't attack and lose stamina, and a second bait within 30 s knocks them down. If nobody bites, it costs you. The torso, which everyone aims at by default, can't be baited. |
-| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. Examining a weapon names its current mode and the others. |
+| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
 
 - **Riposte ready** (gold ring) and **vulnerable** (purple ring) show too.
 - **Exposed** (orange ring): you take 25% more melee damage, can't guard, and move slower.
@@ -38,6 +38,8 @@ Entry points:
   It's called from marked hooks in `SharedMeleeWeaponSystem`: `CanSwing` before a swing spends its cooldown, `OnSwing`
   after it, and `TryDefend` for each body a blow is about to hit. Only a heavy blow from a player's key needs the windup;
   heavy blows made by code (multihit follow-ups, scripts) swing at once.
+- `WGMeleeModeHudSystem` (client): the attack mode panel, placed left of the targeting doll in the popup layer. A
+  click sends `WGCycleMeleeModeEvent`, predicted like the key.
 - `WGMeleeWindupInputSystem` (client): sends the windup instead of an instant heavy blow, swings at the cursor when the
   windup ends, and owns `WGMeleeOverlay`.
 - `WGMeleeNpcGuardSystem` (server): the NPC reaction.
@@ -86,12 +88,15 @@ scratch for SS14. No code was ported.
 
 ### Client
 
+- [`Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs)
+- [`Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs)
 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/MeleeCombat/WGMeleeCombatTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MeleeCombat/WGMeleeCombatTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/MeleeCombat/WGMeleeModeHudTest.cs`](../../../Content.IntegrationTests/Tests/_WG/MeleeCombat/WGMeleeModeHudTest.cs)
 
 ### Prototypes
 
