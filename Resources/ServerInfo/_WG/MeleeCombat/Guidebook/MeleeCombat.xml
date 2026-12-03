@@ -39,8 +39,9 @@
     [bold]riposte[/bold].
 
   Your stamina is the usual stamina bar. Watch it: the fighter with more of it can keep guarding, swinging and
-  dodging after the other has to stop. Melee wears you down to the edge, where you can't guard or dodge, but it
-  doesn't knock you over on its own; that takes a stun weapon.
+  dodging after the other has to stop. Past half the bar you start to slow, down to four fifths of your speed at the
+  edge, so the loser of a stamina fight can't simply run. Melee wears you down to the edge, where you can't guard or
+  dodge, but it doesn't knock you over on its own; that takes a stun weapon.
 
   Stamina normally only comes back after a few seconds without losing any, which never happens mid-fight. So a
   fighter in combat mode who stops spending it (no guard, swing, windup, dodge or feint) for a second

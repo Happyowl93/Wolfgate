@@ -11,6 +11,10 @@
     # Breath: a fighter who stops spending stamina for a moment recovers faster than the usual 3 s wait allows.
     BreathDelay: 1
     BreathRegen: 5
+    # Winded: past half the bar a fighter slows, down to this at the edge of collapse, so losing the stamina fight
+    # can't be outrun.
+    WindedFrom: 0.5
+    WindedSpeed: 0.8
     UnarmedGuardMultiplier: 2
     GuardBreakTime: 2
     # Parry: guard raised just before a light blow throws the attacker open.

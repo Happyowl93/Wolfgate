@@ -100,6 +100,10 @@ public sealed partial class WGMeleeCombatSystem
             var speed = Stat(ent, weapon, WGMeleeStat.WindupSpeed);
             args.ModifySpeed(speed, speed);
         }
+
+        var winded = WindedSpeed(ent, ent.Comp);
+        if (winded < 1f)
+            args.ModifySpeed(winded, winded);
     }
 
     #endregion

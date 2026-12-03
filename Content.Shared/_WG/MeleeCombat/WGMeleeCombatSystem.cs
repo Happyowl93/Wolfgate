@@ -91,6 +91,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     /// <summary>Seconds between stamina ticks while holding guard, so a held guard doesn't dirty stamina every tick.</summary>
     private const float HoldDrainInterval = 0.25f;
 
+    /// <summary>Steps of the stamina bar a fighter's tired speed moves in, so it refreshes now and then, not every tick.</summary>
+    private const int WindedSteps = 20;
+
     private float _holdDrainAccumulator;
 
     public override void Initialize()
@@ -436,6 +439,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var combatants = EntityQueryEnumerator<WGMeleeCombatantComponent>();
         while (combatants.MoveNext(out var uid, out var combatant))
         {
+            UpdateWinded(uid, combatant);
+
             if (!combatant.Guarding && combatant.WindupWeapon == null)
             {
                 if (drain)
@@ -556,6 +561,39 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var regen = Stat(uid, weapon, WGMeleeStat.BreathRegen) * HoldDrainInterval;
         if (regen > 0f)
             _stamina.TakeStaminaDamage(uid, -MathF.Min(regen, stamina.StaminaDamage), stamina, visual: false);
+    }
+
+    /// <summary>Refreshes a fighter's speed whenever its spent stamina crosses a step of the bar.</summary>
+    private void UpdateWinded(EntityUid uid, WGMeleeCombatantComponent combatant)
+    {
+        var step = 0;
+        if (TryComp<StaminaComponent>(uid, out var stamina) && stamina.CritThreshold > 0f)
+            step = Math.Clamp((int) MathF.Round(stamina.StaminaDamage / stamina.CritThreshold * WindedSteps), 0, WindedSteps);
+
+        if (step == combatant.WindedStep)
+            return;
+
+        combatant.WindedStep = step;
+        _movementSpeed.RefreshMovementSpeedModifiers(uid);
+    }
+
+    /// <summary>
+    /// A tired fighter's speed: full until <see cref="WGMeleeStat.WindedFrom"/> of the bar is spent, then down to
+    /// <see cref="WGMeleeStat.WindedSpeed"/> at the edge of collapse.
+    /// </summary>
+    public float WindedSpeed(EntityUid uid, WGMeleeCombatantComponent combatant)
+    {
+        if (combatant.WindedStep == 0)
+            return 1f;
+
+        var weapon = HeldWeapon(uid);
+        var from = Stat(uid, weapon, WGMeleeStat.WindedFrom);
+        var spent = (float) combatant.WindedStep / WindedSteps;
+        if (spent <= from || from >= 1f)
+            return 1f;
+
+        var depth = Math.Clamp((spent - from) / (1f - from), 0f, 1f);
+        return MathHelper.Lerp(1f, Stat(uid, weapon, WGMeleeStat.WindedSpeed), depth);
     }
 
     /// <summary>Whether a body has at least <paramref name="needed"/> stamina left before it collapses.</summary>

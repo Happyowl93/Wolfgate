@@ -73,6 +73,10 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextFeint;
 
+    /// <summary>How spent the fighter's stamina was at the last speed refresh, in <c>WindedSteps</c> steps of the bar.</summary>
+    [ViewVariables]
+    public int WindedStep;
+
     /// <summary>When the fighter last spent stamina on a move; it catches its breath a while after.</summary>
     [DataField, AutoPausedField]
     public TimeSpan LastExertion;

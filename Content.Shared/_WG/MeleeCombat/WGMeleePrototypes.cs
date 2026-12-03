@@ -123,6 +123,10 @@ public enum WGMeleeStat : byte
     ShieldGuardArc,
     /// <summary>Guard cost multiplier while a shield block is raised; read with the shield as the weapon.</summary>
     ShieldGuardCost,
+    /// <summary>Fraction of the stamina bar spent before a fighter starts to slow.</summary>
+    WindedFrom,
+    /// <summary>Movement multiplier of a fighter on the edge of collapse; it eases in from <see cref="WindedFrom"/>.</summary>
+    WindedSpeed,
 }
 
 /// <summary>The base melee numbers a combatant starts from.</summary>
