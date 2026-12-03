@@ -52,7 +52,7 @@ public sealed class BodyRigCVars
 
     /// <summary>Most bodies a player's library holds.</summary>
     public static readonly CVarDef<int> LibraryLimit =
-        CVarDef.Create("wg.body_rig.library_limit", 8, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("wg.body_rig.library_limit", 16, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>Most parts a player's library holds.</summary>
     public static readonly CVarDef<int> PartLimit =
