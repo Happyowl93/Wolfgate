@@ -1,4 +1,5 @@
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Item;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.MeleeCombat;
@@ -22,6 +23,10 @@ public enum WGMeleeStat : byte
     ParryWindow,
     /// <summary>Seconds after raising guard before another raise opens a parry window.</summary>
     ParryCooldown,
+    /// <summary>Seconds after a successful parry before another raise opens a parry window.</summary>
+    ParryRecovery,
+    /// <summary>Stamina a successful parry gives the defender back.</summary>
+    ParryStaminaRefund,
     /// <summary>Stamina a parried attacker loses.</summary>
     ParryAttackerStamina,
     /// <summary>Seconds a parried attacker can't attack.</summary>
@@ -54,8 +59,16 @@ public enum WGMeleeStat : byte
     InterruptStamina,
     /// <summary>Share of a windup past which a blow on it clashes instead of breaking it.</summary>
     ClashWindupShare,
-    /// <summary>Share of a windup past which a blow that lands no longer breaks it.</summary>
+    /// <summary>Share of a windup past which a blow that lands no longer breaks it, and the body stops turning.</summary>
     WindupCommitShare,
+    /// <summary>Degrees per second a body can turn while winding up, before the commit point.</summary>
+    WindupTurnSpeed,
+    /// <summary>Guard cost multiplier for a heavy blow turned aside by a fresh guard.</summary>
+    DeflectGuardCost,
+    /// <summary>Stamina a deflected attacker loses.</summary>
+    DeflectAttackerStamina,
+    /// <summary>Seconds a deflected attacker can't attack.</summary>
+    DeflectAttackLock,
     DodgeStaminaCost,
     /// <summary>Extra stamina per dodge already in the chain.</summary>
     DodgeChainCost,
@@ -67,23 +80,29 @@ public enum WGMeleeStat : byte
     DodgeSpeed,
     /// <summary>Seconds of a dodge in which blows miss.</summary>
     DodgeEvadeTime,
+    /// <summary>Stamina back when a dodge slips a blow, once per dodge.</summary>
+    DodgeEvadeRefund,
     FeintStaminaCost,
     FeintCooldown,
     /// <summary>Seconds a feinted body stays vulnerable.</summary>
     FeintVulnerableTime,
-    /// <summary>Stamina a missed bait costs.</summary>
+    /// <summary>Seconds after a guard drops in which a feint still catches it.</summary>
+    FeintGuardMemory,
+    /// <summary>Stamina a bait costs.</summary>
     BaitStaminaCost,
     BaitCooldown,
-    /// <summary>Stamina a baited body loses.</summary>
+    /// <summary>Seconds a bait leaves the guard down for a blow to bite.</summary>
+    BaitWindow,
+    /// <summary>Stamina a body that bites loses.</summary>
     BaitTargetStamina,
-    /// <summary>Seconds a baited body can't attack.</summary>
+    /// <summary>Seconds a body that bites can't attack.</summary>
     BaitAttackLock,
-    /// <summary>Seconds of knockdown when a second bait lands within the stack window.</summary>
+    /// <summary>Seconds of knockdown for biting a second time within the stack window.</summary>
     BaitKnockdownTime,
     /// <summary>Seconds a bait stack lasts.</summary>
     BaitStackTime,
     BindCooldown,
-    /// <summary>Seconds after raising guard in which a matching blow binds instead of only being guarded.</summary>
+    /// <summary>Seconds after raising guard in which a blow past the parry window binds instead of only being guarded.</summary>
     BindWindow,
     /// <summary>Stamina a bind's winner gets back.</summary>
     BindStaminaRefund,
@@ -121,7 +140,7 @@ public sealed partial class WGMeleeTuningPrototype : IPrototype
     [DataField]
     public Dictionary<ProtoId<DamageTypePrototype>, List<ProtoId<WGMeleeModePrototype>>> AutoModes = new();
 
-    /// <summary>Modes of a weapon none of <see cref="AutoModes"/> fits, and of fists.</summary>
+    /// <summary>Modes of a weapon none of <see cref="AutoModes"/> fits.</summary>
     [DataField]
     public List<ProtoId<WGMeleeModePrototype>> FallbackModes = new();
 }
@@ -171,6 +190,10 @@ public sealed partial class WGMeleeModePrototype : IPrototype
 
     [DataField]
     public float ClashMultiplier = 1f;
+
+    /// <summary>Picked by a weapon's damage only for items this size or larger, or wieldable ones.</summary>
+    [DataField]
+    public ProtoId<ItemSizePrototype>? MinItemSize;
 
     /// <summary>Wolfmed wound rules this blow opens more easily: rule id to a multiplier on its damage threshold.</summary>
     [DataField]

@@ -22,6 +22,14 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan GuardRaisedAt;
 
+    /// <summary>When the guard last came down, so a feint still catches a parry tap.</summary>
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan GuardLoweredAt;
+
+    /// <summary>The guard was raised as a read and can bind; an NPC's reflex guard can't.</summary>
+    [DataField, AutoNetworkedField]
+    public bool Reading;
+
     /// <summary>A blow that lands before this is parried.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan ParryWindowEnd;
@@ -69,11 +77,19 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan EvadeUntil;
 
+    /// <summary>The current dodge hasn't yet paid back stamina for a slipped blow.</summary>
+    [DataField, AutoNetworkedField]
+    public bool EvadeRefund;
+
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextFeint;
 
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextBait;
+
+    /// <summary>The guard is dropped as bait until then: a blow thrown from in front bites.</summary>
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan BaitUntil;
 
     /// <summary>The attack mode of the blow being taken this tick, for Wolfmed's wound rules.</summary>
     [ViewVariables]
@@ -118,6 +134,7 @@ public sealed partial class WGMeleeStatusComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan VulnerableUntil;
 
+    /// <summary>Baits bitten recently; the second one knocks the body down.</summary>
     [DataField, AutoNetworkedField]
     public int BaitStacks;
 

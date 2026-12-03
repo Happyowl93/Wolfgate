@@ -12,6 +12,8 @@
     # Parry: guard raised just before a light blow throws the attacker open.
     ParryWindow: 0.25
     ParryCooldown: 1
+    ParryRecovery: 0.4
+    ParryStaminaRefund: 8
     ParryAttackerStamina: 15
     ParryAttackLock: 1
     ExposedTime: 2.5
@@ -29,7 +31,12 @@
     HeavyDamageMultiplier: 1.5
     InterruptStamina: 10
     ClashWindupShare: 0.7
-    WindupCommitShare: 0.5 # past this, a blow still hurts but the heavy keeps coming
+    WindupCommitShare: 0.5 # past this, a blow still hurts but the heavy keeps coming, and its aim is locked
+    WindupTurnSpeed: 180
+    # Deflect: guard raised just before a heavy blow turns it aside.
+    DeflectGuardCost: 0.5
+    DeflectAttackerStamina: 8
+    DeflectAttackLock: 0.6
     # Dodge
     DodgeStaminaCost: 15
     DodgeChainCost: 8
@@ -38,25 +45,28 @@
     DodgeDistance: 2.2
     DodgeSpeed: 9
     DodgeEvadeTime: 0.3
-    # Feint: break off a windup to catch an early guard.
-    FeintStaminaCost: 8
+    DodgeEvadeRefund: 6
+    # Feint: break off a windup to catch a guard raised against it.
+    FeintStaminaCost: 4
     FeintCooldown: 4
     FeintVulnerableTime: 2.5
-    # Bait: offer the part the other fighter aims at.
-    BaitStaminaCost: 20
+    FeintGuardMemory: 0.2
+    # Bait: drop the guard in plain view; a blow thrown into it bites.
+    BaitStaminaCost: 10
     BaitCooldown: 8
+    BaitWindow: 0.6
     BaitTargetStamina: 20
     BaitAttackLock: 2
     BaitKnockdownTime: 2
     BaitStackTime: 30
-    # Bind: guard a blow at the part you aimed at too.
+    # Bind: a guard raised just after the parry window still reads the blow.
     BindCooldown: 10
     BindWindow: 0.6
     BindStaminaRefund: 15
     BindAttackLock: 1.4
     BindParryBonus: 0.15
     BindBonusTime: 3
-    # Clash: two heavy blows, or a heavy into a fresh guard.
+    # Clash: two heavy blows meet.
     ClashMargin: 1.25
     ClashWieldedBonus: 1.3
     ClashDrawStamina: 15

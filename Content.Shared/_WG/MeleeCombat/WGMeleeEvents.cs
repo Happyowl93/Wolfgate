@@ -30,8 +30,10 @@ public enum WGMeleeDefense : byte
     Evaded,
     Guarded,
     Parried,
+    Deflected,
     Bound,
     Clashed,
+    Baited,
 }
 
 /// <summary>Melee keys, bound in the human input context.</summary>

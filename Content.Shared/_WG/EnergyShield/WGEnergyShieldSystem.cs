@@ -1,3 +1,4 @@
+using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared.Armor;
@@ -37,6 +38,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
+    [Dependency] private SharedArmorPlateSystem _plates = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPersonalShieldSystem _shield = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
@@ -192,6 +194,14 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (!TryGetRunningShield(ent, out var shield, out var personal))
             return;
 
+        // A plate slotted into the suit after the field came up smothers it at the next hit.
+        if (GetWornArmorClass(ent) > shield.Comp.MaxArmorClass)
+        {
+            _toggle.TryDeactivate(shield.Owner, ent.Owner);
+            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
+            return;
+        }
+
         if (args.Tool is { } breaker && HasComp<PersonalShieldBreakerComponent>(breaker))
         {
             Collapse(shield, personal);
@@ -303,19 +313,28 @@ public sealed class WGEnergyShieldSystem : EntitySystem
 
     /// <summary>
     /// A suit's armour class: its override if it has one, else its average reduction across Blunt, Slash, Piercing
-    /// and Heat.
+    /// and Heat, counting what an inserted plate absorbs.
     /// </summary>
     public WGShieldArmorClass GetArmorClass(EntityUid suit)
     {
         if (TryComp<WGShieldArmorClassComponent>(suit, out var forced))
             return forced.Class;
 
-        if (!TryComp<ArmorComponent>(suit, out var armor))
+        TryComp<ArmorComponent>(suit, out var armor);
+        ArmorPlateItemComponent? plate = null;
+        if (_plates.TryGetActivePlate(suit, out var active))
+            plate = active.Comp;
+        if (armor == null && plate == null)
             return WGShieldArmorClass.Light;
 
         var reduction = 0f;
         foreach (var type in ClassTypes)
-            reduction += 1f - armor.Modifiers.Coefficients.GetValueOrDefault(type, 1f);
+        {
+            var passed = armor?.Modifiers.Coefficients.GetValueOrDefault(type, 1f) ?? 1f;
+            if (plate != null)
+                passed *= 1f - Math.Min(plate.AbsorptionRatios.GetValueOrDefault(type, 0f), 1f);
+            reduction += 1f - passed;
+        }
         reduction /= ClassTypes.Length;
 
         return reduction <= LightArmorLimit ? WGShieldArmorClass.Light

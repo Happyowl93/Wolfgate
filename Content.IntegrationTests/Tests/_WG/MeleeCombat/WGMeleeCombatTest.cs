@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Pair;
 using Content.Server.NPC.Systems;
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.CombatMode;
@@ -11,17 +10,19 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.MouseRotator;
 using Content.Shared.Standing;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.MeleeCombat;
 
-/// <summary>Checks guard, parry, windups, modes, feints, baits, binds and clashes resolve as tuned.</summary>
+/// <summary>Checks guard, parry, windups, modes, feints, dodges, baits, binds, deflections and clashes resolve as tuned.</summary>
 [TestFixture]
 public sealed class WGMeleeCombatTest
 {
@@ -101,6 +102,8 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)), "A fighter in combat mode raises guard.");
             Assert.That(rig.Def.ParryWindowEnd, Is.GreaterThan(rig.Now), "A fresh guard opens a parry window.");
 
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 30f);
+            var parrierStamina = rig.Stamina(rig.Defender);
             var attackerStamina = rig.Stamina(rig.Attacker);
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A light blow in the window is parried.");
             Assert.That(combat.IsExposed(rig.Attacker), "A parried attacker is exposed.");
@@ -108,6 +111,8 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Stamina(rig.Attacker), Is.GreaterThan(attackerStamina), "A parry winds the attacker.");
             Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "The defender's next blow is a riposte.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A parry spends its window.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 8f).Within(0.01f), "A parry gives the defender stamina back.");
+            Assert.That(rig.Def.ParryReadyAt, Is.GreaterThan(rig.Now), "The next parry needs a moment.");
 
             // The window's end is exclusive: a blow at that instant is only guarded.
             rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
@@ -288,16 +293,20 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeSlash"), "A blade starts on Slash.");
             var examine = rig.Entities.System<ExamineSystemShared>();
             var text = examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString();
-            Assert.That(text, Does.Contain("Attack mode: Slash").And.Contain("Also: Stab, Sunder."), "Examine names the mode and the others.");
+            Assert.That(text, Does.Contain("Attack mode: Slash").And.Contain("Also: Stab."), "Examine names the mode and the others; a knife can't sunder.");
             Assert.That(examine.GetExamineText(rig.Defender, rig.Attacker).ToString(), Does.Not.Contain("Attack mode"), "Bodies don't list fist modes.");
 
             rig.Combat.CycleMode(rig.Attacker);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"));
-            Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash, Sunder."));
+            Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash."));
+            var axe = rig.Entities.Spawn("FireAxe", rig.Coords);
+            Assert.That(rig.Combat.GetModes(rig.Attacker, axe), Does.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "A big blade can sunder.");
+            Assert.That(rig.Combat.GetModes(rig.Attacker, rig.Attacker), Does.Not.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "Fists can't.");
             var stab = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee);
             Assert.That(stab.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero), Is.GreaterThan(slash.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero)), "Stab turns the edge into a point.");
             Assert.That(stab.DamageDict.GetValueOrDefault("Slash", FixedPoint2.Zero), Is.LessThan(slash.DamageDict.GetValueOrDefault("Slash", FixedPoint2.Zero)));
-            Assert.That(stab.GetTotal().Float(), Is.EqualTo(slash.GetTotal().Float() * 0.95f).Within(slash.GetTotal().Float() * 0.02f), "Stab keeps the total, less its multiplier.");
+            Assert.That(stab.GetTotal().Float(), Is.EqualTo(slash.GetTotal().Float() * 0.95f / 1.08f).Within(slash.GetTotal().Float() * 0.02f),
+                "Stab keeps the total, less its multiplier, and Slash cuts a little harder.");
 
             // A stab marks the blow on the target, so Wolfmed's arterial rule opens more easily this tick.
             var damage = new DamageSpecifier();
@@ -335,51 +344,35 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "The caught guard loses its parry.");
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A vulnerable guard still stops a blow.");
             Assert.That(combat.IsExposed(rig.Attacker), Is.False, "...but can't parry it.");
+
+            // A parry tap against the windup, already let go, is caught too.
+            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
+            combat.LowerGuard(rig.Defender);
+            rig.Def.ParryReadyAt = rig.Now;
+            rig.Att.NextFeint = rig.Now;
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            combat.LowerGuard(rig.Defender);
+            combat.GuardKey(rig.Attacker, true);
+            Assert.That(combat.IsVulnerable(rig.Defender), "A guard dropped a moment ago is caught.");
+
+            // A guard dropped long ago isn't.
+            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
+            rig.Att.NextFeint = rig.Now;
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Def.GuardRaisedAt = rig.Now;
+            rig.Def.GuardLoweredAt = rig.Now - TimeSpan.FromSeconds(1);
+            combat.GuardKey(rig.Attacker, true);
+            Assert.That(combat.IsVulnerable(rig.Defender), Is.False, "A guard long down isn't caught.");
         });
 
         await pair.CleanReturnAsync();
     }
 
     [Test]
-    public async Task BaitReadsTheTargetedPart()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var rig = await Setup(pair);
-
-        await pair.Server.WaitAssertion(() =>
-        {
-            var combat = rig.Combat;
-            var attackerAim = rig.Entities.GetComponent<TargetingComponent>(rig.Attacker);
-            var defenderAim = rig.Entities.GetComponent<TargetingComponent>(rig.Defender);
-
-            // Everyone aims at the torso by default, so it can't be baited.
-            var stamina = rig.Stamina(rig.Attacker);
-            Assert.That(combat.TryBait(rig.Attacker), Is.False, "A torso bait is refused.");
-            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(stamina).Within(0.01f), "A refused bait costs nothing.");
-            Assert.That(rig.Att.NextBait, Is.LessThanOrEqualTo(rig.Now), "A refused bait keeps its cooldown.");
-
-            attackerAim.Target = TargetBodyPart.Head;
-            defenderAim.Target = TargetBodyPart.LeftLeg;
-            Assert.That(combat.TryBait(rig.Attacker), Is.False, "Nobody bites at the wrong part.");
-            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(stamina + 20f).Within(0.01f), "A missed bait costs the baiter.");
-
-            defenderAim.Target = TargetBodyPart.Head;
-            rig.Att.NextBait = rig.Now;
-            Assert.That(combat.TryBait(rig.Attacker), "The defender aims where the bait is.");
-            Assert.That(combat.IsExposed(rig.Defender));
-            Assert.That(combat.IsAttackLocked(rig.Defender));
-
-            rig.Entities.GetComponent<WGMeleeStatusComponent>(rig.Defender).ExposedUntil = rig.Now;
-            rig.Att.NextBait = rig.Now;
-            Assert.That(combat.TryBait(rig.Attacker), "A second bait lands.");
-            Assert.That(rig.Entities.System<StandingStateSystem>().IsDown(rig.Defender), "Two baits in a row knock the defender down.");
-        });
-
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task GuardingTheAimedPartBinds()
+    public async Task BaitCatchesABlowThrownIntoIt()
     {
         await using var pair = await PoolManager.GetServerClient();
         var rig = await Setup(pair);
@@ -388,29 +381,104 @@ public sealed class WGMeleeCombatTest
         {
             var combat = rig.Combat;
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            rig.Def.ParryWindowEnd = rig.Now;
-            rig.Entities.GetComponent<TargetingComponent>(rig.Attacker).Target = TargetBodyPart.RightArm;
-            rig.Entities.GetComponent<TargetingComponent>(rig.Defender).Target = TargetBodyPart.LeftHand;
-            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 40f);
             var stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryBait(rig.Defender), "A fighter drops guard as bait.");
+            Assert.That(rig.Def.Guarding, Is.False, "Bait lowers the guard.");
+            Assert.That(rig.Def.BaitUntil, Is.GreaterThan(rig.Now), "The bait is open for a moment.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina + 10f).Within(0.01f), "Bait costs its stamina up front.");
+            Assert.That(combat.TryBait(rig.Defender), Is.False, "Bait has a cooldown.");
 
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "Guarding the aimed region binds.");
-            Assert.That(combat.IsAttackLocked(rig.Attacker), "A bound attacker can't attack for a moment.");
-            Assert.That(rig.Stamina(rig.Defender), Is.LessThan(stamina), "A bind gives the defender stamina back.");
-            Assert.That(rig.Def.BindReadyAt, Is.GreaterThan(rig.Now), "A bind has a cooldown.");
+            var health = rig.Total(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A blow into the bait is slipped.");
+            Assert.That(rig.Total(rig.Defender), Is.EqualTo(health));
+            Assert.That(combat.IsExposed(rig.Attacker), "The biter is thrown open.");
+            Assert.That(combat.IsAttackLocked(rig.Attacker), "The biter can't attack for a moment.");
+            Assert.That(rig.Def.BaitUntil, Is.LessThanOrEqualTo(rig.Now), "A bait bites once.");
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False,
+                "The next blow lands on the dropped guard.");
 
-            // A guard held long blocks a matching blow but doesn't bind it.
-            rig.Def.BindReadyAt = rig.Now;
-            rig.Def.GuardRaisedAt = rig.Now - TimeSpan.FromSeconds(1);
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The held guard still stops the blow.");
-            Assert.That(rig.Def.BindReadyAt, Is.EqualTo(rig.Now), "Only a fresh guard binds.");
+            rig.Def.NextBait = rig.Now;
+            Assert.That(combat.TryBait(rig.Defender));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A second bite.");
+            Assert.That(rig.Entities.System<StandingStateSystem>().IsDown(rig.Attacker), "Biting twice in a row knocks the attacker down.");
+
+            // Raising guard ends a bait early.
+            rig.Def.NextBait = rig.Now;
+            Assert.That(combat.TryBait(rig.Defender));
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(rig.Def.BaitUntil, Is.EqualTo(TimeSpan.Zero), "Guard ends the bait.");
         });
 
         await pair.CleanReturnAsync();
     }
 
     [Test]
-    public async Task HeavyIntoAFreshGuardClashes()
+    public async Task ALateGuardBinds()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            // The parry window has just closed.
+            rig.Def.ParryWindowEnd = rig.Now;
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 40f);
+            var stamina = rig.Stamina(rig.Defender);
+
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A guard just too late to parry binds.");
+            Assert.That(combat.IsAttackLocked(rig.Attacker), "A bound attacker can't attack for a moment.");
+            Assert.That(rig.Stamina(rig.Defender), Is.LessThan(stamina), "A bind gives the defender stamina back.");
+            Assert.That(rig.Def.BindReadyAt, Is.GreaterThan(rig.Now), "A bind has a cooldown.");
+
+            // A guard held long blocks but doesn't bind.
+            rig.Def.BindReadyAt = rig.Now;
+            rig.Def.GuardRaisedAt = rig.Now - TimeSpan.FromSeconds(1);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The held guard still stops the blow.");
+            Assert.That(rig.Def.BindReadyAt, Is.EqualTo(rig.Now), "Only a fresh guard binds.");
+
+            // A reflex guard, an NPC's, never binds.
+            combat.LowerGuard(rig.Defender);
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def), read: false));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The reflex guard stops the blow.");
+            Assert.That(rig.Def.BindReadyAt, Is.EqualTo(rig.Now), "A reflex guard doesn't bind.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HeavyIntoAFreshGuardIsDeflected()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            rig.Att.Releasing = true;
+            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            var stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a fresh guard is stopped.");
+            var deflectCost = rig.Stamina(rig.Defender) - stamina;
+            Assert.That(combat.IsAttackLocked(rig.Attacker), "The deflected attacker staggers.");
+            Assert.That(combat.IsExposed(rig.Attacker) || combat.IsExposed(rig.Defender), Is.False, "Nobody is disarmed or thrown open.");
+            Assert.That(rig.Def.Guarding, "The guard holds.");
+            Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A deflection spends the window.");
+
+            // The same heavy into a held guard costs the full guard price.
+            rig.Def.BindReadyAt = rig.Now + TimeSpan.FromMinutes(1);
+            stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A held guard stops it too.");
+            Assert.That(deflectCost, Is.EqualTo((rig.Stamina(rig.Defender) - stamina) * 0.5f).Within(0.05f), "A deflection costs half a guard.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HeaviesThatMeetClash()
     {
         await using var pair = await PoolManager.GetServerClient();
         var rig = await Setup(pair, defenderArmed: true);
@@ -418,25 +486,128 @@ public sealed class WGMeleeCombatTest
         await pair.Server.WaitAssertion(() =>
         {
             var combat = rig.Combat;
+            var defenderKnife = combat.HeldWeapon(rig.Defender);
+            var defenderMelee = rig.Entities.GetComponent<MeleeWeaponComponent>(defenderKnife);
 
-            // Equal blades and equal stamina: a draw, both reel. The swing is a released heavy, as in play, and its
-            // bonus mustn't tip the clash.
+            void WindUpLate()
+            {
+                defenderMelee.NextAttack = rig.Now;
+                Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
+                var duration = rig.Def.WindupEnd - rig.Def.WindupStart;
+                rig.Def.WindupStart = rig.Now - duration * 0.8;
+                rig.Def.WindupEnd = rig.Def.WindupStart + duration;
+            }
+
+            // Equal blades, nearly equal stamina: a draw, both reel. The released heavy's bonus mustn't tip it.
             rig.Att.Releasing = true;
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a fresh guard clashes.");
+            WindUpLate();
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a late windup clashes.");
             Assert.That(combat.IsAttackLocked(rig.Attacker) && combat.IsAttackLocked(rig.Defender), "A drawn clash locks both.");
             Assert.That(combat.IsExposed(rig.Defender), Is.False, "Neither side is disarmed in a draw.");
+            Assert.That(rig.Def.WindupWeapon, Is.Null, "The clash breaks the windup.");
 
             // A winded defender loses the clash and the blade.
-            var defenderKnife = combat.HeldWeapon(rig.Defender);
             rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
-            combat.LowerGuard(rig.Defender);
-            rig.Def.ParryReadyAt = rig.Now;
-            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 80f);
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 45f);
+            WindUpLate();
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true));
             Assert.That(combat.HeldWeapon(rig.Defender), Is.Not.EqualTo(defenderKnife), "The loser's blade is knocked away.");
             Assert.That(combat.IsExposed(rig.Defender), "The disarmed loser is exposed.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RiposteAndExposedDontStack()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var plain = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee).GetTotal().Float();
+            rig.Att.RiposteUntil = rig.Now + TimeSpan.FromSeconds(1);
+            var riposte = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee).GetTotal().Float();
+            Assert.That(riposte, Is.EqualTo(plain * 1.3f).Within(0.05f), "A light riposte hits harder.");
+            rig.Att.Releasing = true;
+            var heavy = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee).GetTotal().Float();
+            Assert.That(heavy, Is.EqualTo(plain * 1.5f).Within(0.05f), "A heavy keeps its own bonus, not the riposte's.");
+            rig.Att.Releasing = false;
+
+            // On an exposed body the riposte's bonus takes the place of the exposed one.
+            rig.Combat.Expose(rig.Defender, null, TimeSpan.FromSeconds(5));
+            var start = rig.Total(rig.Defender);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee, rig.Defender));
+            var landed = (rig.Total(rig.Defender) - start).Float();
+            Assert.That(landed, Is.LessThan(plain * 1.5f), "A riposte on an exposed body doesn't stack both bonuses.");
+            Assert.That(landed, Is.GreaterThan(plain * 1.1f), "...but still hits harder.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AWindupHoldsItsAim()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            Assert.That(rotator.RotationSpeed, Is.EqualTo(180d).Within(0.01d), "A windup slows turning.");
+
+            var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
+            rig.Att.WindupStart = rig.Now - duration * 0.6;
+            rig.Att.WindupEnd = rig.Att.WindupStart + duration;
+        });
+
+        await pair.Server.WaitRunTicks(1);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
+            Assert.That(rotator.RotationSpeed, Is.EqualTo(0d), "Past the commit point the body stops turning.");
+
+            // The attacker faces north at the defender; a blow sent south isn't the one the wedge showed.
+            var behind = rig.Entities.GetComponent<TransformComponent>(rig.Attacker).Coordinates.Offset(new System.Numerics.Vector2(0, -1));
+            var heavy = new HeavyAttackEvent(rig.Entities.GetNetEntity(rig.AttackerKnife), new List<NetEntity>(),
+                rig.Entities.GetNetCoordinates(behind));
+            rig.Att.WindupEnd = rig.Now;
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, rig.AttackerKnife, heavy, true), Is.False, "A heavy aimed behind is refused.");
+
+            var ahead = rig.Entities.GetComponent<TransformComponent>(rig.Defender).Coordinates;
+            heavy = new HeavyAttackEvent(rig.Entities.GetNetEntity(rig.AttackerKnife), new List<NetEntity>(),
+                rig.Entities.GetNetCoordinates(ahead));
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, rig.AttackerKnife, heavy, true), "A heavy aimed ahead releases.");
+            Assert.That(rotator.RotationSpeed, Is.EqualTo((double) float.MaxValue), "Turning is free again after the windup.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SlippingABlowGivesStaminaBack()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            // The test map has no gravity, and a weightless body can't dodge; open the evasion the way a dodge does.
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 30f);
+            rig.Def.EvadeUntil = rig.Now + TimeSpan.FromSeconds(1);
+            rig.Def.EvadeRefund = true;
+            var stamina = rig.Stamina(rig.Defender);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The dodge slips the blow.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina - 6f).Within(0.01f), "Slipping a blow refunds stamina.");
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A second blow is slipped too.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina - 6f).Within(0.01f), "...but refunds only once per dodge.");
         });
 
         await pair.CleanReturnAsync();

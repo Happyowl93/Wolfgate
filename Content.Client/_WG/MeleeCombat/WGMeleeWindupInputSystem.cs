@@ -3,7 +3,6 @@ using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
 using Robust.Client.Graphics;
-using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -11,14 +10,12 @@ using Robust.Shared.Timing;
 namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
-/// Turns the heavy attack key into a windup for a fighter, then swings the heavy blow at the cursor when the windup
-/// ends. Also draws the melee telegraphs.
+/// Turns the heavy attack key into a windup for a fighter, then swings the heavy blow the way the body faces when the
+/// windup ends. Also draws the melee telegraphs.
 /// </summary>
 public sealed class WGMeleeWindupInputSystem : EntitySystem
 {
-    [Dependency] private IEyeManager _eye = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private IInputManager _input = default!;
     [Dependency] private IOverlayManager _overlays = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
@@ -83,13 +80,17 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
             attacker != user || melee.NextAttack > _timing.CurTime)
             return;
 
-        var mouse = _eye.PixelToMap(_input.MouseScreenPosition);
-        if (mouse.MapId == MapId.Nullspace)
+        // Along the facing, not at the cursor: the body stops turning at the commit point, and the blow goes where the
+        // wedge showed it would.
+        var (position, rotation) = _transform.GetWorldPositionRotation(user);
+        var origin = _transform.GetMapCoordinates(user);
+        if (origin.MapId == MapId.Nullspace)
             return;
 
-        var coordinates = _map.TryFindGridAt(mouse, out var grid, out _)
-            ? _transform.ToCoordinates(grid, mouse)
-            : _transform.ToCoordinates(_map.GetMap(mouse.MapId), mouse);
+        var aim = new MapCoordinates(position + rotation.ToWorldVec() * melee.Range, origin.MapId);
+        var coordinates = _map.TryFindGridAt(aim, out var grid, out _)
+            ? _transform.ToCoordinates(grid, aim)
+            : _transform.ToCoordinates(_map.GetMap(aim.MapId), aim);
 
         _releasedWindup = combatant.WindupStart;
         _melee.ClientHeavyAttack(user, coordinates, weapon, melee);

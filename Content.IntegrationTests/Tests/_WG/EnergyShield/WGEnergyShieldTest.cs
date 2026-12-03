@@ -1,4 +1,5 @@
 using Content.IntegrationTests.Pair;
+using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._WG.EnergyShield;
 using Content.Shared.Damage;
@@ -10,6 +11,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Throwing;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -25,6 +27,8 @@ public sealed class WGEnergyShieldTest
     private const string Knife = "CombatKnife";
     private const string HeavySuit = "ClothingOuterHardsuitUIEnforcer";
     private const string MediumVest = "ClothingOuterArmorBasic";
+    private const string PlateReadyVest = "WGKitArmorUL6";
+    private const string Plate = "ArmorPlateBlunt_Slash";
 
     private static DamageSpecifier Damage(string type, int amount)
     {
@@ -228,6 +232,12 @@ public sealed class WGEnergyShieldTest
 
             Assert.That(shields.GetArmorClass(entities.SpawnEntity(HeavySuit, coords)), Is.EqualTo(WGShieldArmorClass.Heavy));
             Assert.That(shields.GetArmorClass(entities.SpawnEntity(MediumVest, coords)), Is.EqualTo(WGShieldArmorClass.Medium));
+
+            var vest = entities.SpawnEntity(PlateReadyVest, coords);
+            Assert.That(shields.GetArmorClass(vest), Is.EqualTo(WGShieldArmorClass.Medium), "A light vest without a plate.");
+            Assert.That(entities.System<SharedStorageSystem>().Insert(vest, entities.SpawnEntity(Plate, coords), out _, playSound: false));
+            Assert.That(entities.GetComponent<ArmorPlateHolderComponent>(vest).ActivePlate, Is.Not.Null);
+            Assert.That(shields.GetArmorClass(vest), Is.EqualTo(WGShieldArmorClass.Heavy), "An inserted plate counts toward the armor class.");
 
             var heavy = entities.SpawnEntity("MobHuman", coords);
             Assert.That(inventory.TryEquip(heavy, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));

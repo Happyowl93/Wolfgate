@@ -23,7 +23,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
-  medium up to 40%, heavy above. `WGShieldArmorClass` on a suit overrides it. Inserted armour plates don't count.
+  medium up to 40%, heavy above, counting what an inserted armour plate absorbs. `WGShieldArmorClass` on a suit
+  overrides it. A field already up when a plate pushes the suit over its class collapses at the next hit.
 
 Entry points: `WGEnergyShieldComponent` sits next to Mono's `PersonalShieldComponent`, which keeps the charge,
 spin-up, regen, fracture and hex-field visuals. `WGEnergyShieldSystem` decides what the field stops, on the

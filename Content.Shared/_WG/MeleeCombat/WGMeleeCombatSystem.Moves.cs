@@ -1,11 +1,13 @@
 using System.Numerics;
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Item;
+using Content.Shared.MouseRotator;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.MeleeCombat;
@@ -47,13 +49,17 @@ public sealed partial class WGMeleeCombatSystem
         seconds *= CurrentMode(user, weapon).WindupMultiplier;
 
         var now = _timing.CurTime;
+        if (combatant.Guarding)
+            combatant.GuardLoweredAt = now;
         combatant.Guarding = false;
         combatant.ParryWindowEnd = TimeSpan.Zero;
+        combatant.BaitUntil = TimeSpan.Zero;
         combatant.WindupWeapon = weapon;
         combatant.WindupStart = now;
         combatant.WindupEnd = now + TimeSpan.FromSeconds(MathF.Max(seconds, 0f));
         Dirty(user, combatant);
         _movementSpeed.RefreshMovementSpeedModifiers(user);
+        SetTurnSpeed(user, Stat(user, weapon, WGMeleeStat.WindupTurnSpeed));
 
         _audio.PlayPredicted(WindupSound, user, user);
         _popup.PopupPredicted(null, Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon)), user, user,
@@ -81,12 +87,42 @@ public sealed partial class WGMeleeCombatSystem
         ent.Comp.WindupWeapon = null;
         Dirty(ent);
         _movementSpeed.RefreshMovementSpeedModifiers(ent);
+        SetTurnSpeed(ent, FreeTurnSpeed);
     }
 
     /// <summary>Drops a windup without its blow. The stamina it cost stays spent.</summary>
     public void CancelWindup(Entity<WGMeleeCombatantComponent> ent)
     {
         EndWindup(ent);
+    }
+
+    /// <summary>Holds a windup's aim: past the commit point the body stops turning, so its wedge shows where the blow goes.</summary>
+    private void HoldWindupAim(Entity<WGMeleeCombatantComponent> ent)
+    {
+        if (ent.Comp.WindupWeapon is { } weapon &&
+            WindupShare(ent.Comp) >= Stat(ent, weapon, WGMeleeStat.WindupCommitShare))
+            SetTurnSpeed(ent, 0);
+    }
+
+    /// <summary>Caps how fast a body steered by the mouse turns, in degrees per second.</summary>
+    private void SetTurnSpeed(EntityUid uid, double degreesPerSecond)
+    {
+        if (!TryComp<MouseRotatorComponent>(uid, out var rotator) || rotator.RotationSpeed.Equals(degreesPerSecond))
+            return;
+
+        rotator.RotationSpeed = degreesPerSecond;
+        Dirty(uid, rotator);
+    }
+
+    /// <summary>
+    /// Whether a released heavy aims where its body faces. The client aims it along the facing; this refuses one sent
+    /// anywhere else.
+    /// </summary>
+    private bool AimsAhead(EntityUid attacker, AttackEvent attack)
+    {
+        var target = _transform.ToMapCoordinates(GetCoordinates(attack.Coordinates));
+        var origin = _transform.GetMapCoordinates(attacker);
+        return target.MapId != origin.MapId || FacesPoint(attacker, target.Position, HeavyAimArc);
     }
 
     #endregion
@@ -122,10 +158,13 @@ public sealed partial class WGMeleeCombatSystem
         var arc = Stat(uid, weapon, WGMeleeStat.GuardArc);
         var vulnerable = Seconds(uid, weapon, WGMeleeStat.FeintVulnerableTime);
 
+        var memory = Seconds(uid, weapon, WGMeleeStat.FeintGuardMemory);
+
         foreach (var other in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(uid).Coordinates, range))
         {
-            if (other.Owner == uid || !other.Comp.Guarding || other.Comp.GuardRaisedAt < combatant.WindupStart ||
-                !Faces(uid, other, arc))
+            // A guard raised against this windup, still up or only just dropped: a parry tap is caught too.
+            if (other.Owner == uid || other.Comp.GuardRaisedAt < combatant.WindupStart || now < other.Comp.EvadeUntil ||
+                !other.Comp.Guarding && now - other.Comp.GuardLoweredAt > memory || !Faces(uid, other, arc))
                 continue;
 
             var status = Status(other);
@@ -177,6 +216,7 @@ public sealed partial class WGMeleeCombatSystem
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
         CancelWindup((uid, combatant));
+        combatant.BaitUntil = TimeSpan.Zero;
         if (combatant.Guarding)
             SetGuarding((uid, combatant), false);
 
@@ -193,6 +233,7 @@ public sealed partial class WGMeleeCombatSystem
             doSpin: false);
 
         combatant.EvadeUntil = now + Seconds(uid, weapon, WGMeleeStat.DodgeEvadeTime);
+        combatant.EvadeRefund = true;
         combatant.DodgeChain++;
         combatant.DodgeChainResetAt = now + Seconds(uid, weapon, WGMeleeStat.DodgeChainReset);
         combatant.NextDodge = now + Seconds(uid, weapon, WGMeleeStat.DodgeCooldown);
@@ -214,9 +255,8 @@ public sealed partial class WGMeleeCombatSystem
     #region Bait
 
     /// <summary>
-    /// Offers an opening at the targeted part to the nearest fighter in front. If they're aiming at that part too,
-    /// they bite: they're thrown open, can't attack and tire, and biting twice in a row puts them down. A bait nobody
-    /// takes costs the baiter.
+    /// Drops the guard on purpose for a moment, in plain view. A blow thrown into it from in front bites: it's slipped,
+    /// and the attacker is thrown open, can't attack and tires. Raising guard, swinging or dodging ends the bait early.
     /// </summary>
     public bool TryBait(EntityUid uid)
     {
@@ -231,71 +271,25 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
-        // Everyone aims at the torso by default, so a torso bait would be a free hit, not a read.
-        var region = AimedRegion(uid);
-        if (region == TargetBodyPart.Torso)
-        {
-            _popup.PopupClient(Loc.GetString("wg-melee-bait-torso"), uid, uid, PopupType.Small);
-            return false;
-        }
-
         var weapon = HeldWeapon(uid);
-        var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range : 1.5f;
-        var arc = Stat(uid, weapon, WGMeleeStat.GuardArc);
-        var position = _transform.GetWorldPosition(uid);
-
-        EntityUid? target = null;
-        var nearest = float.MaxValue;
-        foreach (var other in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(uid).Coordinates, range))
+        var cost = Stat(uid, weapon, WGMeleeStat.BaitStaminaCost);
+        if (!CanAfford(uid, cost))
         {
-            if (other.Owner == uid || !_mobState.IsAlive(other) || !Faces(uid, other, arc))
-                continue;
-
-            var distance = (_transform.GetWorldPosition(other) - position).LengthSquared();
-            if (distance >= nearest)
-                continue;
-
-            nearest = distance;
-            target = other;
-        }
-
-        if (target is not { } bitten)
-        {
-            _popup.PopupClient(Loc.GetString("wg-melee-bait-nobody"), uid, uid, PopupType.Small);
+            TooTired(uid);
             return false;
         }
 
+        _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
+        if (combatant.Guarding)
+            SetGuarding((uid, combatant), false);
+
+        combatant.BaitUntil = now + Seconds(uid, weapon, WGMeleeStat.BaitWindow);
         combatant.NextBait = now + Seconds(uid, weapon, WGMeleeStat.BaitCooldown);
         Dirty(uid, combatant);
 
-        if (region != AimedRegion(bitten) || IsExposed(bitten))
-        {
-            _stamina.TakeStaminaDamage(uid, Stat(uid, weapon, WGMeleeStat.BaitStaminaCost), visual: false,
-                immediate: false);
-            _popup.PopupPredicted(Loc.GetString("wg-melee-bait-missed-self"),
-                Loc.GetString("wg-melee-bait-missed", ("user", uid)), uid, uid, PopupType.SmallCaution);
-            return false;
-        }
-
-        var held = HeldWeapon(bitten);
-        Expose(bitten, held, Seconds(bitten, held, WGMeleeStat.ExposedTime));
-        LockAttacks(bitten, Seconds(uid, weapon, WGMeleeStat.BaitAttackLock));
-        _stamina.TakeStaminaDamage(bitten, Stat(uid, weapon, WGMeleeStat.BaitTargetStamina), source: uid,
-            visual: false);
-
-        var status = Status(bitten);
-        status.BaitStacks++;
-        status.BaitStacksResetAt = now + Seconds(uid, weapon, WGMeleeStat.BaitStackTime);
-        if (status.BaitStacks >= 2)
-        {
-            status.BaitStacks = 0;
-            _stun.TryKnockdown(bitten, Seconds(uid, weapon, WGMeleeStat.BaitKnockdownTime), true);
-        }
-
-        Dirty(bitten, status);
-        _audio.PlayPredicted(FeintSound, bitten, uid);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-baited", ("target", bitten), ("user", uid)), bitten, uid,
-            PopupType.MediumCaution);
+        _audio.PlayPredicted(FeintSound, uid, uid);
+        _popup.PopupPredicted(Loc.GetString("wg-melee-bait-self"), Loc.GetString("wg-melee-bait", ("user", uid)), uid,
+            uid, PopupType.SmallCaution);
         return true;
     }
 
@@ -303,7 +297,10 @@ public sealed partial class WGMeleeCombatSystem
 
     #region Modes
 
-    /// <summary>The attack modes a weapon offers: its own list, else the tuning's pick for its main damage type.</summary>
+    /// <summary>
+    /// The attack modes a weapon offers: its own list, else the tuning's pick for its main damage type, less any mode
+    /// the weapon is too small for.
+    /// </summary>
     public IReadOnlyList<ProtoId<WGMeleeModePrototype>> GetModes(EntityUid user, EntityUid weapon)
     {
         if (TryComp<WGMeleeModesComponent>(weapon, out var own) && own.Modes.Count > 0)
@@ -313,6 +310,7 @@ public sealed partial class WGMeleeCombatSystem
         if (!_proto.TryIndex(tuning, out var proto))
             return Array.Empty<ProtoId<WGMeleeModePrototype>>();
 
+        var modes = proto.FallbackModes;
         // Base damage, not GetDamage: the modes themselves change what GetDamage returns.
         if (TryComp<MeleeWeaponComponent>(weapon, out var melee))
         {
@@ -328,10 +326,39 @@ public sealed partial class WGMeleeCombatSystem
             }
 
             if (main is { } found)
-                return proto.AutoModes[found];
+                modes = proto.AutoModes[found];
         }
 
-        return proto.FallbackModes;
+        return FitModes(weapon, modes);
+    }
+
+    /// <summary>Drops the modes that need a bigger weapon; allocates only when one is dropped.</summary>
+    private IReadOnlyList<ProtoId<WGMeleeModePrototype>> FitModes(EntityUid weapon,
+        List<ProtoId<WGMeleeModePrototype>> modes)
+    {
+        List<ProtoId<WGMeleeModePrototype>>? fitted = null;
+        for (var i = 0; i < modes.Count; i++)
+        {
+            var fits = !_proto.TryIndex(modes[i], out var mode) || mode.MinItemSize is not { } size ||
+                       HasComp<WieldableComponent>(weapon) ||
+                       TryComp<ItemComponent>(weapon, out var item) &&
+                       _item.GetSizePrototype(item.Size).Weight >= _item.GetSizePrototype(size).Weight;
+
+            if (fits)
+            {
+                fitted?.Add(modes[i]);
+                continue;
+            }
+
+            if (fitted == null)
+            {
+                fitted = new List<ProtoId<WGMeleeModePrototype>>(modes.Count);
+                for (var j = 0; j < i; j++)
+                    fitted.Add(modes[j]);
+            }
+        }
+
+        return fitted ?? modes;
     }
 
     /// <summary>The mode a weapon swings in now.</summary>

@@ -1,6 +1,5 @@
 using System.Numerics;
 using Content.Shared._Onyx.Wounds;
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Blocking.Components;
 using Content.Shared.CombatMode;
@@ -11,6 +10,7 @@ using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Item;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
@@ -48,6 +48,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     [Dependency] private SharedGravitySystem _gravity = default!;
     [Dependency] private SharedCombatModeSystem _combatMode = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedItemSystem _item = default!;
     [Dependency] private SharedMeleeWeaponSystem _melee = default!;
     [Dependency] private SharedMoverController _mover = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
@@ -71,6 +72,12 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         AudioParams.Default.WithVariation(0.1f));
     private static readonly SoundSpecifier DodgeSound = new SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg",
         AudioParams.Default.WithPitchScale(1.4f).WithVolume(-4f));
+
+    /// <summary>MouseRotator's own turn speed: no cap.</summary>
+    private const double FreeTurnSpeed = float.MaxValue;
+
+    /// <summary>Width, in degrees, of the cone around its facing a released heavy may aim into; slack for network lag.</summary>
+    private const float HeavyAimArc = 90f;
 
     /// <summary>Seconds between stamina ticks while holding guard, so a held guard doesn't dirty stamina every tick.</summary>
     private const float HoldDrainInterval = 0.25f;
@@ -237,6 +244,10 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             !TryComp<MeleeWeaponComponent>(args.Used, out var melee))
             return;
 
+        // A riposte's bonus takes the place of the exposed one rather than stacking on it.
+        if (TryComp<WGMeleeCombatantComponent>(args.User, out var striker) && Riposting(striker))
+            return;
+
         args.BonusDamage += _melee.GetDamage(args.Used, args.User, melee) * status.ExposedBonus;
     }
 
@@ -262,6 +273,10 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             case HeavyAttackEvent:
                 if (combatant.WindupWeapon == weapon && now + TimeSpan.FromSeconds(0.05) >= combatant.WindupEnd)
                 {
+                    // A blow sent off the body's facing isn't the one its wedge showed.
+                    if (fromInput && !AimsAhead(attacker, attack))
+                        return false;
+
                     combatant.Releasing = true;
                     EndWindup((attacker, combatant));
                     return true;
@@ -298,6 +313,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         }
 
         combatant.Releasing = false;
+        combatant.BaitUntil = TimeSpan.Zero;
         if (_timing.CurTime < combatant.RiposteUntil)
             combatant.RiposteUntil = TimeSpan.Zero;
 
@@ -348,7 +364,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var multiplier = mode.DamageMultiplier;
         if (ent.Comp.Releasing)
             multiplier *= Stat(ent, args.Weapon, WGMeleeStat.HeavyDamageMultiplier);
-        if (_timing.CurTime < ent.Comp.RiposteUntil)
+        if (Riposting(ent.Comp))
             multiplier *= 1f + Stat(ent, args.Weapon, WGMeleeStat.RiposteDamageBonus);
 
         args.Damage = damage * multiplier;
@@ -419,6 +435,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             // A windup whose blow never came (the weapon left the hand, combat mode dropped) lapses.
             if (combatant.WindupWeapon != null && now > combatant.WindupEnd + TimeSpan.FromSeconds(1))
                 CancelWindup(ent);
+            HoldWindupAim(ent);
 
             if (drain && combatant.Guarding)
             {
@@ -470,7 +487,13 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     /// <summary>Whether <paramref name="other"/> stands inside <paramref name="body"/>'s front cone.</summary>
     public bool Faces(EntityUid body, EntityUid other, float arcDegrees)
     {
-        var from = _transform.GetWorldPosition(other) - _transform.GetWorldPosition(body);
+        return FacesPoint(body, _transform.GetWorldPosition(other), arcDegrees);
+    }
+
+    /// <summary>Whether a world position lies inside <paramref name="body"/>'s front cone.</summary>
+    private bool FacesPoint(EntityUid body, Vector2 point, float arcDegrees)
+    {
+        var from = point - _transform.GetWorldPosition(body);
         if (from.LengthSquared() < 1e-6f)
             return true;
 
@@ -478,21 +501,10 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         return Vector2.Dot(facing, Vector2.Normalize(from)) >= MathF.Cos(MathHelper.DegreesToRadians(arcDegrees) / 2f);
     }
 
-    /// <summary>The body region a targeting choice falls in: head, torso, arms or legs.</summary>
-    private static TargetBodyPart Region(TargetBodyPart part)
+    /// <summary>Whether a fighter's next blow is a riposte. Only a light blow is: a heavy keeps its own bonus.</summary>
+    private bool Riposting(WGMeleeCombatantComponent combatant)
     {
-        if ((part & TargetBodyPart.Head) != 0)
-            return TargetBodyPart.Head;
-        if ((part & (TargetBodyPart.Arms | TargetBodyPart.Hands)) != 0)
-            return TargetBodyPart.Arms;
-        if ((part & (TargetBodyPart.Legs | TargetBodyPart.Feet)) != 0)
-            return TargetBodyPart.Legs;
-        return TargetBodyPart.Torso;
-    }
-
-    private TargetBodyPart AimedRegion(EntityUid uid)
-    {
-        return TryComp<TargetingComponent>(uid, out var targeting) ? Region(targeting.Target) : TargetBodyPart.Torso;
+        return !combatant.Releasing && _timing.CurTime < combatant.RiposteUntil;
     }
 
     #endregion

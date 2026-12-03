@@ -15,9 +15,10 @@
     windup ends.
   - [bold]Guard[/bold] (hold [keybind="WGMeleeGuard"]): raise your guard against blows from the front.
   - [bold]Parry[/bold] (tap [keybind="WGMeleeGuard"] just before a light blow lands).
-  - [bold]Feint[/bold] ([keybind="WGMeleeGuard"] during your own heavy windup): break it off to catch an early guard.
+  - [bold]Feint[/bold] ([keybind="WGMeleeGuard"] during your own heavy windup): break it off to catch a guard raised
+    against it.
   - [bold]Dodge[/bold] ([keybind="WGMeleeDodge"] while moving): dash the way you are moving.
-  - [bold]Bait[/bold] ([keybind="WGMeleeBait"]): offer an opening at the body part you are targeting.
+  - [bold]Bait[/bold] ([keybind="WGMeleeBait"]): drop your guard for a moment to invite a blow, and punish it.
   - [bold]Attack mode[/bold] ([keybind="WGMeleeCycleMode"]): cycle how you strike with the held weapon.
 
   ## Reading the fight
@@ -26,7 +27,10 @@
 
   - [color=#4fa3ff]Blue wedge[/color]: a raised guard. It flashes [color=#bfe0ff]pale blue[/color] while the parry
     window is open.
-  - [color=#ff4040]Red wedge[/color]: a heavy blow winding up. It grows until the blow lands.
+  - [color=#ff4040]Red wedge[/color]: a heavy blow winding up. It grows until the blow lands, and gains a
+    [color=#ffe0d0]bright rim[/color] once the blow is committed: from then on it can't be jabbed out or turned.
+  - [color=#5fe0c0]Teal outline[/color]: the fighter has dropped their guard as [bold]bait[/bold]. Don't swing into
+    it.
   - [color=#ffd75e]Gold ring[/color]: the fighter just parried and their next blow is a [bold]riposte[/bold].
   - [color=#ff9a2e]Orange ring[/color]: the fighter is [bold]exposed[/bold].
   - [color=#b05cff]Purple ring[/color]: the fighter fell for a feint and is [bold]vulnerable[/bold].
@@ -40,10 +44,11 @@
   one who is exposed.
 
   A [bold]heavy attack[/bold] does 1.5 times the damage, but it winds up first. You pay its stamina when you start,
-  you move slower while winding up, and everyone nearby sees the red wedge and a warning. A blow that lands on you
-  in the first half of the windup knocks you out of it and costs you stamina. Past halfway you are committed: blows
-  still hurt you, but the heavy lands anyway. Jabbing a heavy only stops it if you are quick; later, you trade a
-  light blow for a heavy one. Heavier and slower weapons wind up longer.
+  you move and turn slower while winding up, and everyone nearby sees the red wedge and a warning. The blow lands
+  where the wedge points, not wherever your cursor ends up. A blow that lands on you in the first half of the windup
+  knocks you out of it and costs you stamina. Past halfway you are committed: you stop turning, and blows still
+  hurt you but the heavy lands anyway. Jabbing a heavy only stops it if you are quick; later, you trade a light blow
+  for a heavy one. Heavier and slower weapons wind up longer.
 
   ## Guarding
 
@@ -64,53 +69,58 @@
 
   Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second. A
   light blow that lands inside it is parried: the attacker is exposed, can't attack for a moment, slows down and
-  loses stamina. For the next second and a half your own blow is a [bold]riposte[/bold] and does extra damage. A
-  riposte can't itself be parried.
+  loses stamina, and you get a little stamina back. For the next second and a half your next light blow is a
+  [bold]riposte[/bold]: it does 30% more damage and can't be parried. That bonus replaces the exposed bonus rather
+  than adding to it, and a heavy blow doesn't take it. After a parry you can parry again a moment later, not at
+  once.
+
+  A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
+  turns it aside for half the usual stamina, and the attacker staggers, loses some stamina and can't attack for a
+  moment. Nobody is disarmed.
 
   Holding guard all the time wastes the parry. Raise it as the blow comes.
 
   ## Exposed
 
   An exposed fighter takes 25% more melee damage, can't guard and moves slower. You become exposed when your guard
-  breaks, when your attack is parried, when you lose a clash, or when you take a bait. Exposure is the moment to
+  breaks, when your attack is parried, when you lose a clash, or when you swing into a bait. Exposure is the moment to
   strike.
 
   ## Feints
 
   Press guard during your own heavy windup to [bold]feint[/bold]: the windup ends without a blow. The heavy's stamina
   is already spent and the feint costs a little more. Anyone in front of you who raised their guard after your
-  windup began, and is still holding it, loses their parry and is left [bold]vulnerable[/bold] for a few seconds:
-  they can't parry and their guard costs twice as much. A feint has its own cooldown, so you can't feint every
-  heavy.
+  windup began, and is still holding it or dropped it only a moment ago, loses their parry and is left
+  [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A quick parry tap
+  against the windup is caught too. A feint has its own cooldown, so you can't feint every heavy.
 
   Against a fighter who parries every heavy early, a feint and then a real blow wins.
 
   ## Dodging
 
-  Press dodge while moving to dash a short way in that direction. For a moment blows miss you completely. Each
-  dodge soon after the last costs more stamina, so dodging works for escaping one blow, not for dancing around a
-  whole fight.
+  Press dodge while moving to dash a short way in that direction. For a moment blows miss you completely, and the
+  first blow you slip gives you a little stamina back. Each dodge soon after the last costs more stamina, so dodging
+  works for escaping one blow, not for dancing around a whole fight.
 
   ## Baiting
 
-  Bait offers an opening at the body part you are targeting with the body part selector, which must be the head,
-  an arm or a leg; everyone aims at the torso by default, so it can't be baited. It reads the nearest fighter in
-  front of you within your weapon's reach. If they are aiming at the same region, they take the bait: they are
-  exposed, can't attack for a moment and lose stamina. A second bait that lands on them within 30 seconds knocks
-  them down.
+  Bait drops your guard on purpose for about half a second, and everyone can see it: a teal outline and a warning.
+  Anyone who swings at you from in front during that moment [bold]bites[/bold]: the blow misses, and they are
+  exposed, can't attack for a moment and lose stamina. Biting twice within 30 seconds knocks them down.
 
-  If they are aiming somewhere else, nobody bites and you lose the stamina instead.
+  Bait costs stamina up front and has a cooldown. Raising your guard, swinging or dodging ends it early. A blow from
+  behind, or a heavy timed to land after the moment passes, hits you with your guard down, so bait only an opponent
+  you expect to swing.
 
   ## Binds
 
-  If you raise your guard just in time, within about half a second, to stop a blow aimed at the same region you are
-  targeting (head, arms or legs, not the torso), the weapons [bold]bind[/bold]. A guard held up the whole time
-  blocks the blow but doesn't bind it. The attacker can't attack for a moment and slows down, you get some stamina back, and
-  your next parry window is wider. A bind has a long cooldown.
+  A guard raised a little too late to parry, but still within about half a second of the blow, [bold]binds[/bold]
+  the weapons. A guard held up the whole time blocks the blow but doesn't bind it. The attacker can't attack for a
+  moment and slows down, you get some stamina back, and your next parry window is wider. A bind has a long cooldown.
 
   ## Clashes and disarms
 
-  A heavy blow into a guard that was just raised, or into a heavy windup that is nearly done, [bold]clashes[/bold].
+  A heavy blow into a heavy windup that is nearly done [bold]clashes[/bold].
   Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
   how much stamina they have left. If one side is clearly stronger, the weaker weapon is knocked out of its owner's
   hand and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment.
@@ -122,19 +132,21 @@
   the held weapon's mode; hover it for the details, or click it to switch. Examining a weapon also names its mode.
   Each weapon remembers its own mode.
 
-  - [bold]Slash[/bold]: draws the edge across. Opens arteries and cuts tendons more easily.
+  - [bold]Slash[/bold]: draws the edge across. Slightly more damage, best against unarmoured targets. Opens arteries
+    and cuts tendons more easily.
   - [bold]Stab[/bold]: thrusts the point. Turns much of a blade's slashing into piercing, gets through some armour,
     winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
   - [bold]Strike[/bold]: crushes and staggers. Every blow that lands also tires the target, and it rattles skulls and
-    joints into concussions and dislocations. Stronger in a clash.
+    joints into concussions and dislocations, but each swing costs you more stamina. Stronger in a clash.
   - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration and twice the guard drain, but less
-    damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash.
+    damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash. Only weapons of normal size or
+    larger, or ones made to be wielded in both hands, can sunder; knives and fists can't.
 
   The wounds each mode favours are described in [textlink="Wounds" link="WGWounds"].
 
   ## Fighting creatures
 
   Humanoid NPCs read telegraphs too: one that can see your heavy windup will turn toward you after a moment and raise
-  its guard until the blow has passed. They guard but never parry, and they can't see a windup behind them. Bait
-  them, feint them, flank them, or catch them while they are busy with someone else.
+  its guard until the blow has passed. They guard but never parry or bind, and they can't see a windup behind them.
+  Bait them, feint them, flank them, or catch them while they are busy with someone else.
 </Document>
