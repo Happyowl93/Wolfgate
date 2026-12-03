@@ -1,3 +1,4 @@
+#nullable enable
 using Content.Client.Lobby;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
