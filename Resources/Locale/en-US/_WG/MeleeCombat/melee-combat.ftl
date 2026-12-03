@@ -12,6 +12,7 @@ wg-melee-windup = { CAPITALIZE(THE($user)) } winds up a heavy blow with { THE($w
 wg-melee-feint-cooldown = You can't feint again so soon.
 wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
 wg-melee-bait-cooldown = You can't bait again so soon.
+wg-melee-bait-torso = Aim at a head, arm or leg to bait.
 wg-melee-bait-nobody = There's no one in front of you to bait.
 wg-melee-bait-missed-self = Nobody takes the bait.
 wg-melee-bait-missed = { CAPITALIZE(THE($user)) } leaves an opening nobody takes.

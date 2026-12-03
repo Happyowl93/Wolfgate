@@ -10,25 +10,27 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°) turns blows into stamina loss and slows you. Holding it drains stamina. If the stamina runs out, the guard breaks and you're exposed. |
 | (tap Guard) | | Raising guard opens a quarter-second parry window, once a second. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, and your next blow is a riposte. |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge) that lands on its own when the windup ends, for 1.5× damage. The stamina is paid up front. A blow that lands on you during the windup breaks it. |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge) that lands on its own when the windup ends, for 1.5× damage. The stamina is paid up front. A blow that lands in the first half of the windup breaks it; past that the heavy is committed and only hurts. |
 | (Guard during a windup) | | Feint: breaks off the windup. Anyone who raised guard against it loses their parry and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move. Blows miss you for a moment. Each dodge in a chain costs more. |
-| Bait | N | Offer an opening at your targeted part. If the nearest fighter in front aims at the same part, they're exposed, can't attack and lose stamina, and a second bait within 30 s knocks them down. If nobody bites, it costs you. |
+| Bait | N | Offer an opening at your targeted part. If the nearest fighter in front aims at the same part, they're exposed, can't attack and lose stamina, and a second bait within 30 s knocks them down. If nobody bites, it costs you. The torso, which everyone aims at by default, can't be baited. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. Examining a weapon names its current mode and the others. |
 
+- **Riposte ready** (gold ring) and **vulnerable** (purple ring) show too.
 - **Exposed** (orange ring): you take 25% more melee damage, can't guard, and move slower.
-- **Bind**: if your guard stops a blow aimed at the same body region you're targeting (head, arms or legs; not
-  the torso), the weapons lock. The attacker can't attack for a moment, and you recover stamina and get a wider next
+- **Bind**: if a guard raised within `BindWindow` stops a blow aimed at the same body region you're targeting (head,
+  arms or legs; not the torso), the weapons lock. A guard held longer only blocks. The attacker can't attack for a moment, and you recover stamina and get a wider next
   parry. A bind has a cooldown.
 - **Clash**: a heavy blow into a fresh guard, or into a heavy windup at least 70% done, clashes. Clash power is
-  damage × mode × wielding × remaining stamina. If one side is 25% stronger, the weaker weapon is knocked from its
+  heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon is knocked from its
   hand. Otherwise both sides reel.
 - **Modes** convert damage (Stab turns most Slash to Piercing) and change armour penetration, windup, stamina, guard
   drain and clash power. They also lower Wolfmed's thresholds for their wounds: Slash for arteries and tendons, Stab
   for deep bleeds, Strike for concussions and dislocations. Sunder is weak against flesh but strong against armour
   and guards.
 - Light swings cost a little stamina each. Unarmed bodies guard at double cost.
-- NPC humanoids read telegraphs: one facing a heavy windup turns and guards until it has passed.
+- NPC humanoids read telegraphs: one with the windup in its front half turns and guards a quarter second in, until
+  it has passed. NPCs never parry.
 
 Entry points:
 

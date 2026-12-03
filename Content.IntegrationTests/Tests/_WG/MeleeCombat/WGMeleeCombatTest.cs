@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Pair;
+using Content.Server.NPC.Systems;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared._WG.Wolfmed.Wounds;
@@ -45,7 +46,7 @@ public sealed class WGMeleeCombatTest
         public TimeSpan Now => Timing.CurTime;
     }
 
-    private static async Task<Rig> Setup(TestPair pair, bool defenderArmed = false)
+    private static async Task<Rig> Setup(TestPair pair, bool defenderArmed = false, string defender = "MobHuman")
     {
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
@@ -66,7 +67,7 @@ public sealed class WGMeleeCombatTest
             var hands = entities.System<SharedHandsSystem>();
             var combatMode = entities.System<SharedCombatModeSystem>();
 
-            rig.Defender = entities.Spawn("MobHuman", rig.Coords);
+            rig.Defender = entities.Spawn(defender, rig.Coords);
             rig.Attacker = entities.Spawn("MobHuman", new MapCoordinates(0, -1, mapId));
             // Rotation 0 faces south: the defender faces the attacker, who turns north to face back.
             transform.SetWorldRotation(rig.Defender, Angle.Zero);
@@ -260,6 +261,15 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False, "A blow on a windup lands.");
             Assert.That(rig.Def.WindupWeapon, Is.Null, "The blow breaks the windup.");
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina + 20f).Within(0.01f), "A broken windup winds its fighter.");
+
+            // Past the commit point a jab still lands but no longer stops the heavy.
+            rig.Entities.GetComponent<MeleeWeaponComponent>(defenderKnife).NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
+            var duration = rig.Def.WindupEnd - rig.Def.WindupStart;
+            rig.Def.WindupStart = rig.Now - duration * 0.6;
+            rig.Def.WindupEnd = rig.Def.WindupStart + duration;
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False, "A blow on a late windup lands.");
+            Assert.That(rig.Def.WindupWeapon, Is.EqualTo(defenderKnife), "A committed heavy keeps coming.");
         });
 
         await pair.CleanReturnAsync();
@@ -342,9 +352,14 @@ public sealed class WGMeleeCombatTest
             var attackerAim = rig.Entities.GetComponent<TargetingComponent>(rig.Attacker);
             var defenderAim = rig.Entities.GetComponent<TargetingComponent>(rig.Defender);
 
+            // Everyone aims at the torso by default, so it can't be baited.
+            var stamina = rig.Stamina(rig.Attacker);
+            Assert.That(combat.TryBait(rig.Attacker), Is.False, "A torso bait is refused.");
+            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(stamina).Within(0.01f), "A refused bait costs nothing.");
+            Assert.That(rig.Att.NextBait, Is.LessThanOrEqualTo(rig.Now), "A refused bait keeps its cooldown.");
+
             attackerAim.Target = TargetBodyPart.Head;
             defenderAim.Target = TargetBodyPart.LeftLeg;
-            var stamina = rig.Stamina(rig.Attacker);
             Assert.That(combat.TryBait(rig.Attacker), Is.False, "Nobody bites at the wrong part.");
             Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(stamina + 20f).Within(0.01f), "A missed bait costs the baiter.");
 
@@ -383,6 +398,12 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.IsAttackLocked(rig.Attacker), "A bound attacker can't attack for a moment.");
             Assert.That(rig.Stamina(rig.Defender), Is.LessThan(stamina), "A bind gives the defender stamina back.");
             Assert.That(rig.Def.BindReadyAt, Is.GreaterThan(rig.Now), "A bind has a cooldown.");
+
+            // A guard held long blocks a matching blow but doesn't bind it.
+            rig.Def.BindReadyAt = rig.Now;
+            rig.Def.GuardRaisedAt = rig.Now - TimeSpan.FromSeconds(1);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The held guard still stops the blow.");
+            Assert.That(rig.Def.BindReadyAt, Is.EqualTo(rig.Now), "Only a fresh guard binds.");
         });
 
         await pair.CleanReturnAsync();
@@ -398,10 +419,13 @@ public sealed class WGMeleeCombatTest
         {
             var combat = rig.Combat;
 
-            // Equal blades and equal stamina: a draw, both reel.
+            // Equal blades and equal stamina: a draw, both reel. The swing is a released heavy, as in play, and its
+            // bonus mustn't tip the clash.
+            rig.Att.Releasing = true;
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a fresh guard clashes.");
             Assert.That(combat.IsAttackLocked(rig.Attacker) && combat.IsAttackLocked(rig.Defender), "A drawn clash locks both.");
+            Assert.That(combat.IsExposed(rig.Defender), Is.False, "Neither side is disarmed in a draw.");
 
             // A winded defender loses the clash and the blade.
             var defenderKnife = combat.HeldWeapon(rig.Defender);
@@ -413,6 +437,49 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true));
             Assert.That(combat.HeldWeapon(rig.Defender), Is.Not.EqualTo(defenderKnife), "The loser's blade is knocked away.");
             Assert.That(combat.IsExposed(rig.Defender), "The disarmed loser is exposed.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task NpcsGuardWindupsTheyCanSee()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair, defender: "MobSalvager");
+        var server = pair.Server;
+        var period = rig.Timing.TickPeriod.TotalSeconds;
+        int Ticks(double seconds) => (int) Math.Ceiling(seconds / period);
+
+        await server.WaitAssertion(() =>
+        {
+            // Hold the AI still; the guard reaction only needs the NPC to be one.
+            rig.Entities.System<NPCSystem>().SleepNPC(rig.Defender);
+            rig.Entities.System<SharedCombatModeSystem>().SetInCombatMode(rig.Defender, true);
+            // Facing north, away from the attacker in the south.
+            rig.Entities.System<SharedTransformSystem>().SetWorldRotation(rig.Defender, new Angle(Math.PI));
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+        });
+
+        await server.WaitRunTicks(Ticks(0.4));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Def.Guarding, Is.False, "A windup behind an NPC catches it unguarded.");
+            rig.Entities.System<SharedTransformSystem>().SetWorldRotation(rig.Defender, Angle.Zero);
+            rig.Combat.CancelWindup((rig.Attacker, rig.Att));
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+        });
+
+        await server.WaitRunTicks(Ticks(0.1));
+        await server.WaitAssertion(() => Assert.That(rig.Def.Guarding, Is.False, "An NPC takes a moment to react."));
+
+        await server.WaitRunTicks(Ticks(0.3));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Def.Guarding, "An NPC facing a windup guards against it.");
+            Assert.That(rig.Def.ParryWindowEnd, Is.LessThanOrEqualTo(rig.Def.GuardRaisedAt), "An NPC guards but never parries.");
         });
 
         await pair.CleanReturnAsync();

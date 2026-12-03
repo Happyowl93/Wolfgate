@@ -34,8 +34,8 @@ public sealed partial class WGMeleeCombatSystem
         TryRaiseGuard((uid, combatant));
     }
 
-    /// <summary>Raises guard. Raised fresh off cooldown, it opens a parry window.</summary>
-    public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent)
+    /// <summary>Raises guard. Raised fresh off cooldown, it opens a parry window unless <paramref name="parry"/> is false.</summary>
+    public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool parry = true)
     {
         var (uid, combatant) = ent;
         if (combatant.Guarding || combatant.WindupWeapon != null || !CanFight(uid) || IsExposed(uid))
@@ -44,7 +44,7 @@ public sealed partial class WGMeleeCombatSystem
         var now = _timing.CurTime;
         var weapon = HeldWeapon(uid);
         combatant.GuardRaisedAt = now;
-        if (now >= combatant.ParryReadyAt && !IsVulnerable(uid))
+        if (parry && now >= combatant.ParryReadyAt && !IsVulnerable(uid))
         {
             var window = Stat(uid, weapon, WGMeleeStat.ParryWindow);
             if (now < combatant.BindBonusUntil)
@@ -144,8 +144,10 @@ public sealed partial class WGMeleeCombatSystem
             return true;
         }
 
+        // A bind is a read: a guard raised just now, at the region the blow aims for.
         var region = AimedRegion(attacker);
-        if (now >= defender.BindReadyAt && region != TargetBodyPart.Torso && region == AimedRegion(target))
+        if (now >= defender.BindReadyAt && region != TargetBodyPart.Torso && region == AimedRegion(target) &&
+            now - defender.GuardRaisedAt <= Seconds(target, defense, WGMeleeStat.BindWindow))
         {
             Bind(attacker, weapon, (target, defender), defense);
             return true;
@@ -174,11 +176,13 @@ public sealed partial class WGMeleeCombatSystem
         return false;
     }
 
-    /// <summary>A blow that lands breaks a windup and staggers by its mode.</summary>
+    /// <summary>A blow that lands breaks an early windup and staggers by its mode.</summary>
     private void Land(EntityUid attacker, EntityUid target, EntityUid weapon, WGMeleeCombatantComponent? defender,
         WGMeleeModePrototype mode, float damage)
     {
-        if (defender is { WindupWeapon: { } windup })
+        // Past the commit point the heavy keeps coming: the blow still hurts, but only an early read stops it.
+        if (defender is { WindupWeapon: { } windup } &&
+            WindupShare(defender) < Stat(target, windup, WGMeleeStat.WindupCommitShare))
         {
             CancelWindup((target, defender));
             _stamina.TakeStaminaDamage(target, Stat(target, windup, WGMeleeStat.InterruptStamina), source: attacker,
@@ -277,12 +281,28 @@ public sealed partial class WGMeleeCombatSystem
         if (!TryComp<MeleeWeaponComponent>(weapon, out var melee))
             return 0f;
 
-        var power = _melee.GetDamage(weapon, body, melee).GetTotal().Float() * CurrentMode(body, weapon).ClashMultiplier;
+        var power = HeavyDamage(body, weapon, melee) * CurrentMode(body, weapon).ClashMultiplier;
         if (TryComp<WieldableComponent>(weapon, out var wieldable) && wieldable.Wielded)
             power *= Stat(body, weapon, WGMeleeStat.ClashWieldedBonus);
         if (TryComp<StaminaComponent>(body, out var stamina) && stamina.CritThreshold > 0f)
             power *= 1f - 0.5f * Math.Clamp(stamina.StaminaDamage / stamina.CritThreshold, 0f, 1f);
         return power;
+    }
+
+    /// <summary>
+    /// A weapon's damage as a heavy blow, whether or not its body is releasing one, so both sides of a clash weigh
+    /// alike and the swinging side gets no free edge.
+    /// </summary>
+    private float HeavyDamage(EntityUid body, EntityUid weapon, MeleeWeaponComponent melee)
+    {
+        if (!TryComp<WGMeleeCombatantComponent>(body, out var combatant))
+            return _melee.GetDamage(weapon, body, melee).GetTotal().Float();
+
+        var releasing = combatant.Releasing;
+        combatant.Releasing = true;
+        var damage = _melee.GetDamage(weapon, body, melee).GetTotal().Float();
+        combatant.Releasing = releasing;
+        return damage;
     }
 
     /// <summary>The loser of a clash: its weapon flies aside and it's left open.</summary>

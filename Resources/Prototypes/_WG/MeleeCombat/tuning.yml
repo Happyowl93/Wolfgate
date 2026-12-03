@@ -29,6 +29,7 @@
     HeavyDamageMultiplier: 1.5
     InterruptStamina: 10
     ClashWindupShare: 0.7
+    WindupCommitShare: 0.5 # past this, a blow still hurts but the heavy keeps coming
     # Dodge
     DodgeStaminaCost: 15
     DodgeChainCost: 8
@@ -50,6 +51,7 @@
     BaitStackTime: 30
     # Bind: guard a blow at the part you aimed at too.
     BindCooldown: 10
+    BindWindow: 0.6
     BindStaminaRefund: 15
     BindAttackLock: 1.4
     BindParryBonus: 0.15

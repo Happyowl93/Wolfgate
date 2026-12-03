@@ -9,7 +9,7 @@ namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
 /// Telegraphs melee states under each fighter: a blue arc for a raised guard, a red wedge that fills as a heavy blow
-/// winds up, and an orange ring while exposed.
+/// winds up, a gold ring while a riposte is ready, an orange ring while exposed and a purple one while vulnerable.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
@@ -22,6 +22,8 @@ public sealed class WGMeleeOverlay : Overlay
     private static readonly Color ParryColor = Color.FromHex("#bfe0ff").WithAlpha(0.55f);
     private static readonly Color WindupColor = Color.FromHex("#ff4040").WithAlpha(0.4f);
     private static readonly Color ExposedColor = Color.FromHex("#ff9a2e").WithAlpha(0.6f);
+    private static readonly Color RiposteColor = Color.FromHex("#ffd75e").WithAlpha(0.8f);
+    private static readonly Color VulnerableColor = Color.FromHex("#b05cff").WithAlpha(0.6f);
 
     private const float Radius = 0.75f;
     private const float WindupArc = 70f;
@@ -52,7 +54,8 @@ public sealed class WGMeleeOverlay : Overlay
         var fighters = _entities.EntityQueryEnumerator<WGMeleeCombatantComponent, TransformComponent>();
         while (fighters.MoveNext(out var uid, out var combatant, out var xform))
         {
-            if (!combatant.Guarding && combatant.WindupWeapon == null || xform.MapID != args.MapId)
+            var riposte = now < combatant.RiposteUntil;
+            if (!combatant.Guarding && combatant.WindupWeapon == null && !riposte || xform.MapID != args.MapId)
                 continue;
 
             var (position, rotation) = _transform.GetWorldPositionRotation(xform);
@@ -68,17 +71,27 @@ public sealed class WGMeleeOverlay : Overlay
 
             if (combatant.WindupWeapon != null)
                 DrawWedge(handle, position, rotation, WindupArc, Radius * (0.3f + 0.7f * _combat.WindupShare(combatant)), WindupColor);
+
+            if (riposte)
+                handle.DrawCircle(position, Radius * 0.45f, RiposteColor, false);
         }
 
         var statuses = _entities.EntityQueryEnumerator<WGMeleeStatusComponent, TransformComponent>();
         while (statuses.MoveNext(out _, out var status, out var xform))
         {
-            if (now >= status.ExposedUntil || xform.MapID != args.MapId)
+            var exposed = now < status.ExposedUntil;
+            var vulnerable = now < status.VulnerableUntil;
+            if (!exposed && !vulnerable || xform.MapID != args.MapId)
                 continue;
 
             var position = _transform.GetWorldPosition(xform);
-            if (bounds.Contains(position))
+            if (!bounds.Contains(position))
+                continue;
+
+            if (exposed)
                 handle.DrawCircle(position, Radius * 0.6f, ExposedColor, false);
+            if (vulnerable)
+                handle.DrawCircle(position, Radius * 0.7f, VulnerableColor, false);
         }
     }
 

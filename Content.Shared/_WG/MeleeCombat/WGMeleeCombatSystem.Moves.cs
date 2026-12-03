@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
@@ -230,6 +231,14 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
+        // Everyone aims at the torso by default, so a torso bait would be a free hit, not a read.
+        var region = AimedRegion(uid);
+        if (region == TargetBodyPart.Torso)
+        {
+            _popup.PopupClient(Loc.GetString("wg-melee-bait-torso"), uid, uid, PopupType.Small);
+            return false;
+        }
+
         var weapon = HeldWeapon(uid);
         var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range : 1.5f;
         var arc = Stat(uid, weapon, WGMeleeStat.GuardArc);
@@ -259,7 +268,7 @@ public sealed partial class WGMeleeCombatSystem
         combatant.NextBait = now + Seconds(uid, weapon, WGMeleeStat.BaitCooldown);
         Dirty(uid, combatant);
 
-        if (AimedRegion(uid) != AimedRegion(bitten) || IsExposed(bitten))
+        if (region != AimedRegion(bitten) || IsExposed(bitten))
         {
             _stamina.TakeStaminaDamage(uid, Stat(uid, weapon, WGMeleeStat.BaitStaminaCost), visual: false,
                 immediate: false);

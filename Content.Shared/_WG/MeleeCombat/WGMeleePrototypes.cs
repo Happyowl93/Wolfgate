@@ -54,6 +54,8 @@ public enum WGMeleeStat : byte
     InterruptStamina,
     /// <summary>Share of a windup past which a blow on it clashes instead of breaking it.</summary>
     ClashWindupShare,
+    /// <summary>Share of a windup past which a blow that lands no longer breaks it.</summary>
+    WindupCommitShare,
     DodgeStaminaCost,
     /// <summary>Extra stamina per dodge already in the chain.</summary>
     DodgeChainCost,
@@ -81,6 +83,8 @@ public enum WGMeleeStat : byte
     /// <summary>Seconds a bait stack lasts.</summary>
     BaitStackTime,
     BindCooldown,
+    /// <summary>Seconds after raising guard in which a matching blow binds instead of only being guarded.</summary>
+    BindWindow,
     /// <summary>Stamina a bind's winner gets back.</summary>
     BindStaminaRefund,
     /// <summary>Seconds a bind's loser can't attack.</summary>
