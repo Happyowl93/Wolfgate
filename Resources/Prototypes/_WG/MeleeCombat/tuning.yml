@@ -30,8 +30,8 @@
     WindupSpeed: 0.6
     HeavyDamageMultiplier: 1.5
     InterruptStamina: 10
-    ClashWindupShare: 0.7
-    WindupCommitShare: 0.5 # past this a blow still hurts but the heavy keeps coming, it can't be feinted and turns slowly
+    WindupCommitShare: 0.5 # past this a blow still hurts but the heavy keeps coming, a heavy on it clashes, and it turns slowly
+    FeintCutoffShare: 0.8 # too late to react to, so a guard has to be raised before the defender knows it's real
     WindupTurnSpeed: 180
     WindupCommitTurnSpeed: 90
     HeavyGuardDrain: 1.5 # a held guard pays more for a heavy blow; a fresh one deflects it

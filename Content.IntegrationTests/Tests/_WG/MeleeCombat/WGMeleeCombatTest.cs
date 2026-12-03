@@ -467,14 +467,15 @@ public sealed class WGMeleeCombatTest
                 defenderMelee.NextAttack = rig.Now;
                 Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
                 var duration = rig.Def.WindupEnd - rig.Def.WindupStart;
-                rig.Def.WindupStart = rig.Now - duration * 0.8;
+                rig.Def.WindupStart = rig.Now - duration * 0.55;
                 rig.Def.WindupEnd = rig.Def.WindupStart + duration;
             }
 
-            // Equal blades, nearly equal stamina: a draw, both reel. The released heavy's bonus mustn't tip it.
+            // A heavy on a windup just past its commit point clashes. Equal blades, nearly equal stamina: a draw, both
+            // reel. The released heavy's bonus mustn't tip it.
             rig.Att.Releasing = true;
             WindUpLate();
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a late windup clashes.");
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a committed windup clashes.");
             Assert.That(combat.IsAttackLocked(rig.Attacker) && combat.IsAttackLocked(rig.Defender), "A drawn clash locks both.");
             Assert.That(combat.IsExposed(rig.Defender), Is.False, "Neither side is disarmed in a draw.");
             Assert.That(rig.Def.WindupWeapon, Is.Null, "The clash breaks the windup.");
@@ -545,9 +546,14 @@ public sealed class WGMeleeCombatTest
         {
             var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
             Assert.That(rotator.RotationSpeed, Is.EqualTo(90d).Within(0.01d), "Past the commit point the body turns only slowly.");
+            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "A committed windup can still be feinted.");
+
+            var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
+            rig.Att.WindupStart = rig.Now - duration * 0.85;
+            rig.Att.WindupEnd = rig.Att.WindupStart + duration;
             rig.Att.NextFeint = rig.Now;
             rig.Combat.GuardKey(rig.Attacker, true);
-            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "A committed windup can't be feinted.");
+            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "Past the feint cutoff the windup can't be feinted.");
 
             // The attacker faces north at the defender; a blow sent south isn't the one the wedge showed.
             var behind = rig.Entities.GetComponent<TransformComponent>(rig.Attacker).Coordinates.Offset(new System.Numerics.Vector2(0, -1));
@@ -584,6 +590,74 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina - 6f).Within(0.01f), "Slipping a blow refunds stamina.");
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A second blow is slipped too.");
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina - 6f).Within(0.01f), "...but refunds only once per dodge.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task MeleeTiresButNeverKnocksDown()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var stamina = rig.Entities.GetComponent<StaminaComponent>(rig.Attacker);
+            rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Attacker, stamina.CritThreshold - 5f);
+            Assert.That(rig.Combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            Assert.That(rig.Combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The parry lands.");
+            Assert.That(stamina.Critical, Is.False, "A parry winds an exhausted attacker but doesn't put them down.");
+            Assert.That(stamina.StaminaDamage, Is.LessThan(stamina.CritThreshold));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AFoePressedCloseIsStillInFront()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            // Beside the defender's centre, a hair to the front: square to its facing, measured from the centre.
+            var transform = rig.Entities.System<SharedTransformSystem>();
+            transform.SetWorldPosition(rig.Attacker, new System.Numerics.Vector2(0.25f, -0.05f));
+            Assert.That(rig.Combat.Faces(rig.Defender, rig.Attacker, 120f), "The cone is measured from behind the body.");
+            transform.SetWorldPosition(rig.Attacker, new System.Numerics.Vector2(1f, 0.2f));
+            Assert.That(rig.Combat.Faces(rig.Defender, rig.Attacker, 120f), Is.False, "A foe at the side is still beside.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task NpcsGuardARunOfLightBlows()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair, defender: "MobSalvager");
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            rig.Entities.System<NPCSystem>().SleepNPC(rig.Defender);
+            rig.Entities.System<SharedCombatModeSystem>().SetInCombatMode(rig.Defender, true);
+            // Fists, so three blows can't put the NPC down before it guards.
+            Assert.That(rig.Entities.System<SharedHandsSystem>().TryDrop(rig.Attacker, rig.AttackerKnife, checkActionBlocker: false));
+            var fists = rig.Entities.GetComponent<MeleeWeaponComponent>(rig.Attacker);
+            for (var i = 0; i < 2; i++)
+            {
+                fists.NextAttack = rig.Now;
+                Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.Attacker, fists, rig.Defender));
+            }
+
+            Assert.That(rig.Def.Guarding, Is.False, "Two light blows don't make an NPC guard.");
+            fists.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.Attacker, fists, rig.Defender));
+            Assert.That(rig.Def.Guarding, "The third in a row does.");
+            Assert.That(rig.Def.ParryWindowEnd, Is.LessThanOrEqualTo(rig.Def.GuardRaisedAt), "A reflex guard never parries.");
         });
 
         await pair.CleanReturnAsync();

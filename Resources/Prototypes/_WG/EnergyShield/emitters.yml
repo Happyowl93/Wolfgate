@@ -149,7 +149,7 @@
   - type: WGEnergyShield
     maxArmorClass: Medium
     rechargeDelay: 3
-    empRetention: 0.5
+    empRetention: 0.25
   - type: StaticPrice
     price: 3000
 

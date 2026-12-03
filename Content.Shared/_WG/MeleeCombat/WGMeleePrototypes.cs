@@ -57,10 +57,13 @@ public enum WGMeleeStat : byte
     HeavyDamageMultiplier,
     /// <summary>Stamina lost when a blow breaks a windup.</summary>
     InterruptStamina,
-    /// <summary>Share of a windup past which a blow on it clashes instead of breaking it.</summary>
-    ClashWindupShare,
-    /// <summary>Share of a windup past which a blow that lands no longer breaks it, it can't be feinted and turning slows.</summary>
+    /// <summary>
+    /// Share of a windup past which it's committed: a blow that lands no longer breaks it, a heavy blow on it clashes, and
+    /// turning slows.
+    /// </summary>
     WindupCommitShare,
+    /// <summary>Share of a windup past which it can't be feinted; the wedge shows a bright rim from then.</summary>
+    FeintCutoffShare,
     /// <summary>Degrees per second a body can turn while winding up, before the commit point.</summary>
     WindupTurnSpeed,
     /// <summary>Degrees per second a body can turn past the commit point.</summary>

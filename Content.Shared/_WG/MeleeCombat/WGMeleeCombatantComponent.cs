@@ -93,6 +93,13 @@ public sealed partial class WGMeleeCombatantComponent : Component
     /// <summary>Server-side: an NPC holds guard until then.</summary>
     [ViewVariables]
     public TimeSpan NpcGuardUntil;
+
+    /// <summary>Server-side: light blows an NPC has taken in a row; enough of them and it guards.</summary>
+    [ViewVariables]
+    public int NpcLightHits;
+
+    [ViewVariables]
+    public TimeSpan NpcLightHitsUntil;
 }
 
 /// <summary>

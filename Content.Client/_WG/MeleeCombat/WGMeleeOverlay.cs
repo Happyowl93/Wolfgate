@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Shared._WG.MeleeCombat;
+using Content.Shared.Weapons.Melee;
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -8,14 +10,16 @@ using Robust.Shared.Timing;
 namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
-/// Telegraphs melee states under each fighter: a blue arc for a raised guard, a teal outline for a dropped-guard bait,
-/// a red wedge that fills as a heavy blow winds up and gains a bright rim once it's committed, and one status ring:
+/// Telegraphs melee states under each fighter: a blue arc for a raised guard, a red wedge the size of the heavy blow's
+/// real reach and arc that grows as it winds up, deepens once committed and gains a bright rim once too late to feint,
+/// a teal outline for your own bait (no one else sees it), and one status ring:
 /// orange while exposed, else dashed purple while vulnerable, else gold while a riposte is ready.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
     private readonly IEntityManager _entities;
     private readonly IGameTiming _timing;
+    private readonly IPlayerManager _player;
     private readonly SharedTransformSystem _transform;
     private readonly WGMeleeCombatSystem _combat;
 
@@ -30,7 +34,9 @@ public sealed class WGMeleeOverlay : Overlay
     private static readonly Color VulnerableColor = Color.FromHex("#b05cff").WithAlpha(0.6f);
 
     private const float Radius = 0.75f;
-    private const float WindupArc = 70f;
+
+    /// <summary>Narrowest wedge drawn, so a thrusting weapon's single-target heavy still shows.</summary>
+    private const float MinWindupArc = 10f;
     private const int Segments = 16;
     private const int Dashes = 12;
 
@@ -39,11 +45,12 @@ public sealed class WGMeleeOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
-    public WGMeleeOverlay(IEntityManager entities, IGameTiming timing, SharedTransformSystem transform,
-        WGMeleeCombatSystem combat)
+    public WGMeleeOverlay(IEntityManager entities, IGameTiming timing, IPlayerManager player,
+        SharedTransformSystem transform, WGMeleeCombatSystem combat)
     {
         _entities = entities;
         _timing = timing;
+        _player = player;
         _transform = transform;
         _combat = combat;
     }
@@ -61,7 +68,7 @@ public sealed class WGMeleeOverlay : Overlay
         while (fighters.MoveNext(out var uid, out var combatant, out var xform))
         {
             var riposte = now < combatant.RiposteUntil;
-            var bait = now < combatant.BaitUntil;
+            var bait = uid == _player.LocalEntity && now < combatant.BaitUntil;
             if (!combatant.Guarding && combatant.WindupWeapon == null && !riposte && !bait || xform.MapID != args.MapId)
                 continue;
 
@@ -84,16 +91,14 @@ public sealed class WGMeleeOverlay : Overlay
 
             if (combatant.WindupWeapon is { } windup)
             {
-                var radius = Radius * (0.3f + 0.7f * _combat.WindupShare(combatant));
-                if (!_combat.Committed(uid, combatant, windup))
-                {
-                    DrawWedge(handle, position, rotation, WindupArc, radius, WindupColor);
-                }
-                else
-                {
-                    DrawWedge(handle, position, rotation, WindupArc, radius, CommittedColor);
-                    DrawWedgeOutline(handle, position, rotation, WindupArc, radius, CommittedRimColor);
-                }
+                // The heavy blow sweeps the weapon's own arc out to its reach.
+                var melee = _entities.GetComponentOrNull<MeleeWeaponComponent>(windup);
+                var arc = MathF.Max((float) (melee?.Angle.Degrees ?? 60.0), MinWindupArc);
+                var radius = (melee?.Range ?? 1.5f) * (0.3f + 0.7f * _combat.WindupShare(combatant));
+                var fill = _combat.Committed(uid, combatant, windup) ? CommittedColor : WindupColor;
+                DrawWedge(handle, position, rotation, arc, radius, fill);
+                if (_combat.FeintLocked(uid, combatant, windup))
+                    DrawWedgeOutline(handle, position, rotation, arc, radius, CommittedRimColor);
             }
 
             // Only the most pressing status: an exposed or vulnerable ring hides the riposte one.

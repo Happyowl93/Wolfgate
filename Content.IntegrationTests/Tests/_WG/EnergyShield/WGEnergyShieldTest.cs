@@ -211,7 +211,7 @@ public sealed class WGEnergyShieldTest
 
             Assert.That(civilian.Field.IsUp, Is.False, "An EMP collapses a civilian field.");
             Assert.That(hardened.Field.IsUp, Is.True, "A hardened field rides it out.");
-            Assert.That(hardened.Field.Runtime.Charge, Is.EqualTo(full * 0.5f).Within(0.5f), "It keeps half its charge.");
+            Assert.That(hardened.Field.Runtime.Charge, Is.EqualTo(full * 0.25f).Within(0.5f), "It keeps a quarter of its charge.");
         });
 
         await pair.CleanReturnAsync();

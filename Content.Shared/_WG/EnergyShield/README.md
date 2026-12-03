@@ -11,7 +11,7 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 |---|---|---|---|---|
 | Civilian (`WGEnergyShieldCivilian`) | 150 | light | none | autolathe, the Wolfgate vendor |
 | Tactical (`WGEnergyShieldMilitary`) | 250 | medium | none | faction techfabs |
-| Overclocked (`WGEnergyShieldSyndicate`) | 320 | medium | half | uplink |
+| Overclocked (`WGEnergyShieldSyndicate`) | 320 | medium | a quarter | uplink |
 | Bulwark (`WGEnergyShieldBulwark`) | 500 | heavy | a quarter | uplink; slows its wearer by a quarter |
 | Low-energy deflector (`WGEnergyShieldStamina`) | 200 | heavy | none | uplink; stops stun bolts only |
 

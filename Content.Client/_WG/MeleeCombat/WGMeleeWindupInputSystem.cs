@@ -34,7 +34,7 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _transform, _combat));
+        _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _player, _transform, _combat));
     }
 
     public override void Shutdown()

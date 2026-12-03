@@ -2,6 +2,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -9,7 +10,8 @@ namespace Content.Server._WG.MeleeCombat;
 
 /// <summary>
 /// NPC fighters read telegraphs: one that can see a heavy blow wound up at it turns and raises guard, after a moment's
-/// reaction, until the blow has passed, if it has the stamina to spare. It guards but never parries.
+/// reaction, until the blow has passed, if it has the stamina to spare. One that takes a run of light blows guards
+/// against them for a moment too. It guards but never parries.
 /// </summary>
 public sealed class WGMeleeNpcGuardSystem : EntitySystem
 {
@@ -33,7 +35,63 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
     /// <summary>How long after a blow lands an NPC keeps its guard up.</summary>
     private static readonly TimeSpan Linger = TimeSpan.FromSeconds(0.4);
 
+    /// <summary>Light blows in a row that make an NPC guard against them.</summary>
+    private const int LightHitsToGuard = 3;
+
+    /// <summary>How long a run of light blows is remembered.</summary>
+    private static readonly TimeSpan LightHitMemory = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long an NPC holds guard against light blows.</summary>
+    private static readonly TimeSpan LightGuardTime = TimeSpan.FromSeconds(1.2);
+
     private float _accumulator;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGMeleeCombatantComponent, AttackedEvent>(OnAttacked);
+    }
+
+    /// <summary>Counts light blows that land on an NPC; the third in a row has it turn and guard for a moment.</summary>
+    private void OnAttacked(Entity<WGMeleeCombatantComponent> ent, ref AttackedEvent args)
+    {
+        // A released heavy is the windup reaction's business.
+        if (TryComp<WGMeleeCombatantComponent>(args.User, out var striker) && striker.Releasing || !IsNpc(ent))
+            return;
+
+        var now = _timing.CurTime;
+        if (now >= ent.Comp.NpcLightHitsUntil)
+            ent.Comp.NpcLightHits = 0;
+        ent.Comp.NpcLightHits++;
+        ent.Comp.NpcLightHitsUntil = now + LightHitMemory;
+        if (ent.Comp.NpcLightHits < LightHitsToGuard || ent.Comp.Guarding || !CanGuard(ent))
+            return;
+
+        ent.Comp.NpcLightHits = 0;
+        Guard(ent, args.User, now + LightGuardTime);
+    }
+
+    private bool IsNpc(EntityUid uid)
+    {
+        return HasComp<HTNComponent>(uid) && !HasComp<ActorComponent>(uid);
+    }
+
+    private bool CanGuard(EntityUid npc)
+    {
+        return _combat.CanFight(npc) &&
+               !(TryComp<StaminaComponent>(npc, out var stamina) && stamina.StaminaDamage > MaxStaminaDamage);
+    }
+
+    /// <summary>Turns an NPC to face its attacker and raises a reflex guard until <paramref name="until"/>.</summary>
+    private void Guard(Entity<WGMeleeCombatantComponent> npc, EntityUid attacker, TimeSpan until)
+    {
+        var toward = _transform.GetWorldPosition(attacker) - _transform.GetWorldPosition(npc);
+        if (toward.LengthSquared() > 1e-6f)
+            _transform.SetWorldRotation(npc, toward.ToWorldAngle());
+
+        if (_combat.TryRaiseGuard(npc, parry: false))
+            npc.Comp.NpcGuardUntil = until;
+    }
 
     public override void Update(float frameTime)
     {
@@ -65,18 +123,11 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
             var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range + 0.5f : 2f;
             foreach (var npc in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(attacker).Coordinates, range))
             {
-                if (npc.Owner == attacker || npc.Comp.Guarding || !HasComp<HTNComponent>(npc) ||
-                    HasComp<ActorComponent>(npc) || !_combat.CanFight(npc) ||
-                    TryComp<StaminaComponent>(npc, out var stamina) && stamina.StaminaDamage > MaxStaminaDamage ||
+                if (npc.Owner == attacker || npc.Comp.Guarding || !IsNpc(npc) || !CanGuard(npc) ||
                     !_combat.Faces(npc, attacker, VisionArc))
                     continue;
 
-                var toward = _transform.GetWorldPosition(attacker) - _transform.GetWorldPosition(npc);
-                if (toward.LengthSquared() > 1e-6f)
-                    _transform.SetWorldRotation(npc, toward.ToWorldAngle());
-
-                if (_combat.TryRaiseGuard(npc, parry: false))
-                    npc.Comp.NpcGuardUntil = winding.WindupEnd + Linger;
+                Guard(npc, attacker, winding.WindupEnd + Linger);
             }
         }
     }

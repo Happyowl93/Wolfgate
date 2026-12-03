@@ -47,7 +47,9 @@ public sealed partial class WGMeleeCombatSystem
         var weapon = HeldWeapon(uid);
         combatant.GuardRaisedAt = now;
         combatant.BaitUntil = TimeSpan.Zero;
-        if (parry && now >= combatant.ParryReadyAt && !IsVulnerable(uid))
+        if (parry && (now < combatant.ParryReadyAt || IsVulnerable(uid)))
+            NotReady(uid);
+        else if (parry)
         {
             var window = Stat(uid, weapon, WGMeleeStat.ParryWindow);
             combatant.ParryWindowEnd = now + TimeSpan.FromSeconds(MathF.Max(window, 0f));
@@ -146,9 +148,9 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
-        // A heavy blow meeting a heavy nearly ready crosses it.
+        // A heavy blow meeting a committed heavy crosses it.
         if (heavy && defender.WindupWeapon is { } windup && Faces(target, attacker, Stat(target, windup, WGMeleeStat.GuardArc)) &&
-            WindupShare(defender) >= Stat(target, windup, WGMeleeStat.ClashWindupShare))
+            Committed(target, defender, windup))
         {
             Clash(attacker, weapon, target, windup);
             return true;
@@ -216,16 +218,14 @@ public sealed partial class WGMeleeCombatSystem
         if (defender is { WindupWeapon: { } windup } && !Committed(target, defender, windup))
         {
             CancelWindup((target, defender));
-            _stamina.TakeStaminaDamage(target, Stat(target, windup, WGMeleeStat.InterruptStamina), source: attacker,
-                with: weapon, visual: false);
+            Wind(target, Stat(target, windup, WGMeleeStat.InterruptStamina), attacker, weapon);
             _popup.PopupPredicted(Loc.GetString("wg-melee-interrupted-self"),
                 Loc.GetString("wg-melee-interrupted", ("target", target)), target, attacker, PopupType.SmallCaution);
         }
 
         if (mode.StaggerStamina > 0f && damage > 0f)
         {
-            _stamina.TakeStaminaDamage(target, mode.StaggerStamina * damage, source: attacker, with: weapon,
-                visual: false);
+            Wind(target, mode.StaggerStamina * damage, attacker, weapon);
         }
     }
 
@@ -238,8 +238,7 @@ public sealed partial class WGMeleeCombatSystem
         var now = _timing.CurTime;
         Expose(attacker, weapon, Seconds(attacker, weapon, WGMeleeStat.ExposedTime));
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.ParryAttackLock));
-        _stamina.TakeStaminaDamage(attacker, Stat(defender, defense, WGMeleeStat.ParryAttackerStamina),
-            source: defender, with: defense, visual: false);
+        Wind(attacker, Stat(defender, defense, WGMeleeStat.ParryAttackerStamina), defender, defense);
         _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.ParryStaminaRefund), visual: false);
 
         defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
@@ -257,8 +256,7 @@ public sealed partial class WGMeleeCombatSystem
     private void Deflect(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.DeflectAttackLock));
-        _stamina.TakeStaminaDamage(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina),
-            source: defender, with: defense, visual: false);
+        Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
 
         defender.Comp.ParryWindowEnd = _timing.CurTime;
         Dirty(defender);
@@ -281,8 +279,7 @@ public sealed partial class WGMeleeCombatSystem
 
         Expose(attacker, weapon, Seconds(attacker, weapon, WGMeleeStat.ExposedTime));
         LockAttacks(attacker, Seconds(baiter, bait, WGMeleeStat.BaitAttackLock));
-        _stamina.TakeStaminaDamage(attacker, Stat(baiter, bait, WGMeleeStat.BaitTargetStamina), source: baiter,
-            with: bait, visual: false);
+        Wind(attacker, Stat(baiter, bait, WGMeleeStat.BaitTargetStamina), baiter, bait);
 
         var status = Status(attacker);
         status.BaitStacks++;
@@ -311,7 +308,7 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A heavy blow meets a heavy nearly ready. The stronger by a clear margin knocks the other's weapon away;
+    /// A heavy blow meets a committed heavy. The stronger by a clear margin knocks the other's weapon away;
     /// otherwise both reel.
     /// </summary>
     private void Clash(EntityUid attacker, EntityUid weapon, EntityUid defender, EntityUid defense)
@@ -340,7 +337,7 @@ public sealed partial class WGMeleeCombatSystem
 
         foreach (var (body, held) in new[] { (attacker, weapon), (defender, defense) })
         {
-            _stamina.TakeStaminaDamage(body, Stat(body, held, WGMeleeStat.ClashDrawStamina), visual: false);
+            Wind(body, Stat(body, held, WGMeleeStat.ClashDrawStamina));
             LockAttacks(body, Seconds(body, held, WGMeleeStat.ClashAttackLock));
         }
 

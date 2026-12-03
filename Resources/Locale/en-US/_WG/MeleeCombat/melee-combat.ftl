@@ -14,7 +14,6 @@ wg-melee-feint-committed = Too late to feint: the blow is committed.
 wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
 wg-melee-bait-cooldown = You can't bait again so soon.
 wg-melee-bait-self = You drop your guard, inviting a blow.
-wg-melee-bait = { CAPITALIZE(THE($user)) } drops { POSS-ADJ($user) } guard, inviting a blow!
 wg-melee-baited = { CAPITALIZE(THE($target)) } takes { THE($user) }'s bait!
 wg-melee-bait-broken = { CAPITALIZE(THE($attacker)) } cleaves through { THE($target) }'s bait!
 wg-melee-mode-single = This weapon has only one way to strike.

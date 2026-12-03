@@ -72,6 +72,12 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         AudioParams.Default.WithVariation(0.1f));
     private static readonly SoundSpecifier DodgeSound = new SoundPathSpecifier("/Audio/Effects/thudswoosh.ogg",
         AudioParams.Default.WithPitchScale(1.4f).WithVolume(-4f));
+    /// <summary>Heard only by the fighter whose dodge or parry wasn't ready, so the press doesn't feel dropped.</summary>
+    private static readonly SoundSpecifier NotReadySound = new SoundPathSpecifier("/Audio/Machines/button.ogg",
+        AudioParams.Default.WithVolume(-8f).WithPitchScale(1.3f));
+
+    /// <summary>Tiles behind a body its front cone is measured from, so a foe pressed against it still counts as in front.</summary>
+    private const float ConeSetback = 0.3f;
 
     /// <summary>MouseRotator's own turn speed: no cap.</summary>
     private const double FreeTurnSpeed = float.MaxValue;
@@ -440,9 +446,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             if (drain && combatant.Guarding)
             {
                 var held = HeldWeapon(uid);
-                var cost = Stat(uid, held, WGMeleeStat.GuardHoldDrain) * HoldDrainInterval;
-                if (cost > 0f)
-                    _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
+                Wind(uid, Stat(uid, held, WGMeleeStat.GuardHoldDrain) * HoldDrainInterval);
             }
         }
 
@@ -490,15 +494,34 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         return FacesPoint(body, _transform.GetWorldPosition(other), arcDegrees);
     }
 
-    /// <summary>Whether a world position lies inside <paramref name="body"/>'s front cone.</summary>
+    /// <summary>Whether a world position lies inside <paramref name="body"/>'s front cone, measured from a little behind it.</summary>
     private bool FacesPoint(EntityUid body, Vector2 point, float arcDegrees)
     {
-        var from = point - _transform.GetWorldPosition(body);
+        var (position, rotation) = _transform.GetWorldPositionRotation(body);
+        var facing = rotation.ToWorldVec();
+        var from = point - (position - facing * ConeSetback);
         if (from.LengthSquared() < 1e-6f)
             return true;
 
-        var facing = _transform.GetWorldRotation(body).ToWorldVec();
         return Vector2.Dot(facing, Vector2.Normalize(from)) >= MathF.Cos(MathHelper.DegreesToRadians(arcDegrees) / 2f);
+    }
+
+    /// <summary>
+    /// Stamina a fight takes out of a body: it tires, but never past the edge of collapse. Knockdowns are left to stun
+    /// weapons and the second bitten bait.
+    /// </summary>
+    private void Wind(EntityUid uid, float amount, EntityUid? source = null, EntityUid? with = null)
+    {
+        if (TryComp<StaminaComponent>(uid, out var stamina))
+            amount = MathF.Min(amount, stamina.CritThreshold - 1f - stamina.StaminaDamage);
+        if (amount > 0f)
+            _stamina.TakeStaminaDamage(uid, amount, stamina, source: source, with: with, visual: false, immediate: false);
+    }
+
+    /// <summary>A dodge or parry pressed before it was ready: a soft click for that fighter alone.</summary>
+    private void NotReady(EntityUid uid)
+    {
+        _audio.PlayLocal(NotReadySound, uid, uid);
     }
 
     /// <summary>Whether a fighter's next blow is a riposte. Only a light blow is: a heavy keeps its own bonus.</summary>

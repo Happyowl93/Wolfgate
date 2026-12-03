@@ -106,10 +106,16 @@ public sealed partial class WGMeleeCombatSystem
             SetTurnSpeed(ent, Stat(ent, weapon, WGMeleeStat.WindupCommitTurnSpeed));
     }
 
-    /// <summary>Whether a windup is past its commit point: no longer broken by blows, nor feinted.</summary>
+    /// <summary>Whether a windup is past its commit point: no longer broken by blows, and a heavy on it clashes.</summary>
     public bool Committed(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
     {
         return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.WindupCommitShare);
+    }
+
+    /// <summary>Whether a windup is too far along to feint; too late, too, for a foe to react to.</summary>
+    public bool FeintLocked(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
+    {
+        return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.FeintCutoffShare);
     }
 
     /// <summary>Caps how fast a body steered by the mouse turns, in degrees per second.</summary>
@@ -138,7 +144,7 @@ public sealed partial class WGMeleeCombatSystem
     #region Feint
 
     /// <summary>
-    /// Breaks off a windup before its commit point. Anyone in front who raised guard against it is caught: their parry
+    /// Breaks off a windup before its feint cutoff. Anyone in front who raised guard against it is caught: their parry
     /// is spent and they're vulnerable for a while.
     /// </summary>
     private void TryFeint(Entity<WGMeleeCombatantComponent> ent)
@@ -155,7 +161,7 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         // The rim says the blow is coming; it can't be taken back.
-        if (Committed(uid, combatant, weapon))
+        if (FeintLocked(uid, combatant, weapon))
         {
             _popup.PopupClient(Loc.GetString("wg-melee-feint-committed"), uid, uid, PopupType.Small);
             return;
@@ -210,7 +216,10 @@ public sealed partial class WGMeleeCombatSystem
 
         var now = _timing.CurTime;
         if (now < combatant.NextDodge)
+        {
+            NotReady(uid);
             return false;
+        }
 
         var weapon = HeldWeapon(uid);
         if (now >= combatant.DodgeChainResetAt)
@@ -270,8 +279,9 @@ public sealed partial class WGMeleeCombatSystem
     #region Bait
 
     /// <summary>
-    /// Drops the guard on purpose for a moment, in plain view. A blow thrown into it from in front bites: it's slipped,
-    /// and the attacker is thrown open, can't attack and tires. Raising guard, swinging or dodging ends the bait early.
+    /// Drops the guard on purpose for a moment, looking to anyone else like a guard coming down. A light blow thrown into
+    /// it from in front bites: it's slipped, and the attacker is thrown open, can't attack and tires. Raising guard,
+    /// swinging or dodging ends the bait early.
     /// </summary>
     public bool TryBait(EntityUid uid)
     {
@@ -302,9 +312,9 @@ public sealed partial class WGMeleeCombatSystem
         combatant.NextBait = now + Seconds(uid, weapon, WGMeleeStat.BaitCooldown);
         Dirty(uid, combatant);
 
-        _audio.PlayPredicted(FeintSound, uid, uid);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-bait-self"), Loc.GetString("wg-melee-bait", ("user", uid)), uid,
-            uid, PopupType.SmallCaution);
+        _audio.PlayLocal(FeintSound, uid, uid);
+        // Only the baiter knows: to anyone else it's a guard coming down.
+        _popup.PopupClient(Loc.GetString("wg-melee-bait-self"), uid, uid, PopupType.SmallCaution);
         return true;
     }
 
