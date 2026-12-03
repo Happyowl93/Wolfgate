@@ -56,7 +56,7 @@ public sealed class WGEnergyShieldTest
         public FixedPoint2 Total => Entities.GetComponent<DamageableComponent>(Human).TotalDamage;
     }
 
-    private static async Task<Rig> Raise(TestPair pair, string emitter, string? suit = null)
+    private static async Task<Rig> Raise(TestPair pair, string emitter, string? suit = null, string slot = "neck")
     {
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
@@ -73,7 +73,7 @@ public sealed class WGEnergyShieldTest
             rig.Emitter = entities.SpawnEntity(emitter, rig.Coords);
             if (suit != null)
                 Assert.That(inventory.TryEquip(rig.Human, entities.SpawnEntity(suit, rig.Coords), "outerClothing", silent: true, force: true));
-            Assert.That(inventory.TryEquip(rig.Human, rig.Emitter, "neck", silent: true, force: true), Is.True);
+            Assert.That(inventory.TryEquip(rig.Human, rig.Emitter, slot, silent: true, force: true), Is.True);
             Assert.That(toggle.TryActivate(rig.Emitter, rig.Human, predicted: false), Is.True);
         });
 
@@ -214,6 +214,33 @@ public sealed class WGEnergyShieldTest
             entities.System<DamageableSystem>().TryChangeDamage(deflector.Human, Damage("Piercing", 20),
                 origin: deflector.Shooter, tool: bullet);
             Assert.That(deflector.Total, Is.GreaterThan(start), "Lethal rounds pass the deflector.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task TheM92XCarriesAnAegisGradeField()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "ClothingOuterHardsuitNfsdExperimental", slot: "outerClothing");
+        var entities = rig.Entities;
+        var damageable = entities.System<DamageableSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Field.Shield.MaxCharge, Is.EqualTo(300f), "The tacsuit's field is Aegis grade.");
+            var start = rig.Total;
+            var charge = rig.Field.Runtime.Charge;
+            damageable.TryChangeDamage(rig.Human, Damage("Piercing", 20), origin: rig.Shooter,
+                tool: entities.SpawnEntity(Bullet, rig.Coords));
+            Assert.That(rig.Total, Is.EqualTo(start), "A bullet stops at the suit's field.");
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge - 20f).Within(0.01f));
+
+            damageable.TryChangeDamage(rig.Human, Damage("Slash", 20), origin: rig.Shooter,
+                tool: entities.SpawnEntity(Knife, rig.Coords));
+            Assert.That(rig.Total, Is.GreaterThan(start), "A blade passes the suit's field too.");
         });
 
         await pair.CleanReturnAsync();

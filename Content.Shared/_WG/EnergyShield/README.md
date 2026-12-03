@@ -45,10 +45,11 @@ spin-up, regen and fracture. `WGEnergyShieldSystem` decides what the field stops
 `WGEnergyShieldWearerComponent` marker it puts on the body, ahead of Wolfmed's damage routing; a partly stopped hit
 is cancelled and re-applied at its reduced size. Other systems can change what a field stops, or what it costs,
 through `WGEnergyShieldBlockAttemptEvent`. A marked line in `SharedPersonalShieldSystem` keeps Mono's block-everything
-handler off these emitters. ASF's Aegis builtin shield follows the same rules. `WGEnergyShieldTest` covers it.
+handler off these emitters. ASF's Aegis builtin shield and the TSFMC M92-X tacsuit's follow the same rules (300 charge,
+12 regen, heavy armour, a quarter kept through an EMP). `WGEnergyShieldTest` covers it.
 
-Suit shields are retired: the CV-53, M92-X, ENFORCER MKII and MEDUSA lost their soft shields for armour
-specializations, and the modsuit energy shield module is gone (`ModsuitModuleEnergyShield` migrates to nothing).
+Other suit shields are retired: the CV-53, ENFORCER MKII and MEDUSA lost theirs for armour specializations, and
+the modsuit energy shield module is gone (`ModsuitModuleEnergyShield` migrates to nothing).
 
 ## Credits
 
@@ -107,9 +108,8 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
   - blast liner, in place of the retired shield.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml)
-  - suit shields are retired; worn energy shield emitters replace them.
-  - suit thrusters replace its retired shield.
-  - suit thrusters, in place of the retired shield.
+  - its built-in shield stops shots, not blades.
+  - the built-in shield, at Aegis grade on the energy shield rules
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml)
   - suit shields are retired; worn energy shield emitters replace them.

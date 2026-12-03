@@ -43,7 +43,7 @@ current armour (Blunt / Slash / Piercing / Heat, damage taken).
 | M82b burn / environment | 0.7 / 0.65 / 0.75 / 0.4 | **Sealed layer** | Already the NBC suit; no chem burns or infection |
 | M86 Mk.3 heavy | 0.5 / 0.5 / 0.5 / 0.6 | **Bone plating** | The slow tank shrugs off fractures and dislocations |
 | M86 Mk.4 fast heavy | 0.65 / 0.6 / 0.6 / 0.65 | **Shock absorbers** | Moves fast, so it's built to take falls and blunt hits |
-| M92-X | 0.7 / 0.7 / 0.7 / 0.6 | **Suit thrusters** | Spec-ops gadgetry; replaces its retired shield |
+| M92-X | 0.7 / 0.7 / 0.7 / 0.6 | **Built-in energy shield** (Aegis grade) | The spec-ops suit keeps its shield, on the EnergyShield rules |
 | M92 colonel | 0.35 / 0.35 / 0.35 / 0.45 | **Wound ward (concussion)** | A commander who stays clear-headed |
 
 ### PDV (Phaethon Dynasty): raiders and boarders
@@ -258,8 +258,8 @@ specializations at most": their extras are tools for treating others, not more p
 
 ## Notes
 
-- Suit shields are retired: the M92-X, CV-53, MEDUSA and ENFORCER MKII got the specializations above instead, and
-  energy shields are worn emitters from the EnergyShield module.
+- Suit shields are retired: the CV-53, MEDUSA and ENFORCER MKII got the specializations above instead, and energy
+  shields are worn emitters from the EnergyShield module. The M92-X alone keeps a built-in shield, on the same rules.
 - The sealed layer blocks chemical burns and frostbite; it doesn't change infection risk.
 - Trauma gel blocks arterial cuts; it doesn't lower bleed rates on ordinary cuts.
 - Wolfmed's armour events and the coverage helper are in `Content.Shared/_WG/Wolfmed/Wounds/WolfmedArmorEvents.cs`.

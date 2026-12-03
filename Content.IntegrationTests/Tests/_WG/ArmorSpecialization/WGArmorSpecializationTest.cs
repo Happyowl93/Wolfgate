@@ -294,10 +294,10 @@ public sealed class WGArmorSpecializationTest
 
         await server.WaitAssertion(() =>
         {
+            // The M92-X keeps a built-in shield on the energy shield rules; WGEnergyShieldTest covers it.
             var suits = new (string Id, string Specialization)[]
             {
                 ("ClothingOuterHardsuitAshenElite", "WGBlastLiner"),
-                ("ClothingOuterHardsuitNfsdExperimental", "WGSuitThrusters"),
                 ("ClothingOuterHardsuitUIEnforcerMKII", "WGPainDampener"),
                 ("ClothingOuterHardsuitViperGroupShield", "WGAblativeCoat"),
             };
