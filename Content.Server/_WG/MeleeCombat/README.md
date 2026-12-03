@@ -9,11 +9,11 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | Key | Default | What it does |
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
-| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, gives you a little stamina back, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, and the attacker staggers. |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.5× damage. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (deeper red): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. The blow goes along the facing, not to the cursor. |
-| (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`. Anyone who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry and is vulnerable (no parry, double guard cost). |
+| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, gives you a little stamina back, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, and the attacker staggers. |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (deeper red): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. The blow goes along the facing, not to the cursor. |
+| (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. |
-| Bait | N | Drops your guard for `BaitWindow`, looking to others like a lowered guard; only the baiter sees the teal outline, popup and sound. A light blow from in front in that moment bites: it misses, and the attacker is exposed, can't attack and loses stamina; biting twice within 30 s knocks them down. A heavy blow cleaves through and leaves the baiter exposed. Guard, a swing or a dodge ends it early. |
+| Bait | N (while guarding) | Drops a raised guard for `BaitWindow`, looking to others like a lowered guard; only the baiter sees the teal outline, popup and sound. A light blow from in front in that moment bites: it misses, and the attacker is exposed, can't attack and loses stamina; biting twice within 30 s knocks them down. A heavy blow cleaves through and leaves the baiter exposed. Guard, a swing or a dodge ends it early. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
 
 - **Exposed** (solid orange ring): you take 25% more melee damage, can't guard, and move slower. **Vulnerable**
@@ -25,15 +25,18 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   hand. Otherwise both sides reel.
 - **Modes** convert damage (Stab turns most Slash to Piercing) and change armour penetration, windup, stamina, guard
   drain and clash power. They also lower Wolfmed's thresholds for their wounds: Slash for arteries and tendons, Stab
-  for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, Strike costs more stamina to
-  swing, and Sunder is weak against flesh but strong against armour and guards. A mode with `minItemSize` (Sunder)
+  for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards. A mode with `minItemSize` (Sunder)
   is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies guard at double cost.
 - Stamina the fight takes out of a body (parried, bitten, interrupted, deflected, clashed, staggered, holding guard)
   goes through `Wind`, which stops just short of the crit threshold. Only stun weapons and the second bitten bait
   knock a fighter down.
+- **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a
+  move for `BreathDelay` recovers `BreathRegen` per second on top (server-side, on the hold-drain tick). Guarding
+  and winding up count as spending; `LastExertion` records the last move.
 - NPC humanoids read telegraphs: one with the windup in its front half turns and guards a quarter second in, until
-  it has passed. One that takes three light blows within three seconds turns and guards for a moment. NPCs never
+  it has passed. One that takes three light blows within three seconds from its front half turns and guards for a
+  moment. NPCs never
   parry.
 
 Entry points:
@@ -66,7 +69,7 @@ back stamina on a heavy blow that hit nothing.
 
 `WGMeleeCombatTest` covers per-item modifiers, parry window edges and rewards, guard break, the exposed bonus,
 interrupted windups, the windup's aim lock and feint cutoff, mode conversion and size gating, wound bias, feints,
-dodges, baits, deflections, clashes, the stamina floor, the cone setback and the NPC light-blow guard.
+dodges, baits, deflections, clashes, the stamina floor, breath, the cone setback and the NPC light-blow guard.
 
 ## Credits
 

@@ -412,13 +412,20 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             _audio.PlayPvs(shield.Comp.BlockSound, wearer, AudioParams.Default.WithVariation(0.05f));
     }
 
-    /// <summary>A blow the field let through: a muffled ripple, and now and then a popup saying why.</summary>
+    /// <summary>
+    /// A blow the field let through: it puts off the field's recharge like a hit would, plays a muffled ripple, and now
+    /// and then a popup says why.
+    /// </summary>
     private void PassThrough(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield,
         EntityUid blade)
     {
         // Wolfmed's routed pass of the same blow re-raises it this tick.
         ent.Comp.LastTool = blade;
         ent.Comp.LastTick = _timing.CurTick;
+
+        // A fighter at arm's length keeps a gunner's field from coming back.
+        shield.Comp.RechargeAt = _timing.CurTime + shield.Comp.RechargeDelay;
+        Dirty(shield);
 
         _audio.PlayPvs(shield.Comp.PassSound, ent, AudioParams.Default.WithVariation(0.05f));
         if (_timing.CurTime < ent.Comp.NextPassPopup)

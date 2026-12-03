@@ -32,7 +32,6 @@
   name: wg-melee-mode-blunt
   description: wg-melee-mode-blunt-desc
   color: "#a9c4ff"
-  staminaMultiplier: 1.2
   staggerStamina: 0.2
   clashMultiplier: 1.1
   woundRules:

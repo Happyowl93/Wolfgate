@@ -18,7 +18,8 @@
   - [bold]Feint[/bold] ([keybind="WGMeleeGuard"] during your own heavy windup): break it off to catch a guard raised
     against it.
   - [bold]Dodge[/bold] ([keybind="WGMeleeDodge"] while moving): dash the way you are moving.
-  - [bold]Bait[/bold] ([keybind="WGMeleeBait"]): drop your guard for a moment to invite a blow, and punish it.
+  - [bold]Bait[/bold] ([keybind="WGMeleeBait"] while guarding): drop your guard for a moment to invite a blow, and
+    punish it.
   - [bold]Attack mode[/bold] ([keybind="WGMeleeCycleMode"]): cycle how you strike with the held weapon.
 
   ## Reading the fight
@@ -43,6 +44,10 @@
   dodging after the other has to stop. Melee wears you down to the edge, where you can't guard or dodge, but it
   doesn't knock you over on its own; that takes a stun weapon, or biting a bait twice.
 
+  Stamina normally only comes back after a few seconds without losing any, which never happens mid-fight. So a
+  fighter in combat mode who stops spending it (no guard, swing, windup, dodge, feint or bait) for a second
+  [bold]catches their breath[/bold] and recovers on top of that. Step back and breathe; holding guard doesn't count.
+
   A dodge or parry tried before it's ready makes a soft click only you hear.
 
   ## Attacking
@@ -50,7 +55,7 @@
   Light swings cost a little stamina each and land at once. They are how you press an opponent and how you punish
   one who is exposed.
 
-  A [bold]heavy attack[/bold] does 1.5 times the damage, but it winds up first. You pay its stamina when you start,
+  A [bold]heavy attack[/bold] does 1.75 times the damage and gets through more armour, but it winds up first. You pay its stamina when you start,
   you move and turn slower while winding up, and everyone nearby sees the red wedge and a warning. The blow lands
   where the wedge points, not wherever your cursor ends up. A blow that lands on you in the first half of the windup
   knocks you out of it and costs you stamina. Past halfway you are committed: you turn only slowly, and blows still
@@ -73,11 +78,13 @@
   and costs half as much. A blow that still gets through meets the shield's own protection.
 
   [bold]Energy shields[/bold] stop bullets and beams but let blades, batons and fists straight through; you hear the
-  field ripple as a blow slips past it. Against someone behind a personal energy shield, close in.
+  field ripple as a blow slips past it, and every such blow puts off the field's recharge as a hit would. Against
+  someone behind a personal energy shield, close in and stay close.
 
   ## Parry and riposte
 
-  Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second. A
+  Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second,
+  and only if you have a little stamina left: an exhausted fighter can still guard but can't parry. A
   light blow that lands inside it is parried: the attacker is exposed, can't attack for a moment, slows down and
   loses stamina, and you get a little stamina back. For the next second and a half your next light blow is a
   [bold]riposte[/bold]: it does 30% more damage and can't be parried. That bonus replaces the exposed bonus rather
@@ -86,8 +93,7 @@
 
   A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
   turns it aside for half the usual guard cost, a third of what holding guard against it would cost, and the attacker
-  staggers, loses some stamina and can't attack for a
-  moment. Nobody is disarmed.
+  staggers, loses some stamina and can't attack for a moment. Nobody is disarmed.
 
   Holding guard all the time wastes the parry. Raise it as the blow comes.
 
@@ -100,7 +106,7 @@
   ## Feints
 
   Press guard during your own heavy windup to [bold]feint[/bold]: the windup ends without a blow. The heavy's stamina
-  is already spent and the feint costs a little more. Anyone in front of you who raised their guard after your
+  is already spent and the feint costs a little more, though a feint that catches someone gives some back. Anyone in front of you who raised their guard after your
   windup began, and is still holding it or dropped it only a moment ago, loses their parry and is left
   [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A quick parry tap
   against the windup is caught too. A feint has its own cooldown, so you can't feint every heavy, and it only works
@@ -117,9 +123,10 @@
 
   ## Baiting
 
-  Bait drops your guard on purpose for about half a second. To everyone else it just looks like you lowered your
-  guard; only you see the teal outline. Anyone who throws a light blow at you from in front during that moment [bold]bites[/bold]: the blow misses, and
-  they are exposed, can't attack for a moment and lose stamina. Biting twice within 30 seconds knocks them down.
+  Bait works only from a raised guard: you drop it on purpose for a split second. To everyone else it just looks
+  like you lowered your guard; only you see the teal outline. Anyone who throws a light blow at you from in front
+  during that moment [bold]bites[/bold]: the blow misses, and they are exposed, can't attack for a moment and lose
+  stamina. Biting twice within 30 seconds knocks them down.
 
   A [bold]heavy[/bold] blow doesn't bite: it cleaves through the dropped guard and catches you exposed. Bait beats
   light blows, heavies beat bait, and deflecting or dodging beats heavies.
@@ -147,7 +154,7 @@
   - [bold]Stab[/bold]: thrusts the point. Turns much of a blade's slashing into piercing, gets through some armour,
     winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
   - [bold]Strike[/bold]: crushes and staggers. Every blow that lands also tires the target, and it rattles skulls and
-    joints into concussions and dislocations, but each swing costs you more stamina. Stronger in a clash.
+    joints into concussions and dislocations. Stronger in a clash.
   - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration and twice the guard drain, but less
     damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash. Only weapons of normal size or
     larger, or ones made to be wielded in both hands, can sunder; knives and fists can't.
@@ -157,7 +164,7 @@
   ## Fighting creatures
 
   Humanoid NPCs read telegraphs too: one that can see your heavy windup will turn toward you after a moment and raise
-  its guard until the blow has passed, and one that takes three light blows in a row guards against them for a
-  moment. They guard but never parry, and they can't see a windup behind them.
+  its guard until the blow has passed, and one that takes three light blows in a row from in front guards against
+  them for a moment. They guard but never parry, and they can't see a windup or a blow behind them.
   Bait them, feint them, flank them, or catch them while they are busy with someone else.
 </Document>

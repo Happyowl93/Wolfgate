@@ -14,6 +14,7 @@ wg-melee-feint-committed = Too late to feint: the blow is committed.
 wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
 wg-melee-bait-cooldown = You can't bait again so soon.
 wg-melee-bait-self = You drop your guard, inviting a blow.
+wg-melee-bait-unguarded = Raise your guard first; bait is dropping it.
 wg-melee-baited = { CAPITALIZE(THE($target)) } takes { THE($user) }'s bait!
 wg-melee-bait-broken = { CAPITALIZE(THE($attacker)) } cleaves through { THE($target) }'s bait!
 wg-melee-mode-single = This weapon has only one way to strike.
@@ -46,7 +47,7 @@ wg-melee-mode-sunder-desc = hacks at armour and guards; deep penetration, heavy 
 ui-options-header-wg-melee = Melee combat
 ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup to feint)
 ui-options-function-wg-melee-dodge = Dodge (while moving)
-ui-options-function-wg-melee-bait = Bait (drop your guard to invite a blow)
+ui-options-function-wg-melee-bait = Bait (while guarding: drop it to invite a blow)
 ui-options-function-wg-melee-cycle-mode = Cycle attack mode
 
 guide-entry-wg-melee-combat = Melee Combat

@@ -26,7 +26,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
   medium up to 40%, heavy above, counting what an inserted armour plate absorbs. `WGShieldArmorClass` on a suit
   overrides it. Running fields are checked every half second, so a plate slotted into a worn suit shuts the field
   down at once.
-- A blow the field lets through plays a muffled ripple, and at most every ten seconds a popup says melee gets in.
+- A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and at most every ten
+  seconds a popup says melee gets in.
 
 Entry points: `WGEnergyShieldComponent` sits next to Mono's `PersonalShieldComponent`, which keeps the charge,
 spin-up, regen, fracture and hex-field visuals. `WGEnergyShieldSystem` decides what the field stops, on the

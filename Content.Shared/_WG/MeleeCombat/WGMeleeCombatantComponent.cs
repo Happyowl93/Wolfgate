@@ -76,6 +76,10 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextBait;
 
+    /// <summary>When the fighter last spent stamina on a move; it catches its breath a while after.</summary>
+    [DataField, AutoPausedField]
+    public TimeSpan LastExertion;
+
     /// <summary>The guard is dropped as bait until then: a blow thrown from in front bites.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan BaitUntil;

@@ -57,6 +57,7 @@ public sealed partial class WGMeleeCombatSystem
         combatant.WindupWeapon = weapon;
         combatant.WindupStart = now;
         combatant.WindupEnd = now + TimeSpan.FromSeconds(MathF.Max(seconds, 0f));
+        Exert(combatant);
         Dirty(user, combatant);
         _movementSpeed.RefreshMovementSpeedModifiers(user);
         SetTurnSpeed(user, Stat(user, weapon, WGMeleeStat.WindupTurnSpeed));
@@ -85,6 +86,7 @@ public sealed partial class WGMeleeCombatSystem
             return;
 
         ent.Comp.WindupWeapon = null;
+        Exert(ent.Comp);
         Dirty(ent);
         _movementSpeed.RefreshMovementSpeedModifiers(ent);
         SetTurnSpeed(ent, FreeTurnSpeed);
@@ -178,8 +180,8 @@ public sealed partial class WGMeleeCombatSystem
         var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range : 1.5f;
         var arc = Stat(uid, weapon, WGMeleeStat.GuardArc);
         var vulnerable = Seconds(uid, weapon, WGMeleeStat.FeintVulnerableTime);
-
         var memory = Seconds(uid, weapon, WGMeleeStat.FeintGuardMemory);
+        var caught = false;
 
         foreach (var other in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(uid).Coordinates, range))
         {
@@ -196,7 +198,12 @@ public sealed partial class WGMeleeCombatSystem
             Dirty(other);
             _popup.PopupPredicted(Loc.GetString("wg-melee-feinted", ("target", other.Owner), ("user", uid)), other,
                 uid, PopupType.MediumCaution);
+            caught = true;
         }
+
+        // A feint that pays off gives back part of what the windup cost.
+        if (caught)
+            _stamina.TakeStaminaDamage(uid, -Stat(uid, weapon, WGMeleeStat.FeintCatchRefund), visual: false);
 
         combatant.NextFeint = now + Seconds(uid, weapon, WGMeleeStat.FeintCooldown);
         CancelWindup(ent);
@@ -258,6 +265,7 @@ public sealed partial class WGMeleeCombatSystem
 
         combatant.EvadeUntil = now + Seconds(uid, weapon, WGMeleeStat.DodgeEvadeTime);
         combatant.EvadeRefund = true;
+        Exert(combatant);
         combatant.DodgeChain++;
         combatant.DodgeChainResetAt = now + Seconds(uid, weapon, WGMeleeStat.DodgeChainReset);
         combatant.NextDodge = now + Seconds(uid, weapon, WGMeleeStat.DodgeCooldown);
@@ -279,9 +287,9 @@ public sealed partial class WGMeleeCombatSystem
     #region Bait
 
     /// <summary>
-    /// Drops the guard on purpose for a moment, looking to anyone else like a guard coming down. A light blow thrown into
-    /// it from in front bites: it's slipped, and the attacker is thrown open, can't attack and tires. Raising guard,
-    /// swinging or dodging ends the bait early.
+    /// Drops a raised guard on purpose for a moment, looking to anyone else like a guard coming down. A light blow
+    /// thrown into it from in front bites: it's slipped, and the attacker is thrown open, can't attack and tires.
+    /// Raising guard, swinging or dodging ends the bait early.
     /// </summary>
     public bool TryBait(EntityUid uid)
     {
@@ -296,6 +304,13 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
+        // A bait is a guard dropped on purpose; without one up there's nothing to drop.
+        if (!combatant.Guarding)
+        {
+            _popup.PopupClient(Loc.GetString("wg-melee-bait-unguarded"), uid, uid, PopupType.Small);
+            return false;
+        }
+
         var weapon = HeldWeapon(uid);
         var cost = Stat(uid, weapon, WGMeleeStat.BaitStaminaCost);
         if (!CanAfford(uid, cost))
@@ -305,8 +320,7 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
-        if (combatant.Guarding)
-            SetGuarding((uid, combatant), false);
+        SetGuarding((uid, combatant), false);
 
         combatant.BaitUntil = now + Seconds(uid, weapon, WGMeleeStat.BaitWindow);
         combatant.NextBait = now + Seconds(uid, weapon, WGMeleeStat.BaitCooldown);

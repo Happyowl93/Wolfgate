@@ -7,6 +7,9 @@
     GuardStaminaRatio: 0.6
     GuardHoldDrain: 2
     GuardSpeed: 0.65
+    # Breath: a fighter who stops spending stamina for a moment recovers faster than the usual 3 s wait allows.
+    BreathDelay: 1
+    BreathRegen: 5
     UnarmedGuardMultiplier: 2
     GuardBreakTime: 2
     # Parry: guard raised just before a light blow throws the attacker open.
@@ -14,6 +17,7 @@
     ParryCooldown: 1
     ParryRecovery: 0.4
     ParryStaminaRefund: 8
+    ParryMinStamina: 10 # an exhausted fighter can still guard, but not parry
     ParryAttackerStamina: 15
     ParryAttackLock: 1
     ExposedTime: 2.5
@@ -28,7 +32,8 @@
     WindupMin: 0.3
     WindupMax: 1
     WindupSpeed: 0.6
-    HeavyDamageMultiplier: 1.5
+    HeavyDamageMultiplier: 1.75
+    HeavyArmorPenetration: 0.15
     InterruptStamina: 10
     WindupCommitShare: 0.5 # past this a blow still hurts but the heavy keeps coming, a heavy on it clashes, and it turns slowly
     FeintCutoffShare: 0.8 # too late to react to, so a guard has to be raised before the defender knows it's real
@@ -53,12 +58,13 @@
     FeintCooldown: 4
     FeintVulnerableTime: 2.5
     FeintGuardMemory: 0.2
-    # Bait: drop the guard in plain view; a light blow thrown into it bites, a heavy one cleaves through.
+    FeintCatchRefund: 5
+    # Bait: drop a raised guard on purpose; a light blow thrown into it bites, a heavy one cleaves through.
     BaitStaminaCost: 10
     BaitCooldown: 8
-    BaitWindow: 0.6
+    BaitWindow: 0.4
     BaitTargetStamina: 20
-    BaitAttackLock: 2
+    BaitAttackLock: 1.2
     BaitKnockdownTime: 2
     BaitStackTime: 30
     # Clash: two heavy blows meet.

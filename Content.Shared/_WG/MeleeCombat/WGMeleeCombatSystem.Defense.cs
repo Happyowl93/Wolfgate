@@ -34,8 +34,8 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// Raises guard. Raised fresh off cooldown, it opens a parry window unless <paramref name="parry"/> is false (an
-    /// NPC's reflex guard). Raising guard ends a bait.
+    /// Raises guard. Raised fresh off cooldown with the stamina for it, it opens a parry window unless
+    /// <paramref name="parry"/> is false (an NPC's reflex guard). Raising guard ends a bait.
     /// </summary>
     public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool parry = true)
     {
@@ -47,7 +47,9 @@ public sealed partial class WGMeleeCombatSystem
         var weapon = HeldWeapon(uid);
         combatant.GuardRaisedAt = now;
         combatant.BaitUntil = TimeSpan.Zero;
-        if (parry && (now < combatant.ParryReadyAt || IsVulnerable(uid)))
+        Exert(combatant);
+        if (parry && (now < combatant.ParryReadyAt || IsVulnerable(uid) ||
+                      !HasStamina(uid, Stat(uid, weapon, WGMeleeStat.ParryMinStamina))))
             NotReady(uid);
         else if (parry)
         {
@@ -66,7 +68,10 @@ public sealed partial class WGMeleeCombatSystem
         {
             ent.Comp.ParryWindowEnd = TimeSpan.Zero;
             if (ent.Comp.Guarding)
+            {
                 ent.Comp.GuardLoweredAt = _timing.CurTime;
+                Exert(ent.Comp);
+            }
         }
 
         ent.Comp.Guarding = guarding;

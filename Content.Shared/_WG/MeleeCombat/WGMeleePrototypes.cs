@@ -15,6 +15,10 @@ public enum WGMeleeStat : byte
     GuardHoldDrain,
     /// <summary>Movement multiplier while guarding.</summary>
     GuardSpeed,
+    /// <summary>Seconds without spending stamina (no guard, swing, windup, dodge, feint or bait) before a fighter catches its breath.</summary>
+    BreathDelay,
+    /// <summary>Stamina per second a fighter catching its breath recovers, on top of the usual recovery.</summary>
+    BreathRegen,
     /// <summary>Guard cost multiplier for a body with no weapon.</summary>
     UnarmedGuardMultiplier,
     /// <summary>Exposure after a broken guard, in seconds.</summary>
@@ -27,6 +31,8 @@ public enum WGMeleeStat : byte
     ParryRecovery,
     /// <summary>Stamina a successful parry gives the defender back.</summary>
     ParryStaminaRefund,
+    /// <summary>Stamina a fighter needs left for a raised guard to open a parry window.</summary>
+    ParryMinStamina,
     /// <summary>Stamina a parried attacker loses.</summary>
     ParryAttackerStamina,
     /// <summary>Seconds a parried attacker can't attack.</summary>
@@ -55,6 +61,8 @@ public enum WGMeleeStat : byte
     WindupSpeed,
     /// <summary>Damage multiplier of a finished heavy.</summary>
     HeavyDamageMultiplier,
+    /// <summary>Armour penetration a finished heavy adds to its mode's.</summary>
+    HeavyArmorPenetration,
     /// <summary>Stamina lost when a blow breaks a windup.</summary>
     InterruptStamina,
     /// <summary>
@@ -95,6 +103,8 @@ public enum WGMeleeStat : byte
     FeintVulnerableTime,
     /// <summary>Seconds after a guard drops in which a feint still catches it.</summary>
     FeintGuardMemory,
+    /// <summary>Stamina a feint gives back when it catches someone.</summary>
+    FeintCatchRefund,
     /// <summary>Stamina a bait costs.</summary>
     BaitStaminaCost,
     BaitCooldown,

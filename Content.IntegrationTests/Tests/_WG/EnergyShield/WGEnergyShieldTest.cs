@@ -108,10 +108,13 @@ public sealed class WGEnergyShieldTest
             Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge - 10f).Within(0.01f));
 
             charge = rig.Field.Runtime.Charge;
+            var field = entities.GetComponent<WGEnergyShieldComponent>(rig.Emitter);
+            field.RechargeAt = TimeSpan.Zero;
             var knife = entities.SpawnEntity(Knife, rig.Coords);
             damageable.TryChangeDamage(rig.Human, Damage("Slash", 20), origin: rig.Shooter, tool: knife);
             Assert.That(rig.Total, Is.GreaterThan(start), "A blade passes straight through.");
             Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge).Within(0.01f), "A blade costs the field nothing.");
+            Assert.That(field.RechargeAt, Is.GreaterThan(server.Timing.CurTime), "A blade through the field puts off its recharge.");
             Assert.That(entities.GetComponent<WGEnergyShieldWearerComponent>(rig.Human).NextPassPopup,
                 Is.GreaterThan(server.Timing.CurTime), "A blade through the field cues the wearer, then holds off a while.");
 

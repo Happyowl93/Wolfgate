@@ -52,11 +52,15 @@ public sealed class WGMeleeNpcGuardSystem : EntitySystem
         SubscribeLocalEvent<WGMeleeCombatantComponent, AttackedEvent>(OnAttacked);
     }
 
-    /// <summary>Counts light blows that land on an NPC; the third in a row has it turn and guard for a moment.</summary>
+    /// <summary>
+    /// Counts light blows that land on an NPC from someone it can see; the third in a row has it turn and guard for a
+    /// moment. Blows from behind don't count, so a flank stays a flank.
+    /// </summary>
     private void OnAttacked(Entity<WGMeleeCombatantComponent> ent, ref AttackedEvent args)
     {
         // A released heavy is the windup reaction's business.
-        if (TryComp<WGMeleeCombatantComponent>(args.User, out var striker) && striker.Releasing || !IsNpc(ent))
+        if (TryComp<WGMeleeCombatantComponent>(args.User, out var striker) && striker.Releasing || !IsNpc(ent) ||
+            !_combat.Faces(ent, args.User, VisionArc))
             return;
 
         var now = _timing.CurTime;

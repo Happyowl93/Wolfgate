@@ -320,6 +320,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
         combatant.Releasing = false;
         combatant.BaitUntil = TimeSpan.Zero;
+        Exert(combatant);
         if (_timing.CurTime < combatant.RiposteUntil)
             combatant.RiposteUntil = TimeSpan.Zero;
 
@@ -392,6 +393,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         ent.Comp.IncomingTool = tool;
         ent.Comp.IncomingTick = _timing.CurTick;
         args.ArmorPenetration += mode.ArmorPenetration;
+        if (TryComp<WGMeleeCombatantComponent>(attacker, out var striker) && striker.Releasing)
+            args.ArmorPenetration += Stat(attacker, tool, WGMeleeStat.HeavyArmorPenetration);
     }
 
     private void OnWoundRuleAttempt(Entity<WGMeleeCombatantComponent> ent, ref WolfmedWoundRuleAttemptEvent args)
@@ -428,7 +431,11 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         while (combatants.MoveNext(out var uid, out var combatant))
         {
             if (!combatant.Guarding && combatant.WindupWeapon == null)
+            {
+                if (drain)
+                    CatchBreath(uid, combatant, now);
                 continue;
+            }
 
             var ent = (uid, combatant);
             if (!CanFight(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
@@ -516,6 +523,37 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             amount = MathF.Min(amount, stamina.CritThreshold - 1f - stamina.StaminaDamage);
         if (amount > 0f)
             _stamina.TakeStaminaDamage(uid, amount, stamina, source: source, with: with, visual: false, immediate: false);
+    }
+
+    /// <summary>Marks a fighter as having just spent stamina on a move, which puts off catching its breath.</summary>
+    private void Exert(WGMeleeCombatantComponent combatant)
+    {
+        combatant.LastExertion = _timing.CurTime;
+    }
+
+    /// <summary>
+    /// Server-side, each hold-drain tick: a fighter in combat mode that has spent no stamina for a moment recovers some,
+    /// on top of the usual recovery that any loss at all puts off for seconds.
+    /// </summary>
+    private void CatchBreath(EntityUid uid, WGMeleeCombatantComponent combatant, TimeSpan now)
+    {
+        if (!TryComp<StaminaComponent>(uid, out var stamina) || stamina.StaminaDamage <= 0f || stamina.Critical ||
+            !_combatMode.IsInCombatMode(uid))
+            return;
+
+        var weapon = HeldWeapon(uid);
+        if (now - combatant.LastExertion < Seconds(uid, weapon, WGMeleeStat.BreathDelay))
+            return;
+
+        var regen = Stat(uid, weapon, WGMeleeStat.BreathRegen) * HoldDrainInterval;
+        if (regen > 0f)
+            _stamina.TakeStaminaDamage(uid, -MathF.Min(regen, stamina.StaminaDamage), stamina, visual: false);
+    }
+
+    /// <summary>Whether a body has at least <paramref name="needed"/> stamina left before it collapses.</summary>
+    private bool HasStamina(EntityUid uid, float needed)
+    {
+        return !TryComp<StaminaComponent>(uid, out var stamina) || stamina.CritThreshold - stamina.StaminaDamage >= needed;
     }
 
     /// <summary>A dodge or parry pressed before it was ready: a soft click for that fighter alone.</summary>
