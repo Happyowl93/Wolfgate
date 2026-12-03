@@ -34,8 +34,8 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// Raises guard. Raised fresh off cooldown with the stamina for it, it opens a parry window unless
-    /// <paramref name="parry"/> is false (an NPC's reflex guard). Raising guard ends a bait.
+    /// Raises guard, for a little stamina that a parry or deflection gives back. Raised fresh off cooldown with the
+    /// stamina for it, it opens a parry window unless <paramref name="parry"/> is false (an NPC's reflex guard).
     /// </summary>
     public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool parry = true)
     {
@@ -46,8 +46,8 @@ public sealed partial class WGMeleeCombatSystem
         var now = _timing.CurTime;
         var weapon = HeldWeapon(uid);
         combatant.GuardRaisedAt = now;
-        combatant.BaitUntil = TimeSpan.Zero;
         Exert(combatant);
+        Wind(uid, Stat(uid, weapon, WGMeleeStat.GuardRaiseCost));
         if (parry && (now < combatant.ParryReadyAt || IsVulnerable(uid) ||
                       !HasStamina(uid, Stat(uid, weapon, WGMeleeStat.ParryMinStamina))))
             NotReady(uid);
@@ -106,8 +106,8 @@ public sealed partial class WGMeleeCombatSystem
 
     /// <summary>
     /// Called by the melee system for each body a blow is about to land on. Returns true when the blow is stopped by an
-    /// evasion, a bait, a guard, a parry, a deflection or a clash; false when it lands, after breaking whatever it broke
-    /// on the way.
+    /// evasion, a guard, a parry, a deflection or a clash; false when it lands, after breaking whatever it broke on the
+    /// way.
     /// </summary>
     public bool TryDefend(EntityUid attacker, EntityUid target, EntityUid weapon, MeleeWeaponComponent melee, bool heavy)
     {
@@ -139,19 +139,6 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         var arc = Stat(target, defense, WGMeleeStat.GuardArc);
-        if (now < defender.BaitUntil && Faces(target, attacker, arc))
-        {
-            if (!heavy)
-            {
-                Bite(attacker, weapon, (target, defender), defense);
-                return true;
-            }
-
-            // A heavy blow cleaves through the dropped guard and catches the baiter open.
-            BreakBait(attacker, (target, defender), defense);
-            Land(attacker, target, weapon, defender, mode, damage);
-            return false;
-        }
 
         // A heavy blow meeting a committed heavy crosses it.
         if (heavy && defender.WindupWeapon is { } windup && Faces(target, attacker, Stat(target, windup, WGMeleeStat.GuardArc)) &&
@@ -244,7 +231,8 @@ public sealed partial class WGMeleeCombatSystem
         Expose(attacker, weapon, Seconds(attacker, weapon, WGMeleeStat.ExposedTime));
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.ParryAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.ParryAttackerStamina), defender, defense);
-        _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.ParryStaminaRefund), visual: false);
+        _stamina.TakeStaminaDamage(defender, -(Stat(defender, defense, WGMeleeStat.ParryStaminaRefund) +
+                                               Stat(defender, defense, WGMeleeStat.GuardRaiseCost)), visual: false);
 
         defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
         defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
@@ -257,9 +245,14 @@ public sealed partial class WGMeleeCombatSystem
         Defended(defender, attacker, weapon, WGMeleeDefense.Parried);
     }
 
-    /// <summary>A heavy blow turned aside by a fresh guard: the attacker staggers, and the guard holds cheaply.</summary>
+    /// <summary>
+    /// A heavy blow turned aside by a fresh guard: the attacker staggers, the swing goes no further, and the guard holds
+    /// cheaply and gets back what raising it cost.
+    /// </summary>
     private void Deflect(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
+        StopSwing(attacker);
+        _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.GuardRaiseCost), visual: false);
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.DeflectAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
 
@@ -273,51 +266,12 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A blow thrown into a bait: it's slipped, and the attacker is thrown open, can't attack and tires. Biting twice in
-    /// a row puts it down.
-    /// </summary>
-    private void Bite(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> baiter, EntityUid bait)
-    {
-        var now = _timing.CurTime;
-        baiter.Comp.BaitUntil = TimeSpan.Zero;
-        Dirty(baiter);
-
-        Expose(attacker, weapon, Seconds(attacker, weapon, WGMeleeStat.ExposedTime));
-        LockAttacks(attacker, Seconds(baiter, bait, WGMeleeStat.BaitAttackLock));
-        Wind(attacker, Stat(baiter, bait, WGMeleeStat.BaitTargetStamina), baiter, bait);
-
-        var status = Status(attacker);
-        status.BaitStacks++;
-        status.BaitStacksResetAt = now + Seconds(baiter, bait, WGMeleeStat.BaitStackTime);
-        if (status.BaitStacks >= 2)
-        {
-            status.BaitStacks = 0;
-            _stun.TryKnockdown(attacker, Seconds(baiter, bait, WGMeleeStat.BaitKnockdownTime), true);
-        }
-
-        Dirty(attacker, status);
-        _audio.PlayPredicted(ParrySound, baiter, attacker);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-baited", ("target", attacker), ("user", baiter.Owner)),
-            baiter, attacker, PopupType.MediumCaution);
-        Defended(baiter, attacker, weapon, WGMeleeDefense.Baited);
-    }
-
-    /// <summary>A heavy blow into a bait: the bait fails and leaves the baiter exposed to it.</summary>
-    private void BreakBait(EntityUid attacker, Entity<WGMeleeCombatantComponent> baiter, EntityUid bait)
-    {
-        baiter.Comp.BaitUntil = TimeSpan.Zero;
-        Dirty(baiter);
-        Expose(baiter, bait, Seconds(baiter, bait, WGMeleeStat.ExposedTime));
-        _popup.PopupPredicted(Loc.GetString("wg-melee-bait-broken", ("target", baiter.Owner), ("attacker", attacker)),
-            baiter, attacker, PopupType.MediumCaution);
-    }
-
-    /// <summary>
-    /// A heavy blow meets a committed heavy. The stronger by a clear margin knocks the other's weapon away;
-    /// otherwise both reel.
+    /// A heavy blow meets a committed heavy and goes no further. The stronger by a clear margin knocks the other's
+    /// weapon away; otherwise both reel.
     /// </summary>
     private void Clash(EntityUid attacker, EntityUid weapon, EntityUid defender, EntityUid defense)
     {
+        StopSwing(attacker);
         if (TryComp<WGMeleeCombatantComponent>(defender, out var defending))
             CancelWindup((defender, defending));
 
@@ -393,6 +347,21 @@ public sealed partial class WGMeleeCombatSystem
         var away = _transform.GetWorldPosition(loser) - _transform.GetWorldPosition(winner);
         var side = away.LengthSquared() > 1e-6f ? new Vector2(-away.Y, away.X) / away.Length() : Vector2.UnitX;
         _throwing.TryThrow(weapon, side * 1.5f, 6f, recoil: false, playSound: false);
+    }
+
+    private void StopSwing(EntityUid attacker)
+    {
+        if (TryComp<WGMeleeCombatantComponent>(attacker, out var striker))
+            striker.SwingStopped = true;
+    }
+
+    /// <summary>
+    /// Whether a deflect or clash stopped this fighter's swing since it began. Called by the melee system between the
+    /// bodies a heavy blow sweeps, so a stopped blow hits none of the rest.
+    /// </summary>
+    public bool SwingStopped(EntityUid attacker)
+    {
+        return TryComp<WGMeleeCombatantComponent>(attacker, out var striker) && striker.SwingStopped;
     }
 
     private void Defended(EntityUid defender, EntityUid attacker, EntityUid weapon, WGMeleeDefense defense)

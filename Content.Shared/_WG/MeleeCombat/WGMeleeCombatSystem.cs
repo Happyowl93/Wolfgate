@@ -33,8 +33,8 @@ using Robust.Shared.Timing;
 namespace Content.Shared._WG.MeleeCombat;
 
 /// <summary>
-/// Stamina-driven, deterministic melee: guard and parry, dodges, telegraphed heavy blows, attack modes, feints, baits,
-/// binds and clashes. Every number is read through <see cref="WGMeleeStatEvent"/>; no outcome is rolled.
+/// Stamina-driven, deterministic melee: guard and parry, deflections, dodges, telegraphed heavy blows, attack modes,
+/// feints and clashes. Every number is read through <see cref="WGMeleeStatEvent"/>; no outcome is rolled.
 /// </summary>
 public sealed partial class WGMeleeCombatSystem : EntitySystem
 {
@@ -113,7 +113,6 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         CommandBinds.Builder
             .Bind(WGMeleeKeys.WGMeleeGuard, new MeleeKeyHandler(this, MeleeKey.Guard))
             .Bind(WGMeleeKeys.WGMeleeDodge, new MeleeKeyHandler(this, MeleeKey.Dodge))
-            .Bind(WGMeleeKeys.WGMeleeBait, new MeleeKeyHandler(this, MeleeKey.Bait))
             .Bind(WGMeleeKeys.WGMeleeCycleMode, new MeleeKeyHandler(this, MeleeKey.CycleMode))
             .Register<WGMeleeCombatSystem>();
     }
@@ -272,6 +271,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             return true;
 
         combatant.Releasing = false;
+        combatant.SwingStopped = false;
         var now = _timing.CurTime;
 
         switch (attack)
@@ -319,7 +319,6 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         }
 
         combatant.Releasing = false;
-        combatant.BaitUntil = TimeSpan.Zero;
         Exert(combatant);
         if (_timing.CurTime < combatant.RiposteUntil)
             combatant.RiposteUntil = TimeSpan.Zero;
@@ -466,13 +465,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                 _movementSpeed.RefreshMovementSpeedModifiers(uid);
             }
 
-            if (status.BaitStacks > 0 && now >= status.BaitStacksResetAt)
-            {
-                status.BaitStacks = 0;
-                Dirty(uid, status);
-            }
-
-            if (_net.IsServer && !status.WasSlowed && status.BaitStacks == 0 && now >= status.ExposedUntil &&
+            if (_net.IsServer && !status.WasSlowed && now >= status.ExposedUntil &&
                 now >= status.AttackLockUntil && now >= status.VulnerableUntil)
                 RemCompDeferred(uid, status);
         }
@@ -515,7 +508,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
     /// <summary>
     /// Stamina a fight takes out of a body: it tires, but never past the edge of collapse. Knockdowns are left to stun
-    /// weapons and the second bitten bait.
+    /// weapons.
     /// </summary>
     private void Wind(EntityUid uid, float amount, EntityUid? source = null, EntityUid? with = null)
     {
@@ -574,7 +567,6 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     {
         Guard,
         Dodge,
-        Bait,
         CycleMode,
     }
 
@@ -593,9 +585,6 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     break;
                 case MeleeKey.Dodge when down:
                     system.OnDodgeKey(uid);
-                    break;
-                case MeleeKey.Bait when down:
-                    system.TryBait(uid);
                     break;
                 case MeleeKey.CycleMode when down:
                     system.CycleMode(uid);

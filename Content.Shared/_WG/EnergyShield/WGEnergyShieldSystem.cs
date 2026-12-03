@@ -17,6 +17,7 @@ using Content.Shared.Projectiles;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
@@ -72,6 +73,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         SubscribeLocalEvent<WGEnergyShieldComponent, GetPersonalShieldStatsEvent>(OnGetStats);
         SubscribeLocalEvent<WGEnergyShieldComponent, EmpPulseEvent>(OnEmp);
         SubscribeLocalEvent<WGEnergyShieldComponent, ExaminedEvent>(OnExamined);
+        SubscribeLocalEvent<WGEnergyShieldComponent, InventoryRelayedEvent<SelfBeforeGunShotEvent>>(OnWearerShoot);
 
         // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself.
         SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
@@ -149,6 +151,16 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     {
         if (_timing.CurTime < ent.Comp.RechargeAt)
             args.RegenRate = 0f;
+    }
+
+    /// <summary>A gun fired from inside the field puts off its recharge, so a gunner can't shoot and refill at once.</summary>
+    private void OnWearerShoot(Entity<WGEnergyShieldComponent> ent, ref InventoryRelayedEvent<SelfBeforeGunShotEvent> args)
+    {
+        if (_net.IsClient || args.Args.Cancelled || ent.Comp.Wearer != args.Args.Shooter)
+            return;
+
+        ent.Comp.RechargeAt = _timing.CurTime + ent.Comp.RechargeDelay;
+        Dirty(ent);
     }
 
     private void OnEmp(Entity<WGEnergyShieldComponent> ent, ref EmpPulseEvent args)
@@ -263,8 +275,9 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (!TryGetRunningShield(ent, out var shield, out var personal))
             return;
 
-        // Blades, batons and fists pass like any blow; anything else that tires is a shot or a beam.
-        var blow = args.With is { } with && HasComp<MeleeWeaponComponent>(with) && !HasComp<ProjectileComponent>(with);
+        // Blades, batons and fists pass like any blow; anything else that tires, a thrown baton too, is a shot or a beam.
+        var blow = args.With is { } with && HasComp<MeleeWeaponComponent>(with) && !HasComp<ProjectileComponent>(with) &&
+            !HasComp<ThrownItemComponent>(with);
         var kind = blow ? WGShieldHitKind.Other : Classify(args.With);
         var attempt = new WGEnergyShieldBlockAttemptEvent(ent, source, args.With, kind, true,
             shield.Comp.BlocksStamina && !blow);

@@ -313,16 +313,13 @@ binds:
 - function: WGOfferItem
   type: State
   key: J
-# WOLFGATE(MeleeCombat) START: guard, dodge, bait and attack mode keys, on keys free in the human context
+# WOLFGATE(MeleeCombat) START: guard, dodge and attack mode keys, on keys free in the human context
 - function: WGMeleeGuard
   type: State
   key: Space
 - function: WGMeleeDodge
   type: State
   key: Alt
-- function: WGMeleeBait
-  type: State
-  key: N
 - function: WGMeleeCycleMode
   type: State
   key: U

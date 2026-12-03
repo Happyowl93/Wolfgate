@@ -4,7 +4,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Shared._WG.MeleeCombat;
 
 /// <summary>
-/// A body that fights in melee with guard, parry, dodge, windups, feints and baits. Holds its defensive state, which
+/// A body that fights in melee with guard, parry, dodge, windups and feints. Holds its defensive state, which
 /// attackers' clients read to predict how a blow lands.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
@@ -73,16 +73,13 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextFeint;
 
-    [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan NextBait;
-
     /// <summary>When the fighter last spent stamina on a move; it catches its breath a while after.</summary>
     [DataField, AutoPausedField]
     public TimeSpan LastExertion;
 
-    /// <summary>The guard is dropped as bait until then: a blow thrown from in front bites.</summary>
-    [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan BaitUntil;
+    /// <summary>Set when a deflect or clash stops this fighter's swing, so a heavy blow cleaves no one else.</summary>
+    [ViewVariables]
+    public bool SwingStopped;
 
     /// <summary>The attack mode of the blow being taken this tick, for Wolfmed's wound rules.</summary>
     [ViewVariables]
@@ -108,7 +105,7 @@ public sealed partial class WGMeleeCombatantComponent : Component
 
 /// <summary>
 /// Timed melee states on any mob, fighter or beast: exposed after a parry, locked out of attacking, slowed, vulnerable
-/// to feints, and how often it has fallen for a bait.
+/// to feints.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class WGMeleeStatusComponent : Component
@@ -133,13 +130,6 @@ public sealed partial class WGMeleeStatusComponent : Component
     /// <summary>Fell for a feint: no parry, and guarding costs double, until then.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan VulnerableUntil;
-
-    /// <summary>Baits bitten recently; the second one knocks the body down.</summary>
-    [DataField, AutoNetworkedField]
-    public int BaitStacks;
-
-    [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan BaitStacksResetAt;
 
     /// <summary>Last speed state applied, so the movement refresh runs only on a change.</summary>
     [ViewVariables]

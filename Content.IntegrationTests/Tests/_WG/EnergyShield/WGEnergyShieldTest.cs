@@ -13,6 +13,8 @@ using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Throwing;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
@@ -121,6 +123,13 @@ public sealed class WGEnergyShieldTest
             var before = rig.Total;
             damageable.TryChangeDamage(rig.Human, Damage("Blunt", 10), origin: rig.Shooter);
             Assert.That(rig.Total, Is.GreaterThan(before), "A blast or blow with no ranged tool passes through.");
+
+            // Firing out of the field keeps it from recharging, as a hit would.
+            field.RechargeAt = TimeSpan.Zero;
+            var gun = entities.SpawnEntity("WeaponPistolMk58", rig.Coords);
+            var shot = new SelfBeforeGunShotEvent(rig.Human, (gun, entities.GetComponent<GunComponent>(gun)), new());
+            entities.EventBus.RaiseLocalEvent(rig.Human, shot);
+            Assert.That(field.RechargeAt, Is.GreaterThan(server.Timing.CurTime), "A shot from inside puts off the recharge.");
         });
 
         await pair.CleanReturnAsync();
@@ -186,6 +195,15 @@ public sealed class WGEnergyShieldTest
             stamina.TakeStaminaDamage(deflector.Human, 30f, source: deflector.Shooter, with: baton);
             Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.GreaterThan(0f),
                 "A baton or blade still tires a deflector's wearer.");
+
+            var tired = entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage;
+            charge = deflector.Field.Runtime.Charge;
+            var thrown = entities.SpawnEntity(Knife, deflector.Coords);
+            entities.EnsureComponent<ThrownItemComponent>(thrown);
+            stamina.TakeStaminaDamage(deflector.Human, 30f, source: deflector.Shooter, with: thrown);
+            Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.EqualTo(tired).Within(0.01f),
+                "A thrown baton is a missile, and the deflector stops it.");
+            Assert.That(deflector.Field.Runtime.Charge, Is.EqualTo(charge - 30f).Within(0.01f));
 
             var bullet = entities.SpawnEntity(Bullet, deflector.Coords);
             entities.System<DamageableSystem>().TryChangeDamage(deflector.Human, Damage("Piercing", 20),

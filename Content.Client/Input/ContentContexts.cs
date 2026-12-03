@@ -65,10 +65,9 @@ namespace Content.Client.Input
             human.AddFunction(EngineKeyFunctions.MoveRight);
             human.AddFunction(EngineKeyFunctions.Walk);
             human.AddFunction(Content.Shared._WG.TurnInPlace.WGTurnInPlaceKeys.WGTurnInPlace); // WOLFGATE(TurnInPlace): hold to turn without moving
-            // WOLFGATE(MeleeCombat) START: guard, dodge, bait and attack mode keys
+            // WOLFGATE(MeleeCombat) START: guard, dodge and attack mode keys
             human.AddFunction(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeGuard);
             human.AddFunction(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeDodge);
-            human.AddFunction(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeBait);
             human.AddFunction(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeCycleMode);
             // WOLFGATE END
             // WOLFGATE(PixelShift) START: hold to shift or tilt your sprite, and reset it

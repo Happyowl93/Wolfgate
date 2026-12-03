@@ -571,7 +571,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
-        // WOLFGATE(MeleeCombat): an evasion, bait, guard or parry stops the blow before it hits
+        // WOLFGATE(MeleeCombat): an evasion, guard or parry stops the blow before it hits
         if (_wgMeleeCombat.TryDefend(user, target.Value, meleeUid, component, false))
             return;
 
@@ -730,12 +730,18 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
-        // WOLFGATE(MeleeCombat) START: an evasion, guard, parry or clash stops the blow on that body before it hits
+        // WOLFGATE(MeleeCombat) START: an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
         for (var i = targets.Count - 1; i >= 0; i--)
         {
             if (Blocker.CanAttack(user, targets[i], (meleeUid, component)) &&
                 _wgMeleeCombat.TryDefend(user, targets[i], meleeUid, component, true))
                 targets.RemoveAt(i);
+
+            if (_wgMeleeCombat.SwingStopped(user))
+            {
+                targets.Clear();
+                break;
+            }
         }
         // WOLFGATE END
 

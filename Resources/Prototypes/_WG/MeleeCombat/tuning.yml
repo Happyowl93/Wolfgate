@@ -6,7 +6,8 @@
     GuardArc: 120
     GuardStaminaRatio: 0.6
     GuardHoldDrain: 2
-    GuardSpeed: 0.65
+    GuardRaiseCost: 3 # so tapping for parries isn't free; a parry or deflect gives it back
+    GuardSpeed: 0.55 # slower than a windup, so backing off under guard doesn't outrun a heavy
     # Breath: a fighter who stops spending stamina for a moment recovers faster than the usual 3 s wait allows.
     BreathDelay: 1
     BreathRegen: 5
@@ -31,7 +32,7 @@
     WindupTime: 0.6
     WindupMin: 0.3
     WindupMax: 1
-    WindupSpeed: 0.6
+    WindupSpeed: 0.75
     HeavyDamageMultiplier: 1.75
     HeavyArmorPenetration: 0.15
     InterruptStamina: 10
@@ -58,15 +59,9 @@
     FeintCooldown: 4
     FeintVulnerableTime: 2.5
     FeintGuardMemory: 0.2
-    FeintCatchRefund: 5
-    # Bait: drop a raised guard on purpose; a light blow thrown into it bites, a heavy one cleaves through.
-    BaitStaminaCost: 10
-    BaitCooldown: 8
-    BaitWindow: 0.4
-    BaitTargetStamina: 20
-    BaitAttackLock: 1.2
-    BaitKnockdownTime: 2
-    BaitStackTime: 30
+    FeintCatchRefund: 8
+    FeintCatchLock: 0.4
+    FeintReach: 0.5
     # Clash: two heavy blows meet.
     ClashMargin: 1.25
     ClashWieldedBonus: 1.3

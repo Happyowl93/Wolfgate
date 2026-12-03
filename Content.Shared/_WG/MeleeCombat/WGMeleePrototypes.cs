@@ -13,9 +13,11 @@ public enum WGMeleeStat : byte
     GuardStaminaRatio,
     /// <summary>Stamina per second spent holding guard.</summary>
     GuardHoldDrain,
+    /// <summary>Stamina raising guard costs, given back by a parry or a deflection.</summary>
+    GuardRaiseCost,
     /// <summary>Movement multiplier while guarding.</summary>
     GuardSpeed,
-    /// <summary>Seconds without spending stamina (no guard, swing, windup, dodge, feint or bait) before a fighter catches its breath.</summary>
+    /// <summary>Seconds without spending stamina (no guard, swing, windup, dodge or feint) before a fighter catches its breath.</summary>
     BreathDelay,
     /// <summary>Stamina per second a fighter catching its breath recovers, on top of the usual recovery.</summary>
     BreathRegen,
@@ -105,19 +107,10 @@ public enum WGMeleeStat : byte
     FeintGuardMemory,
     /// <summary>Stamina a feint gives back when it catches someone.</summary>
     FeintCatchRefund,
-    /// <summary>Stamina a bait costs.</summary>
-    BaitStaminaCost,
-    BaitCooldown,
-    /// <summary>Seconds a bait leaves the guard down for a blow to bite.</summary>
-    BaitWindow,
-    /// <summary>Stamina a body that bites loses.</summary>
-    BaitTargetStamina,
-    /// <summary>Seconds a body that bites can't attack.</summary>
-    BaitAttackLock,
-    /// <summary>Seconds of knockdown for biting a second time within the stack window.</summary>
-    BaitKnockdownTime,
-    /// <summary>Seconds a bait stack lasts.</summary>
-    BaitStackTime,
+    /// <summary>Seconds a body caught by a feint can't attack.</summary>
+    FeintCatchLock,
+    /// <summary>Tiles past the weapon's reach that a feint still catches a guard.</summary>
+    FeintReach,
     /// <summary>Clash power one side needs over the other, as a ratio, to disarm it.</summary>
     ClashMargin,
     /// <summary>Clash power multiplier for a wielded weapon.</summary>

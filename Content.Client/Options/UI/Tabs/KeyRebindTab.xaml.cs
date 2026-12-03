@@ -329,11 +329,10 @@ namespace Content.Client.Options.UI.Tabs
             AddButton(ContentKeyFunctions.TargetRightFoot);
             // Shitmed Change End
 
-            // WOLFGATE(MeleeCombat) START: guard, dodge, bait and attack mode keys
+            // WOLFGATE(MeleeCombat) START: guard, dodge and attack mode keys
             AddHeader("ui-options-header-wg-melee");
             AddButton(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeGuard);
             AddButton(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeDodge);
-            AddButton(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeBait);
             AddButton(Content.Shared._WG.MeleeCombat.WGMeleeKeys.WGMeleeCycleMode);
             // WOLFGATE END
 

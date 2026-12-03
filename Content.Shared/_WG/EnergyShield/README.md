@@ -2,7 +2,8 @@
 
 Worn personal energy shields with one rule: the field stops what moves fast and lets what moves slow through. Shots,
 beams and thrown objects are stopped from the field's charge; blades, batons and fists pass straight through, so
-closing to melee beats emptying a magazine into a shielded target. The wearer can fire freely from inside the field.
+closing to melee beats emptying a magazine into a shielded target. The wearer can fire from inside the field, but each
+shot puts off its recharge.
 
 Players wear an emitter in any neck slot (`neck`, `neck2`, `neck3`) and switch it on with alt-use or the action.
 A body runs one field at a time, and each emitter refuses to form over outer armour heavier than it allows:
@@ -19,7 +20,7 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
   A hit bigger than the charge left is partly stopped, the rest lands and the field collapses.
 - The field stops recharging for a few seconds after each hit, so sustained fire wears it down.
 - Stamina passes a standard field, so security can still stun a shielded civilian. The deflector stops stamina from
-  anything but a blow, and nothing lethal.
+  anything but a blow (a thrown baton counts as thrown), and nothing lethal.
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,

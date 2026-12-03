@@ -53,7 +53,6 @@ public sealed partial class WGMeleeCombatSystem
             combatant.GuardLoweredAt = now;
         combatant.Guarding = false;
         combatant.ParryWindowEnd = TimeSpan.Zero;
-        combatant.BaitUntil = TimeSpan.Zero;
         combatant.WindupWeapon = weapon;
         combatant.WindupStart = now;
         combatant.WindupEnd = now + TimeSpan.FromSeconds(MathF.Max(seconds, 0f));
@@ -147,7 +146,7 @@ public sealed partial class WGMeleeCombatSystem
 
     /// <summary>
     /// Breaks off a windup before its feint cutoff. Anyone in front who raised guard against it is caught: their parry
-    /// is spent and they're vulnerable for a while.
+    /// is spent, they can't attack for a moment, and they're vulnerable for a while.
     /// </summary>
     private void TryFeint(Entity<WGMeleeCombatantComponent> ent)
     {
@@ -177,9 +176,12 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
-        var range = TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range : 1.5f;
+        // A little past the blade's reach: a guard raised while stepping back from the windup is still a reaction to it.
+        var range = (TryComp<MeleeWeaponComponent>(weapon, out var melee) ? melee.Range : 1.5f) +
+                    Stat(uid, weapon, WGMeleeStat.FeintReach);
         var arc = Stat(uid, weapon, WGMeleeStat.GuardArc);
         var vulnerable = Seconds(uid, weapon, WGMeleeStat.FeintVulnerableTime);
+        var locked = Seconds(uid, weapon, WGMeleeStat.FeintCatchLock);
         var memory = Seconds(uid, weapon, WGMeleeStat.FeintGuardMemory);
         var caught = false;
 
@@ -196,6 +198,7 @@ public sealed partial class WGMeleeCombatSystem
             other.Comp.ParryWindowEnd = now;
             other.Comp.ParryReadyAt = now + Seconds(other, HeldWeapon(other), WGMeleeStat.ParryCooldown);
             Dirty(other);
+            LockAttacks(other, locked);
             _popup.PopupPredicted(Loc.GetString("wg-melee-feinted", ("target", other.Owner), ("user", uid)), other,
                 uid, PopupType.MediumCaution);
             caught = true;
@@ -217,9 +220,15 @@ public sealed partial class WGMeleeCombatSystem
     /// <summary>Dashes the way the body is moving, or straight back, and slips blows for a moment.</summary>
     public bool TryDodge(EntityUid uid)
     {
-        if (!TryComp<WGMeleeCombatantComponent>(uid, out var combatant) || !CanFight(uid) ||
-            _gravity.IsWeightless(uid))
+        if (!TryComp<WGMeleeCombatantComponent>(uid, out var combatant) || !CanFight(uid))
             return false;
+
+        if (_gravity.IsWeightless(uid))
+        {
+            NotReady(uid);
+            _popup.PopupClient(Loc.GetString("wg-melee-dodge-weightless"), uid, uid, PopupType.Small);
+            return false;
+        }
 
         var now = _timing.CurTime;
         if (now < combatant.NextDodge)
@@ -247,7 +256,6 @@ public sealed partial class WGMeleeCombatSystem
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
         CancelWindup((uid, combatant));
-        combatant.BaitUntil = TimeSpan.Zero;
         if (combatant.Guarding)
             SetGuarding((uid, combatant), false);
 
@@ -280,56 +288,6 @@ public sealed partial class WGMeleeCombatSystem
     {
         if (_mover.GetWishDir(uid).LengthSquared() > 1e-4f)
             TryDodge(uid);
-    }
-
-    #endregion
-
-    #region Bait
-
-    /// <summary>
-    /// Drops a raised guard on purpose for a moment, looking to anyone else like a guard coming down. A light blow
-    /// thrown into it from in front bites: it's slipped, and the attacker is thrown open, can't attack and tires.
-    /// Raising guard, swinging or dodging ends the bait early.
-    /// </summary>
-    public bool TryBait(EntityUid uid)
-    {
-        if (!TryComp<WGMeleeCombatantComponent>(uid, out var combatant) || !CanFight(uid) ||
-            combatant.WindupWeapon != null)
-            return false;
-
-        var now = _timing.CurTime;
-        if (now < combatant.NextBait)
-        {
-            _popup.PopupClient(Loc.GetString("wg-melee-bait-cooldown"), uid, uid, PopupType.Small);
-            return false;
-        }
-
-        // A bait is a guard dropped on purpose; without one up there's nothing to drop.
-        if (!combatant.Guarding)
-        {
-            _popup.PopupClient(Loc.GetString("wg-melee-bait-unguarded"), uid, uid, PopupType.Small);
-            return false;
-        }
-
-        var weapon = HeldWeapon(uid);
-        var cost = Stat(uid, weapon, WGMeleeStat.BaitStaminaCost);
-        if (!CanAfford(uid, cost))
-        {
-            TooTired(uid);
-            return false;
-        }
-
-        _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
-        SetGuarding((uid, combatant), false);
-
-        combatant.BaitUntil = now + Seconds(uid, weapon, WGMeleeStat.BaitWindow);
-        combatant.NextBait = now + Seconds(uid, weapon, WGMeleeStat.BaitCooldown);
-        Dirty(uid, combatant);
-
-        _audio.PlayLocal(FeintSound, uid, uid);
-        // Only the baiter knows: to anyone else it's a guard coming down.
-        _popup.PopupClient(Loc.GetString("wg-melee-bait-self"), uid, uid, PopupType.SmallCaution);
-        return true;
     }
 
     #endregion

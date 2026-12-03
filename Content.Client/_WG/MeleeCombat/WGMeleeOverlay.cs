@@ -2,7 +2,6 @@ using System.Numerics;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.Graphics;
-using Robust.Client.Player;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -12,14 +11,13 @@ namespace Content.Client._WG.MeleeCombat;
 /// <summary>
 /// Telegraphs melee states under each fighter: a blue arc for a raised guard, a red wedge the size of the heavy blow's
 /// real reach and arc that grows as it winds up, deepens once committed and gains a bright rim once too late to feint,
-/// a teal outline for your own bait (no one else sees it), and one status ring:
+/// and one status ring:
 /// orange while exposed, else dashed purple while vulnerable, else gold while a riposte is ready.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
     private readonly IEntityManager _entities;
     private readonly IGameTiming _timing;
-    private readonly IPlayerManager _player;
     private readonly SharedTransformSystem _transform;
     private readonly WGMeleeCombatSystem _combat;
 
@@ -28,7 +26,6 @@ public sealed class WGMeleeOverlay : Overlay
     private static readonly Color WindupColor = Color.FromHex("#ff4040").WithAlpha(0.4f);
     private static readonly Color CommittedColor = Color.FromHex("#ff2020").WithAlpha(0.55f);
     private static readonly Color CommittedRimColor = Color.FromHex("#ffe0d0").WithAlpha(0.9f);
-    private static readonly Color BaitColor = Color.FromHex("#5fe0c0").WithAlpha(0.8f);
     private static readonly Color ExposedColor = Color.FromHex("#ff9a2e").WithAlpha(0.6f);
     private static readonly Color RiposteColor = Color.FromHex("#ffd75e").WithAlpha(0.8f);
     private static readonly Color VulnerableColor = Color.FromHex("#b05cff").WithAlpha(0.6f);
@@ -45,12 +42,11 @@ public sealed class WGMeleeOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
-    public WGMeleeOverlay(IEntityManager entities, IGameTiming timing, IPlayerManager player,
-        SharedTransformSystem transform, WGMeleeCombatSystem combat)
+    public WGMeleeOverlay(IEntityManager entities, IGameTiming timing, SharedTransformSystem transform,
+        WGMeleeCombatSystem combat)
     {
         _entities = entities;
         _timing = timing;
-        _player = player;
         _transform = transform;
         _combat = combat;
     }
@@ -68,8 +64,7 @@ public sealed class WGMeleeOverlay : Overlay
         while (fighters.MoveNext(out var uid, out var combatant, out var xform))
         {
             var riposte = now < combatant.RiposteUntil;
-            var bait = uid == _player.LocalEntity && now < combatant.BaitUntil;
-            if (!combatant.Guarding && combatant.WindupWeapon == null && !riposte && !bait || xform.MapID != args.MapId)
+            if (!combatant.Guarding && combatant.WindupWeapon == null && !riposte || xform.MapID != args.MapId)
                 continue;
 
             var (position, rotation) = _transform.GetWorldPositionRotation(xform);
@@ -81,12 +76,6 @@ public sealed class WGMeleeOverlay : Overlay
                 var arc = _combat.Stat(uid, _combat.HeldWeapon(uid), WGMeleeStat.GuardArc);
                 var color = now < combatant.ParryWindowEnd ? ParryColor : GuardColor;
                 DrawWedge(handle, position, rotation, arc, Radius, color);
-            }
-
-            if (bait)
-            {
-                var arc = _combat.Stat(uid, _combat.HeldWeapon(uid), WGMeleeStat.GuardArc);
-                DrawWedgeOutline(handle, position, rotation, arc, Radius, BaitColor);
             }
 
             if (combatant.WindupWeapon is { } windup)

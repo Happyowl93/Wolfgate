@@ -32,7 +32,6 @@ public enum WGMeleeDefense : byte
     Parried,
     Deflected,
     Clashed,
-    Baited,
 }
 
 /// <summary>Melee keys, bound in the human input context.</summary>
@@ -44,9 +43,6 @@ public static class WGMeleeKeys
 
     /// <summary>Dashes the way the body is moving, or back.</summary>
     public static readonly BoundKeyFunction WGMeleeDodge = "WGMeleeDodge";
-
-    /// <summary>Offers an opening at the targeted body part.</summary>
-    public static readonly BoundKeyFunction WGMeleeBait = "WGMeleeBait";
 
     /// <summary>Cycles the held weapon's attack mode.</summary>
     public static readonly BoundKeyFunction WGMeleeCycleMode = "WGMeleeCycleMode";

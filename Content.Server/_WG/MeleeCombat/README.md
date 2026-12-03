@@ -8,12 +8,11 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 
 | Key | Default | What it does |
 |---|---|---|
-| Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
-| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, gives you a little stamina back, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, and the attacker staggers. |
+| Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
+| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and makes your next light blow a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, and the attacker staggers. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
 | Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (deeper red): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. The blow goes along the facing, not to the cursor. |
-| (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry and is vulnerable (no parry, double guard cost). |
-| Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. |
-| Bait | N (while guarding) | Drops a raised guard for `BaitWindow`, looking to others like a lowered guard; only the baiter sees the teal outline, popup and sound. A light blow from in front in that moment bites: it misses, and the attacker is exposed, can't attack and loses stamina; biting twice within 30 s knocks them down. A heavy blow cleaves through and leaves the baiter exposed. Guard, a swing or a dodge ends it early. |
+| (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
+| Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
 
 - **Exposed** (solid orange ring): you take 25% more melee damage, can't guard, and move slower. **Vulnerable**
@@ -28,9 +27,8 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards. A mode with `minItemSize` (Sunder)
   is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies guard at double cost.
-- Stamina the fight takes out of a body (parried, bitten, interrupted, deflected, clashed, staggered, holding guard)
-  goes through `Wind`, which stops just short of the crit threshold. Only stun weapons and the second bitten bait
-  knock a fighter down.
+- Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
+  goes through `Wind`, which stops just short of the crit threshold. Only stun weapons knock a fighter down.
 - **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a
   move for `BreathDelay` recovers `BreathRegen` per second on top (server-side, on the hold-drain tick). Guarding
   and winding up count as spending; `LastExertion` records the last move.
@@ -41,7 +39,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 
 Entry points:
 
-- `WGMeleeCombatSystem` (shared): its partials cover guard and defense, and windups, feints, dodges, baits and modes.
+- `WGMeleeCombatSystem` (shared): its partials cover guard and defense, and windups, feints, dodges and modes.
   It's called from marked hooks in `SharedMeleeWeaponSystem`: `CanSwing` before a swing spends its cooldown, `OnSwing`
   after it, and `TryDefend` for each body a blow is about to hit. Only a heavy blow from a player's key needs the windup;
   heavy blows made by code (multihit follow-ups, scripts) swing at once.
@@ -69,11 +67,12 @@ back stamina on a heavy blow that hit nothing.
 
 `WGMeleeCombatTest` covers per-item modifiers, parry window edges and rewards, guard break, the exposed bonus,
 interrupted windups, the windup's aim lock and feint cutoff, mode conversion and size gating, wound bias, feints,
-dodges, baits, deflections, clashes, the stamina floor, breath, the cone setback and the NPC light-blow guard.
+dodges (none when weightless), deflections, a deflection stopping the whole cleave, clashes, the stamina floor, breath,
+the cone setback and the NPC light-blow guard.
 
 ## Credits
 
-The design takes its cues from Azure Peak's combat (guard, parry, feint, bait, dodge and intents), rewritten from
+The design takes its cues from Azure Peak's combat (guard, parry, feint, dodge and intents), rewritten from
 scratch for SS14. No code was ported.
 
 <!-- WOLFGATE-GENERATED START -->
@@ -123,8 +122,8 @@ scratch for SS14. No code was ported.
 
 ## Non-modular edits
 
-- [`Content.Client/Input/ContentContexts.cs`](../../../Content.Client/Input/ContentContexts.cs): guard, dodge, bait and attack mode keys
-- [`Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs`](../../../Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs): guard, dodge, bait and attack mode keys
+- [`Content.Client/Input/ContentContexts.cs`](../../../Content.Client/Input/ContentContexts.cs): guard, dodge and attack mode keys
+- [`Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs`](../../../Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs): guard, dodge and attack mode keys
 - [`Content.Client/Weapons/Melee/MeleeWeaponSystem.cs`](../../../Content.Client/Weapons/Melee/MeleeWeaponSystem.cs)
   - a fighter's heavy blow winds up first
   - a fighter winds a heavy blow up first; it lands when the windup ends
@@ -132,10 +131,10 @@ scratch for SS14. No code was ported.
   - guard, parry and windups decide each swing
   - a player's heavy blow needs a finished windup and a light one the stamina to swing
   - a swing costs stamina and drops the guard
-  - an evasion, bait, guard or parry stops the blow before it hits
-  - an evasion, guard, parry or clash stops the blow on that body before it hits
+  - an evasion, guard or parry stops the blow before it hits
+  - an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
-- [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge, bait and attack mode keys, on keys free in the human context
+- [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge and attack mode keys, on keys free in the human context
 - [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
 

@@ -11,7 +11,6 @@ using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.MouseRotator;
-using Content.Shared.Standing;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
@@ -22,7 +21,7 @@ using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.MeleeCombat;
 
-/// <summary>Checks guard, parry, windups, modes, feints, dodges, baits, deflections and clashes resolve as tuned.</summary>
+/// <summary>Checks guard, parry, windups, modes, feints, dodges, deflections and clashes resolve as tuned.</summary>
 [TestFixture]
 public sealed class WGMeleeCombatTest
 {
@@ -111,7 +110,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Stamina(rig.Attacker), Is.GreaterThan(attackerStamina), "A parry winds the attacker.");
             Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "The defender's next blow is a riposte.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A parry spends its window.");
-            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 8f).Within(0.01f), "A parry gives the defender stamina back.");
+            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 11f).Within(0.01f), "A parry gives back the raise and a little more.");
             Assert.That(rig.Def.ParryReadyAt, Is.GreaterThan(rig.Now), "The next parry needs a moment.");
 
             // The window's end is exclusive: a blow at that instant is only guarded.
@@ -338,7 +337,8 @@ public sealed class WGMeleeCombatTest
             combat.GuardKey(rig.Attacker, true);
             Assert.That(rig.Att.WindupWeapon, Is.Null, "The feint breaks off the windup.");
             Assert.That(combat.IsVulnerable(rig.Defender), "The early guard is caught.");
-            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(10f + 4f - 5f).Within(0.01f), "A feint that catches someone refunds part of the windup.");
+            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(10f + 4f - 8f).Within(0.01f), "A feint that catches someone refunds most of the windup.");
+            Assert.That(combat.IsAttackLocked(rig.Defender), "The caught defender can't attack for a moment.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "The caught guard loses its parry.");
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A vulnerable guard still stops a blow.");
             Assert.That(combat.IsExposed(rig.Attacker), Is.False, "...but can't parry it.");
@@ -370,63 +370,6 @@ public sealed class WGMeleeCombatTest
     }
 
     [Test]
-    public async Task BaitCatchesABlowThrownIntoIt()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var rig = await Setup(pair);
-
-        await pair.Server.WaitAssertion(() =>
-        {
-            var combat = rig.Combat;
-            Assert.That(combat.TryBait(rig.Defender), Is.False, "Bait needs a raised guard to drop.");
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            var stamina = rig.Stamina(rig.Defender);
-            Assert.That(combat.TryBait(rig.Defender), "A fighter drops guard as bait.");
-            Assert.That(rig.Def.Guarding, Is.False, "Bait lowers the guard.");
-            Assert.That(rig.Def.BaitUntil, Is.GreaterThan(rig.Now), "The bait is open for a moment.");
-            Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina + 10f).Within(0.01f), "Bait costs its stamina up front.");
-
-            var health = rig.Total(rig.Defender);
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A blow into the bait is slipped.");
-            Assert.That(rig.Total(rig.Defender), Is.EqualTo(health));
-            Assert.That(combat.IsExposed(rig.Attacker), "The biter is thrown open.");
-            Assert.That(combat.IsAttackLocked(rig.Attacker), "The biter can't attack for a moment.");
-            Assert.That(rig.Def.BaitUntil, Is.LessThanOrEqualTo(rig.Now), "A bait bites once.");
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False,
-                "The next blow lands on the dropped guard.");
-
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            Assert.That(combat.TryBait(rig.Defender), Is.False, "Bait has a cooldown.");
-            rig.Def.NextBait = rig.Now;
-            Assert.That(combat.TryBait(rig.Defender));
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "A second bite.");
-            Assert.That(rig.Entities.System<StandingStateSystem>().IsDown(rig.Attacker), "Biting twice in a row knocks the attacker down.");
-
-            // A heavy cleaves through a bait and catches the baiter open.
-            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
-            rig.Def.NextBait = rig.Now;
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            Assert.That(combat.TryBait(rig.Defender));
-            rig.Att.Releasing = true;
-            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), Is.False, "A heavy lands through a bait.");
-            rig.Att.Releasing = false;
-            Assert.That(combat.IsExposed(rig.Defender), "The baiter is left exposed.");
-            Assert.That(combat.IsExposed(rig.Attacker), Is.False, "The heavy doesn't bite.");
-            Assert.That(rig.Def.BaitUntil, Is.EqualTo(TimeSpan.Zero), "The bait is spent.");
-            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
-
-            // Raising guard ends a bait early.
-            rig.Def.NextBait = rig.Now;
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            Assert.That(combat.TryBait(rig.Defender));
-            Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
-            Assert.That(rig.Def.BaitUntil, Is.EqualTo(TimeSpan.Zero), "Guard ends the bait.");
-        });
-
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
     public async Task HeavyIntoAFreshGuardIsDeflected()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -439,7 +382,8 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
             var stamina = rig.Stamina(rig.Defender);
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A heavy into a fresh guard is stopped.");
-            var deflectCost = rig.Stamina(rig.Defender) - stamina;
+            // The deflection hands back what raising the guard cost.
+            var deflectCost = rig.Stamina(rig.Defender) - stamina + 3f;
             Assert.That(combat.IsAttackLocked(rig.Attacker), "The deflected attacker staggers.");
             Assert.That(combat.IsExposed(rig.Attacker) || combat.IsExposed(rig.Defender), Is.False, "Nobody is disarmed or thrown open.");
             Assert.That(rig.Def.Guarding, "The guard holds.");
@@ -448,8 +392,41 @@ public sealed class WGMeleeCombatTest
             // The same heavy into a held guard pays 1.5x the guard price, three times the deflection's 0.5x.
             stamina = rig.Stamina(rig.Defender);
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), "A held guard stops it too.");
+            Assert.That(deflectCost, Is.GreaterThan(3f), "The blow costs more than the raise.");
             Assert.That(rig.Stamina(rig.Defender) - stamina, Is.EqualTo(deflectCost * 3f).Within(0.05f),
                 "A held guard pays 1.5x for a heavy, a deflection 0.5x.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ADeflectionStopsTheWholeCleave()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var bystander = rig.Entities.Spawn("MobHuman", new MapCoordinates(0.4f, -0.3f, rig.Coords.MapId));
+            Assert.That(rig.Combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            var health = rig.Total(bystander);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            // The bystander is checked first and has no guard; the deflection after it still stops its share.
+            var coords = rig.Entities.GetComponent<TransformComponent>(rig.Defender).Coordinates;
+            Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
+                new List<EntityUid> { rig.Defender, bystander }, coords));
+            Assert.That(rig.Combat.IsAttackLocked(rig.Attacker), "The heavy was deflected.");
+            Assert.That(rig.Total(bystander), Is.EqualTo(health), "A deflected heavy cleaves no one else.");
+
+            // Without the deflection the same cleave hits the bystander.
+            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
+            rig.Combat.LowerGuard(rig.Defender);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
+                new List<EntityUid> { rig.Defender, bystander }, coords));
+            Assert.That(rig.Total(bystander), Is.GreaterThan(health), "An undefended cleave lands on everyone in it.");
         });
 
         await pair.CleanReturnAsync();
@@ -587,6 +564,7 @@ public sealed class WGMeleeCombatTest
         {
             var combat = rig.Combat;
             // The test map has no gravity, and a weightless body can't dodge; open the evasion the way a dodge does.
+            Assert.That(combat.TryDodge(rig.Defender), Is.False, "A weightless body has no footing to dodge.");
             rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 30f);
             rig.Def.EvadeUntil = rig.Now + TimeSpan.FromSeconds(1);
             rig.Def.EvadeRefund = true;
