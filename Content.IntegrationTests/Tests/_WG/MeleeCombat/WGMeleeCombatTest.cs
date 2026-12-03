@@ -296,6 +296,11 @@ public sealed class WGMeleeCombatTest
 
             rig.Combat.CycleMode(rig.Attacker);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"));
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Combat.CycleMode(rig.Attacker);
+            Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"), "A heavy keeps the mode it was wound up in.");
+            rig.Combat.CancelWindup((rig.Attacker, rig.Att));
             Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash."));
             var axe = rig.Entities.Spawn("FireAxe", rig.Coords);
             Assert.That(rig.Combat.GetModes(rig.Attacker, axe), Does.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "A big blade can sunder.");
@@ -398,6 +403,8 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Stamina(rig.Defender) - stamina, Is.EqualTo(deflectCost * 3f).Within(0.05f),
                 "A held guard pays 1.5x for a heavy, a deflection 0.5x.");
             Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "A deflection earns a riposte.");
+            Assert.That(rig.Def.ParryReadyAt, Is.LessThanOrEqualTo(rig.Now + TimeSpan.FromSeconds(0.41)),
+                "A deflection leaves the short parry recovery, not the full cooldown.");
 
             // A deflection that costs more than is left still holds, and the fighter stays on its feet.
             Assert.That(deflectCost, Is.GreaterThan(10f), "The deflection must cost more than a parry needs left.");

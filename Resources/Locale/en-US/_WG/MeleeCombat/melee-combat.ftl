@@ -14,6 +14,7 @@ wg-melee-dodge-weightless = No footing to dodge.
 wg-melee-feint-committed = Too late to feint: the blow is committed.
 wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
 wg-melee-mode-single = This weapon has only one way to strike.
+wg-melee-mode-mid-windup = Not mid-swing: a heavy keeps the mode it was wound up in.
 wg-melee-mode = { $mode }: { $description }
 wg-melee-mode-hud-caption = { $count ->
     [1] Attack mode

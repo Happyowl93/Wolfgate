@@ -13,12 +13,12 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, and a metal scrape heard nearby, played once per windup by the server): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. A band past the wedge's edge, and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
 | (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. Nor can an attack-locked body, or one whose own windup is past `FeintCutoffShare`. |
-| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. |
+| Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. It can't change during a windup, so a heavy's band, windup and blow all match. |
 
 - **Exposed** (solid orange ring): you take 25% more melee damage, can't guard, and move slower. **Vulnerable**
   (dashed purple ring) and **riposte ready** (small gold ring) show too; a fighter shows only the first of the three
   that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
-  take it. A parry leaves `ParryRecovery` before the next.
+  take it. A parry or deflection leaves `ParryRecovery` before the next.
 - **Clash**: a heavy blow into a committed heavy windup clashes. Clash power is
   heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon drops from its
   hand at its feet. Otherwise both sides reel.

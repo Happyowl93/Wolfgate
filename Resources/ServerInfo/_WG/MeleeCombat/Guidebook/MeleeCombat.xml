@@ -88,7 +88,7 @@
   and only if you have a little stamina left: an exhausted fighter can still guard but can't parry. A
   light blow that lands inside it is parried: the attacker is exposed, can't attack or dodge for a moment, slows down and
   loses stamina, and you get back what raising your guard cost and a little more. The exposed attacker is your
-  opening. After a parry you can parry again a moment later, not at once.
+  opening. After a parry or a deflection you can parry again a moment later, not at once.
 
   A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
   turns it aside for half the usual guard cost, a third of what holding guard against it would cost, and gives back
@@ -141,7 +141,7 @@
   Most weapons can strike in more than one way. Cycle the mode with [keybind="WGMeleeCycleMode"]; which modes a
   weapon offers depends on the kind of damage it deals. In combat mode, a panel beside the body part selector shows
   the held weapon's mode; hover it for the details, or click it to switch. Examining a weapon also names its mode.
-  Each weapon remembers its own mode.
+  Each weapon remembers its own mode. A heavy keeps the mode it was wound up in; you can't switch mid-swing.
 
   - [bold]Slash[/bold]: draws the edge across. Slightly more damage, best against unarmoured targets. Opens arteries
     and cuts tendons more easily.

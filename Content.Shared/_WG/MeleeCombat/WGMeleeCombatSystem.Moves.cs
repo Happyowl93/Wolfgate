@@ -409,6 +409,14 @@ public sealed partial class WGMeleeCombatSystem
     /// <summary>Switches the held weapon, or the fists, to its next attack mode.</summary>
     public void CycleMode(EntityUid uid)
     {
+        // A heavy keeps the mode it was wound up in, so its telegraph and its windup tell the truth.
+        if (TryComp<WGMeleeCombatantComponent>(uid, out var combatant) && combatant.WindupWeapon != null)
+        {
+            NotReady(uid);
+            _popup.PopupClient(Loc.GetString("wg-melee-mode-mid-windup"), uid, uid, PopupType.Small);
+            return;
+        }
+
         var weapon = HeldWeapon(uid);
         var modes = GetModes(uid, weapon);
         if (modes.Count <= 1)

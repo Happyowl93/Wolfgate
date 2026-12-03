@@ -260,6 +260,7 @@ public sealed partial class WGMeleeCombatSystem
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
 
         defender.Comp.ParryWindowEnd = _timing.CurTime;
+        defender.Comp.ParryReadyAt = _timing.CurTime + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
         defender.Comp.RiposteUntil = _timing.CurTime + Seconds(defender, defense, WGMeleeStat.RiposteTime);
         Dirty(defender);
 
