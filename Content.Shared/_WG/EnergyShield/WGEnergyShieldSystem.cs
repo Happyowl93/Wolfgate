@@ -1,6 +1,7 @@
 using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Armor;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
@@ -251,7 +252,10 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         {
             if (kind == WGShieldHitKind.Other && args.Tool is { } blade && HasComp<MeleeWeaponComponent>(blade) &&
                 args.Origin != ent.Owner)
+            {
+                Ripple(ent, args.TargetPart, args.Origin, true);
                 PassThrough(ent, shield, blade);
+            }
             return;
         }
 
@@ -262,6 +266,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         ent.Comp.LastTool = args.Tool;
         ent.Comp.LastTick = _timing.CurTick;
         args.Cancelled = true;
+        Ripple(ent, args.TargetPart, args.Origin, false);
 
         if (cost <= personal.Runtime.Charge)
         {
@@ -300,6 +305,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (!attempt.Blocked)
             return;
 
+        Ripple(ent, null, source, false);
         var cost = args.Value * shield.Comp.StaminaCost * attempt.CostMultiplier;
         if (cost > personal.Runtime.Charge)
         {
@@ -438,6 +444,17 @@ public sealed class WGEnergyShieldSystem : EntitySystem
 
         if (shield.Comp.Wearer is { } wearer)
             _audio.PlayPvs(shield.Comp.BlockSound, wearer, AudioParams.Default.WithVariation(0.05f));
+    }
+
+    /// <summary>
+    /// Tells nearby clients which limb a hit met the field on. A hit with no part named lands where its source aims,
+    /// else on the torso.
+    /// </summary>
+    private void Ripple(EntityUid wearer, TargetBodyPart? part, EntityUid? origin, bool through)
+    {
+        var limb = part ?? (TryComp<TargetingComponent>(origin, out var aim) ? aim.Target : TargetBodyPart.Torso);
+        RaiseNetworkEvent(new WGEnergyShieldHitEvent(GetNetEntity(wearer), limb, through),
+            Filter.Pvs(wearer, entityManager: EntityManager));
     }
 
     /// <summary>

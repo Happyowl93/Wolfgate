@@ -1,6 +1,8 @@
+using Content.Client._WG.EnergyShield;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.EnergyShield;
 using Content.Shared.Armor;
 using Content.Shared.Damage;
@@ -16,6 +18,7 @@ using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Utility;
@@ -289,6 +292,62 @@ public sealed class WGEnergyShieldTest
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
             Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.False,
                 "Putting on heavy armor shuts a tactical field down.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task TheFieldWrapsItsWearerAndRipplesOnHits()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        // Hits are sent to the players who can see the wearer, so the test player needs a body beside it.
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, rig.Shooter));
+        await pair.RunTicksSync(10);
+
+        var netHuman = rig.Entities.GetNetEntity(rig.Human);
+        WGEnergyShieldSkinComponent Skin() =>
+            client.EntMan.GetComponent<WGEnergyShieldSkinComponent>(client.EntMan.GetEntity(netHuman));
+
+        await client.WaitAssertion(() =>
+        {
+            var human = client.EntMan.GetEntity(netHuman);
+            Assert.That(client.EntMan.HasComponent<WGEnergyShieldSkinComponent>(human), "A running field puts a skin on its wearer.");
+            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass),
+                "The skin is drawn as a pass over the wearer's sprite.");
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var bullet = rig.Entities.SpawnEntity(Bullet, rig.Coords);
+            rig.Entities.System<DamageableSystem>().TryChangeDamage(rig.Human, Damage("Piercing", 10),
+                origin: rig.Shooter, tool: bullet, targetPart: TargetBodyPart.LeftArm);
+        });
+        // The client applies the server's ticks a few behind.
+        await pair.RunTicksSync(12);
+
+        await client.WaitAssertion(() =>
+        {
+            var hits = Skin().Hits;
+            Assert.That(hits, Has.Count.EqualTo(1), "A stopped hit ripples the field.");
+            Assert.That(hits[0].Part, Is.EqualTo(TargetBodyPart.LeftArm), "...on the limb it struck.");
+            Assert.That(hits[0].Through, Is.False);
+        });
+
+        await server.WaitAssertion(() =>
+            Assert.That(rig.Entities.System<ItemToggleSystem>().TryDeactivate(rig.Emitter, rig.Human, predicted: false)));
+        await pair.RunTicksSync(12);
+        await client.WaitAssertion(() => Assert.That(Skin().OffAt, Is.Not.Null, "Switched off, the field starts to break away."));
+
+        await pair.RunTicksSync(90);
+        await client.WaitAssertion(() =>
+        {
+            var human = client.EntMan.GetEntity(netHuman);
+            Assert.That(client.EntMan.HasComponent<WGEnergyShieldSkinComponent>(human), Is.False, "Once it has broken away the skin is gone.");
+            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass), Is.False);
         });
 
         await pair.CleanReturnAsync();

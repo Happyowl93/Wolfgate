@@ -31,8 +31,14 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and at most every ten
   seconds a popup says melee gets in.
 
+- The field is drawn as a hex lattice pulled tight over the wearer's sprite, limbs, clothes and held items alike. It
+  wraps up from the feet while it spins up, flakes away upward when switched off, bursts outward when knocked out,
+  and ripples on the limb a hit lands on: brightly for a stopped hit, faintly for a blow let through. The server
+  sends the limb in `WGEnergyShieldHitEvent`; `WGEnergyShieldSkinSystem` (client) runs the `WGEnergyShieldSkin`
+  shader as a post-shader pass on the wearer's sprite, for every personal shield. Mono's bubble overlay is off.
+
 Entry points: `WGEnergyShieldComponent` sits next to Mono's `PersonalShieldComponent`, which keeps the charge,
-spin-up, regen, fracture and hex-field visuals. `WGEnergyShieldSystem` decides what the field stops, on the
+spin-up, regen and fracture. `WGEnergyShieldSystem` decides what the field stops, on the
 `WGEnergyShieldWearerComponent` marker it puts on the body, ahead of Wolfmed's damage routing; a partly stopped hit
 is cancelled and re-applied at its reduced size. Other systems can change what a field stops, or what it costs,
 through `WGEnergyShieldBlockAttemptEvent`. A marked line in `SharedPersonalShieldSystem` keeps Mono's block-everything
@@ -60,6 +66,11 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0; the worn states are tin
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldSystem.cs`](WGEnergyShieldSystem.cs)
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldWearerComponent.cs`](WGEnergyShieldWearerComponent.cs)
 
+### Client
+
+- [`Content.Client/_WG/EnergyShield/WGEnergyShieldSkinComponent.cs`](../../../Content.Client/_WG/EnergyShield/WGEnergyShieldSkinComponent.cs)
+- [`Content.Client/_WG/EnergyShield/WGEnergyShieldSkinSystem.cs`](../../../Content.Client/_WG/EnergyShield/WGEnergyShieldSkinSystem.cs)
+
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldTest.cs)
@@ -68,6 +79,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0; the worn states are tin
 
 - [`Resources/Prototypes/_WG/EnergyShield/emitters.yml`](../../../Resources/Prototypes/_WG/EnergyShield/emitters.yml)
 - [`Resources/Prototypes/_WG/EnergyShield/lathe.yml`](../../../Resources/Prototypes/_WG/EnergyShield/lathe.yml)
+- [`Resources/Prototypes/_WG/EnergyShield/shaders.yml`](../../../Resources/Prototypes/_WG/EnergyShield/shaders.yml)
 - [`Resources/Prototypes/_WG/EnergyShield/uplink.yml`](../../../Resources/Prototypes/_WG/EnergyShield/uplink.yml)
 
 ### Localization
@@ -77,9 +89,11 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0; the worn states are tin
 ### Textures
 
 - [`Resources/Textures/_WG/EnergyShield/emitter.rsi/`](../../../Resources/Textures/_WG/EnergyShield/emitter.rsi/)
+- [`Resources/Textures/_WG/EnergyShield/Shaders/field_skin.swsl`](../../../Resources/Textures/_WG/EnergyShield/Shaders/field_skin.swsl)
 
 ## Non-modular edits
 
+- [`Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs`](../../../Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs): the hex skin on the wearer's sprite replaces the bubble overlay
 - [`Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs`](../../_Mono/PersonalShield/SharedPersonalShieldSystem.cs): WGEnergyShieldSystem decides what a Wolfgate energy shield stops.
 - [`Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl`](../../../Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl): suit shields are retired; it carries a pain dampener instead.
 - [`Resources/migration.yml`](../../../Resources/migration.yml): suit-integrated shields gave way to worn energy shield emitters

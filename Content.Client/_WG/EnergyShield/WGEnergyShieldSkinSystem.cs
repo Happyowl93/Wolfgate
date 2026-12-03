@@ -1,0 +1,272 @@
+using System.Numerics;
+using Content.Shared._Mono.PersonalShield;
+using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.EnergyShield;
+using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle.Components;
+using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Client._WG.EnergyShield;
+
+/// <summary>
+/// Draws a personal shield as a hex skin pulled tight over its wearer's sprite: it wraps up from the feet while the
+/// field spins up, breaks away in flakes when switched off, bursts when knocked out, and ripples on the limb a hit
+/// lands on. It runs as a post-shader pass on the wearer's sprite, so it follows every limb, garment and held item.
+/// </summary>
+public sealed class WGEnergyShieldSkinSystem : EntitySystem
+{
+    [Dependency] private IEyeManager _eye = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SpriteSystem _sprite = default!;
+
+    public const string Pass = "wg-energy-shield-skin";
+
+    private static readonly ProtoId<ShaderPrototype> SkinShader = "WGEnergyShieldSkin";
+
+    /// <summary>Seconds a switched-off field takes to break away.</summary>
+    private const float DisperseTime = 0.8f;
+
+    /// <summary>Seconds a hit's ripple runs.</summary>
+    private const float HitTime = 0.6f;
+
+    /// <summary>Ripples drawn at once; the shader has a slot for each.</summary>
+    private const int MaxHits = 4;
+
+    /// <summary>
+    /// Share of a post-shader pass's box on each side outside the sprite: the engine renders the pass 1.25 times the
+    /// sprite's size on screen.
+    /// </summary>
+    private const float Margin = (1f - 1f / 1.25f) / 2f;
+
+    private readonly List<EntityUid> _done = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeNetworkEvent<WGEnergyShieldHitEvent>(OnHit);
+        SubscribeLocalEvent<WGEnergyShieldSkinComponent, ComponentShutdown>(OnShutdown);
+    }
+
+    private void OnHit(WGEnergyShieldHitEvent ev)
+    {
+        if (!TryGetEntity(ev.Wearer, out var wearer) || !TryComp<WGEnergyShieldSkinComponent>(wearer, out var skin))
+            return;
+
+        skin.Hits.Add(new WGEnergyShieldSkinHit(ev.Part, _timing.CurTime, ev.Through));
+        if (skin.Hits.Count > MaxHits)
+            skin.Hits.RemoveAt(0);
+    }
+
+    private void OnShutdown(Entity<WGEnergyShieldSkinComponent> ent, ref ComponentShutdown args)
+    {
+        if (TryComp<SpriteComponent>(ent, out var sprite))
+            _sprite.RemovePostShader((ent, sprite), Pass);
+
+        ent.Comp.Shader?.Dispose();
+        ent.Comp.Shader = null;
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
+
+        // A field that runs, or is bursting, puts a skin on its wearer.
+        var shields = EntityQueryEnumerator<PersonalShieldComponent>();
+        while (shields.MoveNext(out var uid, out var shield))
+        {
+            if (!Running(uid, shield) && shield.Runtime.Shatter <= 0f ||
+                !_inventory.TryGetContainingEntity(uid, out var wearer))
+                continue;
+
+            var skin = EnsureComp<WGEnergyShieldSkinComponent>(wearer.Value);
+            if (skin.Emitter != uid)
+            {
+                skin.Emitter = uid;
+                skin.OffAt = null;
+                skin.Burst = false;
+            }
+        }
+
+        var now = _timing.CurTime;
+        var skins = EntityQueryEnumerator<WGEnergyShieldSkinComponent, SpriteComponent>();
+        while (skins.MoveNext(out var uid, out var skin, out var sprite))
+        {
+            if (!UpdateSkin((uid, skin, sprite), now))
+                _done.Add(uid);
+        }
+
+        foreach (var uid in _done)
+        {
+            RemComp<WGEnergyShieldSkinComponent>(uid);
+        }
+
+        _done.Clear();
+    }
+
+    /// <summary>Whether a field is switched on and worn where it works.</summary>
+    private bool Running(EntityUid emitter, PersonalShieldComponent shield)
+    {
+        return shield.Runtime.Shatter <= 0f &&
+               _inventory.InSlotWithFlags(emitter, shield.Shield.RequiredSlot) &&
+               (!TryComp<ItemToggleComponent>(emitter, out var toggle) || toggle.Activated);
+    }
+
+    /// <summary>Sets the skin's pass for this frame; false once there is nothing left to draw.</summary>
+    private bool UpdateSkin(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, TimeSpan now)
+    {
+        var (uid, skin, sprite) = ent;
+        PersonalShieldComponent? shield = null;
+        if (TryComp<PersonalShieldComponent>(skin.Emitter, out var worn) &&
+            _inventory.TryGetContainingEntity(skin.Emitter, out var holder) && holder == uid)
+            shield = worn;
+
+        var form = 0f;
+        var collapse = 0f;
+        var disperse = 0f;
+
+        if (shield is { Runtime.Shatter: > 0f })
+        {
+            skin.Burst = true;
+            collapse = MathF.Min(shield.Runtime.Shatter, 1f);
+        }
+        else if (skin.Burst)
+        {
+            // The burst has run its course; nothing disperses after it.
+            return false;
+        }
+        else if (shield != null && Running(skin.Emitter, shield))
+        {
+            skin.OffAt = null;
+            form = shield.Runtime.Form;
+        }
+        else
+        {
+            skin.OffAt ??= now;
+            disperse = (float) (now - skin.OffAt.Value).TotalSeconds / DisperseTime;
+            if (disperse >= 1f)
+                return false;
+        }
+
+        if (shield != null)
+            skin.Color = shield.Visuals.Color;
+
+        var shader = skin.Shader ??= _prototypes.Index(SkinShader).InstanceUnique();
+        var size = _sprite.GetLocalBounds((uid, sprite)).Size * EyeManager.PixelsPerMeter;
+        if (size.X <= 0f || size.Y <= 0f)
+            size = new Vector2(EyeManager.PixelsPerMeter);
+
+        shader.SetParameter("form", form);
+        shader.SetParameter("disperse", disperse);
+        shader.SetParameter("collapse", collapse);
+        shader.SetParameter("field_color", skin.Color);
+        shader.SetParameter("brightness", Brightness(shield));
+        shader.SetParameter("flare", Flare(shield, now));
+        shader.SetParameter("sprite_px", size);
+        shader.SetParameter("margin", Margin);
+        shader.SetParameter("time", (float) (_timing.RealTime.TotalSeconds % 600d));
+        SetHits(uid, skin, shader, size, now);
+
+        if (!_sprite.HasPostShader((uid, sprite), Pass))
+        {
+            // Under stealth, so a cloaked wearer's field fades with them.
+            _sprite.SetPostShader((uid, sprite), new SpriteComponent.PostShaderArgs(Pass, shader)
+            {
+                Before = new[] { "Stealth" },
+            });
+        }
+
+        return true;
+    }
+
+    /// <summary>A full field glows at its set brightness and dims towards its minimum as its charge runs down.</summary>
+    private static float Brightness(PersonalShieldComponent? shield)
+    {
+        if (shield == null)
+            return 1f;
+
+        var charge = Math.Clamp(shield.Runtime.Charge / MathF.Max(shield.Shield.MaxCharge, 0.001f), 0f, 1f);
+        var minimum = Math.Clamp(shield.Visuals.MinimumBrightness, 0f, 1f);
+        return shield.Visuals.Brightness * (minimum + (1f - minimum) * charge);
+    }
+
+    private static float Flare(PersonalShieldComponent? shield, TimeSpan now)
+    {
+        if (shield == null || shield.Visuals.DamageFlareTime <= 0f)
+            return 0f;
+
+        var left = (float) (shield.Runtime.DamageFlareUntil - now).TotalSeconds;
+        return Math.Clamp(left / shield.Visuals.DamageFlareTime, 0f, 1f);
+    }
+
+    /// <summary>Fills the shader's ripple slots with the newest hits, placed on their limbs as the sprite faces.</summary>
+    private void SetHits(EntityUid uid, WGEnergyShieldSkinComponent skin, ShaderInstance shader, Vector2 size, TimeSpan now)
+    {
+        skin.Hits.RemoveAll(hit => (now - hit.At).TotalSeconds >= HitTime);
+        var facing = (_transform.GetWorldRotation(uid) + _eye.CurrentEye.Rotation).GetCardinalDir();
+
+        for (var i = 0; i < MaxHits; i++)
+        {
+            var slot = new Vector4(0f, 0f, 1f, 1f);
+            if (i < skin.Hits.Count)
+            {
+                var hit = skin.Hits[i];
+                var (centre, radius) = Limb(hit.Part, facing);
+                var age = (float) (now - hit.At).TotalSeconds / HitTime;
+                // A blow let through only shivers the field; a stopped hit rattles it.
+                if (hit.Through)
+                    age = MathF.Max(age, 0.45f);
+
+                slot = new Vector4(size.X / 2f + centre.X - 16f, size.Y / 2f + centre.Y - 16f, radius, age);
+            }
+
+            shader.SetParameter($"hit{i}", slot);
+        }
+    }
+
+    /// <summary>
+    /// Where a limb sits on a 32-pixel humanoid sprite, from its bottom-left, and how far its ripple spreads. Facing
+    /// the viewer, the body's left is on the right of the screen.
+    /// </summary>
+    private static (Vector2 Centre, float Radius) Limb(TargetBodyPart part, Direction facing)
+    {
+        var (x, y, radius) = part switch
+        {
+            TargetBodyPart.Head => (16f, 25f, 6f),
+            TargetBodyPart.Groin => (16f, 12f, 5f),
+            TargetBodyPart.LeftArm => (22f, 17f, 4.5f),
+            TargetBodyPart.LeftHand => (23f, 12f, 3.5f),
+            TargetBodyPart.RightArm => (10f, 17f, 4.5f),
+            TargetBodyPart.RightHand => (9f, 12f, 3.5f),
+            TargetBodyPart.LeftLeg => (19f, 7f, 4.5f),
+            TargetBodyPart.LeftFoot => (19f, 3f, 3.5f),
+            TargetBodyPart.RightLeg => (13f, 7f, 4.5f),
+            TargetBodyPart.RightFoot => (13f, 3f, 3.5f),
+            _ => (16f, 17f, 7f),
+        };
+
+        switch (facing)
+        {
+            case Direction.North:
+                // Seen from behind, left and right swap sides.
+                x = 32f - x;
+                break;
+            case Direction.East:
+            case Direction.West:
+                // Side on, the limbs stack over the body's middle; the near side sits a little forward.
+                var near = facing == Direction.East
+                    ? part is TargetBodyPart.RightArm or TargetBodyPart.RightHand or TargetBodyPart.RightLeg or TargetBodyPart.RightFoot
+                    : part is TargetBodyPart.LeftArm or TargetBodyPart.LeftHand or TargetBodyPart.LeftLeg or TargetBodyPart.LeftFoot;
+                var forward = facing == Direction.East ? 1f : -1f;
+                x = 16f + (near ? forward : -forward) * MathF.Min(MathF.Abs(x - 16f), 2f);
+                break;
+        }
+
+        return (new Vector2(x, y), radius);
+    }
+}
