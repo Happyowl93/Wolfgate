@@ -16,6 +16,8 @@ using Content.Shared.MouseRotator;
 using Content.Shared.Movement.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.Wieldable;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -823,6 +825,33 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Att.WindupWeapon, Is.Null, "Dropping the weapon ends its windup at once.");
             Assert.That(rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker).RotationSpeed,
                 Is.EqualTo((double) float.MaxValue), "Turning is free again.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AnUnwieldedTwoHanderDoesntWindUp()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var hands = rig.Entities.System<SharedHandsSystem>();
+            Assert.That(hands.TryDrop(rig.Attacker, rig.AttackerKnife, checkActionBlocker: false));
+            var hammer = rig.Entities.Spawn("Mjollnir", rig.Coords);
+            Assert.That(hands.TryPickup(rig.Attacker, hammer, checkActionBlocker: false, animate: false));
+            rig.Entities.GetComponent<MeleeWeaponComponent>(hammer).NextAttack = rig.Now;
+            var stamina = rig.Stamina(rig.Attacker);
+
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, hammer), Is.False,
+                "A two-hander in one hand would refuse the blow, so it isn't wound up.");
+            Assert.That(rig.Stamina(rig.Attacker), Is.EqualTo(stamina), "A refused windup costs no stamina.");
+
+            Assert.That(rig.Entities.System<SharedWieldableSystem>().TryWield(hammer,
+                rig.Entities.GetComponent<WieldableComponent>(hammer), rig.Attacker));
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, hammer), "Wielded, it winds up.");
         });
 
         await pair.CleanReturnAsync();

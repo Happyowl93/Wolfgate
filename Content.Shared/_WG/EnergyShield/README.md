@@ -42,6 +42,10 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
   off and bursting always show. The server
   sends the limb in `WGEnergyShieldHitEvent`; `WGEnergyShieldSkinSystem` (client) runs the `WGEnergyShieldSkin`
   shader as a post-shader pass on the wearer's sprite, for every personal shield. Mono's bubble overlay is off.
+- On a custom body (`BodyRig`) a ripple lands on the part the hit would have struck, picked as wound routing picks
+  it, and spreads by that part's size: the server sends the limb's part number and the client finds where that part
+  shows in the facing and frame drawn (`BodyRigSystem.TryGetPartPlace`). Any other body ripples where a human has the
+  limb.
 
 Entry points: `WGEnergyShieldComponent` sits next to Mono's `PersonalShieldComponent`, which keeps the charge,
 spin-up, regen and fracture. `WGEnergyShieldSystem` decides what the field stops, on the
@@ -81,6 +85,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldCustomBodyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldCustomBodyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldTest.cs`](../../../Content.IntegrationTests/Tests/_WG/EnergyShield/WGEnergyShieldTest.cs)
 
 ### Prototypes

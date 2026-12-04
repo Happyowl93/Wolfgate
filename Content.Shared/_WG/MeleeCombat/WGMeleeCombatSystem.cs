@@ -487,6 +487,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var combatants = EntityQueryEnumerator<WGMeleeCombatantComponent>();
         while (combatants.MoveNext(out var uid, out var combatant))
         {
+            // Set for one swing only; an attack refused after CanSwing never reaches OnSwing to clear it.
+            combatant.Releasing = false;
             UpdateWinded(uid, combatant);
 
             if (!combatant.Guarding && combatant.WindupWeapon == null)
@@ -499,7 +501,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             var ent = (uid, combatant);
             if (!CanFight(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
             {
-                LowerGuard(uid);
+                LowerGuard(ent);
                 EndWindup(ent);
                 continue;
             }

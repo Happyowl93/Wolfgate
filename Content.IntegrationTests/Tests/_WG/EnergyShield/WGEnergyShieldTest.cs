@@ -412,6 +412,7 @@ public sealed class WGEnergyShieldTest
             var hits = Skin().Hits;
             Assert.That(hits, Has.Count.EqualTo(1), "A stopped hit ripples the field.");
             Assert.That(hits[0].Part, Is.EqualTo(TargetBodyPart.LeftArm), "...on the limb it struck.");
+            Assert.That(hits[0].Limb, Is.EqualTo(-1), "A species body has no custom part to ripple on.");
             Assert.That(hits[0].Through, Is.False);
             Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
                 "A hit shows the field, drawn as a pass over the wearer's sprite.");

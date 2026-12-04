@@ -2,6 +2,8 @@ using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.LimbTargeting;
+using Content.Shared._WG.Wolfmed.Targeting;
 using Content.Shared.Armor;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
@@ -45,6 +47,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPersonalShieldSystem _shield = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private WoundTargetResolver _targets = default!;
 
     private const string OuterSlot = "outerClothing";
 
@@ -359,9 +362,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             GetArmorClass(args.Equipment) <= shield.MaxArmorClass)
             return;
 
-        _toggle.TryDeactivate(ent.Comp.Shield, ent.Owner);
-        if (_net.IsServer)
-            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
+        Disrupt(ent, (ent.Comp.Shield, shield));
     }
 
     private void OnRefreshSpeed(Entity<WGEnergyShieldWearerComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
@@ -483,8 +484,15 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     /// </summary>
     private void Ripple(EntityUid wearer, TargetBodyPart? part, EntityUid? origin, bool through)
     {
-        var limb = part ?? (TryComp<TargetingComponent>(origin, out var aim) ? aim.Target : TargetBodyPart.Torso);
-        RaiseNetworkEvent(new WGEnergyShieldHitEvent(GetNetEntity(wearer), limb, through),
+        var zone = part ?? (TryComp<TargetingComponent>(origin, out var aim) ? aim.Target : TargetBodyPart.Torso);
+
+        // On a custom body, the limb wound routing would have put the hit on, so the ripple lands on that part.
+        var limb = _targets.TryResolveAvailable(wearer, zone, out var hit, _targets.LimbFor(origin, zone)) &&
+                   TryComp<WGLimbComponent>(hit, out var placed)
+            ? placed.Order
+            : -1;
+
+        RaiseNetworkEvent(new WGEnergyShieldHitEvent(GetNetEntity(wearer), zone, limb, through),
             Filter.Pvs(wearer, entityManager: EntityManager));
     }
 
@@ -538,7 +546,8 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     private void Disrupt(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield)
     {
         _toggle.TryDeactivate(shield.Owner, ent.Owner);
-        _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
+        if (_net.IsServer)
+            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
     }
 
     private void Collapse(Entity<WGEnergyShieldComponent> shield, PersonalShieldComponent personal)

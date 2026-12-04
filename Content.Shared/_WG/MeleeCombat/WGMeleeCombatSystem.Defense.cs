@@ -19,8 +19,7 @@ public sealed partial class WGMeleeCombatSystem
 
         if (!down)
         {
-            if (combatant.Guarding)
-                SetGuarding((uid, combatant), false);
+            LowerGuard((uid, combatant));
             return;
         }
 
@@ -83,8 +82,14 @@ public sealed partial class WGMeleeCombatSystem
 
     public void LowerGuard(EntityUid uid)
     {
-        if (TryComp<WGMeleeCombatantComponent>(uid, out var combatant) && combatant.Guarding)
-            SetGuarding((uid, combatant), false);
+        if (TryComp<WGMeleeCombatantComponent>(uid, out var combatant))
+            LowerGuard((uid, combatant));
+    }
+
+    private void LowerGuard(Entity<WGMeleeCombatantComponent> ent)
+    {
+        if (ent.Comp.Guarding)
+            SetGuarding(ent, false);
     }
 
     private void OnCombatantSpeed(Entity<WGMeleeCombatantComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
@@ -138,9 +143,9 @@ public sealed partial class WGMeleeCombatSystem
                 _stamina.TakeStaminaDamage(target, -Stat(target, defense, WGMeleeStat.DodgeEvadeRefund), visual: false);
             }
 
+            // An evasion shows as the dodge's afterimage, so it strikes no sparks.
             _popup.PopupPredicted(Loc.GetString("wg-melee-evaded", ("target", target)), target, attacker,
                 PopupType.Small);
-            Defended(target, attacker, weapon, WGMeleeDefense.Evaded);
             return true;
         }
 
@@ -148,7 +153,7 @@ public sealed partial class WGMeleeCombatSystem
         if (now < defender.AutoDefendUntil && attacker != defender.AutoDefendSource)
         {
             _audio.PlayPredicted(GuardSound, target, attacker);
-            Defended(target, attacker, weapon, WGMeleeDefense.Guarded);
+            Effect(WGMeleeEffect.Guarded, target, attacker, weapon, attacker);
             return true;
         }
 
@@ -205,7 +210,7 @@ public sealed partial class WGMeleeCombatSystem
             _stamina.TryTakeStamina(target, cost, stamina, attacker, weapon))
         {
             _audio.PlayPredicted(GuardSound, target, attacker);
-            Defended(target, attacker, weapon, WGMeleeDefense.Guarded);
+            Effect(WGMeleeEffect.Guarded, target, attacker, weapon, attacker);
             return true;
         }
 
@@ -249,7 +254,7 @@ public sealed partial class WGMeleeCombatSystem
         Wind(attacker, Stat(defender, defense, WGMeleeStat.ParryAttackerStamina), defender, defense);
         _stamina.TakeStaminaDamage(defender, -(Stat(defender, defense, WGMeleeStat.ParryStaminaRefund) +
                                                Stat(defender, defense, WGMeleeStat.GuardRaiseCost)), visual: false);
-        TurnAside(attacker, weapon, defender, defense, WGMeleeDefense.Parried, "wg-melee-parried");
+        TurnAside(attacker, weapon, defender, defense, WGMeleeEffect.Parried, "wg-melee-parried");
     }
 
     /// <summary>
@@ -261,12 +266,12 @@ public sealed partial class WGMeleeCombatSystem
         _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.GuardRaiseCost), visual: false);
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.DeflectAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
-        TurnAside(attacker, weapon, defender, defense, WGMeleeDefense.Deflected, "wg-melee-deflected");
+        TurnAside(attacker, weapon, defender, defense, WGMeleeEffect.Deflected, "wg-melee-deflected");
     }
 
     /// <summary>What a parry and a deflection share: the parry is spent, and a riposte and auto-defend open.</summary>
     private void TurnAside(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender,
-        EntityUid defense, WGMeleeDefense kind, LocId popup)
+        EntityUid defense, WGMeleeEffect kind, LocId popup)
     {
         var now = _timing.CurTime;
         defender.Comp.ParryWindowEnd = now;
@@ -279,7 +284,7 @@ public sealed partial class WGMeleeCombatSystem
         _audio.PlayPredicted(ParrySound, defender, attacker);
         _popup.PopupPredicted(Loc.GetString(popup, ("target", defender.Owner), ("attacker", attacker)),
             defender, attacker, PopupType.Medium);
-        Defended(defender, attacker, weapon, kind);
+        Effect(kind, defender, attacker, weapon, attacker);
     }
 
     /// <summary>
@@ -295,7 +300,7 @@ public sealed partial class WGMeleeCombatSystem
         var attack = ClashPower(attacker, weapon);
         var guard = ClashPower(defender, defense);
         _audio.PlayPredicted(ClashSound, defender, attacker);
-        Defended(defender, attacker, weapon, WGMeleeDefense.Clashed);
+        Effect(WGMeleeEffect.Clashed, defender, attacker, weapon, attacker);
 
         // Each side has to beat the other by its own margin to disarm it.
         if (attack >= guard * Stat(attacker, weapon, WGMeleeStat.ClashMargin))
@@ -374,24 +379,6 @@ public sealed partial class WGMeleeCombatSystem
     public bool SwingStopped(EntityUid attacker)
     {
         return TryComp<WGMeleeCombatantComponent>(attacker, out var striker) && striker.SwingStopped;
-    }
-
-    private void Defended(EntityUid defender, EntityUid attacker, EntityUid weapon, WGMeleeDefense defense)
-    {
-        var ev = new WGMeleeDefendedEvent(attacker, weapon, defense);
-        RaiseLocalEvent(defender, ref ev);
-
-        // An evasion shows as the dodge's afterimage; the rest strike sparks where the blow met the guard.
-        WGMeleeEffect? effect = defense switch
-        {
-            WGMeleeDefense.Guarded => WGMeleeEffect.Guarded,
-            WGMeleeDefense.Parried => WGMeleeEffect.Parried,
-            WGMeleeDefense.Deflected => WGMeleeEffect.Deflected,
-            WGMeleeDefense.Clashed => WGMeleeEffect.Clashed,
-            _ => null,
-        };
-        if (effect is { } shown)
-            Effect(shown, defender, attacker, weapon, attacker);
     }
 
     #endregion

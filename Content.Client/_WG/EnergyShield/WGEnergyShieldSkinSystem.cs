@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._WG.BodyRig;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.EnergyShield;
@@ -21,6 +22,7 @@ namespace Content.Client._WG.EnergyShield;
 /// </summary>
 public sealed class WGEnergyShieldSkinSystem : EntitySystem
 {
+    [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private IEyeManager _eye = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
@@ -51,6 +53,10 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
     /// <summary>Ripples drawn at once; the shader has a slot for each.</summary>
     private const int MaxHits = 4;
 
+    /// <summary>Bounds, in pixels, of a ripple on a custom body's part, which spreads by the part's size.</summary>
+    private const float MinPartRipple = 3f;
+    private const float MaxPartRipple = 12f;
+
     /// <summary>
     /// Share of a post-shader pass's box on each side outside the sprite: the engine renders the pass 1.25 times the
     /// sprite's size on screen.
@@ -71,7 +77,7 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         if (!TryGetEntity(ev.Wearer, out var wearer) || !TryComp<WGEnergyShieldSkinComponent>(wearer, out var skin))
             return;
 
-        skin.Hits.Add(new WGEnergyShieldSkinHit(ev.Part, _timing.CurTime, ev.Through));
+        skin.Hits.Add(new WGEnergyShieldSkinHit(ev.Part, ev.Limb, _timing.CurTime, ev.Through));
         if (skin.Hits.Count > MaxHits)
             skin.Hits.RemoveAt(0);
     }
@@ -172,9 +178,10 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         UpdatePresence(skin, shield, form, collapse > 0f || disperse > 0f, now, frameTime);
 
         var shader = skin.Shader ??= _prototypes.Index(SkinShader).InstanceUnique();
-        var size = _sprite.GetLocalBounds((uid, sprite)).Size * EyeManager.PixelsPerMeter;
-        if (size.X <= 0f || size.Y <= 0f)
-            size = new Vector2(EyeManager.PixelsPerMeter);
+        var bounds = _sprite.GetLocalBounds((uid, sprite));
+        if (bounds.Width <= 0f || bounds.Height <= 0f)
+            bounds = Box2.CenteredAround(Vector2.Zero, Vector2.One);
+        var size = bounds.Size * EyeManager.PixelsPerMeter;
 
         shader.SetParameter("form", form);
         shader.SetParameter("presence", skin.Presence);
@@ -186,7 +193,7 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         shader.SetParameter("sprite_px", size);
         shader.SetParameter("margin", Margin);
         shader.SetParameter("time", (float) (_timing.RealTime.TotalSeconds % 600d));
-        SetHits(uid, skin, shader, size, now);
+        SetHits((uid, skin, sprite), shader, bounds, now);
 
         if (!_sprite.HasPostShader((uid, sprite), Pass))
         {
@@ -247,11 +254,18 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         return Math.Clamp(left / shield.Visuals.DamageFlareTime, 0f, 1f);
     }
 
-    /// <summary>Fills the shader's ripple slots with the newest hits, placed on their limbs as the sprite faces.</summary>
-    private void SetHits(EntityUid uid, WGEnergyShieldSkinComponent skin, ShaderInstance shader, Vector2 size, TimeSpan now)
+    /// <summary>
+    /// Fills the shader's ripple slots with the newest hits, placed on their limbs as the sprite faces: on the part a
+    /// custom body draws for the limb, else where a human's would be. The shader measures from the bottom-left of the
+    /// sprite's scaled bounds, which needn't be centred on the entity.
+    /// </summary>
+    private void SetHits(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, ShaderInstance shader, Box2 bounds,
+        TimeSpan now)
     {
+        var (uid, skin, sprite) = ent;
         skin.Hits.RemoveAll(hit => (now - hit.At).TotalSeconds >= HitTime);
         var facing = (_transform.GetWorldRotation(uid) + _eye.CurrentEye.Rotation).GetCardinalDir();
+        var scale = Vector2.Abs(sprite.Scale);
 
         for (var i = 0; i < MaxHits; i++)
         {
@@ -259,11 +273,26 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
             if (i < skin.Hits.Count)
             {
                 var hit = skin.Hits[i];
-                var (centre, radius) = Limb(hit.Part, facing);
+                Vector2 local;
+                float radius;
+                if (_bodyRig.TryGetPartPlace(uid, hit.Limb, out var centre, out var pixels))
+                {
+                    local = centre;
+                    radius = Math.Clamp(1.25f * MathF.Sqrt(pixels / MathF.PI), MinPartRipple, MaxPartRipple);
+                }
+                else
+                {
+                    var (human, humanRadius) = Limb(hit.Part, facing);
+                    local = (human - new Vector2(16f)) / EyeManager.PixelsPerMeter;
+                    radius = humanRadius;
+                }
+
+                var at = (local * scale - bounds.BottomLeft) * EyeManager.PixelsPerMeter;
+                radius *= (scale.X + scale.Y) / 2f;
                 var age = (float) (now - hit.At).TotalSeconds / HitTime;
                 // Negative radius signals a melee blow parting through the field rather than a stopped shot.
                 var spread = hit.Through ? -radius : radius;
-                slot = new Vector4(size.X / 2f + centre.X - 16f, size.Y / 2f + centre.Y - 16f, spread, age);
+                slot = new Vector4(at.X, at.Y, spread, age);
             }
 
             shader.SetParameter($"hit{i}", slot);

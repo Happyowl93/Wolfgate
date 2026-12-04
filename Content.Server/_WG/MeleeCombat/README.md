@@ -117,6 +117,7 @@ scratch for SS14. No code was ported.
 - [`Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeStatusIconSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeStatusIconSystem.cs)
+- [`Content.Client/_WG/MeleeCombat/WGMeleeTelegraphShaders.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeTelegraphShaders.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs)
 
 ### Integration tests

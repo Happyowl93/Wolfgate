@@ -16,11 +16,8 @@ namespace Content.Client._WG.MeleeCombat;
 /// </summary>
 public sealed class WGMeleeImpactOverlay : Overlay
 {
-    private static readonly ProtoId<ShaderPrototype> TelegraphShader = "WGMeleeTelegraph";
-
     private readonly IEntityManager _entities;
     private readonly IGameTiming _timing;
-    private readonly IPrototypeManager _prototypes;
     private readonly SharedCombatModeSystem _combatMode;
     private readonly SharedTransformSystem _transform;
     private readonly SpriteSystem _sprite;
@@ -39,11 +36,9 @@ public sealed class WGMeleeImpactOverlay : Overlay
     private static readonly Color RiposteGlintColor = Color.FromHex("#ffd75e");
     private static readonly Color BreathPuffColor = Color.FromHex("#dce6f2");
 
-    private const float Margin = 6f / EyeManager.PixelsPerMeter;
     private const float Pixel = 1f / EyeManager.PixelsPerMeter;
 
-    private readonly List<ShaderInstance> _shaders = new();
-    private int _shadersUsed;
+    private readonly WGMeleeTelegraphShaders _telegraphs;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
@@ -51,7 +46,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
     {
         _entities = entities;
         _timing = timing;
-        _prototypes = prototypes;
+        _telegraphs = new WGMeleeTelegraphShaders(prototypes);
         _combatMode = entities.System<SharedCombatModeSystem>();
         _transform = entities.System<SharedTransformSystem>();
         _sprite = entities.System<SpriteSystem>();
@@ -62,12 +57,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
     protected override void DisposeBehavior()
     {
         base.DisposeBehavior();
-        foreach (var shader in _shaders)
-        {
-            shader.Dispose();
-        }
-
-        _shaders.Clear();
+        _telegraphs.Dispose();
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -77,7 +67,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
 
         var handle = args.WorldHandle;
         var bounds = args.WorldAABB.Enlarged(2f);
-        _shadersUsed = 0;
+        _telegraphs.Reset();
 
         var eyeRotation = args.Viewport.Eye?.Rotation ?? Angle.Zero;
         DrawEffects(handle, args.MapId, bounds, eyeRotation);
@@ -444,40 +434,12 @@ public sealed class WGMeleeImpactOverlay : Overlay
 
         var (arc, reach, mode) = WGMeleeOverlay.SwingShape(_entities, _combat, effect.Subject, weapon);
 
-        var shader = NextShader();
+        var shader = _telegraphs.Next();
         shader.SetParameter("kind", 2f);
         shader.SetParameter("progress", t);
         shader.SetParameter("mode", (float) mode.Mark);
         shader.SetParameter("mode_color", mode.Mark == WGMeleeModeMark.None ? SparkWhite : mode.Color);
-        DrawShape(handle, shader, effect.Origin, effect.Direction, arc, reach, time);
-    }
-
-    private void DrawShape(DrawingHandleWorld handle, ShaderInstance shader, Vector2 center, Vector2 facing,
-        float arcDegrees, float radius, float time)
-    {
-        var extent = radius + Margin;
-        shader.SetParameter("extent", extent);
-        shader.SetParameter("facing", facing);
-        shader.SetParameter("half_arc", MathHelper.DegreesToRadians(arcDegrees) / 2f);
-        shader.SetParameter("radius", radius);
-        shader.SetParameter("time", time);
-        handle.UseShader(shader);
-        handle.DrawRect(Box2.CenteredAround(center, new Vector2(extent * 2f)), Color.White);
-        handle.UseShader(null);
-    }
-
-    private ShaderInstance NextShader()
-    {
-        if (_shadersUsed == _shaders.Count)
-            _shaders.Add(_prototypes.Index(TelegraphShader).InstanceUnique());
-
-        var shader = _shaders[_shadersUsed++];
-        shader.SetParameter("glint", -1f);
-        shader.SetParameter("low_stamina", 0f);
-        shader.SetParameter("mode", -1f);
-        shader.SetParameter("progress", 0f);
-        shader.SetParameter("commit", 0f);
-        return shader;
+        WGMeleeTelegraphShaders.Draw(handle, shader, effect.Origin, effect.Direction, arc, reach, time);
     }
 
     private static void DrawPixel(DrawingHandleWorld handle, Vector2 origin, Vector2 offsetPx, Color color)

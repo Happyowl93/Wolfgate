@@ -175,7 +175,9 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
     {
         var dir = direction.LengthSquared() > 1e-4f ? Vector2.Normalize(direction) : Vector2.UnitX;
         var local = _player.LocalEntity;
-        var localInvolved = local != null && (local == subject || local == other);
+        // The local player when it's one of the two bodies in the blow, and the way the blow throws it.
+        var involved = local == subject || other != null && local == other ? local : null;
+        var away = local == subject ? -dir : dir;
 
         switch (effect)
         {
@@ -189,30 +191,30 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
                 if (other != null)
                     AddRecoil(other.Value, dir, 4f * Pixel, 0.18f);
                 AddRecoil(subject, -dir, 1.5f * Pixel, 0.1f);
-                if (localInvolved && local != null)
-                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.18f);
+                if (involved != null)
+                    _cameraRecoil.KickCamera(involved.Value, away * 0.18f);
                 break;
 
             case WGMeleeEffect.Deflected:
                 if (other != null)
                     AddRecoil(other.Value, dir, 3.5f * Pixel, 0.16f);
                 AddRecoil(subject, -dir, 2f * Pixel, 0.12f);
-                if (localInvolved && local != null)
-                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.16f);
+                if (involved != null)
+                    _cameraRecoil.KickCamera(involved.Value, away * 0.16f);
                 break;
 
             case WGMeleeEffect.Clashed:
                 AddRecoil(subject, -dir, 4f * Pixel, 0.2f);
                 if (other != null)
                     AddRecoil(other.Value, dir, 4f * Pixel, 0.2f);
-                if (localInvolved && local != null)
-                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.24f);
+                if (involved != null)
+                    _cameraRecoil.KickCamera(involved.Value, away * 0.24f);
                 break;
 
             case WGMeleeEffect.GuardBroken:
                 AddRecoil(subject, -dir, 4.5f * Pixel, 0.22f);
-                if (localInvolved && local != null)
-                    _cameraRecoil.KickCamera(local.Value, -dir * 0.22f);
+                if (involved != null)
+                    _cameraRecoil.KickCamera(involved.Value, -dir * 0.22f);
                 break;
 
             case WGMeleeEffect.FeintCaught:

@@ -33,6 +33,16 @@ public sealed partial class WGMeleeCombatSystem
             !CanFight(user) || IsAttackLocked(user) || melee.NextAttack > _timing.CurTime)
             return false;
 
+        // A blow the weapon would refuse on release, such as an unwielded two-hander's, isn't wound up or paid for.
+        var attempt = new AttemptMeleeEvent(user);
+        RaiseLocalEvent(weapon, ref attempt);
+        if (attempt.Cancelled)
+        {
+            if (attempt.Message != null)
+                _popup.PopupClient(attempt.Message, weapon, user);
+            return false;
+        }
+
         var cost = SwingCost(user, weapon, WGMeleeStat.HeavyStaminaCost, heavy: true);
         if (!CanAfford(user, cost))
         {
@@ -49,8 +59,7 @@ public sealed partial class WGMeleeCombatSystem
         seconds *= CurrentMode(user, weapon).WindupMultiplier;
 
         var now = _timing.CurTime;
-        if (combatant.Guarding)
-            SetGuarding((user, combatant), false);
+        LowerGuard((user, combatant));
         combatant.WindupWeapon = weapon;
         combatant.CommitCued = false;
         combatant.WindupStart = now;
@@ -264,8 +273,7 @@ public sealed partial class WGMeleeCombatSystem
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
         EndWindup((uid, combatant));
-        if (combatant.Guarding)
-            SetGuarding((uid, combatant), false);
+        LowerGuard((uid, combatant));
 
         // With gravity, dash in the wish direction; in zero-G, slip in place for the evade window without free thrust.
         if (!_gravity.IsWeightless(uid))

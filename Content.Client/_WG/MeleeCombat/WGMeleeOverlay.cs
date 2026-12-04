@@ -17,11 +17,8 @@ namespace Content.Client._WG.MeleeCombat;
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
-    private static readonly ProtoId<ShaderPrototype> TelegraphShader = "WGMeleeTelegraph";
-
     private readonly IEntityManager _entities;
     private readonly IGameTiming _timing;
-    private readonly IPrototypeManager _prototypes;
     private readonly SharedTransformSystem _transform;
     private readonly SpriteSystem _sprite;
     private readonly WGMeleeCombatSystem _combat;
@@ -40,12 +37,7 @@ public sealed class WGMeleeOverlay : Overlay
     /// <summary>Narrowest wedge drawn, so a thrusting weapon's single-target heavy still shows.</summary>
     private const float MinWindupArc = 10f;
 
-    /// <summary>Room past a telegraph's reach for its mode mark, in tiles.</summary>
-    private const float Margin = 6f / EyeManager.PixelsPerMeter;
-
-    /// <summary>One shader instance per telegraph drawn in a frame, since each carries its own parameters.</summary>
-    private readonly List<ShaderInstance> _shaders = new();
-    private int _shadersUsed;
+    private readonly WGMeleeTelegraphShaders _telegraphs;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
@@ -53,7 +45,7 @@ public sealed class WGMeleeOverlay : Overlay
     {
         _entities = entities;
         _timing = timing;
-        _prototypes = prototypes;
+        _telegraphs = new WGMeleeTelegraphShaders(prototypes);
         _transform = entities.System<SharedTransformSystem>();
         _sprite = entities.System<SpriteSystem>();
         _combat = entities.System<WGMeleeCombatSystem>();
@@ -63,12 +55,7 @@ public sealed class WGMeleeOverlay : Overlay
     protected override void DisposeBehavior()
     {
         base.DisposeBehavior();
-        foreach (var shader in _shaders)
-        {
-            shader.Dispose();
-        }
-
-        _shaders.Clear();
+        _telegraphs.Dispose();
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -78,7 +65,7 @@ public sealed class WGMeleeOverlay : Overlay
 
         var handle = args.WorldHandle;
         var bounds = args.WorldAABB.Enlarged(2f);
-        _shadersUsed = 0;
+        _telegraphs.Reset();
 
         DrawTelegraphs(handle, args.MapId, bounds);
         DrawAfterimages(handle, args.MapId, bounds, args.Viewport.Eye?.Rotation ?? Angle.Zero);
@@ -120,12 +107,12 @@ public sealed class WGMeleeOverlay : Overlay
                         lowStamina = Math.Clamp((spent - 0.65f) / 0.35f, 0f, 1f);
                 }
 
-                var shader = NextShader();
+                var shader = _telegraphs.Next();
                 shader.SetParameter("kind", 1f);
                 shader.SetParameter("rim_color", parrying ? ParryRim : GuardRim);
                 shader.SetParameter("glint", Math.Clamp(glint, -1f, 1f));
                 shader.SetParameter("low_stamina", lowStamina);
-                DrawShape(handle, shader, position, facing, arc, GuardRadius, time);
+                WGMeleeTelegraphShaders.Draw(handle, shader, position, facing, arc, GuardRadius, time);
             }
 
             if (combatant.WindupWeapon is { } windup)
@@ -133,7 +120,7 @@ public sealed class WGMeleeOverlay : Overlay
                 var (arc, reach, mode) = SwingShape(_entities, _combat, uid, windup);
 
                 var committed = _combat.Committed(uid, combatant, windup);
-                var shader = NextShader();
+                var shader = _telegraphs.Next();
                 shader.SetParameter("kind", 0f);
                 shader.SetParameter("progress", _combat.WindupShare(combatant));
                 shader.SetParameter("commit", _combat.Stat(uid, windup, WGMeleeStat.WindupCommitShare));
@@ -141,7 +128,7 @@ public sealed class WGMeleeOverlay : Overlay
                 shader.SetParameter("fill_color", committed ? CommittedFill : WindupFill);
                 shader.SetParameter("rim_color", WindupRim);
                 shader.SetParameter("mode_color", mode.Color.WithAlpha(0.95f));
-                DrawShape(handle, shader, position, facing, arc, reach, time);
+                WGMeleeTelegraphShaders.Draw(handle, shader, position, facing, arc, reach, time);
             }
         }
     }
@@ -172,20 +159,6 @@ public sealed class WGMeleeOverlay : Overlay
         handle.Modulate = Color.White;
     }
 
-    private void DrawShape(DrawingHandleWorld handle, ShaderInstance shader, Vector2 center, Vector2 facing,
-        float arcDegrees, float radius, float time)
-    {
-        var extent = radius + Margin;
-        shader.SetParameter("extent", extent);
-        shader.SetParameter("facing", facing);
-        shader.SetParameter("half_arc", MathHelper.DegreesToRadians(arcDegrees) / 2f);
-        shader.SetParameter("radius", radius);
-        shader.SetParameter("time", time);
-        handle.UseShader(shader);
-        handle.DrawRect(Box2.CenteredAround(center, new Vector2(extent * 2f)), Color.White);
-        handle.UseShader(null);
-    }
-
     /// <summary>The wedge a heavy blow covers: its arc in degrees, its reach in tiles and its attack mode.</summary>
     public static (float Arc, float Reach, WGMeleeModePrototype Mode) SwingShape(IEntityManager entities,
         WGMeleeCombatSystem combat, EntityUid user, EntityUid weapon)
@@ -194,19 +167,5 @@ public sealed class WGMeleeOverlay : Overlay
         var arc = MathF.Max((float) combat.SwingAngle(user, weapon, melee?.Angle ?? Angle.FromDegrees(60.0)).Degrees,
             MinWindupArc);
         return (arc, combat.SwingRange(user, weapon, melee?.Range ?? 1.5f), combat.CurrentMode(user, weapon));
-    }
-
-    private ShaderInstance NextShader()
-    {
-        if (_shadersUsed == _shaders.Count)
-            _shaders.Add(_prototypes.Index(TelegraphShader).InstanceUnique());
-
-        var shader = _shaders[_shadersUsed++];
-        shader.SetParameter("glint", -1f);
-        shader.SetParameter("low_stamina", 0f);
-        shader.SetParameter("mode", -1f);
-        shader.SetParameter("progress", 0f);
-        shader.SetParameter("commit", 0f);
-        return shader;
     }
 }

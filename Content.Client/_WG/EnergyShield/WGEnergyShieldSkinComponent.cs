@@ -39,5 +39,5 @@ public sealed partial class WGEnergyShieldSkinComponent : Component
     public readonly List<WGEnergyShieldSkinHit> Hits = new();
 }
 
-/// <summary>A hit that rippled the field on one limb.</summary>
-public readonly record struct WGEnergyShieldSkinHit(TargetBodyPart Part, TimeSpan At, bool Through);
+/// <summary>A hit that rippled the field on one limb: its zone, and on a custom body its part, else -1.</summary>
+public readonly record struct WGEnergyShieldSkinHit(TargetBodyPart Part, int Limb, TimeSpan At, bool Through);

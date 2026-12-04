@@ -32,9 +32,14 @@ public record struct WGEnergyShieldBlockAttemptEvent(
 /// <see cref="Through"/> marks a blow the field let through rather than stopped.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class WGEnergyShieldHitEvent(NetEntity wearer, TargetBodyPart part, bool through) : EntityEventArgs
+public sealed class WGEnergyShieldHitEvent(NetEntity wearer, TargetBodyPart part, int limb, bool through)
+    : EntityEventArgs
 {
     public NetEntity Wearer = wearer;
     public TargetBodyPart Part = part;
+
+    /// <summary>The part of a custom body the hit is on (its limb's <c>WGLimbComponent.Order</c>), or -1.</summary>
+    public int Limb = limb;
+
     public bool Through = through;
 }
