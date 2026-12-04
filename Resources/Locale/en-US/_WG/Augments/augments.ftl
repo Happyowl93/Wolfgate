@@ -134,3 +134,5 @@ wg-augment-iatric-monitor = MMC EVT-120 "Kanshi" vitals monitor
 wg-augment-iatric-monitor-desc = A readout behind the eye that shows you your own vitals, like a health analyzer pointed at yourself.
 
 wg-analyzer-cyberware = Cyberware
+
+wg-sandevistan-no-blood = You don't have the blood to feed the Sandevistan.

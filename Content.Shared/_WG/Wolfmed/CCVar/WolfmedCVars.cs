@@ -28,6 +28,21 @@ public sealed class WolfmedCVars
     public static readonly CVarDef<float> EmpBodyDamage =
         CVarDef.Create("wolfmed.emp_body_damage", 120f, CVar.SERVERONLY);
 
+    /// <summary>Health an EMP takes from each cybernetic organ in a body (25 is a whole organ). Zero turns it off.</summary>
+    public static readonly CVarDef<float> EmpCyberOrganDamage =
+        CVarDef.Create("wolfmed.emp_cyber_organ_damage", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Pain an EMP puts in a body's head for each piece of cyberware fitted (cybernetic organ or part); a pain
+    /// inhibitor or reflex booster counts twice. Zero turns it off.
+    /// </summary>
+    public static readonly CVarDef<float> EmpCyberPain =
+        CVarDef.Create("wolfmed.emp_cyber_pain", 10f, CVar.SERVERONLY);
+
+    /// <summary>Most pain one EMP's cyberware feedback adds.</summary>
+    public static readonly CVarDef<float> EmpCyberPainMax =
+        CVarDef.Create("wolfmed.emp_cyber_pain_max", 60f, CVar.SERVERONLY);
+
     /// <summary>
     /// Multiplier on every wound's bleed rate. Applied where the rate is computed, so the analyzer, the spurts
     /// and the bloodstream all see the same slowed figure. 0.3 since playtest 1: one untreated arterial arm cut
@@ -745,11 +760,39 @@ public sealed class WolfmedCVars
         CVarDef.Create("wolfmed.organ_damage_scale", 3.4f, CVar.SERVERONLY);
 
     /// <summary>
-    /// Most health one organ loses to one hit through the reach lines. 3 since playtest 4 (was 5): with organs at 25,
-    /// a heavy hit that reaches an organ needs nine of its kind to fail it, whatever else shares the torso.
+    /// Most health one organ loses to one hit through the reach lines. 4 since the consequence pass (playtest 4 had
+    /// 3, before it 5): with organs at 25, a heavy hit that reaches an organ needs seven of its kind to fail it.
     /// </summary>
     public static readonly CVarDef<float> OrganHitCap =
-        CVarDef.Create("wolfmed.organ_hit_cap", 3f, CVar.SERVERONLY);
+        CVarDef.Create("wolfmed.organ_hit_cap", 4f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// How far a full part's organ reach lines sink, 0 to 1: at 0.6 a torso at its max damage lets through what
+    /// passes 40% of each line. 0 turns the wear off.
+    /// </summary>
+    public static readonly CVarDef<float> OrganReachWear =
+        CVarDef.Create("wolfmed.organ_reach_wear", 0.6f, CVar.SERVERONLY);
+
+    /// <summary>The share of a part's max damage it stores before its reach lines start to sink.</summary>
+    public static readonly CVarDef<float> OrganReachWearStart =
+        CVarDef.Create("wolfmed.organ_reach_wear_start", 0.5f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Chance per second that a simple break in an unsplinted arm or hand drops what that hand holds; a displaced
+    /// break doubles it and a comminuted one triples it. 0 turns it off.
+    /// </summary>
+    public static readonly CVarDef<float> FractureDropChance =
+        CVarDef.Create("wolfmed.fracture_drop_chance", 0.02f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Seconds a Downed body struggles against a grab before the roll, before the Downed do-after slowdown.
+    /// </summary>
+    public static readonly CVarDef<float> GrabResistSeconds =
+        CVarDef.Create("wolfmed.grab_resist_seconds", 3f, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>Chance a Downed body's finished struggle breaks the grab.</summary>
+    public static readonly CVarDef<float> GrabResistChance =
+        CVarDef.Create("wolfmed.grab_resist_chance", 0.5f, CVar.SERVERONLY);
 
     /// <summary>
     /// How much of a hit's organ damage the part's overflow carries, 0 to 1; the share the part stored always counts.

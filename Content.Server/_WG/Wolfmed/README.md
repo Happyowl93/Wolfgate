@@ -147,6 +147,7 @@ Skipped ("dirty-disposed").
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedEmbeddedRemovalSystem.cs`](Wounds/WolfmedEmbeddedRemovalSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedEviscerationSystem.cs`](Wounds/WolfmedEviscerationSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedFluidLossSystem.cs`](Wounds/WolfmedFluidLossSystem.cs)
+- [`Content.Server/_WG/Wolfmed/Wounds/WolfmedFractureGripSystem.cs`](Wounds/WolfmedFractureGripSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedInfectionSystem.cs`](Wounds/WolfmedInfectionSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedInfectionSystem.Spread.cs`](Wounds/WolfmedInfectionSystem.Spread.cs)
 - [`Content.Server/_WG/Wolfmed/Wounds/WolfmedNecrosisSystem.cs`](Wounds/WolfmedNecrosisSystem.cs)
@@ -213,6 +214,7 @@ Skipped ("dirty-disposed").
 - [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedDownedSystem.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedDownedSystem.cs)
 - [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedDyingDepth.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedDyingDepth.cs)
 - [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedExplanationCard.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedExplanationCard.cs)
+- [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedGrabResistSystem.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedGrabResistSystem.cs)
 - [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedNumbTraitComponent.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedNumbTraitComponent.cs)
 - [`Content.Shared/_WG/Wolfmed/Consciousness/WolfmedPainSettleComponent.cs`](../../../Content.Shared/_WG/Wolfmed/Consciousness/WolfmedPainSettleComponent.cs)
 - [`Content.Shared/_WG/Wolfmed/Damage/WolfmedDegradation.cs`](../../../Content.Shared/_WG/Wolfmed/Damage/WolfmedDegradation.cs)
@@ -428,6 +430,7 @@ Skipped ("dirty-disposed").
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedChoiceWindowLayoutTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedChoiceWindowLayoutTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConcussionHandlessTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConcussionHandlessTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConsciousnessTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConsciousnessTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConsequencePassTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedConsequencePassTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedCorpseSpawnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedCorpseSpawnTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedCritHeartbeatTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedCritHeartbeatTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedDamageBridgeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedDamageBridgeTest.cs)
@@ -1594,7 +1597,8 @@ Skipped ("dirty-disposed").
   - GUARD A, Wolfmed routes part damage itself for wound hosts. Component-gated, never IsServer-gated.
   - GUARD B, Wolfmed owns dismemberment for wound hosts.
   - playtest 2: burns never switch a wound host's limb off; its wounds slow it instead.
-  - playtest 2
+  - a wound host's limb switches off at a share of its own max damage
+  - playtest 2, scaled line
 - [`Content.Shared/_Shitmed/Surgery/Conditions/SurgeryWoundedConditionComponent.cs`](../../../Content.Shared/_Shitmed/Surgery/Conditions/SurgeryWoundedConditionComponent.cs)
   - EXT 1
   - EXT 1, the P4-D19 wound-severity window a surgery lists in.
@@ -1679,6 +1683,7 @@ Skipped ("dirty-disposed").
   - CONSC: a wound host's mob state belongs to consciousness, not to a damage total.
   - HOOK 11, wound hosts cross mob-state thresholds on vital-part plus systemic damage.
   - HOOK 11, the health alert's severity lerps off the same number the thresholds use.
+- [`Content.Shared/Movement/Pulling/Systems/PullingSystem.cs`](../../../Content.Shared/Movement/Pulling/Systems/PullingSystem.cs): a Downed body can't crawl out of a grab; it resists instead (WolfmedGrabResistSystem)
 - [`Content.Shared/Movement/Systems/MovementSpeedModifierSystem.cs`](../../../Content.Shared/Movement/Systems/MovementSpeedModifierSystem.cs)
   - playtest 2: Wolfmed's crawl floor goes on after every other modifier (WolfmedCrawlSystem).
   - playtest 2: floor.* not ev.*

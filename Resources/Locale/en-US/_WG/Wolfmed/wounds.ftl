@@ -215,3 +215,8 @@ health-analyzer-part-infection-septic-short = tissue: septic
 health-analyzer-part-infection-local = tissue infection: local
 health-analyzer-part-infection-spreading = tissue infection: spreading
 health-analyzer-part-infection-septic = tissue infection: septic
+
+wolfmed-fracture-grip-arm = arm
+wolfmed-fracture-grip-hand = hand
+wolfmed-fracture-grip-self = Your broken {$limb} gives out and you drop {THE($item)}!
+wolfmed-fracture-grip-others = {CAPITALIZE(THE($user))} winces and drops {THE($item)}.
