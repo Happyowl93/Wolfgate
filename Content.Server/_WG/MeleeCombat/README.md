@@ -10,14 +10,14 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
 | (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, and refunds the raise plus `ParryStaminaRefund`; the exposure is the opening, so a parry grants no riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. A mode with `deflectable: false` (Sunder) isn't deflected: a fresh guard pays the held price and can break. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn at the weapon's own `Angle` and `Range`) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, and a metal scrape heard nearby, played once per windup by the server): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (bright rim) it can't be feinted. A band past the wedge's edge, and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn in full at the weapon's own `Angle` and `Range` with a bright edge sweeping out as the countdown) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, and a metal scrape heard nearby, played once per windup by the server): it only hurts, a heavy on it clashes, and the body turns at `WindupCommitTurnSpeed`. From `FeintCutoffShare` (pulsing rim) it can't be feinted. A mark in the mode's colour and pattern (Slash strokes, Stab chevrons, Strike rings, Sunder teeth), and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
 | (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
 | Dodge | Alt+C while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. Nor can an attack-locked body, or one whose own windup is past `FeintCutoffShare`. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. It can't change during a windup, so a heavy's band, windup and blow all match. |
 
-- **Exposed** (solid orange ring): you take 25% more melee damage, can't guard, and move slower. **Vulnerable**
-  (dashed purple ring) and **riposte ready** (small gold ring) show too; a fighter shows only the first of the three
-  that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
+- **Exposed** (cracked orange shield icon over the head): you take 25% more melee damage, can't guard, and move
+  slower. **Vulnerable** (purple down arrow) and **riposte ready** (gold sword) show too; a fighter shows only the
+  first of the three that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
   take it. A parry or deflection leaves `ParryRecovery` before the next.
 - **Clash**: a heavy blow into a committed heavy windup clashes. Clash power is
   heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon drops from its
@@ -51,6 +51,11 @@ Entry points:
 - `WGMeleeWindupInputSystem` (client): sends the windup instead of an instant heavy blow, swings along the body's
   facing when the windup ends, and owns `WGMeleeOverlay`. The windup caps `MouseRotatorComponent.RotationSpeed` at
   `WindupTurnSpeed`, then `WindupCommitTurnSpeed` past the commit point, and `CanSwing` refuses a released heavy aimed off the facing.
+- `WGMeleeOverlay` (client) draws the telegraphs through the `WGMeleeTelegraph` shader, which snaps every shape to
+  the sprite pixel grid, and the impact effects as pixel blocks. The shared system raises a `WGMeleeEffectEvent` at
+  each guard, parry, deflection, clash, broken guard, dodge and released heavy: predicted for the fighter who caused
+  it and sent by the server to everyone else, like the swing itself. `WGMeleeEffectsSystem` (client) collects them.
+- `WGMeleeStatusIconSystem` (client): exposed, vulnerable and riposte icons over the head (`wgMeleeIcon`).
 - `WGMeleeNpcGuardSystem` (server): the NPC reaction.
 
 Every number is a `WGMeleeStat` in the `wgMeleeTuning` prototype `WGMeleeDefault`. Each one is read through
@@ -94,16 +99,20 @@ scratch for SS14. No code was ported.
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeCombatantComponent.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeCombatantComponent.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Defense.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Defense.cs)
+- [`Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Effects.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Effects.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Moves.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeCombatSystem.Moves.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeEvents.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeEvents.cs)
+- [`Content.Shared/_WG/MeleeCombat/WGMeleeIconPrototype.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeIconPrototype.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleePrototypes.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleePrototypes.cs)
 - [`Content.Shared/_WG/MeleeCombat/WGMeleeStatModifiersComponent.cs`](../../../Content.Shared/_WG/MeleeCombat/WGMeleeStatModifiersComponent.cs)
 
 ### Client
 
+- [`Content.Client/_WG/MeleeCombat/WGMeleeEffectsSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeEffectsSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs)
+- [`Content.Client/_WG/MeleeCombat/WGMeleeStatusIconSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeStatusIconSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeWindupInputSystem.cs)
 
 ### Integration tests
@@ -115,11 +124,18 @@ scratch for SS14. No code was ported.
 
 - [`Resources/Prototypes/_WG/MeleeCombat/guidebook.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/guidebook.yml)
 - [`Resources/Prototypes/_WG/MeleeCombat/modes.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/modes.yml)
+- [`Resources/Prototypes/_WG/MeleeCombat/shaders.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/shaders.yml)
+- [`Resources/Prototypes/_WG/MeleeCombat/status_icons.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/status_icons.yml)
 - [`Resources/Prototypes/_WG/MeleeCombat/tuning.yml`](../../../Resources/Prototypes/_WG/MeleeCombat/tuning.yml)
 
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/MeleeCombat/melee-combat.ftl`](../../../Resources/Locale/en-US/_WG/MeleeCombat/melee-combat.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/MeleeCombat/Shaders/telegraph.swsl`](../../../Resources/Textures/_WG/MeleeCombat/Shaders/telegraph.swsl)
+- [`Resources/Textures/_WG/MeleeCombat/status_icons.rsi/`](../../../Resources/Textures/_WG/MeleeCombat/status_icons.rsi/)
 
 ### Guidebook
 

@@ -34,6 +34,33 @@ public enum WGMeleeDefense : byte
     Clashed,
 }
 
+/// <summary>A moment of a fight the client draws an effect for.</summary>
+public enum WGMeleeEffect : byte
+{
+    Guarded,
+    Parried,
+    Deflected,
+    Clashed,
+    GuardBroken,
+    Dodged,
+    HeavyReleased,
+}
+
+/// <summary>
+/// Tells nearby clients to draw a melee effect. <see cref="Subject"/> is the defender, the dodger or the swinger;
+/// <see cref="Other"/> the body on the other side of the blow; <see cref="Direction"/> the dodge's or swing's heading.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class WGMeleeEffectEvent(WGMeleeEffect effect, NetEntity subject, NetEntity? other, NetEntity? weapon,
+    System.Numerics.Vector2 direction) : EntityEventArgs
+{
+    public WGMeleeEffect Effect = effect;
+    public NetEntity Subject = subject;
+    public NetEntity? Other = other;
+    public NetEntity? Weapon = weapon;
+    public System.Numerics.Vector2 Direction = direction;
+}
+
 /// <summary>Melee keys, bound in the human input context.</summary>
 [KeyFunctions]
 public static class WGMeleeKeys

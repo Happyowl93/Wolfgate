@@ -202,6 +202,7 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         // The guard gives way: the blow lands and leaves the body open.
+        Effect(WGMeleeEffect.GuardBroken, target, attacker, weapon, attacker, Facing(target));
         SetGuarding((target, defender), false);
         Expose(target, defense, Seconds(target, defense, WGMeleeStat.GuardBreakTime));
         _popup.PopupPredicted(Loc.GetString("wg-melee-guard-broken-self"),
@@ -372,6 +373,18 @@ public sealed partial class WGMeleeCombatSystem
     {
         var ev = new WGMeleeDefendedEvent(attacker, weapon, defense);
         RaiseLocalEvent(defender, ref ev);
+
+        // An evasion shows as the dodge's afterimage; the rest strike sparks where the blow met the guard.
+        WGMeleeEffect? effect = defense switch
+        {
+            WGMeleeDefense.Guarded => WGMeleeEffect.Guarded,
+            WGMeleeDefense.Parried => WGMeleeEffect.Parried,
+            WGMeleeDefense.Deflected => WGMeleeEffect.Deflected,
+            WGMeleeDefense.Clashed => WGMeleeEffect.Clashed,
+            _ => null,
+        };
+        if (effect is { } shown)
+            Effect(shown, defender, attacker, weapon, attacker);
     }
 
     #endregion

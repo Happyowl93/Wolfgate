@@ -4,6 +4,7 @@
   name: wg-melee-mode-slash
   description: wg-melee-mode-slash-desc
   color: "#d8dde6"
+  mark: Slash
   damageMultiplier: 1.08
   woundRules:
     WGWolfmedRuleArterialBleedSlash: 0.85
@@ -14,6 +15,7 @@
   name: wg-melee-mode-stab
   description: wg-melee-mode-stab-desc
   color: "#f2d16b"
+  mark: Stab
   convert:
   - from: Slash
     to: Piercing
@@ -32,6 +34,7 @@
   name: wg-melee-mode-blunt
   description: wg-melee-mode-blunt-desc
   color: "#a9c4ff"
+  mark: Strike
   staggerStamina: 0.2
   clashMultiplier: 1.1
   woundRules:
@@ -44,6 +47,7 @@
   name: wg-melee-mode-sunder
   description: wg-melee-mode-sunder-desc
   color: "#5fe0c0"
+  mark: Sunder
   minItemSize: Normal # knives and other small blades don't get it from their damage
   damageMultiplier: 0.8
   armorPenetration: 0.3

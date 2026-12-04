@@ -5,6 +5,7 @@ using Content.Shared.Weapons.Melee.Components;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Client._WG.MeleeCombat;
@@ -18,6 +19,7 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IOverlayManager _overlays = default!;
     [Dependency] private IPlayerManager _player = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -34,7 +36,7 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _transform, _combat));
+        _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _prototypes));
     }
 
     public override void Shutdown()

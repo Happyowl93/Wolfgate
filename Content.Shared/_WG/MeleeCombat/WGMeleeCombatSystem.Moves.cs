@@ -287,6 +287,7 @@ public sealed partial class WGMeleeCombatSystem
         Dirty(uid, combatant);
 
         _audio.PlayPredicted(DodgeSound, uid, uid);
+        Effect(WGMeleeEffect.Dodged, uid, null, null, uid, direction);
         return true;
     }
 

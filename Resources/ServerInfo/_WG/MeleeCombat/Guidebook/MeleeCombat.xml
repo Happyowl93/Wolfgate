@@ -22,20 +22,25 @@
 
   ## Reading the fight
 
-  Fighters show what they are doing on the floor around them:
+  Fighters show what they are about to do on the floor around them:
 
-  - [color=#4fa3ff]Blue wedge[/color]: a raised guard. It flashes [color=#bfe0ff]pale blue[/color] while the parry
-    window is open.
-  - [color=#ff4040]Red wedge[/color]: a heavy blow winding up, as wide and as long as the blow will sweep. It grows
-    until the blow lands. Halfway through it turns a [color=#b80000]darker, solid red[/color] with a metal scrape
-    everyone nearby hears: the blow is committed and can't be jabbed out. Near the end it gains a [color=#ffe0d0]bright rim[/color]: too late to feint. A thin band
-    past its edge shows the blow's [bold]attack mode[/bold] in that mode's colour, so you can tell a Sunder coming.
+  - [color=#4fa3ff]Blue shield edge[/color]: a raised guard. A white glint runs along it while the parry window is
+    open.
+  - [color=#ff4040]Red wedge[/color]: a heavy blow winding up, outlined at its full width and reach from the start. A
+    bright edge sweeps out from the fighter as the countdown; when it reaches the outline the blow lands. It passes a
+    notch halfway, and from there the wedge turns a [color=#b80000]darker red[/color] with a metal scrape everyone
+    nearby hears: the blow is committed and can't be jabbed out. Near the end its outline starts to pulse: too late
+    to feint. Marks in the blow's [bold]attack mode[/bold] colour tell you what is coming: slanted strokes for a
+    Slash, chevrons for a Stab, rings for a Strike, a toothed edge for a Sunder.
 
-  Under that, each fighter shows at most one ring, the most pressing:
+  Sparks fly where a blow meets a guard, brighter for a parry or a deflection, a guard that breaks shatters, a dodge
+  leaves afterimages and a released heavy blow sweeps its arc.
 
-  - [color=#ff9a2e]Solid orange ring[/color]: the fighter is [bold]exposed[/bold].
-  - [color=#b05cff]Dashed purple ring[/color]: the fighter fell for a feint and is [bold]vulnerable[/bold].
-  - [color=#ffd75e]Small gold ring[/color]: the fighter just deflected a heavy blow and their next light blow is a
+  Over each fighter's head, at most one icon shows the most pressing opening:
+
+  - [color=#ff9a2e]Cracked orange shield[/color]: the fighter is [bold]exposed[/bold].
+  - [color=#b05cff]Purple down arrow[/color]: the fighter fell for a feint and is [bold]vulnerable[/bold].
+  - [color=#ffd75e]Gold sword[/color]: the fighter just deflected a heavy blow and their next light blow is a
     [bold]riposte[/bold].
 
   Your stamina is the usual stamina bar. Watch it: the fighter with more of it can keep guarding, swinging and

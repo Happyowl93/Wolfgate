@@ -295,6 +295,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
                     combatant.Releasing = true;
                     EndWindup((attacker, combatant));
+                    Effect(WGMeleeEffect.HeavyReleased, attacker, null, weapon, attacker, Facing(attacker));
                     return true;
                 }
 

@@ -165,6 +165,10 @@ public sealed partial class WGMeleeModePrototype : IPrototype
     [DataField]
     public Color Color = Color.White;
 
+    /// <summary>The pattern a windup in this mode shows, so it reads by shape as well as colour.</summary>
+    [DataField]
+    public WGMeleeModeMark Mark = WGMeleeModeMark.None;
+
     /// <summary>Damage moved from one type to another before the blow lands.</summary>
     [DataField]
     public List<WGDamageConversion> Convert = new();
@@ -205,6 +209,16 @@ public sealed partial class WGMeleeModePrototype : IPrototype
     /// <summary>Wolfmed wound rules this blow opens more easily: rule id to a multiplier on its damage threshold.</summary>
     [DataField]
     public Dictionary<string, float> WoundRules = new();
+}
+
+/// <summary>The pattern on a heavy blow's telegraph. The numbers are the telegraph shader's.</summary>
+public enum WGMeleeModeMark : sbyte
+{
+    None = -1,
+    Slash = 0,
+    Stab = 1,
+    Strike = 2,
+    Sunder = 3,
 }
 
 [DataDefinition]
