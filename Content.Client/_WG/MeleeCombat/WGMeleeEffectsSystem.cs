@@ -1,5 +1,8 @@
 using System.Numerics;
 using Content.Shared._WG.MeleeCombat;
+using Content.Shared.Camera;
+using Robust.Client.GameObjects;
+using Robust.Client.Player;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -33,14 +36,38 @@ public sealed class WGMeleeEffectInstance
     public readonly List<Vector2> Trail = new();
 }
 
+/// <summary>A brief client-local glint fired at a fighter's front when a heavy windup commits.</summary>
+public sealed class WGMeleeCommitGlint
+{
+    public EntityUid Subject;
+    public MapId Map;
+    public Vector2 Origin;
+    public TimeSpan Start;
+    public float Duration;
+}
+
+/// <summary>A short directional sprite recoil jolt on a fighter that was parried, deflected, clashed or broken.</summary>
+internal struct WGMeleeRecoilJolt
+{
+    public Vector2 WorldDirection;
+    public float Strength;
+    public TimeSpan Start;
+    public float Duration;
+}
+
 /// <summary>
-/// Collects the melee effects to draw, from the server for other fighters and from prediction for the local one:
-/// sparks where blows meet guards, shards of a broken guard, a dodger's afterimage and a heavy blow's sweep.
+/// Collects melee effects for the overlays, drives diegetic body language (windup coil-back, guard brace and impact
+/// recoil jolts) and kicks the local player's camera on heavy contacts.
 /// </summary>
 public sealed partial class WGMeleeEffectsSystem : EntitySystem
 {
+    [Dependency] private AnimationPlayerSystem _animation = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPlayerManager _player = default!;
+    [Dependency] private SharedCameraRecoilSystem _cameraRecoil = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private WGMeleeCombatSystem _combat = default!;
 
     /// <summary>Distance from the defender's centre to where a blow meets the guard, in tiles.</summary>
     private const float ContactReach = 0.35f;
@@ -48,17 +75,45 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
     /// <summary>Seconds between afterimages along a dodge.</summary>
     private const float TrailInterval = 0.04f;
 
+    /// <summary>Upstream lunge animation key; body offsets yield while a lunge plays.</summary>
+    private const string MeleeLungeKey = "melee-lunge";
+
+    private const float Pixel = 1f / 32f;
+
     private readonly List<WGMeleeEffectInstance> _active = new();
+    private readonly List<WGMeleeCommitGlint> _commitGlints = new();
+    private readonly Dictionary<EntityUid, TimeSpan> _cuedWindups = new();
+    private readonly Dictionary<EntityUid, WGMeleeRecoilJolt> _recoils = new();
+    private readonly Dictionary<EntityUid, Vector2> _appliedOffsets = new();
+    private readonly List<EntityUid> _stale = new();
+
     private float _trailAccumulator;
     private int _seed;
 
     public IReadOnlyList<WGMeleeEffectInstance> Active => _active;
+    public IReadOnlyList<WGMeleeCommitGlint> CommitGlints => _commitGlints;
 
     public override void Initialize()
     {
         base.Initialize();
         // From the server for others' effects, raised locally for the ones this client predicts.
         SubscribeAllEvent<WGMeleeEffectEvent>(OnEffect);
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        foreach (var (uid, applied) in _appliedOffsets)
+        {
+            if (TryComp<SpriteComponent>(uid, out var sprite))
+                _sprite.SetOffset((uid, sprite), sprite.Offset - applied);
+        }
+
+        _appliedOffsets.Clear();
+        _recoils.Clear();
+        _cuedWindups.Clear();
+        _commitGlints.Clear();
+        _active.Clear();
     }
 
     private void OnEffect(WGMeleeEffectEvent ev)
@@ -80,12 +135,15 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
             Seed = ++_seed,
         };
 
+        EntityUid? otherEnt = null;
         // Sparks fly where the blow met the guard, between the two bodies.
         if (TryGetEntity(ev.Other, out var other) && TryComp<TransformComponent>(other, out var otherXform) &&
             otherXform.MapID == xform.MapID)
         {
+            otherEnt = other;
             var toward = _transform.GetWorldPosition(otherXform) - position;
-            if (toward.LengthSquared() > 1e-4f && ev.Effect != WGMeleeEffect.GuardBroken)
+            if (toward.LengthSquared() > 1e-4f && ev.Effect != WGMeleeEffect.GuardBroken &&
+                ev.Effect != WGMeleeEffect.FeintCaught)
             {
                 instance.Direction = Vector2.Normalize(toward);
                 instance.Origin = position + instance.Direction * ContactReach;
@@ -96,6 +154,75 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
             instance.Trail.Add(position);
 
         _active.Add(instance);
+        ApplyImpactFeedback(ev.Effect, subject.Value, otherEnt, instance.Direction);
+    }
+
+    private void ApplyImpactFeedback(WGMeleeEffect effect, EntityUid subject, EntityUid? other, Vector2 direction)
+    {
+        var dir = direction.LengthSquared() > 1e-4f ? Vector2.Normalize(direction) : Vector2.UnitX;
+        var local = _player.LocalEntity;
+        var localInvolved = local != null && (local == subject || local == other);
+
+        switch (effect)
+        {
+            case WGMeleeEffect.Guarded:
+                AddRecoil(subject, -dir, 1.5f * Pixel, 0.1f);
+                if (local == subject)
+                    _cameraRecoil.KickCamera(subject, -dir * 0.08f);
+                break;
+
+            case WGMeleeEffect.Parried:
+                if (other != null)
+                    AddRecoil(other.Value, dir, 4f * Pixel, 0.18f);
+                AddRecoil(subject, -dir, 1.5f * Pixel, 0.1f);
+                if (localInvolved && local != null)
+                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.18f);
+                break;
+
+            case WGMeleeEffect.Deflected:
+                if (other != null)
+                    AddRecoil(other.Value, dir, 3.5f * Pixel, 0.16f);
+                AddRecoil(subject, -dir, 2f * Pixel, 0.12f);
+                if (localInvolved && local != null)
+                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.16f);
+                break;
+
+            case WGMeleeEffect.Clashed:
+                AddRecoil(subject, -dir, 4f * Pixel, 0.2f);
+                if (other != null)
+                    AddRecoil(other.Value, dir, 4f * Pixel, 0.2f);
+                if (localInvolved && local != null)
+                    _cameraRecoil.KickCamera(local.Value, (local == subject ? -dir : dir) * 0.24f);
+                break;
+
+            case WGMeleeEffect.GuardBroken:
+                AddRecoil(subject, -dir, 4.5f * Pixel, 0.22f);
+                if (localInvolved && local != null)
+                    _cameraRecoil.KickCamera(local.Value, -dir * 0.22f);
+                break;
+
+            case WGMeleeEffect.FeintCaught:
+                AddRecoil(subject, -dir, 2.5f * Pixel, 0.14f);
+                if (local == subject)
+                    _cameraRecoil.KickCamera(subject, -dir * 0.1f);
+                break;
+
+            case WGMeleeEffect.HeavyReleased:
+                if (local == subject)
+                    _cameraRecoil.KickCamera(subject, dir * 0.1f);
+                break;
+        }
+    }
+
+    private void AddRecoil(EntityUid uid, Vector2 worldDir, float strength, float duration)
+    {
+        _recoils[uid] = new WGMeleeRecoilJolt
+        {
+            WorldDirection = worldDir,
+            Strength = strength,
+            Start = _timing.RealTime,
+            Duration = duration,
+        };
     }
 
     private static float DurationOf(WGMeleeEffect effect)
@@ -109,6 +236,8 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
             WGMeleeEffect.GuardBroken => 0.5f,
             WGMeleeEffect.Dodged => 0.4f,
             WGMeleeEffect.HeavyReleased => 0.25f,
+            WGMeleeEffect.Feinted => 0.24f,
+            WGMeleeEffect.FeintCaught => 0.36f,
             _ => 0.3f,
         };
     }
@@ -119,7 +248,15 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
 
         var now = _timing.RealTime;
         _active.RemoveAll(e => (now - e.Start).TotalSeconds > e.Duration || !Exists(e.Subject));
+        _commitGlints.RemoveAll(g => (now - g.Start).TotalSeconds > g.Duration || !Exists(g.Subject));
 
+        UpdateDodgeTrails(frameTime, now);
+        UpdateCommitGlints(now);
+        UpdateBodyLanguage(now);
+    }
+
+    private void UpdateDodgeTrails(float frameTime, TimeSpan now)
+    {
         _trailAccumulator += frameTime;
         if (_trailAccumulator < TrailInterval)
             return;
@@ -133,5 +270,136 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
 
             effect.Trail.Add(_transform.GetWorldPosition(effect.Subject));
         }
+    }
+
+    /// <summary>Spawns a weapon-front glint the frame a visible fighter's windup crosses its commit point.</summary>
+    private void UpdateCommitGlints(TimeSpan now)
+    {
+        var query = EntityQueryEnumerator<WGMeleeCombatantComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var combatant, out var xform))
+        {
+            if (combatant.WindupWeapon is not { } weapon)
+            {
+                _cuedWindups.Remove(uid);
+                continue;
+            }
+
+            if (!_combat.Committed(uid, combatant, weapon))
+                continue;
+
+            if (_cuedWindups.TryGetValue(uid, out var cuedStart) && cuedStart == combatant.WindupStart)
+                continue;
+
+            _cuedWindups[uid] = combatant.WindupStart;
+            var (pos, rot) = _transform.GetWorldPositionRotation(xform);
+            _commitGlints.Add(new WGMeleeCommitGlint
+            {
+                Subject = uid,
+                Map = xform.MapID,
+                Origin = pos + rot.ToWorldVec() * 0.42f,
+                Start = now,
+                Duration = 0.24f,
+            });
+        }
+
+        _stale.Clear();
+        foreach (var uid in _cuedWindups.Keys)
+        {
+            if (!Exists(uid))
+                _stale.Add(uid);
+        }
+
+        foreach (var uid in _stale)
+            _cuedWindups.Remove(uid);
+    }
+
+    /// <summary>
+    /// Applies additive sprite offsets for windup coil-back, guard brace and impact recoils, cleanly restoring each
+    /// fighter's baseline offset when neutral or when a lunge animation runs.
+    /// </summary>
+    private void UpdateBodyLanguage(TimeSpan now)
+    {
+        var timeSec = (float) (now.TotalSeconds % 600d);
+
+        // Expire finished recoils first.
+        _stale.Clear();
+        foreach (var (uid, recoil) in _recoils)
+        {
+            if (!Exists(uid) || (now - recoil.Start).TotalSeconds >= recoil.Duration)
+                _stale.Add(uid);
+        }
+
+        foreach (var uid in _stale)
+            _recoils.Remove(uid);
+
+        var combatants = EntityQueryEnumerator<WGMeleeCombatantComponent, SpriteComponent, TransformComponent>();
+        while (combatants.MoveNext(out var uid, out var combatant, out var sprite, out var xform))
+        {
+            var desiredWorld = Vector2.Zero;
+
+            if (!_animation.HasRunningAnimation(uid, MeleeLungeKey))
+            {
+                var (_, rot) = _transform.GetWorldPositionRotation(xform);
+                var facing = rot.ToWorldVec();
+                var side = new Vector2(-facing.Y, facing.X);
+
+                if (combatant.WindupWeapon is { } weapon)
+                {
+                    var share = _combat.WindupShare(combatant);
+                    // Ease-out pull-back up to 3 sprite pixels opposite the facing direction.
+                    var coil = 1f - (1f - share) * (1f - share);
+                    desiredWorld -= facing * (3f * Pixel * coil);
+
+                    if (_combat.Committed(uid, combatant, weapon))
+                    {
+                        // Subtle high-frequency tension tremor once committed.
+                        var tremor = MathF.Sin(timeSec * 55f) * 0.55f * Pixel;
+                        desiredWorld += side * tremor;
+                    }
+                }
+                else if (combatant.Guarding)
+                {
+                    // Tight forward defensive brace.
+                    desiredWorld += facing * (1.5f * Pixel);
+                }
+
+                if (_recoils.TryGetValue(uid, out var recoil))
+                {
+                    var rt = Math.Clamp((float) (now - recoil.Start).TotalSeconds / recoil.Duration, 0f, 1f);
+                    // Sharp initial knockback that springs smoothly back to zero.
+                    var decay = (1f - rt) * (1f - rt);
+                    desiredWorld += recoil.WorldDirection * (recoil.Strength * decay);
+                }
+            }
+
+            var desiredLocal = desiredWorld.LengthSquared() > 1e-8f && xform.ParentUid.IsValid()
+                ? (-_transform.GetWorldRotation(xform.ParentUid)).RotateVec(desiredWorld)
+                : desiredWorld;
+
+            _appliedOffsets.TryGetValue(uid, out var previous);
+            if ((desiredLocal - previous).LengthSquared() <= 1e-8f)
+                continue;
+
+            _sprite.SetOffset((uid, sprite), sprite.Offset - previous + desiredLocal);
+            if (desiredLocal.LengthSquared() <= 1e-8f)
+                _appliedOffsets.Remove(uid);
+            else
+                _appliedOffsets[uid] = desiredLocal;
+        }
+
+        // Clean up any entities that lost their components or left PVS.
+        _stale.Clear();
+        foreach (var (uid, applied) in _appliedOffsets)
+        {
+            if (Exists(uid) && HasComp<WGMeleeCombatantComponent>(uid))
+                continue;
+
+            if (TryComp<SpriteComponent>(uid, out var sprite))
+                _sprite.SetOffset((uid, sprite), sprite.Offset - applied);
+            _stale.Add(uid);
+        }
+
+        foreach (var uid in _stale)
+            _appliedOffsets.Remove(uid);
     }
 }

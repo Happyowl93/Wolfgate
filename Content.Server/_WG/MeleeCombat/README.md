@@ -110,6 +110,7 @@ scratch for SS14. No code was ported.
 ### Client
 
 - [`Content.Client/_WG/MeleeCombat/WGMeleeEffectsSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeEffectsSystem.cs)
+- [`Content.Client/_WG/MeleeCombat/WGMeleeImpactOverlay.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeImpactOverlay.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHud.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeModeHudSystem.cs)
 - [`Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs`](../../../Content.Client/_WG/MeleeCombat/WGMeleeOverlay.cs)

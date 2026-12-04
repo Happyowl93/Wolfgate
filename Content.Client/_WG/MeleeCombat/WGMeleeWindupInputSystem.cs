@@ -37,12 +37,14 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     {
         base.Initialize();
         _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _prototypes));
+        _overlays.AddOverlay(new WGMeleeImpactOverlay(EntityManager, _timing, _prototypes));
     }
 
     public override void Shutdown()
     {
         base.Shutdown();
         _overlays.RemoveOverlay<WGMeleeOverlay>();
+        _overlays.RemoveOverlay<WGMeleeImpactOverlay>();
     }
 
     /// <summary>

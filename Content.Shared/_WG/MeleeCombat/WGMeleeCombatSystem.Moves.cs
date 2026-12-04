@@ -215,6 +215,7 @@ public sealed partial class WGMeleeCombatSystem
             other.Comp.ParryReadyAt = now + Seconds(other, HeldWeapon(other), WGMeleeStat.ParryCooldown);
             Dirty(other);
             LockAttacks(other, locked);
+            Effect(WGMeleeEffect.FeintCaught, other, uid, weapon, uid, Facing(other));
             _popup.PopupPredicted(Loc.GetString("wg-melee-feinted", ("target", other.Owner), ("user", uid)), other,
                 uid, PopupType.MediumCaution);
             caught = true;
@@ -225,6 +226,7 @@ public sealed partial class WGMeleeCombatSystem
             _stamina.TakeStaminaDamage(uid, -Stat(uid, weapon, WGMeleeStat.FeintCatchRefund), visual: false);
 
         combatant.NextFeint = now + Seconds(uid, weapon, WGMeleeStat.FeintCooldown);
+        Effect(WGMeleeEffect.Feinted, uid, null, weapon, uid, Facing(uid));
         CancelWindup(ent);
         _audio.PlayPredicted(FeintSound, uid, uid);
     }
