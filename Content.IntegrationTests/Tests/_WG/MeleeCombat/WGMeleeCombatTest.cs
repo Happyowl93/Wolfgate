@@ -630,6 +630,40 @@ public sealed class WGMeleeCombatTest
     }
 
     [Test]
+    public async Task HeavyAnsweredInTimeClashes()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair, defenderArmed: true);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            var defenderKnife = combat.HeldWeapon(rig.Defender);
+            var defenderMelee = rig.Entities.GetComponent<MeleeWeaponComponent>(defenderKnife);
+            rig.Att.Releasing = true;
+
+            // A heavy started at the last instant is broken by the one it answers.
+            defenderMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true), Is.False,
+                "A heavy on a fresh windup lands.");
+            Assert.That(rig.Def.WindupWeapon, Is.Null, "It breaks the windup.");
+
+            // One started in answer meets it, well short of its own commit point.
+            defenderMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
+            rig.Def.WindupStart = rig.Now - TimeSpan.FromSeconds(0.25);
+            rig.Def.WindupEnd = rig.Def.WindupStart + TimeSpan.FromSeconds(1);
+            Assert.That(combat.Committed(rig.Defender, rig.Def, defenderKnife), Is.False);
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, true),
+                "A heavy into an answering windup clashes.");
+            Assert.That(rig.Def.WindupWeapon, Is.Null, "The clash breaks the windup.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task RiposteAndExposedDontStack()
     {
         await using var pair = await PoolManager.GetServerClient();

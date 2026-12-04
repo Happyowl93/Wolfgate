@@ -319,6 +319,9 @@ binds:
   key: Space
 - function: WGMeleeDodge
   type: State
+  key: MouseButton4
+- function: WGMeleeDodge # secondary binding, for a mouse without side buttons
+  type: State
   key: C
   mod1: Alt
 - function: WGMeleeCycleMode

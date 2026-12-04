@@ -146,9 +146,9 @@ public sealed partial class WGMeleeCombatSystem
 
         var arc = Stat(target, defense, WGMeleeStat.GuardArc);
 
-        // A heavy blow meeting a committed heavy crosses it.
+        // A heavy blow meeting a heavy under way crosses it.
         if (heavy && defender.WindupWeapon is { } windup && Faces(target, attacker, Stat(target, windup, WGMeleeStat.GuardArc)) &&
-            Committed(target, defender, windup))
+            ClashReady(target, defender, windup))
         {
             Clash(attacker, weapon, target, windup);
             return true;

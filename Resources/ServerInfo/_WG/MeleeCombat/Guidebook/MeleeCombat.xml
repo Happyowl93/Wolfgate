@@ -62,7 +62,7 @@
   A [bold]heavy attack[/bold] does 1.75 times the damage and gets through more armour, but it winds up first. You pay its stamina when you start,
   you move and turn slower while winding up, and everyone nearby sees the red wedge and a warning. The blow lands
   where the wedge points, not wherever your cursor ends up. A blow that lands on you in the first half of the windup
-  knocks you out of it and costs you stamina. Past halfway you are committed: you turn only slowly, and blows still
+  knocks you out of it and costs you stamina, unless it is a heavy blow meeting your own heavy (see clashes below). Past halfway you are committed: you turn only slowly, and blows still
   hurt you but the heavy lands anyway. Jabbing a heavy only stops it if you are quick; later, you trade a light blow
   for a heavy one. You can still feint until the bright rim, about four fifths of the way, which is too late for
   anyone to react to. Heavier and slower weapons wind up longer.
@@ -136,8 +136,9 @@
 
   ## Clashes and disarms
 
-  A heavy blow into a heavy windup that is past halfway (the darker red wedge) [bold]clashes[/bold].
-  Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
+  A heavy blow into a heavy windup facing it [bold]clashes[/bold], unless that windup began only a fifth of a second
+  before. So you can answer a heavy with your own: start it as soon as you see the red wedge, and the two blows
+  meet. Start it at the last instant and theirs just breaks it. Each side's clash power comes from their weapon's damage, its attack mode, whether it is wielded in both hands, and
   how much stamina they have left. If one side is clearly stronger, the weaker weapon is knocked out of its owner's
   hand to the floor at their feet, and they are exposed. Otherwise both fighters reel, lose stamina and can't attack for a moment. Either way the
   heavy blow stops there and hits no one else.

@@ -69,6 +69,7 @@
     # Clash: two heavy blows meet.
     ClashMargin: 1.25
     ClashWieldedBonus: 1.3
+    ClashReadyTime: 0.2 # a heavy started in answer to one meets it; one started at the last instant is broken
     ClashDrawStamina: 15
     ClashAttackLock: 0.8
     # Shield: a raised shield block (which roots you) widens and cheapens the guard.

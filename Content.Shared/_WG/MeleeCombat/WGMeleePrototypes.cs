@@ -117,6 +117,8 @@ public enum WGMeleeStat : byte
     ClashWieldedBonus,
     /// <summary>Stamina each side loses in a drawn clash.</summary>
     ClashDrawStamina,
+    /// <summary>Seconds into a windup from which a heavy blow on it clashes instead of breaking it.</summary>
+    ClashReadyTime,
     /// <summary>Seconds each side can't attack after a clash.</summary>
     ClashAttackLock,
     /// <summary>Degrees a raised shield block adds to the guard cone; read with the shield as the weapon.</summary>

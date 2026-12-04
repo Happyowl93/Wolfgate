@@ -118,6 +118,16 @@ public sealed partial class WGMeleeCombatSystem
         return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.WindupCommitShare);
     }
 
+    /// <summary>
+    /// Whether a heavy blow on this windup clashes: once it is committed, or has run <see cref="WGMeleeStat.ClashReadyTime"/>,
+    /// so a heavy started in answer to another meets it instead of being broken by it.
+    /// </summary>
+    public bool ClashReady(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
+    {
+        return Committed(uid, combatant, weapon) ||
+               _timing.CurTime - combatant.WindupStart >= Seconds(uid, weapon, WGMeleeStat.ClashReadyTime);
+    }
+
     /// <summary>Whether a windup is too far along to feint; too late, too, for a foe to react to.</summary>
     public bool FeintLocked(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
     {
