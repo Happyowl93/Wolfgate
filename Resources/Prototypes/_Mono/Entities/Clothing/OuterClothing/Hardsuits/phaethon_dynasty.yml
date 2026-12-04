@@ -213,10 +213,10 @@
     modifiers:
       coefficients:
         # WOLFGATE(ArmorBalance): sidegrade pass.
-        Blunt: 0.75
-        Slash: 0.75
-        Piercing: 0.7
-        Heat: 0.7
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.55
+        Heat: 0.75
         Radiation: 0.1
         Caustic: 0.5
   - type: Item
