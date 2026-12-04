@@ -28,6 +28,7 @@
     ExposedTime: 2
     ExposedDamageBonus: 0.25
     ExposedSpeed: 0.75
+    ParryAutoDefendTime: 0.3
     RiposteTime: 1.5
     RiposteDamageBonus: 0.3
     # Swings: light blows are cheap and instant, heavy ones wind up first.
@@ -40,10 +41,11 @@
     HeavyDamageMultiplier: 1.75
     HeavyArmorPenetration: 0.15
     InterruptStamina: 10
-    WindupCommitShare: 0.5 # past this a blow still hurts but the heavy keeps coming, a heavy on it clashes, and it turns slowly
-    FeintCutoffShare: 0.8 # too late to react to, so a guard has to be raised before the defender knows it's real
-    WindupTurnSpeed: 180
+    WindupCommitShare: 0.6 # past this a blow still hurts but the heavy keeps coming, can't be feinted or dodged out of, and turns slowly
+    WindupTurnSpeed: 240
     WindupCommitTurnSpeed: 90
+    HeavyLungeDistance: 0.65
+    HeavyLungeSpeed: 7
     HeavyGuardDrain: 1.5 # a held guard pays more for a heavy blow; a fresh one deflects it
     # Deflect: guard raised just before a heavy blow turns it aside.
     DeflectGuardCost: 0.5
@@ -58,9 +60,9 @@
     DodgeSpeed: 9
     DodgeEvadeTime: 0.3
     DodgeEvadeRefund: 6
-    # Feint: break off a windup to catch a guard raised against it.
+    # Feint: break off a windup to catch a guard or dodge spent against it.
     FeintStaminaCost: 4
-    FeintCooldown: 4
+    FeintCooldown: 2.5
     FeintVulnerableTime: 2.5
     FeintGuardMemory: 0.2
     FeintCatchRefund: 8

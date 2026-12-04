@@ -17,6 +17,9 @@ public sealed partial class WGMeleeCombatSystem
     /// <summary>The mode of a weapon that offers none, so a blow always has one.</summary>
     private static readonly WGMeleeModePrototype NoMode = new();
 
+    /// <summary>Grace period at the start of a windup so transitioning from Guard doesn't immediately self-feint.</summary>
+    private static readonly TimeSpan FeintMinTime = TimeSpan.FromSeconds(0.12);
+
     #region Windup
 
     private void OnWindupStart(WGHeavyWindupStartEvent msg, EntitySessionEventArgs args)
@@ -33,7 +36,7 @@ public sealed partial class WGMeleeCombatSystem
             !CanFight(user) || IsAttackLocked(user) || melee.NextAttack > _timing.CurTime)
             return false;
 
-        var cost = SwingCost(user, weapon, WGMeleeStat.HeavyStaminaCost);
+        var cost = SwingCost(user, weapon, WGMeleeStat.HeavyStaminaCost, heavy: true);
         if (!CanAfford(user, cost))
         {
             TooTired(user);
@@ -63,12 +66,6 @@ public sealed partial class WGMeleeCombatSystem
         SetTurnSpeed(user, Stat(user, weapon, WGMeleeStat.WindupTurnSpeed));
 
         _audio.PlayPredicted(WindupSound, user, user);
-        // A weapon with no attack modes has no mode to name.
-        var mode = CurrentMode(user, weapon);
-        var popup = mode == NoMode
-            ? Loc.GetString("wg-melee-windup-plain", ("user", user), ("weapon", weapon))
-            : Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon), ("mode", Loc.GetString(mode.Name)));
-        _popup.PopupPredicted(null, popup, user, user, PopupType.SmallCaution);
         return true;
     }
 
@@ -128,10 +125,10 @@ public sealed partial class WGMeleeCombatSystem
                _timing.CurTime - combatant.WindupStart >= Seconds(uid, weapon, WGMeleeStat.ClashReadyTime);
     }
 
-    /// <summary>Whether a windup is too far along to feint; too late, too, for a foe to react to.</summary>
+    /// <summary>Whether a windup is too far along to feint or dodge-cancel: same boundary as commit.</summary>
     public bool FeintLocked(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
     {
-        return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.FeintCutoffShare);
+        return Committed(uid, combatant, weapon);
     }
 
     /// <summary>Caps how fast a body steered by the mouse turns, in degrees per second.</summary>
@@ -170,6 +167,9 @@ public sealed partial class WGMeleeCombatSystem
             return;
 
         var now = _timing.CurTime;
+        if (now - combatant.WindupStart < FeintMinTime)
+            return;
+
         if (now < combatant.NextFeint)
         {
             _popup.PopupClient(Loc.GetString("wg-melee-feint-cooldown"), uid, uid, PopupType.Small);
@@ -202,9 +202,15 @@ public sealed partial class WGMeleeCombatSystem
 
         foreach (var other in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(uid).Coordinates, range))
         {
-            // A guard raised against this windup, still up or only just dropped: a parry tap is caught too.
-            if (other.Owner == uid || other.Comp.GuardRaisedAt < combatant.WindupStart || now < other.Comp.EvadeUntil ||
-                !other.Comp.Guarding && now - other.Comp.GuardLoweredAt > memory || !Faces(uid, other, arc))
+            if (other.Owner == uid || !Faces(uid, other, arc))
+                continue;
+
+            // A guard raised or a dodge spent against this windup, still active or only just ended.
+            var guarded = other.Comp.GuardRaisedAt >= combatant.WindupStart &&
+                          (other.Comp.Guarding || now - other.Comp.GuardLoweredAt <= memory);
+            var dodged = other.Comp.DodgeStartedAt >= combatant.WindupStart &&
+                         (now < other.Comp.EvadeUntil || now - other.Comp.EvadeUntil <= memory);
+            if (!guarded && !dodged)
                 continue;
 
             var status = Status(other);
@@ -213,6 +219,8 @@ public sealed partial class WGMeleeCombatSystem
             Dirty(other, status);
             other.Comp.ParryWindowEnd = now;
             other.Comp.ParryReadyAt = now + Seconds(other, HeldWeapon(other), WGMeleeStat.ParryCooldown);
+            if (dodged && now < other.Comp.EvadeUntil)
+                other.Comp.EvadeUntil = now;
             Dirty(other);
             LockAttacks(other, locked);
             Effect(WGMeleeEffect.FeintCaught, other, uid, weapon, uid, Facing(other));
@@ -235,21 +243,14 @@ public sealed partial class WGMeleeCombatSystem
 
     #region Dodge
 
-    /// <summary>Dashes the way the body is moving, or straight back, and slips blows for a moment.</summary>
+    /// <summary>Dashes the way the body is moving (or slips in place when weightless) and evades blows for a moment.</summary>
     public bool TryDodge(EntityUid uid)
     {
         if (!TryComp<WGMeleeCombatantComponent>(uid, out var combatant) || !CanFight(uid))
             return false;
 
-        if (_gravity.IsWeightless(uid))
-        {
-            NotReady(uid);
-            _popup.PopupClient(Loc.GetString("wg-melee-dodge-weightless"), uid, uid, PopupType.Small);
-            return false;
-        }
-
-        // A body reeling from a parry, deflection, clash or feint can't slip away from the punish, and a heavy past
-        // its feint cutoff is coming.
+        // A body reeling from a parry, deflection, clash or feint can't slip away from the punish, and a committed
+        // heavy can't be dodge-cancelled.
         var now = _timing.CurTime;
         if (now < combatant.NextDodge || IsAttackLocked(uid) ||
             combatant.WindupWeapon is { } windup && FeintLocked(uid, combatant, windup))
@@ -281,18 +282,23 @@ public sealed partial class WGMeleeCombatSystem
         if (combatant.Guarding)
             SetGuarding((uid, combatant), false);
 
-        _throwing.TryThrow(uid,
-            direction * Stat(uid, weapon, WGMeleeStat.DodgeDistance),
-            Stat(uid, weapon, WGMeleeStat.DodgeSpeed),
-            user: null,
-            pushbackRatio: 0,
-            friction: null,
-            compensateFriction: false,
-            recoil: false,
-            animated: false,
-            playSound: false,
-            doSpin: false);
+        // With gravity, dash in the wish direction; in zero-G, slip in place for the evade window without free thrust.
+        if (!_gravity.IsWeightless(uid))
+        {
+            _throwing.TryThrow(uid,
+                direction * Stat(uid, weapon, WGMeleeStat.DodgeDistance),
+                Stat(uid, weapon, WGMeleeStat.DodgeSpeed),
+                user: null,
+                pushbackRatio: 0,
+                friction: null,
+                compensateFriction: false,
+                recoil: false,
+                animated: false,
+                playSound: false,
+                doSpin: false);
+        }
 
+        combatant.DodgeStartedAt = now;
         combatant.EvadeUntil = now + Seconds(uid, weapon, WGMeleeStat.DodgeEvadeTime);
         combatant.EvadeRefund = true;
         Exert(combatant);
@@ -306,11 +312,14 @@ public sealed partial class WGMeleeCombatSystem
         return true;
     }
 
-    /// <summary>Dodges only while moving, the way the body is going.</summary>
-    private void OnDodgeKey(EntityUid uid)
+    /// <summary>Dodges only while moving in combat mode, consuming the key so it doesn't trigger non-combat UI.</summary>
+    private bool OnDodgeKey(EntityUid uid)
     {
-        if (_mover.GetWishDir(uid).LengthSquared() > 1e-4f)
-            TryDodge(uid);
+        if (!CanFight(uid) || _mover.GetWishDir(uid).LengthSquared() <= 1e-4f)
+            return false;
+
+        TryDodge(uid);
+        return true;
     }
 
     #endregion

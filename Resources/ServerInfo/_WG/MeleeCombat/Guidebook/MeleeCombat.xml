@@ -27,16 +27,16 @@
   - [color=#4fa3ff]Blue shield edge[/color]: a raised guard. A white glint runs along it while the parry window is
     open.
   - [color=#ff4040]Red wedge[/color]: a heavy blow winding up, outlined at its full width and reach from the start. A
-    bright edge sweeps out from the fighter as the countdown; when it reaches the outline the blow lands. It passes a
-    notch halfway, and from there the wedge turns a [color=#b80000]darker red[/color] with a metal scrape everyone
-    nearby hears: the blow is committed and can't be jabbed out. Near the end its outline starts to pulse: too late
-    to feint. Marks in the blow's [bold]attack mode[/bold] colour tell you what is coming: slanted strokes for a
-    Slash, chevrons for a Stab, rings for a Strike, a toothed edge for a Sunder.
+    bright edge sweeps out from the fighter as the countdown; when it reaches the outline the blow lands. Once it passes
+    the commit notch, the wedge turns a [color=#b80000]darker red[/color], its outline pulses, and a metal scrape sounds
+    nearby: the blow is committed and can no longer be jabbed out, feinted or dodged out of. Marks in the blow's
+    [bold]attack mode[/bold] colour tell you what is coming: slanted strokes for a Slash, chevrons for a Stab, rings for
+    a Strike, a toothed edge for a Sunder.
 
   Sparks fly where a blow meets a guard, brighter for a parry or a deflection, a guard that breaks shatters, a dodge
   leaves afterimages and a released heavy blow sweeps its arc.
 
-  Over each fighter's head, at most one icon shows the most pressing opening:
+  Over each fighter's head, icons show their current openings:
 
   - [color=#ff9a2e]Cracked orange shield[/color]: the fighter is [bold]exposed[/bold].
   - [color=#b05cff]Purple down arrow[/color]: the fighter fell for a feint and is [bold]vulnerable[/bold].
@@ -59,13 +59,13 @@
   Light swings cost a little stamina each and land at once. They are how you press an opponent and how you punish
   one who is exposed.
 
-  A [bold]heavy attack[/bold] does 1.75 times the damage and gets through more armour, but it winds up first. You pay its stamina when you start,
-  you move and turn slower while winding up, and everyone nearby sees the red wedge and a warning. The blow lands
-  where the wedge points, not wherever your cursor ends up. A blow that lands on you in the first half of the windup
-  knocks you out of it and costs you stamina, unless it is a heavy blow meeting your own heavy (see clashes below). Past halfway you are committed: you turn only slowly, and blows still
-  hurt you but the heavy lands anyway. Jabbing a heavy only stops it if you are quick; later, you trade a light blow
-  for a heavy one. You can still feint until the bright rim, about four fifths of the way, which is too late for
-  anyone to react to. Heavier and slower weapons wind up longer.
+  A [bold]heavy attack[/bold] does 1.75 times the damage and gets through more armour, stepping forward slightly on
+  release when grounded, but it winds up first. You pay its stamina when you start, you move and turn slower while
+  winding up, and everyone nearby sees the red wedge. The blow lands where the wedge points, not wherever your cursor
+  ends up. A blow that lands on you before the commit notch knocks you out of it and costs you stamina, unless it is a
+  heavy blow meeting your own heavy (see clashes below). Past the commit notch you are committed: you turn only slowly,
+  you can no longer feint or dodge out of it, and blows still hurt you but the heavy lands anyway. Jabbing a heavy only
+  stops it if you are quick; later, you trade a light blow for a heavy one. Heavier and slower weapons wind up longer.
 
   ## Guarding
 
@@ -93,16 +93,13 @@
   Raising your guard opens a short [bold]parry window[/bold], about a quarter of a second, at most once a second,
   and only if you have a little stamina left: an exhausted fighter can still guard but can't parry. A
   light blow that lands inside it is parried: the attacker is exposed, can't attack or dodge for a moment, slows down and
-  loses stamina, and you get back what raising your guard cost and a little more. The exposed attacker is your
-  opening. After a parry or a deflection you can parry again a moment later, not at once.
-
-  A heavy blow that lands inside the parry window can't be thrown back, but it is [bold]deflected[/bold]: your guard
-  turns it aside for half the usual guard cost, a third of what holding guard against it would cost, and gives back
-  what raising it cost. The attacker staggers, loses some stamina and can't attack for a moment, and the blow stops
-  there: it cleaves no one else beside you. Nobody is disarmed. A deflection always holds, even when it costs more
-  stamina than you have left. For the next second and a half your next light blow is a [bold]riposte[/bold]: it does
-  30% more damage and can't be parried. That bonus replaces the exposed bonus rather than adding to it, and a heavy
-  blow doesn't take it.
+  loses stamina, and you get back what raising your guard cost and a little more. A heavy blow that lands inside the
+  parry window is [bold]deflected[/bold]: your guard turns it aside for half the usual guard cost (a third of what
+  holding guard against it would cost) and gives back what raising it cost, and the attacker staggers; a deflection
+  always holds, even when it costs more stamina than you have left. Either way, for the next second and a half your next
+  light blow is a [bold]riposte[/bold] (+30% damage, unparryable, replacing the exposed bonus rather than stacking with
+  it), and for a brief instant blows from other attackers are turned aside automatically so you aren't clipped mid-parry
+  in a 2v1. After a parry or a deflection you can parry again a moment later, not at once.
 
   A [bold]Sunder[/bold] heavy can't be deflected: a fresh guard pays for it as a held one would, and it can break.
   Read the band on its wedge and dodge it, clash it or step out of reach.
@@ -116,23 +113,19 @@
 
   ## Feints
 
-  Press guard during your own heavy windup to [bold]feint[/bold]: the windup ends without a blow. The heavy's stamina
-  is already spent and the feint costs a little more, though a feint that catches someone gives most of it back. Anyone in front of you, up to half a tile past your
-  weapon's reach, who raised their guard after your windup began, and is still holding it or dropped it only a
-  moment ago, loses their parry, can't attack or dodge for a moment, and is left [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A quick parry tap
-  against the windup is caught too. A feint has its own cooldown, so you can't feint every heavy, and it only works
-  until the bright rim shows; after that the blow is coming.
-
-  The rim shows too late to react to, so a defender has to commit to a guard before they know whether the heavy is
-  real. Against a fighter who guards every heavy early, a feint and then a real blow wins.
+  Press guard during your own heavy windup (before commit) to [bold]feint[/bold]: the windup ends without a blow. The
+  heavy's stamina is already spent and the feint costs a little more, though a feint that catches someone gives most of
+  it back. Anyone in front of you, up to half a tile past your weapon's reach, who raised their guard or dodged against
+  your windup (and is still doing so or just finished) loses their parry or evade window, can't attack or dodge for a
+  moment, and is left [bold]vulnerable[/bold] for a few seconds: they can't parry and their guard costs twice as much. A
+  feint has its own cooldown, so you can't feint every heavy, and once the blow commits it can't be taken back.
 
   ## Dodging
 
-  Press dodge while moving to dash a short way in that direction. For a moment blows miss you completely, and the
-  first blow you slip gives you a little stamina back. Each dodge soon after the last costs more stamina, so dodging
-  works for escaping one blow, not for dancing around a whole fight. A dodge needs footing: with no gravity there is
-  nothing to push off. You can't dodge while reeling from a parry, deflection, clash or feint, and once your own heavy
-  shows its bright rim you can't dodge out of it either.
+  Press dodge while moving to dash a short way in that direction (or slip in place when weightless). For a moment blows
+  miss you completely, and the first blow you slip gives you a little stamina back. Each dodge soon after the last costs
+  more stamina, so dodging works for escaping one blow, not for dancing around a whole fight. You can't dodge while
+  reeling from a parry, deflection, clash or feint, and once your own heavy commits you can't dodge out of it either.
 
   ## Clashes and disarms
 
@@ -150,15 +143,16 @@
   the held weapon's mode; hover it for the details, or click it to switch. Examining a weapon also names its mode.
   Each weapon remembers its own mode. A heavy keeps the mode it was wound up in; you can't switch mid-swing.
 
-  - [bold]Slash[/bold]: draws the edge across. Slightly more damage, best against unarmoured targets. Opens arteries
-    and cuts tendons more easily.
-  - [bold]Stab[/bold]: thrusts the point. Turns much of a blade's slashing into piercing, gets through some armour,
-    winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
+  - [bold]Slash[/bold]: draws the edge across in a wider arc. Slightly more damage, best against unarmoured targets.
+    Opens arteries and cuts tendons more easily.
+  - [bold]Stab[/bold]: thrusts the point farther in a narrow line. Turns much of a blade's slashing into piercing, gets
+    through some armour, winds up faster and drains guards less. Finds organs and deep bleeds. Weaker in a clash.
   - [bold]Strike[/bold]: crushes and staggers. Every blow that lands also tires the target, and it rattles skulls and
     joints into concussions and dislocations. Stronger in a clash.
-  - [bold]Sunder[/bold]: hacks at armour and guards. Deep armour penetration, twice the guard drain, and a heavy
-    blow no guard can deflect, but less damage to flesh, a slower windup and a higher stamina cost. Strongest in a clash. Only weapons of normal size or
-    larger, or ones made to be wielded in both hands, can sunder; knives and fists can't.
+  - [bold]Sunder[/bold]: heavy blows hack at armour and guards with deep armour penetration, twice the guard drain, and
+    no deflection, at the cost of less flesh damage, a slower windup and more stamina; light swings are unchanged.
+    Strongest in a clash. Only weapons of normal size or larger, or ones made to be wielded in both hands, can sunder;
+    knives and fists can't.
 
   The wounds each mode favours are described in [textlink="Wounds" link="WGWounds"].
 

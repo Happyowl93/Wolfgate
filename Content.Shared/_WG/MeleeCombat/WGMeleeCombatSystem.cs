@@ -224,6 +224,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             return;
 
         status.AttackLockUntil = until;
+        status.AttackLockedTick = _timing.CurTick;
         Dirty(uid, status);
     }
 
@@ -245,8 +246,14 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
     private void OnStatusAttackAttempt(EntityUid uid, WGMeleeStatusComponent status, AttackAttemptEvent args)
     {
-        if (_timing.CurTime < status.AttackLockUntil)
-            args.Cancel();
+        if (_timing.CurTime >= status.AttackLockUntil)
+            return;
+
+        // Let an in-flight heavy cleave finish resolving against its remaining targets on the tick a deflection locked it.
+        if (args.Target != null && status.AttackLockedTick == _timing.CurTick)
+            return;
+
+        args.Cancel();
     }
 
     private void OnStatusAttacked(EntityUid uid, WGMeleeStatusComponent status, AttackedEvent args)
@@ -295,6 +302,24 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
                     combatant.Releasing = true;
                     EndWindup((attacker, combatant));
+                    if (!_gravity.IsWeightless(attacker))
+                    {
+                        var lunge = Stat(attacker, weapon, WGMeleeStat.HeavyLungeDistance);
+                        if (lunge > 0f)
+                        {
+                            _throwing.TryThrow(attacker,
+                                Facing(attacker) * lunge,
+                                Stat(attacker, weapon, WGMeleeStat.HeavyLungeSpeed),
+                                user: null,
+                                pushbackRatio: 0,
+                                friction: null,
+                                compensateFriction: false,
+                                recoil: false,
+                                animated: false,
+                                playSound: false,
+                                doSpin: false);
+                        }
+                    }
                     Effect(WGMeleeEffect.HeavyReleased, attacker, null, weapon, attacker, Facing(attacker));
                     return true;
                 }
@@ -305,7 +330,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                 if (combatant.WindupWeapon != null)
                     return false;
 
-                var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost);
+                var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost, heavy: false);
                 if (CanAfford(attacker, cost))
                     return true;
 
@@ -324,7 +349,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
         if (attack is LightAttackEvent)
         {
-            var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost) * swings;
+            var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost, heavy: false) * swings;
             if (cost > 0f)
                 _stamina.TakeStaminaDamage(attacker, cost, visual: false, immediate: false);
         }
@@ -340,9 +365,27 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             Dirty(attacker, combatant);
     }
 
-    private float SwingCost(EntityUid user, EntityUid weapon, WGMeleeStat stat)
+    private float SwingCost(EntityUid user, EntityUid weapon, WGMeleeStat stat, bool heavy)
     {
-        return Stat(user, weapon, stat) * CurrentMode(user, weapon).StaminaMultiplier;
+        var mode = CurrentMode(user, weapon);
+        var mult = mode.HeavyOnly && !heavy ? 1f : mode.StaminaMultiplier;
+        return Stat(user, weapon, stat) * mult;
+    }
+
+    /// <summary>Weapon reach after the active attack mode's spacing multiplier.</summary>
+    public float SwingRange(EntityUid user, EntityUid weapon, float baseRange)
+    {
+        return HasComp<WGMeleeCombatantComponent>(user)
+            ? baseRange * CurrentMode(user, weapon).RangeMultiplier
+            : baseRange;
+    }
+
+    /// <summary>Weapon heavy arc after the active attack mode's spacing multiplier.</summary>
+    public Angle SwingAngle(EntityUid user, EntityUid weapon, Angle baseAngle)
+    {
+        return HasComp<WGMeleeCombatantComponent>(user)
+            ? baseAngle * CurrentMode(user, weapon).AngleMultiplier
+            : baseAngle;
     }
 
     private bool CanAfford(EntityUid uid, float cost)
@@ -378,7 +421,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             damage.DamageDict[conversion.To] = damage.DamageDict.GetValueOrDefault(conversion.To) + moved;
         }
 
-        var multiplier = mode.DamageMultiplier;
+        var multiplier = mode.HeavyOnly && !ent.Comp.Releasing ? 1f : mode.DamageMultiplier;
         if (ent.Comp.Releasing)
             multiplier *= Stat(ent, args.Weapon, WGMeleeStat.HeavyDamageMultiplier);
         if (Riposting(ent.Comp))
@@ -638,8 +681,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     system.GuardKey(uid, down);
                     break;
                 case MeleeKey.Dodge when down:
-                    system.OnDodgeKey(uid);
-                    break;
+                    return system.OnDodgeKey(uid);
                 case MeleeKey.CycleMode when down:
                     system.CycleMode(uid);
                     break;

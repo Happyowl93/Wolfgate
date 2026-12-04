@@ -517,7 +517,11 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             }
 
             // Mono - except specifically user
-            DoLungeAnimation(attacker, user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
+            // WOLFGATE(MeleeCombat) START: attack modes adjust weapon reach and heavy arc
+            DoLungeAnimation(attacker, user, weaponUid, _wgMeleeCombat.SwingAngle(attacker, weaponUid, weapon.Angle),
+                TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)),
+                _wgMeleeCombat.SwingRange(attacker, weaponUid, weapon.Range), animation);
+            // WOLFGATE END
         }
 
         _wgMeleeCombat.OnSwing(attacker, weaponUid, attack, swings); // WOLFGATE(MeleeCombat): a swing costs stamina and drops the guard
@@ -545,7 +549,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             !HasComp<DamageableComponent>(target) ||
             !TryComp(target, out TransformComponent? targetXform) ||
             // Not in LOS.
-            !InRange(user, target.Value, component.Range, session))
+            !InRange(user, target.Value, _wgMeleeCombat.SwingRange(user, meleeUid, component.Range), session)) // WOLFGATE(MeleeCombat): attack modes adjust reach
         {
             // Leave IsHit set to true, because the only time it's set to false
             // is when a melee weapon is examined. Misses are inferred from an
@@ -662,7 +666,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         var userPos = TransformSystem.GetWorldPosition(userXform);
         var direction = targetMap.Position - userPos;
-        var distance = Math.Min(component.Range, direction.Length());
+        var distance = Math.Min(_wgMeleeCombat.SwingRange(user, meleeUid, component.Range), direction.Length()); // WOLFGATE(MeleeCombat): attack modes adjust reach
 
         var damage = GetDamage(meleeUid, user, component);
         var entities = GetEntityList(ev.Entities);
@@ -703,7 +707,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             if (ArcRaySuccessful(entities[i],
                     userPos,
                     direction.ToWorldAngle(),
-                    component.Angle,
+                    _wgMeleeCombat.SwingAngle(user, meleeUid, component.Angle), // WOLFGATE(MeleeCombat): attack modes adjust heavy arc
                     distance,
                     userXform.MapID,
                     user,

@@ -144,6 +144,14 @@ public sealed partial class WGMeleeCombatSystem
             return true;
         }
 
+        // Brief all-around auto-defend after a parry or deflection against other attackers in 1vX fights.
+        if (now < defender.AutoDefendUntil && attacker != defender.AutoDefendSource)
+        {
+            _audio.PlayPredicted(GuardSound, target, attacker);
+            Defended(target, attacker, weapon, WGMeleeDefense.Guarded);
+            return true;
+        }
+
         var arc = Stat(target, defense, WGMeleeStat.GuardArc);
 
         // A heavy blow meeting a heavy under way crosses it.
@@ -231,8 +239,8 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A light blow met fresh: the attacker is thrown open, already the opening a riposte would give, and the defender
-    /// catches its breath.
+    /// A light blow met fresh: the attacker is thrown open, the defender catches its breath, and the defender's next
+    /// light blow is a riposte.
     /// </summary>
     private void Parry(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
@@ -245,6 +253,9 @@ public sealed partial class WGMeleeCombatSystem
 
         defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
         defender.Comp.ParryWindowEnd = now;
+        defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
+        defender.Comp.AutoDefendUntil = now + Seconds(defender, defense, WGMeleeStat.ParryAutoDefendTime);
+        defender.Comp.AutoDefendSource = attacker;
         Dirty(defender);
 
         _audio.PlayPredicted(ParrySound, defender, attacker);
@@ -254,19 +265,21 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A heavy blow turned aside by a fresh guard: the attacker staggers, the swing goes no further, the guard holds
-    /// cheaply and gets back what raising it cost, and the defender's next light blow is a riposte.
+    /// A heavy blow turned aside by a fresh guard: the attacker staggers, the guard holds cheaply and gets back what
+    /// raising it cost, and the defender's next light blow is a riposte.
     /// </summary>
     private void Deflect(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
-        StopSwing(attacker);
+        var now = _timing.CurTime;
         _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.GuardRaiseCost), visual: false);
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.DeflectAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
 
-        defender.Comp.ParryWindowEnd = _timing.CurTime;
-        defender.Comp.ParryReadyAt = _timing.CurTime + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
-        defender.Comp.RiposteUntil = _timing.CurTime + Seconds(defender, defense, WGMeleeStat.RiposteTime);
+        defender.Comp.ParryWindowEnd = now;
+        defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
+        defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
+        defender.Comp.AutoDefendUntil = now + Seconds(defender, defense, WGMeleeStat.ParryAutoDefendTime);
+        defender.Comp.AutoDefendSource = attacker;
         Dirty(defender);
 
         _audio.PlayPredicted(ParrySound, defender, attacker);

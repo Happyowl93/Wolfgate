@@ -45,7 +45,9 @@ public enum WGMeleeStat : byte
     ExposedDamageBonus,
     /// <summary>Movement multiplier while exposed.</summary>
     ExposedSpeed,
-    /// <summary>Seconds a riposte stays ready after a parry.</summary>
+    /// <summary>Seconds after a successful parry or deflection during which blows from other attackers are turned aside.</summary>
+    ParryAutoDefendTime,
+    /// <summary>Seconds a riposte stays ready after a parry or deflection.</summary>
     RiposteTime,
     /// <summary>Extra share of damage on a riposte.</summary>
     RiposteDamageBonus,
@@ -68,16 +70,18 @@ public enum WGMeleeStat : byte
     /// <summary>Stamina lost when a blow breaks a windup.</summary>
     InterruptStamina,
     /// <summary>
-    /// Share of a windup past which it's committed: a blow that lands no longer breaks it, a heavy blow on it clashes, and
-    /// turning slows.
+    /// Share of a windup past which it's committed: a blow that lands no longer breaks it, it can no longer be feinted
+    /// or dodge-cancelled, and turning slows.
     /// </summary>
     WindupCommitShare,
-    /// <summary>Share of a windup past which it can't be feinted; the wedge shows a bright rim from then.</summary>
-    FeintCutoffShare,
     /// <summary>Degrees per second a body can turn while winding up, before the commit point.</summary>
     WindupTurnSpeed,
     /// <summary>Degrees per second a body can turn past the commit point.</summary>
     WindupCommitTurnSpeed,
+    /// <summary>Tiles a released heavy steps forward along its facing when grounded.</summary>
+    HeavyLungeDistance,
+    /// <summary>Speed of the forward step on a released heavy.</summary>
+    HeavyLungeSpeed,
     /// <summary>Guard cost multiplier for a heavy blow met by a held guard.</summary>
     HeavyGuardDrain,
     /// <summary>Guard cost multiplier for a heavy blow turned aside by a fresh guard.</summary>
@@ -192,6 +196,21 @@ public sealed partial class WGMeleeModePrototype : IPrototype
     /// <summary>Multiplies what guarding against this blow costs.</summary>
     [DataField]
     public float GuardDrainMultiplier = 1f;
+
+    /// <summary>Multiplies the weapon's reach in this mode.</summary>
+    [DataField]
+    public float RangeMultiplier = 1f;
+
+    /// <summary>Multiplies the weapon's heavy arc angle in this mode.</summary>
+    [DataField]
+    public float AngleMultiplier = 1f;
+
+    /// <summary>
+    /// When true, this mode's damage and stamina multipliers apply only to heavy blows, so toggling it doesn't penalize
+    /// light attacks.
+    /// </summary>
+    [DataField]
+    public bool HeavyOnly;
 
     /// <summary>Whether a fresh guard can deflect this mode's heavy blow; if not, it pays as a held guard would.</summary>
     [DataField]

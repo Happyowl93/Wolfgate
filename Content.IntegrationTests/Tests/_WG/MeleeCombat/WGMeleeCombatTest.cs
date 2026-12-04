@@ -111,7 +111,8 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.IsExposed(rig.Attacker), "A parried attacker is exposed.");
             Assert.That(combat.IsAttackLocked(rig.Attacker), "A parried attacker can't attack for a moment.");
             Assert.That(rig.Stamina(rig.Attacker), Is.GreaterThan(attackerStamina), "A parry winds the attacker.");
-            Assert.That(rig.Def.RiposteUntil, Is.LessThanOrEqualTo(rig.Now), "A parry's opening is the exposure; it grants no riposte.");
+            Assert.That(rig.Def.RiposteUntil, Is.GreaterThan(rig.Now), "A parry earns a riposte.");
+            Assert.That(rig.Def.AutoDefendUntil, Is.GreaterThan(rig.Now), "A parry opens a brief 1vX auto-defend window.");
             Assert.That(rig.Def.ParryWindowEnd, Is.EqualTo(rig.Now), "A parry spends its window.");
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(parrierStamina - 8f).Within(0.01f), "A parry gives back the raise and a little more.");
             Assert.That(rig.Def.ParryReadyAt, Is.GreaterThan(rig.Now), "The next parry needs a moment.");
@@ -332,7 +333,7 @@ public sealed class WGMeleeCombatTest
             rig.Entities.GetComponent<MeleeWeaponComponent>(defenderKnife).NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
             var duration = rig.Def.WindupEnd - rig.Def.WindupStart;
-            rig.Def.WindupStart = rig.Now - duration * 0.6;
+            rig.Def.WindupStart = rig.Now - duration * 0.65;
             rig.Def.WindupEnd = rig.Def.WindupStart + duration;
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False, "A blow on a late windup lands.");
             Assert.That(rig.Def.WindupWeapon, Is.EqualTo(defenderKnife), "A committed heavy keeps coming.");
@@ -402,6 +403,11 @@ public sealed class WGMeleeCombatTest
             var combat = rig.Combat;
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            // Immediate guard press within the grace window doesn't accidentally self-feint.
+            combat.GuardKey(rig.Attacker, true);
+            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "A press right as windup starts doesn't self-feint.");
+
+            rig.Att.WindupStart = rig.Now - TimeSpan.FromSeconds(0.2);
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)), "The defender guards against the windup.");
 
             combat.GuardKey(rig.Attacker, true);
@@ -420,16 +426,31 @@ public sealed class WGMeleeCombatTest
             rig.Att.NextFeint = rig.Now;
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Att.WindupStart = rig.Now - TimeSpan.FromSeconds(0.2);
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
             combat.LowerGuard(rig.Defender);
             combat.GuardKey(rig.Attacker, true);
             Assert.That(combat.IsVulnerable(rig.Defender), "A guard dropped a moment ago is caught.");
 
-            // A guard dropped long ago isn't.
+            // A dodge spent against the windup is caught too, cutting its evade window short.
             rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
             rig.Att.NextFeint = rig.Now;
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Att.WindupStart = rig.Now - TimeSpan.FromSeconds(0.2);
+            rig.Entities.GetComponent<InputMoverComponent>(rig.Defender).WishDir = new System.Numerics.Vector2(1f, 0f);
+            Assert.That(combat.TryDodge(rig.Defender));
+            combat.GuardKey(rig.Attacker, true);
+            Assert.That(combat.IsVulnerable(rig.Defender), "A dodge spent against the windup is caught.");
+            Assert.That(rig.Def.EvadeUntil, Is.LessThanOrEqualTo(rig.Now), "Being feint-caught ends the dodge evade window.");
+
+            // A guard dropped long ago isn't.
+            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Defender);
+            rig.Def.DodgeStartedAt = TimeSpan.Zero;
+            rig.Att.NextFeint = rig.Now;
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Att.WindupStart = rig.Now - TimeSpan.FromSeconds(0.2);
             rig.Def.GuardRaisedAt = rig.Now;
             rig.Def.GuardLoweredAt = rig.Now - TimeSpan.FromSeconds(1);
             combat.GuardKey(rig.Attacker, true);
@@ -507,15 +528,11 @@ public sealed class WGMeleeCombatTest
             Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
                 new List<EntityUid> { rig.Defender, bystander }, coords));
             Assert.That(rig.Combat.IsAttackLocked(rig.Attacker), "The heavy was deflected.");
-            Assert.That(rig.Total(bystander), Is.EqualTo(health), "A deflected heavy cleaves no one else.");
+            Assert.That(rig.Total(bystander), Is.GreaterThan(health), "A deflection turns aside the blow for the defender, while the cleave still hits bystanders.");
 
-            // Without the deflection the same cleave hits the bystander.
-            rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
-            rig.Combat.LowerGuard(rig.Defender);
-            rig.KnifeMelee.NextAttack = rig.Now;
-            Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
-                new List<EntityUid> { rig.Defender, bystander }, coords));
-            Assert.That(rig.Total(bystander), Is.GreaterThan(health), "An undefended cleave lands on everyone in it.");
+            // During the defender's brief 1vX auto-defend window, a blow from the bystander is turned aside automatically.
+            Assert.That(rig.Combat.TryDefend(bystander, rig.Defender, bystander, rig.Entities.GetComponent<MeleeWeaponComponent>(bystander), false),
+                "A third fighter's blow during the post-deflect auto-defend window is turned aside.");
         });
 
         await pair.CleanReturnAsync();
@@ -534,6 +551,11 @@ public sealed class WGMeleeCombatTest
             var modes = rig.Entities.EnsureComponent<WGMeleeModesComponent>(rig.AttackerKnife);
             modes.Modes = new List<ProtoId<WGMeleeModePrototype>> { "WGMeleeModeSunder" };
             Assert.That(combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeSunder"));
+            // Sunder's damage/stamina trade-off applies only to heavy blows, not light swings.
+            var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+            var lightDmg = melee.GetDamage(rig.AttackerKnife, rig.Attacker, rig.KnifeMelee).GetTotal().Float();
+            Assert.That(lightDmg, Is.EqualTo(rig.KnifeMelee.Damage.GetTotal().Float()).Within(0.01f),
+                "Sunder doesn't penalize light attack damage.");
             rig.Att.Releasing = true;
 
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)));
@@ -705,10 +727,11 @@ public sealed class WGMeleeCombatTest
             var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
-            Assert.That(rotator.RotationSpeed, Is.EqualTo(180d).Within(0.01d), "A windup slows turning.");
+            Assert.That(rotator.RotationSpeed, Is.EqualTo(240d).Within(0.01d), "A windup slows turning.");
+            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "Before commit the windup can be feinted.");
 
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
-            rig.Att.WindupStart = rig.Now - duration * 0.6;
+            rig.Att.WindupStart = rig.Now - duration * 0.65;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
         });
 
@@ -718,14 +741,11 @@ public sealed class WGMeleeCombatTest
             var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
             Assert.That(rotator.RotationSpeed, Is.EqualTo(90d).Within(0.01d), "Past the commit point the body turns only slowly.");
             Assert.That(rig.Att.CommitCued, "Committing plays its cue once.");
-            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "A committed windup can still be feinted.");
+            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), "Past the commit point the windup is locked.");
 
-            var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
-            rig.Att.WindupStart = rig.Now - duration * 0.85;
-            rig.Att.WindupEnd = rig.Att.WindupStart + duration;
             rig.Att.NextFeint = rig.Now;
             rig.Combat.GuardKey(rig.Attacker, true);
-            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "Past the feint cutoff the windup can't be feinted.");
+            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "Past commit the windup can't be feinted.");
 
             // The attacker faces north at the defender; a blow sent south isn't the one the wedge showed.
             var behind = rig.Entities.GetComponent<TransformComponent>(rig.Attacker).Coordinates.Offset(new System.Numerics.Vector2(0, -1));
@@ -772,17 +792,17 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.TryDodge(rig.Attacker), Is.False, "A parried attacker can't dodge the riposte.");
             rig.Entities.RemoveComponent<WGMeleeStatusComponent>(rig.Attacker);
 
-            // A committed heavy can still be dodged out of before the bright rim, not after.
+            // A heavy can be dodged out of before commit, not after.
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
-            rig.Att.WindupStart = rig.Now - duration * 0.85;
+            rig.Att.WindupStart = rig.Now - duration * 0.65;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
             Ready();
-            Assert.That(combat.TryDodge(rig.Attacker), Is.False, "Past the feint cutoff the heavy is coming.");
-            rig.Att.WindupStart = rig.Now - duration * 0.6;
+            Assert.That(combat.TryDodge(rig.Attacker), Is.False, "Past commit the heavy is coming.");
+            rig.Att.WindupStart = rig.Now - duration * 0.4;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
-            Assert.That(combat.TryDodge(rig.Attacker), "Before the cutoff a dodge breaks off the windup.");
+            Assert.That(combat.TryDodge(rig.Attacker), "Before commit a dodge breaks off the windup.");
             Assert.That(rig.Att.WindupWeapon, Is.Null);
         });
 
@@ -822,14 +842,11 @@ public sealed class WGMeleeCombatTest
         await pair.Server.WaitAssertion(() =>
         {
             var combat = rig.Combat;
-            // The test map has no gravity, and a weightless body can't dodge; open the evasion the way a dodge does. It
-            // moves, so only the missing footing refuses the dodge.
+            // Even without gravity, a fighter can perform an in-place evasive slip to open its evade window.
             rig.Entities.GetComponent<InputMoverComponent>(rig.Defender).WishDir = new System.Numerics.Vector2(1f, 0f);
-            Assert.That(combat.TryDodge(rig.Defender), Is.False, "A weightless body has no footing to dodge.");
-            Assert.That(rig.Def.EvadeUntil, Is.LessThanOrEqualTo(rig.Now), "The refused dodge opens no evasion.");
+            Assert.That(combat.TryDodge(rig.Defender), "A weightless body performs an in-place evasive slip.");
+            Assert.That(rig.Def.EvadeUntil, Is.GreaterThan(rig.Now), "The zero-G slip opens an evasion window.");
             rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 30f);
-            rig.Def.EvadeUntil = rig.Now + TimeSpan.FromSeconds(1);
-            rig.Def.EvadeRefund = true;
             var stamina = rig.Stamina(rig.Defender);
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), "The dodge slips the blow.");
             Assert.That(rig.Stamina(rig.Defender), Is.EqualTo(stamina - 6f).Within(0.01f), "Slipping a blow refunds stamina.");

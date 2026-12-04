@@ -305,8 +305,9 @@ public sealed class WGMeleeImpactOverlay : Overlay
             return;
 
         var melee = _entities.GetComponentOrNull<MeleeWeaponComponent>(weapon);
-        var arc = MathF.Max((float) (melee?.Angle.Degrees ?? 60.0), WGMeleeOverlay.MinWindupArc);
-        var reach = melee?.Range ?? 1.5f;
+        var baseArc = melee?.Angle ?? Angle.FromDegrees(60.0);
+        var arc = MathF.Max((float) _combat.SwingAngle(effect.Subject, weapon, baseArc).Degrees, WGMeleeOverlay.MinWindupArc);
+        var reach = _combat.SwingRange(effect.Subject, weapon, melee?.Range ?? 1.5f);
         var mode = _combat.CurrentMode(effect.Subject, weapon);
 
         var shader = NextShader();

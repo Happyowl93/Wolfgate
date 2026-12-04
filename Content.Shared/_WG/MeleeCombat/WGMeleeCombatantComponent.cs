@@ -38,6 +38,14 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan RiposteUntil;
 
+    /// <summary>Until then blows from attackers other than <see cref="AutoDefendSource"/> are turned aside automatically.</summary>
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan AutoDefendUntil;
+
+    /// <summary>The attacker whose parry or deflection opened <see cref="AutoDefendUntil"/>.</summary>
+    [DataField, AutoNetworkedField]
+    public EntityUid? AutoDefendSource;
+
     /// <summary>The weapon being wound up for a heavy blow, if any.</summary>
     [DataField, AutoNetworkedField]
     public EntityUid? WindupWeapon;
@@ -61,6 +69,10 @@ public sealed partial class WGMeleeCombatantComponent : Component
 
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan DodgeChainResetAt;
+
+    /// <summary>When the last dodge began, so a feint can catch a dodge spent against a windup.</summary>
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan DodgeStartedAt;
 
     /// <summary>Blows miss this body until then.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
@@ -128,6 +140,10 @@ public sealed partial class WGMeleeStatusComponent : Component
     /// <summary>This body can't attack until then.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan AttackLockUntil;
+
+    /// <summary>Tick when <see cref="AttackLockUntil"/> was set, so an in-flight cleave can finish hitting its remaining targets.</summary>
+    [ViewVariables]
+    public Robust.Shared.Timing.GameTick AttackLockedTick;
 
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan SlowUntil;

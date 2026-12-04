@@ -394,8 +394,10 @@ public sealed class WGEnergyShieldTest
         {
             var human = client.EntMan.GetEntity(netHuman);
             Assert.That(client.EntMan.HasComponent<WGEnergyShieldSkinComponent>(human), "A running field puts a skin on its wearer.");
-            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass), Is.False,
-                "A full field with nothing happening to it stays hidden.");
+            Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass), Is.True,
+                "A running field keeps its post-shader attached for the subtle idle rim.");
+            Assert.That(Skin().Presence, Is.EqualTo(0f).Within(0.01f),
+                "A full idle field drops its interior hex presence.");
         });
 
         await server.WaitAssertion(() =>
@@ -415,13 +417,17 @@ public sealed class WGEnergyShieldTest
             Assert.That(hits[0].Through, Is.False);
             Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
                 "A hit shows the field, drawn as a pass over the wearer's sprite.");
+            Assert.That(Skin().Presence, Is.GreaterThan(0f), "A hit raises the field's interior hex presence.");
         });
 
-        // It waits out its recharge delay, refills, lingers five seconds, then fades.
+        // It waits out its recharge delay, refills, lingers five seconds, then fades its interior hexes back to the idle rim.
         await pair.RunTicksSync(450);
         await client.WaitAssertion(() =>
+        {
             Assert.That(client.System<SpriteSystem>().HasPostShader(client.EntMan.GetEntity(netHuman), WGEnergyShieldSkinSystem.Pass),
-                Is.False, "Recharged and left alone, the field hides again."));
+                Is.True, "Recharged and left alone, the field keeps its subtle idle rim.");
+            Assert.That(Skin().Presence, Is.EqualTo(0f).Within(0.01f), "Recharged and left alone, the interior hexes fade out.");
+        });
 
         await server.WaitAssertion(() =>
             Assert.That(rig.Entities.System<ItemToggleSystem>().TryDeactivate(rig.Emitter, rig.Human, predicted: false)));

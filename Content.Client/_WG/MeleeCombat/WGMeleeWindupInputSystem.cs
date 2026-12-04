@@ -91,7 +91,8 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
         if (origin.MapId == MapId.Nullspace)
             return;
 
-        var aim = new MapCoordinates(position + rotation.ToWorldVec() * melee.Range, origin.MapId);
+        var range = _combat.SwingRange(user, weapon, melee.Range);
+        var aim = new MapCoordinates(position + rotation.ToWorldVec() * range, origin.MapId);
         var coordinates = _map.TryFindGridAt(aim, out var grid, out _)
             ? _transform.ToCoordinates(grid, aim)
             : _transform.ToCoordinates(_map.GetMap(aim.MapId), aim);

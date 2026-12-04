@@ -131,8 +131,9 @@ public sealed class WGMeleeOverlay : Overlay
             if (combatant.WindupWeapon is { } windup)
             {
                 var melee = _entities.GetComponentOrNull<MeleeWeaponComponent>(windup);
-                var arc = MathF.Max((float) (melee?.Angle.Degrees ?? 60.0), MinWindupArc);
-                var reach = melee?.Range ?? 1.5f;
+                var baseArc = melee?.Angle ?? Angle.FromDegrees(60.0);
+                var arc = MathF.Max((float) _combat.SwingAngle(uid, windup, baseArc).Degrees, MinWindupArc);
+                var reach = _combat.SwingRange(uid, windup, melee?.Range ?? 1.5f);
                 var mode = _combat.CurrentMode(uid, windup);
 
                 var shader = NextShader();

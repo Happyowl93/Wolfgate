@@ -9,24 +9,26 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 | Key | Default | What it does |
 |---|---|---|
 | Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
-| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, and refunds the raise plus `ParryStaminaRefund`; the exposure is the opening, so a parry grants no riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. A mode with `deflectable: false` (Sunder) isn't deflected: a fresh guard pays the held price and can break. A deflection or clash stops the whole swing, so a heavy cleaves no one else (`SwingStopped`). |
-| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn in full at the weapon's own `Angle` and `Range` with a bright edge sweeping out as the countdown) that lands on its own when the windup ends, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed. A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, and a metal scrape heard nearby, played once per windup by the server): it only hurts, and the body turns at `WindupCommitTurnSpeed`. A heavy blow on it clashes once it has run `ClashReadyTime`, committed or not. From `FeintCutoffShare` (pulsing rim) it can't be feinted. A mark in the mode's colour and pattern (Slash strokes, Stab chevrons, Strike rings, Sunder teeth), and the windup popup, show the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
-| (Guard during a windup) | | Feint: breaks off the windup before `FeintCutoffShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard against it, and still holds it or dropped it within `FeintGuardMemory`, loses their parry, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
-| Dodge | Mouse button 4, or Alt+C, while moving | Dashes the way you move; on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. A weightless body can't dodge; the key clicks and says so. Nor can an attack-locked body, or one whose own windup is past `FeintCutoffShare`. |
+| (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and grants a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. Both parry and deflect open a brief (`ParryAutoDefendTime`) all-around auto-defend window against other attackers in 1vX fights. A mode with `deflectable: false` (Sunder) isn't deflected: a fresh guard pays the held price and can break. Only a clash stops the whole cleave (`SwingStopped`). |
+| Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn in full at the weapon's mode-adjusted `Angle` and `Range` with a bright edge sweeping out as the countdown) that lands on its own when the windup ends, stepping forward slightly (`HeavyLungeDistance`) when grounded, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed (`WindupTurnSpeed`). A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, pulsing rim, and a metal scrape heard nearby, played once per windup by the server): it only hurts, can no longer be feinted or dodge-cancelled, and the body turns at `WindupCommitTurnSpeed`. A heavy blow on it clashes once it has run `ClashReadyTime`, committed or not. A mark in the mode's colour and pattern (Slash strokes, Stab chevrons, Strike rings, Sunder teeth) shows the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
+| (Guard during a windup) | | Feint: breaks off the windup between a brief grace window (`FeintMinTime`) and `WindupCommitShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard or dodged against it (still active or ended within `FeintGuardMemory`) loses their parry or evade window, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
+| Dodge | Mouse button 4, or C (combat mode), while moving | Dashes the way you move (or slips in place when weightless); on cooldown it clicks for you alone. Blows miss you for a moment, and the first one slipped refunds a little stamina. Each dodge in a chain costs more. An attack-locked body, or one whose own windup is committed, can't dodge. |
 | Attack mode | U | Cycles the held weapon's mode: Slash, Stab, Strike or Sunder, depending on its damage. A panel beside the targeting doll shows it in combat mode (click to cycle), and examining a weapon names it. It can't change during a windup, so a heavy's band, windup and blow all match. |
 
 - **Exposed** (cracked orange shield icon over the head): you take 25% more melee damage, can't guard, and move
-  slower. **Vulnerable** (purple down arrow) and **riposte ready** (gold sword) show too; a fighter shows only the
-  first of the three that applies. A riposte's bonus replaces the exposed bonus instead of stacking with it, and a heavy blow doesn't
-  take it. A parry or deflection leaves `ParryRecovery` before the next.
+  slower. **Vulnerable** (purple down arrow) and **riposte ready** (gold sword) show too; riposte displays alongside
+  openings rather than being hidden behind them. A riposte's bonus replaces the exposed bonus instead of stacking with
+  it, and a heavy blow doesn't take it. A parry or deflection leaves `ParryRecovery` before the next.
 - **Clash**: a heavy blow into a heavy windup facing it clashes once that windup has run `ClashReadyTime` (0.2 s) or
   is committed, so a heavy started on seeing another's wedge meets it; one started at the last instant is broken. Clash power is
   heavy damage × mode × wielding × remaining stamina, with both sides counted as heavy blows. If one side is 25% stronger, the weaker weapon drops from its
   hand at its feet. Otherwise both sides reel.
-- **Modes** convert damage (Stab turns most Slash to Piercing) and change armour penetration, windup, stamina, guard
-  drain and clash power. They also lower Wolfmed's thresholds for their wounds: Slash for arteries and tendons, Stab
-  for deep bleeds, Strike for concussions and dislocations. Slash hits a little harder, and Sunder is weak against flesh but strong against armour and guards, and can't be deflected. A mode with `minItemSize` (Sunder)
-  is left out of a weapon's auto modes when it's smaller and not wieldable.
+- **Modes** convert damage (Stab turns most Slash to Piercing) and change armour penetration, reach/arc (`Slash` wider
+  arc, `Stab` longer reach and narrower arc), windup, stamina, guard drain and clash power. They also lower Wolfmed's
+  thresholds for their wounds: Slash for arteries and tendons, Stab for deep bleeds, Strike for concussions and
+  dislocations. Slash hits a little harder, and Sunder (`heavyOnly: true`) leaves light swings untouched while making
+  heavy blows weak against flesh but strong against armour and guards, and undeflectable. A mode with `minItemSize`
+  (Sunder) is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
   cost; a gun opens no parry window, so it can't parry or deflect.
 - Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
@@ -149,12 +151,18 @@ scratch for SS14. No code was ported.
 - [`Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs`](../../../Content.Client/Options/UI/Tabs/KeyRebindTab.xaml.cs): guard, dodge and attack mode keys
 - [`Content.Client/Weapons/Melee/MeleeWeaponSystem.cs`](../../../Content.Client/Weapons/Melee/MeleeWeaponSystem.cs)
   - a fighter's heavy blow winds up first
+  - attack modes adjust reach and heavy arc
   - a fighter winds a heavy blow up first; it lands when the windup ends
+  - attack modes adjust reach
+  - attack modes adjust heavy arc
 - [`Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs`](../../../Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs)
   - guard, parry and windups decide each swing
   - a player's heavy blow needs a finished windup and a light one the stamina to swing
+  - attack modes adjust weapon reach and heavy arc
   - a swing costs stamina and drops the guard
+  - attack modes adjust reach
   - an evasion, guard or parry stops the blow before it hits
+  - attack modes adjust heavy arc
   - an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge and attack mode keys, on keys free in the human context

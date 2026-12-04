@@ -135,8 +135,13 @@ void fragment() {
     highp float front = form * 1.25 - 0.1 + 0.02 * sin(px.x * 0.7 + time * 5.0);
     highp float wrapped = step(height + seed * 0.08, front);
     highp float edge = (1.0 - smoothstep(0.0, 0.05, abs(height - front))) * step(form, 0.999);
-    if (gone <= 0.0)
-        shown *= max(wrapped, edge) * step(1.0 - presence, seed);
+    if (gone <= 0.0) {
+        highp float cellMask = step(1.0 - presence, seed);
+        // Even when an idle full field drops its interior hexes, keep a subtle shimmering rim so active shields stay readable.
+        highp float idleShimmer = 0.7 + 0.3 * sin(time * 2.2 - height * 3.0);
+        highp float idleRim = (rim * 0.38 + halo * 0.18) * idleShimmer;
+        shown = max(shown * cellMask, idleRim) * max(wrapped, edge);
+    }
 
     // Breaking away: cells drop out in no order, each flashing as it goes.
     if (gone > 0.0) {

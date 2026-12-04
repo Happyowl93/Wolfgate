@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Client._WG.MeleeCombat; // WOLFGATE(MeleeCombat)
+using Content.Shared._WG.MeleeCombat; // WOLFGATE(MeleeCombat)
 using Content.Client.Gameplay;
 using Content.Shared._White.Blink;
 using Content.Shared.CombatMode;
@@ -35,6 +36,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     [Dependency] private MapSystem _map = default!;
     [Dependency] private TransformSystem _transform = default!; // Goobstation
     [Dependency] private WGMeleeWindupInputSystem _wgWindup = default!; // WOLFGATE(MeleeCombat): a fighter's heavy blow winds up first
+    [Dependency] private WGMeleeCombatSystem _wgMelee = default!; // WOLFGATE(MeleeCombat): attack modes adjust reach and heavy arc
 
     private EntityQuery<TransformComponent> _xformQuery;
 
@@ -279,11 +281,11 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
 
         var userPos = TransformSystem.GetWorldPosition(userXform);
         var direction = targetMap.Position - userPos;
-        var distance = MathF.Min(component.Range, direction.Length());
+        var distance = MathF.Min(_wgMelee.SwingRange(user, meleeUid, component.Range), direction.Length()); // WOLFGATE(MeleeCombat): attack modes adjust reach
 
         // This should really be improved. GetEntitiesInArc uses pos instead of bounding boxes.
         // Server will validate it with InRangeUnobstructed.
-        var entities = GetNetEntityList(ArcRayCast(userPos, direction.ToWorldAngle(), component.Angle, distance, userXform.MapID, user).ToList());
+        var entities = GetNetEntityList(ArcRayCast(userPos, direction.ToWorldAngle(), _wgMelee.SwingAngle(user, meleeUid, component.Angle), distance, userXform.MapID, user).ToList()); // WOLFGATE(MeleeCombat): attack modes adjust heavy arc
         RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities.GetRange(0, Math.Min(MaxTargets, entities.Count)), GetNetCoordinates(coordinates)));
     }
 
@@ -301,7 +303,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     {
         var attackerPos = TransformSystem.GetMapCoordinates(attacker);
 
-        if (mousePos.MapId != attackerPos.MapId || (attackerPos.Position - mousePos.Position).Length() > meleeComponent.Range)
+        if (mousePos.MapId != attackerPos.MapId || (attackerPos.Position - mousePos.Position).Length() > _wgMelee.SwingRange(attacker, weaponUid, meleeComponent.Range)) // WOLFGATE(MeleeCombat): attack modes adjust reach
             return;
 
         EntityUid? target = null;

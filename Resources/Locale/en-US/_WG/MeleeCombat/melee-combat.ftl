@@ -34,13 +34,13 @@ wg-melee-mode-examine = Attack mode: [color=yellow]{ $mode }[/color], { $descrip
 }
 
 wg-melee-mode-slash = Slash
-wg-melee-mode-slash-desc = draws the edge across; opens arteries and tendons.
+wg-melee-mode-slash-desc = draws the edge across in a wider arc; opens arteries and tendons.
 wg-melee-mode-stab = Stab
-wg-melee-mode-stab-desc = thrusts the point; pierces armour and finds organs, and is quick to throw.
+wg-melee-mode-stab-desc = thrusts the point farther in a narrow line; pierces armour, finds organs, and is quick to throw.
 wg-melee-mode-blunt = Strike
 wg-melee-mode-blunt-desc = crushes and staggers; tires the target and rattles skulls and joints.
 wg-melee-mode-sunder = Sunder
-wg-melee-mode-sunder-desc = hacks at armour and guards; deep penetration, a heavy blow no guard can turn aside, heavy on stamina, light on flesh.
+wg-melee-mode-sunder-desc = heavy blows hack at armour and guards with deep penetration and can't be deflected; light swings are unchanged.
 
 ui-options-header-wg-melee = Melee combat
 ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup to feint)

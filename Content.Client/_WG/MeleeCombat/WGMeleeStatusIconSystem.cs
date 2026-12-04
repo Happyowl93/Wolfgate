@@ -7,7 +7,7 @@ namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
 /// Shows a fighter's melee openings over its head: exposed after a parry or a broken guard, vulnerable after falling
-/// for a feint, or a riposte ready. One at a time, the opening first.
+/// for a feint, and riposte ready.
 /// </summary>
 public sealed partial class WGMeleeStatusIconSystem : EntitySystem
 {
@@ -34,9 +34,6 @@ public sealed partial class WGMeleeStatusIconSystem : EntitySystem
     private void OnCombatantIcons(Entity<WGMeleeCombatantComponent> ent, ref GetStatusIconsEvent args)
     {
         if (_timing.CurTime >= ent.Comp.RiposteUntil)
-            return;
-
-        if (TryComp<WGMeleeStatusComponent>(ent, out var status) && Opening(status) != null)
             return;
 
         args.StatusIcons.Add(_prototypes.Index(Riposte));

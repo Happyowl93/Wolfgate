@@ -14,9 +14,10 @@ namespace Content.Client._WG.EnergyShield;
 /// <summary>
 /// Draws a personal shield as a hex skin pulled tight over its wearer's sprite: it wraps up from the feet while the
 /// field spins up, breaks away in flakes when switched off, bursts when knocked out, and ripples on the limb a hit
-/// lands on. A field at full charge with nothing happening to it fades out after <see cref="Linger"/> and comes back
-/// for a hit or while it recharges. It runs as a post-shader pass on the wearer's sprite, so it follows every limb,
-/// garment and held item; a hidden skin drops the pass.
+/// lands on. A field at full charge with nothing happening to it drops its interior hexes after <see cref="Linger"/>
+/// into a subtle shimmering rim so active shields remain readable before the first shot, and flares back for a hit or
+/// while it recharges. It runs as a post-shader pass on the wearer's sprite, so it follows every limb, garment and
+/// held item.
 /// </summary>
 public sealed class WGEnergyShieldSkinSystem : EntitySystem
 {
@@ -168,11 +169,7 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         if (shield != null)
             skin.Color = shield.Visuals.Color;
 
-        if (!UpdatePresence(skin, shield, form, collapse > 0f || disperse > 0f, now, frameTime))
-        {
-            _sprite.RemovePostShader((uid, sprite), Pass);
-            return true;
-        }
+        UpdatePresence(skin, shield, form, collapse > 0f || disperse > 0f, now, frameTime);
 
         var shader = skin.Shader ??= _prototypes.Index(SkinShader).InstanceUnique();
         var size = _sprite.GetLocalBounds((uid, sprite)).Size * EyeManager.PixelsPerMeter;
@@ -204,17 +201,17 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
     }
 
     /// <summary>
-    /// Moves the skin towards shown while the field is spinning up, short of charge, flaring or freshly hit, and
-    /// towards hidden once none of that has happened for <see cref="Linger"/>. False once fully hidden.
+    /// Moves the interior hex presence towards 1 while the field is spinning up, short of charge, flaring or freshly
+    /// hit, and towards 0 once none of that has happened for <see cref="Linger"/> (leaving the subtle idle rim).
     /// </summary>
-    private bool UpdatePresence(WGEnergyShieldSkinComponent skin, PersonalShieldComponent? shield, float form,
+    private void UpdatePresence(WGEnergyShieldSkinComponent skin, PersonalShieldComponent? shield, float form,
         bool leaving, TimeSpan now, float frameTime)
     {
         // Switching off and bursting always show.
         if (leaving)
         {
             skin.Presence = 1f;
-            return true;
+            return;
         }
 
         var busy = form < 1f || Flare(shield, now) > 0f ||
@@ -228,8 +225,6 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
         skin.Presence = now < skin.ShowUntil
             ? MathF.Min(skin.Presence + frameTime / ShowTime, 1f)
             : MathF.Max(skin.Presence - frameTime / HideTime, 0f);
-
-        return skin.Presence > 0f;
     }
 
     /// <summary>A full field glows at its set brightness and dims towards its minimum as its charge runs down.</summary>
