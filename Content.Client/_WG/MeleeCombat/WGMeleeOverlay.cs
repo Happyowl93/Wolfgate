@@ -8,12 +8,14 @@ using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
 namespace Content.Client._WG.MeleeCombat;
 
 /// <summary>
-/// Floor-layer melee visuals drawn below entities: mode-shaped windup silhouettes, tight guard rims with low-stamina
-/// flicker, and dodge afterimages. Impacts, sweeps and glints render above entities in <see cref="WGMeleeImpactOverlay"/>.
+/// Floor-layer melee visuals drawn over floor tiles and catwalks but under everything standing on them: mode-shaped
+/// windup silhouettes, tight guard rims with low-stamina flicker, and dodge afterimages. Impacts, sweeps and glints
+/// render above entities in <see cref="WGMeleeImpactOverlay"/>.
 /// </summary>
 public sealed class WGMeleeOverlay : Overlay
 {
@@ -39,10 +41,11 @@ public sealed class WGMeleeOverlay : Overlay
 
     private readonly WGMeleeTelegraphShaders _telegraphs;
 
-    public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
+    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities;
 
     public WGMeleeOverlay(IEntityManager entities, IGameTiming timing, IPrototypeManager prototypes)
     {
+        ZIndex = (int) DrawDepth.FloorObjects;
         _entities = entities;
         _timing = timing;
         _telegraphs = new WGMeleeTelegraphShaders(prototypes);

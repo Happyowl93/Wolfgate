@@ -233,7 +233,7 @@
     coefficient: 0.25
   - type: PirateBountyItem # Mono
     id: ClothingOuterHardsuitTacsuitHighValue
-  # WOLFGATE(EnergyShield) START: the built-in shield, at Aegis grade on the energy shield rules
+  # WOLFGATE(EnergyShield) START: the built-in shield, at Aegis grade on the energy shield rules, with the field's sounds
   # # Mono - Shielding comps
   # - type: PersonalShield
   #   visuals:
@@ -295,6 +295,22 @@
     autoRecharge: true
     autoRechargeRate: 5
     autoRechargePauseTime: 5
+  - type: ItemToggle
+    onUse: false
+    onAltUse: true
+    onActivate: false
+    soundActivate:
+      path: /Audio/_WG/EnergyShield/field_up.ogg
+      params:
+        volume: -4
+    soundDeactivate:
+      path: /Audio/_WG/EnergyShield/field_down.ogg
+      params:
+        volume: -4
+    soundFailToActivate:
+      path: /Audio/Machines/button.ogg
+      params:
+        variation: 0.250
   # WOLFGATE END
   - type: FootstepModifier # Mono
     footstepSoundCollection:

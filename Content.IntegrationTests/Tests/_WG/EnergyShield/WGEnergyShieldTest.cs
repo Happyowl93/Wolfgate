@@ -56,7 +56,8 @@ public sealed class WGEnergyShieldTest
         public FixedPoint2 Total => Entities.GetComponent<DamageableComponent>(Human).TotalDamage;
     }
 
-    private static async Task<Rig> Raise(TestPair pair, string emitter, string suit = null, string slot = "neck")
+    private static async Task<Rig> Raise(TestPair pair, string emitter, string suit = null, string slot = "neck",
+        WGShieldArmorClass? maxClass = null)
     {
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
@@ -71,6 +72,8 @@ public sealed class WGEnergyShieldTest
             rig.Human = entities.SpawnEntity("MobHuman", rig.Coords);
             rig.Shooter = entities.SpawnEntity("MobHuman", new MapCoordinates(3, 0, mapId));
             rig.Emitter = entities.SpawnEntity(emitter, rig.Coords);
+            if (maxClass is { } cap)
+                entities.GetComponent<WGEnergyShieldComponent>(rig.Emitter).MaxArmorClass = cap;
             if (suit != null)
                 Assert.That(inventory.TryEquip(rig.Human, entities.SpawnEntity(suit, rig.Coords), "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(rig.Human, rig.Emitter, slot, silent: true, force: true), Is.True);
@@ -78,7 +81,13 @@ public sealed class WGEnergyShieldTest
         });
 
         await server.WaitRunTicks(300);
-        await server.WaitAssertion(() => Assert.That(rig.Field.IsUp, Is.True, "The field should be up after spin-up."));
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Field.IsUp, Is.True, "The field should be up after spin-up.");
+            // Fields start empty; the rig tops this one up so each test starts from a charged field.
+            rig.Field.Runtime.Charge = rig.Field.Shield.MaxCharge;
+            entities.Dirty(rig.Emitter, rig.Field);
+        });
         return rig;
     }
 
@@ -139,35 +148,74 @@ public sealed class WGEnergyShieldTest
     }
 
     [Test]
-    public async Task SwitchingOffAndOnDoesNotRefill()
+    public async Task AFieldSpinsUpEmptyAndChargesFromItsRegen()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var rig = await Raise(pair, "WGEnergyShieldMilitary");
         var toggle = rig.Entities.System<ItemToggleSystem>();
-        var field = rig.Entities.GetComponent<WGEnergyShieldComponent>(rig.Emitter);
+        var rate = server.Timing.TickRate;
+        var charge = 0f;
 
         await server.WaitAssertion(() =>
-        {
-            rig.Field.Runtime.Charge = 20f;
-            field.RechargeAt = server.Timing.CurTime + TimeSpan.FromMinutes(10);
-            Assert.That(toggle.TryDeactivate(rig.Emitter, rig.Human, predicted: false), Is.True);
-        });
-
-        await server.WaitRunTicks(150);
+            Assert.That(toggle.TryDeactivate(rig.Emitter, rig.Human, predicted: false), Is.True));
+        await server.WaitRunTicks(rate);
         await server.WaitAssertion(() =>
             Assert.That(toggle.TryActivate(rig.Emitter, rig.Human, predicted: false), Is.True));
-        await server.WaitRunTicks(300);
 
+        // The tactical field spins up in 1.5 s and then fills at 15 a second.
+        await server.WaitRunTicks(rate * 2);
         await server.WaitAssertion(() =>
         {
             Assert.That(rig.Field.IsUp, Is.True);
-            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(20f).Within(0.01f),
-                "A field switched off and on comes back with the charge it had, not a full one.");
-
-            rig.Entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
-            Assert.That(field.Reserve, Is.Null, "A broken field keeps nothing, so it comes back full after its cooldown.");
+            charge = rig.Field.Runtime.Charge;
+            Assert.That(charge, Is.LessThan(15f), "A full field switched off and on comes back empty.");
         });
+
+        await server.WaitRunTicks(rate * 2);
+        await server.WaitAssertion(() =>
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge + 30f).Within(1.5f),
+                "It fills from its regen, not all at once."));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ASpareEmitterWaitsOutTheFieldThatWentDown()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        var entities = rig.Entities;
+        var toggle = entities.System<ItemToggleSystem>();
+        var inventory = entities.System<InventorySystem>();
+        EntityUid spare = default;
+
+        await server.WaitAssertion(() =>
+        {
+            spare = entities.SpawnEntity("WGEnergyShieldMilitary", rig.Coords);
+            Assert.That(inventory.TryEquip(rig.Human, spare, "neck2", silent: true, force: true));
+
+            Assert.That(toggle.TryDeactivate(rig.Emitter, rig.Human, predicted: false), Is.True);
+            Assert.That(toggle.TryActivate(spare, rig.Human, predicted: false), Is.True,
+                "A full field switched off leaves nothing to wait out.");
+            Assert.That(toggle.TryDeactivate(spare, rig.Human, predicted: false), Is.True);
+            Assert.That(toggle.TryActivate(rig.Emitter, rig.Human, predicted: false), Is.True);
+        });
+
+        await server.WaitRunTicks(300);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Field.IsUp, Is.True);
+            entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
+            Assert.That(toggle.TryActivate(spare, rig.Human, predicted: false), Is.False,
+                "A spare emitter can't take over from a field that just broke.");
+        });
+
+        await server.WaitRunTicks(server.Timing.TickRate * 16);
+        await server.WaitAssertion(() =>
+            Assert.That(toggle.TryActivate(spare, rig.Human, predicted: false), Is.True,
+                "Once the broken field's cooldown has passed, the spare may form."));
 
         await pair.CleanReturnAsync();
     }
@@ -265,18 +313,19 @@ public sealed class WGEnergyShieldTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task TheM92XCarriesAnAegisGradeField()
+    [TestCase("ClothingOuterHardsuitNfsdExperimental", 300f)]
+    [TestCase("ClothingOuterHardsuitViperGroupShield", 250f)]
+    public async Task ShieldSuitsCarryABuiltInField(string suit, float maxCharge)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
-        var rig = await Raise(pair, "ClothingOuterHardsuitNfsdExperimental", slot: "outerClothing");
+        var rig = await Raise(pair, suit, slot: "outerClothing");
         var entities = rig.Entities;
         var damageable = entities.System<DamageableSystem>();
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(rig.Field.Shield.MaxCharge, Is.EqualTo(300f), "The tacsuit's field is Aegis grade.");
+            Assert.That(rig.Field.Shield.MaxCharge, Is.EqualTo(maxCharge), "The suit's field has its own grade.");
             var start = rig.Total;
             var charge = rig.Field.Runtime.Charge;
             damageable.TryChangeDamage(rig.Human, Damage("Piercing", 20), origin: rig.Shooter,
@@ -366,8 +415,8 @@ public sealed class WGEnergyShieldTest
 
             Assert.That(inventory.TryUnequip(vested, "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
-            Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.False,
-                "Putting on heavy armor shuts a tactical field down.");
+            Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.True,
+                "A tactical field holds over heavy armor.");
         });
 
         await pair.CleanReturnAsync();
@@ -382,7 +431,8 @@ public sealed class WGEnergyShieldTest
         var rig = await Raise(pair, "WGEnergyShieldCivilian");
         // Hits are sent to the players who can see the wearer, so the test player needs a body beside it.
         await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, rig.Shooter));
-        await pair.RunTicksSync(10);
+        // The rig fills the field after it spun up empty; give the skin its 5 s linger and 1 s fade from then.
+        await pair.RunTicksSync(server.Timing.TickRate * 7);
 
         var netHuman = rig.Entities.GetNetEntity(rig.Human);
         WGEnergyShieldSkinComponent Skin() =>
@@ -473,7 +523,7 @@ public sealed class WGEnergyShieldTest
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
-        var rig = await Raise(pair, "WGEnergyShieldMilitary", PlateReadyVest);
+        var rig = await Raise(pair, "WGEnergyShieldMilitary", PlateReadyVest, maxClass: WGShieldArmorClass.Medium);
         var entities = rig.Entities;
 
         await server.WaitAssertion(() =>
@@ -485,7 +535,7 @@ public sealed class WGEnergyShieldTest
 
         await server.WaitRunTicks(server.Timing.TickRate);
         await server.WaitAssertion(() => Assert.That(entities.GetComponent<ItemToggleComponent>(rig.Emitter).Activated, Is.False,
-            "A plate slotted into the worn vest shuts the tactical field down without waiting for a hit."));
+            "A plate slotted into the worn vest shuts a medium-capped field down without waiting for a hit."));
 
         await pair.CleanReturnAsync();
     }

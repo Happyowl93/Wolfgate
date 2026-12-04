@@ -56,13 +56,13 @@
     onAltUse: true
     onActivate: false
     soundActivate:
-      path: /Audio/_WG/ShipShields/shield_on.ogg
+      path: /Audio/_WG/EnergyShield/field_up.ogg
       params:
-        volume: -6
+        volume: -4
     soundDeactivate:
-      path: /Audio/_WG/ShipShields/shield_off.ogg
+      path: /Audio/_WG/EnergyShield/field_down.ogg
       params:
-        volume: -6
+        volume: -4
     soundFailToActivate:
       path: /Audio/Machines/button.ogg
       params:
@@ -86,7 +86,7 @@
   parent: [ WGEnergyShieldEmitterBase, BaseC2Contraband ]
   id: WGEnergyShieldMilitary
   name: tactical energy shield emitter
-  description: A strong shield emitter for security and faction troops. It works with a vest or a light hardsuit. It can stop most of a rifle magazine.
+  description: A strong shield emitter for security and faction troops. It works with any armor, up to a heavy hardsuit. It can stop most of a rifle magazine.
   components:
   - type: Sprite
     layers:
@@ -111,7 +111,7 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Medium
+    maxArmorClass: Heavy
     rechargeDelay: 4
     speedModifier: 0.85
   - type: StaticPrice
@@ -122,7 +122,7 @@
   parent: WGEnergyShieldEmitterBase
   id: WGEnergyShieldPatrol
   name: patrol energy shield emitter
-  description: A tactical shield emitter in TSF navy blue, for Marine Corps patrols and the Caelestinus Judges. It works with a vest or a light hardsuit. It can stop most of a rifle magazine.
+  description: A tactical shield emitter in TSF navy blue, for Marine Corps patrols and the Caelestinus Judges. It works with any armor, up to a heavy hardsuit. It can stop most of a rifle magazine.
   components:
   - type: Sprite
     layers:
@@ -147,7 +147,7 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Medium
+    maxArmorClass: Heavy
     rechargeDelay: 4
     speedModifier: 0.85
   - type: Contraband

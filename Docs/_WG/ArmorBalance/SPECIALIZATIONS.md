@@ -23,7 +23,7 @@ Each specialization is one small, reusable component on the suit. Most hook a po
 | **Shock absorbers** | Blunt hits are less likely to concuss or bruise organs | wound ward or `minDamage` scale on concussion and organ contusion |
 | **Sealed layer** | No chemical burns, no wound infection, frostbite resistance | wound ward on the caustic and frostbite rules, infection risk scale |
 | **Insulation** | No internal burns from shock; synth wearers don't short circuit | wound ward on the internal-burn and short-circuit rules |
-| **Ablative coat** | The first hits of its damage group after a lull are soaked (burns by default, Brute on the MEDUSA), then the coat needs time to recover | a small charge pool for one damage group or type |
+| **Ablative coat** | The first hits of its damage group after a lull are soaked (burns by default), then the coat needs time to recover | a small charge pool for one damage group or type |
 
 Rules of thumb:
 - Every main faction has at least one combat suit that manages bleeds (auto-tourniquet or trauma gel).
@@ -69,7 +69,7 @@ The VG line is already strongly anti-slash (several suits take 0.34 Slash), whic
 | JACKAL mk.II standard | 0.67 / 0.5 / 0.5 / 0.67 | **Trauma gel** | Arterial cuts become ordinary cuts |
 | RIPPER mk.III medic | 0.67 / 0.34 / 0.67 / 0.4 | **Tendon ward** (wound ward on tendon cuts) | A blade-fighter's medic who keeps their hands working |
 | IMP mk.IV juggernaut | 0.6 / 0.34 / 0.34 / 0.6 | **Limb lock** | A melee tank that can't be disarmed, literally |
-| MEDUSA mk.VI shield | 0.67 / 0.34 / 0.67 / 0.34 | **Ablative coat** (Brute) | Keeps the soak of its retired shield without the toggle |
+| MEDUSA mk.VI shield | 0.67 / 0.34 / 0.67 / 0.34 | **Built-in energy shield** (250 charge) | Viper Group's shield suit keeps its projector, on the EnergyShield rules |
 
 ### USSP: cold-weather navy and commissars
 
@@ -259,8 +259,8 @@ specializations at most": their extras are tools for treating others, not more p
 
 ## Notes
 
-- Suit shields are retired: the CV-53, MEDUSA and ENFORCER MKII got the specializations above instead, and energy
-  shields are worn emitters from the EnergyShield module. The M92-X alone keeps a built-in shield, on the same rules.
+- Suit shields are retired: the CV-53 and ENFORCER MKII got the specializations above instead, and energy shields
+  are worn emitters from the EnergyShield module. The M92-X and MEDUSA keep built-in shields, on the same rules.
 - The sealed layer blocks chemical burns and frostbite; it doesn't change infection risk.
 - Trauma gel blocks arterial cuts; it doesn't lower bleed rates on ordinary cuts.
 - Wolfmed's armour events and the coverage helper are in `Content.Shared/_WG/Wolfmed/Wounds/WolfmedArmorEvents.cs`.

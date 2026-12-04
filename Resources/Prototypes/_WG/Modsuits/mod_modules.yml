@@ -636,9 +636,13 @@
       onAltUse: true
       onActivate: false
       soundActivate:
-        path: /Audio/Weapons/ebladeon.ogg
+        path: /Audio/_WG/EnergyShield/field_up.ogg
+        params:
+          volume: -4
       soundDeactivate:
-        path: /Audio/Weapons/ebladeoff.ogg
+        path: /Audio/_WG/EnergyShield/field_down.ogg
+        params:
+          volume: -4
       soundFailToActivate:
         path: /Audio/Machines/button.ogg
         params:

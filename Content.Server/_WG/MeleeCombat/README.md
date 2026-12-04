@@ -37,6 +37,11 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   fire (`GunCqcFireDelayMultiplier`); one-handed sidearms are unaffected.
 - Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
   goes through `Wind`, which stops just short of the crit threshold. Only stun weapons knock a fighter down.
+- **Batons are clubs**: stun batons, the cyborg baton, the stun prod and the futuristic baton lose their
+  `StaminaDamageOnHit` (marked in their prototypes), so a two-hit stun no longer skips the fight. A lit baton hits for
+  Blunt 7 and Shock 5, which a guard pays for like any blow; off, it is the plain Blunt 7 club. A thrown baton keeps
+  its stun (`StaminaDamageOnCollide`), and the Ashfall abductors' `WGCrewAbductorBaton` keeps its melee stun so they
+  can still take people alive.
 - **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a
   move for `BreathDelay` recovers `BreathRegen` per second on top (server-side, on the hold-drain tick). Guarding
   and winding up count as spending; `LastExertion` records the last move.
@@ -59,7 +64,8 @@ Entry points:
   facing when the windup ends, and owns `WGMeleeOverlay`. The windup caps `MouseRotatorComponent.RotationSpeed` at
   `WindupTurnSpeed`, then `WindupCommitTurnSpeed` past the commit point, and `CanSwing` refuses a released heavy aimed off the facing.
 - `WGMeleeOverlay` (client) draws the telegraphs through the `WGMeleeTelegraph` shader, which snaps every shape to
-  the sprite pixel grid, and the impact effects as pixel blocks. The shared system raises a `WGMeleeEffectEvent` at
+  the sprite pixel grid, and the impact effects as pixel blocks. Telegraphs, guard rims and afterimages draw in the
+  entity pass at `FloorObjects` depth, so catwalks and other floor-tile sprites don't cover them. The shared system raises a `WGMeleeEffectEvent` at
   each guard, parry, deflection, clash, broken guard, dodge and released heavy: predicted for the fighter who caused
   it and sent by the server to everyone else, like the swing itself. `WGMeleeEffectsSystem` (client) collects them.
 - `WGMeleeStatusIconSystem` (client): exposed, vulnerable and riposte icons over the head (`wgMeleeIcon`).
@@ -173,7 +179,12 @@ scratch for SS14. No code was ported.
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge and attack mode keys, on keys free in the human context
 - [`Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml`](../../../Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml): IPCs fight with guard, parry, dodge and windups like other species
+- [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/stasisbaton.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/stasisbaton.yml): batons are clubs in melee
 - [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
+- [`Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml): batons are clubs in melee; only a thrown prod still stuns
+- [`Resources/Prototypes/Entities/Objects/Weapons/security.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/security.yml)
+  - a lit baton hits as a shock club instead of for nothing
+  - batons are clubs in melee; only a thrown baton still stuns
 
 <!-- WOLFGATE-GENERATED END -->

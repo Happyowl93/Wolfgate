@@ -59,7 +59,8 @@
   - When 30% of your stamina is gone, you start to move slower. At the end of the bar, your speed is 70% of usual.
     Thus a fighter with no stamina cannot run away easily.
   - Melee can take all of your stamina. Then you cannot guard or dodge. But melee alone does not make you fall. Only a
-    stun weapon does that.
+    stun weapon does that: a taser, a disabler or a thrown baton. A stun baton in the hand is a shock club. It hurts,
+    but it does not stun.
   - Stamina usually comes back only after some seconds with no stamina loss. In a fight, this does not occur.
   - In combat mode, stop all stamina use for one second (no guard, attack, windup, dodge or feint). You then
     [bold]catch your breath[/bold] and get stamina back faster. To do this, move back from the fight. A held guard

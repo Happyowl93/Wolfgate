@@ -99,6 +99,15 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
             return;
         }
 
+        if (TryComp<WGEnergyShieldLockoutComponent>(wearer, out var lockout) && lockout.Source != ent.Owner &&
+            _timing.CurTime < lockout.Until)
+        {
+            args.Cancelled = true;
+            args.Popup = Loc.GetString("wg-energy-shield-lockout",
+                ("seconds", (int) Math.Ceiling((lockout.Until - _timing.CurTime).TotalSeconds)));
+            return;
+        }
+
         var worn = GetWornArmorClass(wearer.Value);
         if (worn > ent.Comp.MaxArmorClass)
         {
@@ -129,39 +138,30 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         if (args.Activated)
             return;
 
+        var body = ent.Comp.Wearer;
         ClearWearer(ent);
-        StoreCharge(ent);
+        if (body != null)
+            LockOut(ent, body.Value);
     }
 
     /// <summary>
-    /// Keeps the charge of a field being switched off or taken off, so switching it back on doesn't refill it. A broken
-    /// field keeps nothing: it comes back full once its break cooldown is over.
+    /// A field that broke keeps every other emitter on the body from forming until its break cooldown is over, so a
+    /// spare can't start charging while the broken one still can't.
     /// </summary>
-    private void StoreCharge(Entity<WGEnergyShieldComponent> ent)
+    private void LockOut(Entity<WGEnergyShieldComponent> ent, EntityUid body)
     {
-        if (!TryComp<PersonalShieldComponent>(ent, out var personal))
+        if (!TryComp<PersonalShieldComponent>(ent, out var personal) ||
+            (personal.Runtime.Shatter <= 0f && personal.Runtime.Offline <= 0f))
             return;
 
-        if (personal.Runtime.Shatter > 0f || personal.Runtime.Offline > 0f)
-        {
-            ent.Comp.Reserve = null;
+        var until = _timing.CurTime + TimeSpan.FromSeconds(_shield.GetStats((ent, personal)).BreakCooldown);
+        var lockout = EnsureComp<WGEnergyShieldLockoutComponent>(body);
+        if (until <= lockout.Until && lockout.Source != ent.Owner)
             return;
-        }
 
-        var stats = _shield.GetStats((ent, personal));
-        ent.Comp.Reserve = personal.IsUp ? personal.Runtime.Charge : MathF.Min(stats.SpinupChargeCap, stats.MaxCharge);
-        ent.Comp.ReserveAt = _timing.CurTime;
-    }
-
-    /// <summary>The charge a stored field has now: what it kept, plus what it regenerated since, after its recharge delay.</summary>
-    private float StoredCharge(WGEnergyShieldComponent comp, float maxCharge, float regenRate)
-    {
-        if (comp.Reserve is not { } reserve)
-            return float.MaxValue;
-
-        var from = comp.ReserveAt > comp.RechargeAt ? comp.ReserveAt : comp.RechargeAt;
-        var seconds = MathF.Max((float) (_timing.CurTime - from).TotalSeconds, 0f);
-        return MathF.Min(reserve + seconds * regenRate, maxCharge);
+        lockout.Source = ent.Owner;
+        lockout.Until = until;
+        Dirty(body, lockout);
     }
 
     private void OnShutdown(Entity<WGEnergyShieldComponent> ent, ref ComponentShutdown args)
@@ -189,7 +189,8 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
 
     private void OnGetStats(Entity<WGEnergyShieldComponent> ent, ref GetPersonalShieldStatsEvent args)
     {
-        args.SpinupChargeCap = MathF.Min(args.SpinupChargeCap, StoredCharge(ent.Comp, args.MaxCharge, args.RegenRate));
+        // Every field spins up empty and fills from its regen, so a fresh or swapped emitter is no quicker than waiting.
+        args.SpinupChargeCap = 0f;
         if (_timing.CurTime < ent.Comp.RechargeAt)
             args.RegenRate = 0f;
     }
@@ -243,6 +244,12 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
             if (ent.Comp.BlocksStamina)
                 args.PushMarkup(Loc.GetString("wg-energy-shield-examine-stamina"));
             args.PushMarkup(Loc.GetString("wg-energy-shield-examine-melee"));
+            if (TryComp<PersonalShieldComponent>(ent, out var personal))
+            {
+                var field = personal.Shield;
+                var fill = field.SpinupTime + field.MaxCharge / MathF.Max(field.RegenRate, 0.01f);
+                args.PushMarkup(Loc.GetString("wg-energy-shield-examine-charge", ("seconds", (int) MathF.Ceiling(fill))));
+            }
             args.PushMarkup(Loc.GetString("wg-energy-shield-examine-armor",
                 ("class", ArmorClassName(ent.Comp.MaxArmorClass))));
             args.PushMarkup(ent.Comp.EmpRetention > 0f
@@ -496,7 +503,7 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         Dirty(shield, personal);
 
         if (shield.Comp.Wearer is { } wearer)
-            _audio.PlayPvs(shield.Comp.BlockSound, wearer, AudioParams.Default.WithVariation(0.05f));
+            _audio.PlayPvs(shield.Comp.BlockSound, wearer);
     }
 
     /// <summary>
@@ -531,7 +538,7 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         shield.Comp.RechargeAt = _timing.CurTime + shield.Comp.RechargeDelay;
         Dirty(shield);
 
-        _audio.PlayPvs(shield.Comp.PassSound, ent, AudioParams.Default.WithVariation(0.05f));
+        _audio.PlayPvs(shield.Comp.PassSound, ent);
     }
 
     public override void Update(float frameTime)

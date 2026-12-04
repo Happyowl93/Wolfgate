@@ -11,8 +11,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 | Emitter | Charge | Armour | EMP kept | Where |
 |---|---|---|---|---|
 | Civilian (`WGEnergyShieldCivilian`) | 150 | light | none | autolathe, the Wolfgate vendor |
-| Tactical (`WGEnergyShieldMilitary`) | 250 | medium | none | faction techfabs |
-| Patrol (`WGEnergyShieldPatrol`) | 250 | medium | none | TSFMC and Caelestinus security techfabs; the tactical emitter in TSF navy for TSF and the Judges |
+| Tactical (`WGEnergyShieldMilitary`) | 250 | heavy | none | faction techfabs |
+| Patrol (`WGEnergyShieldPatrol`) | 250 | heavy | none | TSFMC and Caelestinus security techfabs; the tactical emitter in TSF navy for TSF and the Judges |
 | Bulwark (`WGEnergyShieldBulwark`) | 500 | heavy | a quarter | uplink; slows its wearer by 35% |
 | Low-energy deflector (`WGEnergyShieldStamina`) | 200 | heavy | none | uplink; stops stun bolts only |
 
@@ -20,8 +20,10 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - Each blocked point of damage costs a point of charge; Heat and Shock cost 1.75, so lasers strip fields fastest.
   A hit bigger than the charge left is partly stopped, the rest lands and the field collapses.
 - The field stops recharging for a few seconds after each hit, so sustained fire wears it down.
-- Switching a field off keeps its charge, which regenerates as if it were on; switching it back on doesn't refill it.
-  A field that broke comes back full once its break cooldown is over.
+- Every field starts empty: it spins up with no charge and fills at its regen rate (deflector about 13 s, civilian
+  15 s, tactical and patrol about 17 s, M92-X, Aegis and MEDUSA 25 s, bulwark 33 s), so it has to be raised before a fight. Switching one off throws its charge away.
+- Spare emitters don't stack: a fresh emitter starts as empty as the one it replaces, and when a field breaks no other
+  emitter forms on that body until its break cooldown is over (`WGEnergyShieldLockoutComponent`).
 - Stamina passes a standard field, so security can still stun a shielded civilian. The deflector stops stamina from
   shots, beams and thrown objects (a thrown baton counts as thrown), but not from blows or shoves, and nothing lethal.
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
@@ -55,10 +57,19 @@ spin-up, regen and fracture. `WGEnergyShieldSystem` decides what the field stops
 is cancelled and re-applied at its reduced size. Other systems can change what a field stops, or what it costs,
 through `WGEnergyShieldBlockAttemptEvent`. A marked line in `SharedPersonalShieldSystem` keeps Mono's block-everything
 handler off these emitters. ASF's Aegis builtin shield and the TSFMC M92-X tacsuit's follow the same rules (300 charge,
-12 regen, heavy armour, a quarter kept through an EMP). `WGEnergyShieldTest` covers it.
+12 regen, heavy armour, a quarter kept through an EMP). Viper Group's MEDUSA mk.VI keeps its orange projector a step
+below them (250 charge, 10 regen, heavy armour, nothing kept through an EMP, 10% slower while on). `WGEnergyShieldTest`
+covers it.
 
-Other suit shields are retired: the CV-53, ENFORCER MKII and MEDUSA lost theirs for armour specializations, and
-the modsuit energy shield module is gone (`ModsuitModuleEnergyShield` migrates to nothing).
+Other suit shields are retired: the CV-53 and ENFORCER MKII lost theirs for armour specializations, and the modsuit
+energy shield module is gone (`ModsuitModuleEnergyShield` migrates to nothing).
+
+Every field, worn or built in, uses Meridian Rift's shield sounds (`Resources/Audio/_WG/EnergyShield`): the
+recharge hum on spin-up, the mech shield drop on switch-off and, louder, when the field breaks. A blow that passes
+plays their hit tap slowed and muffled; `Tools/_WG/EnergyShield/adapt_meridian_sounds.py` rebuilds these from a
+Meridian Rift checkout. A stopped hit is Wolfgate's own impact: a short crack over two deep tones a fifth apart
+(48 and 72 Hz) that throb at about 24 Hz and die away within half a second, made by
+`Tools/_WG/EnergyShield/synthesize_impact.py`.
 
 ## Credits
 
@@ -66,7 +77,11 @@ The design takes its cues from Meridian Rift's energy shield accessories, writte
 The emitter icons (`icon`, `icon-tsf` and their `-colors` overlays, which take the field's colour) are drawn for
 Wolfgate. The worn states in `emitter.rsi` are from Meridian Rift
 (https://github.com/Aphelion-Moon/Meridian-Rift, `modular_nova/modules/energy_shield/icons`), carrying the art of
-NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
+NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter. The field sounds are the ones Meridian
+Rift's energy shields play, all tgstation assets under CC-BY-SA-3.0: `eshield_recharge.ogg` (from the Voltaic Combat
+Cybernetic Heart), `mech_shield_drop.ogg` (by zxaber, tgstation #45144) and `tap.ogg`, downmixed to mono and
+peak-matched, with the pass-through slowed and low-passed from the tap. The impact is synthesized for Wolfgate,
+CC-BY-SA-3.0.
 
 <!-- WOLFGATE-GENERATED START -->
 <!-- Generated by python Tools/_WG/Ci/modules.py --write. Don't edit by hand. -->
@@ -77,6 +92,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
 
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldComponent.cs`](WGEnergyShieldComponent.cs)
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldEvents.cs`](WGEnergyShieldEvents.cs)
+- [`Content.Shared/_WG/EnergyShield/WGEnergyShieldLockoutComponent.cs`](WGEnergyShieldLockoutComponent.cs)
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldSystem.cs`](WGEnergyShieldSystem.cs)
 - [`Content.Shared/_WG/EnergyShield/WGEnergyShieldWearerComponent.cs`](WGEnergyShieldWearerComponent.cs)
 
@@ -106,6 +122,14 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
 - [`Resources/Textures/_WG/EnergyShield/emitter.rsi/`](../../../Resources/Textures/_WG/EnergyShield/emitter.rsi/)
 - [`Resources/Textures/_WG/EnergyShield/Shaders/field_skin.swsl`](../../../Resources/Textures/_WG/EnergyShield/Shaders/field_skin.swsl)
 
+### Audio
+
+- [`Resources/Audio/_WG/EnergyShield/attributions.yml`](../../../Resources/Audio/_WG/EnergyShield/attributions.yml)
+- [`Resources/Audio/_WG/EnergyShield/field_down.ogg`](../../../Resources/Audio/_WG/EnergyShield/field_down.ogg)
+- [`Resources/Audio/_WG/EnergyShield/field_hit.ogg`](../../../Resources/Audio/_WG/EnergyShield/field_hit.ogg)
+- [`Resources/Audio/_WG/EnergyShield/field_pass.ogg`](../../../Resources/Audio/_WG/EnergyShield/field_pass.ogg)
+- [`Resources/Audio/_WG/EnergyShield/field_up.ogg`](../../../Resources/Audio/_WG/EnergyShield/field_up.ogg)
+
 ## Non-modular edits
 
 - [`Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs`](../../../Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs): the hex skin on the wearer's sprite replaces the bubble overlay
@@ -114,7 +138,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
   - no cap unless a system sets one
 - [`Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs`](../../_Mono/PersonalShield/SharedPersonalShieldSystem.cs)
   - WGEnergyShieldSystem decides what a Wolfgate energy shield stops.
-  - a field switched off and on again resumes its own charge, not a full one
+  - a field spins up to no more than its cap, so energy shields start empty
 - [`Content.Shared/Weapons/Hitscan/Systems/HitscanStunSystem.cs`](../../Weapons/Hitscan/Systems/HitscanStunSystem.cs): name the beam, so a deflector can tell it from a shove
 - [`Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl`](../../../Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl): suit shields are retired; it carries trauma gel instead.
 - [`Resources/migration.yml`](../../../Resources/migration.yml): suit-integrated shields gave way to worn energy shield emitters
@@ -125,17 +149,15 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/tsfmc.yml)
   - its built-in shield stops shots, not blades.
-  - the built-in shield, at Aegis grade on the energy shield rules
+  - the built-in shield, at Aegis grade on the energy shield rules, with the field's sounds
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/ui.yml)
   - suit shields are retired; worn energy shield emitters replace them.
   - trauma gel, in place of the retired shield's bleed stop.
   - the shield these lines described is retired.
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/viper_group.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/viper_group.yml)
-  - suit shields are retired; worn energy shield emitters replace them.
-  - the ablative coat replaces its retired shield.
-  - a brute ablative coat, in place of the retired shield.
-  - the shield these lines described is retired.
+  - its built-in shield is a hardlight field, not a soft shield.
+  - the built-in shield, a step below Aegis grade on the energy shield rules
 - [`Resources/Prototypes/_Mono/Entities/Structures/Machines/lathe.yml`](../../../Resources/Prototypes/_Mono/Entities/Structures/Machines/lathe.yml)
   - civilian and tactical energy shield emitters
   - civilian and patrol energy shield emitters
