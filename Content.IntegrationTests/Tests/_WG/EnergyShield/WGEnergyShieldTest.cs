@@ -122,8 +122,6 @@ public sealed class WGEnergyShieldTest
             Assert.That(rig.Total, Is.GreaterThan(start), "A blade passes straight through.");
             Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(charge).Within(0.01f), "A blade costs the field nothing.");
             Assert.That(field.RechargeAt, Is.GreaterThan(server.Timing.CurTime), "A blade through the field puts off its recharge.");
-            Assert.That(entities.GetComponent<WGEnergyShieldWearerComponent>(rig.Human).NextPassPopup,
-                Is.GreaterThan(server.Timing.CurTime), "A blade through the field cues the wearer, then holds off a while.");
 
             var before = rig.Total;
             damageable.TryChangeDamage(rig.Human, Damage("Blunt", 10), origin: rig.Shooter);

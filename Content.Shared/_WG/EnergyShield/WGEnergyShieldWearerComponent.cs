@@ -16,10 +16,6 @@ public sealed partial class WGEnergyShieldWearerComponent : Component
 
     [ViewVariables]
     public GameTick LastTick;
-
-    /// <summary>Server-side: no "a blow passes through" popup before this, so a melee brawl doesn't spam it.</summary>
-    [ViewVariables]
-    public TimeSpan NextPassPopup;
 }
 
 /// <summary>Overrides the armour class a suit's coefficients would give it, for the energy shield lockout.</summary>

@@ -59,9 +59,6 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     /// <summary>Seconds between checks of running fields against the armour under them.</summary>
     private const float ArmorCheckInterval = 0.5f;
 
-    /// <summary>Shortest gap between two "a blow passes through" popups on one wearer.</summary>
-    private static readonly TimeSpan PassPopupInterval = TimeSpan.FromSeconds(10);
-
     private float _armorCheckAccumulator;
     private readonly List<(EntityUid Body, EntityUid Shield)> _overArmored = new();
 
@@ -494,8 +491,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     }
 
     /// <summary>
-    /// A blow the field let through: it puts off the field's recharge like a hit would, plays a muffled ripple, and now
-    /// and then a popup says why.
+    /// A blow the field let through: it puts off the field's recharge like a hit would and plays a muffled ripple.
     /// </summary>
     private void PassThrough(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield,
         EntityUid blade)
@@ -509,12 +505,6 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         Dirty(shield);
 
         _audio.PlayPvs(shield.Comp.PassSound, ent, AudioParams.Default.WithVariation(0.05f));
-        if (_timing.CurTime < ent.Comp.NextPassPopup)
-            return;
-
-        ent.Comp.NextPassPopup = _timing.CurTime + PassPopupInterval;
-        _popup.PopupEntity(Loc.GetString("wg-energy-shield-melee-through", ("wearer", ent.Owner)), ent,
-            PopupType.SmallCaution);
     }
 
     public override void Update(float frameTime)

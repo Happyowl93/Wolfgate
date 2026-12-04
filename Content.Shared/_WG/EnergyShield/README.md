@@ -31,13 +31,13 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
   overrides it. Running fields are checked every half second, so a plate slotted into a worn suit shuts the field
   down at once. An outer suit's armour examine names its class, and an emitter that won't form names what you wear
   and what it allows.
-- A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and at most every ten
-  seconds a popup says melee gets in.
+- A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and flashes the field red
+  where it parted open.
 
 - The field is drawn as a hex lattice pulled tight over the wearer's sprite, limbs, clothes and held items alike. It
   wraps up from the feet while it spins up, flakes away upward when switched off, bursts outward when knocked out,
-  and ripples on the limb a hit lands on: brightly for a stopped hit, or parting open with a warm amber-orange static
-  rim when a melee blow slips through. A full field
+  and ripples on the limb a hit lands on: brightly for a stopped hit, or flashing red and parting open when a melee blow
+  slips through. A full field
   left alone drops its interior hexes five seconds after its last spin-up, hit or charge loss into a subtle shimmering
   rim so active shields stay readable before the first shot, and flares back for a hit or while it recharges; switching
   off and bursting always show. The server
