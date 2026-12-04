@@ -357,7 +357,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeSlash"), "A blade starts on Slash.");
             var examine = rig.Entities.System<ExamineSystemShared>();
             var text = examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString();
-            Assert.That(text, Does.Contain("Attack mode: Slash").And.Contain("Also: Stab."), "Examine names the mode and the others; a knife can't sunder.");
+            Assert.That(text, Does.Contain("Attack mode: Slash").And.Contain("Other modes: Stab."), "Examine names the mode and the others; a knife can't sunder.");
             Assert.That(examine.GetExamineText(rig.Defender, rig.Attacker).ToString(), Does.Not.Contain("Attack mode"), "Bodies don't list fist modes.");
 
             rig.Combat.CycleMode(rig.Attacker);
@@ -367,7 +367,7 @@ public sealed class WGMeleeCombatTest
             rig.Combat.CycleMode(rig.Attacker);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"), "A heavy keeps the mode it was wound up in.");
             rig.Combat.EndWindup((rig.Attacker, rig.Att));
-            Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash."));
+            Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Other modes: Slash."));
             var axe = rig.Entities.Spawn("FireAxe", rig.Coords);
             Assert.That(rig.Combat.GetModes(rig.Attacker, axe), Does.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "A big blade can sunder.");
             Assert.That(rig.Combat.GetModes(rig.Attacker, rig.Attacker), Does.Not.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "Fists can't.");

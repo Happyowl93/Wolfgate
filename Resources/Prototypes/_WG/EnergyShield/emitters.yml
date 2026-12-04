@@ -4,7 +4,7 @@
 - type: entity
   id: WGActionToggleEnergyShield
   name: Toggle energy shield
-  description: Switches your energy shield emitter on or off. The field stops shots and thrown objects, but blades pass straight through.
+  description: Turns your energy shield on or off. The shield stops shots and thrown objects. It does not stop melee attacks.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction
@@ -80,13 +80,13 @@
   parent: WGEnergyShieldEmitterBase
   id: WGEnergyShieldCivilian
   name: civilian energy shield emitter
-  description: A mass-market shield emitter clipped at the collar, sold to freight crews and colonists who work beyond the patrol lanes. It stops a few shots, not a fight, and won't form over anything heavier than light armor.
+  description: A low-cost shield emitter that clips to the collar. Freight crews and colonists use it far from the patrol lanes. It stops a small number of shots and works only with light armor.
 
 - type: entity
   parent: [ WGEnergyShieldEmitterBase, BaseC2Contraband ]
   id: WGEnergyShieldMilitary
   name: tactical energy shield emitter
-  description: A hardened shield emitter issued to security and faction troops. Its field holds over a vest or a light hardsuit, and soaks most of a rifle magazine.
+  description: A strong shield emitter for security and faction troops. It works with a vest or a light hardsuit. It can stop most of a rifle magazine.
   components:
   - type: Sprite
     layers:
@@ -122,7 +122,7 @@
   parent: WGEnergyShieldEmitterBase
   id: WGEnergyShieldPatrol
   name: patrol energy shield emitter
-  description: A tactical shield emitter in TSF navy, issued to Marine Corps patrols and the Caelestinus Judges. Its field holds over a vest or a light hardsuit, and soaks most of a rifle magazine.
+  description: A tactical shield emitter in TSF navy blue, for Marine Corps patrols and the Caelestinus Judges. It works with a vest or a light hardsuit. It can stop most of a rifle magazine.
   components:
   - type: Sprite
     layers:
@@ -163,7 +163,7 @@
   parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
   id: WGEnergyShieldBulwark
   name: bulwark shield generator
-  description: A heavy graviton emitter that throws a field strong enough to stop a firing squad and forms over any armor. The field drags hard at its wearer's every step.
+  description: A heavy graviton emitter. Its field can stop a firing squad and works with all armor. Its wearer moves much slower when it is on.
   components:
   - type: Sprite
     layers:
@@ -201,7 +201,7 @@
   parent: [ WGEnergyShieldEmitterBase, BaseC3SyndicateContraband ]
   id: WGEnergyShieldStamina
   name: low-energy deflector
-  description: A specialist emitter tuned to the wavelengths of stun bolts and rubber shot. Lethal rounds and blades pass through it untouched, and its weak field conforms to any armor.
+  description: A special emitter that stops stun bolts and rubber shot. It does not stop lethal rounds or blades. It works with all armor.
   components:
   - type: Sprite
     layers:

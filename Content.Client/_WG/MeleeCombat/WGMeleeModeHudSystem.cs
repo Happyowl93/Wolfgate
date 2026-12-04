@@ -16,7 +16,7 @@ namespace Content.Client._WG.MeleeCombat;
 /// <summary>
 /// Shows the local fighter's attack mode beside the targeting doll while in combat mode, and cycles it when clicked.
 /// </summary>
-public sealed class WGMeleeModeHudSystem : EntitySystem
+public sealed partial class WGMeleeModeHudSystem : EntitySystem
 {
     [Dependency] private IInputManager _input = default!;
     [Dependency] private IPlayerManager _player = default!;

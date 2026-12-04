@@ -18,7 +18,7 @@ namespace Content.Client._WG.MeleeCombat;
 /// Turns the heavy attack key into a windup for a fighter, then swings the heavy blow the way the body faces when the
 /// windup ends. Also draws the melee telegraphs.
 /// </summary>
-public sealed class WGMeleeWindupInputSystem : EntitySystem
+public sealed partial class WGMeleeWindupInputSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IOverlayManager _overlays = default!;

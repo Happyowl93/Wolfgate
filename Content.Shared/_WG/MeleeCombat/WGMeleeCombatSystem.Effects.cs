@@ -14,19 +14,15 @@ public sealed partial class WGMeleeCombatSystem
     private void Effect(WGMeleeEffect effect, EntityUid subject, EntityUid? other, EntityUid? weapon, EntityUid predictor,
         Vector2 direction = default)
     {
+        if (_net.IsClient && (!_timing.IsFirstTimePredicted || _player.LocalEntity != predictor))
+            return;
+
+        var ev = new WGMeleeEffectEvent(effect, GetNetEntity(subject), GetNetEntity(other), GetNetEntity(weapon),
+            direction);
         if (_net.IsServer)
-        {
-            var sent = new WGMeleeEffectEvent(effect, GetNetEntity(subject), GetNetEntity(other), GetNetEntity(weapon),
-                direction);
-            RaiseNetworkEvent(sent, Filter.Pvs(subject, entityManager: EntityManager).RemovePlayerByAttachedEntity(predictor));
-            return;
-        }
-
-        if (!_timing.IsFirstTimePredicted || _player.LocalEntity != predictor)
-            return;
-
-        RaiseLocalEvent(new WGMeleeEffectEvent(effect, GetNetEntity(subject), GetNetEntity(other), GetNetEntity(weapon),
-            direction));
+            RaiseNetworkEvent(ev, Filter.Pvs(subject, entityManager: EntityManager).RemovePlayerByAttachedEntity(predictor));
+        else
+            RaiseLocalEvent(ev);
     }
 
     /// <summary>The way a body faces, as a world vector.</summary>

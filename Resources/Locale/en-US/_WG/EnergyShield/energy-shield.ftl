@@ -1,18 +1,18 @@
-wg-energy-shield-already-running = Another energy shield is already running on you.
-wg-energy-shield-too-heavy = Your {$worn} armor is too heavy; this field forms over {$max} armor or lighter.
-wg-energy-shield-disrupted = Your armor disrupts the energy shield, and it shuts down.
-wg-energy-shield-collapse-self = Your energy shield collapses!
-wg-energy-shield-collapse-others = {CAPITALIZE(THE($wearer))}'s energy shield collapses!
+wg-energy-shield-already-running = You already use a different energy shield. Turn it off first.
+wg-energy-shield-too-heavy = Your {$worn} armor is too heavy. This shield works only with {$max} armor or lighter.
+wg-energy-shield-disrupted = Your armor is too heavy. Your energy shield turns off.
+wg-energy-shield-collapse-self = Your energy shield breaks!
+wg-energy-shield-collapse-others = {CAPITALIZE(THE($wearer))}'s energy shield breaks!
 
-wg-energy-shield-examine-ranged = The field stops [color=lightblue]bullets, beams and thrown objects[/color]; lasers and shocks drain it faster.
-wg-energy-shield-examine-stamina = The field stops [color=lightblue]stun bolts and other tiring shots[/color].
-wg-energy-shield-examine-melee = Blades, batons and fists move too slowly to be stopped and pass [color=orange]straight through[/color].
-wg-energy-shield-examine-armor = It forms over [color=yellow]{$class}[/color] armor or lighter.
-wg-energy-shield-examine-emp = An EMP [color=red]collapses[/color] it.
-wg-energy-shield-examine-emp-hardened = It keeps [color=yellow]{$percent}%[/color] of its charge through an EMP.
-wg-energy-shield-examine-slow = While on, it slows its wearer by [color=yellow]{$percent}%[/color].
+wg-energy-shield-examine-ranged = It stops [color=lightblue]bullets, beams and thrown objects[/color]. Lasers and shocks use more of its charge.
+wg-energy-shield-examine-stamina = It stops [color=lightblue]stun bolts and other shots that cause stamina damage[/color].
+wg-energy-shield-examine-melee = It does [color=orange]not stop[/color] blades, batons or fists.
+wg-energy-shield-examine-armor = It works only with [color=yellow]{$class}[/color] armor or lighter.
+wg-energy-shield-examine-emp = An EMP [color=red]breaks[/color] it.
+wg-energy-shield-examine-emp-hardened = After an EMP, it keeps [color=yellow]{$percent}%[/color] of its charge.
+wg-energy-shield-examine-slow = When it is on, its wearer moves [color=yellow]{$percent}%[/color] slower.
 
-wg-energy-shield-armor-class = Energy shields count this as [color=yellow]{$class}[/color] armor.
+wg-energy-shield-armor-class = For energy shields, this is [color=yellow]{$class}[/color] armor.
 
 wg-energy-shield-class-light = light
 wg-energy-shield-class-medium = medium

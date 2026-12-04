@@ -237,10 +237,15 @@ public sealed partial class WGMeleeCombatSystem
 
     #region Dodge
 
-    /// <summary>Dashes the way the body is moving (or slips in place when weightless) and evades blows for a moment.</summary>
+    /// <summary>
+    /// Dashes the way the body is moving (or slips in place when weightless) and evades blows for a moment. A body
+    /// standing still doesn't dodge.
+    /// </summary>
     public bool TryDodge(EntityUid uid)
     {
-        if (!TryComp<WGMeleeCombatantComponent>(uid, out var combatant) || !CanFight(uid))
+        var direction = _mover.GetWishDir(uid);
+        if (direction.LengthSquared() <= 1e-4f || !TryComp<WGMeleeCombatantComponent>(uid, out var combatant) ||
+            !CanFight(uid))
             return false;
 
         // A body reeling from a parry, deflection, clash or feint can't slip away from the punish, and a committed
@@ -265,10 +270,6 @@ public sealed partial class WGMeleeCombatSystem
             return false;
         }
 
-        var direction = _mover.GetWishDir(uid);
-        if (direction.LengthSquared() <= 1e-4f)
-            return false;
-
         direction = Vector2.Normalize(direction);
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
@@ -291,13 +292,6 @@ public sealed partial class WGMeleeCombatSystem
         _audio.PlayPredicted(DodgeSound, uid, uid);
         Effect(WGMeleeEffect.Dodged, uid, null, null, uid, direction);
         return true;
-    }
-
-    /// <summary>Dodges only while moving, the way the body is going.</summary>
-    private void OnDodgeKey(EntityUid uid)
-    {
-        if (_mover.GetWishDir(uid).LengthSquared() > 1e-4f)
-            TryDodge(uid);
     }
 
     #endregion

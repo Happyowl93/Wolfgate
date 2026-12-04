@@ -35,7 +35,7 @@ namespace Content.Shared._WG.EnergyShield;
 /// cost more through the shield's block modifier), lets melee through, collapses to EMP, refuses heavy armour and
 /// runs one per body. Mono's system keeps spin-up, regen, power and the visuals.
 /// </summary>
-public sealed class WGEnergyShieldSystem : EntitySystem
+public sealed partial class WGEnergyShieldSystem : EntitySystem
 {
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private IGameTiming _timing = default!;

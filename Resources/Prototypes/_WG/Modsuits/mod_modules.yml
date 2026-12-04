@@ -597,7 +597,7 @@
   parent: BaseModsuitModuleBuiltin
   id: ModsuitModuleBuiltinAegisShield
   name: integrated hardlight shield
-  description: A hardlight projector built into the Aegis control unit. Alt-use the unit while the suit is sealed to raise an energy shield that stops shots and thrown objects; blades pass through.
+  description: A hardlight projector in the Aegis control unit. Seal the suit, then alt-use the unit to turn on an energy shield. The shield stops shots and thrown objects, but not melee attacks.
   components:
   - type: Sprite
     state: module

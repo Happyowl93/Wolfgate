@@ -703,7 +703,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     system.GuardKey(uid, down);
                     break;
                 case MeleeKey.Dodge when down:
-                    system.OnDodgeKey(uid);
+                    system.TryDodge(uid);
                     break;
                 case MeleeKey.CycleMode when down:
                     system.CycleMode(uid);

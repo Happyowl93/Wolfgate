@@ -20,7 +20,7 @@ namespace Content.Client._WG.EnergyShield;
 /// while it recharges. It runs as a post-shader pass on the wearer's sprite, so it follows every limb, garment and
 /// held item.
 /// </summary>
-public sealed class WGEnergyShieldSkinSystem : EntitySystem
+public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
 {
     [Dependency] private BodyRigSystem _bodyRig = default!;
     [Dependency] private IEyeManager _eye = default!;

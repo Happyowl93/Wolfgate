@@ -13,7 +13,7 @@ namespace Content.Server._WG.MeleeCombat;
 /// reaction, until the blow has passed, if it has the stamina to spare. One that takes a run of light blows guards
 /// against them for a moment too. It guards but never parries.
 /// </summary>
-public sealed class WGMeleeNpcGuardSystem : EntitySystem
+public sealed partial class WGMeleeNpcGuardSystem : EntitySystem
 {
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;

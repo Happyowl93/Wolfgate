@@ -1,18 +1,18 @@
-wg-melee-too-tired = You're too winded.
-wg-melee-evaded = { CAPITALIZE(THE($target)) } slips the blow!
+wg-melee-too-tired = Your stamina is too low.
+wg-melee-evaded = { CAPITALIZE(THE($target)) } dodges the attack!
 wg-melee-guard-broken-self = Your guard breaks!
-wg-melee-guard-broken = { CAPITALIZE(THE($target)) } loses { POSS-ADJ($target) } guard!
-wg-melee-interrupted-self = Your swing is knocked aside!
-wg-melee-interrupted = { CAPITALIZE(THE($target)) } is knocked out of { POSS-ADJ($target) } swing!
+wg-melee-guard-broken = { CAPITALIZE(THE($target)) }'s guard breaks!
+wg-melee-interrupted-self = A hit stops your heavy attack!
+wg-melee-interrupted = A hit stops { THE($target) }'s heavy attack!
 wg-melee-parried = { CAPITALIZE(THE($target)) } parries { THE($attacker) }!
-wg-melee-deflected = { CAPITALIZE(THE($target)) } turns aside { THE($attacker) }'s heavy blow!
+wg-melee-deflected = { CAPITALIZE(THE($target)) } deflects { THE($attacker) }'s heavy attack!
 wg-melee-clash = { CAPITALIZE(THE($attacker)) } and { THE($target) } clash!
-wg-melee-clash-won = { CAPITALIZE(THE($winner)) } knocks { THE($loser) } off guard!
-wg-melee-feint-cooldown = You can't feint again so soon.
-wg-melee-feint-committed = Too late to feint: the blow is committed.
-wg-melee-feinted = { CAPITALIZE(THE($target)) } falls for a feint by { THE($user) }!
-wg-melee-mode-single = This weapon has only one way to strike.
-wg-melee-mode-mid-windup = Not mid-swing: a heavy keeps the mode it was wound up in.
+wg-melee-clash-won = { CAPITALIZE(THE($winner)) } wins the clash against { THE($loser) }!
+wg-melee-feint-cooldown = You cannot feint again yet.
+wg-melee-feint-committed = Your attack is committed. You cannot feint now.
+wg-melee-feinted = { CAPITALIZE(THE($target)) } reacts to a feint from { THE($user) }!
+wg-melee-mode-single = This weapon has only one attack mode.
+wg-melee-mode-mid-windup = You cannot change the attack mode during a heavy attack.
 wg-melee-mode = { $mode }: { $description }
 wg-melee-mode-hud-caption = { $count ->
     [1] Attack mode
@@ -21,27 +21,27 @@ wg-melee-mode-hud-caption = { $count ->
 wg-melee-mode-hud-tooltip = { $mode }: { $description }
     Modes: { $modes }.
     { $count ->
-        [1] This weapon has only one way to strike.
-       *[other] Press { $key } or click to switch.
+        [1] This weapon has only one attack mode.
+       *[other] Press { $key } or click here to change it.
     }
-wg-melee-mode-hud-unbound = (unbound)
-wg-melee-mode-examine = Attack mode: [color=yellow]{ $mode }[/color], { $description }{ $count ->
+wg-melee-mode-hud-unbound = (no key)
+wg-melee-mode-examine = Attack mode: [color=yellow]{ $mode }[/color]. { $description }{ $count ->
     [0] {""}
-   *[other] {" "}Also: { $others }.
+   *[other] {" "}Other modes: { $others }.
 }
 
 wg-melee-mode-slash = Slash
-wg-melee-mode-slash-desc = draws the edge across in a wider arc; opens arteries and tendons.
+wg-melee-mode-slash-desc = Hits in a wider arc. Cuts arteries and tendons more easily.
 wg-melee-mode-stab = Stab
-wg-melee-mode-stab-desc = thrusts the point farther in a narrow line; pierces armour, finds organs, and is quick to throw.
+wg-melee-mode-stab-desc = Hits farther in a narrow line. Goes through some armor, hits organs more easily and winds up faster.
 wg-melee-mode-blunt = Strike
-wg-melee-mode-blunt-desc = crushes and staggers; tires the target and rattles skulls and joints.
+wg-melee-mode-blunt-desc = Each hit also causes stamina damage. Causes concussions and dislocations more easily.
 wg-melee-mode-sunder = Sunder
-wg-melee-mode-sunder-desc = heavy blows hack at armour and guards with deep penetration and can't be deflected; light swings are unchanged.
+wg-melee-mode-sunder-desc = Heavy attacks go through armor and drain guards fast. A guard cannot deflect them. Light attacks do not change.
 
 ui-options-header-wg-melee = Melee combat
-ui-options-function-wg-melee-guard = Guard (hold; tap to parry, during a windup to feint)
-ui-options-function-wg-melee-dodge = Dodge (while moving)
-ui-options-function-wg-melee-cycle-mode = Cycle attack mode
+ui-options-function-wg-melee-guard = Guard (hold to guard, tap to parry, tap during a windup to feint)
+ui-options-function-wg-melee-dodge = Dodge (while you move)
+ui-options-function-wg-melee-cycle-mode = Change attack mode
 
 guide-entry-wg-melee-combat = Melee Combat
