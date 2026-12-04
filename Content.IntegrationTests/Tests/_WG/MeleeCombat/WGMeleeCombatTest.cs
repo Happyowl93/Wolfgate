@@ -165,24 +165,24 @@ public sealed class WGMeleeCombatTest
         await pair.Server.WaitAssertion(() =>
         {
             fresh = Sprint();
+            stamina.TakeStaminaDamage(rig.Defender, 25f, visual: false, immediate: false);
+        });
+        await pair.Server.WaitRunTicks(2);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Sprint(), Is.EqualTo(fresh).Within(0.001f), "Under 30% of the bar spent, a fighter keeps full speed.");
             stamina.TakeStaminaDamage(rig.Defender, 40f, visual: false, immediate: false);
         });
         await pair.Server.WaitRunTicks(2);
         await pair.Server.WaitAssertion(() =>
         {
-            Assert.That(Sprint(), Is.EqualTo(fresh).Within(0.001f), "Under half the bar spent, a fighter keeps full speed.");
-            stamina.TakeStaminaDamage(rig.Defender, 35f, visual: false, immediate: false);
+            Assert.That(Sprint(), Is.EqualTo(fresh * 0.85f).Within(0.01f), "65% spent, a fighter is halfway slowed.");
+            stamina.TakeStaminaDamage(rig.Defender, 34f, visual: false, immediate: false);
         });
         await pair.Server.WaitRunTicks(2);
         await pair.Server.WaitAssertion(() =>
         {
-            Assert.That(Sprint(), Is.EqualTo(fresh * 0.9f).Within(0.01f), "Three quarters spent, a fighter is halfway slowed.");
-            stamina.TakeStaminaDamage(rig.Defender, 24f, visual: false, immediate: false);
-        });
-        await pair.Server.WaitRunTicks(2);
-        await pair.Server.WaitAssertion(() =>
-        {
-            Assert.That(Sprint(), Is.EqualTo(fresh * 0.8f).Within(0.01f), "On the edge of collapse, a fighter is slowest.");
+            Assert.That(Sprint(), Is.EqualTo(fresh * 0.7f).Within(0.01f), "On the edge of collapse, a fighter is slowest.");
             stamina.TakeStaminaDamage(rig.Defender, -99f, visual: false);
         });
         await pair.Server.WaitRunTicks(2);

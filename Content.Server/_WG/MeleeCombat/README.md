@@ -41,7 +41,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   move for `BreathDelay` recovers `BreathRegen` per second on top (server-side, on the hold-drain tick). Guarding
   and winding up count as spending; `LastExertion` records the last move.
 - **Winded**: Goob took stamina's own slowdown out, so a combatant past `WindedFrom` of the bar slows linearly to
-  `WindedSpeed` (0.8) at the edge of collapse, in or out of combat mode and from any stamina loss, stun weapons
+  `WindedSpeed` (0.7) at the edge of collapse, in or out of combat mode and from any stamina loss, stun weapons
   included. Both sides read the networked stamina in 5% steps (`WindedStep`) and refresh speed only when it crosses one.
 - NPC humanoids read telegraphs: one with the windup in its front half turns and guards 0.2 to 0.4 s in (fixed per NPC and windup, so a feint can't be timed to the tick), until
   it has passed. One that takes three light blows within three seconds from its front half turns and guards for a

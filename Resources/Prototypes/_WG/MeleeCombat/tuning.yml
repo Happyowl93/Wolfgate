@@ -11,10 +11,10 @@
     # Breath: a fighter who stops spending stamina for a moment recovers faster than the usual 3 s wait allows.
     BreathDelay: 1
     BreathRegen: 5
-    # Winded: past half the bar a fighter slows, down to this at the edge of collapse, so losing the stamina fight
-    # can't be outrun.
-    WindedFrom: 0.5
-    WindedSpeed: 0.8
+    # Winded: past this share of the bar a fighter slows, down to WindedSpeed at the edge of collapse, so losing the
+    # stamina fight can't be outrun.
+    WindedFrom: 0.3
+    WindedSpeed: 0.7
     UnarmedGuardMultiplier: 2
     GuardBreakTime: 2
     # Parry: guard raised just before a light blow throws the attacker open.
@@ -54,9 +54,9 @@
     # Dodge
     DodgeStaminaCost: 15
     DodgeChainCost: 8
-    DodgeCooldown: 0.6
+    DodgeCooldown: 1.5
     DodgeChainReset: 3
-    DodgeDistance: 2.2
+    DodgeDistance: 1.4
     DodgeSpeed: 9
     DodgeEvadeTime: 0.3
     DodgeEvadeRefund: 6

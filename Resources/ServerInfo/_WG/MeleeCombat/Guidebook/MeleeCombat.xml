@@ -56,8 +56,8 @@
   Melee uses the usual stamina bar. Look at it often. The fighter with more stamina can guard, attack and dodge for
   longer.
 
-  - When half of your stamina is gone, you start to move slower. At the end of the bar, your speed is four fifths of
-    usual. Thus a fighter with no stamina cannot run away easily.
+  - When 30% of your stamina is gone, you start to move slower. At the end of the bar, your speed is 70% of usual.
+    Thus a fighter with no stamina cannot run away easily.
   - Melee can take all of your stamina. Then you cannot guard or dodge. But melee alone does not make you fall. Only a
     stun weapon does that.
   - Stamina usually comes back only after some seconds with no stamina loss. In a fight, this does not occur.
@@ -182,7 +182,8 @@
   the same position. For a short time, all attacks miss you. The first attack that misses you gives you back some
   stamina.
 
-  Each dodge soon after the last one costs more stamina. Use a dodge to get away from one attack, not to move around
+  After a dodge, you must wait 1.5 seconds before you can dodge again. Each dodge soon after the last one costs more
+  stamina. Use a dodge to get away from one attack, not to move around
   all of a fight. You cannot dodge for a short time after an opponent parries or deflects your attack, after a clash,
   or after a feint catches you. After your heavy attack is committed, you cannot dodge.
 
