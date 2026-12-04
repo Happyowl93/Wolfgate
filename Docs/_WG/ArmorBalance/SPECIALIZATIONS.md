@@ -23,7 +23,7 @@ Each specialization is one small, reusable component on the suit. Most hook a po
 | **Shock absorbers** | Blunt hits are less likely to concuss or bruise organs | wound ward or `minDamage` scale on concussion and organ contusion |
 | **Sealed layer** | No chemical burns, no wound infection, frostbite resistance | wound ward on the caustic and frostbite rules, infection risk scale |
 | **Insulation** | No internal burns from shock; synth wearers don't short circuit | wound ward on the internal-burn and short-circuit rules |
-| **Ablative coat** | The first burn after a lull is soaked, then the coat needs time to recover | a small charge pool for one damage group or type |
+| **Ablative coat** | The first hits of its damage group after a lull are soaked (burns by default, Brute on the MEDUSA), then the coat needs time to recover | a small charge pool for one damage group or type |
 
 Rules of thumb:
 - Every main faction has at least one combat suit that manages bleeds (auto-tourniquet or trauma gel).

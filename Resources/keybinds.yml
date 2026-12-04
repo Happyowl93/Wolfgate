@@ -319,7 +319,8 @@ binds:
   key: Space
 - function: WGMeleeDodge
   type: State
-  key: Alt
+  key: C
+  mod1: Alt
 - function: WGMeleeCycleMode
   type: State
   key: U

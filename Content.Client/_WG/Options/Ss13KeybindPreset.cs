@@ -73,8 +73,8 @@ public static class Ss13KeybindPreset
         (ContentKeyFunctions.ResetZoom, Key.NumpadNum5, Key.Control),
         (ContentKeyFunctions.OpenBackpack, Key.B, Key.Control),
         (ContentKeyFunctions.OpenSandboxWindow, Key.B, Key.Alt),
-        // Walk takes Alt and resting takes U; dodge gets the Shift that Walk left, and SS13's cycle-intent key cycles modes.
-        (WGMeleeKeys.WGMeleeDodge, Key.Shift, Key.Unknown),
+        // Resting takes U, so SS13's cycle-intent key cycles modes. Dodge keeps its stock Alt+C, which takes over from
+        // Walk on Alt while held.
         (WGMeleeKeys.WGMeleeCycleMode, Key.Insert, Key.Unknown),
     };
 

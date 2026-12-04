@@ -20,8 +20,10 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - Each blocked point of damage costs a point of charge; Heat and Shock cost 1.75, so lasers strip fields fastest.
   A hit bigger than the charge left is partly stopped, the rest lands and the field collapses.
 - The field stops recharging for a few seconds after each hit, so sustained fire wears it down.
+- Switching a field off keeps its charge, which regenerates as if it were on; switching it back on doesn't refill it.
+  A field that broke comes back full once its break cooldown is over.
 - Stamina passes a standard field, so security can still stun a shielded civilian. The deflector stops stamina from
-  anything but a blow (a thrown baton counts as thrown), and nothing lethal.
+  shots, beams and thrown objects (a thrown baton counts as thrown), but not from blows or shoves, and nothing lethal.
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
@@ -99,7 +101,13 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
 ## Non-modular edits
 
 - [`Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs`](../../../Content.Client/_Mono/PersonalShield/PersonalShieldSystem.cs): the hex skin on the wearer's sprite replaces the bubble overlay
-- [`Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs`](../../_Mono/PersonalShield/SharedPersonalShieldSystem.cs): WGEnergyShieldSystem decides what a Wolfgate energy shield stops.
+- [`Content.Shared/_Mono/PersonalShield/PersonalShieldEvents.cs`](../../_Mono/PersonalShield/PersonalShieldEvents.cs)
+  - most charge a field spinning up may hold
+  - no cap unless a system sets one
+- [`Content.Shared/_Mono/PersonalShield/SharedPersonalShieldSystem.cs`](../../_Mono/PersonalShield/SharedPersonalShieldSystem.cs)
+  - WGEnergyShieldSystem decides what a Wolfgate energy shield stops.
+  - a field switched off and on again resumes its own charge, not a full one
+- [`Content.Shared/Weapons/Hitscan/Systems/HitscanStunSystem.cs`](../../Weapons/Hitscan/Systems/HitscanStunSystem.cs): name the beam, so a deflector can tell it from a shove
 - [`Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl`](../../../Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl): suit shields are retired; it carries a pain dampener instead.
 - [`Resources/migration.yml`](../../../Resources/migration.yml): suit-integrated shields gave way to worn energy shield emitters
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml)

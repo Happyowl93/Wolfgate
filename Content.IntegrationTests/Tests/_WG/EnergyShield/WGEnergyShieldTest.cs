@@ -141,6 +141,40 @@ public sealed class WGEnergyShieldTest
     }
 
     [Test]
+    public async Task SwitchingOffAndOnDoesNotRefill()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldMilitary");
+        var toggle = rig.Entities.System<ItemToggleSystem>();
+        var field = rig.Entities.GetComponent<WGEnergyShieldComponent>(rig.Emitter);
+
+        await server.WaitAssertion(() =>
+        {
+            rig.Field.Runtime.Charge = 20f;
+            field.RechargeAt = server.Timing.CurTime + TimeSpan.FromMinutes(10);
+            Assert.That(toggle.TryDeactivate(rig.Emitter, rig.Human, predicted: false), Is.True);
+        });
+
+        await server.WaitRunTicks(150);
+        await server.WaitAssertion(() =>
+            Assert.That(toggle.TryActivate(rig.Emitter, rig.Human, predicted: false), Is.True));
+        await server.WaitRunTicks(300);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Field.IsUp, Is.True);
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(20f).Within(0.01f),
+                "A field switched off and on comes back with the charge it had, not a full one.");
+
+            rig.Entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
+            Assert.That(field.Reserve, Is.Null, "A broken field keeps nothing, so it comes back full after its cooldown.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task OverflowLandsAndCollapsesTheField()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -209,6 +243,20 @@ public sealed class WGEnergyShieldTest
             Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.EqualTo(tired).Within(0.01f),
                 "A thrown baton is a missile, and the deflector stops it.");
             Assert.That(deflector.Field.Runtime.Charge, Is.EqualTo(charge - 30f).Within(0.01f));
+
+            charge = deflector.Field.Runtime.Charge;
+            var landed = entities.SpawnEntity(Bullet, deflector.Coords);
+            stamina.TakeStaminaDamage(deflector.Human, 10f, source: landed);
+            Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.EqualTo(tired).Within(0.01f),
+                "A bolt that tires through its own collision names no tool, and is still stopped.");
+            Assert.That(deflector.Field.Runtime.Charge, Is.EqualTo(charge - 10f).Within(0.01f));
+
+            // A shove names its shover and no tool.
+            charge = deflector.Field.Runtime.Charge;
+            stamina.TakeStaminaDamage(deflector.Human, 10f, source: deflector.Shooter);
+            Assert.That(entities.GetComponent<StaminaComponent>(deflector.Human).StaminaDamage, Is.GreaterThan(tired),
+                "A shove gets through a deflector.");
+            Assert.That(deflector.Field.Runtime.Charge, Is.EqualTo(charge).Within(0.01f), "A shove costs the field nothing.");
 
             var bullet = entities.SpawnEntity(Bullet, deflector.Coords);
             entities.System<DamageableSystem>().TryChangeDamage(deflector.Human, Damage("Piercing", 20),

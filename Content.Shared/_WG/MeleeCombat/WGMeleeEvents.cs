@@ -21,7 +21,7 @@ public sealed class WGHeavyWindupStartEvent(NetEntity weapon) : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class WGCycleMeleeModeEvent : EntityEventArgs;
 
-/// <summary>Raised on a body after it parries, binds, breaks a guard or clashes, for sounds and other reactions.</summary>
+/// <summary>Raised on a body after it evades, guards, parries, deflects or clashes a blow, for sounds and other reactions.</summary>
 [ByRefEvent]
 public readonly record struct WGMeleeDefendedEvent(EntityUid Attacker, EntityUid Weapon, WGMeleeDefense Defense);
 

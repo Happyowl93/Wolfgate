@@ -195,7 +195,8 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
                 shield.Runtime.Form = MathF.Min(shield.Runtime.Form + step, 1f);
 
                 shield.Runtime.Charge = before.Form < 1f
-                    ? shield.Shield.MaxCharge * shield.Runtime.Form
+                    // WOLFGATE(EnergyShield): a field switched off and on again resumes its own charge, not a full one
+                    ? MathF.Min(shield.Shield.MaxCharge * shield.Runtime.Form, stats.SpinupChargeCap)
                     : MathF.Min(shield.Runtime.Charge + stats.RegenRate * frameTime, stats.MaxCharge);
             }
             else if (shield.Runtime.Form > 0f)

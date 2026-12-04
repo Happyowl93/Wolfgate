@@ -125,8 +125,42 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             return;
         }
 
-        if (!args.Activated)
-            ClearWearer(ent);
+        if (args.Activated)
+            return;
+
+        ClearWearer(ent);
+        StoreCharge(ent);
+    }
+
+    /// <summary>
+    /// Keeps the charge of a field being switched off or taken off, so switching it back on doesn't refill it. A broken
+    /// field keeps nothing: it comes back full once its break cooldown is over.
+    /// </summary>
+    private void StoreCharge(Entity<WGEnergyShieldComponent> ent)
+    {
+        if (!TryComp<PersonalShieldComponent>(ent, out var personal))
+            return;
+
+        if (personal.Runtime.Shatter > 0f || personal.Runtime.Offline > 0f)
+        {
+            ent.Comp.Reserve = null;
+            return;
+        }
+
+        var stats = _shield.GetStats((ent, personal));
+        ent.Comp.Reserve = personal.IsUp ? personal.Runtime.Charge : MathF.Min(stats.SpinupChargeCap, stats.MaxCharge);
+        ent.Comp.ReserveAt = _timing.CurTime;
+    }
+
+    /// <summary>The charge a stored field has now: what it kept, plus what it regenerated since, after its recharge delay.</summary>
+    private float StoredCharge(WGEnergyShieldComponent comp, float maxCharge, float regenRate)
+    {
+        if (comp.Reserve is not { } reserve)
+            return float.MaxValue;
+
+        var from = comp.ReserveAt > comp.RechargeAt ? comp.ReserveAt : comp.RechargeAt;
+        var seconds = MathF.Max((float) (_timing.CurTime - from).TotalSeconds, 0f);
+        return MathF.Min(reserve + seconds * regenRate, maxCharge);
     }
 
     private void OnShutdown(Entity<WGEnergyShieldComponent> ent, ref ComponentShutdown args)
@@ -154,6 +188,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
 
     private void OnGetStats(Entity<WGEnergyShieldComponent> ent, ref GetPersonalShieldStatsEvent args)
     {
+        args.SpinupChargeCap = MathF.Min(args.SpinupChargeCap, StoredCharge(ent.Comp, args.MaxCharge, args.RegenRate));
         if (_timing.CurTime < ent.Comp.RechargeAt)
             args.RegenRate = 0f;
     }
@@ -295,12 +330,13 @@ public sealed class WGEnergyShieldSystem : EntitySystem
         if (!TryGetRunningShield(ent, out var shield, out var personal))
             return;
 
-        // Blades, batons and fists pass like any blow; anything else that tires, a thrown baton too, is a shot or a beam.
+        // Only shots, beams and thrown things are stopped: blades, batons, fists and shoves pass. A bolt or a thrown baton
+        // tires through its own collision, so with no tool named the source is what hit.
         var blow = args.With is { } with && HasComp<MeleeWeaponComponent>(with) && !HasComp<ProjectileComponent>(with) &&
             !HasComp<ThrownItemComponent>(with);
-        var kind = blow ? WGShieldHitKind.Other : Classify(args.With);
+        var kind = blow ? WGShieldHitKind.Other : Classify(args.With ?? source);
         var attempt = new WGEnergyShieldBlockAttemptEvent(ent, source, args.With, kind, true,
-            shield.Comp.BlocksStamina && !blow);
+            shield.Comp.BlocksStamina && kind != WGShieldHitKind.Other);
         RaiseLocalEvent(shield, ref attempt);
         if (!attempt.Blocked)
             return;
@@ -343,7 +379,7 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             return WGShieldHitKind.Other;
         if (HasComp<ProjectileComponent>(with))
             return WGShieldHitKind.Projectile;
-        if (HasComp<HitscanBasicDamageComponent>(with))
+        if (HasComp<HitscanBasicDamageComponent>(with) || HasComp<HitscanStaminaDamageComponent>(with))
             return WGShieldHitKind.Hitscan;
         if (HasComp<ThrownItemComponent>(with))
             return WGShieldHitKind.Thrown;

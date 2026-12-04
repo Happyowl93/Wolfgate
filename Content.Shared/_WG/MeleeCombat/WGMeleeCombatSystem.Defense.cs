@@ -286,18 +286,17 @@ public sealed partial class WGMeleeCombatSystem
 
         var attack = ClashPower(attacker, weapon);
         var guard = ClashPower(defender, defense);
-        var margin = Stat(attacker, weapon, WGMeleeStat.ClashMargin);
-
         _audio.PlayPredicted(ClashSound, defender, attacker);
         Defended(defender, attacker, weapon, WGMeleeDefense.Clashed);
 
-        if (attack >= guard * margin)
+        // Each side has to beat the other by its own margin to disarm it.
+        if (attack >= guard * Stat(attacker, weapon, WGMeleeStat.ClashMargin))
         {
             Disarm(defender, defense, attacker);
             return;
         }
 
-        if (guard >= attack * margin)
+        if (guard >= attack * Stat(defender, defense, WGMeleeStat.ClashMargin))
         {
             Disarm(attacker, weapon, defender);
             return;

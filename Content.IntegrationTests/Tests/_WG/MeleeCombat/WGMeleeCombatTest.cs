@@ -788,8 +788,11 @@ public sealed class WGMeleeCombatTest
         await pair.Server.WaitAssertion(() =>
         {
             var combat = rig.Combat;
-            // The test map has no gravity, and a weightless body can't dodge; open the evasion the way a dodge does.
+            // The test map has no gravity, and a weightless body can't dodge; open the evasion the way a dodge does. It
+            // moves, so only the missing footing refuses the dodge.
+            rig.Entities.GetComponent<InputMoverComponent>(rig.Defender).WishDir = new System.Numerics.Vector2(1f, 0f);
             Assert.That(combat.TryDodge(rig.Defender), Is.False, "A weightless body has no footing to dodge.");
+            Assert.That(rig.Def.EvadeUntil, Is.LessThanOrEqualTo(rig.Now), "The refused dodge opens no evasion.");
             rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, 30f);
             rig.Def.EvadeUntil = rig.Now + TimeSpan.FromSeconds(1);
             rig.Def.EvadeRefund = true;

@@ -3,7 +3,7 @@
 Wolfgate's sidegrade pass over the TSF and PDV outer suits. Each tier has a protection budget, the sum of Blunt,
 Slash, Piercing and Heat damage taken: 2.5 at T2 and 2.1 at T3. Within a tier every suit spends that budget on a
 different role, and pays extra budget for speed (about 0.2 per +0.05 above the tier's standard). No single type goes
-below 0.4 or above 0.8. Suits no longer carry shields; energy shields are worn emitters (EnergyShield module).
+below 0.4 or above 0.8. Suit shields are retired except the M92-X's built-in one; energy shields are worn emitters (EnergyShield module).
 
 | Tier | Suit | Role |
 |---|---|---|

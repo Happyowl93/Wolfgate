@@ -195,7 +195,8 @@ public sealed partial class WGMeleeCombatSystem
                 continue;
 
             var status = Status(other);
-            status.VulnerableUntil = now + vulnerable;
+            if (now + vulnerable > status.VulnerableUntil)
+                status.VulnerableUntil = now + vulnerable;
             Dirty(other, status);
             other.Comp.ParryWindowEnd = now;
             other.Comp.ParryReadyAt = now + Seconds(other, HeldWeapon(other), WGMeleeStat.ParryCooldown);
@@ -289,7 +290,7 @@ public sealed partial class WGMeleeCombatSystem
         return true;
     }
 
-    /// <summary>Dodges only while moving, so the key still works as alt for alt-clicks.</summary>
+    /// <summary>Dodges only while moving, the way the body is going.</summary>
     private void OnDodgeKey(EntityUid uid)
     {
         if (_mover.GetWishDir(uid).LengthSquared() > 1e-4f)

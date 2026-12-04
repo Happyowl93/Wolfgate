@@ -57,6 +57,14 @@ public sealed partial class WGEnergyShieldComponent : Component
     /// <summary>When the field may start recharging again.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan RechargeAt;
+
+    /// <summary>Charge the field had when last switched off, which it resumes from. Null fills it, as a new or broken field.</summary>
+    [DataField]
+    public float? Reserve;
+
+    /// <summary>When <see cref="Reserve"/> was taken; it regenerates from then, after <see cref="RechargeAt"/>.</summary>
+    [DataField, AutoPausedField]
+    public TimeSpan ReserveAt;
 }
 
 /// <summary>How heavy a suit of outer armour is, for the energy shield lockout.</summary>
