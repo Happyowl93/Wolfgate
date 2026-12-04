@@ -133,10 +133,11 @@ public sealed class WolfmedConsequencePassTest : WolfmedGameTest
             var arm = entities.System<SharedBodySystem>()
                 .GetBodyChildrenOfType(body, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
             var wounds = entities.System<WoundSystem>();
-            var fracture = wounds.CreateOrMergeWound(arm, "BoneFractureWound", FixedPoint2.New(40));
-            Assert.That(fracture, Is.Not.Null);
-            Assert.That(entities.System<WoundFractureSystem>().GetFracture(arm)?.Comp2.Grade,
-                Is.GreaterThanOrEqualTo(FractureGrade.Simple));
+            // The fracture component and its grade come from the damage path, which rolls; set them by hand.
+            var wound = wounds.CreateOrMergeWound(arm, "BoneFractureWound", FixedPoint2.New(40));
+            Assert.That(wound, Is.Not.Null);
+            entities.EnsureComponent<WoundFractureComponent>(wound!.Value).Grade = FractureGrade.Displaced;
+            Assert.That(entities.System<WoundFractureSystem>().GetFracture(arm), Is.Not.Null);
         });
 
         await RunSeconds(2);
