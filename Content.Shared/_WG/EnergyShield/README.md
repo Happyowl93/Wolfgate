@@ -27,10 +27,9 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
-  medium up to 40%, heavy above, counting what an inserted armour plate absorbs. `WGShieldArmorClass` on a suit
-  overrides it. Running fields are checked every half second, so a plate slotted into a worn suit shuts the field
-  down at once. An outer suit's armour examine names its class, and an emitter that won't form names what you wear
-  and what it allows.
+  medium up to 40%, heavy above, counting what an inserted armour plate absorbs. Running fields are checked every
+  half second, so a plate slotted into a worn suit shuts the field down at once. An outer suit's armour examine names
+  its class, and an emitter that won't form names what you wear and what it allows.
 - A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and flashes the field red
   where it parted open.
 
@@ -110,7 +109,7 @@ NovaSector, Skyrat-tg and tgstation, under CC-BY-SA-3.0, tinted per emitter.
   - WGEnergyShieldSystem decides what a Wolfgate energy shield stops.
   - a field switched off and on again resumes its own charge, not a full one
 - [`Content.Shared/Weapons/Hitscan/Systems/HitscanStunSystem.cs`](../../Weapons/Hitscan/Systems/HitscanStunSystem.cs): name the beam, so a deflector can tell it from a shove
-- [`Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl`](../../../Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl): suit shields are retired; it carries a pain dampener instead.
+- [`Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl`](../../../Resources/Locale/en-US/_Mono/store/uplink-catalog.ftl): suit shields are retired; it carries trauma gel instead.
 - [`Resources/migration.yml`](../../../Resources/migration.yml): suit-integrated shields gave way to worn energy shield emitters
 - [`Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml`](../../../Resources/Prototypes/_Mono/Entities/Clothing/OuterClothing/Hardsuits/phaethon_dynasty.yml)
   - suit shields are retired; worn energy shield emitters replace them.

@@ -1,7 +1,6 @@
 using System.Numerics;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared.CombatMode;
-using Content.Shared.Weapons.Melee;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -180,7 +179,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
             }
 
             // Heavily winded (>= 70% stamina spent) in combat mode: subtle rising breath puffs.
-            if (combatant.WindedStep >= 14 && _combatMode.IsInCombatMode(uid))
+            if (combatant.WindedStep >= WGMeleeCombatSystem.WindedSteps * 0.7f && _combatMode.IsInCombatMode(uid))
             {
                 var phase = (time * 0.85f + (uid.Id % 17) * 0.13f) % 1f;
                 if (phase < 0.55f)
@@ -443,11 +442,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
         if (effect.Weapon is not { } weapon || !_entities.EntityExists(weapon))
             return;
 
-        var melee = _entities.GetComponentOrNull<MeleeWeaponComponent>(weapon);
-        var baseArc = melee?.Angle ?? Angle.FromDegrees(60.0);
-        var arc = MathF.Max((float) _combat.SwingAngle(effect.Subject, weapon, baseArc).Degrees, WGMeleeOverlay.MinWindupArc);
-        var reach = _combat.SwingRange(effect.Subject, weapon, melee?.Range ?? 1.5f);
-        var mode = _combat.CurrentMode(effect.Subject, weapon);
+        var (arc, reach, mode) = WGMeleeOverlay.SwingShape(_entities, _combat, effect.Subject, weapon);
 
         var shader = NextShader();
         shader.SetParameter("kind", 2f);
@@ -479,7 +474,6 @@ public sealed class WGMeleeImpactOverlay : Overlay
         var shader = _shaders[_shadersUsed++];
         shader.SetParameter("glint", -1f);
         shader.SetParameter("low_stamina", 0f);
-        shader.SetParameter("locked", 0f);
         shader.SetParameter("mode", -1f);
         shader.SetParameter("progress", 0f);
         shader.SetParameter("commit", 0f);

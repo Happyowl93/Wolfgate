@@ -364,7 +364,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
             rig.Combat.CycleMode(rig.Attacker);
             Assert.That(rig.Combat.CurrentMode(rig.Attacker, rig.AttackerKnife).ID, Is.EqualTo("WGMeleeModeStab"), "A heavy keeps the mode it was wound up in.");
-            rig.Combat.CancelWindup((rig.Attacker, rig.Att));
+            rig.Combat.EndWindup((rig.Attacker, rig.Att));
             Assert.That(examine.GetExamineText(rig.AttackerKnife, rig.Attacker).ToString(), Does.Contain("Attack mode: Stab").And.Contain("Also: Slash."));
             var axe = rig.Entities.Spawn("FireAxe", rig.Coords);
             Assert.That(rig.Combat.GetModes(rig.Attacker, axe), Does.Contain(new ProtoId<WGMeleeModePrototype>("WGMeleeModeSunder")), "A big blade can sunder.");
@@ -506,7 +506,7 @@ public sealed class WGMeleeCombatTest
     }
 
     [Test]
-    public async Task ADeflectionStopsTheWholeCleave()
+    public async Task ADeflectionLeavesTheCleaveGoing()
     {
         await using var pair = await PoolManager.GetServerClient();
         var rig = await Setup(pair);
@@ -723,7 +723,7 @@ public sealed class WGMeleeCombatTest
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
             Assert.That(rotator.RotationSpeed, Is.EqualTo(240d).Within(0.01d), "A windup slows turning.");
-            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "Before commit the windup can be feinted.");
+            Assert.That(rig.Combat.Committed(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "Before commit the windup can be feinted.");
 
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
             rig.Att.WindupStart = rig.Now - duration * 0.8;
@@ -736,7 +736,7 @@ public sealed class WGMeleeCombatTest
             var rotator = rig.Entities.GetComponent<MouseRotatorComponent>(rig.Attacker);
             Assert.That(rotator.RotationSpeed, Is.EqualTo(90d).Within(0.01d), "Past the commit point the body turns only slowly.");
             Assert.That(rig.Att.CommitCued, "Committing plays its cue once.");
-            Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), "Past the commit point the windup is locked.");
+            Assert.That(rig.Combat.Committed(rig.Attacker, rig.Att, rig.AttackerKnife), "Past the commit point the windup is locked.");
 
             rig.Att.NextFeint = rig.Now;
             rig.Combat.GuardKey(rig.Attacker, true);
@@ -998,7 +998,7 @@ public sealed class WGMeleeCombatTest
         {
             Assert.That(rig.Def.Guarding, Is.False, "A windup behind an NPC catches it unguarded.");
             rig.Entities.System<SharedTransformSystem>().SetWorldRotation(rig.Defender, Angle.Zero);
-            rig.Combat.CancelWindup((rig.Attacker, rig.Att));
+            rig.Combat.EndWindup((rig.Attacker, rig.Att));
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
         });

@@ -158,7 +158,7 @@ public sealed partial class WGMeleeCombatSystem
         if (heavy && defender.WindupWeapon is { } windup && Faces(target, attacker, Stat(target, windup, WGMeleeStat.GuardArc)) &&
             ClashReady(target, defender, windup))
         {
-            Clash(attacker, weapon, target, windup);
+            Clash(attacker, weapon, (target, defender), windup);
             return true;
         }
 
@@ -226,7 +226,7 @@ public sealed partial class WGMeleeCombatSystem
         // Past the commit point the heavy keeps coming: the blow still hurts, but only an early read stops it.
         if (defender is { WindupWeapon: { } windup } && !Committed(target, defender, windup))
         {
-            CancelWindup((target, defender));
+            EndWindup((target, defender));
             Wind(target, Stat(target, windup, WGMeleeStat.InterruptStamina), attacker, weapon);
             _popup.PopupPredicted(Loc.GetString("wg-melee-interrupted-self"),
                 Loc.GetString("wg-melee-interrupted", ("target", target)), target, attacker, PopupType.SmallCaution);
@@ -244,24 +244,12 @@ public sealed partial class WGMeleeCombatSystem
     /// </summary>
     private void Parry(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
-        var now = _timing.CurTime;
         Expose(attacker, weapon, Seconds(attacker, weapon, WGMeleeStat.ExposedTime));
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.ParryAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.ParryAttackerStamina), defender, defense);
         _stamina.TakeStaminaDamage(defender, -(Stat(defender, defense, WGMeleeStat.ParryStaminaRefund) +
                                                Stat(defender, defense, WGMeleeStat.GuardRaiseCost)), visual: false);
-
-        defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
-        defender.Comp.ParryWindowEnd = now;
-        defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
-        defender.Comp.AutoDefendUntil = now + Seconds(defender, defense, WGMeleeStat.ParryAutoDefendTime);
-        defender.Comp.AutoDefendSource = attacker;
-        Dirty(defender);
-
-        _audio.PlayPredicted(ParrySound, defender, attacker);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-parried", ("target", defender.Owner), ("attacker", attacker)),
-            defender, attacker, PopupType.Medium);
-        Defended(defender, attacker, weapon, WGMeleeDefense.Parried);
+        TurnAside(attacker, weapon, defender, defense, WGMeleeDefense.Parried, "wg-melee-parried");
     }
 
     /// <summary>
@@ -270,11 +258,17 @@ public sealed partial class WGMeleeCombatSystem
     /// </summary>
     private void Deflect(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender, EntityUid defense)
     {
-        var now = _timing.CurTime;
         _stamina.TakeStaminaDamage(defender, -Stat(defender, defense, WGMeleeStat.GuardRaiseCost), visual: false);
         LockAttacks(attacker, Seconds(defender, defense, WGMeleeStat.DeflectAttackLock));
         Wind(attacker, Stat(defender, defense, WGMeleeStat.DeflectAttackerStamina), defender, defense);
+        TurnAside(attacker, weapon, defender, defense, WGMeleeDefense.Deflected, "wg-melee-deflected");
+    }
 
+    /// <summary>What a parry and a deflection share: the parry is spent, and a riposte and auto-defend open.</summary>
+    private void TurnAside(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defender,
+        EntityUid defense, WGMeleeDefense kind, LocId popup)
+    {
+        var now = _timing.CurTime;
         defender.Comp.ParryWindowEnd = now;
         defender.Comp.ParryReadyAt = now + Seconds(defender, defense, WGMeleeStat.ParryRecovery);
         defender.Comp.RiposteUntil = now + Seconds(defender, defense, WGMeleeStat.RiposteTime);
@@ -283,20 +277,20 @@ public sealed partial class WGMeleeCombatSystem
         Dirty(defender);
 
         _audio.PlayPredicted(ParrySound, defender, attacker);
-        _popup.PopupPredicted(Loc.GetString("wg-melee-deflected", ("target", defender.Owner), ("attacker", attacker)),
+        _popup.PopupPredicted(Loc.GetString(popup, ("target", defender.Owner), ("attacker", attacker)),
             defender, attacker, PopupType.Medium);
-        Defended(defender, attacker, weapon, WGMeleeDefense.Deflected);
+        Defended(defender, attacker, weapon, kind);
     }
 
     /// <summary>
     /// A heavy blow meets a committed heavy and goes no further. The stronger by a clear margin knocks the other's
     /// weapon away; otherwise both reel.
     /// </summary>
-    private void Clash(EntityUid attacker, EntityUid weapon, EntityUid defender, EntityUid defense)
+    private void Clash(EntityUid attacker, EntityUid weapon, Entity<WGMeleeCombatantComponent> defending, EntityUid defense)
     {
+        var defender = defending.Owner;
         StopSwing(attacker);
-        if (TryComp<WGMeleeCombatantComponent>(defender, out var defending))
-            CancelWindup((defender, defending));
+        EndWindup(defending);
 
         var attack = ClashPower(attacker, weapon);
         var guard = ClashPower(defender, defense);
@@ -374,7 +368,7 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// Whether a deflect or clash stopped this fighter's swing since it began. Called by the melee system between the
+    /// Whether a clash stopped this fighter's swing since it began. Called by the melee system between the
     /// bodies a heavy blow sweeps, so a stopped blow hits none of the rest.
     /// </summary>
     public bool SwingStopped(EntityUid attacker)

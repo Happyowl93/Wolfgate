@@ -96,11 +96,12 @@ public sealed class WGEnergyShieldSystem : EntitySystem
             return;
         }
 
-        if (GetWornArmorClass(wearer.Value) > ent.Comp.MaxArmorClass)
+        var worn = GetWornArmorClass(wearer.Value);
+        if (worn > ent.Comp.MaxArmorClass)
         {
             args.Cancelled = true;
             args.Popup = Loc.GetString("wg-energy-shield-too-heavy",
-                ("worn", ArmorClassName(GetWornArmorClass(wearer.Value))),
+                ("worn", ArmorClassName(worn)),
                 ("max", ArmorClassName(ent.Comp.MaxArmorClass)));
         }
     }
@@ -392,14 +393,11 @@ public sealed class WGEnergyShieldSystem : EntitySystem
     }
 
     /// <summary>
-    /// A suit's armour class: its override if it has one, else its average reduction across Blunt, Slash, Piercing
-    /// and Heat, counting what an inserted plate absorbs.
+    /// A suit's armour class: its average reduction across Blunt, Slash, Piercing and Heat, counting what an inserted
+    /// plate absorbs.
     /// </summary>
     public WGShieldArmorClass GetArmorClass(EntityUid suit)
     {
-        if (TryComp<WGShieldArmorClassComponent>(suit, out var forced))
-            return forced.Class;
-
         TryComp<ArmorComponent>(suit, out var armor);
         ArmorPlateItemComponent? plate = null;
         if (_plates.TryGetActivePlate(suit, out var active))

@@ -50,9 +50,7 @@ public sealed partial class WGMeleeCombatSystem
 
         var now = _timing.CurTime;
         if (combatant.Guarding)
-            combatant.GuardLoweredAt = now;
-        combatant.Guarding = false;
-        combatant.ParryWindowEnd = TimeSpan.Zero;
+            SetGuarding((user, combatant), false);
         combatant.WindupWeapon = weapon;
         combatant.CommitCued = false;
         combatant.WindupStart = now;
@@ -69,16 +67,18 @@ public sealed partial class WGMeleeCombatSystem
     /// <summary>How far through its windup a body is, from 0 to 1.</summary>
     public float WindupShare(WGMeleeCombatantComponent combatant)
     {
-        var length = (combatant.WindupEnd - combatant.WindupStart).TotalSeconds;
         if (combatant.WindupWeapon == null)
             return 0f;
+
+        var length = (combatant.WindupEnd - combatant.WindupStart).TotalSeconds;
         if (length <= 0)
             return 1f;
 
         return (float) Math.Clamp((_timing.CurTime - combatant.WindupStart).TotalSeconds / length, 0, 1);
     }
 
-    private void EndWindup(Entity<WGMeleeCombatantComponent> ent)
+    /// <summary>Ends a windup, released or dropped. The stamina it cost stays spent.</summary>
+    public void EndWindup(Entity<WGMeleeCombatantComponent> ent)
     {
         if (ent.Comp.WindupWeapon == null)
             return;
@@ -88,12 +88,6 @@ public sealed partial class WGMeleeCombatSystem
         Dirty(ent);
         _movementSpeed.RefreshMovementSpeedModifiers(ent);
         SetTurnSpeed(ent, FreeTurnSpeed);
-    }
-
-    /// <summary>Drops a windup without its blow. The stamina it cost stays spent.</summary>
-    public void CancelWindup(Entity<WGMeleeCombatantComponent> ent)
-    {
-        EndWindup(ent);
     }
 
     /// <summary>
@@ -106,7 +100,10 @@ public sealed partial class WGMeleeCombatSystem
             SetTurnSpeed(ent, Stat(ent, weapon, WGMeleeStat.WindupCommitTurnSpeed));
     }
 
-    /// <summary>Whether a windup is past its commit point: no longer broken by blows, and a heavy on it clashes.</summary>
+    /// <summary>
+    /// Whether a windup is past its commit point: no longer broken by blows, feinted or dodge-cancelled, and a heavy on
+    /// it clashes.
+    /// </summary>
     public bool Committed(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
     {
         return WindupShare(combatant) >= Stat(uid, weapon, WGMeleeStat.WindupCommitShare);
@@ -120,12 +117,6 @@ public sealed partial class WGMeleeCombatSystem
     {
         return Committed(uid, combatant, weapon) ||
                _timing.CurTime - combatant.WindupStart >= Seconds(uid, weapon, WGMeleeStat.ClashReadyTime);
-    }
-
-    /// <summary>Whether a windup is too far along to feint or dodge-cancel: same boundary as commit.</summary>
-    public bool FeintLocked(EntityUid uid, WGMeleeCombatantComponent combatant, EntityUid weapon)
-    {
-        return Committed(uid, combatant, weapon);
     }
 
     /// <summary>Caps how fast a body steered by the mouse turns, in degrees per second.</summary>
@@ -171,7 +162,7 @@ public sealed partial class WGMeleeCombatSystem
         }
 
         // The rim says the blow is coming; it can't be taken back.
-        if (FeintLocked(uid, combatant, weapon))
+        if (Committed(uid, combatant, weapon))
         {
             _popup.PopupClient(Loc.GetString("wg-melee-feint-committed"), uid, uid, PopupType.Small);
             return;
@@ -229,7 +220,7 @@ public sealed partial class WGMeleeCombatSystem
 
         combatant.NextFeint = now + Seconds(uid, weapon, WGMeleeStat.FeintCooldown);
         Effect(WGMeleeEffect.Feinted, uid, null, weapon, uid, Facing(uid));
-        CancelWindup(ent);
+        EndWindup(ent);
         _audio.PlayPredicted(FeintSound, uid, uid);
     }
 
@@ -247,7 +238,7 @@ public sealed partial class WGMeleeCombatSystem
         // heavy can't be dodge-cancelled.
         var now = _timing.CurTime;
         if (now < combatant.NextDodge || IsAttackLocked(uid) ||
-            combatant.WindupWeapon is { } windup && FeintLocked(uid, combatant, windup))
+            combatant.WindupWeapon is { } windup && Committed(uid, combatant, windup))
         {
             NotReady(uid);
             return false;
@@ -272,25 +263,13 @@ public sealed partial class WGMeleeCombatSystem
         direction = Vector2.Normalize(direction);
 
         _stamina.TakeStaminaDamage(uid, cost, visual: false, immediate: false);
-        CancelWindup((uid, combatant));
+        EndWindup((uid, combatant));
         if (combatant.Guarding)
             SetGuarding((uid, combatant), false);
 
         // With gravity, dash in the wish direction; in zero-G, slip in place for the evade window without free thrust.
         if (!_gravity.IsWeightless(uid))
-        {
-            _throwing.TryThrow(uid,
-                direction * Stat(uid, weapon, WGMeleeStat.DodgeDistance),
-                Stat(uid, weapon, WGMeleeStat.DodgeSpeed),
-                user: null,
-                pushbackRatio: 0,
-                friction: null,
-                compensateFriction: false,
-                recoil: false,
-                animated: false,
-                playSound: false,
-                doSpin: false);
-        }
+            Dash(uid, direction * Stat(uid, weapon, WGMeleeStat.DodgeDistance), Stat(uid, weapon, WGMeleeStat.DodgeSpeed));
 
         combatant.DodgeStartedAt = now;
         combatant.EvadeUntil = now + Seconds(uid, weapon, WGMeleeStat.DodgeEvadeTime);

@@ -3,7 +3,6 @@ wg-energy-shield-too-heavy = Your {$worn} armor is too heavy; this field forms o
 wg-energy-shield-disrupted = Your armor disrupts the energy shield, and it shuts down.
 wg-energy-shield-collapse-self = Your energy shield collapses!
 wg-energy-shield-collapse-others = {CAPITALIZE(THE($wearer))}'s energy shield collapses!
-wg-energy-shield-melee-through = The blow slips through {THE($wearer)}'s energy shield; fields only stop fast things.
 
 wg-energy-shield-examine-ranged = The field stops [color=lightblue]bullets, beams and thrown objects[/color]; lasers and shocks drain it faster.
 wg-energy-shield-examine-stamina = The field stops [color=lightblue]stun bolts and other tiring shots[/color].

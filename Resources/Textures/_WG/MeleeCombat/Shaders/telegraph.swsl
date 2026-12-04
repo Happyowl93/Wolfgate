@@ -9,7 +9,6 @@ uniform highp float radius;      // the blow's reach or the guard's size, in til
 uniform highp float kind;        // 0 windup silhouette, 1 guard rim, 2 released heavy sweep
 uniform highp float progress;    // windup: share wound up; sweep: share of the sweep done
 uniform highp float commit;      // windup: share past which the blow is committed
-uniform highp float locked;      // windup: 1 once too late to feint
 uniform highp float mode;        // 0 slash, 1 stab, 2 strike, 3 sunder, -1 none
 uniform highp vec4 fill_color;
 uniform highp vec4 rim_color;
@@ -33,7 +32,7 @@ highp vec4 windup(highp float r, highp float a, highp float fwd, highp float sid
     highp float absA = abs(a);
     highp float inArc = step(absA, half_arc);
     highp float committed = step(commit, progress);
-    highp float pulse = locked > 0.5 ? (0.7 + 0.3 * step(0.5, fract(time * 7.0))) : (committed > 0.5 ? 0.92 : 0.65);
+    highp float pulse = committed > 0.5 ? (0.7 + 0.3 * step(0.5, fract(time * 7.0))) : 0.65;
     highp float front = mix(0.32 * radius, radius, progress);
     highp float notchR = mix(0.32 * radius, radius, commit);
     highp vec4 col = vec4(0.0);
@@ -86,7 +85,7 @@ highp vec4 windup(highp float r, highp float a, highp float fwd, highp float sid
 
     // Outer arc rim.
     if (onRim > 0.5)
-        col = over(col, vec4(mix(fill_color.rgb, rim_color.rgb, locked > 0.5 ? 0.65 : 0.35), 0.85 * pulse));
+        col = over(col, vec4(mix(fill_color.rgb, rim_color.rgb, committed > 0.5 ? 0.65 : 0.35), 0.85 * pulse));
 
     if (onSideTick > 0.5)
         col = over(col, vec4(rim_color.rgb, 0.65 * pulse));

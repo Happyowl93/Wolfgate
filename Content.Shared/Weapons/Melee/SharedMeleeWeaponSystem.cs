@@ -735,7 +735,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
-        // WOLFGATE(MeleeCombat) START: an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
+        // WOLFGATE(MeleeCombat) START: an evasion, guard or deflection stops the blow on that body; a clash stops the whole swing
         for (var i = targets.Count - 1; i >= 0; i--)
         {
             if (Blocker.CanAttack(user, targets[i], (meleeUid, component)) &&

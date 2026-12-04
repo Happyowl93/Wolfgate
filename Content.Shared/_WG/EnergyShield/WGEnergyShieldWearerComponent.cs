@@ -17,11 +17,3 @@ public sealed partial class WGEnergyShieldWearerComponent : Component
     [ViewVariables]
     public GameTick LastTick;
 }
-
-/// <summary>Overrides the armour class a suit's coefficients would give it, for the energy shield lockout.</summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class WGShieldArmorClassComponent : Component
-{
-    [DataField(required: true)]
-    public WGShieldArmorClass Class;
-}

@@ -38,7 +38,7 @@ public sealed class WGMeleeOverlay : Overlay
     public const float GuardRadius = 0.68f;
 
     /// <summary>Narrowest wedge drawn, so a thrusting weapon's single-target heavy still shows.</summary>
-    public const float MinWindupArc = 10f;
+    private const float MinWindupArc = 10f;
 
     /// <summary>Room past a telegraph's reach for its mode mark, in tiles.</summary>
     private const float Margin = 6f / EyeManager.PixelsPerMeter;
@@ -130,20 +130,15 @@ public sealed class WGMeleeOverlay : Overlay
 
             if (combatant.WindupWeapon is { } windup)
             {
-                var melee = _entities.GetComponentOrNull<MeleeWeaponComponent>(windup);
-                var baseArc = melee?.Angle ?? Angle.FromDegrees(60.0);
-                var arc = MathF.Max((float) _combat.SwingAngle(uid, windup, baseArc).Degrees, MinWindupArc);
-                var reach = _combat.SwingRange(uid, windup, melee?.Range ?? 1.5f);
-                var mode = _combat.CurrentMode(uid, windup);
+                var (arc, reach, mode) = SwingShape(_entities, _combat, uid, windup);
 
+                var committed = _combat.Committed(uid, combatant, windup);
                 var shader = NextShader();
                 shader.SetParameter("kind", 0f);
                 shader.SetParameter("progress", _combat.WindupShare(combatant));
                 shader.SetParameter("commit", _combat.Stat(uid, windup, WGMeleeStat.WindupCommitShare));
-                shader.SetParameter("locked", _combat.FeintLocked(uid, combatant, windup) ? 1f : 0f);
                 shader.SetParameter("mode", (float) mode.Mark);
-                shader.SetParameter("fill_color",
-                    _combat.Committed(uid, combatant, windup) ? CommittedFill : WindupFill);
+                shader.SetParameter("fill_color", committed ? CommittedFill : WindupFill);
                 shader.SetParameter("rim_color", WindupRim);
                 shader.SetParameter("mode_color", mode.Color.WithAlpha(0.95f));
                 DrawShape(handle, shader, position, facing, arc, reach, time);
@@ -191,6 +186,16 @@ public sealed class WGMeleeOverlay : Overlay
         handle.UseShader(null);
     }
 
+    /// <summary>The wedge a heavy blow covers: its arc in degrees, its reach in tiles and its attack mode.</summary>
+    public static (float Arc, float Reach, WGMeleeModePrototype Mode) SwingShape(IEntityManager entities,
+        WGMeleeCombatSystem combat, EntityUid user, EntityUid weapon)
+    {
+        var melee = entities.GetComponentOrNull<MeleeWeaponComponent>(weapon);
+        var arc = MathF.Max((float) combat.SwingAngle(user, weapon, melee?.Angle ?? Angle.FromDegrees(60.0)).Degrees,
+            MinWindupArc);
+        return (arc, combat.SwingRange(user, weapon, melee?.Range ?? 1.5f), combat.CurrentMode(user, weapon));
+    }
+
     private ShaderInstance NextShader()
     {
         if (_shadersUsed == _shaders.Count)
@@ -199,7 +204,6 @@ public sealed class WGMeleeOverlay : Overlay
         var shader = _shaders[_shadersUsed++];
         shader.SetParameter("glint", -1f);
         shader.SetParameter("low_stamina", 0f);
-        shader.SetParameter("locked", 0f);
         shader.SetParameter("mode", -1f);
         shader.SetParameter("progress", 0f);
         shader.SetParameter("commit", 0f);

@@ -35,7 +35,6 @@
   - type: PersonalShield
     visuals:
       color: "#88ccffF2"
-      fillLevel: 0.06
     shield:
       requiredSlot: NECK
       maxCharge: 150
@@ -99,7 +98,6 @@
   - type: PersonalShield
     visuals:
       color: "#4488ffF2"
-      fillLevel: 0.08
     shield:
       requiredSlot: NECK
       maxCharge: 250
@@ -136,7 +134,6 @@
   - type: PersonalShield
     visuals:
       color: "#4fd0e8F2"
-      fillLevel: 0.08
     shield:
       requiredSlot: NECK
       maxCharge: 250
@@ -180,8 +177,6 @@
   - type: PersonalShield
     visuals:
       color: "#ff6644F2"
-      fillLevel: 0.14
-      hexDensity: 3
     shield:
       requiredSlot: NECK
       maxCharge: 500
@@ -218,7 +213,6 @@
   - type: PersonalShield
     visuals:
       color: "#ffaa33D0"
-      fillLevel: 0.04
     shield:
       requiredSlot: NECK
       maxCharge: 200

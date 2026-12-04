@@ -35,14 +35,19 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
 
     private TimeSpan _nextRequest;
 
+    private WGMeleeOverlay _overlay = default!;
+    private WGMeleeImpactOverlay _impactOverlay = default!;
+
     /// <summary>The windup the heavy blow was already sent for.</summary>
     private TimeSpan _releasedWindup;
 
     public override void Initialize()
     {
         base.Initialize();
-        _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _prototypes));
-        _overlays.AddOverlay(new WGMeleeImpactOverlay(EntityManager, _timing, _prototypes));
+        _overlay = new WGMeleeOverlay(EntityManager, _timing, _prototypes);
+        _impactOverlay = new WGMeleeImpactOverlay(EntityManager, _timing, _prototypes);
+        _overlays.AddOverlay(_overlay);
+        _overlays.AddOverlay(_impactOverlay);
 
         // C is shared between Dodge (while moving in combat mode) and Character Menu; suppress the UI when dodging.
         CommandBinds.Builder
@@ -56,8 +61,11 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     {
         base.Shutdown();
         CommandBinds.Unregister<WGMeleeWindupInputSystem>();
-        _overlays.RemoveOverlay<WGMeleeOverlay>();
-        _overlays.RemoveOverlay<WGMeleeImpactOverlay>();
+        // Removing an overlay doesn't dispose it, and its shader pool with it.
+        _overlays.RemoveOverlay(_overlay);
+        _overlays.RemoveOverlay(_impactOverlay);
+        _overlay.Dispose();
+        _impactOverlay.Dispose();
     }
 
     private sealed class SuppressCharacterMenuWhileDodgingHandler(WGMeleeWindupInputSystem system) : InputCmdHandler
@@ -68,6 +76,7 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
             Robust.Shared.Input.IFullInputCmdMessage message)
         {
             return system._player.LocalEntity is { } user &&
+                   entManager.HasComponent<WGMeleeCombatantComponent>(user) &&
                    system._combat.CanFight(user) &&
                    system._mover.GetWishDir(user).LengthSquared() > 1e-4f;
         }

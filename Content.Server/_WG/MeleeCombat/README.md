@@ -164,7 +164,7 @@ scratch for SS14. No code was ported.
   - attack modes adjust reach
   - an evasion, guard or parry stops the blow before it hits
   - attack modes adjust heavy arc
-  - an evasion or guard stops the blow on that body; a deflect or clash stops the whole swing
+  - an evasion, guard or deflection stops the blow on that body; a clash stops the whole swing
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
 - [`Resources/keybinds.yml`](../../../Resources/keybinds.yml): guard, dodge and attack mode keys, on keys free in the human context
 - [`Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml`](../../../Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml): IPCs fight with guard, parry, dodge and windups like other species

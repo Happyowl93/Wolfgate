@@ -92,7 +92,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     private const float HoldDrainInterval = 0.25f;
 
     /// <summary>Steps of the stamina bar a fighter's tired speed moves in, so it refreshes now and then, not every tick.</summary>
-    private const int WindedSteps = 20;
+    public const int WindedSteps = 20;
 
     private float _holdDrainAccumulator;
 
@@ -306,19 +306,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     {
                         var lunge = Stat(attacker, weapon, WGMeleeStat.HeavyLungeDistance);
                         if (lunge > 0f)
-                        {
-                            _throwing.TryThrow(attacker,
-                                Facing(attacker) * lunge,
-                                Stat(attacker, weapon, WGMeleeStat.HeavyLungeSpeed),
-                                user: null,
-                                pushbackRatio: 0,
-                                friction: null,
-                                compensateFriction: false,
-                                recoil: false,
-                                animated: false,
-                                playSound: false,
-                                doSpin: false);
-                        }
+                            Dash(attacker, Facing(attacker) * lunge, Stat(attacker, weapon, WGMeleeStat.HeavyLungeSpeed));
                     }
                     Effect(WGMeleeEffect.HeavyReleased, attacker, null, weapon, attacker, Facing(attacker));
                     return true;
@@ -512,14 +500,14 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             if (!CanFight(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
             {
                 LowerGuard(uid);
-                CancelWindup(ent);
+                EndWindup(ent);
                 continue;
             }
 
             // A windup ends at once when its weapon leaves the hand, and lapses if its blow never came.
             if (combatant.WindupWeapon is { } winding &&
                 (HeldWeapon(uid) != winding || now > combatant.WindupEnd + TimeSpan.FromSeconds(1)))
-                CancelWindup(ent);
+                EndWindup(ent);
 
             if (_net.IsServer && combatant.WindupWeapon is { } committing && !combatant.CommitCued &&
                 Committed(uid, combatant, committing))
@@ -654,6 +642,22 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
         var depth = Math.Clamp((spent - from) / (1f - from), 0f, 1f);
         return MathHelper.Lerp(1f, Stat(uid, weapon, WGMeleeStat.WindedSpeed), depth);
+    }
+
+    /// <summary>Throws a body along <paramref name="offset"/> as its own step: no spin, sound, recoil or pushback.</summary>
+    private void Dash(EntityUid uid, Vector2 offset, float speed)
+    {
+        _throwing.TryThrow(uid,
+            offset,
+            speed,
+            user: null,
+            pushbackRatio: 0,
+            friction: null,
+            compensateFriction: false,
+            recoil: false,
+            animated: false,
+            playSound: false,
+            doSpin: false);
     }
 
     /// <summary>Whether a body has at least <paramref name="needed"/> stamina left before it collapses.</summary>

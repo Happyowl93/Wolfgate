@@ -85,7 +85,7 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan NextFeint;
 
-    /// <summary>How spent the fighter's stamina was at the last speed refresh, in <c>WindedSteps</c> steps of the bar.</summary>
+    /// <summary>How spent the fighter's stamina was at the last speed refresh, in <see cref="WGMeleeCombatSystem.WindedSteps"/> steps of the bar.</summary>
     [ViewVariables]
     public int WindedStep;
 
@@ -93,7 +93,7 @@ public sealed partial class WGMeleeCombatantComponent : Component
     [DataField, AutoPausedField]
     public TimeSpan LastExertion;
 
-    /// <summary>Set when a deflect or clash stops this fighter's swing, so a heavy blow cleaves no one else.</summary>
+    /// <summary>Set when a clash stops this fighter's swing, so a heavy blow cleaves no one else.</summary>
     [ViewVariables]
     public bool SwingStopped;
 
