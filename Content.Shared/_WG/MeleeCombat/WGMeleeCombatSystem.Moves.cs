@@ -17,9 +17,6 @@ public sealed partial class WGMeleeCombatSystem
     /// <summary>The mode of a weapon that offers none, so a blow always has one.</summary>
     private static readonly WGMeleeModePrototype NoMode = new();
 
-    /// <summary>Grace period at the start of a windup so transitioning from Guard doesn't immediately self-feint.</summary>
-    private static readonly TimeSpan FeintMinTime = TimeSpan.FromSeconds(0.12);
-
     #region Windup
 
     private void OnWindupStart(WGHeavyWindupStartEvent msg, EntitySessionEventArgs args)
@@ -167,9 +164,6 @@ public sealed partial class WGMeleeCombatSystem
             return;
 
         var now = _timing.CurTime;
-        if (now - combatant.WindupStart < FeintMinTime)
-            return;
-
         if (now < combatant.NextFeint)
         {
             _popup.PopupClient(Loc.GetString("wg-melee-feint-cooldown"), uid, uid, PopupType.Small);
@@ -312,14 +306,11 @@ public sealed partial class WGMeleeCombatSystem
         return true;
     }
 
-    /// <summary>Dodges only while moving in combat mode, consuming the key so it doesn't trigger non-combat UI.</summary>
-    private bool OnDodgeKey(EntityUid uid)
+    /// <summary>Dodges only while moving, the way the body is going.</summary>
+    private void OnDodgeKey(EntityUid uid)
     {
-        if (!CanFight(uid) || _mover.GetWishDir(uid).LengthSquared() <= 1e-4f)
-            return false;
-
-        TryDodge(uid);
-        return true;
+        if (_mover.GetWishDir(uid).LengthSquared() > 1e-4f)
+            TryDodge(uid);
     }
 
     #endregion

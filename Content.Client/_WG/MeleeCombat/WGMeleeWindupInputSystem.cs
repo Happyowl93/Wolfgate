@@ -1,9 +1,13 @@
+using Content.Client.UserInterface.Systems.Character;
 using Content.Client.Weapons.Melee;
 using Content.Shared._WG.MeleeCombat;
+using Content.Shared.Input;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
+using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -22,6 +26,7 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedMoverController _mover = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGMeleeCombatSystem _combat = default!;
 
@@ -38,13 +43,34 @@ public sealed class WGMeleeWindupInputSystem : EntitySystem
         base.Initialize();
         _overlays.AddOverlay(new WGMeleeOverlay(EntityManager, _timing, _prototypes));
         _overlays.AddOverlay(new WGMeleeImpactOverlay(EntityManager, _timing, _prototypes));
+
+        // C is shared between Dodge (while moving in combat mode) and Character Menu; suppress the UI when dodging.
+        CommandBinds.Builder
+            .BindBefore(ContentKeyFunctions.OpenCharacterMenu,
+                new SuppressCharacterMenuWhileDodgingHandler(this),
+                typeof(CharacterUIController))
+            .Register<WGMeleeWindupInputSystem>();
     }
 
     public override void Shutdown()
     {
         base.Shutdown();
+        CommandBinds.Unregister<WGMeleeWindupInputSystem>();
         _overlays.RemoveOverlay<WGMeleeOverlay>();
         _overlays.RemoveOverlay<WGMeleeImpactOverlay>();
+    }
+
+    private sealed class SuppressCharacterMenuWhileDodgingHandler(WGMeleeWindupInputSystem system) : InputCmdHandler
+    {
+        public override bool FireOutsidePrediction => true;
+
+        public override bool HandleCmdMessage(IEntityManager entManager, Robust.Shared.Player.ICommonSession? session,
+            Robust.Shared.Input.IFullInputCmdMessage message)
+        {
+            return system._player.LocalEntity is { } user &&
+                   system._combat.CanFight(user) &&
+                   system._mover.GetWishDir(user).LengthSquared() > 1e-4f;
+        }
     }
 
     /// <summary>

@@ -34,14 +34,14 @@
     # Swings: light blows are cheap and instant, heavy ones wind up first.
     LightStaminaCost: 3
     HeavyStaminaCost: 10
-    WindupTime: 0.6
-    WindupMin: 0.4
+    WindupTime: 0.65
+    WindupMin: 0.48
     WindupMax: 1
     WindupSpeed: 0.9
     HeavyDamageMultiplier: 1.75
     HeavyArmorPenetration: 0.15
     InterruptStamina: 10
-    WindupCommitShare: 0.6 # past this a blow still hurts but the heavy keeps coming, can't be feinted or dodged out of, and turns slowly
+    WindupCommitShare: 0.75 # past this a blow still hurts but the heavy keeps coming, can't be feinted or dodged out of, and turns slowly
     WindupTurnSpeed: 240
     WindupCommitTurnSpeed: 90
     HeavyLungeDistance: 0.65

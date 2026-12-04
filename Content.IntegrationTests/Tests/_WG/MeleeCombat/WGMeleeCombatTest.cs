@@ -333,7 +333,7 @@ public sealed class WGMeleeCombatTest
             rig.Entities.GetComponent<MeleeWeaponComponent>(defenderKnife).NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Defender, defenderKnife));
             var duration = rig.Def.WindupEnd - rig.Def.WindupStart;
-            rig.Def.WindupStart = rig.Now - duration * 0.65;
+            rig.Def.WindupStart = rig.Now - duration * 0.8;
             rig.Def.WindupEnd = rig.Def.WindupStart + duration;
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False, "A blow on a late windup lands.");
             Assert.That(rig.Def.WindupWeapon, Is.EqualTo(defenderKnife), "A committed heavy keeps coming.");
@@ -403,11 +403,6 @@ public sealed class WGMeleeCombatTest
             var combat = rig.Combat;
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
-            // Immediate guard press within the grace window doesn't accidentally self-feint.
-            combat.GuardKey(rig.Attacker, true);
-            Assert.That(rig.Att.WindupWeapon, Is.EqualTo(rig.AttackerKnife), "A press right as windup starts doesn't self-feint.");
-
-            rig.Att.WindupStart = rig.Now - TimeSpan.FromSeconds(0.2);
             Assert.That(combat.TryRaiseGuard((rig.Defender, rig.Def)), "The defender guards against the windup.");
 
             combat.GuardKey(rig.Attacker, true);
@@ -731,7 +726,7 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Combat.FeintLocked(rig.Attacker, rig.Att, rig.AttackerKnife), Is.False, "Before commit the windup can be feinted.");
 
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
-            rig.Att.WindupStart = rig.Now - duration * 0.65;
+            rig.Att.WindupStart = rig.Now - duration * 0.8;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
         });
 
@@ -796,11 +791,11 @@ public sealed class WGMeleeCombatTest
             rig.KnifeMelee.NextAttack = rig.Now;
             Assert.That(combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
             var duration = rig.Att.WindupEnd - rig.Att.WindupStart;
-            rig.Att.WindupStart = rig.Now - duration * 0.65;
+            rig.Att.WindupStart = rig.Now - duration * 0.8;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
             Ready();
             Assert.That(combat.TryDodge(rig.Attacker), Is.False, "Past commit the heavy is coming.");
-            rig.Att.WindupStart = rig.Now - duration * 0.4;
+            rig.Att.WindupStart = rig.Now - duration * 0.5;
             rig.Att.WindupEnd = rig.Att.WindupStart + duration;
             Assert.That(combat.TryDodge(rig.Attacker), "Before commit a dodge breaks off the windup.");
             Assert.That(rig.Att.WindupWeapon, Is.Null);
