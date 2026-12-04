@@ -26,6 +26,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
   shots, beams and thrown objects (a thrown baton counts as thrown), but not from blows or shoves, and nothing lethal.
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
+- The field sits outside the armour: a round it would stop meets it before ricochet plating (`ArmorDeflection`), which
+  only turns rounds once the field is down (`MeetsShot`).
 - Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
   medium up to 40%, heavy above, counting what an inserted armour plate absorbs. Running fields are checked every
   half second, so a plate slotted into a worn suit shuts the field down at once. An outer suit's armour examine names

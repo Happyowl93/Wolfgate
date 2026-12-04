@@ -385,6 +385,27 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         return WGShieldHitKind.Other;
     }
 
+    /// <summary>
+    /// Whether the body's running field meets this shot before it lands, so armour that turns rounds aside lets the
+    /// field go first. A field over armour too heavy for it fails before the hit and doesn't count.
+    /// </summary>
+    public bool MeetsShot(EntityUid body, EntityUid? origin, EntityUid tool)
+    {
+        if (!TryComp<WGEnergyShieldWearerComponent>(body, out var wearer) ||
+            !TryGetRunningShield((body, wearer), out var shield, out _) ||
+            GetWornArmorClass(body) > shield.Comp.MaxArmorClass)
+            return false;
+
+        if (HasComp<PersonalShieldBreakerComponent>(tool))
+            return true;
+
+        var kind = Classify(tool);
+        var attempt = new WGEnergyShieldBlockAttemptEvent(body, origin, tool, kind, false,
+            shield.Comp.BlocksRanged && kind != WGShieldHitKind.Other);
+        RaiseLocalEvent(shield, ref attempt);
+        return attempt.Blocked;
+    }
+
     /// <summary>The armour class of whatever the body wears in its outer clothing slot.</summary>
     public WGShieldArmorClass GetWornArmorClass(EntityUid body)
     {
