@@ -601,6 +601,27 @@ public sealed class WGMeleeCombatTest
             stamina = rig.Stamina(rig.Defender);
             Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false));
             Assert.That(withGun, Is.EqualTo(rig.Stamina(rig.Defender) - stamina).Within(0.01f), "A gun guards at the bare-handed cost.");
+
+            // Landing a melee hit on a gunner briefly staggers their shooting.
+            combat.LowerGuard(rig.Defender);
+            Assert.That(hands.TryPickup(rig.Defender, gun, checkActionBlocker: false, animate: false));
+            Assert.That(combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.False);
+            var gunComp = rig.Entities.GetComponent<Content.Shared.Weapons.Ranged.Components.GunComponent>(gun);
+            var shot = new Content.Shared.Weapons.Ranged.Events.ShotAttemptedEvent
+            {
+                User = rig.Defender,
+                Used = (gun, gunComp),
+            };
+            rig.Entities.EventBus.RaiseLocalEvent(rig.Defender, ref shot);
+            Assert.That(shot.Cancelled, "A landed melee hit briefly staggers a gunner's shooting.");
+
+            // Crowding a two-handed long gun in melee slows its fire rate and widens its spread.
+            Assert.That(hands.TryDrop(rig.Defender, gun, checkActionBlocker: false));
+            var rifle = rig.Entities.Spawn("WeaponRifleAk", rig.Coords);
+            Assert.That(hands.TryPickup(rig.Defender, rifle, checkActionBlocker: false, animate: false));
+            var rateEv = new Content.Shared.Weapons.Ranged.Events.QueryFireRateMultiplierEvent(1f);
+            rig.Entities.EventBus.RaiseLocalEvent(rifle, ref rateEv);
+            Assert.That(rateEv.ReloadTimeMul, Is.GreaterThan(1f), "Crowding a two-handed rifle slows its fire rate.");
         });
 
         await pair.CleanReturnAsync();

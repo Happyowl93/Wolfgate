@@ -133,6 +133,16 @@ public enum WGMeleeStat : byte
     WindedFrom,
     /// <summary>Movement multiplier of a fighter on the edge of collapse; it eases in from <see cref="WindedFrom"/>.</summary>
     WindedSpeed,
+    /// <summary>Seconds a light melee hit staggers a gunner's shooting (halved for one-handed sidearms).</summary>
+    GunLightFlinchTime,
+    /// <summary>Seconds a heavy melee hit staggers a gunner's shooting (halved for one-handed sidearms).</summary>
+    GunHeavyFlinchTime,
+    /// <summary>Tiles within which an active melee fighter crowds a two-handed long gun.</summary>
+    GunCqcRange,
+    /// <summary>Extra degrees of spread added to a crowded two-handed long gun per shot.</summary>
+    GunCqcSpread,
+    /// <summary>Fire-delay multiplier on a two-handed long gun while crowded in melee.</summary>
+    GunCqcFireDelayMultiplier,
 }
 
 /// <summary>The base melee numbers a combatant starts from.</summary>

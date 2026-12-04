@@ -141,6 +141,10 @@ public sealed partial class WGMeleeStatusComponent : Component
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan AttackLockUntil;
 
+    /// <summary>This body's shooting is staggered by a melee blow until then.</summary>
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan ShootStaggerUntil;
+
     /// <summary>Tick when <see cref="AttackLockUntil"/> was set, so an in-flight cleave can finish hitting its remaining targets.</summary>
     [ViewVariables]
     public Robust.Shared.Timing.GameTick AttackLockedTick;

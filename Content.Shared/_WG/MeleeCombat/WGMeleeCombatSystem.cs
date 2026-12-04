@@ -21,6 +21,9 @@ using Content.Shared.Gravity;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
 using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Input;
@@ -112,7 +115,11 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
         SubscribeLocalEvent<WGMeleeStatusComponent, RefreshMovementSpeedModifiersEvent>(OnStatusSpeed);
         SubscribeLocalEvent<WGMeleeStatusComponent, AttackAttemptEvent>(OnStatusAttackAttempt);
+        SubscribeLocalEvent<WGMeleeStatusComponent, ShotAttemptedEvent>(OnStatusShotAttempt);
         SubscribeLocalEvent<WGMeleeStatusComponent, AttackedEvent>(OnStatusAttacked);
+
+        SubscribeLocalEvent<WGMeleeCombatantComponent, ShotAttemptedEvent>(OnCombatantShotAttempt);
+        SubscribeLocalEvent<GunComponent, QueryFireRateMultiplierEvent>(OnGunQueryFireRate);
 
         SubscribeLocalEvent<MeleeWeaponComponent, ExaminedEvent>(OnWeaponExamined);
 
@@ -254,6 +261,71 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             return;
 
         args.Cancel();
+    }
+
+    private void OnStatusShotAttempt(EntityUid uid, WGMeleeStatusComponent status, ref ShotAttemptedEvent args)
+    {
+        if (_timing.CurTime < status.AttackLockUntil || _timing.CurTime < status.ShootStaggerUntil)
+            args.Cancel();
+    }
+
+    private void OnCombatantShotAttempt(Entity<WGMeleeCombatantComponent> ent, ref ShotAttemptedEvent args)
+    {
+        if (args.Cancelled || args.Used.Comp.NextFire > _timing.CurTime)
+            return;
+
+        var gunUid = args.Used.Owner;
+        if (!HasComp<WieldableComponent>(gunUid))
+            return;
+
+        var range = Stat(ent, gunUid, WGMeleeStat.GunCqcRange);
+        if (range <= 0f || !IsCrowdedInMelee(ent, range))
+            return;
+
+        var spread = Stat(ent, gunUid, WGMeleeStat.GunCqcSpread);
+        if (spread <= 0f)
+            return;
+
+        var gun = args.Used.Comp;
+        var cap = gun.MaxAngleModified.Degrees + spread;
+        gun.CurrentAngle = Angle.FromDegrees(Math.Min(gun.CurrentAngle.Degrees + spread, cap));
+        DirtyField(gunUid, gun, nameof(GunComponent.CurrentAngle));
+    }
+
+    private void OnGunQueryFireRate(Entity<GunComponent> ent, ref QueryFireRateMultiplierEvent args)
+    {
+        if (!HasComp<WieldableComponent>(ent))
+            return;
+
+        var holder = Transform(ent).ParentUid;
+        if (!HasComp<WGMeleeCombatantComponent>(holder))
+            return;
+
+        var range = Stat(holder, ent, WGMeleeStat.GunCqcRange);
+        if (range <= 0f || !IsCrowdedInMelee(holder, range))
+            return;
+
+        var mult = Stat(holder, ent, WGMeleeStat.GunCqcFireDelayMultiplier);
+        if (mult > 1f)
+            args.ReloadTimeMul *= mult;
+    }
+
+    /// <summary>Whether an active combat-mode melee fighter holding a melee weapon is crowding <paramref name="gunner"/>.</summary>
+    public bool IsCrowdedInMelee(EntityUid gunner, float range)
+    {
+        foreach (var other in _lookup.GetEntitiesInRange<WGMeleeCombatantComponent>(Transform(gunner).Coordinates, range))
+        {
+            if (other.Owner == gunner || !CanFight(other))
+                continue;
+
+            var held = HeldWeapon(other);
+            if (held == other.Owner || HasComp<GunComponent>(held))
+                continue;
+
+            return true;
+        }
+
+        return false;
     }
 
     private void OnStatusAttacked(EntityUid uid, WGMeleeStatusComponent status, AttackedEvent args)
@@ -536,7 +608,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             }
 
             if (_net.IsServer && !status.WasSlowed && now >= status.ExposedUntil &&
-                now >= status.AttackLockUntil && now >= status.VulnerableUntil)
+                now >= status.AttackLockUntil && now >= status.ShootStaggerUntil && now >= status.VulnerableUntil)
                 RemCompDeferred(uid, status);
         }
     }

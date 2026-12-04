@@ -127,7 +127,7 @@ public sealed partial class WGMeleeCombatSystem
 
         if (!TryComp<WGMeleeCombatantComponent>(target, out var defender))
         {
-            Land(attacker, target, weapon, null, mode, damage);
+            Land(attacker, target, weapon, null, mode, damage, heavy);
             return false;
         }
 
@@ -169,7 +169,7 @@ public sealed partial class WGMeleeCombatSystem
 
         if (!defender.Guarding || IsExposed(target) || !Faces(target, attacker, arc))
         {
-            Land(attacker, target, weapon, defender, mode, damage);
+            Land(attacker, target, weapon, defender, mode, damage, heavy);
             return false;
         }
 
@@ -220,13 +220,13 @@ public sealed partial class WGMeleeCombatSystem
         Expose(target, defense, Seconds(target, defense, WGMeleeStat.GuardBreakTime));
         _popup.PopupPredicted(Loc.GetString("wg-melee-guard-broken-self"),
             Loc.GetString("wg-melee-guard-broken", ("target", target)), target, attacker, PopupType.MediumCaution);
-        Land(attacker, target, weapon, defender, mode, damage);
+        Land(attacker, target, weapon, defender, mode, damage, heavy);
         return false;
     }
 
-    /// <summary>A blow that lands breaks an early windup and staggers by its mode.</summary>
+    /// <summary>A blow that lands breaks an early windup, staggers by its mode and flinches a gunner's aim.</summary>
     private void Land(EntityUid attacker, EntityUid target, EntityUid weapon, WGMeleeCombatantComponent? defender,
-        WGMeleeModePrototype mode, float damage)
+        WGMeleeModePrototype mode, float damage, bool heavy)
     {
         // Past the commit point the heavy keeps coming: the blow still hurts, but only an early read stops it.
         if (defender is { WindupWeapon: { } windup } && !Committed(target, defender, windup))
@@ -240,6 +240,33 @@ public sealed partial class WGMeleeCombatSystem
         if (mode.StaggerStamina > 0f && damage > 0f)
         {
             Wind(target, mode.StaggerStamina * damage, attacker, weapon);
+        }
+
+        // Landing a melee blow on someone holding a gun briefly staggers their shooting and kicks their aim.
+        if (attacker != target && HeldWeapon(target) is { } held && held != target &&
+            TryComp<GunComponent>(held, out var gun))
+        {
+            var flinch = Stat(attacker, weapon,
+                heavy ? WGMeleeStat.GunHeavyFlinchTime : WGMeleeStat.GunLightFlinchTime);
+            if (mode.StaggerStamina > 0f)
+                flinch *= 1.35f;
+            if (!HasComp<WieldableComponent>(held))
+                flinch *= 0.5f;
+
+            if (flinch > 0f)
+            {
+                var status = Status(target);
+                var until = _timing.CurTime + TimeSpan.FromSeconds(flinch);
+                if (until > status.ShootStaggerUntil)
+                {
+                    status.ShootStaggerUntil = until;
+                    Dirty(target, status);
+                }
+            }
+
+            var kick = heavy ? 18f : 8f;
+            gun.CurrentAngle = Angle.FromDegrees(Math.Min(gun.CurrentAngle.Degrees + kick, gun.MaxAngleModified.Degrees));
+            DirtyField(held, gun, nameof(GunComponent.CurrentAngle));
         }
     }
 

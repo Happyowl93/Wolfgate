@@ -30,7 +30,11 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   heavy blows weak against flesh but strong against armour and guards, and undeflectable. A mode with `minItemSize`
   (Sunder) is left out of a weapon's auto modes when it's smaller and not wieldable.
 - Light swings cost a little stamina each. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
-  cost; a gun opens no parry window, so it can't parry or deflect.
+  cost; a gun opens no parry window, so it can't parry or deflect. Landing a melee blow on a gunner briefly staggers
+  their shooting (`GunLightFlinchTime` / `GunHeavyFlinchTime`, halved for one-handed sidearms) and kicks their aim,
+  and an attack-locked body cannot shoot either. While an active combat-mode melee fighter is crowding a two-handed
+  long gun (`WieldableComponent`) within `GunCqcRange`, the rifle suffers extra spread (`GunCqcSpread`) and slower
+  fire (`GunCqcFireDelayMultiplier`); one-handed sidearms are unaffected.
 - Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
   goes through `Wind`, which stops just short of the crit threshold. Only stun weapons knock a fighter down.
 - **Breath**: stamina's own recovery waits 3 s after any loss, so a fighter in combat mode that spends none on a

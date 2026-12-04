@@ -77,6 +77,12 @@
     # Shield: a raised shield block (which roots you) widens and cheapens the guard.
     ShieldGuardArc: 60
     ShieldGuardCost: 0.5
+    # Melee vs. guns: blows flinch a gunner's shooting, and crowding a two-handed long gun slows and widens its fire.
+    GunLightFlinchTime: 0.25
+    GunHeavyFlinchTime: 0.6
+    GunCqcRange: 1.35
+    GunCqcSpread: 15
+    GunCqcFireDelayMultiplier: 1.45
   autoModes:
     Slash: [ WGMeleeModeSlash, WGMeleeModeStab, WGMeleeModeSunder ]
     Piercing: [ WGMeleeModeStab, WGMeleeModeSunder ]

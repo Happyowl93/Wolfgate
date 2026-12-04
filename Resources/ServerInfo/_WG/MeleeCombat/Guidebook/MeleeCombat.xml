@@ -99,7 +99,9 @@
   - A blocked heavy attack costs 1.5 times as much. Do not hold your guard against heavy attacks. Deflect them, dodge
     them or clash with them.
   - With no weapon or with a gun, your guard costs two times as much. A gun can block, but it cannot parry or deflect.
-    When an opponent comes near, use a blade or move away.
+    A melee hit on a gunner briefly staggers their shooting and kicks their aim (half as long on one-handed sidearms).
+    When an active melee fighter crowds a two-handed rifle at arm's length, the rifle fires slower with wider spread.
+    When an opponent comes near, draw a sidearm or blade, or dodge away.
 
   If your stamina is gone while you guard, your [bold]guard breaks[/bold]. The attack hits, and you are exposed for
   two seconds.
