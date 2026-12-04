@@ -261,11 +261,9 @@ public sealed class WGEnergyShieldSkinSystem : EntitySystem
                 var hit = skin.Hits[i];
                 var (centre, radius) = Limb(hit.Part, facing);
                 var age = (float) (now - hit.At).TotalSeconds / HitTime;
-                // A blow let through only shivers the field; a stopped hit rattles it.
-                if (hit.Through)
-                    age = MathF.Max(age, 0.45f);
-
-                slot = new Vector4(size.X / 2f + centre.X - 16f, size.Y / 2f + centre.Y - 16f, radius, age);
+                // Negative radius signals a melee blow parting through the field rather than a stopped shot.
+                var spread = hit.Through ? -radius : radius;
+                slot = new Vector4(size.X / 2f + centre.X - 16f, size.Y / 2f + centre.Y - 16f, spread, age);
             }
 
             shader.SetParameter($"hit{i}", slot);

@@ -347,11 +347,27 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         if (!TryComp<WGMeleeCombatantComponent>(attacker, out var combatant))
             return;
 
-        if (attack is LightAttackEvent)
+        if (attack is LightAttackEvent light)
         {
             var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost, heavy: false) * swings;
             if (cost > 0f)
                 _stamina.TakeStaminaDamage(attacker, cost, visual: false, immediate: false);
+
+            var target = GetEntity(light.Target);
+            var dir = Facing(attacker);
+            var aim = _transform.ToMapCoordinates(GetCoordinates(light.Coordinates));
+            var origin = _transform.GetMapCoordinates(attacker);
+            if (aim.MapId == origin.MapId)
+            {
+                var toward = aim.Position - origin.Position;
+                if (toward.LengthSquared() > 1e-4f)
+                    dir = Vector2.Normalize(toward);
+            }
+
+            var effect = _timing.CurTime < combatant.RiposteUntil
+                ? WGMeleeEffect.RiposteStrike
+                : WGMeleeEffect.LightStrike;
+            Effect(effect, attacker, target, weapon, attacker, dir);
         }
 
         combatant.Releasing = false;

@@ -17,6 +17,9 @@ public sealed class WGMeleeEffectInstance
     /// <summary>Where the blow met the guard, or where the dodge or swing began.</summary>
     public Vector2 Origin;
 
+    /// <summary>For light strikes, the point of impact (target position or forward reach).</summary>
+    public Vector2 TargetPos;
+
     /// <summary>For sparks, from the defender toward the attacker; for a dodge or a swing, its heading.</summary>
     public Vector2 Direction;
 
@@ -136,14 +139,25 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
         };
 
         EntityUid? otherEnt = null;
+        var isLightStrike = ev.Effect is WGMeleeEffect.LightStrike or WGMeleeEffect.RiposteStrike;
+        var defaultDir = ev.Direction.LengthSquared() > 1e-4f ? Vector2.Normalize(ev.Direction) : Vector2.UnitX;
+        instance.TargetPos = position + defaultDir * 0.8f;
+
         // Sparks fly where the blow met the guard, between the two bodies.
         if (TryGetEntity(ev.Other, out var other) && TryComp<TransformComponent>(other, out var otherXform) &&
             otherXform.MapID == xform.MapID)
         {
             otherEnt = other;
-            var toward = _transform.GetWorldPosition(otherXform) - position;
-            if (toward.LengthSquared() > 1e-4f && ev.Effect != WGMeleeEffect.GuardBroken &&
-                ev.Effect != WGMeleeEffect.FeintCaught)
+            var otherPos = _transform.GetWorldPosition(otherXform);
+            var toward = otherPos - position;
+            if (isLightStrike)
+            {
+                instance.TargetPos = otherPos;
+                if (toward.LengthSquared() > 1e-4f)
+                    instance.Direction = Vector2.Normalize(toward);
+            }
+            else if (toward.LengthSquared() > 1e-4f && ev.Effect != WGMeleeEffect.GuardBroken &&
+                     ev.Effect != WGMeleeEffect.FeintCaught)
             {
                 instance.Direction = Vector2.Normalize(toward);
                 instance.Origin = position + instance.Direction * ContactReach;
@@ -211,6 +225,18 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
                 if (local == subject)
                     _cameraRecoil.KickCamera(subject, dir * 0.1f);
                 break;
+
+            case WGMeleeEffect.LightStrike:
+                if (other != null)
+                    AddRecoil(other.Value, dir, 1.5f * Pixel, 0.09f);
+                break;
+
+            case WGMeleeEffect.RiposteStrike:
+                if (other != null)
+                    AddRecoil(other.Value, dir, 3f * Pixel, 0.14f);
+                if (local == subject)
+                    _cameraRecoil.KickCamera(subject, dir * 0.14f);
+                break;
         }
     }
 
@@ -236,6 +262,8 @@ public sealed partial class WGMeleeEffectsSystem : EntitySystem
             WGMeleeEffect.GuardBroken => 0.5f,
             WGMeleeEffect.Dodged => 0.4f,
             WGMeleeEffect.HeavyReleased => 0.25f,
+            WGMeleeEffect.LightStrike => 0.16f,
+            WGMeleeEffect.RiposteStrike => 0.22f,
             WGMeleeEffect.Feinted => 0.24f,
             WGMeleeEffect.FeintCaught => 0.36f,
             _ => 0.3f,

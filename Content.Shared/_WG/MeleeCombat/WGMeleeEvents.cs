@@ -44,6 +44,8 @@ public enum WGMeleeEffect : byte
     GuardBroken,
     Dodged,
     HeavyReleased,
+    LightStrike,
+    RiposteStrike,
     Feinted,
     FeintCaught,
 }

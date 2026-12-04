@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared.CombatMode;
 using Content.Shared.Weapons.Melee;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
@@ -23,6 +24,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
     private readonly IPrototypeManager _prototypes;
     private readonly SharedCombatModeSystem _combatMode;
     private readonly SharedTransformSystem _transform;
+    private readonly SpriteSystem _sprite;
     private readonly WGMeleeCombatSystem _combat;
     private readonly WGMeleeEffectsSystem _effects;
 
@@ -53,6 +55,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
         _prototypes = prototypes;
         _combatMode = entities.System<SharedCombatModeSystem>();
         _transform = entities.System<SharedTransformSystem>();
+        _sprite = entities.System<SpriteSystem>();
         _combat = entities.System<WGMeleeCombatSystem>();
         _effects = entities.System<WGMeleeEffectsSystem>();
     }
@@ -77,7 +80,8 @@ public sealed class WGMeleeImpactOverlay : Overlay
         var bounds = args.WorldAABB.Enlarged(2f);
         _shadersUsed = 0;
 
-        DrawEffects(handle, args.MapId, bounds);
+        var eyeRotation = args.Viewport.Eye?.Rotation ?? Angle.Zero;
+        DrawEffects(handle, args.MapId, bounds, eyeRotation);
         DrawCommitGlints(handle, args.MapId, bounds);
         DrawFighterTells(handle, args.MapId, bounds);
 
@@ -85,7 +89,7 @@ public sealed class WGMeleeImpactOverlay : Overlay
         handle.Modulate = Color.White;
     }
 
-    private void DrawEffects(DrawingHandleWorld handle, MapId map, Box2 bounds)
+    private void DrawEffects(DrawingHandleWorld handle, MapId map, Box2 bounds, Angle eyeRotation)
     {
         var now = _timing.RealTime;
         var time = (float) (now.TotalSeconds % 600d);
@@ -118,6 +122,12 @@ public sealed class WGMeleeImpactOverlay : Overlay
                     break;
                 case WGMeleeEffect.HeavyReleased:
                     DrawSweep(handle, effect, t, time);
+                    break;
+                case WGMeleeEffect.LightStrike:
+                    DrawLightStrike(handle, effect, t, riposte: false, eyeRotation);
+                    break;
+                case WGMeleeEffect.RiposteStrike:
+                    DrawLightStrike(handle, effect, t, riposte: true, eyeRotation);
                     break;
                 case WGMeleeEffect.Feinted:
                     DrawFeintDissolve(handle, effect, t);
@@ -297,6 +307,135 @@ public sealed class WGMeleeImpactOverlay : Overlay
             var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
             DrawPixel(handle, origin, offset, tinted);
         }
+    }
+
+    /// <summary>
+    /// Mode-shaped light strike: a brief fading ghost smear of the swung weapon paired with a crisp pixel-art slash,
+    /// thrust or impact ring at the contact point. Ripostes glow gold.
+    /// </summary>
+    private void DrawLightStrike(DrawingHandleWorld handle, WGMeleeEffectInstance effect, float t, bool riposte,
+        Angle eyeRotation)
+    {
+        var dir = effect.Direction.LengthSquared() > 1e-4f ? Vector2.Normalize(effect.Direction) : Vector2.UnitX;
+        var heading = MathF.Atan2(dir.Y, dir.X);
+        var mark = WGMeleeModeMark.None;
+        var hue = SparkWhite;
+
+        if (effect.Weapon is { } weapon && _entities.EntityExists(weapon))
+        {
+            var mode = _combat.CurrentMode(effect.Subject, weapon);
+            mark = mode.Mark;
+            if (mode.Mark != WGMeleeModeMark.None)
+                hue = mode.Color;
+
+            // Brief fading weapon-sprite ghost smear along the swing or thrust path (skipped for fists).
+            if (weapon != effect.Subject && _entities.TryGetComponent<SpriteComponent>(weapon, out var weaponSprite))
+                DrawWeaponSmear(handle, (weapon, weaponSprite), effect, dir, heading, mark, t, riposte, hue, eyeRotation);
+        }
+
+        if (riposte)
+            hue = RiposteGlintColor;
+
+        var impact = effect.TargetPos;
+        var fade = 1f - t * t;
+        var across = new Vector2(-dir.Y, dir.X);
+
+        switch (mark)
+        {
+            case WGMeleeModeMark.Stab:
+            {
+                // Crisp piercing lance streak from the attacker into the target + tip flash.
+                var dist = MathF.Max((impact - effect.Origin).Length(), 0.4f);
+                var tip = MathHelper.Lerp(0.3f * dist, dist + 2f * Pixel, MathF.Min(t * 2.4f, 1f));
+                var tail = MathF.Max(0.2f * dist, tip - 0.55f * dist * (1f - t * 0.4f));
+                var steps = Math.Max((int) MathF.Ceiling((tip - tail) * EyeManager.PixelsPerMeter), 2);
+                for (var i = 0; i <= steps; i++)
+                {
+                    var frac = i / (float) steps;
+                    var pos = effect.Origin + dir * MathHelper.Lerp(tail, tip, frac);
+                    var col = frac > 0.72f ? SparkWhite : hue;
+                    DrawPixel(handle, pos, Vector2.Zero, col.WithAlpha(fade * (0.35f + 0.65f * frac)));
+                    if (riposte && frac > 0.5f)
+                        DrawPixel(handle, pos, across, hue.WithAlpha(fade * 0.45f));
+                }
+
+                DrawStar(handle, impact, t, riposte ? 5 : 3, riposte ? RiposteGlintColor : SparkWhite);
+                break;
+            }
+            case WGMeleeModeMark.Strike:
+            {
+                // Punchy micro shockwave ring + impact star right on contact.
+                DrawShockRing(handle, impact, t, 2.5f, riposte ? 11f : 8.5f, hue);
+                DrawStar(handle, impact, t, riposte ? 6 : 4, SparkWhite);
+                break;
+            }
+            default:
+            {
+                // Slash / Sunder / plain: fast curved pixel-art slash arc across the contact point.
+                var flip = (effect.Seed & 1) == 0 ? 1f : -1f;
+                var halfLen = riposte ? 8.5f : 6.5f;
+                var head = MathHelper.Lerp(-halfLen, halfLen, MathF.Min(t * 1.9f, 1f));
+                var tail = MathHelper.Lerp(-halfLen, head, t * 0.75f);
+                var steps = Math.Max((int) MathF.Ceiling((head - tail) * 1.4f), 2);
+                for (var i = 0; i <= steps; i++)
+                {
+                    var frac = i / (float) steps;
+                    var s = MathHelper.Lerp(tail, head, frac);
+                    var norm = s / halfLen;
+                    // Slight forward bow so it reads as a curved edge sweep rather than a flat line.
+                    var curve = (1f - norm * norm) * 2.5f;
+                    var offset = across * (s * flip) + dir * (curve - 1f);
+                    var col = frac > 0.7f ? SparkWhite : hue;
+                    var alpha = fade * (0.25f + 0.75f * frac);
+                    DrawPixel(handle, impact, offset, col.WithAlpha(alpha));
+                    if (riposte || frac > 0.45f)
+                        DrawPixel(handle, impact, offset - dir, hue.WithAlpha(alpha * 0.65f));
+                }
+
+                if (riposte)
+                    DrawStar(handle, impact, t, 5, RiposteGlintColor);
+                break;
+            }
+        }
+    }
+
+    /// <summary>Draws two fading weapon-sprite ghost frames along a light strike's swing or thrust.</summary>
+    private void DrawWeaponSmear(DrawingHandleWorld handle, Entity<SpriteComponent> weapon,
+        WGMeleeEffectInstance effect, Vector2 dir, float heading, WGMeleeModeMark mark, float t, bool riposte,
+        Color hue, Angle eyeRotation)
+    {
+        var dist = Math.Clamp((effect.TargetPos - effect.Origin).Length() * 0.68f, 0.35f, 0.78f);
+        var flip = (effect.Seed & 1) == 0 ? 1f : -1f;
+        var tint = riposte ? RiposteGlintColor : Color.InterpolateBetween(Color.White, hue, 0.35f);
+
+        for (var ghost = 0; ghost < 2; ghost++)
+        {
+            var gt = Math.Clamp(t - ghost * 0.18f, 0f, 1f);
+            var alpha = (ghost == 0 ? 0.55f : 0.25f) * (1f - t);
+            if (alpha <= 0.02f)
+                continue;
+
+            Vector2 pos;
+            Angle rot;
+            if (mark == WGMeleeModeMark.Stab)
+            {
+                var thrust = MathHelper.Lerp(0.25f, dist, MathF.Sin(gt * MathF.PI * 0.65f));
+                pos = effect.Origin + dir * thrust;
+                rot = new Angle(heading - MathF.PI / 4f);
+            }
+            else
+            {
+                var sweep = MathHelper.Lerp(-0.55f, 0.55f, MathF.Min(gt * 1.6f, 1f)) * flip;
+                var angle = heading + sweep;
+                pos = effect.Origin + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * dist;
+                rot = new Angle(angle - MathF.PI / 4f);
+            }
+
+            handle.Modulate = tint.WithAlpha(alpha);
+            _sprite.RenderSprite(weapon, handle, eyeRotation, rot, pos);
+        }
+
+        handle.Modulate = Color.White;
     }
 
     private void DrawSweep(DrawingHandleWorld handle, WGMeleeEffectInstance effect, float t, float time)

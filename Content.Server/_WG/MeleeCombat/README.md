@@ -158,6 +158,7 @@ scratch for SS14. No code was ported.
 - [`Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs`](../../../Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs)
   - guard, parry and windups decide each swing
   - a player's heavy blow needs a finished windup and a light one the stamina to swing
+  - combatant light strikes draw their own pixel-art slash and weapon smear
   - attack modes adjust weapon reach and heavy arc
   - a swing costs stamina and drops the guard
   - attack modes adjust reach

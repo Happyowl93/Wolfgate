@@ -36,7 +36,8 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 
 - The field is drawn as a hex lattice pulled tight over the wearer's sprite, limbs, clothes and held items alike. It
   wraps up from the feet while it spins up, flakes away upward when switched off, bursts outward when knocked out,
-  and ripples on the limb a hit lands on: brightly for a stopped hit, faintly for a blow let through. A full field
+  and ripples on the limb a hit lands on: brightly for a stopped hit, or parting open with a warm amber-orange static
+  rim when a melee blow slips through. A full field
   left alone drops its interior hexes five seconds after its last spin-up, hit or charge loss into a subtle shimmering
   rim so active shields stay readable before the first shot, and flares back for a hit or while it recharges; switching
   off and bursting always show. The server

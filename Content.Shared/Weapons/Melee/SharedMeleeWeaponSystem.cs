@@ -493,13 +493,14 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         // Attack confirmed
         for (var i = 0; i < swings; i++)
         {
-            string animation;
+            string? animation;
 
             switch (attack)
             {
                 case LightAttackEvent light:
                     DoLightAttack(attacker, light, weaponUid, weapon, session, user);
-                    animation = weapon.Animation;
+                    // WOLFGATE(MeleeCombat): combatant light strikes draw their own pixel-art slash and weapon smear
+                    animation = HasComp<WGMeleeCombatantComponent>(attacker) ? null : weapon.Animation.Id;
                     break;
                 case DisarmAttackEvent disarm:
                     DoDisarm(user, disarm, weaponUid, weapon, session); // Goob edit

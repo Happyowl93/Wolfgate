@@ -13,7 +13,7 @@ uniform highp float flare;      // 0..1: a hit just landed somewhere on the fiel
 uniform highp vec2 sprite_px;   // the sprite's size in its own pixels
 uniform highp float margin;
 uniform highp float time;
-// One ripple each: xy its centre in sprite pixels, z its spread in pixels, w its age from 0 to 1 (1 is spent).
+// One ripple each: xy its centre in sprite pixels, z its spread in pixels (negative = melee pass-through), w its age from 0 to 1 (1 is spent).
 uniform highp vec4 hit0;
 uniform highp vec4 hit1;
 uniform highp vec4 hit2;
@@ -46,15 +46,31 @@ highp float hexEdge(highp vec2 g) {
     return max(dot(g, vec2(0.5, 0.8660254)), g.x);
 }
 
-// Adds one hit's ripple: pushes the lattice around the hit and lights it in rings that run outward.
-void ripple(highp vec4 hit, highp vec2 p, inout highp vec2 warp, inout highp float glow, inout highp float tear) {
+// Adds one hit's ripple: stopped shots flash and ring outward; melee blows (negative z) part the lattice open with a warm static rim.
+void ripple(highp vec4 hit, highp vec2 p, inout highp vec2 warp, inout highp float glow, inout highp float tear,
+    inout highp float breach, inout highp float breachEdge) {
     if (hit.w >= 1.0)
         return;
 
     highp vec2 d = p - hit.xy;
-    highp float r = length(d) / max(hit.z, 0.5);
+    highp float rad = max(abs(hit.z), 0.5);
+    highp float r = length(d) / rad;
     if (r > 1.8)
         return;
+
+    if (hit.z < 0.0) {
+        // Melee pass-through: the field parts quickly around the limb and seals back up.
+        highp float open = smoothstep(0.0, 0.16, hit.w) * (1.0 - smoothstep(0.35, 1.0, hit.w));
+        highp float openR = 1.1 * open;
+        highp float fade = 1.0 - hit.w;
+        if (openR > 0.01) {
+            breach = max(breach, smoothstep(openR + 0.1, max(openR * 0.45, 0.01), r) * fade);
+            highp float ring = 1.0 - smoothstep(0.0, 0.35, abs(r - openR));
+            breachEdge = max(breachEdge, ring * fade);
+            warp += normalize(d + vec2(0.001)) * ring * fade * 1.1;
+        }
+        return;
+    }
 
     highp float strength = (1.0 - hit.w) * (1.0 - hit.w) * (1.0 - smoothstep(0.0, 1.8, r));
     highp float wave = sin(r * 6.0 - hit.w * 20.0);
@@ -108,10 +124,12 @@ void fragment() {
     highp vec2 warp = vec2(0.0);
     highp float glow = 0.0;
     highp float tear = 0.0;
-    ripple(hit0, from, warp, glow, tear);
-    ripple(hit1, from, warp, glow, tear);
-    ripple(hit2, from, warp, glow, tear);
-    ripple(hit3, from, warp, glow, tear);
+    highp float breach = 0.0;
+    highp float breachEdge = 0.0;
+    ripple(hit0, from, warp, glow, tear, breach, breachEdge);
+    ripple(hit1, from, warp, glow, tear, breach, breachEdge);
+    ripple(hit2, from, warp, glow, tear, breach, breachEdge);
+    ripple(hit3, from, warp, glow, tear, breach, breachEdge);
 
     // The lattice is drawn on its own finer pixel grid, drifting with the field.
     highp vec2 fine = (floor(sp * RES) + 0.5) / RES - floor(drift + 0.5);
@@ -150,11 +168,14 @@ void fragment() {
         shown *= keep * (1.0 - gone * gone);
     }
 
-    lit += edge * body * 0.9 + flare * 0.35 * body;
+    lit += edge * body * 0.9 + flare * 0.35 * body + breachEdge * 0.95 * body;
+    // A melee blow parting the field opens a brief dark gap inside the breach ring.
+    shown *= 1.0 - breach * 0.85;
 
     highp float alpha = clamp(lit * shown * brightness * field_color.a, 0.0, 1.0);
-    // Bright cells and fresh hits run hot towards white.
+    // Bright cells and fresh hits run hot towards white; melee pass-through rims flicker amber-orange.
     highp vec3 hot = mix(field_color.rgb, vec3(1.0), clamp(glow * 0.6 + flare * 0.3 + edge * 0.5, 0.0, 0.8));
+    hot = mix(hot, vec3(1.0, 0.45, 0.2), clamp(breachEdge * 0.9, 0.0, 0.9));
 
     // The pass works in premultiplied alpha: add the glow over the lit sprite and let it cover a little outside it.
     COLOR = vec4(base.rgb + hot * alpha, base.a + alpha * (1.0 - base.a));
