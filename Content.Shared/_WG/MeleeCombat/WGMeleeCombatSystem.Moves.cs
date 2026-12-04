@@ -63,9 +63,12 @@ public sealed partial class WGMeleeCombatSystem
         SetTurnSpeed(user, Stat(user, weapon, WGMeleeStat.WindupTurnSpeed));
 
         _audio.PlayPredicted(WindupSound, user, user);
-        var mode = Loc.GetString(CurrentMode(user, weapon).Name);
-        _popup.PopupPredicted(null, Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon), ("mode", mode)),
-            user, user, PopupType.SmallCaution);
+        // A weapon with no attack modes has no mode to name.
+        var mode = CurrentMode(user, weapon);
+        var popup = mode == NoMode
+            ? Loc.GetString("wg-melee-windup-plain", ("user", user), ("weapon", weapon))
+            : Loc.GetString("wg-melee-windup", ("user", user), ("weapon", weapon), ("mode", Loc.GetString(mode.Name)));
+        _popup.PopupPredicted(null, popup, user, user, PopupType.SmallCaution);
         return true;
     }
 

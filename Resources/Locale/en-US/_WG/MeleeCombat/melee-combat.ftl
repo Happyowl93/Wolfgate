@@ -9,6 +9,7 @@ wg-melee-deflected = { CAPITALIZE(THE($target)) } turns aside { THE($attacker) }
 wg-melee-clash = { CAPITALIZE(THE($attacker)) } and { THE($target) } clash!
 wg-melee-clash-won = { CAPITALIZE(THE($winner)) } knocks { THE($loser) } off guard!
 wg-melee-windup = { CAPITALIZE(THE($user)) } winds up a heavy blow with { THE($weapon) } ({ $mode })!
+wg-melee-windup-plain = { CAPITALIZE(THE($user)) } winds up a heavy blow with { THE($weapon) }!
 wg-melee-feint-cooldown = You can't feint again so soon.
 wg-melee-dodge-weightless = No footing to dodge.
 wg-melee-feint-committed = Too late to feint: the blow is committed.
