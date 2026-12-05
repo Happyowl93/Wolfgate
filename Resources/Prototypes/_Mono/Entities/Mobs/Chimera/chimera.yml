@@ -107,7 +107,7 @@
     thresholds:
     - trigger:
         !type:DamageTrigger
-        damage: 70
+        damage: 84 # WOLFGATE(Chimera): gibs at its new death threshold; Mono had 70
       behaviors:
       - !type:DoActsBehavior
         acts: [ "Destruction" ]

@@ -114,6 +114,7 @@ Entry points: `WGFleshPustuleSystem` (bursting and planting), `WGFleshPustuleTre
 - [`Resources/Prototypes/_Mono/Entities/Mobs/Chimera/chimera.yml`](../../../Resources/Prototypes/_Mono/Entities/Mobs/Chimera/chimera.yml)
   - 20% more health and slowdown points to match (Mono: 500 crit, 600 dead, slow at 250/325/400)
   - one-shot flesh tick nest, validated server-side against ChimeraFleshKudzu.
+  - gibs at its new death threshold; Mono had 70
   - 20% more health and slowdown points to match (Mono: 70 dead, slow at 30/40/50)
 - [`Resources/Prototypes/_Mono/Entities/Mobs/Chimera/chimera_base.yml`](../../../Resources/Prototypes/_Mono/Entities/Mobs/Chimera/chimera_base.yml)
   - claws get through part of the armour, as Wolfmed made armoured crew too tanky
