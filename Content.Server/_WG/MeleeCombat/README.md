@@ -43,9 +43,10 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   (`BluntStamina`, hooked into `SharedMeleeWeaponSystem`) on a fighter in combat mode, unless it's exposed: clubbing
   wears a fighter down, and only a broken guard, a parried swing or someone not fighting back goes down to it.
 - **Batons are clubs**: stun batons, the cyborg baton, the stun prod and the futuristic baton lose their
-  `StaminaDamageOnHit` (marked in their prototypes), so a two-hit stun no longer skips the fight. They and the
-  truncheon keep their high `bluntStaminaDamageFactor` (2 and 1.5): their landed blows wear a fighter down fastest,
-  and a blocked one costs only the usual guard. A lit baton hits for
+  `StaminaDamageOnHit` (marked in their prototypes), so a two-hit stun no longer skips the fight. They keep their
+  high `bluntStaminaDamageFactor` (2): their landed blows wear a fighter down fastest, and a blocked one costs only
+  the usual guard. The truncheon's is halved to 0.75 (15 stamina a hit): its Blunt 20 heavy already concusses, so it
+  sits between the light clubs and the heavy ones instead of chaining into a knockdown. A lit baton hits for
   Blunt 7 and Shock 5, which a guard pays for like any blow; off, it is the plain Blunt 7 club. A thrown baton keeps
   its stun (`StaminaDamageOnCollide`), and the Ashfall abductors' `WGCrewAbductorBaton` keeps its melee stun so they
   can still take people alive.
@@ -198,5 +199,6 @@ scratch for SS14. No code was ported.
 - [`Resources/Prototypes/Entities/Objects/Weapons/security.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/security.yml)
   - a lit baton hits as a shock club instead of for nothing
   - batons are clubs in melee; only a thrown baton still stuns
+  - half the winding, so its concussive heavy can't chain into a stamina knockdown
 
 <!-- WOLFGATE-GENERATED END -->

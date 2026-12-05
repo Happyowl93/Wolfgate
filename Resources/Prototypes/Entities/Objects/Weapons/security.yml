@@ -220,7 +220,10 @@
         Blunt: 20
     soundHit:
       collection: MetalThud
-    bluntStaminaDamageFactor: 1.5
+    # WOLFGATE(MeleeCombat) START: half the winding, so its concussive heavy can't chain into a stamina knockdown
+    # bluntStaminaDamageFactor: 1.5
+    bluntStaminaDamageFactor: 0.75
+    # WOLFGATE END
   - type: Item
     size: Normal
   - type: Tag

@@ -5241,3 +5241,12 @@ every species and every species' medicine already rests on Wolfmed. The Avali mo
 are an Avali shape, not general tissue, and are left as they are (owner, 2026-11-25). `MoyoTransplantTest` checks
 every marked prototype and that a bio-synthetic arm costs a Moyo nothing. Wolfmed's own `WGBioSynthKidneys` and
 `WGBioSynthStomach` (the biofabricator's, 2026-11-28) carry the marker too.
+
+## A concussion floors once, then gives a grace (2026-12-05)
+
+Complaint (melee playtest): a wielded breaching hammer kept a target on the floor with light swings. Every head blow
+that raised a concussion's severity knocked the patient down and refreshed the knockdown, and a Severe concussion's
+4 s outlasts the hammer's 2 s swing, so nobody got up; a truncheon at Moderate (2.5 s against 1 s) did the same.
+`WolfmedConcussionSystem` now skips the knockdown while the patient is already knocked down, and for 2 s after the
+one it gave ends (`WolfmedConcussionComponent.KnockdownGraceUntil`). The blow still raises the severity, so the blur,
+the slur and the pain still build. `WolfmedBluntWoundTest.ConcussionKnockdownHasAGraceTest` covers it.
