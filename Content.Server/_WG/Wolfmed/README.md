@@ -2206,7 +2206,7 @@ Skipped ("dirty-disposed").
 - [`Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml): GORE: a mop's water takes Wolfmed's blood off the tile, wall splats and its own floor decals
 - [`Resources/Prototypes/Reagents/medicine.yml`](../../../Resources/Prototypes/Reagents/medicine.yml)
   - PROTO I: Onyx's \<Onyx-PartPain> block on Bicaridine. Group is Medicine, not Onyx's
-  - cryogenics mends damaged organs, at any damage short of failure
+  - cryogenics mends damaged flesh organs, not the brain, at any damage short of failure
   - CONSC: painkiller tier. Stimulant: this is what an emergency medipen already carries,
   - mends eyes hurt by trauma, not only by flashes
   - restores a damaged brain that still works, as its description says

@@ -75,7 +75,8 @@ public sealed partial class WolfmedGrabResistSystem : EntitySystem
             return;
 
         args.Handled = true;
-        if (!TryComp(ent, out PullableComponent? pullable) || pullable.Puller is not { } puller)
+        // The struggle was against its target; a different grip since then is a new fight.
+        if (!TryComp(ent, out PullableComponent? pullable) || pullable.Puller is not { } puller || puller != args.Target)
             return;
 
         if (!_random.Prob(Math.Clamp(_config.GetCVar(WolfmedCVars.GrabResistChance), 0f, 1f)))

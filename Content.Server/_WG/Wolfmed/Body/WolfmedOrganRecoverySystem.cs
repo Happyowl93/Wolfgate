@@ -1,4 +1,5 @@
 using Content.Server._WG.Wolfmed.Life;
+using Content.Server.Body.Components;
 using Content.Shared._Onyx.Body.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Cybernetics;
@@ -107,7 +108,8 @@ public sealed partial class WolfmedOrganRecoverySystem : EntitySystem
                 if (!TryComp(organ, out WolfmedOrganComponent? health) ||
                     health.Health <= FixedPoint2.Zero || health.Health >= health.MaxHealth ||
                     health.Fraction < above ||
-                    HasComp<WolfmedBrainComponent>(organ) || HasComp<CyberneticsComponent>(organ) ||
+                    HasComp<WolfmedBrainComponent>(organ) || HasComp<BrainComponent>(organ) ||
+                    HasComp<CyberneticsComponent>(organ) ||
                     HasComp<WolfmedOrganFailedComponent>(organ))
                     continue;
 

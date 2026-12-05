@@ -152,7 +152,7 @@ reagent-effect-guidebook-mend-organs =
     { $chance ->
         [1] Restores
        *[other] chance to restore
-    } { $amount } health to each damaged organ that still works, except the brain
+    } { $amount } health to each damaged flesh organ that still works, except the brain
 
 # Splinting a fracture (V5).
 

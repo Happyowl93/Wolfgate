@@ -235,7 +235,7 @@
             Brute: -2
             Burn: -2
             Toxin: -2
-        # WOLFGATE(Wolfmed): cryogenics mends damaged organs, at any damage short of failure
+        # WOLFGATE(Wolfmed): cryogenics mends damaged flesh organs, not the brain, at any damage short of failure
         - !type:WolfmedMendOrgans
           conditions:
           - !type:Temperature

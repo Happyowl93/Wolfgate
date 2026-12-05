@@ -3,7 +3,7 @@
   id: OrganHeartTSFSandevistan
   name: TSF WJY-21X "Leuko" implant suite
   # WOLFGATE(Augments): states the blood each burst costs
-  description: An experimental piece of cyberware developed under contract by Erebus HI that replaces the heart. Equipped with an experimental reverse-engineered slower-recharging design of a MMC sandevistan. Each burst drains 15% of the user's blood.
+  description: An experimental piece of cyberware developed under contract by Erebus HI that replaces the heart. Equipped with an experimental reverse-engineered slower-recharging design of a MMC sandevistan. Each burst drains 15% of the user's full blood volume.
   components:
   - type: Cybernetics
   - type: Sprite
@@ -137,7 +137,7 @@
   id: OrganHeartMMCSandevistan
   name: MMC EVT-002 "Lotus" replacement heart
   # WOLFGATE(Augments): states the blood each burst costs
-  description: It's a sterile bag full of a series of autoinjectors, electroneural/cardiovascular links, and thermomachines designed to allow the user to push themselves to the limit. Each burst drains 15% of the user's blood.
+  description: It's a sterile bag full of a series of autoinjectors, electroneural/cardiovascular links, and thermomachines designed to allow the user to push themselves to the limit. Each burst drains 15% of the user's full blood volume.
   components:
   - type: Cybernetics
   - type: Sprite
