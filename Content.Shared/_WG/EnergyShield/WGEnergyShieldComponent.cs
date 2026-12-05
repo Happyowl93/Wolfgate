@@ -6,7 +6,7 @@ namespace Content.Shared._WG.EnergyShield;
 
 /// <summary>
 /// Turns a Mono personal shield into a Wolfgate energy shield: it stops shots and thrown objects, lets blades and
-/// fists through, collapses to EMP and refuses to form over armour heavier than <see cref="MaxArmorClass"/>.
+/// fists through and collapses to EMP. It forms over any armour.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class WGEnergyShieldComponent : Component
@@ -26,10 +26,6 @@ public sealed partial class WGEnergyShieldComponent : Component
     /// <summary>Share of its charge the field keeps through an EMP. Zero collapses it.</summary>
     [DataField]
     public float EmpRetention;
-
-    /// <summary>Heaviest outer armour the field still forms over.</summary>
-    [DataField]
-    public WGShieldArmorClass MaxArmorClass = WGShieldArmorClass.Light;
 
     /// <summary>The field stops recharging for this long after it takes a hit.</summary>
     [DataField]
@@ -59,13 +55,4 @@ public sealed partial class WGEnergyShieldComponent : Component
     /// <summary>When the field may start recharging again.</summary>
     [DataField, AutoNetworkedField, AutoPausedField]
     public TimeSpan RechargeAt;
-}
-
-/// <summary>How heavy a suit of outer armour is, for the energy shield lockout.</summary>
-[Serializable, NetSerializable]
-public enum WGShieldArmorClass : byte
-{
-    Light,
-    Medium,
-    Heavy,
 }

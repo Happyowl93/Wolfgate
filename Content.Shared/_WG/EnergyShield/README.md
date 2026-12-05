@@ -6,15 +6,15 @@ closing to melee beats emptying a magazine into a shielded target. The wearer ca
 shot puts off its recharge.
 
 Players wear an emitter in any neck slot (`neck`, `neck2`, `neck3`) and switch it on with alt-use or the action.
-A body runs one field at a time, and each emitter refuses to form over outer armour heavier than it allows:
+A body runs one field at a time, and any emitter forms over any armour:
 
-| Emitter | Charge | Armour | EMP kept | Where |
-|---|---|---|---|---|
-| Civilian (`WGEnergyShieldCivilian`) | 150 | light | none | autolathe, the Wolfgate vendor |
-| Tactical (`WGEnergyShieldMilitary`) | 250 | heavy | none | faction techfabs |
-| Patrol (`WGEnergyShieldPatrol`) | 250 | heavy | none | TSFMC and Caelestinus security techfabs; the tactical emitter in TSF navy for TSF and the Judges |
-| Bulwark (`WGEnergyShieldBulwark`) | 500 | heavy | a quarter | uplink; slows its wearer by 35% |
-| Low-energy deflector (`WGEnergyShieldStamina`) | 200 | heavy | none | uplink; stops stun bolts only |
+| Emitter | Charge | EMP kept | Where |
+|---|---|---|---|
+| Civilian (`WGEnergyShieldCivilian`) | 150 | none | autolathe, the Wolfgate vendor |
+| Tactical (`WGEnergyShieldMilitary`) | 250 | none | faction techfabs |
+| Patrol (`WGEnergyShieldPatrol`) | 250 | none | TSFMC and Caelestinus security techfabs; the tactical emitter in TSF navy for TSF and the Judges |
+| Bulwark (`WGEnergyShieldBulwark`) | 500 | a quarter | uplink; slows its wearer by 35% |
+| Low-energy deflector (`WGEnergyShieldStamina`) | 200 | none | uplink; stops stun bolts only |
 
 - A running field slows its wearer by 15%, the bulwark's by 35%; an emitter switched off costs nothing.
 - Each blocked point of damage costs a point of charge; Heat and Shock cost 1.75, so lasers strip fields fastest.
@@ -30,10 +30,6 @@ A body runs one field at a time, and each emitter refuses to form over outer arm
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
 - The field sits outside the armour: a round it would stop meets it before ricochet plating (`ArmorDeflection`), which
   only turns rounds once the field is down (`MeetsShot`).
-- Armour class is the outer suit's average reduction across Blunt, Slash, Piercing and Heat: light up to 20%,
-  medium up to 40%, heavy above, counting what an inserted armour plate absorbs. Running fields are checked every
-  half second, so a plate slotted into a worn suit shuts the field down at once. An outer suit's armour examine names
-  its class, and an emitter that won't form names what you wear and what it allows.
 - A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and flashes the field red
   where it parted open.
 
@@ -57,8 +53,8 @@ spin-up, regen and fracture. `WGEnergyShieldSystem` decides what the field stops
 is cancelled and re-applied at its reduced size. Other systems can change what a field stops, or what it costs,
 through `WGEnergyShieldBlockAttemptEvent`. A marked line in `SharedPersonalShieldSystem` keeps Mono's block-everything
 handler off these emitters. ASF's Aegis builtin shield and the TSFMC M92-X tacsuit's follow the same rules (300 charge,
-12 regen, heavy armour, a quarter kept through an EMP). Viper Group's MEDUSA mk.VI keeps its orange projector a step
-below them (250 charge, 10 regen, heavy armour, nothing kept through an EMP, 10% slower while on). `WGEnergyShieldTest`
+12 regen, a quarter kept through an EMP). Viper Group's MEDUSA mk.VI keeps its orange projector a step
+below them (250 charge, 10 regen, nothing kept through an EMP, 10% slower while on). `WGEnergyShieldTest`
 covers it.
 
 Other suit shields are retired: the CV-53 and ENFORCER MKII lost theirs for armour specializations, and the modsuit

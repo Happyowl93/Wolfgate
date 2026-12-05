@@ -51,8 +51,16 @@ public enum WGMeleeStat : byte
     RiposteTime,
     /// <summary>Extra share of damage on a riposte.</summary>
     RiposteDamageBonus,
-    /// <summary>Stamina per light swing.</summary>
+    /// <summary>Flat stamina per light swing.</summary>
     LightStaminaCost,
+    /// <summary>Stamina per point of damage a light swing adds to its cost.</summary>
+    LightDamageStamina,
+    /// <summary>Share of a light blow's swing cost a held guard pays to stop it.</summary>
+    LightGuardShare,
+    /// <summary>Extra stamina per light swing already in the chain.</summary>
+    LightChainCost,
+    /// <summary>Seconds past its weapon's swing interval a light swing may wait and still extend the chain.</summary>
+    LightChainGrace,
     /// <summary>Stamina per heavy windup.</summary>
     HeavyStaminaCost,
     /// <summary>Windup, in seconds, of a weapon swinging once a second; scales with the weapon's attack rate.</summary>

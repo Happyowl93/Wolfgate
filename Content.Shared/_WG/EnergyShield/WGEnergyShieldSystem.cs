@@ -1,18 +1,14 @@
-using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Wolfmed.Targeting;
-using Content.Shared.Armor;
-using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Emp;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
-using Content.Shared.Inventory.Events;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Movement.Systems;
@@ -32,8 +28,8 @@ namespace Content.Shared._WG.EnergyShield;
 
 /// <summary>
 /// Energy shields on top of Mono's personal shield: stops shots, beams and thrown objects from its charge (lasers
-/// cost more through the shield's block modifier), lets melee through, collapses to EMP, refuses heavy armour and
-/// runs one per body. Mono's system keeps spin-up, regen, power and the visuals.
+/// cost more through the shield's block modifier), lets melee through, collapses to EMP and runs one
+/// per body. Mono's system keeps spin-up, regen, power and the visuals.
 /// </summary>
 public sealed partial class WGEnergyShieldSystem : EntitySystem
 {
@@ -41,29 +37,11 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private InventorySystem _inventory = default!;
-    [Dependency] private ItemToggleSystem _toggle = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
-    [Dependency] private SharedArmorPlateSystem _plates = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPersonalShieldSystem _shield = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private WoundTargetResolver _targets = default!;
-
-    private const string OuterSlot = "outerClothing";
-
-    /// <summary>Average reduction across Blunt, Slash, Piercing and Heat at or below which armour is light.</summary>
-    public const float LightArmorLimit = 0.2f;
-
-    /// <summary>Average reduction at or below which armour is medium; anything above is heavy.</summary>
-    public const float MediumArmorLimit = 0.4f;
-
-    private static readonly string[] ClassTypes = { "Blunt", "Slash", "Piercing", "Heat" };
-
-    /// <summary>Seconds between checks of running fields against the armour under them.</summary>
-    private const float ArmorCheckInterval = 0.5f;
-
-    private float _armorCheckAccumulator;
-    private readonly List<(EntityUid Body, EntityUid Shield)> _overArmored = new();
 
     public override void Initialize()
     {
@@ -76,13 +54,11 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         SubscribeLocalEvent<WGEnergyShieldComponent, EmpPulseEvent>(OnEmp);
         SubscribeLocalEvent<WGEnergyShieldComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<WGEnergyShieldComponent, InventoryRelayedEvent<SelfBeforeGunShotEvent>>(OnWearerShoot);
-        SubscribeLocalEvent<ArmorComponent, ArmorExamineEvent>(OnArmorExamine);
 
         // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself.
         SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
             before: [typeof(WoundDamageRoutingSystem)]);
         SubscribeLocalEvent<WGEnergyShieldWearerComponent, BeforeStaminaDamageEvent>(OnBeforeStamina);
-        SubscribeLocalEvent<WGEnergyShieldWearerComponent, DidEquipEvent>(OnWearerEquipped);
         SubscribeLocalEvent<WGEnergyShieldWearerComponent, RefreshMovementSpeedModifiersEvent>(OnRefreshSpeed);
     }
 
@@ -105,16 +81,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
             args.Cancelled = true;
             args.Popup = Loc.GetString("wg-energy-shield-lockout",
                 ("seconds", (int) Math.Ceiling((lockout.Until - _timing.CurTime).TotalSeconds)));
-            return;
-        }
-
-        var worn = GetWornArmorClass(wearer.Value);
-        if (worn > ent.Comp.MaxArmorClass)
-        {
-            args.Cancelled = true;
-            args.Popup = Loc.GetString("wg-energy-shield-too-heavy",
-                ("worn", ArmorClassName(worn)),
-                ("max", ArmorClassName(ent.Comp.MaxArmorClass)));
         }
     }
 
@@ -195,17 +161,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
             args.RegenRate = 0f;
     }
 
-    /// <summary>Names an outer suit's armour class in its armour examine, so a wearer knows which emitters form over it.</summary>
-    private void OnArmorExamine(Entity<ArmorComponent> ent, ref ArmorExamineEvent args)
-    {
-        if (!TryComp<ClothingComponent>(ent, out var clothing) || (clothing.Slots & SlotFlags.OUTERCLOTHING) == 0)
-            return;
-
-        args.Msg.PushNewline();
-        args.Msg.AddMarkupOrThrow(Loc.GetString("wg-energy-shield-armor-class",
-            ("class", ArmorClassName(GetArmorClass(ent)))));
-    }
-
     /// <summary>A gun fired from inside the field puts off its recharge, so a gunner can't shoot and refill at once.</summary>
     private void OnWearerShoot(Entity<WGEnergyShieldComponent> ent, ref InventoryRelayedEvent<SelfBeforeGunShotEvent> args)
     {
@@ -250,8 +205,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
                 var fill = field.SpinupTime + field.MaxCharge / MathF.Max(field.RegenRate, 0.01f);
                 args.PushMarkup(Loc.GetString("wg-energy-shield-examine-charge", ("seconds", (int) MathF.Ceiling(fill))));
             }
-            args.PushMarkup(Loc.GetString("wg-energy-shield-examine-armor",
-                ("class", ArmorClassName(ent.Comp.MaxArmorClass))));
             args.PushMarkup(ent.Comp.EmpRetention > 0f
                 ? Loc.GetString("wg-energy-shield-examine-emp-hardened",
                     ("percent", (int) MathF.Round(ent.Comp.EmpRetention * 100f)))
@@ -273,13 +226,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
 
         if (!TryGetRunningShield(ent, out var shield, out var personal))
             return;
-
-        // A plate slotted in since the last armour check: the field fails before this hit, not after.
-        if (GetWornArmorClass(ent) > shield.Comp.MaxArmorClass)
-        {
-            Disrupt(ent, shield);
-            return;
-        }
 
         if (args.Tool is { } breaker && HasComp<PersonalShieldBreakerComponent>(breaker))
         {
@@ -363,15 +309,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         Spend(shield, personal, cost);
     }
 
-    private void OnWearerEquipped(Entity<WGEnergyShieldWearerComponent> ent, ref DidEquipEvent args)
-    {
-        if (args.Slot != OuterSlot || !TryComp<WGEnergyShieldComponent>(ent.Comp.Shield, out var shield) ||
-            GetArmorClass(args.Equipment) <= shield.MaxArmorClass)
-            return;
-
-        Disrupt(ent, (ent.Comp.Shield, shield));
-    }
-
     private void OnRefreshSpeed(Entity<WGEnergyShieldWearerComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
     {
         if (TryComp<WGEnergyShieldComponent>(ent.Comp.Shield, out var shield) && shield.SpeedModifier != 1f)
@@ -394,13 +331,12 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
 
     /// <summary>
     /// Whether the body's running field meets this shot before it lands, so armour that turns rounds aside lets the
-    /// field go first. A field over armour too heavy for it fails before the hit and doesn't count.
+    /// field go first.
     /// </summary>
     public bool MeetsShot(EntityUid body, EntityUid? origin, EntityUid tool)
     {
         if (!TryComp<WGEnergyShieldWearerComponent>(body, out var wearer) ||
-            !TryGetRunningShield((body, wearer), out var shield, out _) ||
-            GetWornArmorClass(body) > shield.Comp.MaxArmorClass)
+            !TryGetRunningShield((body, wearer), out var shield, out _))
             return false;
 
         if (HasComp<PersonalShieldBreakerComponent>(tool))
@@ -411,52 +347,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
             shield.Comp.BlocksRanged && kind != WGShieldHitKind.Other);
         RaiseLocalEvent(shield, ref attempt);
         return attempt.Blocked;
-    }
-
-    /// <summary>The armour class of whatever the body wears in its outer clothing slot.</summary>
-    public WGShieldArmorClass GetWornArmorClass(EntityUid body)
-    {
-        return _inventory.TryGetSlotEntity(body, OuterSlot, out var suit)
-            ? GetArmorClass(suit.Value)
-            : WGShieldArmorClass.Light;
-    }
-
-    /// <summary>
-    /// A suit's armour class: its average reduction across Blunt, Slash, Piercing and Heat, counting what an inserted
-    /// plate absorbs.
-    /// </summary>
-    public WGShieldArmorClass GetArmorClass(EntityUid suit)
-    {
-        TryComp<ArmorComponent>(suit, out var armor);
-        ArmorPlateItemComponent? plate = null;
-        if (_plates.TryGetActivePlate(suit, out var active))
-            plate = active.Comp;
-        if (armor == null && plate == null)
-            return WGShieldArmorClass.Light;
-
-        var reduction = 0f;
-        foreach (var type in ClassTypes)
-        {
-            var passed = armor?.Modifiers.Coefficients.GetValueOrDefault(type, 1f) ?? 1f;
-            if (plate != null)
-                passed *= 1f - Math.Min(plate.AbsorptionRatios.GetValueOrDefault(type, 0f), 1f);
-            reduction += 1f - passed;
-        }
-        reduction /= ClassTypes.Length;
-
-        return reduction <= LightArmorLimit ? WGShieldArmorClass.Light
-            : reduction <= MediumArmorLimit ? WGShieldArmorClass.Medium
-            : WGShieldArmorClass.Heavy;
-    }
-
-    private string ArmorClassName(WGShieldArmorClass armorClass)
-    {
-        return Loc.GetString(armorClass switch
-        {
-            WGShieldArmorClass.Light => "wg-energy-shield-class-light",
-            WGShieldArmorClass.Medium => "wg-energy-shield-class-medium",
-            _ => "wg-energy-shield-class-heavy",
-        });
     }
 
     private static float GetCost(DamageSpecifier damage, DamageModifierSet modifiers)
@@ -539,43 +429,6 @@ public sealed partial class WGEnergyShieldSystem : EntitySystem
         Dirty(shield);
 
         _audio.PlayPvs(shield.Comp.PassSound, ent);
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        if (_net.IsClient)
-            return;
-
-        _armorCheckAccumulator += frameTime;
-        if (_armorCheckAccumulator < ArmorCheckInterval)
-            return;
-        _armorCheckAccumulator = 0f;
-
-        // A plate slotted into a worn suit changes its class without an equip event, so running fields are checked.
-        _overArmored.Clear();
-        var wearers = EntityQueryEnumerator<WGEnergyShieldWearerComponent>();
-        while (wearers.MoveNext(out var uid, out var wearer))
-        {
-            if (TryComp<WGEnergyShieldComponent>(wearer.Shield, out var shield) &&
-                GetWornArmorClass(uid) > shield.MaxArmorClass)
-                _overArmored.Add((uid, wearer.Shield));
-        }
-
-        foreach (var (body, shield) in _overArmored)
-        {
-            if (TryComp<WGEnergyShieldWearerComponent>(body, out var wearer) &&
-                TryComp<WGEnergyShieldComponent>(shield, out var comp))
-                Disrupt((body, wearer), (shield, comp));
-        }
-    }
-
-    /// <summary>Armour now too heavy for the running field: it shuts down.</summary>
-    private void Disrupt(Entity<WGEnergyShieldWearerComponent> ent, Entity<WGEnergyShieldComponent> shield)
-    {
-        _toggle.TryDeactivate(shield.Owner, ent.Owner);
-        if (_net.IsServer)
-            _popup.PopupEntity(Loc.GetString("wg-energy-shield-disrupted"), ent, ent, PopupType.MediumCaution);
     }
 
     private void Collapse(Entity<WGEnergyShieldComponent> shield, PersonalShieldComponent personal)

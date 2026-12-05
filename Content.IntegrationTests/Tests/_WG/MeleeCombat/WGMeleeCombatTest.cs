@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Pair;
+using Content.Shared._Goobstation.Weapons.Multihit;
 using Content.Server.NPC.Systems;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared._WG.Wolfmed.Wounds;
@@ -924,6 +925,143 @@ public sealed class WGMeleeCombatTest
             rig.Entities.System<StaminaSystem>().TakeStaminaDamage(rig.Defender, defender.CritThreshold - 5f - defender.StaminaDamage);
             Assert.That(rig.Combat.TryRaiseGuard((rig.Defender, rig.Def)), "An exhausted fighter still raises guard.");
             Assert.That(rig.Def.ParryWindowEnd, Is.LessThanOrEqualTo(rig.Now), "...but opens no parry window.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BluntWindsAFighterAndFloorsAnOpenOne()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var hands = rig.Entities.System<SharedHandsSystem>();
+            var staminas = rig.Entities.System<StaminaSystem>();
+            Assert.That(hands.TryDrop(rig.Attacker, rig.AttackerKnife, checkActionBlocker: false));
+            var club = rig.Entities.Spawn("Truncheon", rig.Coords);
+            Assert.That(hands.TryPickup(rig.Attacker, club, checkActionBlocker: false, animate: false));
+            var clubMelee = rig.Entities.GetComponent<MeleeWeaponComponent>(club);
+
+            var stamina = rig.Entities.GetComponent<StaminaComponent>(rig.Defender);
+            staminas.TakeStaminaDamage(rig.Defender, stamina.CritThreshold - 5f);
+            clubMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, club, clubMelee, rig.Defender));
+            Assert.That(stamina.Critical, Is.False, "A club winds a fighter in combat mode but doesn't put them down.");
+
+            rig.Combat.Expose(rig.Defender, null, TimeSpan.FromSeconds(5));
+            clubMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, club, clubMelee, rig.Defender));
+            Assert.That(stamina.Critical, "An exposed fighter goes down to it.");
+
+            // Someone not fighting back takes it in full.
+            var bystander = rig.Entities.Spawn("MobHuman", new MapCoordinates(1, -1, rig.Coords.MapId));
+            var theirs = rig.Entities.GetComponent<StaminaComponent>(bystander);
+            staminas.TakeStaminaDamage(bystander, theirs.CritThreshold - 5f);
+            clubMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, club, clubMelee, bystander));
+            Assert.That(theirs.Critical, "A body out of combat mode goes down to it.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ALightBlowCostsTheGuardAShareOfItsSwing()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair, defenderArmed: true);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Combat.TryRaiseGuard((rig.Defender, rig.Def)));
+            rig.Def.ParryWindowEnd = rig.Now;
+
+            var price = rig.Combat.LightCost(rig.Attacker, rig.AttackerKnife);
+            Assert.That(price, Is.GreaterThan(rig.Combat.Stat(rig.Attacker, rig.AttackerKnife, WGMeleeStat.LightStaminaCost)),
+                "A weapon's damage adds to its light swing's cost.");
+
+            var attacker = rig.Stamina(rig.Attacker);
+            var defender = rig.Stamina(rig.Defender);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee, rig.Defender));
+            Assert.That(rig.Stamina(rig.Attacker) - attacker, Is.EqualTo(price).Within(0.01f), "The swinger pays the light cost.");
+            var share = rig.Combat.Stat(rig.Defender, rig.Combat.HeldWeapon(rig.Defender), WGMeleeStat.LightGuardShare);
+            Assert.That(share, Is.LessThan(1f), "A held guard pays less than the swing, so it outlasts mashing.");
+            Assert.That(rig.Stamina(rig.Defender) - defender, Is.EqualTo(price * share).Within(0.01f),
+                "...and the held guard that stops it pays its share.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task LightSwingsInARowCostMore()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            // Swing away from the defender, so nothing is hit and only the swings' costs move the stamina.
+            rig.Entities.System<SharedTransformSystem>().SetWorldPosition(rig.Defender, new System.Numerics.Vector2(5f, 5f));
+            var price = rig.Combat.LightCost(rig.Attacker, rig.AttackerKnife);
+            var step = rig.Combat.Stat(rig.Attacker, rig.AttackerKnife, WGMeleeStat.LightChainCost);
+            Assert.That(step, Is.GreaterThan(0f));
+
+            float Swing()
+            {
+                var before = rig.Stamina(rig.Attacker);
+                rig.KnifeMelee.NextAttack = rig.Now;
+                Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee, rig.Defender));
+                return rig.Stamina(rig.Attacker) - before;
+            }
+
+            Assert.That(Swing(), Is.EqualTo(price).Within(0.01f), "The first light swing costs the plain price.");
+            Assert.That(Swing(), Is.EqualTo(price + step).Within(0.01f), "One right after it costs more.");
+            Assert.That(Swing(), Is.EqualTo(price + 2f * step).Within(0.01f), "And the next more again.");
+
+            rig.Att.LightChainResetAt = rig.Now;
+            Assert.That(Swing(), Is.EqualTo(price).Within(0.01f), "A pause resets the chain.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ASecondBladeFollowsUpAHeavyAsAHeavy()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var second = rig.Entities.Spawn(Knife, rig.Coords);
+            Assert.That(rig.Entities.System<SharedHandsSystem>().TryPickupAnyHand(rig.Attacker, second, checkActionBlocker: false, animate: false));
+            var coords = rig.Entities.GetNetCoordinates(rig.Entities.GetComponent<TransformComponent>(rig.Defender).Coordinates);
+            var targets = new List<NetEntity> { rig.Entities.GetNetEntity(rig.Defender) };
+            var first = new HeavyAttackEvent(rig.Entities.GetNetEntity(rig.AttackerKnife), targets, coords);
+            var follow = new HeavyAttackEvent(rig.Entities.GetNetEntity(second), targets, coords);
+
+            rig.Entities.EnsureComponent<ActiveMultihitComponent>(second);
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, second, follow, false));
+            Assert.That(rig.Att.Releasing, Is.False, "A follow-up with no released heavy before it stays plain.");
+
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Att.WindupEnd = rig.Now;
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, rig.AttackerKnife, first, true), "The first blade's heavy releases.");
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, second, follow, false));
+            Assert.That(rig.Att.Releasing, "The second blade's follow-up lands as a heavy.");
+
+            rig.Entities.RemoveComponent<ActiveMultihitComponent>(second);
+            Assert.That(rig.Combat.CanSwing(rig.Attacker, second, follow, false));
+            Assert.That(rig.Att.Releasing, Is.False, "A heavy made by code that isn't a follow-up stays plain.");
         });
 
         await pair.CleanReturnAsync();

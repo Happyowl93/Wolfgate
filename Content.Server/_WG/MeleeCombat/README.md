@@ -8,7 +8,7 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
 
 | Key | Default | What it does |
 |---|---|---|
-| Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina, and a heavy blow costs `HeavyGuardDrain` (1.5×) on a held guard. If the stamina runs out, the guard breaks and you're exposed. |
+| Guard | Space (hold) | A frontal cone (120°, measured from `ConeSetback` behind the body) turns blows into stamina loss and slows you. Raising it costs `GuardRaiseCost`, which a parry or deflection refunds. Holding it drains stamina. A held guard pays `LightGuardShare` (70%) of what a fighter's light blow cost to swing, chain surcharge aside, so holding guard outlasts mashing and a parry wins outright; a heavy blow, or one from a body that pays nothing to swing, costs `GuardStaminaRatio` per point of damage, `HeavyGuardDrain` (1.5×) more for a heavy. If the stamina runs out, the guard breaks and you're exposed. |
 | (tap Guard) | | Raising guard opens a quarter-second parry window, once a second, if `ParryMinStamina` is left; a tap before it's ready clicks for you alone. A parried light blow leaves the attacker exposed, locked out of attacking and dodging, slowed and winded, refunds the raise plus `ParryStaminaRefund`, and grants a riposte. A heavy blow in the window is deflected instead: half the guard cost, the raise refunded, a riposte, and the attacker staggers; a deflection always holds, its cost going through `Wind`. Both parry and deflect open a brief (`ParryAutoDefendTime`) all-around auto-defend window against other attackers in 1vX fights. A mode with `deflectable: false` (Sunder) isn't deflected: a fresh guard pays the held price and can break. Only a clash stops the whole cleave (`SwingStopped`). |
 | Heavy | right click | Winds up a telegraphed heavy blow (red wedge, drawn in full at the weapon's mode-adjusted `Angle` and `Range` with a bright edge sweeping out as the countdown) that lands on its own when the windup ends, stepping forward slightly (`HeavyLungeDistance`) when grounded, for 1.75× damage and `HeavyArmorPenetration` extra. The stamina is paid up front and turning is slowed (`WindupTurnSpeed`). A blow that lands before `WindupCommitShare` breaks it; past that the heavy is committed (darker red, pulsing rim, and a metal scrape heard nearby, played once per windup by the server): it only hurts, can no longer be feinted or dodge-cancelled, and the body turns at `WindupCommitTurnSpeed`. A heavy blow on it clashes once it has run `ClashReadyTime`, committed or not. A mark in the mode's colour and pattern (Slash strokes, Stab chevrons, Strike rings, Sunder teeth) shows the attack mode. The blow goes along the facing, not to the cursor. A windup ends as soon as its weapon leaves the hand. |
 | (Guard during a windup) | | Feint: breaks off the windup between a brief grace window (`FeintMinTime`) and `WindupCommitShare`; catching someone refunds `FeintCatchRefund`. Anyone within the weapon's reach plus `FeintReach` who raised guard or dodged against it (still active or ended within `FeintGuardMemory`) loses their parry or evade window, can't attack or dodge for `FeintCatchLock` and is vulnerable (no parry, double guard cost). |
@@ -29,16 +29,22 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   dislocations. Slash hits a little harder, and Sunder (`heavyOnly: true`) leaves light swings untouched while making
   heavy blows weak against flesh but strong against armour and guards, and undeflectable. A mode with `minItemSize`
   (Sunder) is left out of a weapon's auto modes when it's smaller and not wieldable.
-- Light swings cost a little stamina each. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
+- A light swing costs `LightStaminaCost` plus `LightDamageStamina` per point of its damage, so heavier weapons tire
+  their swinger, and the guard they hit, more. Mashing costs extra: a light swing made within its weapon's swing
+  interval plus `LightChainGrace` of the last adds `LightChainCost` for each swing already in the chain
+  (`LightChain`), and a pause resets it. Unarmed bodies, and bodies holding a gun (`GunComponent`), guard at double
   cost; a gun opens no parry window, so it can't parry or deflect. Landing a melee blow on a gunner briefly staggers
   their shooting (`GunLightFlinchTime` / `GunHeavyFlinchTime`, halved for one-handed sidearms) and kicks their aim,
   and an attack-locked body cannot shoot either. While an active combat-mode melee fighter is crowding a two-handed
   long gun (`WieldableComponent`) within `GunCqcRange`, the rifle suffers extra spread (`GunCqcSpread`) and slower
   fire (`GunCqcFireDelayMultiplier`); one-handed sidearms are unaffected.
 - Stamina the fight takes out of a body (parried, interrupted, deflected, clashed, staggered, holding guard)
-  goes through `Wind`, which stops just short of the crit threshold. Only stun weapons knock a fighter down.
+  goes through `Wind`, which stops just short of the crit threshold. So does a landed blunt blow's stamina
+  (`BluntStamina`, hooked into `SharedMeleeWeaponSystem`) on a fighter in combat mode, unless it's exposed: clubbing
+  wears a fighter down, and only a broken guard, a parried swing or someone not fighting back goes down to it.
 - **Batons are clubs**: stun batons, the cyborg baton, the stun prod and the futuristic baton lose their
-  `StaminaDamageOnHit` (marked in their prototypes), so a two-hit stun no longer skips the fight. A lit baton hits for
+  `StaminaDamageOnHit` (marked in their prototypes), so a two-hit stun no longer skips the fight, and the batons and
+  the truncheon drop to a `bluntStaminaDamageFactor` of 1. A lit baton hits for
   Blunt 7 and Shock 5, which a guard pays for like any blow; off, it is the plain Blunt 7 club. A thrown baton keeps
   its stun (`StaminaDamageOnCollide`), and the Ashfall abductors' `WGCrewAbductorBaton` keeps its melee stun so they
   can still take people alive.
@@ -57,7 +63,8 @@ Entry points:
 - `WGMeleeCombatSystem` (shared): its partials cover guard and defense, and windups, feints, dodges and modes.
   It's called from marked hooks in `SharedMeleeWeaponSystem`: `CanSwing` before a swing spends its cooldown, `OnSwing`
   after it, and `TryDefend` for each body a blow is about to hit. Only a heavy blow from a player's key needs the windup;
-  heavy blows made by code (multihit follow-ups, scripts) swing at once.
+  heavy blows made by code (multihit follow-ups, scripts) swing at once. A multihit follow-up within `FollowUpWindow`
+  of a released heavy (a second mantis blade) lands as a heavy too.
 - `WGMeleeModeHudSystem` (client): the attack mode panel, placed left of the targeting doll in the popup layer. A
   click sends `WGCycleMeleeModeEvent`, predicted like the key.
 - `WGMeleeWindupInputSystem` (client): sends the windup instead of an instant heavy blow, swings along the body's
@@ -174,6 +181,7 @@ scratch for SS14. No code was ported.
   - a swing costs stamina and drops the guard
   - attack modes adjust reach
   - an evasion, guard or parry stops the blow before it hits
+  - blunt only winds a fighter on guard; an open one goes down
   - attack modes adjust heavy arc
   - an evasion, guard or deflection stops the blow on that body; a clash stops the whole swing
   - a heavy blow's stamina is paid on its windup; this also refunded it on a whiff
@@ -185,6 +193,8 @@ scratch for SS14. No code was ported.
 - [`Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml): batons are clubs in melee; only a thrown prod still stuns
 - [`Resources/Prototypes/Entities/Objects/Weapons/security.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/security.yml)
   - a lit baton hits as a shock club instead of for nothing
+  - a baton winds like any club rather than knocking down
   - batons are clubs in melee; only a thrown baton still stuns
+  - the truncheon winds like any club rather than knocking down
 
 <!-- WOLFGATE-GENERATED END -->

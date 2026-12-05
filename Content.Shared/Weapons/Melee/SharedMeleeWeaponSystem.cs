@@ -615,7 +615,10 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             // If the target has stamina and is taking blunt damage, they should also take stamina damage based on their blunt to stamina factor
             if (damageResult.DamageDict.TryGetValue("Blunt", out var bluntDamage))
             {
-                _stamina.TakeStaminaDamage(target.Value, (bluntDamage * component.BluntStaminaDamageFactor).Float(), visual: false, source: user, with: meleeUid == user ? null : meleeUid);
+                // WOLFGATE(MeleeCombat) START: blunt only winds a fighter on guard; an open one goes down
+                // _stamina.TakeStaminaDamage(target.Value, (bluntDamage * component.BluntStaminaDamageFactor).Float(), visual: false, source: user, with: meleeUid == user ? null : meleeUid);
+                _wgMeleeCombat.BluntStamina(target.Value, (bluntDamage * component.BluntStaminaDamageFactor).Float(), user, meleeUid == user ? null : meleeUid);
+                // WOLFGATE END
             }
 
             if (meleeUid == user)
@@ -799,7 +802,10 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 // If the target has stamina and is taking blunt damage, they should also take stamina damage based on their blunt to stamina factor
                 if (damageResult.DamageDict.TryGetValue("Blunt", out var bluntDamage))
                 {
-                    _stamina.TakeStaminaDamage(entity, (bluntDamage * component.BluntStaminaDamageFactor).Float(), visual: false, source: user, with: meleeUid == user ? null : meleeUid);
+                    // WOLFGATE(MeleeCombat) START: blunt only winds a fighter on guard; an open one goes down
+                    // _stamina.TakeStaminaDamage(entity, (bluntDamage * component.BluntStaminaDamageFactor).Float(), visual: false, source: user, with: meleeUid == user ? null : meleeUid);
+                    _wgMeleeCombat.BluntStamina(entity, (bluntDamage * component.BluntStaminaDamageFactor).Float(), user, meleeUid == user ? null : meleeUid);
+                    // WOLFGATE END
                 }
 
                 appliedDamage += damageResult;

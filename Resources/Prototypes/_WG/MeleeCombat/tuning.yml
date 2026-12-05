@@ -4,7 +4,8 @@
   stats:
     # Guard: a frontal cone that turns blows into stamina loss.
     GuardArc: 120
-    GuardStaminaRatio: 0.6
+    GuardStaminaRatio: 0.6 # heavy blows, and blows from bodies that don't pay to swing
+    LightGuardShare: 0.7 # a held guard pays this share of what the light blow it stops cost to swing, so it outlasts mashing
     GuardHoldDrain: 2
     GuardRaiseCost: 3 # so tapping for parries isn't free; a parry or deflect gives it back
     GuardSpeed: 0.55 # slower than a windup, so backing off under guard doesn't outrun a heavy
@@ -33,6 +34,11 @@
     RiposteDamageBonus: 0.3
     # Swings: light blows are cheap and instant, heavy ones wind up first.
     LightStaminaCost: 3
+    LightDamageStamina: 0.15 # so a heavier weapon tires its swinger and the guard it hits alike
+    # Mashing: a light swing made within its weapon's swing interval plus the grace of the last one costs more for
+    # each one before it in the chain; a pause resets it.
+    LightChainCost: 1
+    LightChainGrace: 0.4
     HeavyStaminaCost: 10
     WindupTime: 0.65
     WindupMin: 0.48

@@ -48,7 +48,6 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Light
     rechargeDelay: 5
     speedModifier: 0.85
   - type: ItemToggle
@@ -111,7 +110,6 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Heavy
     rechargeDelay: 4
     speedModifier: 0.85
   - type: StaticPrice
@@ -147,7 +145,6 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Heavy
     rechargeDelay: 4
     speedModifier: 0.85
   - type: Contraband
@@ -190,7 +187,6 @@
           Shock: 1.75
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Heavy
     rechargeDelay: 5
     empRetention: 0.25
     speedModifier: 0.65
@@ -223,7 +219,6 @@
   - type: WGEnergyShield
     blocksRanged: false
     blocksStamina: true
-    maxArmorClass: Heavy
     rechargeDelay: 5
     speedModifier: 0.85
   - type: StaticPrice

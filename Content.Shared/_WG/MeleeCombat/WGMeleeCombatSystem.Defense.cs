@@ -188,7 +188,13 @@ public sealed partial class WGMeleeCombatSystem
             deflect = mode.Deflectable;
         }
 
-        var cost = damage * Stat(target, defense, WGMeleeStat.GuardStaminaRatio) * mode.GuardDrainMultiplier;
+        // A fighter's light blow costs the guard a share of what it cost to swing, before any chain surcharge, so holding
+        // guard outlasts mashing and a parry wins outright. Heavy blows, and blows from bodies that pay nothing to swing,
+        // cost by damage.
+        var cost = heavy || !HasComp<WGMeleeCombatantComponent>(attacker)
+            ? damage * Stat(target, defense, WGMeleeStat.GuardStaminaRatio)
+            : LightCost(attacker, weapon) * Stat(target, defense, WGMeleeStat.LightGuardShare);
+        cost *= mode.GuardDrainMultiplier;
         if (defense == target || HasComp<GunComponent>(defense))
             cost *= Stat(target, defense, WGMeleeStat.UnarmedGuardMultiplier);
         if (vulnerable)
@@ -222,6 +228,21 @@ public sealed partial class WGMeleeCombatSystem
             Loc.GetString("wg-melee-guard-broken", ("target", target)), target, attacker, PopupType.MediumCaution);
         Land(attacker, target, weapon, defender, mode, damage, heavy);
         return false;
+    }
+
+    /// <summary>
+    /// Stamina a landed blunt blow knocks out of a body. A fighter in combat mode is only winded by it, so clubbing
+    /// wears a fighter down but only puts one down once exposed; anyone else takes it in full.
+    /// </summary>
+    public void BluntStamina(EntityUid target, float amount, EntityUid source, EntityUid? with)
+    {
+        if (HasComp<WGMeleeCombatantComponent>(target) && _combatMode.IsInCombatMode(target) && !IsExposed(target))
+        {
+            Wind(target, amount, source, with);
+            return;
+        }
+
+        _stamina.TakeStaminaDamage(target, amount, visual: false, source: source, with: with);
     }
 
     /// <summary>A blow that lands breaks an early windup, staggers by its mode and flinches a gunner's aim.</summary>

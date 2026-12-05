@@ -1,10 +1,8 @@
 using Content.Client._WG.EnergyShield;
 using Content.IntegrationTests.Pair;
-using Content.Shared._Mono.ArmorPlate;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.EnergyShield;
-using Content.Shared.Armor;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -14,14 +12,12 @@ using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Movement.Components;
-using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
-using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._WG.EnergyShield;
 
@@ -34,8 +30,6 @@ public sealed class WGEnergyShieldTest
     private const string Knife = "CombatKnife";
     private const string HeavySuit = "ClothingOuterHardsuitUIEnforcer";
     private const string MediumVest = "ClothingOuterArmorBasic";
-    private const string PlateReadyVest = "WGKitArmorUL6";
-    private const string Plate = "ArmorPlateBlunt_Slash";
 
     private static DamageSpecifier Damage(string type, int amount)
     {
@@ -56,8 +50,7 @@ public sealed class WGEnergyShieldTest
         public FixedPoint2 Total => Entities.GetComponent<DamageableComponent>(Human).TotalDamage;
     }
 
-    private static async Task<Rig> Raise(TestPair pair, string emitter, string suit = null, string slot = "neck",
-        WGShieldArmorClass? maxClass = null)
+    private static async Task<Rig> Raise(TestPair pair, string emitter, string suit = null, string slot = "neck")
     {
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
@@ -72,8 +65,6 @@ public sealed class WGEnergyShieldTest
             rig.Human = entities.SpawnEntity("MobHuman", rig.Coords);
             rig.Shooter = entities.SpawnEntity("MobHuman", new MapCoordinates(3, 0, mapId));
             rig.Emitter = entities.SpawnEntity(emitter, rig.Coords);
-            if (maxClass is { } cap)
-                entities.GetComponent<WGEnergyShieldComponent>(rig.Emitter).MaxArmorClass = cap;
             if (suit != null)
                 Assert.That(inventory.TryEquip(rig.Human, entities.SpawnEntity(suit, rig.Coords), "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(rig.Human, rig.Emitter, slot, silent: true, force: true), Is.True);
@@ -366,57 +357,48 @@ public sealed class WGEnergyShieldTest
     }
 
     [Test]
-    public async Task ArmorLockoutAndOneFieldPerBody()
+    public async Task AnyFieldFormsOverAnyArmorButOnePerBody()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var entities = server.ResolveDependency<IEntityManager>();
         var inventory = entities.System<InventorySystem>();
         var toggle = entities.System<ItemToggleSystem>();
-        var shields = entities.System<WGEnergyShieldSystem>();
 
         await server.WaitAssertion(() =>
         {
             entities.System<SharedMapSystem>().CreateMap(out var mapId);
             var coords = new MapCoordinates(0, 0, mapId);
 
-            Assert.That(shields.GetArmorClass(entities.SpawnEntity(HeavySuit, coords)), Is.EqualTo(WGShieldArmorClass.Heavy));
-            Assert.That(shields.GetArmorClass(entities.SpawnEntity(MediumVest, coords)), Is.EqualTo(WGShieldArmorClass.Medium));
-
-            var vest = entities.SpawnEntity(PlateReadyVest, coords);
-            Assert.That(shields.GetArmorClass(vest), Is.EqualTo(WGShieldArmorClass.Medium), "A light vest without a plate.");
-            Assert.That(entities.System<SharedStorageSystem>().Insert(vest, entities.SpawnEntity(Plate, coords), out _, playSound: false));
-            Assert.That(entities.GetComponent<ArmorPlateHolderComponent>(vest).ActivePlate, Is.Not.Null);
-            Assert.That(shields.GetArmorClass(vest), Is.EqualTo(WGShieldArmorClass.Heavy), "An inserted plate counts toward the armor class.");
-
             var heavy = entities.SpawnEntity("MobHuman", coords);
             Assert.That(inventory.TryEquip(heavy, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
             var civilian = entities.SpawnEntity("WGEnergyShieldCivilian", coords);
-            var bulwark = entities.SpawnEntity("WGEnergyShieldBulwark", coords);
+            var spare = entities.SpawnEntity("WGEnergyShieldMilitary", coords);
             Assert.That(inventory.TryEquip(heavy, civilian, "neck", silent: true, force: true));
-            Assert.That(inventory.TryEquip(heavy, bulwark, "neck2", silent: true, force: true));
-            Assert.That(toggle.TryActivate(civilian, heavy, predicted: false), Is.False, "A civilian field won't form over heavy armor.");
-            var walk = entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier;
-            Assert.That(toggle.TryActivate(bulwark, heavy, predicted: false), Is.True, "A bulwark forms over anything.");
-            Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(heavy).WalkSpeedModifier,
-                Is.EqualTo(walk * 0.65f).Within(0.01f), "The bulwark slows its wearer by 35%.");
+            Assert.That(inventory.TryEquip(heavy, spare, "neck2", silent: true, force: true));
+            Assert.That(toggle.TryActivate(civilian, heavy, predicted: false), Is.True, "Even a civilian field forms over heavy armor.");
+            Assert.That(toggle.TryActivate(spare, heavy, predicted: false), Is.False, "A body runs one field at a time.");
 
             var vested = entities.SpawnEntity("MobHuman", coords);
-            var first = entities.SpawnEntity("WGEnergyShieldMilitary", coords);
-            var second = entities.SpawnEntity("WGEnergyShieldCivilian", coords);
+            var tactical = entities.SpawnEntity("WGEnergyShieldMilitary", coords);
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(MediumVest, coords), "outerClothing", silent: true, force: true));
-            Assert.That(inventory.TryEquip(vested, first, "neck", silent: true, force: true));
-            Assert.That(inventory.TryEquip(vested, second, "neck3", silent: true, force: true));
+            Assert.That(inventory.TryEquip(vested, tactical, "neck", silent: true, force: true));
             var unshielded = entities.GetComponent<MovementSpeedModifierComponent>(vested).WalkSpeedModifier;
-            Assert.That(toggle.TryActivate(first, vested, predicted: false), Is.True, "A tactical field forms over a vest.");
+            Assert.That(toggle.TryActivate(tactical, vested, predicted: false), Is.True);
             Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(vested).WalkSpeedModifier,
                 Is.EqualTo(unshielded * 0.85f).Within(0.01f), "A running field slows its wearer by 15%.");
-            Assert.That(toggle.TryActivate(second, vested, predicted: false), Is.False, "A body runs one field at a time.");
-
             Assert.That(inventory.TryUnequip(vested, "outerClothing", silent: true, force: true));
             Assert.That(inventory.TryEquip(vested, entities.SpawnEntity(HeavySuit, coords), "outerClothing", silent: true, force: true));
-            Assert.That(entities.GetComponent<ItemToggleComponent>(first).Activated, Is.True,
-                "A tactical field holds over heavy armor.");
+            Assert.That(entities.GetComponent<ItemToggleComponent>(tactical).Activated, Is.True,
+                "A field holds when heavier armor goes on.");
+
+            var bulky = entities.SpawnEntity("MobHuman", coords);
+            var bulwark = entities.SpawnEntity("WGEnergyShieldBulwark", coords);
+            Assert.That(inventory.TryEquip(bulky, bulwark, "neck", silent: true, force: true));
+            var walk = entities.GetComponent<MovementSpeedModifierComponent>(bulky).WalkSpeedModifier;
+            Assert.That(toggle.TryActivate(bulwark, bulky, predicted: false), Is.True);
+            Assert.That(entities.GetComponent<MovementSpeedModifierComponent>(bulky).WalkSpeedModifier,
+                Is.EqualTo(walk * 0.65f).Within(0.01f), "The bulwark slows its wearer by 35%.");
         });
 
         await pair.CleanReturnAsync();
@@ -495,47 +477,6 @@ public sealed class WGEnergyShieldTest
             Assert.That(client.EntMan.HasComponent<WGEnergyShieldSkinComponent>(human), Is.False, "Once it has broken away the skin is gone.");
             Assert.That(client.System<SpriteSystem>().HasPostShader(human, WGEnergyShieldSkinSystem.Pass), Is.False);
         });
-
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task OuterArmorNamesItsShieldClass()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var server = pair.Server;
-        var entities = server.ResolveDependency<IEntityManager>();
-
-        await server.WaitAssertion(() =>
-        {
-            entities.System<SharedMapSystem>().CreateMap(out var mapId);
-            var suit = entities.SpawnEntity(HeavySuit, new MapCoordinates(0, 0, mapId));
-            var ev = new ArmorExamineEvent(new FormattedMessage());
-            entities.EventBus.RaiseLocalEvent(suit, ref ev);
-            Assert.That(ev.Msg.ToString(), Does.Contain("heavy"), "A hardsuit's armour examine names its shield class.");
-        });
-
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task APlateSlottedIntoAWornSuitShutsTheFieldDown()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var server = pair.Server;
-        var rig = await Raise(pair, "WGEnergyShieldMilitary", PlateReadyVest, maxClass: WGShieldArmorClass.Medium);
-        var entities = rig.Entities;
-
-        await server.WaitAssertion(() =>
-        {
-            Assert.That(entities.System<InventorySystem>().TryGetSlotEntity(rig.Human, "outerClothing", out var vest));
-            Assert.That(entities.System<SharedStorageSystem>().Insert(vest!.Value, entities.SpawnEntity(Plate, rig.Coords), out _,
-                playSound: false));
-        });
-
-        await server.WaitRunTicks(server.Timing.TickRate);
-        await server.WaitAssertion(() => Assert.That(entities.GetComponent<ItemToggleComponent>(rig.Emitter).Activated, Is.False,
-            "A plate slotted into the worn vest shuts a medium-capped field down without waiting for a hit."));
 
         await pair.CleanReturnAsync();
     }

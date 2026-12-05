@@ -234,7 +234,6 @@
           Radiation: 1.5
           Structural: 0
   - type: WGEnergyShield
-    maxArmorClass: Heavy
     rechargeDelay: 4
     speedModifier: 0.9
   - type: ItemToggle

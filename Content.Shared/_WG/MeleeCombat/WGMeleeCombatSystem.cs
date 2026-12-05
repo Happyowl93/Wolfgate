@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._Goobstation.Weapons.Multihit;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Blocking.Components;
@@ -94,6 +95,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     /// <summary>Seconds between stamina ticks while holding guard, so a held guard doesn't dirty stamina every tick.</summary>
     private const float HoldDrainInterval = 0.25f;
 
+    /// <summary>How long after a released heavy a multihit follow-up still counts as part of it; multihit waits 0.25 s a blade.</summary>
+    private static readonly TimeSpan FollowUpWindow = TimeSpan.FromSeconds(1);
+
     /// <summary>Steps of the stamina bar a fighter's tired speed moves in, so it refreshes now and then, not every tick.</summary>
     public const int WindedSteps = 20;
 
@@ -155,7 +159,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                 value = offhand.Apply(stat, value);
         }
 
-        if (stat is WGMeleeStat.GuardArc or WGMeleeStat.GuardStaminaRatio && RaisedShield(user) is { } shield)
+        if (stat is WGMeleeStat.GuardArc or WGMeleeStat.GuardStaminaRatio or WGMeleeStat.LightGuardShare &&
+            RaisedShield(user) is { } shield)
         {
             value = stat == WGMeleeStat.GuardArc
                 ? value + Stat(user, shield, WGMeleeStat.ShieldGuardArc)
@@ -373,6 +378,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                         return false;
 
                     combatant.Releasing = true;
+                    combatant.ReleasedAt = now;
                     EndWindup((attacker, combatant));
                     if (!_gravity.IsWeightless(attacker))
                     {
@@ -384,13 +390,18 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     return true;
                 }
 
+                // A second blade following up a released heavy lands as one too.
+                if (!fromInput && HasComp<ActiveMultihitComponent>(weapon) && combatant.ReleasedAt is { } released &&
+                    now - released <= FollowUpWindow)
+                    combatant.Releasing = true;
+
                 // Guns that club with their alt key swing at once.
                 return !fromInput || HasComp<AltFireMeleeComponent>(weapon);
             case LightAttackEvent:
                 if (combatant.WindupWeapon != null)
                     return false;
 
-                var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost, heavy: false);
+                var cost = LightSwingCost(attacker, weapon, combatant);
                 if (CanAfford(attacker, cost))
                     return true;
 
@@ -409,9 +420,19 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
         if (attack is LightAttackEvent light)
         {
-            var cost = SwingCost(attacker, weapon, WGMeleeStat.LightStaminaCost, heavy: false) * swings;
+            var now = _timing.CurTime;
+            if (now >= combatant.LightChainResetAt)
+                combatant.LightChain = 0;
+
+            var cost = LightSwingCost(attacker, weapon, combatant) * swings;
             if (cost > 0f)
                 _stamina.TakeStaminaDamage(attacker, cost, visual: false, immediate: false);
+
+            combatant.LightChain += swings;
+            combatant.LightChainResetAt = now +
+                TimeSpan.FromSeconds(1f / MathF.Max(_melee.GetAttackRate(weapon, attacker), 0.01f)) +
+                Seconds(attacker, weapon, WGMeleeStat.LightChainGrace);
+            Dirty(attacker, combatant);
 
             var target = GetEntity(light.Target);
             var dir = Facing(attacker);
@@ -446,6 +467,29 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var mode = CurrentMode(user, weapon);
         var mult = mode.HeavyOnly && !heavy ? 1f : mode.StaminaMultiplier;
         return Stat(user, weapon, stat) * mult;
+    }
+
+    /// <summary>
+    /// Stamina a light blow costs: a flat part plus a share of its damage. A held guard that stops it pays
+    /// <c>LightGuardShare</c> of this.
+    /// </summary>
+    public float LightCost(EntityUid user, EntityUid weapon)
+    {
+        var cost = SwingCost(user, weapon, WGMeleeStat.LightStaminaCost, heavy: false);
+        if (TryComp<MeleeWeaponComponent>(weapon, out var melee))
+        {
+            cost += _melee.GetDamage(weapon, user, melee).GetTotal().Float() *
+                    SwingCost(user, weapon, WGMeleeStat.LightDamageStamina, heavy: false);
+        }
+
+        return cost;
+    }
+
+    /// <summary>What a light swing costs its swinger: <see cref="LightCost"/>, plus a surcharge per swing already in the chain.</summary>
+    private float LightSwingCost(EntityUid user, EntityUid weapon, WGMeleeCombatantComponent combatant)
+    {
+        var chain = _timing.CurTime < combatant.LightChainResetAt ? combatant.LightChain : 0;
+        return LightCost(user, weapon) + chain * Stat(user, weapon, WGMeleeStat.LightChainCost);
     }
 
     /// <summary>Weapon reach after the active attack mode's spacing multiplier.</summary>
