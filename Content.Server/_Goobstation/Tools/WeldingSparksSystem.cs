@@ -8,6 +8,7 @@ using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
 using Robust.Shared.Audio;
 using Robust.Shared.Map;
+using Robust.Shared.Spawners; // WOLFGATE(LiveFixes)
 
 namespace Content.Server._Goobstation.Tools;
 
@@ -50,6 +51,8 @@ public sealed class WeldingSparksSystem : EntitySystem
     {
         var effect = Spawn(ent.Comp.EffectProto, spawnLoc);
         ent.Comp.SpawnedEffects.Add(id, effect);
+        // WOLFGATE(LiveFixes): a do-after that ends without reaching the tool can't delete its effect, so it times out
+        EnsureComp<TimedDespawnComponent>(effect).Lifetime = (float) Comp<DoAfterComponent>(id.Uid).DoAfters[id.Index].Args.Delay.TotalSeconds + 1f;
 
         if (args.Target is { } target)
         {

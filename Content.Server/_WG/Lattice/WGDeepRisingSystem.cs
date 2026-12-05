@@ -163,7 +163,8 @@ public sealed class WGDeepRisingSystem : EntitySystem
             return;
         }
 
-        _mind.TransferTo(owner, ev.Remade, mind: mind);
+        // A player who ghosted out of the body still only visits the ghost; they go with the body all the same.
+        _mind.TransferTo(owner, ev.Remade, ghostCheckOverride: true, mind: mind);
         _popup.PopupEntity(Loc.GetString("wg-deep-rise-joined"), ev.Remade, ev.Remade, PopupType.LargeCaution);
     }
 
@@ -180,7 +181,7 @@ public sealed class WGDeepRisingSystem : EntitySystem
                 || mind.OwnedEntity is { } owned && !HasComp<GhostComponent>(owned))
                 return;
 
-            _mind.TransferTo(mindId, remade, mind: mind);
+            _mind.TransferTo(mindId, remade, ghostCheckOverride: true, mind: mind);
             _popup.PopupEntity(Loc.GetString("wg-deep-rise-joined"), remade, remade, PopupType.LargeCaution);
         });
 

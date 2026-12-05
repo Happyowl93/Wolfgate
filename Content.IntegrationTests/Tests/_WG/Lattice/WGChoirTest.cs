@@ -103,8 +103,9 @@ public sealed class WGChoirTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task DeadMembersTurnAndTakeThePlayer()
+    [TestCase("MobHuman", false)]
+    [TestCase("MobVox", true)] // Feedback 1824: the player had ghosted out of the body before it rose
+    public async Task DeadMembersTurnAndTakeThePlayer(string prototype, bool ghosted)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -117,12 +118,14 @@ public sealed class WGChoirTest
         await server.WaitAssertion(() =>
         {
             var session = players.Sessions.Single();
-            mob = entities.SpawnEntity("MobHuman", map.GridCoords);
+            mob = entities.SpawnEntity(prototype, map.GridCoords);
             var minds = entities.System<Content.Shared.Mind.SharedMindSystem>();
             var mind = minds.CreateMind(session.UserId);
             minds.TransferTo(mind, mob);
             choir.Join(mob);
             entities.System<MobStateSystem>().ChangeMobState(mob, MobState.Dead);
+            if (ghosted)
+                entities.System<Content.Server.Ghost.GhostSystem>().OnGhostAttempt(mind, true);
         });
 
         await pair.RunSeconds(50f);

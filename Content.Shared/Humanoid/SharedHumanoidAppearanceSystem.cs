@@ -113,7 +113,7 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
     private void OnExamined(EntityUid uid, HumanoidAppearanceComponent component, ExaminedEvent args)
     {
         var identity = Identity.Entity(uid, EntityManager);
-        var species = GetSpeciesRepresentation(component.Species, component.CustomSpeciesName).ToLower(); // WOLFGATE(Humanoid)
+        var species = GetSpeciesRepresentation((uid, component)).ToLower(); // WOLFGATE(Humanoid): a covered face hides a custom species name
         var age = GetAgeRepresentation(component.Species, component.Age);
 
         // WWDP EDIT
@@ -583,6 +583,16 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
         return string.IsNullOrWhiteSpace(customSpeciesName)
             ? GetSpeciesRepresentation(speciesId)
             : customSpeciesName;
+    }
+
+    /// <summary>
+    /// The species others see: a custom name only while the face shows, since it can name one character.
+    /// </summary>
+    public string GetSpeciesRepresentation(Entity<HumanoidAppearanceComponent> ent)
+    {
+        var see = new IdentityManagement.Components.SeeIdentityAttemptEvent();
+        RaiseLocalEvent(ent, see);
+        return GetSpeciesRepresentation(ent.Comp.Species, see.Cancelled ? null : ent.Comp.CustomSpeciesName);
     }
     // WOLFGATE END
 

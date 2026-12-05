@@ -118,6 +118,41 @@ public sealed class ExamineCardTest
     }
 
     /// <summary>The adult description is withheld without consent and sent once both sides opt in and the owner is present.</summary>
+    /// <summary>Feedback 1812: a custom species name can name one character, so a covered face hides it.</summary>
+    [Test]
+    public async Task MaskHidesCustomSpeciesTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var cards = entMan.System<Server._WG.ExamineCard.ExamineCardSystem>();
+            var humanoids = entMan.System<Content.Shared.Humanoid.SharedHumanoidAppearanceSystem>();
+            var mob = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var viewer = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var appearance = entMan.GetComponent<Content.Shared.Humanoid.HumanoidAppearanceComponent>(mob);
+            appearance.CustomSpeciesName = "Glimmerkin";
+
+            Assert.That(cards.BuildCard(mob, viewer).Species, Is.EqualTo("Glimmerkin"));
+            Assert.That(humanoids.GetSpeciesRepresentation((mob, appearance)), Is.EqualTo("Glimmerkin"));
+
+            var mask = entMan.SpawnEntity("ClothingMaskGas", map.GridCoords);
+            Assert.That(entMan.System<InventorySystem>().TryEquip(mob, mask, "mask", silent: true, force: true));
+            var species = humanoids.GetSpeciesRepresentation(appearance.Species);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cards.BuildCard(mob, viewer).Species, Is.EqualTo(species), "the card names the custom species");
+                Assert.That(humanoids.GetSpeciesRepresentation((mob, appearance)), Is.EqualTo(species),
+                    "the examine text names the custom species");
+            });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task NsfwConsentTest()
     {

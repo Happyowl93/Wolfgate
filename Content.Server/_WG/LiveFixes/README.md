@@ -33,6 +33,10 @@ Errors from the first day of the v295 live logs (2026-11-29):
 - A polymorph that transfers the inventory, to or from a body with none (a polybolted shark or slime), and its revert
   no longer log an error (`ServerInventorySystem.TransferEntityInventories`). The spawn-all test caught it at random.
 
+Welding sparks (feedback 1821, 2026-12-04) were deleted only by the end of their tool's do-after. One whose do-after
+never reached the tool stayed for the rest of the round, so each now despawns a second after its do-after would end
+(`WeldingSparksSystem`).
+
 The `PendingAcks` race and transfer socket fixes that used to sit here as a patch file are now the first commit of the
 Lupine engine fork; see `Docs/_WG/Engine/README.md`.
 
@@ -59,6 +63,7 @@ Lupine engine fork; see `Docs/_WG/Engine/README.md`.
 - [`Content.IntegrationTests/Tests/_WG/LiveFixes/WGGrapplingHookCleanupTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LiveFixes/WGGrapplingHookCleanupTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LiveFixes/WGOrphanSolutionSweepTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LiveFixes/WGOrphanSolutionSweepTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LiveFixes/WGPolymorphInventoryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LiveFixes/WGPolymorphInventoryTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/LiveFixes/WGWeldingSparksDespawnTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LiveFixes/WGWeldingSparksDespawnTest.cs)
 
 ### Unit tests
 
@@ -71,6 +76,7 @@ Lupine engine fork; see `Docs/_WG/Engine/README.md`.
 ## Non-modular edits
 
 - [`Content.Server/_CE/ZLevels/Chat/CEZLevelsSpeakingSystem.cs`](../../_CE/ZLevels/Chat/CEZLevelsSpeakingSystem.cs): the speaker can be deleted with its map before this fires
+- [`Content.Server/_Goobstation/Tools/WeldingSparksSystem.cs`](../../_Goobstation/Tools/WeldingSparksSystem.cs): a do-after that ends without reaching the tool can't delete its effect, so it times out
 - [`Content.Server/_Mono/Botany/PlantAnalyzer/PlantAnalyzerSystem.cs`](../../_Mono/Botany/PlantAnalyzer/PlantAnalyzerSystem.cs): growth stages can't be extracted, so say so instead of failing silently
 - [`Content.Server/_Mono/StationEvents/AutoExtendRuleComponent.cs`](../../_Mono/StationEvents/AutoExtendRuleComponent.cs): guards near a vault kept it from ever leaving after its departure warning
 - [`Content.Server/_Mono/StationEvents/AutoExtendRuleSystem.cs`](../../_Mono/StationEvents/AutoExtendRuleSystem.cs)

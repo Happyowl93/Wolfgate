@@ -81,7 +81,7 @@ public abstract partial class SharedExamineCardSystem : EntitySystem
             };
             card.Appearance = $"{_humanoid.GetAgeRepresentation(appearance.Species, appearance.Age)} {gender}";
 
-            card.Species = _humanoid.GetSpeciesRepresentation(appearance.Species, appearance.CustomSpeciesName);
+            card.Species = _humanoid.GetSpeciesRepresentation((target, appearance));
         }
 
         if (!detailed)
@@ -173,7 +173,7 @@ public abstract partial class SharedExamineCardSystem : EntitySystem
                 if (TryComp<HumanoidAppearanceComponent>(target, out var appearance))
                 {
                     args.Add(("age", _humanoid.GetAgeRepresentation(appearance.Species, appearance.Age)));
-                    args.Add(("species", _humanoid.GetSpeciesRepresentation(appearance.Species, appearance.CustomSpeciesName).ToLower()));
+                    args.Add(("species", _humanoid.GetSpeciesRepresentation((target, appearance)).ToLower()));
                 }
 
                 foreach (var variable in OpenVariables)
