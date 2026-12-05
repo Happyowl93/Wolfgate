@@ -31,6 +31,14 @@ in a burst or the host's death), language, the parasite and other xeno NPC AI, g
 night vision and the ghost xeno HUD toggle. Each cut is a `WOLFGATE:` comment where the code or prototype changed.
 Port notes and API differences are in `Docs/_WG/Xenonids/PORT_BRIEF.md`.
 
+Against Wolfmed: RMC's split Brute fell under every Wolfmed wound threshold, so xeno damage is concentrated by type.
+Claws are 80% Slash and 20% Piercing; tail stabs, jabs, impale, pierce, spikes and headbite are Piercing; pounce,
+flurry, rend, blitz and eviscerate are Slash; dislocate, smackdown, fling and the king's stomp are Blunt. Claws carry
+armour penetration by tier (0.15 at tier 2, 0.3 at tier 3, 0.4 for the queen and king), and every xeno hit is a
+Wolfmed `Claw` hit (`WolfmedDamageCause` on `CMXenoMelee`), which leaves the claw laceration. Headbite and the
+Finesse mark spread take a Downed body as RMC took a critical one, since Wolfmed's critical starts only at
+unconsciousness (`XenoHeadbiteSystem.IsHeadbiteable`). `XenoWolfmedDownTest` measures hits to Downed.
+
 Fire runs on upstream `Flammable` (`XenoFireSystem`): burning weeds light their neighbours and burn away unless a xeno
 pats them out (`XenoFirePatSystem` pats anything burning), the queen can't be lit, and the queen, king and ravager
 take half burn damage in place of RMC's tile fire immunity.
@@ -1066,6 +1074,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoTunnelTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoTunnelTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoWeedsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoWeedsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoWeightlessThrowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoWeightlessThrowTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoWolfmedDownTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoWolfmedDownTest.cs)
 
 ### Prototypes
 

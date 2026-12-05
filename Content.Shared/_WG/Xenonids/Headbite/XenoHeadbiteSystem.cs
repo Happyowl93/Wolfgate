@@ -1,5 +1,6 @@
 using Content.Shared._WG.RMCCore.Damage;
 using Content.Shared._WG.RMCCore.Emote;
+using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Xenonids.Heal;
 using Content.Shared._WG.Xenonids.Hive;
 using Content.Shared._WG.Xenonids.Parasite;
@@ -107,9 +108,21 @@ public sealed partial class XenoHeadbiteSystem : EntitySystem
         _popup.PopupEntity(othersMsg, xeno, Filter.PvsExcept(xeno), true, PopupType.MediumCaution);
     }
 
+    /// <summary>
+    /// Whether a target is down enough to headbite: critical or unconscious, as in RMC, or Downed under Wolfmed, whose
+    /// critical state starts only at unconsciousness.
+    /// </summary>
+    public bool IsHeadbiteable(EntityUid target)
+    {
+        return _mobState.IsCritical(target) ||
+               _status.HasStatusEffect(target, Unconsciousness) ||
+               TryComp(target, out WolfmedConsciousnessComponent? consciousness) &&
+               consciousness.State != WolfmedConsciousness.Up;
+    }
+
     private bool CanHeadbite(EntityUid xeno, EntityUid target)
     {
-        if (!_mobState.IsCritical(target) && !_status.HasStatusEffect(target, Unconsciousness))
+        if (!IsHeadbiteable(target))
         {
             var failMsg = Loc.GetString("rmc-xeno-headbite-warning");
             _popup.PopupClient(failMsg, xeno, xeno, PopupType.SmallCaution);
