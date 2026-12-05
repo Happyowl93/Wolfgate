@@ -1068,6 +1068,36 @@ public sealed class WGMeleeCombatTest
     }
 
     [Test]
+    public async Task AReleasedHeavyLandsWholeOnABody()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var start = rig.Total(rig.Defender);
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(melee.AttemptLightAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee, rig.Defender));
+            var light = (rig.Total(rig.Defender) - start).Float();
+            Assert.That(light, Is.GreaterThan(0f), "The light blow lands.");
+
+            rig.KnifeMelee.NextAttack = rig.Now;
+            Assert.That(rig.Combat.TryStartWindup(rig.Attacker, rig.AttackerKnife));
+            rig.Att.WindupEnd = rig.Now;
+            start = rig.Total(rig.Defender);
+            var coords = rig.Entities.GetComponent<TransformComponent>(rig.Defender).Coordinates;
+            Assert.That(melee.AttemptHeavyAttack(rig.Attacker, rig.AttackerKnife, rig.KnifeMelee,
+                new List<EntityUid> { rig.Defender }, coords));
+            var heavy = (rig.Total(rig.Defender) - start).Float();
+            Assert.That(heavy, Is.GreaterThan(light * 1.5f),
+                "A released heavy lands its whole bonus on a body, not the weapon's half share of it.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task AFoePressedCloseIsStillInFront()
     {
         await using var pair = await PoolManager.GetServerClient();
