@@ -45,10 +45,7 @@
     damage:
       types:
         Blunt: 7
-    # WOLFGATE(MeleeCombat) START: a baton winds like any club rather than knocking down
-    # bluntStaminaDamageFactor: 2.0
-    bluntStaminaDamageFactor: 1.0
-    # WOLFGATE END
+    bluntStaminaDamageFactor: 2.0
     animation: WeaponArcSlash
   # WOLFGATE(InteractionParticles) START: stun batons spark when toggled on
   - type: ESSparkOnItemToggle
@@ -150,10 +147,7 @@
     damage:
       types:
         Blunt: 7
-    # WOLFGATE(MeleeCombat) START: a baton winds like any club rather than knocking down
-    # bluntStaminaDamageFactor: 2.0
-    bluntStaminaDamageFactor: 1.0
-    # WOLFGATE END
+    bluntStaminaDamageFactor: 2.0
     angle: 60
     wideAnimation: WeaponArcThrust
 # ES START
@@ -226,10 +220,7 @@
         Blunt: 20
     soundHit:
       collection: MetalThud
-    # WOLFGATE(MeleeCombat) START: the truncheon winds like any club rather than knocking down
-    # bluntStaminaDamageFactor: 1.5
-    bluntStaminaDamageFactor: 1.0
-    # WOLFGATE END
+    bluntStaminaDamageFactor: 1.5
   - type: Item
     size: Normal
   - type: Tag
