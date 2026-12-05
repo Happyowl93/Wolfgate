@@ -192,7 +192,9 @@ scratch for SS14. No code was ported.
 - [`Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml`](../../../Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml): IPCs fight with guard, parry, dodge and windups like other species
 - [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml): a slight edge on light hits, so a pair with its follow-ups can't take a limb in two clicks
 - [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/stasisbaton.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/stasisbaton.yml): batons are clubs in melee
-- [`Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml): Shock stays under the internal burn's 15 and light hits lose the 2.25x limb multiplier, so a hit can't spasm-stun
+- [`Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml`](../../../Resources/Prototypes/_Mono/Entities/Objects/Weapons/Melee/sword.yml)
+  - the wield bonus's Shock moves to Heat, so a wielded heavy stays under the internal burn's 15
+  - Shock stays under the internal burn's 15 through every melee multiplier, so a hit can't spasm-stun
 - [`Resources/Prototypes/_NF/Guidebook/nf14.yml`](../../../Resources/Prototypes/_NF/Guidebook/nf14.yml): melee combat guide
 - [`Resources/Prototypes/Entities/Mobs/Species/base.yml`](../../../Resources/Prototypes/Entities/Mobs/Species/base.yml): species fight with guard, parry, dodge and windups
 - [`Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml`](../../../Resources/Prototypes/Entities/Objects/Weapons/Melee/stunprod.yml): batons are clubs in melee; only a thrown prod still stuns
