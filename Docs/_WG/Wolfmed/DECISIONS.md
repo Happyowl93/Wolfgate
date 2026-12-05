@@ -5260,3 +5260,14 @@ The blades were retuned in MeleeCombat (Shock 6 at most per hit, the rest moved 
 other shock weapon, `WolfmedElectricalBurnSystem` skips the spasm while the patient is stunned and for 2 s after the
 one it gave ends (`WolfmedSpasmGraceComponent`), the same shape as the concussion knockdown's grace. The burn still
 worsens and the heart band still applies. `WolfmedBurnWoundTest.ShockSpasmHasAGraceTest` covers it.
+
+## Organs mend (2026-12-05)
+
+Complaint: organ damage only healed through surgery or a new organ, and cryogenics did nothing for it. This reverses
+§8.6-4 for flesh organs. `WolfmedOrganRecoverySystem` gives a living body's working flesh organs at or above
+`wolfmed.organ_recovery_above` (half) of their max `wolfmed.organ_recovery_rate` health a second, times
+`wolfmed.organ_recovery_rest_multiplier` asleep or in a healing bed (`WolfmedConcussionSystem.IsResting`). Below
+half an organ needs treatment: cryoxadone's `WolfmedMendOrgans` mends it at any damage while the patient is cold
+enough for the drug to work. Neither touches the brain (Mannitol and brain repair), a failed organ (the heal-organ
+surgeries), a cybernetic organ or a chassis. Internal bleeding stays surgery's. `WolfmedMedicalLoopPassTest` checks
+both.

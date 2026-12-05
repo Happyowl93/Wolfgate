@@ -10279,3 +10279,106 @@ Entries:
   id: 100656
   time: '2026-12-04T09:45:53.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/962
+- author: gaywolfgirl6
+  changes:
+    - type: Add
+      message: >-
+        Added: Added a new ship by DIRE: The Kobold! 63k Thalers, and Shadekin
+        friendly! <3
+  id: 100657
+  time: '2026-12-05T09:21:29.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/860
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        The Tapetum eyes' thermal is now a pulse you trigger, like the PDV
+        helmet's, and has its own button, so it works alongside night vision.
+    - type: Tweak
+      message: >-
+        A raised Zaslon hand shield now stops you firing SMGs and rifles, like
+        any other shield. 
+  id: 100658
+  time: '2026-12-05T10:59:08.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/970
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        A Judge Line responder turned away by a station now heads for the next
+        one instead of waiting off the first.
+    - type: Fix
+      message: >-
+        Coda site figures that spawn inside a hull wall are moved onto the floor
+        instead of drifting off into space.
+  id: 100659
+  time: '2026-12-05T15:02:11.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/972
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: Battered body parts let more damage through to the organs behind them.
+    - type: Tweak
+      message: >-
+        Hands and feet can now be disabled by damage, and a broken, unsplinted
+        arm sometimes drops what it holds.
+    - type: Tweak
+      message: The Sandevistan now drains 15% of your blood each time you activate it.
+    - type: Tweak
+      message: >-
+        EMPs now hurt cybernetic organs and cause pain for each augment you
+        carry.
+    - type: Fix
+      message: EMP stuns on synthetics no longer stack into long lockups.
+    - type: Tweak
+      message: >-
+        While downed you can no longer walk out of a grab. Resist starts a
+        struggle instead.
+    - type: Fix
+      message: >-
+        Repeating a surgery step no longer stacks toxin damage, and synthetic
+        surgeons no longer need a mask.
+    - type: Fix
+      message: Shadekin can wash off chemical burns and cool down with water.
+    - type: Fix
+      message: Beakers fit in combat medkits again.
+    - type: Fix
+      message: >-
+        Synths no longer get flesh stumps, gib early, or use their chassis panel
+        from inside a mech.
+    - type: Fix
+      message: >-
+        Dead players can no longer toggle internals, and augments can no longer
+        be sold back from a dead body.
+    - type: Add
+      message: >-
+        Lightly damaged organs heal slowly on their own, faster while sleeping,
+        and cryoxadone mends damaged organs.
+    - type: Add
+      message: Saline and amoxla given by IV now restore blood to dead patients.
+    - type: Tweak
+      message: >-
+        Each failed defibrillator shock makes the next more likely to work, and
+        a failed shock now says so clearly.
+    - type: Fix
+      message: Defibrillators refuse a destroyed heart instead of failing forever.
+    - type: Tweak
+      message: IPC speech only garbles when badly damaged or nearly out of charge.
+    - type: Add
+      message: >-
+        The biofabricator can print Avali organs, and NanoMed Plus vendors stock
+        hydraulic fluid packs.
+  id: 100660
+  time: '2026-12-05T15:18:36.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/968
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: The modsuit resin launcher's glob is visible in flight.
+    - type: Fix
+      message: >-
+        The mirror tool’s undo label now uses the selection mirror’s localized
+        wording, where previously it was set twice, causing a client error.
+  id: 100661
+  time: '2026-12-05T15:54:52.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/973

@@ -95,12 +95,14 @@ living, uncloaked mob in sight within twelve tiles that is nearest the cursor, w
 Wolfmed toxin load three times as fast (`WolfmedOrganComponent.ClearanceFactor`).
 
 The PD-VI OV-40 "Tapetum" eyes (`WGAugmentThermalTintEyes`, `WGThermalTintsSystem`) put White Dream's `ThermalVision`,
-Mono's `NightVision` and `WGThermalTintsComponent` on the body. Neither vision has a toggle of its own: one action steps
-through the bands in `implants.yml` and then switches off. The red band is thermal, with its body colour and wash; the
-others are night vision with the quad-tube goggles' settings, minus the tubes, each in its own phosphor. Each switch
-plays the goggles' click under a raised scanner chirp and a quarter-second glitch (`WGThermalGlitchOverlay`) in the new
-band's colour, with no text. The wash isn't in the thermal vision's network state, so `WGThermalTintsVisualsSystem`
-copies it from the band on every state. They keep eye protection but not flash immunity.
+Mono's `NightVision` and `WGThermalTintsComponent` on the body, and the two visions work at once. Thermal is set up like
+the PDV CV-82 helmet's: White Dream's `PulseThermalVision` action fires one pulse that fades over `pulseTime`, and a
+flash mid-pulse lasts twice as long. Night vision has no toggle of its own: the eyes' action steps it, with the
+quad-tube goggles' settings minus the tubes, through its `phosphors` and then off, each switch playing the goggles'
+click under a raised scanner chirp and a quarter-second glitch (`WGThermalGlitchOverlay`) in the new phosphor, with no
+text. The thermal vision is added at runtime and its network state leaves out its pulse length and wash, so the eyes
+mirror both (`ThermalPulseTime`, `ThermalTint`) and `WGThermalTintsVisualsSystem` copies them back on the client;
+without that the pulse would never show. They keep eye protection but not flash immunity.
 
 The cybernetic security and diagnostic eyes carry their HUD in `WGHudEyesComponent`: an action (`WGHudEyesSystem`)
 takes the HUD's components off the body and puts them back. It starts on, and comes back on after an EMP.
@@ -150,7 +152,8 @@ Four combat implants:
   Each hit drains its charge pool, which refills only while the shield is lowered. Drained, it collapses and can't be
   raised until it is full again (`WGDeployAttemptEvent`). The augment's `exclusive` group allows only one shield per
   body. Whether a shot is covered is decided in `SharedWGHandShieldSystem` on both sides, so the shooter's client stops
-  its predicted bullet at the shield; the server drains the charge.
+  its predicted bullet at the shield; the server drains the charge. Like a held shield (`BlockingSystem`), a raised
+  one refuses any carried gun without `CanShootWithShield`, so only sidearms and the Hotaru arm laser fire beside it.
 - **KG-9 "Kasumi" optical camouflage** (`WGOpticalCamoSystem`). An action that puts the implant's `Stealth` and
   `StealthOnMove` on the body for 20 seconds: gone at once and while still, fading back in on the move, like the MOD
   cloaking module but settling faster and giving less away per step. Attacking, shooting, firing the cannon, being hurt by someone else or an
@@ -453,6 +456,10 @@ scratch, so an unpicked augment comes off it.
   - adds the part the extendable comes out of
   - a custom body's limb uses its own hand
 - [`Content.Server/_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs`](../../_Goobstation/PairedExtendable/Systems/MantisBladesSystem.cs): the blade comes out of its own arm's hand
+- [`Content.Server/_Goobstation/Sandevistan/SandevistanSystem.cs`](../../_Goobstation/Sandevistan/SandevistanSystem.cs)
+  - blood cost
+  - share of the user's full blood volume each burst costs
+  - a burst is paid for up front in blood, and can't start without enough of it
 - [`Content.Server/_Mono/Traits/Physical/BionicLegsSystem.cs`](../../_Mono/Traits/Physical/BionicLegsSystem.cs)
   - a custom body's legs are replaced one by one, once it has them
   - drawn to the species' own leg shape
@@ -480,9 +487,11 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs): swaps in the augmented parts and draws their styles
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): the cyberware in the body, for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): augments the species can't take are dropped
+- [`Resources/Prototypes/_Goobstation/Body/Organs/misc.yml`](../../../Resources/Prototypes/_Goobstation/Body/Organs/misc.yml): states the blood each burst costs
 - [`Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml`](../../../Resources/Prototypes/_Goobstation/Entities/Objects/Weapons/Melee/mantis_blade.yml)
   - was 14; one blade stays under an energy sword's DPS, a pair beats it
   - was 7
+- [`Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml`](../../../Resources/Prototypes/_Mono/Body/Organs/cybernetics.yml): states the blood each burst costs
 - [`Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml`](../../../Resources/Prototypes/_NF/Entities/World/Debris/wrecks.yml): scavenged cyberware, the dearer the rarer
 - [`Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml`](../../../Resources/Prototypes/_Shitmed/Body/Organs/cybernetic.yml): the HUD can be switched off with an action
 
