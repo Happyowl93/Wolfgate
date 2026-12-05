@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Goobstation.Weapons.Multihit;
+using Content.Shared._Mono.Claws.Components;
 using Content.Server.NPC.Systems;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared._WG.Wolfmed.Wounds;
@@ -390,6 +391,35 @@ public sealed class WGMeleeCombatTest
             };
             rig.Entities.EventBus.RaiseLocalEvent(rig.Defender, ref attempt);
             Assert.That(attempt.MinDamageMultiplier, Is.EqualTo(0.8f).Within(0.001f), "Stab lowers the arterial threshold.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task GrownClawsCutAndStab()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+        var melee = rig.Entities.System<SharedMeleeWeaponSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var lizard = rig.Entities.Spawn("MobReptilian", rig.Coords);
+            var claws = rig.Entities.GetComponent<ClawsComponent>(lizard);
+            var fists = rig.Entities.GetComponent<MeleeWeaponComponent>(lizard);
+            Assert.That(rig.Combat.GetModes(lizard, lizard), Has.Count.EqualTo(1), "Short claws only punch.");
+
+            claws.ClawStage = "ReptilianMediumClaws";
+            Assert.That(rig.Combat.GetModes(lizard, lizard), Is.EqualTo(new ProtoId<WGMeleeModePrototype>[] { "WGMeleeModeSlash", "WGMeleeModeStab" }),
+                "Medium claws cut and stab.");
+
+            var slash = melee.GetDamage(lizard, lizard, fists);
+            rig.Combat.CycleMode(lizard);
+            Assert.That(rig.Combat.CurrentMode(lizard, lizard).ID, Is.EqualTo("WGMeleeModeStab"));
+            var stab = melee.GetDamage(lizard, lizard, fists);
+            Assert.That(stab.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero), Is.GreaterThan(slash.DamageDict.GetValueOrDefault("Piercing", FixedPoint2.Zero) + 5),
+                "Stab turns the claws' edge into a point.");
         });
 
         await pair.CleanReturnAsync();

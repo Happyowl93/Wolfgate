@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._Goobstation.Weapons.Multihit;
+using Content.Shared._Mono.Claws;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared.Blocking.Components;
@@ -112,7 +113,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         SubscribeAllEvent<WGCycleMeleeModeEvent>(OnCycleModeRequest);
 
         SubscribeLocalEvent<WGMeleeCombatantComponent, RefreshMovementSpeedModifiersEvent>(OnCombatantSpeed);
-        SubscribeLocalEvent<WGMeleeCombatantComponent, GetMeleeDamageEvent>(OnGetMeleeDamage);
+        // After the claws add their damage to the fists, so a mode converts and scales it too.
+        SubscribeLocalEvent<WGMeleeCombatantComponent, GetMeleeDamageEvent>(OnGetMeleeDamage,
+            after: [typeof(SharedClawsSystem)]);
         // Ahead of Wolfmed's routing, which reads the armour penetration this adds.
         SubscribeLocalEvent<WGMeleeCombatantComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
             before: [typeof(WoundDamageRoutingSystem)]);

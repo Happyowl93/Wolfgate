@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Shared._Mono.Claws.ClawTypes;
+using Content.Shared._Mono.Claws.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
@@ -315,9 +317,16 @@ public sealed partial class WGMeleeCombatSystem
         // Base damage, not GetDamage: the modes themselves change what GetDamage returns.
         if (TryComp<MeleeWeaponComponent>(weapon, out var melee))
         {
+            var damage = melee.Damage;
+            // Claws grown long enough to swing wide fight with their edge, not the fist.
+            if (weapon == user && TryComp<ClawsComponent>(user, out var claws) &&
+                _proto.TryIndex(claws.ClawStage, out var stage) &&
+                stage.ClawType is SharpClaw { CanWideSwing: true, Damage: { } clawDamage })
+                damage += clawDamage;
+
             ProtoId<DamageTypePrototype>? main = null;
             var most = FixedPoint2.Zero;
-            foreach (var (type, amount) in melee.Damage.DamageDict)
+            foreach (var (type, amount) in damage.DamageDict)
             {
                 if (amount <= most || !proto.AutoModes.ContainsKey(type))
                     continue;
