@@ -7,7 +7,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Shared._WG.Augments;
 
-/// <summary>Cycles <see cref="WGThermalTintsComponent"/> eyes through their bands, switching the body's thermal and night vision with them.</summary>
+/// <summary>
+/// Runs <see cref="WGThermalTintsComponent"/> eyes: one action cycles the body's night vision through its phosphors,
+/// the other switches its pulsed thermal vision.
+/// </summary>
 public sealed partial class WGThermalTintsSystem : EntitySystem
 {
     [Dependency] private SharedActionsSystem _actions = default!;
@@ -15,7 +18,7 @@ public sealed partial class WGThermalTintsSystem : EntitySystem
     [Dependency] private SharedNightVisionSystem _nightVision = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    /// <summary>The colour of the swap glitch when the eyes switch off.</summary>
+    /// <summary>The colour of the swap glitch when a vision switches off.</summary>
     private static readonly Color OffColor = Color.FromHex("#9aa3a8");
 
     public override void Initialize()
@@ -24,31 +27,50 @@ public sealed partial class WGThermalTintsSystem : EntitySystem
         SubscribeLocalEvent<WGThermalTintsComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<WGThermalTintsComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGThermalTintsComponent, WGCycleThermalTintEvent>(OnCycle);
+        SubscribeLocalEvent<WGThermalTintsComponent, WGToggleThermalPulseEvent>(OnToggleThermal);
     }
 
     private void OnMapInit(Entity<WGThermalTintsComponent> ent, ref MapInitEvent args)
     {
         _actions.AddAction(ent, ref ent.Comp.ActionEntity, ent.Comp.Action);
+        _actions.AddAction(ent, ref ent.Comp.ThermalActionEntity, ent.Comp.ThermalAction);
     }
 
     private void OnShutdown(Entity<WGThermalTintsComponent> ent, ref ComponentShutdown args)
     {
         _actions.RemoveAction(ent.Owner, ent.Comp.ActionEntity);
+        _actions.RemoveAction(ent.Owner, ent.Comp.ThermalActionEntity);
     }
 
     private void OnCycle(Entity<WGThermalTintsComponent> ent, ref WGCycleThermalTintEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        args.Handled = true;
+        var next = ent.Comp.Index + 1 < ent.Comp.Phosphors.Count ? ent.Comp.Index + 1 : -1;
+        SetPhosphor(ent, next);
+        Switched(ent, next < 0 ? null : ent.Comp.Phosphors[next]);
+    }
+
+    private void OnToggleThermal(Entity<WGThermalTintsComponent> ent, ref WGToggleThermalPulseEvent args)
     {
         if (args.Handled || !TryComp<ThermalVisionComponent>(ent, out var thermal))
             return;
 
         args.Handled = true;
-        var next = ent.Comp.Index + 1 < ent.Comp.Tints.Count ? ent.Comp.Index + 1 : -1;
-        SetTint(ent, next, thermal);
+        var on = !ent.Comp.Thermal;
+        SetThermal(ent, on, thermal);
+        Switched(ent, on ? ent.Comp.ThermalColor : null);
+    }
 
+    /// <summary>Plays the switch sounds and glitch in the new vision's colour, or the off colour for null.</summary>
+    private void Switched(Entity<WGThermalTintsComponent> ent, Color? color)
+    {
         if (!_timing.IsFirstTimePredicted)
             return;
 
-        if (next < 0)
+        if (color == null)
         {
             _audio.PlayLocal(ent.Comp.OffSound, ent, ent);
         }
@@ -58,51 +80,53 @@ public sealed partial class WGThermalTintsSystem : EntitySystem
             _audio.PlayLocal(ent.Comp.ChirpSound, ent, ent);
         }
 
-        var swapped = new WGThermalTintSwappedEvent(next < 0 ? OffColor : ent.Comp.Tints[next].Color);
+        var swapped = new WGThermalTintSwappedEvent(color ?? OffColor);
         RaiseLocalEvent(ent, ref swapped);
     }
 
-    /// <summary>Sets the eyes to a band, or off for -1, and switches the thermal and night vision to match.</summary>
-    public void SetTint(Entity<WGThermalTintsComponent> ent, int index, ThermalVisionComponent thermal)
+    /// <summary>Sets the night vision to a phosphor, or off for -1.</summary>
+    public void SetPhosphor(Entity<WGThermalTintsComponent> ent, int index)
     {
         ent.Comp.Index = index;
         Dirty(ent);
-        ApplyTint(ent.Comp, thermal);
 
-        var band = index >= 0 && index < ent.Comp.Tints.Count ? ent.Comp.Tints[index] : null;
-        if (TryComp<NightVisionComponent>(ent, out var night))
+        if (!TryComp<NightVisionComponent>(ent, out var night))
+            return;
+
+        var on = index >= 0 && index < ent.Comp.Phosphors.Count;
+        if (on && night.PhosphorColor != ent.Comp.Phosphors[index])
         {
-            if (band is { NightVision: true } && night.PhosphorColor != band.Color)
-            {
-                night.PhosphorColor = band.Color;
-                Dirty(ent, night);
-            }
-
-            _nightVision.SetEnabled((ent, night), band is { NightVision: true });
+            night.PhosphorColor = ent.Comp.Phosphors[index];
+            Dirty(ent, night);
         }
 
-        var active = band is { NightVision: false };
-        if (thermal.IsActive == active)
+        _nightVision.SetEnabled((ent, night), on);
+    }
+
+    /// <summary>Switches the pulsed thermal on or off.</summary>
+    public void SetThermal(Entity<WGThermalTintsComponent> ent, bool on, ThermalVisionComponent thermal)
+    {
+        ent.Comp.Thermal = on;
+        Dirty(ent);
+        ApplyTint(ent.Comp, thermal);
+
+        if (thermal.IsActive == on)
         {
             Dirty(ent, thermal);
             return;
         }
 
-        thermal.IsActive = active;
+        thermal.IsActive = on;
         Dirty(ent, thermal);
         // The thermal vision's own toggle raises this; the client redraws its overlays on it.
-        var toggled = new SwitchableOverlayToggledEvent(ent, active);
+        var toggled = new SwitchableOverlayToggledEvent(ent, on);
         RaiseLocalEvent(ent, ref toggled);
     }
 
-    /// <summary>Copies the current thermal band onto the thermal vision. The wash tint isn't networked, so the client calls this on state.</summary>
+    /// <summary>Copies the thermal colours onto the thermal vision. Its wash isn't networked, so the client calls this on state.</summary>
     public static void ApplyTint(WGThermalTintsComponent comp, ThermalVisionComponent thermal)
     {
-        if (comp.Index < 0 || comp.Index >= comp.Tints.Count || comp.Tints[comp.Index].NightVision)
-            return;
-
-        var tint = comp.Tints[comp.Index];
-        thermal.Color = tint.Color;
-        thermal.Tint = tint.Tint;
+        thermal.Color = comp.ThermalColor;
+        thermal.Tint = comp.ThermalTint;
     }
 }

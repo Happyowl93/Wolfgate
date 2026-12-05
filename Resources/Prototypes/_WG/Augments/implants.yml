@@ -27,12 +27,13 @@
   - type: WolfmedOrgan
     clearanceFactor: 3
 
-# Eyes that cycle a thermal band and three night-vision phosphors. No flash immunity, so a flash still blinds them.
+# Eyes with pulsed thermal and three night-vision phosphors, on separate actions that stack. No flash immunity, so a
+# flash still blinds them.
 - type: entity
   parent: BaseCyberneticEyes
   id: WGAugmentThermalTintEyes
   name: PD-VI OV-40 "Tapetum" ocular suite
-  description: Vanguard scout optics, with a thermal mode that picks out body heat through walls and three night-vision tints. A flash still gets through.
+  description: Vanguard scout optics, with a thermal pulse that picks out body heat through walls and three night-vision tints, usable together. A flash still gets through.
   components:
   - type: Organ
     onAdd:
@@ -46,15 +47,14 @@
       viewCircleCount: 1
       viewCircleRadius: 100000
     - type: WGThermalTints
-      tints:
-      - color: "#ff6a4d" # thermal
-        tint: 0.42, 0.12, 0.08
-      - nightVision: true # green phosphor
-        color: "#5cff6e"
-      - nightVision: true # Gen 4 cyan phosphor
-        color: "#41D7D9"
-      - nightVision: true # white phosphor
-        color: "#FFE4B3"
+      pulseFade: 2
+      pulseInterval: 4
+      thermalColor: "#ff6a4d"
+      thermalTint: 0.42, 0.12, 0.08
+      phosphors:
+      - "#5cff6e" # green
+      - "#41D7D9" # Gen 4 cyan
+      - "#FFE4B3" # white
 
 # Deployed items
 
@@ -185,6 +185,7 @@
   - type: Item
     size: Huge
     sprite: _WG/Augments/arm_laser.rsi
+  - type: CanShootWithShield # a sidearm: fires beside a raised shield
   - type: Gun
     fireRate: 5
     projectileSpeed: 60
@@ -497,8 +498,21 @@
 
 - type: entity
   id: WGActionCycleThermalTint
-  name: Cycle Vision
-  description: Switch your eyes to the next mode, from thermal through green, cyan and white night vision, then off.
+  name: Cycle Night Vision
+  description: Switch your eyes' night vision to the next tint, from green through cyan and white, then off.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 0.5
+    checkCanInteract: false
+    icon: { sprite: _White/Clothing/Eyes/Goggles/nightvision.rsi, state: icon }
+    itemIconStyle: NoItem
+    event: !type:WGCycleThermalTintEvent
+
+- type: entity
+  id: WGActionToggleThermalPulse
+  name: Thermal Pulse
+  description: Switch your eyes' thermal on or off. While on, it pulses every few seconds, picking out body heat through walls.
   categories: [ HideSpawnMenu ]
   components:
   - type: InstantAction
@@ -506,7 +520,7 @@
     checkCanInteract: false
     icon: { sprite: _White/Clothing/Eyes/Goggles/thermal.rsi, state: icon }
     itemIconStyle: NoItem
-    event: !type:WGCycleThermalTintEvent
+    event: !type:WGToggleThermalPulseEvent
 
 - type: entity
   id: WGActionHaloBurst
