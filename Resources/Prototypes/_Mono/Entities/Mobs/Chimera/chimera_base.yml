@@ -72,6 +72,9 @@
   - type: WolfmedDamageCause
     cause: Claw
   # WOLFGATE END
+  # WOLFGATE(Chimera) START: a Downed body can't struggle out of a fleshbeast's grip
+  - type: WolfmedInescapableGrip
+  # WOLFGATE END
   - type: ReplacementAccent
     accent: genericAggressive
   - type: SolutionContainerManager

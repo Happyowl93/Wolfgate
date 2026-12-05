@@ -37,7 +37,8 @@ flurry, rend, blitz and eviscerate are Slash; dislocate, smackdown, fling and th
 armour penetration by tier (0.15 at tier 2, 0.3 at tier 3, 0.4 for the queen and king), and every xeno hit is a
 Wolfmed `Claw` hit (`WolfmedDamageCause` on `CMXenoMelee`), which leaves the claw laceration. Headbite and the
 Finesse mark spread take a Downed body as RMC took a critical one, since Wolfmed's critical starts only at
-unconsciousness (`XenoHeadbiteSystem.IsHeadbiteable`). `XenoWolfmedDownTest` measures hits to Downed.
+unconsciousness (`XenoHeadbiteSystem.IsHeadbiteable`). A Downed body a xeno is pulling can't struggle free
+(`WolfmedInescapableGrip` on `CMXenoPuller`). `XenoWolfmedDownTest` measures hits to Downed.
 
 Fire runs on upstream `Flammable` (`XenoFireSystem`): burning weeds light their neighbours and burn away unless a xeno
 pats them out (`XenoFirePatSystem` pats anything burning), the queen can't be lit, and the queen, king and ravager

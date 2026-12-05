@@ -9,8 +9,11 @@ using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Headbite;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.DoAfter;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Weapons.Melee;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -20,7 +23,7 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._WG.Xenonids;
 
 /// <summary>
-/// Xeno claws against Wolfmed: an unarmoured human goes down within a few swings, sooner than the old split Brute
+/// Xeno claws against Wolfmed: a human goes down within a few swings, sooner than the old split Brute
 /// claws managed, and Headbite takes a body that is Downed rather than critical.
 /// </summary>
 [TestFixture]
@@ -90,6 +93,39 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
             Assert.That(s.State(body), Is.EqualTo(WolfmedConsciousness.Downed));
             Assert.That(SEntMan.System<MobStateSystem>().IsCritical(body), Is.False);
             Assert.That(headbite.IsHeadbiteable(body), Is.True);
+        });
+    }
+
+    /// <summary>A Downed body a xeno or fleshbeast is pulling can't struggle free: resisting starts no struggle.</summary>
+    [TestCase("CMXenoDrone")]
+    [TestCase("MobLetoferolHorror")]
+    public async Task DownedCantStruggleOutTest(string clawer)
+    {
+        var map = await CreateTestMap();
+        var s = new WolfmedScenario(SEntMan);
+        EntityUid body = default, puller = default;
+        await Server.WaitPost(() =>
+        {
+            body = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
+            puller = SEntMan.SpawnEntity(clawer, map.GridCoords);
+            SEntMan.System<WolfmedConsciousnessSystem>().SetExternalPressure(body, "test", 0.75f);
+        });
+        await RunSeconds(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(s.State(body), Is.EqualTo(WolfmedConsciousness.Downed));
+            Assert.That(SEntMan.System<PullingSystem>().TryStartPull(puller, body), Is.True, $"{clawer} couldn't grab a Downed human.");
+
+            var resist = new StopBeingPulledAlertEvent();
+            SEntMan.EventBus.RaiseLocalEvent(body, (object) resist, true);
+            Assert.Multiple(() =>
+            {
+                Assert.That(resist.Handled, Is.True);
+                Assert.That(SEntMan.GetComponent<PullableComponent>(body).Puller, Is.EqualTo(puller));
+                Assert.That(SEntMan.TryGetComponent(body, out DoAfterComponent? doAfter) && doAfter.DoAfters.Count > 0,
+                    Is.False, "resisting a xeno or fleshbeast's grip started a struggle.");
+            });
         });
     }
 

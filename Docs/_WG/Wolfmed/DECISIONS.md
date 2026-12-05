@@ -5286,4 +5286,6 @@ take a Downed body as RMC's critical one. Measured one claw a second (`XenoWolfm
 with the old claws, bare / M82c (T2) / M86 (T3): drone 7 (10) / 13 (16) / 15 (20); warrior 3 (5) / 7 (11) / 9 (13);
 ravager 3 (4) / 4 (9) / 4 (10); chimera horror 7 (11) / 11 (23) / 13 (24). Crew are nearly always armoured, so the
 armoured columns are the ones that matter: penetration and the artery line (a ravager's claw still clears Slash 22
-through a T3 suit, a warrior's does not) do most of the work there.
+through a T3 suit, a warrior's does not) do most of the work there. A Downed body a xeno or fleshbeast is pulling can't
+struggle free (`WolfmedInescapableGripComponent` on the puller makes `WolfmedGrabResistSystem` refuse the struggle):
+the struggle's chance to break a grip let a downed marine slip a xeno dragging them to the nest.
