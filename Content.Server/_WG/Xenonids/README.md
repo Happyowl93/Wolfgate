@@ -40,6 +40,12 @@ Finesse mark spread take a Downed body as RMC took a critical one, since Wolfmed
 unconsciousness (`XenoHeadbiteSystem.IsHeadbiteable`). A Downed body a xeno is pulling can't struggle free
 (`WolfmedInescapableGrip` on `CMXenoPuller`). `XenoWolfmedDownTest` measures hits to Downed.
 
+Xeno vision (`WGXenoVisionOverlay`, client): with night vision on, a xeno sees hive structures, other xenos and every
+mob through walls, as in RMC. Ported from RMC-14's `Content.Client/_RMC14/NightVision/NightVisionOverlay.cs` at
+`7fca80389a` (DrSmugleaf, ShadowCommander, QuietlyWhisper; MIT, Copyright (c) 2023-2026 RMC-14). Every mob shows in
+place of RMC's marker on species and simple mobs; stealthed, actively invisible and hidden sprites stay hidden, and only
+sprites near the screen are drawn.
+
 Fire runs on upstream `Flammable` (`XenoFireSystem`): burning weeds light their neighbours and burn away unless a xeno
 pats them out (`XenoFirePatSystem` pats anything burning), the queen can't be lit, and the queen, king and ravager
 take half burn damage in place of RMC's tile fire immunity.
@@ -627,7 +633,6 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/ManageHive/WGXenoQueenCVars.cs`](../../../Content.Shared/_WG/Xenonids/ManageHive/WGXenoQueenCVars.cs)
 - [`Content.Shared/_WG/Xenonids/Markers/DeletedByWeedKillerComponent.cs`](../../../Content.Shared/_WG/Xenonids/Markers/DeletedByWeedKillerComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Markers/RMCMesonsNonviewableComponent.cs`](../../../Content.Shared/_WG/Xenonids/Markers/RMCMesonsNonviewableComponent.cs)
-- [`Content.Shared/_WG/Xenonids/Markers/RMCNightVisionVisibleComponent.cs`](../../../Content.Shared/_WG/Xenonids/Markers/RMCNightVisionVisibleComponent.cs)
 - [`Content.Shared/_WG/Xenonids/MassScanner/XenoMassScannerActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/MassScanner/XenoMassScannerActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/MassScanner/XenoMassScannerComponent.cs`](../../../Content.Shared/_WG/Xenonids/MassScanner/XenoMassScannerComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Maturing/XenoMaturingComponent.cs`](../../../Content.Shared/_WG/Xenonids/Maturing/XenoMaturingComponent.cs)
@@ -868,6 +873,8 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/Tumble/XenoTumbleActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Tumble/XenoTumbleActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Tumble/XenoTumbleComponent.cs`](../../../Content.Shared/_WG/Xenonids/Tumble/XenoTumbleComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Tumble/XenoTumbleSystem.cs`](../../../Content.Shared/_WG/Xenonids/Tumble/XenoTumbleSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Vision/RMCNightVisionVisibleComponent.cs`](../../../Content.Shared/_WG/Xenonids/Vision/RMCNightVisionVisibleComponent.cs)
+- [`Content.Shared/_WG/Xenonids/Vision/WGXenoVisionComponent.cs`](../../../Content.Shared/_WG/Xenonids/Vision/WGXenoVisionComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerComponent.cs`](../../../Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerSystem.cs`](../../../Content.Shared/_WG/Xenonids/Walker/XenoResinWalkerSystem.cs)
@@ -1019,6 +1026,8 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Client/_WG/Xenonids/TailFountain/XenoTailFountainSystem.cs`](../../../Content.Client/_WG/Xenonids/TailFountain/XenoTailFountainSystem.cs)
 - [`Content.Client/_WG/Xenonids/Targeting/XenoAbilityPreviewOverlay.cs`](../../../Content.Client/_WG/Xenonids/Targeting/XenoAbilityPreviewOverlay.cs)
 - [`Content.Client/_WG/Xenonids/Targeting/XenoAbilityPreviewSystem.cs`](../../../Content.Client/_WG/Xenonids/Targeting/XenoAbilityPreviewSystem.cs)
+- [`Content.Client/_WG/Xenonids/Vision/WGXenoVisionOverlay.cs`](../../../Content.Client/_WG/Xenonids/Vision/WGXenoVisionOverlay.cs)
+- [`Content.Client/_WG/Xenonids/Vision/WGXenoVisionSystem.cs`](../../../Content.Client/_WG/Xenonids/Vision/WGXenoVisionSystem.cs)
 - [`Content.Client/_WG/Xenonids/Watch/XenoWatchBui.cs`](../../../Content.Client/_WG/Xenonids/Watch/XenoWatchBui.cs)
 - [`Content.Client/_WG/Xenonids/Watch/XenoWatchSystem.cs`](../../../Content.Client/_WG/Xenonids/Watch/XenoWatchSystem.cs)
 - [`Content.Client/_WG/Xenonids/Watch/XenoWatchWindow.xaml`](../../../Content.Client/_WG/Xenonids/Watch/XenoWatchWindow.xaml)
