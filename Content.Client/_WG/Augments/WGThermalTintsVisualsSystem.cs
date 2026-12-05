@@ -6,7 +6,7 @@ using Robust.Client.Player;
 
 namespace Content.Client._WG.Augments;
 
-/// <summary>Keeps the thermal wash in step with the eyes, pulses their thermal and plays the swap glitch for the local player.</summary>
+/// <summary>Gives the local player's thermal vision its pulse length and wash, and plays the swap glitch.</summary>
 public sealed partial class WGThermalTintsVisualsSystem : EntitySystem
 {
     [Dependency] private IOverlayManager _overlays = default!;
@@ -17,7 +17,6 @@ public sealed partial class WGThermalTintsVisualsSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<WGThermalTintsComponent, AfterAutoHandleStateEvent>(OnState);
         SubscribeLocalEvent<WGThermalTintsComponent, WGThermalTintSwappedEvent>(OnSwapped);
 
         _glitch = new WGThermalGlitchOverlay();
@@ -31,8 +30,8 @@ public sealed partial class WGThermalTintsVisualsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Fires the local player's thermal pulses: one as thermal comes on, then one every interval. The thermal vision
-    /// fades each out itself; this only cuts a pulse short when thermal goes off.
+    /// Copies the eyes' mirror of the thermal vision back onto it. The thermal vision arrives in its own state, in no set
+    /// order with the eyes', so this checks every frame instead of on state.
     /// </summary>
     public override void FrameUpdate(float frameTime)
     {
@@ -42,43 +41,13 @@ public sealed partial class WGThermalTintsVisualsSystem : EntitySystem
             || !TryComp<ThermalVisionComponent>(_player.LocalEntity, out var thermal))
             return;
 
-        if (thermal.PulseTime != eyes.PulseFade)
-        {
-            thermal.PulseTime = eyes.PulseFade;
-            thermal.PulseAccumulator = eyes.PulseFade;
-        }
-
-        if (thermal.PulseTime <= 0f)
+        thermal.Tint = eyes.ThermalTint;
+        if (thermal.PulseTime == eyes.ThermalPulseTime)
             return;
 
-        var uid = _player.LocalEntity.Value;
-        if (!thermal.IsActive)
-        {
-            if (eyes.PulseElapsed == null)
-                return;
-
-            eyes.PulseElapsed = null;
-            if (thermal.PulseAccumulator >= thermal.PulseTime)
-                return;
-
-            thermal.PulseAccumulator = thermal.PulseTime;
-            var off = new SwitchableOverlayToggledEvent(uid, false);
-            RaiseLocalEvent(uid, ref off);
-            return;
-        }
-
-        eyes.PulseElapsed = eyes.PulseElapsed is { } elapsed ? elapsed + frameTime : eyes.PulseInterval;
-        if (eyes.PulseElapsed < eyes.PulseInterval)
-            return;
-
-        eyes.PulseElapsed = 0f;
-        thermal.PulseAccumulator = 0f;
-    }
-
-    private void OnState(Entity<WGThermalTintsComponent> ent, ref AfterAutoHandleStateEvent args)
-    {
-        if (TryComp<ThermalVisionComponent>(ent, out var thermal))
-            WGThermalTintsSystem.ApplyTint(ent.Comp, thermal);
+        // Starts idle: a pulse runs only while the accumulator is short of the pulse length.
+        thermal.PulseTime = eyes.ThermalPulseTime;
+        thermal.PulseAccumulator = eyes.ThermalPulseTime;
     }
 
     private void OnSwapped(Entity<WGThermalTintsComponent> ent, ref WGThermalTintSwappedEvent args)

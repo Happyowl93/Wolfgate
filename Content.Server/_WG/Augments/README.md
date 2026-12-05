@@ -95,14 +95,14 @@ living, uncloaked mob in sight within twelve tiles that is nearest the cursor, w
 Wolfmed toxin load three times as fast (`WolfmedOrganComponent.ClearanceFactor`).
 
 The PD-VI OV-40 "Tapetum" eyes (`WGAugmentThermalTintEyes`, `WGThermalTintsSystem`) put White Dream's `ThermalVision`,
-Mono's `NightVision` and `WGThermalTintsComponent` on the body. Neither vision keeps its own toggle; the eyes give two
-actions instead, and both visions can run at once. One switches thermal, with its body colour and wash, on and off; the
-other steps the night vision, with the quad-tube goggles' settings minus the tubes, through its `phosphors` and then
-off. Each switch plays the goggles' click under a raised scanner chirp and a quarter-second glitch
-(`WGThermalGlitchOverlay`) in the new vision's colour, with no text. The wash isn't in the thermal vision's network
-state, so `WGThermalTintsVisualsSystem` copies it on every state. Thermal isn't steady: the client fires White Dream's
-thermal pulse as it comes on and every `pulseInterval` seconds after, each fading over `pulseFade` (copied onto the
-thermal vision's `PulseTime`, which isn't networked either). They keep eye protection but not flash immunity.
+Mono's `NightVision` and `WGThermalTintsComponent` on the body, and the two visions work at once. Thermal is set up like
+the PDV CV-82 helmet's: White Dream's `PulseThermalVision` action fires one pulse that fades over `pulseTime`, and a
+flash mid-pulse lasts twice as long. Night vision has no toggle of its own: the eyes' action steps it, with the
+quad-tube goggles' settings minus the tubes, through its `phosphors` and then off, each switch playing the goggles'
+click under a raised scanner chirp and a quarter-second glitch (`WGThermalGlitchOverlay`) in the new phosphor, with no
+text. The thermal vision is added at runtime and its network state leaves out its pulse length and wash, so the eyes
+mirror both (`ThermalPulseTime`, `ThermalTint`) and `WGThermalTintsVisualsSystem` copies them back on the client;
+without that the pulse would never show. They keep eye protection but not flash immunity.
 
 The cybernetic security and diagnostic eyes carry their HUD in `WGHudEyesComponent`: an action (`WGHudEyesSystem`)
 takes the HUD's components off the body and puts them back. It starts on, and comes back on after an EMP.
