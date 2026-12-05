@@ -63,6 +63,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     [Dependency] private ThrowingSystem _throwing = default!;
 
     private static readonly ProtoId<WGMeleeTuningPrototype> DefaultTuning = "WGMeleeDefault";
+    private const string StructuralDamage = "Structural";
 
     private static readonly SoundSpecifier GuardSound = new SoundPathSpecifier("/Audio/Weapons/block_metal1.ogg",
         AudioParams.Default.WithVariation(0.1f));
@@ -478,11 +479,18 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         var cost = SwingCost(user, weapon, WGMeleeStat.LightStaminaCost, heavy: false);
         if (TryComp<MeleeWeaponComponent>(weapon, out var melee))
         {
-            cost += _melee.GetDamage(weapon, user, melee).GetTotal().Float() *
+            cost += BodyDamage(weapon, user, melee) *
                     SwingCost(user, weapon, WGMeleeStat.LightDamageStamina, heavy: false);
         }
 
         return cost;
+    }
+
+    /// <summary>A weapon's damage against a body: its total without Structural, which only hurts walls and doors.</summary>
+    private float BodyDamage(EntityUid weapon, EntityUid user, MeleeWeaponComponent melee)
+    {
+        var damage = _melee.GetDamage(weapon, user, melee);
+        return (damage.GetTotal() - damage.DamageDict.GetValueOrDefault(StructuralDamage)).Float();
     }
 
     /// <summary>What a light swing costs its swinger: <see cref="LightCost"/>, plus a surcharge per swing already in the chain.</summary>

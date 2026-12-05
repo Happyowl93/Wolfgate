@@ -122,7 +122,7 @@ public sealed partial class WGMeleeCombatSystem
     /// </summary>
     public bool TryDefend(EntityUid attacker, EntityUid target, EntityUid weapon, MeleeWeaponComponent melee, bool heavy)
     {
-        var damage = _melee.GetDamage(weapon, attacker, melee).GetTotal().Float();
+        var damage = BodyDamage(weapon, attacker, melee);
         var mode = CurrentMode(attacker, weapon);
 
         if (!TryComp<WGMeleeCombatantComponent>(target, out var defender))
@@ -393,11 +393,11 @@ public sealed partial class WGMeleeCombatSystem
     private float HeavyDamage(EntityUid body, EntityUid weapon, MeleeWeaponComponent melee)
     {
         if (!TryComp<WGMeleeCombatantComponent>(body, out var combatant))
-            return _melee.GetDamage(weapon, body, melee).GetTotal().Float();
+            return BodyDamage(weapon, body, melee);
 
         var releasing = combatant.Releasing;
         combatant.Releasing = true;
-        var damage = _melee.GetDamage(weapon, body, melee).GetTotal().Float();
+        var damage = BodyDamage(weapon, body, melee);
         combatant.Releasing = releasing;
         return damage;
     }
