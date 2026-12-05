@@ -210,7 +210,7 @@ public sealed class WolfmedConsequencePassTest : WolfmedGameTest
                 Assert.That(resist.Handled, Is.True);
                 Assert.That(entities.GetComponent<PullableComponent>(victim).Puller, Is.EqualTo(puller),
                     "resisting while Downed let go at once.");
-                Assert.That(entities.TryGetComponent(victim, out DoAfterComponent? doAfter) && doAfter.DoAfters.Count > 0,
+                Assert.That(entities.TryGetComponent(victim, out DoAfterComponent doAfter) && doAfter.DoAfters.Count > 0,
                     Is.True, "resisting while Downed started no struggle.");
             });
         });
