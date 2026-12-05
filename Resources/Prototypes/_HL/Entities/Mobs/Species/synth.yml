@@ -189,6 +189,7 @@
     # bloodRefreshAmount: 0.0
     bloodRefreshAmount: 0.5
     # WOLFGATE END
+    bloodlossThreshold: 0.5 # WOLFGATE(Synthetics): low fluid stutters under the Downed line, as on the IPC, not under 90%
     bloodlossDamage:
       types:
         Bloodloss: 0.5

@@ -148,6 +148,12 @@ reagent-effect-guidebook-mend-eyes =
        *[other] chance to restore
     } { $amount } health to damaged eyes that still work
 
+reagent-effect-guidebook-mend-organs =
+    { $chance ->
+        [1] Restores
+       *[other] chance to restore
+    } { $amount } health to each damaged organ that still works, except the brain
+
 # Splinting a fracture (V5).
 
 wolfmed-splint-start = { CAPITALIZE(THE($user)) } straps a splint around { THE($target) }'s limb.

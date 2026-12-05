@@ -378,6 +378,32 @@ public sealed class WolfmedCVars
     public static readonly CVarDef<float> DefibOxygenationFloor =
         CVarDef.Create("wolfmed.defib_oxygenation_floor", 0.15f, CVar.SERVERONLY);
 
+    /// <summary>
+    /// Added to the defibrillator's chance for each failed shock in a row on the same body, up to
+    /// <see cref="DefibChance"/>. A run of bad rolls on a patient far into arrest still ends within a few shocks.
+    /// </summary>
+    public static readonly CVarDef<float> DefibStreakBonus =
+        CVarDef.Create("wolfmed.defib_streak_bonus", 0.12f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Health a second that a living flesh organ at or above <see cref="OrganRecoveryAbove"/> of its max gets back by
+    /// itself. 0.005: a heart knocked down to 15 of 25 is whole again in about half an hour awake.
+    /// </summary>
+    public static readonly CVarDef<float> OrganRecoveryRate =
+        CVarDef.Create("wolfmed.organ_recovery_rate", 0.005f, CVar.SERVERONLY);
+
+    /// <summary>The share of its max under which an organ no longer recovers by itself and needs cryo or surgery.</summary>
+    public static readonly CVarDef<float> OrganRecoveryAbove =
+        CVarDef.Create("wolfmed.organ_recovery_above", 0.5f, CVar.SERVERONLY);
+
+    /// <summary>What organ recovery is multiplied by while the body sleeps or lies in a healing bed.</summary>
+    public static readonly CVarDef<float> OrganRecoveryRestMultiplier =
+        CVarDef.Create("wolfmed.organ_recovery_rest_multiplier", 4f, CVar.SERVERONLY);
+
+    /// <summary>Seconds without a shock after which a body's run of failed shocks is forgotten.</summary>
+    public static readonly CVarDef<float> DefibStreakSeconds =
+        CVarDef.Create("wolfmed.defib_streak_seconds", 60f, CVar.SERVERONLY);
+
     /// <summary>The autodoc's vital alarm: the monitor beep over a failing occupant. False silences it.</summary>
     public static readonly CVarDef<bool> AutodocAlarm =
         CVarDef.Create("wolfmed.autodoc_alarm", true, CVar.SERVERONLY);

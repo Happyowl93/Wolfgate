@@ -59,6 +59,7 @@ Skipped ("dirty-disposed").
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOpticsSystem.cs`](Body/WolfmedOpticsSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOrganConsequenceSystem.cs`](Body/WolfmedOrganConsequenceSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOrganFailureSystem.cs`](Body/WolfmedOrganFailureSystem.cs)
+- [`Content.Server/_WG/Wolfmed/Body/WolfmedOrganRecoverySystem.cs`](Body/WolfmedOrganRecoverySystem.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedOrganThresholdSystem.cs`](Body/WolfmedOrganThresholdSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Body/WolfmedPartCeilingSystem.cs`](Body/WolfmedPartCeilingSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Commands/DamageCommand.Wolfmed.cs`](Commands/DamageCommand.Wolfmed.cs)
@@ -92,6 +93,7 @@ Skipped ("dirty-disposed").
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedChoiceEui.cs`](Life/WolfmedChoiceEui.cs)
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedConditionEmoteComponent.cs`](Life/WolfmedConditionEmoteComponent.cs)
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedConditionEmoteSystem.cs`](Life/WolfmedConditionEmoteSystem.cs)
+- [`Content.Server/_WG/Wolfmed/Life/WolfmedDefibStreakComponent.cs`](Life/WolfmedDefibStreakComponent.cs)
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedDormantSystem.cs`](Life/WolfmedDormantSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedDyingActionsSystem.cs`](Life/WolfmedDyingActionsSystem.cs)
 - [`Content.Server/_WG/Wolfmed/Life/WolfmedExecutionSystem.Confirm.cs`](Life/WolfmedExecutionSystem.Confirm.cs)
@@ -230,6 +232,7 @@ Skipped ("dirty-disposed").
 - [`Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedCoolOverheating.cs`](../../../Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedCoolOverheating.cs)
 - [`Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendBrain.cs`](../../../Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendBrain.cs)
 - [`Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendEyes.cs`](../../../Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendEyes.cs)
+- [`Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendOrgans.cs`](../../../Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedMendOrgans.cs)
 - [`Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedTreatInfection.cs`](../../../Content.Shared/_WG/Wolfmed/EntityEffects/WolfmedTreatInfection.cs)
 - [`Content.Shared/_WG/Wolfmed/Examine/WolfmedLookPrototypes.cs`](../../../Content.Shared/_WG/Wolfmed/Examine/WolfmedLookPrototypes.cs)
 - [`Content.Shared/_WG/Wolfmed/Examine/WolfmedLookReport.cs`](../../../Content.Shared/_WG/Wolfmed/Examine/WolfmedLookReport.cs)
@@ -459,6 +462,7 @@ Skipped ("dirty-disposed").
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMakeshiftTourniquetTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMakeshiftTourniquetTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMannitolTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMannitolTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMechanicalWoundTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMechanicalWoundTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalLoopPassTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalLoopPassTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalPatchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalPatchTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMissingFootTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMissingFootTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMultiToolSurgeryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMultiToolSurgeryTest.cs)
@@ -1309,6 +1313,7 @@ Skipped ("dirty-disposed").
   - M1a
   - HOOK 12, revival has to agree with whatever decides death (HOOK 11).
   - no return prompt for a shock that did not restart a Wolfmed heart
+  - a Wolfmed shock that failed says nothing of the mind; another shock may still work
 - [`Content.Server/Medical/HealingSystem.cs`](../../Medical/HealingSystem.cs)
   - ordering before CableSystem
   - HOOK 8, wound-host call sites below
@@ -2054,6 +2059,7 @@ Skipped ("dirty-disposed").
   - playtest 5: ahead of the standard kit, a splint, an epinephrine pen and a painkiller
   - playtest 5: the combat kit had no tourniquet. Thirteen of its fourteen cells.
 - [`Resources/Prototypes/Catalog/VendingMachines/Inventories/medical.yml`](../../../Resources/Prototypes/Catalog/VendingMachines/Inventories/medical.yml)
+  - a chassis's blood pack, as the wall NanoMed stocks it
   - W7: the only cure for a spread infection (W5).
   - W7: the only treatment for charring (W4).
   - the topical way to clean a wound (W5 antiseptics work by touch).
@@ -2200,6 +2206,7 @@ Skipped ("dirty-disposed").
 - [`Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml`](../../../Resources/Prototypes/Reagents/Consumable/Drink/drinks.yml): GORE: a mop's water takes Wolfmed's blood off the tile, wall splats and its own floor decals
 - [`Resources/Prototypes/Reagents/medicine.yml`](../../../Resources/Prototypes/Reagents/medicine.yml)
   - PROTO I: Onyx's \<Onyx-PartPain> block on Bicaridine. Group is Medicine, not Onyx's
+  - cryogenics mends damaged organs, at any damage short of failure
   - CONSC: painkiller tier. Stimulant: this is what an emergency medipen already carries,
   - mends eyes hurt by trauma, not only by flashes
   - restores a damaged brain that still works, as its description says
