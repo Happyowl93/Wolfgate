@@ -1,6 +1,6 @@
 // A personal shield drawn as a hex lattice pulled tight over the wearer's sprite, as a post-shader pass on it.
 // Everything is worked out per sprite pixel, so the lattice stays crisp pixel art at any zoom.
-// UV2 runs over the pass's box from its bottom-left; the sprite sits inside it with `margin` to spare on each side.
+// UV2 runs over the pass's box from its bottom-left; the sprite's texture covers `sprite_box` inside it.
 light_mode unshaded;
 
 uniform highp float form;       // 0..1: how far the field has wrapped up the body from the feet
@@ -10,8 +10,8 @@ uniform highp float presence;   // 0..1: how much of an idle field shows; below 
 uniform highp vec4 field_color;
 uniform highp float brightness;
 uniform highp float flare;      // 0..1: a hit just landed somewhere on the field
-uniform highp vec2 sprite_px;   // the sprite's size in its own pixels
-uniform highp float margin;
+uniform highp vec2 sprite_px;   // the sprite's size in its texture's pixels, whatever its scale
+uniform highp vec4 sprite_box;  // where that texture is drawn in UV2: xy its bottom-left, zw its size
 uniform highp float time;
 // One ripple each: xy its centre in sprite pixels, z its spread in pixels (negative = melee pass-through), w its age from 0 to 1 (1 is spent).
 uniform highp vec4 hit0;
@@ -89,10 +89,10 @@ void fragment() {
 
     // One sprite pixel in texture coordinates. Its sign carries any flip between the texture and the box.
     highp vec2 perBox = vec2(dFdx(UV.x) / dFdx(UV2.x), dFdy(UV.y) / dFdy(UV2.y));
-    highp vec2 texel = perBox * (1.0 - 2.0 * margin) / sprite_px;
+    highp vec2 texel = perBox * sprite_box.zw / sprite_px;
 
     // This fragment in sprite pixels from the sprite's bottom-left, snapped to the pixel's centre.
-    highp vec2 sp = (UV2 - margin) / (1.0 - 2.0 * margin) * sprite_px;
+    highp vec2 sp = (UV2 - sprite_box.xy) / sprite_box.zw * sprite_px;
     highp vec2 px = floor(sp) + 0.5;
     highp vec2 at = UV + (px - sp) * texel;
     highp float height = px.y / sprite_px.y;

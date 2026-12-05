@@ -57,11 +57,11 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
     private const float MinPartRipple = 3f;
     private const float MaxPartRipple = 12f;
 
-    /// <summary>
-    /// Share of a post-shader pass's box on each side outside the sprite: the engine renders the pass 1.25 times the
-    /// sprite's size on screen.
-    /// </summary>
-    private const float Margin = (1f - 1f / 1.25f) / 2f;
+    /// <summary>How much larger than the sprite's screen box the engine makes a post-shader pass's box.</summary>
+    private const float PassScale = 1.25f;
+
+    /// <summary>Share of the pass's box on each side outside the sprite, until a draw places it exactly.</summary>
+    private const float Margin = (1f - 1f / PassScale) / 2f;
 
     private readonly List<EntityUid> _done = new();
 
@@ -70,6 +70,7 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
         base.Initialize();
         SubscribeNetworkEvent<WGEnergyShieldHitEvent>(OnHit);
         SubscribeLocalEvent<WGEnergyShieldSkinComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<WGEnergyShieldSkinComponent, BeforePostShaderRenderEvent>(OnBeforeDraw);
     }
 
     private void OnHit(WGEnergyShieldHitEvent ev)
@@ -178,10 +179,7 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
         UpdatePresence(skin, shield, form, collapse > 0f || disperse > 0f, now, frameTime);
 
         var shader = skin.Shader ??= _prototypes.Index(SkinShader).InstanceUnique();
-        var bounds = _sprite.GetLocalBounds((uid, sprite));
-        if (bounds.Width <= 0f || bounds.Height <= 0f)
-            bounds = Box2.CenteredAround(Vector2.Zero, Vector2.One);
-        var size = bounds.Size * EyeManager.PixelsPerMeter;
+        var art = ArtBounds((uid, sprite));
 
         shader.SetParameter("form", form);
         shader.SetParameter("presence", skin.Presence);
@@ -190,10 +188,11 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
         shader.SetParameter("field_color", skin.Color);
         shader.SetParameter("brightness", Brightness(shield));
         shader.SetParameter("flare", Flare(shield, now));
-        shader.SetParameter("sprite_px", size);
-        shader.SetParameter("margin", Margin);
+        // Each draw places the sprite exactly (OnBeforeDraw); these stand in for a draw that doesn't say.
+        shader.SetParameter("sprite_px", art.Size * EyeManager.PixelsPerMeter);
+        shader.SetParameter("sprite_box", new Vector4(Margin, Margin, 1f - 2f * Margin, 1f - 2f * Margin));
         shader.SetParameter("time", (float) (_timing.RealTime.TotalSeconds % 600d));
-        SetHits((uid, skin, sprite), shader, bounds, now);
+        SetHits((uid, skin, sprite), shader, art, now);
 
         if (!_sprite.HasPostShader((uid, sprite), Pass))
         {
@@ -201,10 +200,76 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
             _sprite.SetPostShader((uid, sprite), new SpriteComponent.PostShaderArgs(Pass, shader)
             {
                 Before = new[] { "Stealth" },
+                RaiseShaderEvent = true,
             });
         }
 
         return true;
+    }
+
+    /// <summary>The sprite's layers before its scale, in metres from its origin: its texture pixels, 32 to a metre.</summary>
+    private Box2 ArtBounds(Entity<SpriteComponent> sprite)
+    {
+        var bounds = _sprite.GetLocalBounds(sprite);
+        var scale = Vector2.Abs(sprite.Comp.Scale);
+        if (bounds.Width <= 0f || bounds.Height <= 0f || scale.X <= 0f || scale.Y <= 0f)
+            return Box2.CenteredAround(Vector2.Zero, Vector2.One);
+
+        // The engine scales the layers' bounds about their centre.
+        return bounds.Scale(Vector2.One / scale);
+    }
+
+    /// <summary>
+    /// Tells the shader where the sprite's texture pixels land in this draw's pass box, so the rim follows them at any
+    /// character scale, zoom or position. Mirrors how the engine sizes and places that box around the sprite.
+    /// </summary>
+    private void OnBeforeDraw(Entity<WGEnergyShieldSkinComponent> ent, ref BeforePostShaderRenderEvent args)
+    {
+        if (args.Id != Pass)
+            return;
+
+        var sprite = args.Sprite;
+        var scale = Vector2.Abs(sprite.Scale);
+        if (scale.X <= 0f || scale.Y <= 0f)
+            return;
+
+        var (position, rotation) = _transform.GetWorldPositionRotation(ent);
+        var eyeRotation = args.Viewport.Eye?.Rotation ?? Angle.Zero;
+        var toScreen = args.Viewport.GetWorldToLocalMatrix();
+
+        // The engine's box: its sprite bounds on screen, scaled up and rounded to even pixels around a truncated centre.
+        var bounds = toScreen.TransformBox(_sprite.CalculateBounds((ent, sprite), position, rotation, eyeRotation));
+        var size = (Vector2i) (bounds.Size * PassScale).Rounded();
+        size += new Vector2i(size.X % 2, size.Y % 2);
+        if (size.X <= 0 || size.Y <= 0)
+            return;
+
+        var topLeft = (Vector2i) bounds.Center - size / 2;
+
+        // Where the texture is drawn: the layers scaled about the sprite's origin, placed as the engine places bounds.
+        var art = ArtBounds((ent, sprite));
+        var drawnRotation = sprite.NoRotation ? sprite.Rotation - eyeRotation : sprite.Rotation + rotation;
+        var origin = position + (sprite.NoRotation
+            ? (-eyeRotation).RotateVec(sprite.Offset)
+            : rotation.RotateVec(sprite.Offset));
+        var local = new Box2(art.BottomLeft * scale, art.TopRight * scale);
+        var drawn = toScreen.TransformBox(new Box2Rotated(local.Translated(origin), drawnRotation, origin));
+
+        // The box's UV runs from its bottom-left upwards; screen y runs down.
+        var box = new Vector4(
+            (drawn.Left - topLeft.X) / size.X,
+            (topLeft.Y + size.Y - drawn.Top) / size.Y,
+            drawn.Width / size.X,
+            drawn.Height / size.Y);
+
+        // A body turned on its side, such as one lying down, shows its texture's width upright.
+        var screenRotation = sprite.NoRotation ? sprite.Rotation : sprite.Rotation + rotation + eyeRotation;
+        var pixels = art.Size * EyeManager.PixelsPerMeter;
+        if (MathF.Abs(MathF.Sin((float) screenRotation.Theta)) > 0.7f)
+            pixels = new Vector2(pixels.Y, pixels.X);
+
+        args.Shader.SetParameter("sprite_box", box);
+        args.Shader.SetParameter("sprite_px", pixels);
     }
 
     /// <summary>
@@ -256,16 +321,15 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
 
     /// <summary>
     /// Fills the shader's ripple slots with the newest hits, placed on their limbs as the sprite faces: on the part a
-    /// custom body draws for the limb, else where a human's would be. The shader measures from the bottom-left of the
-    /// sprite's scaled bounds, which needn't be centred on the entity.
+    /// custom body draws for the limb, else where a human's would be. The shader measures in texture pixels from the
+    /// bottom-left of the sprite's unscaled bounds, which needn't be centred on the entity.
     /// </summary>
-    private void SetHits(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, ShaderInstance shader, Box2 bounds,
+    private void SetHits(Entity<WGEnergyShieldSkinComponent, SpriteComponent> ent, ShaderInstance shader, Box2 art,
         TimeSpan now)
     {
-        var (uid, skin, sprite) = ent;
+        var (uid, skin, _) = ent;
         skin.Hits.RemoveAll(hit => (now - hit.At).TotalSeconds >= HitTime);
         var facing = (_transform.GetWorldRotation(uid) + _eye.CurrentEye.Rotation).GetCardinalDir();
-        var scale = Vector2.Abs(sprite.Scale);
 
         for (var i = 0; i < MaxHits; i++)
         {
@@ -287,8 +351,7 @@ public sealed partial class WGEnergyShieldSkinSystem : EntitySystem
                     radius = humanRadius;
                 }
 
-                var at = (local * scale - bounds.BottomLeft) * EyeManager.PixelsPerMeter;
-                radius *= (scale.X + scale.Y) / 2f;
+                var at = (local - art.BottomLeft) * EyeManager.PixelsPerMeter;
                 var age = (float) (now - hit.At).TotalSeconds / HitTime;
                 // Negative radius signals a melee blow parting through the field rather than a stopped shot.
                 var spread = hit.Through ? -radius : radius;
