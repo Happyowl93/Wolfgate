@@ -798,6 +798,10 @@ public sealed partial class CharacterStudioWindow
             return;
 
         var (slot, part) = _pickedAnchor;
+        // Picking the size it has would push an empty undo step and add an anchor that changes nothing.
+        if ((_doc.Body?.GetAnchor(slot, part)?.Scale ?? BodyRigRules.FullScale) == scale)
+            return;
+
         EditAnchor(_pickedAnchor, (body, anchor) =>
         {
             for (var f = 0; f < BodyRigRules.Facings; f++)

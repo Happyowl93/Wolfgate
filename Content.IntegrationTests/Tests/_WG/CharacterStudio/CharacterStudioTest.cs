@@ -2523,6 +2523,26 @@ public sealed class CharacterStudioTest : InteractionTest
         Assert.That(_window.Recoverable, Is.Null);
     }
 
+    /// <summary>A draft of an unfinished body, which validation passes over, still has its items' sizes checked.</summary>
+    [Test]
+    public async Task DraftsCheckItemSizes()
+    {
+        await Click("_customButton");
+        await Client.WaitAssertion(() =>
+        {
+            var holds = typeof(StudioDraft).GetMethod("Holds", BindingFlags.Static | BindingFlags.NonPublic, new[] { typeof(BodyRigData) })!;
+            var body = StudioDocument.Copy(Doc.Body!);
+            body.Parts.Clear();
+            body.Anchors.Clear();
+            body.Animations.Clear();
+            var head = StudioBody.Anchor(body, BodyRigAnchorSlot.Head, -1);
+            head.Scale = BodyRigRules.MaxScale;
+            Assert.That(holds.Invoke(null, new object[] { body }), Is.True, "A stepped size holds.");
+            head.Scale = BodyRigRules.MaxScale + 1;
+            Assert.That(holds.Invoke(null, new object[] { body }), Is.False, "A size off the steps doesn't.");
+        });
+    }
+
     /// <summary>Work that waits to be recovered outlives what is drawn meanwhile, and a lost connection keeps what is open.</summary>
     [Test]
     public async Task DraftsAreNotLost()
