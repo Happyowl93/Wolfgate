@@ -455,7 +455,6 @@ Skipped ("dirty-disposed").
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGameTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGameTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGoreTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGoreTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGunCauteryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedGunCauteryTest.cs)
-- [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedHeadshotTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedHeadshotTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedHealingTargetTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedHealingTargetTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedInfectionSpreadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedInfectionSpreadTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedInfectionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedInfectionTest.cs)
