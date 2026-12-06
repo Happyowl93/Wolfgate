@@ -19,8 +19,17 @@ public sealed partial class HumanoidProfileEditor
     private void UpdateCyborgDescription()
     {
         CloseCyborgDescriptionWindow();
-        CyborgDescriptionButton.Visible = _cfgManager.GetCVar(CCVars.FlavorText);
+        RefreshCyborgDescription();
         UpdateCyborgDescriptionButton();
+    }
+
+    /// <summary>Shows the button while descriptions are allowed, and closes the editor when they stop being.</summary>
+    private void RefreshCyborgDescription()
+    {
+        var allowed = _cfgManager.GetCVar(CCVars.FlavorText);
+        CyborgDescriptionButton.Visible = allowed;
+        if (!allowed)
+            CloseCyborgDescriptionWindow();
     }
 
     private void UpdateCyborgDescriptionButton()

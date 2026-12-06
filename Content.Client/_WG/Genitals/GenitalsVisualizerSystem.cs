@@ -141,6 +141,7 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
 
         _consentManager.OnServerDataLoaded += RefreshAll;
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, _ => _refreshPending = true);
+        Subs.CVar(_cfg, MarkingGlowCVars.Enabled, _ => _refreshPending = true);
     }
 
     public override void Shutdown()
@@ -549,8 +550,14 @@ public sealed partial class GenitalsVisualizerSystem : EntitySystem
         genitals.LastHiddenUndergarments = hidden;
 
         // A rebuild in progress asks IsUndergarmentHidden itself, so it draws this value already.
-        if (!_refreshing)
-            RebuildMarkings(uid);
+        if (_refreshing)
+            return;
+
+        RebuildMarkings(uid);
+        // A custom body is put on anew, which redraws its organs' front layers without their glow. The redraw finds the
+        // removals unchanged, so it doesn't rebuild again.
+        if (_bodyRig.IsWorn(uid))
+            QueueVisuals(uid);
     }
 
     private void RebuildMarkings(EntityUid uid)

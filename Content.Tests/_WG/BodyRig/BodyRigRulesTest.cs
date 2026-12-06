@@ -681,7 +681,7 @@ public sealed class BodyRigRulesTest
         foreach (var (slot, scale) in new[]
                  {
                      (BodyRigAnchorSlot.Head, 25), (BodyRigAnchorSlot.Head, 225), (BodyRigAnchorSlot.Head, 110),
-                     (BodyRigAnchorSlot.Back, 75), (BodyRigAnchorSlot.Hair, 150),
+                     (BodyRigAnchorSlot.Back, 75), (BodyRigAnchorSlot.Belt, 75), (BodyRigAnchorSlot.Hair, 150),
                  })
         {
             var bad = Simple();

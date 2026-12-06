@@ -25,7 +25,7 @@ Any kind but decoration, the torso and the head can be given abilities: **Holds*
 (a tail to walk on), at most four of each. A body that nothing carries is slower (`wg.body_rig.legless_speed`). Any part can have a gear mount (`GearMounts`). Anchors move, turn, flip and hide rigid items, hair, held items, mounted gear and anatomy, per facing and per frame.
 They also draw items larger or smaller, from 50% to 200% in steps of 25, in every facing and frame alike: helmets of
 any kind follow the head's. Hair and anatomy keep their size, and what can be a weapon (held items, the back, suit
-storage) is never made smaller.
+storage, the belt) is never made smaller.
 Anatomy can be on any part, shown from any side and drawn in front of or behind its part; a body that says nothing of it
 has it where its shape suggests (`BodyRigAnatomy`). Saving stores the body
 under its hash in the player's library (`wg.body_rig.library_limit`), for one character or for all of them, and the

@@ -659,7 +659,7 @@ public sealed partial class CharacterStudioWindow
 
         _anchorScale.SelectId(standing?.Scale ?? BodyRigRules.FullScale);
         var tooltip = Loc.GetString("wg-character-studio-anchor-scale-tooltip");
-        if (BodyRigRules.MustShow(slot))
+        if (BodyRigRules.CanHoldWeapon(slot))
             tooltip += "\n" + Loc.GetString("wg-character-studio-anchor-scale-must-show");
 
         Allow(_anchorScale, tooltip, PoseFrame != null ? Loc.GetString("wg-character-studio-reason-scale-standing") : null);
@@ -806,19 +806,29 @@ public sealed partial class CharacterStudioWindow
         {
             for (var f = 0; f < BodyRigRules.Facings; f++)
             {
-                var before = new BodyRigPlace();
-                before.Add(anchor, f);
-                var after = before;
-                after.Scale = scale;
+                var place = new BodyRigPlace();
+                place.Add(anchor, f);
                 var middle = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, f).Middle
                              - new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
-                var by = before.Put(middle) - after.Put(middle);
-                anchor.X[f] += (int) MathF.Round(by.X);
-                anchor.Y[f] += (int) MathF.Round(by.Y);
+                // Each size's shift is rounded from full size, so going back to a size puts the item back where it was.
+                var by = Shift(place, middle, scale) - Shift(place, middle, anchor.Scale);
+                anchor.X[f] += by.X;
+                anchor.Y[f] += by.Y;
             }
 
             anchor.Scale = scale;
         });
+    }
+
+    /// <summary>How far an item at a size is moved from where it is at full size, so its middle stays put.</summary>
+    private static Vector2i Shift(BodyRigPlace place, Vector2 middle, int scale)
+    {
+        var full = place;
+        full.Scale = 0;
+        var at = place;
+        at.Scale = scale;
+        var by = full.Put(middle) - at.Put(middle);
+        return new Vector2i((int) MathF.Round(by.X), (int) MathF.Round(by.Y));
     }
 
     private void FillMarking(StudioMarking marking)

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Content.Shared._WG.Genitals;
@@ -26,8 +25,13 @@ public sealed class MarkingGlowRulesTest
                 "keys stay, markings not worn go, and the rest is sorted without repeats");
             Assert.That(MarkingGlowRules.Clean(glow), Does.Contain("Gone"), "without a worn list every ID stays");
             Assert.That(MarkingGlowRules.Clean(null), Is.Empty);
-            // Every drawn organ has a key, and the womb, which is never drawn, has none.
-            Assert.That(Enum.GetValues<GenitalSlot>().Select(GenitalGlow.KeyOf).Where(key => key != null).All(key => MarkingGlowRules.IsKey(key!)), Is.True);
+            // Every drawn organ has its own key, and the womb, which is never drawn, has none.
+            Assert.That(GenitalGlow.KeyOf(GenitalSlot.Breasts), Is.EqualTo(MarkingGlowRules.Breasts));
+            Assert.That(GenitalGlow.KeyOf(GenitalSlot.Penis), Is.EqualTo(MarkingGlowRules.Penis));
+            Assert.That(GenitalGlow.KeyOf(GenitalSlot.Testicles), Is.EqualTo(MarkingGlowRules.Testicles));
+            Assert.That(GenitalGlow.KeyOf(GenitalSlot.Vagina), Is.EqualTo(MarkingGlowRules.Vagina));
+            Assert.That(new[] { MarkingGlowRules.Breasts, MarkingGlowRules.Penis, MarkingGlowRules.Testicles, MarkingGlowRules.Vagina }
+                .All(MarkingGlowRules.IsKey), Is.True);
             Assert.That(GenitalGlow.KeyOf(GenitalSlot.Womb), Is.Null);
             Assert.That(MarkingGlowRules.Clean(Enumerable.Range(0, 200).Select(i => $"M{i}")), Has.Count.EqualTo(MarkingGlowRules.MaxEntries));
         });

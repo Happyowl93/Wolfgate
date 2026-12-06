@@ -177,10 +177,16 @@ public static class BodyRigRules
         return slot != BodyRigAnchorSlot.Hair && !IsAnatomy(slot);
     }
 
-    /// <summary>The smallest an item in a slot can be drawn. One that must be seen, as it can be a weapon, is never smaller.</summary>
+    /// <summary>Whether a slot can hold a weapon: what must be seen, and the belt, where a sidearm can be worn.</summary>
+    public static bool CanHoldWeapon(BodyRigAnchorSlot slot)
+    {
+        return MustShow(slot) || slot == BodyRigAnchorSlot.Belt;
+    }
+
+    /// <summary>The smallest an item in a slot can be drawn. One that can be a weapon is never smaller.</summary>
     public static int MinScaleOf(BodyRigAnchorSlot slot)
     {
-        return MustShow(slot) ? FullScale : MinScale;
+        return CanHoldWeapon(slot) ? FullScale : MinScale;
     }
 
     /// <summary>Whether an item in a slot can be drawn at a size.</summary>

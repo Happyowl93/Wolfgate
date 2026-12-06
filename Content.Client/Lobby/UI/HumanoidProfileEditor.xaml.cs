@@ -774,6 +774,7 @@ namespace Content.Client.Lobby.UI
             // }
             DescriptionBox.Visible = _cfgManager.GetCVar(CCVars.FlavorText);
             // WOLFGATE END
+            RefreshCyborgDescription(); // WOLFGATE(Cyborgs): the cyborg description follows the same setting
         }
 
         /// <summary>
