@@ -32,7 +32,7 @@ night vision and the ghost xeno HUD toggle. Each cut is a `WOLFGATE:` comment wh
 Port notes and API differences are in `Docs/_WG/Xenonids/PORT_BRIEF.md`.
 
 Against Wolfmed: RMC's split Brute fell under every Wolfmed wound threshold, so xeno damage is concentrated by type.
-Claws are 80% Slash and 20% Piercing; tail stabs, jabs, impale, pierce, spikes and headbite are Piercing; pounce,
+Claws are 80% Slash and 20% Piercing; tail stabs, jabs, impale, pierce and headbite are Piercing; pounce,
 flurry, rend, blitz and eviscerate are Slash; dislocate, smackdown, fling and the king's stomp are Blunt. Claws carry
 armour penetration by tier (0.15 at tier 2, 0.3 at tier 3, 0.4 for the queen and king), and every xeno hit is a
 Wolfmed `Claw` hit (`WolfmedDamageCause` on `CMXenoMelee`), which leaves the claw laceration. Headbite and the

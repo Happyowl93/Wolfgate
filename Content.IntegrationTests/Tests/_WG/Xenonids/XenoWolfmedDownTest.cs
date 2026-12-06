@@ -5,12 +5,14 @@ using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 using Content.Server._WG.Wolfmed.Consciousness;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Consciousness;
+using Content.Shared._WG.Wolfmed.Wounds;
 using Content.Shared._WG.Xenonids;
 using Content.Shared._WG.Xenonids.Headbite;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.DoAfter;
 using Content.Shared.Inventory;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
@@ -41,8 +43,8 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
     /// One claw a second round the body, on a fresh human each way, bare or in a T2 or T3 suit: the claws as they ship,
     /// and the same total as RMC's split Brute with no claw cause or penetration, which is what they did before.
     /// </summary>
-    // Measured, then one hit of slack each. Now / split Brute: drone 7/10, 13/16, 15/20; warrior 3/5, 7/11, 9/13;
-    // ravager 3/4, 4/9, 4/10; horror (its own claws without the cause and penetration) 7/11, 11/23, 13/24.
+    // Measured, then one hit of slack each. Now / split Brute: drone 7/10, 13/16, 15/20; warrior 3/7, 7/11, 9/13;
+    // ravager 3/5, 4/9, 4/10; horror (its own claws without the cause and penetration) 7/11, 11/23, 13/26.
     [TestCase("CMXenoDrone", "", 8)]
     [TestCase("CMXenoDrone", "ClothingOuterHardsuitM82c", 14)]
     [TestCase("CMXenoDrone", "ClothingOuterHardsuitM86", 16)]
@@ -70,7 +72,7 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
         });
     }
 
-    /// <summary>A Downed body stays alive to the mob state, and Headbite takes it all the same.</summary>
+    /// <summary>A Downed body stays alive to the mob state, and Headbite takes it all the same; a corpse it doesn't.</summary>
     [Test]
     public async Task HeadbiteTakesADownedTargetTest()
     {
@@ -94,6 +96,12 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
             Assert.That(SEntMan.System<MobStateSystem>().IsCritical(body), Is.False);
             Assert.That(headbite.IsHeadbiteable(body), Is.True);
         });
+
+        await Server.WaitPost(() => SEntMan.System<MobStateSystem>().ChangeMobState(body, MobState.Dead));
+        await RunSeconds(1);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(headbite.IsHeadbiteable(body), Is.False, "a corpse, Unconscious to Wolfmed, was headbiteable."));
     }
 
     /// <summary>A Downed body a xeno or fleshbeast is pulling can't struggle free: resisting starts no struggle.</summary>
@@ -140,6 +148,9 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
         {
             body = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
             xeno = SEntMan.SpawnEntity(xenoProto, map.GridCoords);
+            // The old claws were plain unarmed hits: the attacker as the tool, without the Claw cause.
+            if (splitBrute)
+                SEntMan.RemoveComponent<WolfmedDamageCauseComponent>(xeno);
             if (armor != "")
             {
                 var suit = SEntMan.SpawnEntity(armor, map.GridCoords);
@@ -163,7 +174,7 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
                     var old = SEntMan.HasComponent<XenoComponent>(xeno)
                         ? new DamageSpecifier(brute, weapon.Damage.GetTotal())
                         : weapon.Damage;
-                    damageable.TryChangeDamage(body, old, origin: xeno, targetPart: part);
+                    damageable.TryChangeDamage(body, old, origin: xeno, targetPart: part, tool: xeno);
                 }
                 else
                 {

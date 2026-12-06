@@ -251,7 +251,7 @@ wolfmed-treatment-step-wolfmed-avulsion-wound-3 = Clean it with antiseptic. A bi
 wolfmed-treatment-step-wolfmed-avulsion-wound-4 = Expect a scar. Scars are a record, not an injury.
 
 wolfmed-treatment-short-wolfmed-claw-laceration-wound = Claw gashes. They bleed hard, keep hurting until they are closed, and infect readily.
-wolfmed-treatment-step-wolfmed-claw-laceration-wound-1 = Press gauze on the part until the bleeding stops.
+wolfmed-treatment-step-wolfmed-claw-laceration-wound-1 = Press gauze on the part until the bleeding stops. Deep claws often cut an artery too, and gauze won't stop that: treat it first.
 wolfmed-treatment-step-wolfmed-claw-laceration-wound-2 = Suture it closed, medicated or plain. The pain eases once it is.
 wolfmed-treatment-step-wolfmed-claw-laceration-wound-3 = Clean it with antiseptic. Whatever the claws last went through is now in it.
 wolfmed-treatment-step-wolfmed-claw-laceration-wound-4 = Expect a scar. Scars are a record, not an injury.

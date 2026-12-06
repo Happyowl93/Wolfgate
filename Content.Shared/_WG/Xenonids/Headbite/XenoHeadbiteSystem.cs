@@ -110,12 +110,13 @@ public sealed partial class XenoHeadbiteSystem : EntitySystem
 
     /// <summary>
     /// Whether a target is down enough to headbite: critical or unconscious, as in RMC, or Downed under Wolfmed, whose
-    /// critical state starts only at unconsciousness.
+    /// critical state starts only at unconsciousness. Never the dead, whom Wolfmed also counts as Unconscious.
     /// </summary>
     public bool IsHeadbiteable(EntityUid target)
     {
         return _mobState.IsCritical(target) ||
                _status.HasStatusEffect(target, Unconsciousness) ||
+               !_mobState.IsDead(target) &&
                TryComp(target, out WolfmedConsciousnessComponent? consciousness) &&
                consciousness.State != WolfmedConsciousness.Up;
     }

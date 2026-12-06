@@ -316,11 +316,11 @@
     clawType: VerySharp
   - type: XenoSpikeShield
     spikeDamage:
-      types:
-        Piercing: 15
+      groups:
+        Brute: 15
   - type: XenoSpikeShed
     shardDamage:
-      types:
-        Piercing: 20
+      groups:
+        Brute: 20
   - type: XenoHidden
   # WOLFGATE: cut RMCActionOrder
