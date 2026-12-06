@@ -407,7 +407,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
                     return false;
 
                 if (IsNpc(attacker))
-                    return true;
+                    return !(TryComp<StaminaComponent>(attacker, out var npcStamina) && npcStamina.Critical);
 
                 var cost = LightSwingCost(attacker, weapon, combatant);
                 if (CanAfford(attacker, cost))
@@ -434,7 +434,10 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
             var cost = IsNpc(attacker) ? 0f : LightSwingCost(attacker, weapon, combatant) * swings;
             if (cost > 0f)
+            {
                 _stamina.TakeStaminaDamage(attacker, cost, visual: false, immediate: false);
+                Exert(combatant);
+            }
 
             combatant.LightChain += swings;
             combatant.LightChainResetAt = now +
@@ -460,7 +463,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         }
 
         combatant.Releasing = false;
-        Exert(combatant);
+        // A free light swing spends nothing, so it doesn't hold off catching breath.
+        if (attack is not LightAttackEvent)
+            Exert(combatant);
         if (_timing.CurTime < combatant.RiposteUntil)
             combatant.RiposteUntil = TimeSpan.Zero;
 
@@ -524,8 +529,8 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     }
 
     /// <summary>
-    /// An awake NPC. Its light swings are free: it can't pace its stamina, so a cost only stalled its swings until they
-    /// landed mid-step.
+    /// An awake NPC. Its light swings are free, though not while stamina-critical: it can't pace its stamina, so a cost
+    /// only stalled its swings until they landed mid-step.
     /// </summary>
     private bool IsNpc(EntityUid uid)
     {

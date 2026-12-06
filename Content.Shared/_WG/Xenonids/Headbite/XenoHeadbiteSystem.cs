@@ -114,9 +114,11 @@ public sealed partial class XenoHeadbiteSystem : EntitySystem
     /// </summary>
     public bool IsHeadbiteable(EntityUid target)
     {
+        if (_mobState.IsDead(target))
+            return false;
+
         return _mobState.IsCritical(target) ||
                _status.HasStatusEffect(target, Unconsciousness) ||
-               !_mobState.IsDead(target) &&
                TryComp(target, out WolfmedConsciousnessComponent? consciousness) &&
                consciousness.State != WolfmedConsciousness.Up;
     }

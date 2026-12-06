@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Tests._WG.Wolfmed;
 using Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 using Content.Server._WG.Wolfmed.Consciousness;
+using Content.Server.NPC.HTN;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Wounds;
@@ -43,8 +44,8 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
     /// One claw a second round the body, on a fresh human each way, bare or in a T2 or T3 suit: the claws as they ship,
     /// and the same total as RMC's split Brute with no claw cause or penetration, which is what they did before.
     /// </summary>
-    // Measured, then one hit of slack each. Now / split Brute: drone 7/10, 13/16, 15/20; warrior 3/7, 7/11, 9/13;
-    // ravager 3/5, 4/9, 4/10; horror (its own claws without the cause and penetration) 7/11, 11/23, 13/26.
+    // Measured, then one hit of slack each. Now / split Brute: drone 7/10, 13/16, 15/19; warrior 3/6, 7/11, 9/13;
+    // ravager 3/5, 4/9, 4/10; horror (its own claws without the cause and penetration) 8/12, 13/25, 14/30.
     [TestCase("CMXenoDrone", "", 8)]
     [TestCase("CMXenoDrone", "ClothingOuterHardsuitM82c", 14)]
     [TestCase("CMXenoDrone", "ClothingOuterHardsuitM86", 16)]
@@ -54,9 +55,9 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
     [TestCase("CMXenoRavager", "", 4)]
     [TestCase("CMXenoRavager", "ClothingOuterHardsuitM82c", 5)]
     [TestCase("CMXenoRavager", "ClothingOuterHardsuitM86", 5)]
-    [TestCase("MobLetoferolHorror", "", 8)]
-    [TestCase("MobLetoferolHorror", "ClothingOuterHardsuitM82c", 12)]
-    [TestCase("MobLetoferolHorror", "ClothingOuterHardsuitM86", 14)]
+    [TestCase("MobLetoferolHorror", "", 9)]
+    [TestCase("MobLetoferolHorror", "ClothingOuterHardsuitM82c", 14)]
+    [TestCase("MobLetoferolHorror", "ClothingOuterHardsuitM86", 15)]
     public async Task ClawsDownAHumanTest(string clawer, string armor, int most)
     {
         var map = await CreateTestMap();
@@ -116,6 +117,7 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
         {
             body = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
             puller = SEntMan.SpawnEntity(clawer, map.GridCoords);
+            SEntMan.RemoveComponent<HTNComponent>(puller);
             SEntMan.System<WolfmedConsciousnessSystem>().SetExternalPressure(body, "test", 0.75f);
         });
         await RunSeconds(1);
@@ -148,6 +150,8 @@ public sealed class XenoWolfmedDownTest : WolfmedGameTest
         {
             body = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
             xeno = SEntMan.SpawnEntity(xenoProto, map.GridCoords);
+            // Its own AI would land blows the count doesn't see.
+            SEntMan.RemoveComponent<HTNComponent>(xeno);
             // The old claws were plain unarmed hits: the attacker as the tool, without the Claw cause.
             if (splitBrute)
                 SEntMan.RemoveComponent<WolfmedDamageCauseComponent>(xeno);
