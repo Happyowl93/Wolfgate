@@ -65,6 +65,11 @@ public sealed partial class CharacterStudioWindow
     private CheckBox _anchorHides = default!;
     private CheckBox _anchorFlips = default!;
 
+    /// <summary>How large the item is drawn, by percent as the option's id; with its label, for what can't be scaled.</summary>
+    private OptionButton _anchorScale = default!;
+
+    private Control _anchorScaleRow = default!;
+
     /// <summary>What only anatomy has: the part it is on, the side it shows, what it is drawn over and its own place.</summary>
     private Control _anatomy = default!;
 
@@ -329,6 +334,9 @@ public sealed partial class CharacterStudioWindow
             on => EditAnchor(anchor => anchor.Hides[Facing] = on));
         _anchorFlips = Check("wg-character-studio-anchor-flips", "wg-character-studio-anchor-flips-tooltip", false,
             on => Repivot(anchor => anchor.Flips[Facing] = on));
+        _anchorScale = new OptionButton();
+        _anchorScale.OnItemSelected += args => ScaleAnchor(args.Id);
+        _anchorScaleRow = Field("wg-character-studio-anchor-scale", _anchorScale);
         _anchorTurn = Number(-MaxTurn, MaxTurn, TurnAnchor);
         _anchorTurn.HorizontalExpand = true;
         _anchorTurn.ToolTip = Loc.GetString("wg-character-studio-anchor-turn-tooltip");
@@ -381,6 +389,7 @@ public sealed partial class CharacterStudioWindow
                 _anchorTurn,
                 TurnButton("wg-character-studio-anchor-turn-right", RightAngle)),
             _anchorFlips,
+            _anchorScaleRow,
             Row(_anchorHides, _anchorHidden),
             Warning("wg-character-studio-anchor-rules"),
             _anatomy,
@@ -628,10 +637,32 @@ public sealed partial class CharacterStudioWindow
         var turn = anchor?.Turn[Facing] ?? 0;
         _anchorTurn.OverrideValue(turn > 180 ? turn - 360 : turn);
         _anchorFlips.Pressed = anchor?.Flips[Facing] ?? false;
+        FillScale(standing);
         FillAnatomy(body, standing, anchor);
         _anchorReset.Visible = PoseFrame != null;
         _anchorReset.Disabled = anchor == null;
         _anchorNote.SetMessage(Loc.GetString(PoseFrame != null ? "wg-character-studio-anchor-note-frame" : "wg-character-studio-anchor-note"));
+    }
+
+    private void FillScale(BodyRigAnchor? standing)
+    {
+        var slot = _pickedAnchor.Slot;
+        _anchorScaleRow.Visible = BodyRigRules.CanScale(slot);
+        if (!_anchorScaleRow.Visible)
+            return;
+
+        _anchorScale.Clear();
+        for (var scale = BodyRigRules.MinScaleOf(slot); scale <= BodyRigRules.MaxScale; scale += BodyRigRules.ScaleStep)
+        {
+            _anchorScale.AddItem(Loc.GetString("wg-character-studio-anchor-scale-value", ("percent", scale)), scale);
+        }
+
+        _anchorScale.SelectId(standing?.Scale ?? BodyRigRules.FullScale);
+        var tooltip = Loc.GetString("wg-character-studio-anchor-scale-tooltip");
+        if (BodyRigRules.MustShow(slot))
+            tooltip += "\n" + Loc.GetString("wg-character-studio-anchor-scale-must-show");
+
+        Allow(_anchorScale, tooltip, PoseFrame != null ? Loc.GetString("wg-character-studio-reason-scale-standing") : null);
     }
 
     private void FillAnatomy(BodyRigData body, BodyRigAnchor? standing, BodyRigAnchor? anchor)
@@ -757,6 +788,32 @@ public sealed partial class CharacterStudioWindow
             anchor.Y[Facing] = (int) MathF.Round(exact.Y);
             anchor.Clamp(body.Canvas);
             _turned = (_pickedAnchor, Facing, new Vector2i(anchor.X[Facing], anchor.Y[Facing]), exact);
+        });
+    }
+
+    /// <summary>Draws the picked item at a size in every facing, with the middle of its art left where it was.</summary>
+    private void ScaleAnchor(int scale)
+    {
+        if (!_anchorChoices.Contains(_pickedAnchor) || PoseFrame != null || !BodyRigRules.IsScale(_pickedAnchor.Slot, scale))
+            return;
+
+        var (slot, part) = _pickedAnchor;
+        EditAnchor(_pickedAnchor, (body, anchor) =>
+        {
+            for (var f = 0; f < BodyRigRules.Facings; f++)
+            {
+                var before = new BodyRigPlace();
+                before.Add(anchor, f);
+                var after = before;
+                after.Scale = scale;
+                var middle = _samples.Get(slot, part >= 0 ? body.Parts[part] : null, f).Middle
+                             - new Vector2(BodyRigRules.FrameSize, BodyRigRules.FrameSize) / 2;
+                var by = before.Put(middle) - after.Put(middle);
+                anchor.X[f] += (int) MathF.Round(by.X);
+                anchor.Y[f] += (int) MathF.Round(by.Y);
+            }
+
+            anchor.Scale = scale;
         });
     }
 

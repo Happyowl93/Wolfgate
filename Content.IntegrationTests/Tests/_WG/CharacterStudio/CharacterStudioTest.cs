@@ -2557,22 +2557,23 @@ public sealed class CharacterStudioTest : InteractionTest
             Doc.EditBody(body =>
             {
                 body.Parts.ForEach(part => part.Mount = string.Empty);
-                var walk = new BodyRigAnimation();
+                // The walk and as many poses as it takes, as no animation is longer than MaxFramesCap.
                 for (var i = 0; i < BodyRigRules.MaxRedrawn / 7 + 1; i++)
                 {
+                    if (i % BodyRigRules.MaxFramesCap == 0)
+                        body.Animations.Add(new BodyRigAnimation { Trigger = i == 0 ? BodyRigTrigger.Walk : BodyRigTrigger.Pose, Name = $"Pose {i}" });
+
                     var frame = new BodyRigFrame();
                     for (var part = 0; part < 7; part++)
                     {
                         frame.Parts.Add(new BodyRigFramePart { Part = part, Pixels = (byte[]) body.Parts[part].Pixels.Clone() });
                     }
 
-                    walk.Frames.Add(frame);
+                    body.Animations[^1].Frames.Add(frame);
                 }
-
-                body.Animations.Add(walk);
             });
             Assert.That(BodyRigRules.Validate(StudioDocument.Copy(Doc.Body!), BodyRigRules.Limits.Widest), Is.EqualTo("wg-body-rig-error-redrawn"));
-            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body?.Animations, Has.Count.EqualTo(1));
+            Assert.That(StudioDraft.Decode(StudioDraft.Of(Doc, "").Encode())?.Body?.Animations, Has.Count.EqualTo(Doc.Body!.Animations.Count));
             Doc.Undo();
             _window.Abandon();
             _window = Open();

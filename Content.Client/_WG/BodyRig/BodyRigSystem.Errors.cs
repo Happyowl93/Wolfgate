@@ -21,6 +21,7 @@ public sealed partial class BodyRigSystem
             ("pixels", limits.MinPixels),
             ("core", BodyRigRules.CoreMinimum(limits.MinPixels)),
             ("frames", BodyRigRules.MaxTotalFrames),
+            ("loopframes", BodyRigRules.MaxLoopFrames),
             ("redrawn", BodyRigRules.MaxRedrawn),
             ("budget", limits.Budget),
         };
