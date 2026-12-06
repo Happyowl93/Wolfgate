@@ -156,14 +156,16 @@ public static class BodyRigRules
         return slot is BodyRigAnchorSlot.Hand or BodyRigAnchorSlot.Back or BodyRigAnchorSlot.SuitStorage;
     }
 
-    /// <summary>An item's size as drawn, in percent.</summary>
+    /// <summary>The size, in percent, of an item drawn as its art is.</summary>
     public const int FullScale = 100;
 
-    /// <summary>The smallest and largest an item can be drawn, in percent, and the steps between.</summary>
+    /// <summary>The smallest an item can be drawn, in percent.</summary>
     public const int MinScale = 50;
 
+    /// <summary>The largest an item can be drawn, in percent.</summary>
     public const int MaxScale = 200;
 
+    /// <summary>The steps, in percent, an item's size is picked in.</summary>
     public const int ScaleStep = 25;
 
     /// <summary>

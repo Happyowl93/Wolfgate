@@ -70,7 +70,8 @@ a new rule gets a line there and its strings under `wg-body-rig-stat` in `body-r
 nothing.
 
 What a body may cost in points is `wg.body_rig.budget` (0: anything), and what hands, legs and the large canvas cost is
-`Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most 512 KB, and
+`Resources/Prototypes/_WG/BodyRig/costs.yml`, all zero until somebody sets it. An encoded body is at most `wg.body_rig.max_size_kib` (1024 KiB; refusals say how
+large it is), and
 its loops take at most 128 sheets. A client is sent at most 16 MB of bodies at once and 250 KB a second after that; what
 it doesn't get it asks for again. It keeps 192 MB of baked bodies and 128 MB of poses, and bakes one body a frame.
 

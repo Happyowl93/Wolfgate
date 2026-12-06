@@ -1140,10 +1140,14 @@ public sealed class CharacterStudioTest : InteractionTest
 
             var bodies = CEntMan.System<ClientBodyRigSystem>();
             foreach (var error in new[] { "parts", "holders", "segments", "movers", "budget", "crowded", "small", "small-core",
-                         "small-frame", "total-frames", "total-loop-frames", "loop-sheets", "small-loop", "redrawn", "size" })
+                         "small-frame", "total-frames", "total-loop-frames", "loop-sheets", "small-loop", "redrawn" })
             {
                 Assert.That(bodies.ErrorText($"wg-body-rig-error-{error}"), Does.Not.Contain("{").And.Not.Contain("wg-body-rig"), error);
             }
+
+            // Only the server finds a body too large, and its answer carries the size.
+            Assert.That(bodies.ErrorText(new BodyRigSaveResultEvent(0, null, "wg-body-rig-error-size", 900 * 1024)),
+                Does.Contain("900").And.Not.Contain("{").And.Not.Contain("wg-body-rig"));
         });
     }
 
@@ -2581,7 +2585,7 @@ public sealed class CharacterStudioTest : InteractionTest
                 for (var i = 0; i < BodyRigRules.MaxRedrawn / 7 + 1; i++)
                 {
                     if (i % BodyRigRules.MaxFramesCap == 0)
-                        body.Animations.Add(new BodyRigAnimation { Trigger = i == 0 ? BodyRigTrigger.Walk : BodyRigTrigger.Pose, Name = $"Pose {i}" });
+                        body.Animations.Add(i == 0 ? new BodyRigAnimation() : new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Name = $"Pose {i}" });
 
                     var frame = new BodyRigFrame();
                     for (var part = 0; part < 7; part++)

@@ -342,7 +342,8 @@ wg-character-studio-order-tooltip = The game draws a part with a high number on 
 
 wg-character-studio-import = Import PNG
 wg-character-studio-export = Export PNG
-wg-character-studio-exported = Saved as { $file } in the CharacterStudio folder of your game data.
+wg-character-studio-exported = Saved to { $path } in your game data folder.
+wg-character-studio-open-folder = Open folder
 wg-character-studio-body-import = Import file
 wg-character-studio-body-import-tooltip = Open a body file from a different player, or add the part that is in the file.
 wg-character-studio-body-export = Export file
