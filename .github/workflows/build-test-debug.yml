@@ -131,8 +131,11 @@ jobs:
       with:
         name: test-binaries-unit
 
+    # The test client mounts bin/Content.Client as /Assemblies; the integration test output holds the same DLLs.
     - name: Unpack the test binaries
-      run: for f in *-tests.tar.zst; do tar -I zstd -xf "$f"; done
+      run: |
+        for f in *-tests.tar.zst; do tar -I zstd -xf "$f"; done
+        ln -s Content.IntegrationTests bin/Content.Client
     # WOLFGATE END
 
     - name: Run Content.Tests
