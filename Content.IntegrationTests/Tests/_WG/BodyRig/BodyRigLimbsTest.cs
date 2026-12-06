@@ -545,7 +545,7 @@ public sealed class BodyRigLimbsTest : InteractionTest
     {
         var client = CEntMan.System<ClientBodyRigSystem>();
         var rig = await Human();
-        BodyRigSaveResultEvent? answer = null;
+        BodyRigSaveResultEvent answer = null;
         void Answered(BodyRigSaveResultEvent ev) => answer = ev;
 
         try
