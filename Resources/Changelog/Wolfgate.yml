@@ -10795,3 +10795,51 @@ Entries:
   id: 100673
   time: '2026-12-06T11:49:36.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/943
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        NPCs turn to face whoever they are hitting instead of landing blows
+        while facing away.
+    - type: Fix
+      message: >-
+        Abductor guards leave the ransom cell, so its door shuts and bolts
+        behind the prisoner.
+    - type: Fix
+      message: A patient put back in bed by a medic no longer climbs straight back out.
+    - type: Fix
+      message: >-
+        Losing a leg without taking damage now knocks the body down straight
+        away.
+  id: 100674
+  time: '2026-12-06T13:47:21.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/986
+- author: FurmanSak
+  changes:
+    - type: Fix
+      message: >-
+        A ship bought with an agent ID or another spare ID now opens for that
+        ID.
+  id: 100675
+  time: '2026-12-06T14:06:59.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/969
+- author: antanananat
+  changes:
+    - type: Add
+      message: >-
+        Type 92-Junyi Field Surgery Duffel Bag, the quintessential kit for a
+        budding corpsman (actually just a re-done advanced surgical duffel bag)
+    - type: Tweak
+      message: >-
+        surgery duffel bags have had nitrile gloves, basic breathing masks, a
+        bone setter added
+  id: 100676
+  time: '2026-12-06T14:08:22.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/980
+- author: MacaroniCritter
+  changes:
+    - type: Tweak
+      message: The Snake Eater has been renamed to VG Snake Eater
+  id: 100677
+  time: '2026-12-06T16:13:36.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/985
