@@ -5289,3 +5289,22 @@ armoured columns are the ones that matter: penetration and the artery line (a ra
 through a T3 suit, a warrior's does not) do most of the work there. A Downed body a xeno or fleshbeast is pulling can't
 struggle free (`WolfmedInescapableGripComponent` on the puller makes `WolfmedGrabResistSystem` refuse the struggle):
 the struggle's chance to break a grip let a downed marine slip a xeno dragging them to the nest.
+
+## A headshot's bite follows the round (2026-12-06)
+
+Complaint (12-05 gunfight feedback): any bullet to the head killed the brain in four hits, whatever the gun or the
+armour. The head's Piercing line was 8 and the brain took about 1.1 health a point past it, so nearly every round hit
+`wolfmed.organ_hit_cap`, and the cap alone set the count: five headshots at 3, four at the consequence pass's 4. Reach
+wear then sank the lines under sustained fire, so armour stopped keeping rounds off the brain and torso organs.
+
+`wolfmed.organ_hit_cap` is back to 3. The head's Piercing line is 10, the brain's Piercing multiplier 0.054 (was 0.42)
+and the brain carries its own `hitCap` 5, so its loss is (round - 10) x about 0.14 and the cap only bounds the
+heaviest rounds. Reach wear stays, shallower and later: `wolfmed.organ_reach_wear` 0.3 (was 0.6) from
+`wolfmed.organ_reach_wear_start` 0.75 (was 0.5). With the brain's loss following the round, wear barely moves an
+unarmoured fight and mostly bites on heavy armour, which it is there for: without it a 9mm through armour that stops
+half needed 46 headshots. A part's wear follows the damage it holds, so treating it gives the guard back.
+
+Unarmoured, a 9mm brain-kills in seven headshots and a 7.62x51 in four; a 9mm through armour that stops 30% in eleven,
+through armour that stops half in 23. A round stripped to 10 misses a fresh brain and reaches a worn one. The slime
+core inherits the multiplier, the positronic brain does not. `WolfmedHeadshotTest` pins the counts and the torso's
+nine rounds to fail the lungs.
