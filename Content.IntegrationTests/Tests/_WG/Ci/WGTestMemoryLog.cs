@@ -16,6 +16,7 @@ public sealed class WGTestMemoryLogAttribute : Attribute, ITestAction
     private static readonly string? LogPath = Environment.GetEnvironmentVariable("WG_TEST_MEMORY_LOG");
     private static readonly object Lock = new();
     private static bool _headerWritten;
+    private static bool _failed;
 
     public ActionTargets Targets => ActionTargets.Test;
 
@@ -32,13 +33,25 @@ public sealed class WGTestMemoryLogAttribute : Attribute, ITestAction
                    + $"{GC.GetGCMemoryInfo().TotalCommittedBytes >> 20}\t{test.FullName}\n";
         lock (Lock)
         {
-            if (!_headerWritten)
-            {
-                File.AppendAllText(LogPath, "time\trss_mb\tgc_live_mb\tgc_committed_mb\ttest\n");
-                _headerWritten = true;
-            }
+            if (_failed)
+                return;
 
-            File.AppendAllText(LogPath, line);
+            // An exception here would be recorded against the test, so a failed write only stops the log.
+            try
+            {
+                if (!_headerWritten)
+                {
+                    File.AppendAllText(LogPath, "time\trss_mb\tgc_live_mb\tgc_committed_mb\ttest\n");
+                    _headerWritten = true;
+                }
+
+                File.AppendAllText(LogPath, line);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _failed = true;
+                TestContext.Progress.WriteLine($"Memory log stopped, can't write {LogPath}: {e.Message}");
+            }
         }
     }
 }

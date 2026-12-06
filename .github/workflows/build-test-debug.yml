@@ -46,7 +46,8 @@ jobs:
     - name: Build Project
       run: dotnet build --configuration DebugOpt --no-restore /p:WarningsAsErrors=nullable /m
 
-    # tar keeps file modes, which an artifact's zip drops.
+    # tar keeps file modes, which an artifact's zip drops. Kept as long as the test results, since re-running only
+    # the failed shards reuses these.
     - name: Pack the test binaries
       run: |
         tar -I 'zstd -T0 -3' -cf integration-tests.tar.zst bin/Content.IntegrationTests
@@ -57,7 +58,7 @@ jobs:
       with:
         name: test-binaries-integration
         path: integration-tests.tar.zst
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
 
     - name: Upload the unit test binaries
@@ -65,7 +66,7 @@ jobs:
       with:
         name: test-binaries-unit
         path: unit-tests.tar.zst
-        retention-days: 3
+        retention-days: 7
         compression-level: 0
 
     # Written by python Tools/_WG/Ci/shards.py from measured test times.

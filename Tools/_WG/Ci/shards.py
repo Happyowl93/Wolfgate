@@ -62,12 +62,14 @@ def runner_shares(xml: Path) -> dict[str, float]:
         start = parse_time(c.get("start-time"))
         cases.append((c.get("fullname"), start, start + timedelta(seconds=float(c.get("duration", 0)))))
 
-    events = sorted({t for _, a, b in cases for t in (a, b)})
+    # A test that took no time takes no share; in the sweep its end would come before its start.
+    timed = [i for i, (_, a, b) in enumerate(cases) if b > a]
+    events = sorted({t for i in timed for t in cases[i][1:]})
     index = {t: i for i, t in enumerate(events)}
     starts, ends = defaultdict(list), defaultdict(list)
-    for i, (_, a, b) in enumerate(cases):
-        starts[index[a]].append(i)
-        ends[index[b]].append(i)
+    for i in timed:
+        starts[index[cases[i][1]]].append(i)
+        ends[index[cases[i][2]]].append(i)
 
     share = [0.0] * len(cases)
     active: set[int] = set()
@@ -87,7 +89,8 @@ def escape(name: str) -> str:
 
 
 def group_regex(groups: list[str]) -> str:
-    return "IntegrationTests[.]Tests[.](" + "|".join(escape(g) for g in sorted(groups)) + ")[.]"
+    # Anchored, so a test's parameter text can't match another group.
+    return "^" + escape(PREFIX) + "(" + "|".join(escape(g) for g in sorted(groups)) + ")[.]"
 
 
 def fetch_runs(run_ids: list[str], count: int, into: Path) -> list[str]:
@@ -110,11 +113,16 @@ def plan(sources: list[Path], shards: int) -> dict:
     # Each source is one run; a group's weight is its mean over the runs it appears in.
     per_run: dict[str, list[float]] = defaultdict(list)
     tests: dict[str, set[str]] = defaultdict(set)
+    excluded: set[str] = set()
     unit_seconds = []
     for source in sources:
         totals: dict[str, float] = defaultdict(float)
         for xml in source.rglob("Content.IntegrationTests.xml"):
             for name, seconds in runner_shares(xml).items():
+                # No shard runs these, so they don't weigh on the plan.
+                if re.search(EXCLUDE, name):
+                    excluded.add(name)
+                    continue
                 group = group_of(name)
                 if group:
                     totals[group] += seconds
@@ -163,20 +171,31 @@ def plan(sources: list[Path], shards: int) -> dict:
             "groups": sorted(groups[i]),
         })
 
-    check_coverage(result, {t for names in tests.values() for t in names})
+    check_coverage(result, {t for names in tests.values() for t in names}, excluded)
     return {"generated_by": "python Tools/_WG/Ci/shards.py", "shards": result}
 
 
-def check_coverage(result: list[dict], names: set[str]) -> None:
-    """Every measured test must land in exactly one shard."""
+def check_coverage(result: list[dict], names: set[str], excluded: set[str]) -> None:
+    """Evaluates every shard's whole filter: each measured test runs in exactly one shard, an excluded one in none."""
+    clause = re.compile(r"test (=~|!~) (?:'([^']*)'|(\S+))")
     filters = []
     for shard in result:
-        m = re.match(r"test (=~|!~) '([^']*)'", shard["where"])
-        filters.append((m.group(1) == "=~", re.compile(m.group(2))))
+        parts = shard["where"].split(" && ")
+        matches = [clause.fullmatch(p) for p in parts]
+        if not all(matches):
+            sys.exit(f"Shard {shard['name']} has a filter this check can't read: {shard['where']}")
+        filters.append([(m.group(1) == "=~", re.compile(m.group(2) or m.group(3))) for m in matches])
+
+    def hits(name: str) -> list[str]:
+        return [s["name"] for s, f in zip(result, filters, strict=True)
+                if all(bool(rx.search(name)) == inc for inc, rx in f)]
+
     for name in names:
-        hits = [s["name"] for s, (inc, rx) in zip(result, filters) if bool(rx.search(name)) == inc]
-        if len(hits) != 1:
-            sys.exit(f"{name} lands in {hits or 'no shard'}; the plan is broken.")
+        if len(found := hits(name)) != 1:
+            sys.exit(f"{name} lands in {found or 'no shard'}; the plan is broken.")
+    for name in excluded | {f"{PREFIX}_NF.{EXCLUDE}s.Probe"}:
+        if found := hits(name):
+            sys.exit(f"{name} should run in no shard but lands in {found}; the plan is broken.")
 
 
 def main() -> None:
