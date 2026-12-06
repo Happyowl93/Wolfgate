@@ -93,8 +93,9 @@ public sealed class NpcFacingTest
     }
 
     /// <summary>A zombie that starts far off, or already next to the player, looks the way it walks and at the player it hits.</summary>
-    [TestCase(-6.5f, 0)]
-    public async Task ZombieFacesThePlayerItWalksToAndHits(float startX, int mode)
+    [TestCase(-6.5f)]
+    [TestCase(1.5f)]
+    public async Task ZombieFacesThePlayerItWalksToAndHits(float startX)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
@@ -105,12 +106,7 @@ public sealed class NpcFacingTest
         await server.WaitPost(() => server.System<SharedPhysicsSystem>().SetBodyType(player, BodyType.Static));
 
         EntityUid zombie = default;
-        await server.WaitPost(() => { zombie = entMan.SpawnEntity("WGWreckZombieVerda", new EntityCoordinates(map.Grid.Owner, startX, 0.5f));
-            if (mode == 1) entMan.GetComponent<Content.Shared.Damage.Components.StaminaComponent>(zombie).CritThreshold = 100000f;
-            if (mode == 2) entMan.RemoveComponent<Content.Shared._WG.MeleeCombat.WGMeleeCombatantComponent>(zombie);
-            if (mode == 3) { entMan.GetComponent<Content.Shared.Damage.Components.StaminaComponent>(zombie).CritThreshold = 100000f;
-                var msm = entMan.GetComponent<MovementSpeedModifierComponent>(zombie);
-                server.System<Content.Shared.Movement.Systems.MovementSpeedModifierSystem>().ChangeBaseSpeed(zombie, msm.BaseWalkSpeed * 0.62f, msm.BaseSprintSpeed * 0.62f, msm.Acceleration, msm); } });
+        await server.WaitPost(() => zombie = entMan.SpawnEntity("WGWreckZombieVerda", new EntityCoordinates(map.Grid.Owner, startX, 0.5f)));
         await pair.RunSeconds(0.3f);
 
         var worstWalk = 0.0;
@@ -142,20 +138,8 @@ public sealed class NpcFacingTest
                     if (hits++ > 0)
                         worstHit = Math.Max(worstHit, offPlayer);
                     trace.Append($"\n tick {tick} hit: looking {offPlayer:0} degrees off the player, speed {speed:0.0}, {toPlayer.Length():0.0} tiles off");
-                    var stam = entMan.TryGetComponent<Content.Shared.Damage.Components.StaminaComponent>(zombie, out var st) ? $"{st.StaminaDamage:0}/{st.CritThreshold:0} crit {st.Critical}" : "none";
-                    var vel = entMan.GetComponent<PhysicsComponent>(zombie).LinearVelocity;
-                    trace.Append($" | stamina {stam} | down {entMan.HasComponent<Content.Shared.Stunnable.KnockedDownComponent>(zombie)} stun {entMan.HasComponent<Content.Shared.Stunnable.StunnedComponent>(zombie)} | move-vs-player {(vel.LengthSquared() > 0.01f ? Math.Abs(Angle.ShortestDistance(vel.ToWorldAngle(), toPlayer.ToWorldAngle()).Degrees) : -1):0} | noRotate {entMan.HasComponent<NoRotateOnMoveComponent>(zombie)} | combatant {entMan.HasComponent<Content.Shared._WG.MeleeCombat.WGMeleeCombatantComponent>(zombie)}");
                 }
 
-                if (tick >= 300 && tick % 3 == 0)
-                {
-                    var stz = entMan.GetComponent<Content.Shared.Damage.Components.StaminaComponent>(zombie);
-                    var steer = entMan.TryGetComponent<Content.Server.NPC.Components.NPCSteeringComponent>(zombie, out var sc) ? $"{sc.Status} path {sc.CurrentPath.Count} pf {sc.Pathfind} stuckFor {(server.Timing.CurTime - sc.LastStuckTime).TotalSeconds:0.0}" : "no steering";
-                    var melee = entMan.TryGetComponent<Content.Server.NPC.Components.NPCMeleeCombatComponent>(zombie, out var mc) ? mc.Status.ToString() : "no melee";
-                    var w = entMan.GetComponent<Content.Shared.Weapons.Melee.MeleeWeaponComponent>(zombie);
-                    var v2 = entMan.GetComponent<PhysicsComponent>(zombie).LinearVelocity;
-                    trace.Append($"\n   t{tick} stam {stz.StaminaDamage:0} | {steer} | melee {melee} | nextAtk {(w.NextAttack - server.Timing.CurTime).TotalSeconds:0.00} | vel {v2.X:0.0},{v2.Y:0.0} | toPlayer {toPlayer.X:0.0},{toPlayer.Y:0.0} | look {offPlayer:0}");
-                }
                 lastDamage = damage;
             });
         }
@@ -166,7 +150,7 @@ public sealed class NpcFacingTest
             Assert.That(entMan.HasComponent<ActiveNPCComponent>(zombie), Is.True, "The zombie never woke.");
             Assert.That(hits, Is.GreaterThan(1), "The zombie never kept hitting the player.");
             Assert.That(worstWalk, Is.LessThan(60), $"The zombie walked up to {worstWalk:0} degrees off the way it looked (NoRotateOnMove: {noRotate}).");
-            Assert.That(worstHit, Is.LessThan(-1), $"The zombie hit the player looking up to {worstHit:0} degrees away (NoRotateOnMove: {noRotate}).{trace}");
+            Assert.That(worstHit, Is.LessThan(60), $"The zombie hit the player looking up to {worstHit:0} degrees away (NoRotateOnMove: {noRotate}).{trace}");
         });
         await pair.CleanReturnAsync();
     }
