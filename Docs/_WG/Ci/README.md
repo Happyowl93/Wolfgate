@@ -9,10 +9,10 @@ Repository tooling run by GitHub Actions; nothing in game.
   records the result in `Resources/Symphony/testmerges.json` and the build's version suffix.
 - `actions_discord_pr_notify.py` posts a Discord embed when a pull request is opened, reopened, marked ready, merged
   or closed (`.github/workflows/discord-pr-notify.yml`).
-- `.github/workflows/build-test-debug.yml` builds once in its `compile` job and hands the test binaries to seven
+- `.github/workflows/build-test-debug.yml` builds once in its `compile` job and hands the test binaries to nine
   shards. `shards.py` plans the shards from the NUnit XML of recent runs on main and writes `shards.json`, which the
   workflow reads: test groups (`_WG.<Module>`, else the first namespace or class under `Tests`) are packed to about
-  9 minutes each, with at most a third above the average test count, since memory grows with the tests a host has
+  7 minutes each, with at most a third above the average test count, since memory grows with the tests a host has
   run. The `rest` shard runs every test no other shard names, so new modules always run. Rerun
   `python Tools/_WG/Ci/shards.py` and commit `shards.json` when one shard runs well past the others.
 - Each shard caps the test host's GC heap at 13 GiB, so a shard outgrowing its 16 GB runner fails a named test
@@ -55,7 +55,7 @@ entry ids from 100000).
   - a placeholder job that took a runner and reused the main test workflow's check name
 - [`.github/workflows/build-test-debug.yml`](../../../.github/workflows/build-test-debug.yml)
   - build once and hand the test binaries and the shard plan to the shards
-  - split the integration tests over seven runners; each runs one shard of the plan in shards.json
+  - split the integration tests over nine runners; each runs one shard of the plan in shards.json
   - the compile job built once; shards unpack its binaries
   - unit tests run once, on the shard the plan gives them
   - run one shard of the plan, with a hang timeout, a GC heap cap and memory logs

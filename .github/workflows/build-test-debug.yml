@@ -77,7 +77,7 @@ jobs:
 
   build:
     if: github.event.pull_request.draft == false
-    # WOLFGATE(Ci) START: split the integration tests over seven runners; each runs one shard of the plan in shards.json
+    # WOLFGATE(Ci) START: split the integration tests over nine runners; each runs one shard of the plan in shards.json
     # strategy:
     #   matrix:
     #     os: [ubuntu-latest]
@@ -88,7 +88,7 @@ jobs:
       matrix:
         # Pinned: on ubuntu-26.04 the cockpit and console label-width tests fail with the same code.
         os: [ubuntu-24.04]
-        # About 9 minutes of tests each, packed by module; "rest" runs every test no other shard names.
+        # About 7 minutes of tests each, packed by module; "rest" runs every test no other shard names.
         shard: ${{ fromJSON(needs.compile.outputs.shards) }}
     # WOLFGATE END
 

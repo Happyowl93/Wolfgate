@@ -203,7 +203,7 @@ def main() -> None:
     parser.add_argument("--run", nargs="+", default=[], help="workflow run ids to measure")
     parser.add_argument("--runs", type=int, default=3, help="how many recent runs on main to measure")
     parser.add_argument("--from", dest="sources", nargs="+", type=Path, help="directories of NUnit XML, one per run")
-    parser.add_argument("--shards", type=int, default=7)
+    parser.add_argument("--shards", type=int, default=9)
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as tmp:
