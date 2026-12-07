@@ -8,9 +8,11 @@ using Content.Shared.Buckle;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Mind;
+using Content.Shared.Physics;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -95,8 +97,15 @@ public sealed class CodaSitesTest
                 Assert.That(xform.GridUid, Is.Not.Null, $"{entMan.ToPrettyString(uid)} is in space.");
                 var gridComp = entMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(xform.GridUid!.Value);
                 var tile = maps.TileIndicesFor(xform.GridUid.Value, gridComp, xform.Coordinates);
-                Assert.That(sites.TryFindStand(xform.GridUid.Value, gridComp, tile, 0, out _), Is.True,
-                    $"{entMan.ToPrettyString(uid)} isn't on clear floor at {tile}.");
+                Assert.That(maps.GetTileRef(xform.GridUid.Value, gridComp, tile).Tile.IsEmpty, Is.False,
+                    $"{entMan.ToPrettyString(uid)} stands over space at {tile}.");
+                // Only what is anchored on its own tile: an idle turret next door spins its box into the tile's edge.
+                var solid = maps.GetAnchoredEntities(xform.GridUid.Value, gridComp, tile)
+                    .Where(e => entMan.TryGetComponent<FixturesComponent>(e, out var fixtures)
+                        && fixtures.Fixtures.Values.Any(f => f.Hard && (f.CollisionLayer & (int) CollisionGroup.MobMask) != 0))
+                    .ToList();
+                Assert.That(solid, Is.Empty,
+                    $"{entMan.ToPrettyString(uid)} stands inside {string.Join(", ", solid.Select(e => entMan.ToPrettyString(e)))} at {tile}.");
             }
 
             // Central can't be damaged; its Echo is cracked as it decays.
