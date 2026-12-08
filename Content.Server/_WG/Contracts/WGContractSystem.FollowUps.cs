@@ -68,7 +68,7 @@ public sealed partial class WGContractSystem
         var company = MobOf(holder) is { } mob ? CompOrNull<CompanyComponent>(mob)?.CompanyName.Id : null;
         return _proto.EnumeratePrototypes<WGContractPrototype>()
             .Where(t => t.Objective is WGContractSurvey or WGContractRecovery or WGContractConstruct
-                        && t.Objective.Planet is { } planet && WorldAllowed(planet, world)
+                        && t.Objective.Planet is { Cavern: false } planet && WorldAllowed(planet, world)
                         // Weight 0 marks a chain link, posted only after the link before it.
                         && t.Weight > 0 && t.MinPlayers <= players && t.MinCrew <= crew && PresetAllows(t)
                         && homes.ContainsKey(t.Contractor))

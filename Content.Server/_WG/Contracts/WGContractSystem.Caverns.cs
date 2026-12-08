@@ -51,7 +51,9 @@ public sealed partial class WGContractSystem
         var held = _biome.WgHoldArea((cavern, biome, grid), reach);
         if (ChamberNear((cavern, grid), gate.Origin, reach) is not { } middle)
         {
-            _biome.WgReleaseChunks(cavern, held);
+            // Holds are not counted: rock another contract holds here stays held.
+            var shared = _contracts.Values.Where(c => c != contract && c.CavernGrid == cavern).SelectMany(c => c.HeldChunks).ToHashSet();
+            _biome.WgReleaseChunks(cavern, held.Where(chunk => !shared.Contains(chunk)));
             return null;
         }
 

@@ -262,6 +262,9 @@ public sealed partial class WGContractSystem : EntitySystem
         if (Locked(holder, contract, mob) is { } locked)
             return locked;
 
+        if (!FieldSiteOpen(board, contract))
+            return Loc.GetString("wg-contract-locked-no-site");
+
         if (contract.Deposit > 0 && !_bank.TryBankWithdraw(mob, contract.Deposit))
             return Loc.GetString("wg-contract-error-deposit", ("deposit", contract.Deposit));
 

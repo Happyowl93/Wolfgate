@@ -166,7 +166,9 @@ public sealed partial class WGContractSystem
 
             foreach (var (ship, id) in contract.Markers)
             {
-                if (id != null && !TerminatingOrDeleted(ship))
+                // The ship's crew may have deleted the waypoint since.
+                if (id is { } waypoint && !TerminatingOrDeleted(ship) && TryComp<WGWaypointsComponent>(ship, out var waypoints)
+                    && waypoints.Waypoints.Any(w => w.Id == waypoint))
                     ships.Add(ship);
             }
         }

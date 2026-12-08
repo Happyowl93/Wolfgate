@@ -173,7 +173,7 @@ public sealed partial class WGContractSystem
                         found = at - shift;
                 }
 
-                if (found is not { } index || indices.Count > 0 && index <= indices[^1])
+                if (found is not { } index || indices.Count > 0 && index - indices[^1] < MinRoadSpacing)
                     break;
 
                 indices.Add(index);
@@ -381,7 +381,7 @@ public sealed partial class WGContractSystem
     {
         if (contract.PlanetGround is { } ground && contract.HeldChunks.Count > 0)
         {
-            var shared = _contracts.Values.Where(c => c != contract && c.PlanetGround == ground)
+            var shared = _contracts.Values.Where(c => c != contract && c.CavernGrid == null && c.PlanetGround == ground)
                 .SelectMany(c => c.HeldChunks).Concat(_salvage.WgHeldChunksOn(ground)).ToHashSet();
             _biome.WgReleaseChunks(ground, contract.HeldChunks.Where(chunk => !shared.Contains(chunk)));
         }

@@ -240,7 +240,7 @@ public sealed partial class WGContractSystem
     private void BreedDens(WGContract contract)
     {
         if (contract.PlanetWorld is not { } world || FaunaFor(world) is not { Light.Count: > 0 } fauna
-            || contract.PlanetGround is not { } ground || !TryComp<MapGridComponent>(ground, out var grid))
+            || (contract.CavernGrid ?? contract.PlanetGround) is not { } ground || !TryComp<MapGridComponent>(ground, out var grid))
             return;
 
         var now = _timing.CurTime;

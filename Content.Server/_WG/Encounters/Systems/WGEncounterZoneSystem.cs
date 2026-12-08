@@ -767,14 +767,23 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether another ship of the side still has a vessel in its attack zone or under its warning shots.</summary>
+    /// <summary>
+    /// Whether another ship still in the fight, of the side or of the ship's formation in any encounter, has a vessel
+    /// in its attack zone or under its warning shots: ending the threat clears it for the whole formation.
+    /// </summary>
     private bool HeldBySide(WGEncounterComponent encounter, WGEncounterShipState ship, EntityUid intruder)
     {
-        foreach (var other in encounter.Ships.Values)
+        var formation = _escorts.GetFormation(ship.Grid);
+        var query = EntityQueryEnumerator<WGEncounterComponent>();
+        while (query.MoveNext(out var otherEncounter))
         {
-            if (other != ship && other.Side == ship.Side
-                && (other.Engaged.Contains(intruder) || _alerts.HasZoneWarning(other.Grid, intruder)))
-                return true;
+            foreach (var other in otherEncounter.Ships.Values)
+            {
+                var ally = otherEncounter == encounter && other.Side == ship.Side || formation.Contains(other.Grid);
+                if (other != ship && ally && InFleet(other)
+                    && (other.Engaged.Contains(intruder) || _alerts.HasZoneWarning(other.Grid, intruder)))
+                    return true;
+            }
         }
 
         return false;

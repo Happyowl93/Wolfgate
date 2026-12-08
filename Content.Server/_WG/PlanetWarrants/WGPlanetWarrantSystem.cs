@@ -191,7 +191,8 @@ public sealed partial class WGPlanetWarrantSystem : EntitySystem
         area = string.Empty;
         EntityUid? nearest = null;
         var best = float.MaxValue;
-        var query = EntityQueryEnumerator<WGPlanetWarrantTargetComponent>();
+        // A target at a dormant site is paused, and still wanted.
+        var query = AllEntityQuery<WGPlanetWarrantTargetComponent>();
         while (query.MoveNext(out var uid, out var warrant))
         {
             if (warrant.Closed || warrant.Ground != ground)
@@ -272,7 +273,8 @@ public sealed partial class WGPlanetWarrantSystem : EntitySystem
         var found = new List<EntityUid>();
         if (kind.Camp is { } camp)
         {
-            var leaders = EntityQueryEnumerator<WGPlanetCampLeaderComponent, TransformComponent>();
+            // Camps away from players sleep paused; their leaders may still be wanted.
+            var leaders = AllEntityQuery<WGPlanetCampLeaderComponent, TransformComponent>();
             while (leaders.MoveNext(out var uid, out var leader, out var xform))
             {
                 if (leader.Camp == camp && xform.MapUid == ground && Wanted(uid))
@@ -282,18 +284,20 @@ public sealed partial class WGPlanetWarrantSystem : EntitySystem
 
         if (kind.VehicleCrew is { } crew)
         {
-            var vehicles = EntityQueryEnumerator<WGVehicleCrewComponent, TransformComponent>();
+            var vehicles = AllEntityQuery<WGVehicleCrewComponent, TransformComponent>();
             while (vehicles.MoveNext(out var uid, out var vehicle, out var xform))
             {
+                // A crew all dead could never be killed to the last, so the warrant would never close.
                 if (vehicle.Prototype == crew && xform.MapUid == ground && !HasComp<WGPlanetWarrantTargetComponent>(uid)
-                    && !_vehicles.IsVehicleFrameDestroyed(uid))
+                    && !_vehicles.IsVehicleFrameDestroyed(uid)
+                    && VehicleCrew(vehicle).Any(member => !TerminatingOrDeleted(member) && !_mobs.IsDead(member)))
                     found.Add(uid);
             }
         }
 
         if (kind.Entities.Count > 0)
         {
-            var mobs = EntityQueryEnumerator<MobStateComponent, MetaDataComponent, TransformComponent>();
+            var mobs = AllEntityQuery<MobStateComponent, MetaDataComponent, TransformComponent>();
             while (mobs.MoveNext(out var uid, out _, out var meta, out var xform))
             {
                 if (xform.MapUid == ground && meta.EntityPrototype is { } proto && kind.Entities.Any(id => id.Id == proto.ID)
@@ -383,7 +387,7 @@ public sealed partial class WGPlanetWarrantSystem : EntitySystem
     /// <summary>The board goes with the round: a target deleted with its world must not take a new round's entry down with it.</summary>
     private void OnCleanup(RoundRestartCleanupEvent args)
     {
-        var query = EntityQueryEnumerator<WGPlanetWarrantTargetComponent>();
+        var query = AllEntityQuery<WGPlanetWarrantTargetComponent>();
         while (query.MoveNext(out var warrant))
         {
             warrant.Closed = true;

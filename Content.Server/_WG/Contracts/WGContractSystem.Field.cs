@@ -40,6 +40,23 @@ public sealed partial class WGContractSystem
         return FieldWorld(contract) is { } ground && WorldGround(board) == ground;
     }
 
+    /// <summary>
+    /// Whether an offer taken at a planetside board can start on that board's world, which a station board's offer
+    /// would leave for another one.
+    /// </summary>
+    private bool FieldSiteOpen(EntityUid board, WGContract contract)
+    {
+        if (CompOrNull<WGContractBoardComponent>(board)?.Board != WGContractBoards.Planetside
+            || _proto.Index(contract.Prototype).Objective is not { Planet: { } planet } objective || objective is WGContractSweep
+            || contract.PlanetGround is not { } ground || HeldSite(contract) != null)
+            return true;
+
+        if (planet.Cavern)
+            return HasCavern(ground);
+
+        return TryComp<WGPlanetPoiComponent>(ground, out var record) && FreeSite(record) != null;
+    }
+
     /// <summary>The world a contract's work is on: a planetside site's, or an outpost supply's; null for work in space.</summary>
     private EntityUid? FieldWorld(WGContract contract)
     {
