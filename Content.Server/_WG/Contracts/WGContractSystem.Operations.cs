@@ -1,4 +1,6 @@
 using System.Linq;
+using Content.Server._WG.Remade.Gifts;
+using Content.Shared._Mono.NoDeconstruct;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Encounters;
 using Content.Shared._WG.NpcCrew;
@@ -6,6 +8,7 @@ using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Examine;
+using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Content.Shared.Xenoarchaeology.Artifact;
 using Content.Shared.Xenoarchaeology.Artifact.Components;
@@ -459,12 +462,23 @@ public sealed partial class WGContractSystem
                         || !SetDownOnSite(contract, kit) || !TryComp<WGContractKitComponent>(kit, out var unfold))
                         continue;
 
+                    if (!KitTileClear(kit, out var tile))
+                    {
+                        if (unfold.BlockedAt != tile)
+                            _popup.PopupEntity(Loc.GetString("wg-contract-kit-blocked"), kit, PopupType.Medium);
+                        unfold.BlockedAt = tile;
+                        continue;
+                    }
+
                     item.Delivered = true;
                     contract.Delivered++;
                     _dirty = true;
                     var built = Spawn(unfold.Unfold, Transform(kit).Coordinates);
                     if (!Transform(built).Anchored)
                         _transform.AnchorEntity(built);
+                    // Contract property: worthless to a buyer and not to be stripped for parts.
+                    EnsureComp<WGNoResaleComponent>(built).Examine = "wg-contract-kit-noresale";
+                    EnsureComp<NoDeconstructComponent>(built);
                     QueueDel(kit);
                     if (contract.Delivered < contract.Count && contract.User is { } user)
                         Tell(new WGContractHolder(user, contract.Character), Loc.GetString("wg-contract-kit-unfolded",

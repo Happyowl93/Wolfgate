@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Tests._WG.Planets;
+using Content.Server.Cargo.Systems;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.PlanetPois;
 using Content.Server._WG.Planets;
@@ -10,11 +11,16 @@ using Content.Server._WG.Planets.Bounds;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Planets;
+using Content.Shared._Mono.NoDeconstruct;
 using Content.Shared.CCVar;
+using Content.Shared.Examine;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
+using Content.Shared.Maps;
 using Content.Shared.Mind;
+using Content.Shared.Physics;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -177,34 +183,67 @@ public sealed class ContractPlanetTest
             });
             await pair.RunTicksSync(5);
 
-            // Construction, as a chain's first link: kits unfold on the site and the next link keeps the same site.
+            // Construction, as a chain's first link: a kit's examine names the site and world, both kits set down on one
+            // tile unfold only one, the other unfolds once moved to a clear tile, and the next link keeps the same site.
             WGContract claim = default!;
+            EntityUid first = default, second = default;
+            Vector2i clearA = default, clearB = default;
             await server.WaitAssertion(() =>
             {
                 claim = Take(contracts, mob, board, "WGContractOutpostClaim", crewCheck: false);
                 Assert.That(claim.Items, Has.Count.EqualTo(2));
-                var middle = new Vector2((site.Bounds.Left + site.Bounds.Right) / 2f, (site.Bounds.Bottom + site.Bounds.Top) / 2f);
-                var offset = 0f;
+                first = claim.Items[0];
+                second = claim.Items[1];
+
+                var examine = server.System<ExamineSystemShared>().GetExamineText(first, mob).ToString();
+                Assert.That(examine, Does.Contain(entMan.GetComponent<MetaDataComponent>(ground).EntityName), "The kit's examine did not name its world.");
+                Assert.That(examine, Does.Contain(server.ResolveDependency<ILocalizationManager>().GetString(site.Name)), "The kit's examine did not name its site.");
+                Assert.That(examine, Does.Not.Contain(server.ResolveDependency<ILocalizationManager>().GetString("wg-contract-station-unknown")), "The kit still says to deliver to a station.");
+
+                var clear = ClearTiles(entMan, ground, site).Take(2).ToList();
+                Assert.That(clear, Has.Count.EqualTo(2), "The site has no two clear tiles.");
+                (clearA, clearB) = (clear[0], clear[1]);
                 foreach (var kit in claim.Items)
                 {
-                    xforms.SetCoordinates(kit, new EntityCoordinates(ground, middle + new Vector2(offset, 0f)));
-                    offset += 2f;
+                    xforms.SetCoordinates(kit, new EntityCoordinates(ground, new Vector2(clearA.X + 0.5f, clearA.Y + 0.5f)));
                 }
+            });
+            await pair.RunTicksSync(150);
+            EntityUid waiting = default;
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(claim.Delivered, Is.EqualTo(1), "Two kits on one tile did not unfold exactly one.");
+                waiting = new[] { first, second }.Single(k => !entMan.Deleted(k) && !entMan.IsQueuedForDeletion(k));
+                Assert.That(entMan.GetComponent<WGContractKitComponent>(waiting).BlockedAt, Is.EqualTo(clearA), "The blocked kit's holder was not told.");
+                // What it unfolds into is a priced machine, to show contract machines sell for nothing.
+                entMan.GetComponent<WGContractKitComponent>(waiting).Unfold = "Autolathe";
+                xforms.SetCoordinates(waiting, new EntityCoordinates(ground, new Vector2(clearB.X + 0.5f, clearB.Y + 0.5f)));
             });
             await pair.RunTicksSync(150);
             WGContract next = default!;
             await server.WaitAssertion(() =>
             {
                 Assert.That(claim.Status, Is.EqualTo(WGContractStatus.Completed), "Kits set down on the site did not complete it.");
-                var beacons = 0;
+                var built = new List<EntityUid>();
                 var query = entMan.EntityQueryEnumerator<MetaDataComponent, TransformComponent>();
-                while (query.MoveNext(out _, out var meta, out var xform))
+                while (query.MoveNext(out var uid, out var meta, out var xform))
                 {
-                    if (meta.EntityPrototype?.ID == "WGContractOutpostBeacon" && xform.MapUid == ground && xform.Anchored)
-                        beacons++;
+                    if (meta.EntityPrototype?.ID is "WGContractOutpostBeacon" or "Autolathe" && xform.MapUid == ground && xform.Anchored)
+                        built.Add(uid);
                 }
 
-                Assert.That(beacons, Is.EqualTo(2), "The kits did not unfold into anchored beacons on the site.");
+                Assert.That(built, Has.Count.EqualTo(2), "The kits did not unfold into anchored machines on the site.");
+                Assert.That(built.Select(b => Tile(entMan, b)), Is.EquivalentTo(new[] { clearA, clearB }), "A kit unfolded on a blocked tile.");
+                var pricing = server.System<PricingSystem>();
+                var bought = entMan.SpawnEntity("Autolathe", new MapCoordinates(new Vector2(500f, 500f), map.MapId));
+                Assert.That(pricing.GetPrice(bought), Is.GreaterThan(0), "A bought autolathe should be worth something.");
+                entMan.DeleteEntity(bought);
+                foreach (var machine in built)
+                {
+                    Assert.That(pricing.GetPrice(machine), Is.EqualTo(0), "An unfolded contract machine is worth money.");
+                    Assert.That(entMan.HasComponent<NoDeconstructComponent>(machine), Is.True, "An unfolded contract machine can be taken apart.");
+                }
+
                 next = contracts.All.Single(c => c.Prototype == "WGContractOutpostClearance");
                 Assert.That(next.ReservedFor, Is.EqualTo(holder.User));
                 Assert.That(next.PreferredSite, Is.EqualTo(0), "The next link was not given the same site.");
@@ -350,6 +389,25 @@ public sealed class ContractPlanetTest
     {
         var position = entMan.GetComponent<TransformComponent>(uid).LocalPosition;
         return new Vector2i((int) System.MathF.Floor(position.X), (int) System.MathF.Floor(position.Y));
+    }
+
+    /// <summary>The site's floor tiles with nothing solid on them, as cargo or a kit needs.</summary>
+    private static IEnumerable<Vector2i> ClearTiles(IEntityManager entMan, EntityUid ground, WGPlanetPoiSite site)
+    {
+        var maps = entMan.System<SharedMapSystem>();
+        var turf = entMan.System<TurfSystem>();
+        var grid = entMan.GetComponent<MapGridComponent>(ground);
+        const CollisionGroup blockers = CollisionGroup.Impassable | CollisionGroup.MidImpassable | CollisionGroup.LowImpassable;
+        for (var x = site.Bounds.Left; x < site.Bounds.Right; x++)
+        {
+            for (var y = site.Bounds.Bottom; y < site.Bounds.Top; y++)
+            {
+                var index = new Vector2i(x, y);
+                if (maps.TryGetTileRef(ground, grid, index, out var tile) && !turf.IsSpace(tile)
+                    && !turf.IsTileBlocked(ground, index, blockers, grid))
+                    yield return index;
+            }
+        }
     }
 
     private static WGContract Take(WGContractSystem contracts, EntityUid mob, EntityUid board, string id, bool crewCheck = true)

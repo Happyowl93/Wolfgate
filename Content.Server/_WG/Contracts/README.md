@@ -155,7 +155,9 @@ escort encounters), `world_fauna.yml` (each world's hostiles for planetside work
   player is within 64 m. A clear's targets count once destroyed or dead. Carcinoma is in `ExcludedWorlds` and has no
   pool, so it never takes a contract.
 - `WGContractConstruct` (planetside only): `kits` are handed out at the board; a kit set down on the ground within six
-  tiles of the site unfolds into its `WGContractKit` structure, anchored, and stays when the contract ends.
+  tiles of the site unfolds into its `WGContractKit` structure, anchored, and stays when the contract ends. A kit on a
+  tile with something solid on it stays a kit and pops up once that it needs a clear tile. What unfolds sells for
+  nothing (`WGNoResale`) and can't be taken apart (`NoDeconstruct`); the same machines bought or built are unaffected.
 - **Outpost chain**: six links on one site for Central's Colonial Development Office and the USSP alike, about two
   hours and around 600,000 in all, paid link by link: stake the claim (beacon kits), clear the ground (dens), power
   (generator and solar kits), fabrication (colony fab, ore processor and air miner kits), hold the outpost (a
