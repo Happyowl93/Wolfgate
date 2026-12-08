@@ -811,8 +811,15 @@ public sealed partial class WGContractSystem
 
         using (args.PushGroup(nameof(WGContractItemComponent)))
         {
-            args.PushMarkup(Loc.GetString("wg-contract-item-examine", ("id", contract.Id), ("title", Title(contract)),
-                ("destination", StationName(contract.Destination)), ("holder", contract.Character)));
+            if (contract.PlanetGround != null && contract.Destination == null)
+            {
+                var (site, world) = PlanetNames(contract);
+                args.PushMarkup(Loc.GetString("wg-contract-item-examine-site", ("id", contract.Id), ("title", Title(contract)),
+                    ("site", site), ("world", world), ("holder", contract.Character)));
+            }
+            else
+                args.PushMarkup(Loc.GetString("wg-contract-item-examine", ("id", contract.Id), ("title", Title(contract)),
+                    ("destination", StationName(contract.Destination)), ("holder", contract.Character)));
             if (_proto.Index(contract.Prototype).Objective is not WGContractSupply supply)
                 return;
 

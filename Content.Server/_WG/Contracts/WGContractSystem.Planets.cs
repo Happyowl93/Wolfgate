@@ -328,6 +328,16 @@ public sealed partial class WGContractSystem
         return reach.Contains(tile);
     }
 
+    /// <summary>Whether a set-down kit's tile is clear for what it unfolds into: no wall, machine or unfolded kit on it.</summary>
+    private bool KitTileClear(EntityUid kit, out Vector2i tile)
+    {
+        var xform = Transform(kit);
+        var grid = xform.GridUid!.Value;
+        var comp = Comp<MapGridComponent>(grid);
+        tile = _map.TileIndicesFor(grid, comp, xform.Coordinates);
+        return IsClearTile(grid, comp, tile);
+    }
+
     /// <summary>The site's name and world, for the board and app.</summary>
     private (string Site, string World) PlanetNames(WGContract contract)
     {

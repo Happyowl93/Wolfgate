@@ -43,6 +43,10 @@ public sealed partial class WGContractKitComponent : Component
 {
     [DataField(required: true)]
     public Robust.Shared.Prototypes.EntProtoId Unfold;
+
+    /// <summary>The blocked tile its holder was last told about, so the warning isn't repeated every check.</summary>
+    [ViewVariables]
+    public Robust.Shared.Maths.Vector2i? BlockedAt;
 }
 
 /// <summary>A supply or mining parcel: goods used on it, or it on goods, are taken as far as the manifest still needs.</summary>

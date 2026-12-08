@@ -181,6 +181,7 @@ wg-contract-crate-name = contract parcel #{$id} for {$destination}
 wg-contract-crate-void-name = empty contract crate
 wg-contract-wreck-name = Wreck (contract #{$id})
 wg-contract-item-examine = [color=#9fd3e0]Contract #{$id}, "{$title}", held by {$holder}. Deliver to {$destination}.[/color]
+wg-contract-item-examine-site = [color=#9fd3e0]Contract #{$id}, "{$title}", held by {$holder}. Set down at {$site} on {$world}.[/color]
 wg-contract-crate-line = {$done ->
     [true] [color=#7fd18b]{$name}: {$have}/{$count}[/color]
    *[false] {$name}: {$have}/{$count}
@@ -343,4 +344,6 @@ wg-contract-world-unknown = an unknown world
 wg-contract-site-unknown = a site
 wg-contract-objective-construct = Set every kit down on the site, where it unfolds ({$done}/{$count})
 wg-contract-kit-unfolded = "{$title}": {$done} of {$count} kits set up.
+wg-contract-kit-blocked = Something is in the way. The kit needs a clear tile to unfold.
+wg-contract-kit-noresale = Contract property, sealed to its site. No buyer will touch it, and it can't be taken apart.
 wg-contract-receiving-locked = This receiving crate is sealed for the station's own faction.
