@@ -328,13 +328,18 @@ public sealed partial class WGContractSystem : EntitySystem
             return Loc.GetString("wg-contract-error-start");
         }
 
+        // Read before a parcel is handed over: where the cargo was just left, which a PDA taker may be far from.
+        contract.Pickup = contract.Items.Select(item => _station.GetOwningStation(item)).FirstOrDefault(station => station != null);
         if (contract.Items.FirstOrDefault() is { Valid: true } parcel && HasComp<WGContractParcelComponent>(parcel))
             HandParcel(parcel, mob);
 
         _nextOffer[_proto.Index(contract.Prototype).Contractor] = now + RefillDelay;
         _adminLog.Add(LogType.Action, LogImpact.Low,
-            $"{ToPrettyString(mob):player} accepted contract #{contract.Id} {contract.Prototype} for {contract.Reward}, deposit {contract.Deposit}");
+            $"{ToPrettyString(mob):player} accepted contract #{contract.Id} {contract.Prototype} for {contract.Reward}, deposit {contract.Deposit}, "
+            + $"cargo at {(contract.Pickup is { } pickup ? ToPrettyString(pickup) : "none")}");
         Tell(holder, Loc.GetString("wg-contract-accepted", ("title", Title(contract)), ("deadline", (int) contract.Duration.TotalMinutes)));
+        if (contract.Pickup is { } cargo && contract.Items.Any(item => !HasComp<WGContractParcelComponent>(item)))
+            Tell(holder, Loc.GetString("wg-contract-accepted-cargo", ("station", StationName(cargo))));
         _dirty = true;
         return null;
     }
@@ -598,8 +603,12 @@ public sealed partial class WGContractSystem : EntitySystem
         return contract;
     }
 
-    /// <summary>An offer from a template with its ends, counts and pay fixed, or null if the round cannot give it.</summary>
-    private WGContract? Build(WGContractPrototype template, Dictionary<string, EntityUid> homes, EntityUid board, TimeSpan now)
+    /// <summary>
+    /// An offer from a template with its ends, counts and pay fixed, or null if the round cannot give it. A chain link
+    /// passes the site its last link held, so a planetside roll keeps it.
+    /// </summary>
+    private WGContract? Build(WGContractPrototype template, Dictionary<string, EntityUid> homes, EntityUid board, TimeSpan now,
+        (EntityUid Ground, string World, int Index)? held = null)
     {
         if (!homes.TryGetValue(template.Contractor, out var home))
             return null;
@@ -614,6 +623,13 @@ public sealed partial class WGContractSystem : EntitySystem
             Duration = TimeSpan.FromMinutes(template.Minutes),
             Deadline = now + OfferLifetimeMin + (OfferLifetimeMax - OfferLifetimeMin) * _random.NextDouble(),
         };
+
+        if (held is { } site)
+        {
+            contract.PlanetGround = site.Ground;
+            contract.PlanetWorld = site.World;
+            contract.PreferredSite = site.Index;
+        }
 
         if (!TryRoll(contract, template, homes, board))
             return null;

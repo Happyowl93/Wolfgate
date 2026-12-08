@@ -11066,3 +11066,90 @@ Entries:
   id: 100695
   time: '2026-12-08T01:33:19.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1006
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Debris from a ramming is now cleaned up a few seconds later instead of
+        being missed.
+    - type: Fix
+      message: >-
+        The Entity Cleanup system should be more reliable, more respectful, and
+        uses better methods to complete it's tasks.
+  id: 100696
+  time: '2026-12-08T11:07:45.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1007
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Players with a smartlink hand holding a gun no longer make other
+        players' games reload when they come into view.
+  id: 100697
+  time: '2026-12-08T11:56:56.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1012
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        An abandoned ship that someone owns is left for half an hour after its
+        owners leave the round before it can be cleaned up.
+  id: 100698
+  time: '2026-12-08T12:09:05.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1010
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        Ships with nobody aboard, at the helm or docked to them no longer sound
+        collision alarms.
+  id: 100699
+  time: '2026-12-08T12:29:20.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1009
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Tier 4 planetside downloads no longer spawn a boss with every wave, and
+        construction sites no longer spawn one.
+    - type: Fix
+      message: >-
+        Creatures and objects left on a planet contract site are cleared when
+        the site is next claimed, instead of piling up.
+    - type: Fix
+      message: >-
+        Planetside clear contracts show their target count on the board before
+        you take them.
+    - type: Fix
+      message: >-
+        The next link of a planetside contract chain is no longer lost when its
+        world has no other free site.
+  id: 100700
+  time: '2026-12-08T14:50:04.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1015
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Planet expedition objectives no longer end up buried under rock or
+        missing when the site was claimed while nobody was near it.
+    - type: Fix
+      message: >-
+        Claiming a planet expedition site clears hostiles left on it by earlier
+        jobs.
+  id: 100701
+  time: '2026-12-08T15:23:17.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1016
+- author: Happyowl93
+  changes:
+    - type: Fix
+      message: >-
+        Contracts taken from the PDA away from Caelestinus Central now leave
+        their cargo at the plaza board instead of a random dock arm.
+    - type: Fix
+      message: >-
+        Accepting a contract now tells you which station its cargo is waiting
+        at, and courier pickups at a board show a waypoint.
+  id: 100702
+  time: '2026-12-08T15:27:06.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1017
