@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using Content.Server.Administration;
 using Content.Server.Administration.Logs;
 using Content.Server.Database;
@@ -29,53 +30,30 @@ public sealed class WGFactionLockGetCommand : LocalizedEntityCommands
             shell.WriteError(Help);
             return;
         }
-        int? filterSlot = null;
+        var slot = 0;
+        if (args.Length == 2 && !WGFactionLockCommandHelpers.TryParseSlot(shell, args[1], out slot))
+            return;
+        if (await WGFactionLockCommandHelpers.FindPlayer(_locator, shell, args[0]) is not { } target)
+            return;
+        var entries = await _db.GetCharacterFactionLocksAsync(target.UserId.UserId);
         if (args.Length == 2)
         {
-            if (!int.TryParse(args[1], out var parsed) || parsed < 0)
+            entries = entries.Where(e => e.Slot == slot).ToList();
+            if (entries.Count == 0)
             {
-                shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-slot", ("slot", args[1])));
+                shell.WriteError(Loc.GetString("wg-faction-lock-cmd-slot-not-found", ("slot", slot)));
                 return;
             }
-            filterSlot = parsed;
         }
-        var target = await _locator.LookupIdByNameOrIdAsync(args[0]);
-        if (target == null)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-player-not-found", ("player", args[0])));
-            return;
-        }
-        var details = await _db.GetCharacterFactionLockDetailsAsync(target.UserId.UserId);
-        if (filterSlot != null)
-        {
-            var entry = details.FirstOrDefault(d => d.Slot == filterSlot.Value);
-            if (entry == null)
-            {
-                shell.WriteError(Loc.GetString("wg-faction-lock-cmd-slot-not-found", ("slot", filterSlot.Value)));
-                return;
-            }
-            WriteEntry(shell, entry);
-            return;
-        }
-        if (details.Count == 0)
-        {
+        if (entries.Count == 0)
             shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-none", ("player", target.Username)));
-            return;
-        }
-        foreach (var entry in details)
-            WriteEntry(shell, entry);
-    }
-
-    private void WriteEntry(IConsoleShell shell, WGStoredCharacterFaction entry)
-    {
-        if (entry.Faction == null)
+        foreach (var entry in entries)
         {
-            shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-unlocked", ("slot", entry.Slot), ("name", entry.CharacterName)));
-            return;
+            shell.WriteLine(entry.Faction == null
+                ? Loc.GetString("wg-faction-lock-cmd-unlocked", ("slot", entry.Slot), ("name", entry.CharacterName))
+                : Loc.GetString("wg-faction-lock-cmd-entry", ("slot", entry.Slot), ("name", entry.CharacterName),
+                    ("faction", WGFactionLockCommandHelpers.Describe(entry.Faction, _prototypes))));
         }
-        var display = WGFactionLockPolicy.DisplayName(entry.Faction, _prototypes);
-        shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-entry", ("slot", entry.Slot), ("name", entry.CharacterName),
-            ("faction", $"{display} ({entry.Faction})")));
     }
 }
 
@@ -98,26 +76,10 @@ public sealed class WGFactionLockResetCommand : LocalizedEntityCommands
             shell.WriteError(Help);
             return;
         }
-        if (!int.TryParse(args[1], out var slot) || slot < 0)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-slot", ("slot", args[1])));
+        if (!WGFactionLockCommandHelpers.TryParseSlot(shell, args[1], out var slot) ||
+            await WGFactionLockCommandHelpers.ChangeLock(shell, _locator, _locks, _adminLog, args[0], slot, null) is not ({ } target, { } entry))
             return;
-        }
-        var target = await _locator.LookupIdByNameOrIdAsync(args[0]);
-        if (target == null)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-player-not-found", ("player", args[0])));
-            return;
-        }
-        var cleared = await _locks.ClearLockAsync(target.UserId, slot);
-        if (cleared == null)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-slot-not-found", ("slot", slot)));
-            return;
-        }
-        _adminLog.Add(LogType.AdminCommands, LogImpact.Medium,
-            $"{shell.Player?.Name ?? "Server"} cleared faction lock for {target.Username} slot {slot} ({cleared.CharacterName})");
-        shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-cleared", ("player", target.Username), ("slot", slot), ("name", cleared.CharacterName)));
+        shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-cleared", ("player", target.Username), ("slot", slot), ("name", entry.CharacterName)));
     }
 }
 
@@ -141,33 +103,59 @@ public sealed class WGFactionLockSetCommand : LocalizedEntityCommands
             shell.WriteError(Help);
             return;
         }
-        if (!int.TryParse(args[1], out var slot) || slot < 0)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-slot", ("slot", args[1])));
+        if (!WGFactionLockCommandHelpers.TryParseSlot(shell, args[1], out var slot))
             return;
-        }
-        var canonical = WGFactionLockPolicy.LockedFactionOf(args[2]);
-        if (canonical == null || !_locks.IsLockableFaction(canonical))
+        var faction = WGFactionLockPolicy.LockedFactionOf(args[2]);
+        if (faction == null || !_locks.IsLockableFaction(faction))
         {
             shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-faction", ("faction", args[2])));
             return;
         }
-        var target = await _locator.LookupIdByNameOrIdAsync(args[0]);
-        if (target == null)
-        {
-            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-player-not-found", ("player", args[0])));
+        if (await WGFactionLockCommandHelpers.ChangeLock(shell, _locator, _locks, _adminLog, args[0], slot, faction) is not ({ } target, { } entry))
             return;
-        }
-        var updated = await _locks.SetLockAsync(target.UserId, slot, canonical);
-        if (updated == null)
+        shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-set", ("player", target.Username), ("slot", slot),
+            ("name", entry.CharacterName), ("faction", WGFactionLockCommandHelpers.Describe(faction, _prototypes))));
+    }
+}
+
+/// <summary>Argument parsing and lock changes shared by the factionlock commands.</summary>
+internal static class WGFactionLockCommandHelpers
+{
+    /// <summary>Parses a non-negative slot, writing an error when it isn't one.</summary>
+    public static bool TryParseSlot(IConsoleShell shell, string arg, out int slot)
+    {
+        if (int.TryParse(arg, out slot) && slot >= 0)
+            return true;
+        shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-slot", ("slot", arg)));
+        return false;
+    }
+
+    /// <summary>Finds a player by name or id, writing an error when there is none.</summary>
+    public static async Task<LocatedPlayerData?> FindPlayer(IPlayerLocator locator, IConsoleShell shell, string name)
+    {
+        var target = await locator.LookupIdByNameOrIdAsync(name);
+        if (target == null)
+            shell.WriteError(Loc.GetString("wg-faction-lock-cmd-player-not-found", ("player", name)));
+        return target;
+    }
+
+    /// <summary>Sets or clears a slot's lock and logs it; null, after writing the error, when the player or slot isn't found.</summary>
+    public static async Task<(LocatedPlayerData Target, WGStoredCharacterFaction Entry)?> ChangeLock(IConsoleShell shell,
+        IPlayerLocator locator, WGFactionLockSystem locks, IAdminLogManager adminLog, string name, int slot, string? faction)
+    {
+        if (await FindPlayer(locator, shell, name) is not { } target)
+            return null;
+        if (await locks.SetLockAsync(target.UserId, slot, faction) is not { } entry)
         {
             shell.WriteError(Loc.GetString("wg-faction-lock-cmd-slot-not-found", ("slot", slot)));
-            return;
+            return null;
         }
-        var display = WGFactionLockPolicy.DisplayName(canonical, _prototypes);
-        _adminLog.Add(LogType.AdminCommands, LogImpact.Medium,
-            $"{shell.Player?.Name ?? "Server"} set faction lock for {target.Username} slot {slot} ({updated.CharacterName}) to {canonical}");
-        shell.WriteLine(Loc.GetString("wg-faction-lock-cmd-set", ("player", target.Username), ("slot", slot),
-            ("name", updated.CharacterName), ("faction", $"{display} ({canonical})")));
+        adminLog.Add(LogType.AdminCommands, LogImpact.Medium,
+            $"{shell.Player?.Name ?? "Server"} set faction lock for {target.Username} slot {slot} ({entry.CharacterName}) to {faction ?? "none"}");
+        return (target, entry);
     }
+
+    /// <summary>A faction's display name followed by its id.</summary>
+    public static string Describe(string faction, IPrototypeManager prototypes) =>
+        $"{WGFactionLockPolicy.DisplayName(faction, prototypes)} ({faction})";
 }

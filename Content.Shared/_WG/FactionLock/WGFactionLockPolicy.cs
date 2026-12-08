@@ -8,29 +8,19 @@ namespace Content.Shared._WG.FactionLock;
 public static class WGFactionLockPolicy
 {
     /// <summary>Non-Vagrant factions that remain freely hoppable and never lock a character.</summary>
-    public static readonly HashSet<string> CivilianFactions = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> CivilianFactions = new(StringComparer.Ordinal)
     {
         "Colonial",
         "MMC",
     };
 
-    /// <summary>Canonical faction id for a job's assigned company, or empty for Vagrant/factionless jobs.</summary>
-    public static string FactionOf(string? assignedCompany) => WGCompanyFamily.Of(assignedCompany);
-
     /// <summary>Whether a job's assigned company is strictly Vagrant (no faction), making player companies active.</summary>
-    public static bool IsVagrant(string? assignedCompany) => FactionOf(assignedCompany).Length == 0;
+    public static bool IsVagrant(string? assignedCompany) => WGCompanyFamily.Of(assignedCompany).Length == 0;
 
-    /// <summary>Whether a job's assigned company is a freely-hoppable civilian faction (Vagrant, Colonial, MMC).</summary>
-    public static bool IsCivilian(string? assignedCompany)
-    {
-        var faction = FactionOf(assignedCompany);
-        return faction.Length == 0 || CivilianFactions.Contains(faction);
-    }
-
-    /// <summary>The faction id a job locks a character to, or null for civilian jobs.</summary>
+    /// <summary>The faction id a job locks a character to, or null for civilian jobs (Vagrant, Colonial, MMC).</summary>
     public static string? LockedFactionOf(string? assignedCompany)
     {
-        var faction = FactionOf(assignedCompany);
+        var faction = WGCompanyFamily.Of(assignedCompany);
         return faction.Length == 0 || CivilianFactions.Contains(faction) ? null : faction;
     }
 

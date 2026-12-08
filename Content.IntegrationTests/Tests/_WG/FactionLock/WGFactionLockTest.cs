@@ -161,7 +161,7 @@ public sealed class WGFactionLockTest
             });
 
             // 3. Verify admin reset clears the lock on server and client.
-            await server.WaitPost(() => locks.ClearLockAsync(player.UserId, slot).Wait());
+            await server.WaitPost(() => locks.SetLockAsync(player.UserId, slot, null).Wait());
             await pair.RunTicksSync(5);
             await server.WaitAssertion(() =>
             {
@@ -178,7 +178,7 @@ public sealed class WGFactionLockTest
         {
             await server.WaitPost(() =>
             {
-                locks.ClearLockAsync(player.UserId, slot).Wait();
+                locks.SetLockAsync(player.UserId, slot, null).Wait();
                 if (companyId != null)
                     companies.AdminDisband(companyId.Value);
             });

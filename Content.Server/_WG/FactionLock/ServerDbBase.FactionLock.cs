@@ -9,15 +9,7 @@ namespace Content.Server.Database;
 // Per-character faction locks persisted across rounds.
 public abstract partial class ServerDbBase
 {
-    public async Task<Dictionary<int, string>> GetCharacterFactionLocksAsync(Guid userId, CancellationToken cancel = default)
-    {
-        await using var db = await GetDb(cancel);
-        return await db.DbContext.WolfgateCharacterFaction.AsNoTracking()
-            .Where(f => f.Profile.Preference.UserId == userId)
-            .ToDictionaryAsync(f => f.Profile.Slot, f => f.Faction, cancel);
-    }
-
-    public async Task<List<WGStoredCharacterFaction>> GetCharacterFactionLockDetailsAsync(Guid userId, CancellationToken cancel = default)
+    public async Task<List<WGStoredCharacterFaction>> GetCharacterFactionLocksAsync(Guid userId, CancellationToken cancel = default)
     {
         await using var db = await GetDb(cancel);
         var ctx = db.DbContext;
@@ -34,36 +26,31 @@ public abstract partial class ServerDbBase
             .ToList();
     }
 
-    public async Task SetCharacterFactionLockAsync(int profileId, string faction, DateTime lockedAt, CancellationToken cancel = default)
+    public async Task SetCharacterFactionLockAsync(int profileId, string? faction, CancellationToken cancel = default)
     {
         await using var db = await GetDb(cancel);
         var ctx = db.DbContext;
         var existing = await ctx.WolfgateCharacterFaction.SingleOrDefaultAsync(f => f.ProfileId == profileId, cancel);
-        if (existing == null)
+        if (faction == null)
+        {
+            if (existing == null)
+                return;
+            ctx.WolfgateCharacterFaction.Remove(existing);
+        }
+        else if (existing == null)
         {
             ctx.WolfgateCharacterFaction.Add(new WolfgateCharacterFaction
             {
                 ProfileId = profileId,
                 Faction = faction,
-                LockedAt = lockedAt,
+                LockedAt = DateTime.UtcNow,
             });
         }
         else
         {
             existing.Faction = faction;
-            existing.LockedAt = lockedAt;
+            existing.LockedAt = DateTime.UtcNow;
         }
-        await ctx.SaveChangesAsync(cancel);
-    }
-
-    public async Task ClearCharacterFactionLockAsync(int profileId, CancellationToken cancel = default)
-    {
-        await using var db = await GetDb(cancel);
-        var ctx = db.DbContext;
-        var existing = await ctx.WolfgateCharacterFaction.SingleOrDefaultAsync(f => f.ProfileId == profileId, cancel);
-        if (existing == null)
-            return;
-        ctx.WolfgateCharacterFaction.Remove(existing);
         await ctx.SaveChangesAsync(cancel);
     }
 }

@@ -41,8 +41,8 @@ public sealed partial class WGCompanySystem : EntitySystem
     private readonly Dictionary<NetUserId, Dictionary<int, int>> _profileIds = new();
     /// <summary>The slot each player spawned this round, so the window acts as the character being played.</summary>
     private readonly Dictionary<NetUserId, int> _spawnedSlots = new();
-    /// <summary>The job each player spawned into this round; non-Vagrant jobs temporarily suspend company perks.</summary>
-    private readonly Dictionary<NetUserId, string?> _spawnedJobs = new();
+    /// <summary>Players whose spawn this round is in a faction job, which suspends their company perks.</summary>
+    private readonly HashSet<NetUserId> _factionSpawns = new();
     /// <summary>The mind each spawned character was given.</summary>
     private readonly Dictionary<NetUserId, EntityUid> _spawnedMinds = new();
     private readonly Dictionary<NetUserId, TimeSpan> _nextRequest = new();
@@ -258,7 +258,7 @@ public sealed partial class WGCompanySystem : EntitySystem
         // Saved on the next update: a write started here would still be running when the restart adds the new round.
         _nextSave = TimeSpan.Zero;
         _spawnedSlots.Clear();
-        _spawnedJobs.Clear();
+        _factionSpawns.Clear();
         _spawnedMinds.Clear();
         _rankJoins.Clear();
         _newRecords.Clear();
@@ -283,7 +283,6 @@ public sealed partial class WGCompanySystem : EntitySystem
             return;
         }
         _spawnedSlots[args.Player.UserId] = slot;
-        _spawnedJobs[args.Player.UserId] = args.JobId;
         if (_minds.TryGetMind(args.Mob, out var mind, out _))
             _spawnedMinds[args.Player.UserId] = mind;
         else
@@ -291,9 +290,11 @@ public sealed partial class WGCompanySystem : EntitySystem
         EnsureComp<WGCompanyRankHudComponent>(args.Mob);
         if (!IsVagrantJob(args.JobId))
         {
+            _factionSpawns.Add(args.Player.UserId);
             _rankJoins.Remove(args.Player.UserId);
             return;
         }
+        _factionSpawns.Remove(args.Player.UserId);
         ApplyMemberIdentity(args.Player, args.Mob, slot, args.JobId, records);
         IssueRankLoadout(args.Player, args.Mob, slot);
     }
@@ -304,8 +305,7 @@ public sealed partial class WGCompanySystem : EntitySystem
         _prototypes.TryIndex<JobPrototype>(jobId, out var job) && WGFactionLockPolicy.IsVagrant(job.AssignedCompany.Id);
 
     /// <summary>Whether a spawned session is currently playing a Vagrant job (or hasn't spawned yet).</summary>
-    private bool IsPlayingVagrant(ICommonSession session) =>
-        !_spawnedJobs.TryGetValue(session.UserId, out var job) || IsVagrantJob(job);
+    private bool IsPlayingVagrant(ICommonSession session) => !_factionSpawns.Contains(session.UserId);
 
     private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
     {

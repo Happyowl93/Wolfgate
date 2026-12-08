@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Server._WG.Companies;
 using Content.Server.Chat.Managers;
 using Content.Server.Database;
 using Content.Server.GameTicking.Events;
@@ -7,7 +8,6 @@ using Content.Server.Preferences.Managers;
 using Content.Server.Station.Events;
 using Content.Shared._WG.FactionLock;
 using Content.Shared.GameTicking;
-using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Robust.Server.Player;
 using Robust.Shared.Enums;
@@ -82,37 +82,26 @@ public sealed class WGFactionLockSystem : EntitySystem
     public bool IsLockableFaction(string faction) =>
         _prototypes.EnumeratePrototypes<JobPrototype>().Any(job => WGFactionLockPolicy.LockedFactionOf(job.AssignedCompany.Id) == faction);
 
-    /// <summary>Admin override: sets a character slot's faction lock in the database and refreshes the online client.</summary>
-    public async Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string faction)
+    /// <summary>
+    /// Admin override: sets a character slot's faction lock, or clears it when <paramref name="faction"/> is null,
+    /// and refreshes the online client. Returns null when the slot holds no character.
+    /// </summary>
+    public async Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string? faction)
     {
-        var canonical = WGFactionLockPolicy.LockedFactionOf(faction);
-        if (canonical == null)
-            return null;
-        var details = await _db.GetCharacterFactionLockDetailsAsync(user.UserId);
-        var entry = details.FirstOrDefault(d => d.Slot == slot);
+        var entry = (await _db.GetCharacterFactionLocksAsync(user.UserId)).FirstOrDefault(d => d.Slot == slot);
         if (entry == null)
             return null;
-        await _db.SetCharacterFactionLockAsync(entry.ProfileId, canonical, DateTime.UtcNow);
+        await _db.SetCharacterFactionLockAsync(entry.ProfileId, faction);
         if (_locks.TryGetValue(user, out var bySlot))
-            bySlot[slot] = canonical;
+        {
+            if (faction == null)
+                bySlot.Remove(slot);
+            else
+                bySlot[slot] = faction;
+        }
         if (_players.TryGetSessionById(user, out var session))
             SendState(session);
-        return entry with { Faction = canonical };
-    }
-
-    /// <summary>Admin override: clears a character slot's faction lock in the database and refreshes the online client.</summary>
-    public async Task<WGStoredCharacterFaction?> ClearLockAsync(NetUserId user, int slot)
-    {
-        var details = await _db.GetCharacterFactionLockDetailsAsync(user.UserId);
-        var entry = details.FirstOrDefault(d => d.Slot == slot);
-        if (entry == null)
-            return null;
-        await _db.ClearCharacterFactionLockAsync(entry.ProfileId);
-        if (_locks.TryGetValue(user, out var bySlot))
-            bySlot.Remove(slot);
-        if (_players.TryGetSessionById(user, out var session))
-            SendState(session);
-        return entry with { Faction = null };
+        return entry with { Faction = faction };
     }
 
     /// <summary>Drops a deleted character's cached lock, so a new character in that slot starts unlocked.</summary>
@@ -143,10 +132,10 @@ public sealed class WGFactionLockSystem : EntitySystem
         {
             try
             {
-                var locks = await _db.GetCharacterFactionLocksAsync(user.UserId);
+                var stored = await _db.GetCharacterFactionLocksAsync(user.UserId);
                 if (session.Status == SessionStatus.Disconnected)
                     return;
-                _locks[user] = locks;
+                _locks[user] = stored.Where(e => e.Faction != null).ToDictionary(e => e.Slot, e => e.Faction!);
                 SendState(session);
                 return;
             }
@@ -169,7 +158,7 @@ public sealed class WGFactionLockSystem : EntitySystem
         if (WGFactionLockPolicy.LockedFactionOf(job.AssignedCompany.Id) is not { } faction)
             return;
         if (_preferences.GetPreferencesOrNull(args.Player.UserId) is not { } prefs ||
-            SpawnedSlot(prefs, args.Profile) is not { } slot)
+            WGCompanySystem.SpawnedSlot(prefs, args.Profile) is not { } slot)
             return;
 
         var user = args.Player.UserId;
@@ -197,7 +186,7 @@ public sealed class WGFactionLockSystem : EntitySystem
                 var ids = await _db.GetProfileIdsAsync(user.UserId);
                 if (!ids.TryGetValue(slot, out var profileId))
                     return;
-                await _db.SetCharacterFactionLockAsync(profileId, faction, DateTime.UtcNow);
+                await _db.SetCharacterFactionLockAsync(profileId, faction);
                 return;
             }
             catch (InvalidOperationException) when (attempt < 60)
@@ -249,13 +238,6 @@ public sealed class WGFactionLockSystem : EntitySystem
             ? new Dictionary<int, string>(bySlot)
             : new Dictionary<int, string>();
         RaiseNetworkEvent(new WGFactionLockState(copy), session.Channel);
-    }
-
-    private static int? SpawnedSlot(PlayerPreferences prefs, HumanoidCharacterProfile profile)
-    {
-        if (prefs.IndexOfCharacter(profile) is >= 0 and var slot)
-            return slot;
-        return prefs.SelectedCharacter.Name == profile.Name ? prefs.SelectedCharacterIndex : null;
     }
 
     private void Track(Task task)

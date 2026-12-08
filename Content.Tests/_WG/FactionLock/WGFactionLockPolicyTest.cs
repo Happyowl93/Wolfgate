@@ -8,26 +8,25 @@ namespace Content.Tests._WG.FactionLock;
 [TestFixture]
 public sealed class WGFactionLockPolicyTest
 {
-    [TestCase(null, true, true, null)]
-    [TestCase("", true, true, null)]
-    [TestCase("None", true, true, null)]
-    [TestCase("Colonial", false, true, null)]
-    [TestCase("MMC", false, true, null)]
-    [TestCase("TSF", false, false, "TSF")]
-    [TestCase("TSFCivilian", false, false, "TSF")]
-    [TestCase("TSFHighComm", false, false, "TSF")]
-    [TestCase("PDV", false, false, "PDV")]
-    [TestCase("PDVCivilian", false, false, "PDV")]
-    [TestCase("TheViperGroup", false, false, "TheViperGroup")]
-    [TestCase("USSP", false, false, "USSP")]
-    [TestCase("WGAsf", false, false, "WGAsf")]
-    [TestCase("WGUnderground", false, false, "WGUnderground")]
-    public void ClassifiesAssignedCompanies(string? assignedCompany, bool vagrant, bool civilian, string? lockedFaction)
+    [TestCase(null, true, null)]
+    [TestCase("", true, null)]
+    [TestCase("None", true, null)]
+    [TestCase("Colonial", false, null)]
+    [TestCase("MMC", false, null)]
+    [TestCase("TSF", false, "TSF")]
+    [TestCase("TSFCivilian", false, "TSF")]
+    [TestCase("TSFHighComm", false, "TSF")]
+    [TestCase("PDV", false, "PDV")]
+    [TestCase("PDVCivilian", false, "PDV")]
+    [TestCase("TheViperGroup", false, "TheViperGroup")]
+    [TestCase("USSP", false, "USSP")]
+    [TestCase("WGAsf", false, "WGAsf")]
+    [TestCase("WGUnderground", false, "WGUnderground")]
+    public void ClassifiesAssignedCompanies(string? assignedCompany, bool vagrant, string? lockedFaction)
     {
         Assert.Multiple(() =>
         {
             Assert.That(WGFactionLockPolicy.IsVagrant(assignedCompany), Is.EqualTo(vagrant));
-            Assert.That(WGFactionLockPolicy.IsCivilian(assignedCompany), Is.EqualTo(civilian));
             Assert.That(WGFactionLockPolicy.LockedFactionOf(assignedCompany), Is.EqualTo(lockedFaction));
         });
     }
