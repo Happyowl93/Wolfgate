@@ -772,7 +772,9 @@ public sealed partial class WGContractSystem
                 break;
         }
 
-        if (active && contract.WreckGrid is { } wreck && !TerminatingOrDeleted(wreck))
+        if (active && PlanetDevice(contract) is { } planetDevice)
+            view.Coordinates = _transform.GetWorldPosition(planetDevice);
+        else if (active && contract.WreckGrid is { } wreck && !TerminatingOrDeleted(wreck))
             view.Coordinates = _transform.GetWorldPosition(wreck);
         else if (active && contract.Site is { } site)
             view.Coordinates = site.Position;
