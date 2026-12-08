@@ -133,7 +133,8 @@ public sealed class MechanicShopAirTest
             baseline = new DamageSpecifier(entMan.GetComponent<DamageableComponent>(mechanic).Damage);
         });
 
-        var half = minutes / 2;
+        // The exhaust takes several minutes to spread through the room, so the level is read over the last two.
+        var settle = minutes - 2;
         var (midRoom, midExhaust, peak) = (0f, 0f, 0f);
         var peakTile = Vector2i.Zero;
         var (room, exhausted) = (0f, 0f);
@@ -162,7 +163,7 @@ public sealed class MechanicShopAirTest
             TestContext.Out.WriteLine($"{(vented ? "Vented" : "Sealed")}, minute {minute}: {exhausted:F1} mol exhausted, " +
                                       $"{room:F1} mol in the room, peak {peak:F2} mol at {peakTile} (poison at {PoisonMoles:F2}).");
 
-            if (minute == half)
+            if (minute == settle)
                 (midRoom, midExhaust) = (room, exhausted);
         }
 
@@ -180,7 +181,7 @@ public sealed class MechanicShopAirTest
 
             Assert.That(peak, Is.LessThan(PoisonMoles * 0.5f),
                 $"Carbon dioxide reached {peak:F2} mol at {peakTile}; a breath of it poisons from {PoisonMoles:F2}.");
-            Assert.That(room - midRoom, Is.LessThan((exhausted - midExhaust) * 0.5f),
+            Assert.That(room - midRoom, Is.LessThan((exhausted - midExhaust) * 0.25f),
                 $"The room's carbon dioxide kept climbing: {midRoom:F1} to {room:F1} mol while {exhausted - midExhaust:F1} mol was exhausted.");
 
             var damage = entMan.GetComponent<DamageableComponent>(mechanic).Damage;
