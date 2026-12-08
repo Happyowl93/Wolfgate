@@ -90,7 +90,7 @@ public sealed partial class WGCompanySystem
 
     private string? RankTitleFor(NetUserId user, int slot, string? job)
     {
-        if (!_profileIds.TryGetValue(user, out var ids) || !ids.TryGetValue(slot, out var id) || CompanyOf(id) is not { } company)
+        if (!IsVagrantJob(job) || !_profileIds.TryGetValue(user, out var ids) || !ids.TryGetValue(slot, out var id) || CompanyOf(id) is not { } company)
             return null;
         var member = company.Members[id];
         if (job != BaseJob(company, member) && job != WGCompanyPolicy.OverflowJob)
@@ -167,6 +167,8 @@ public sealed partial class WGCompanySystem
         if (_preferences.GetPreferencesOrNull(session.UserId)?.SelectedCharacterIndex != character.Slot)
             return "wg-company-error-character";
         var job = BaseJob(company, member);
+        if (!IsVagrantJob(job))
+            return "wg-company-error-job";
         var bans = _bans.GetJobBans(session.UserId);
         var allowed = new IsJobAllowedEvent(session, new ProtoId<JobPrototype>(job));
         RaiseLocalEvent(ref allowed);
@@ -198,11 +200,11 @@ public sealed partial class WGCompanySystem
         _spawnedMinds.TryGetValue(session.UserId, out var spawned) &&
         _minds.TryGetMind(session, out var mind, out _) && mind == spawned;
 
-    /// <summary>The body a session plays as its member character, alive or critical, AFK or not.</summary>
+    /// <summary>The body a session plays as its member character in a Vagrant job, alive or critical, AFK or not.</summary>
     private (EntityUid Body, Company Company)? MemberBody(ICommonSession session)
     {
         if (session.Status != SessionStatus.InGame || !_spawnedSlots.TryGetValue(session.UserId, out var slot) ||
-            !PlaysSpawnedCharacter(session) ||
+            !PlaysSpawnedCharacter(session) || !IsPlayingVagrant(session) ||
             session.AttachedEntity is not { } body || HasComp<GhostComponent>(body) ||
             !TryComp<MobStateComponent>(body, out var state) || state.CurrentState == MobState.Dead ||
             !_profileIds.TryGetValue(session.UserId, out var ids) || !ids.TryGetValue(slot, out var profile) ||

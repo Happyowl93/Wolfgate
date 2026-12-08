@@ -1,0 +1,266 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Content.Server.Chat.Managers;
+using Content.Server.Database;
+using Content.Server.GameTicking.Events;
+using Content.Server.Preferences.Managers;
+using Content.Server.Station.Events;
+using Content.Shared._WG.FactionLock;
+using Content.Shared.GameTicking;
+using Content.Shared.Preferences;
+using Content.Shared.Roles;
+using Robust.Server.Player;
+using Robust.Shared.Enums;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._WG.FactionLock;
+
+/// <summary>
+/// Persists a character's locked faction on first non-civilian spawn and blocks switching to other non-civilian factions.
+/// </summary>
+public sealed class WGFactionLockSystem : EntitySystem
+{
+    [Dependency] private IServerDbManager _db = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    [Dependency] private IServerPreferencesManager _preferences = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private IChatManager _chat = default!;
+
+    private ISawmill _log = default!;
+
+    /// <summary>Locked faction id by character slot, per online player.</summary>
+    private readonly Dictionary<NetUserId, Dictionary<int, string>> _locks = new();
+
+    /// <summary>Database profile id by character slot, per online player.</summary>
+    private readonly Dictionary<NetUserId, Dictionary<int, int>> _profileIds = new();
+
+    private readonly List<Task> _pending = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        _log = Logger.GetSawmill("wg.factionlock");
+        _players.PlayerStatusChanged += OnPlayerStatus;
+        SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawned);
+        SubscribeLocalEvent<IsJobAllowedEvent>(OnIsJobAllowed);
+        SubscribeLocalEvent<StationJobsGetCandidatesEvent>(OnStationJobsGetCandidates);
+        SubscribeLocalEvent<GetDisallowedJobsEvent>(OnGetDisallowedJobs);
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        _players.PlayerStatusChanged -= OnPlayerStatus;
+    }
+
+    /// <summary>Waits for all in-flight database loads and writes; for tests and admin commands.</summary>
+    public async Task Flush()
+    {
+        while (_pending.Count > 0)
+        {
+            var batch = _pending.ToArray();
+            await Task.WhenAll(batch);
+            _pending.RemoveAll(t => batch.Contains(t));
+        }
+    }
+
+    /// <summary>Returns the locked faction id for an online player's character slot, or null if unlocked.</summary>
+    public string? GetLock(NetUserId user, int slot) =>
+        _locks.TryGetValue(user, out var bySlot) && bySlot.TryGetValue(slot, out var faction) ? faction : null;
+
+    /// <summary>Returns whether a session's currently selected character is allowed to take <paramref name="jobId"/>.</summary>
+    public bool IsJobAllowed(NetUserId user, string jobId)
+    {
+        if (!_prototypes.TryIndex<JobPrototype>(jobId, out var job))
+            return true;
+        if (_preferences.GetPreferencesOrNull(user) is not { } prefs)
+            return true;
+        var locked = GetLock(user, prefs.SelectedCharacterIndex);
+        return WGFactionLockPolicy.IsAllowed(locked, job.AssignedCompany.Id);
+    }
+
+    /// <summary>Admin override: sets a character slot's faction lock in the database and refreshes the online client.</summary>
+    public async Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string faction)
+    {
+        var canonical = WGFactionLockPolicy.LockedFactionOf(faction);
+        if (canonical == null)
+            return null;
+        var details = await _db.GetCharacterFactionLockDetailsAsync(user.UserId);
+        var entry = details.FirstOrDefault(d => d.Slot == slot);
+        if (entry == null)
+            return null;
+        await _db.SetCharacterFactionLockAsync(entry.ProfileId, canonical, DateTime.UtcNow);
+        if (_locks.TryGetValue(user, out var bySlot))
+            bySlot[slot] = canonical;
+        if (_players.TryGetSessionById(user, out var session))
+            SendState(session);
+        return entry with { Faction = canonical };
+    }
+
+    /// <summary>Admin override: clears a character slot's faction lock in the database and refreshes the online client.</summary>
+    public async Task<WGStoredCharacterFaction?> ClearLockAsync(NetUserId user, int slot)
+    {
+        var details = await _db.GetCharacterFactionLockDetailsAsync(user.UserId);
+        var entry = details.FirstOrDefault(d => d.Slot == slot);
+        if (entry == null)
+            return null;
+        await _db.ClearCharacterFactionLockAsync(entry.ProfileId);
+        if (_locks.TryGetValue(user, out var bySlot))
+            bySlot.Remove(slot);
+        if (_players.TryGetSessionById(user, out var session))
+            SendState(session);
+        return entry with { Faction = null };
+    }
+
+    private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
+    {
+        if (args.NewStatus == SessionStatus.InGame)
+        {
+            Track(LoadPlayerAsync(args.Session));
+        }
+        else if (args.NewStatus == SessionStatus.Disconnected)
+        {
+            _locks.Remove(args.Session.UserId);
+            _profileIds.Remove(args.Session.UserId);
+        }
+    }
+
+    private async Task LoadPlayerAsync(ICommonSession session)
+    {
+        var user = session.UserId;
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var ids = await _db.GetProfileIdsAsync(user.UserId);
+                var locks = await _db.GetCharacterFactionLocksAsync(user.UserId);
+                if (session.Status == SessionStatus.Disconnected)
+                    return;
+                _profileIds[user] = ids;
+                _locks[user] = locks;
+                SendState(session);
+                return;
+            }
+            catch (InvalidOperationException) when (attempt < 60)
+            {
+                await Task.Delay(50);
+            }
+            catch (Exception e)
+            {
+                _log.Error($"Could not load faction locks for {user}: {e}");
+                return;
+            }
+        }
+    }
+
+    private void OnPlayerSpawned(PlayerSpawnCompleteEvent args)
+    {
+        if (args.JobId == null || !_prototypes.TryIndex<JobPrototype>(args.JobId, out var job))
+            return;
+        if (WGFactionLockPolicy.LockedFactionOf(job.AssignedCompany.Id) is not { } faction)
+            return;
+        if (_preferences.GetPreferencesOrNull(args.Player.UserId) is not { } prefs ||
+            SpawnedSlot(prefs, args.Profile) is not { } slot)
+            return;
+
+        var user = args.Player.UserId;
+        if (!_locks.TryGetValue(user, out var bySlot))
+            _locks[user] = bySlot = new Dictionary<int, string>();
+
+        if (bySlot.TryGetValue(slot, out var existing) && existing == faction)
+            return;
+
+        // First spawn into a locked faction permanently binds this character until an admin resets it.
+        bySlot[slot] = faction;
+        SendState(args.Player);
+        Track(PersistLockAsync(user, slot, faction));
+        var display = WGFactionLockPolicy.DisplayName(faction, _prototypes);
+        _chat.DispatchServerMessage(args.Player, Loc.GetString("wg-faction-lock-locked-chat", ("faction", display)));
+    }
+
+    private async Task PersistLockAsync(NetUserId user, int slot, string faction)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                if (!_profileIds.TryGetValue(user, out var ids) || !ids.TryGetValue(slot, out var profileId))
+                {
+                    ids = await _db.GetProfileIdsAsync(user.UserId);
+                    _profileIds[user] = ids;
+                    if (!ids.TryGetValue(slot, out profileId))
+                        return;
+                }
+                await _db.SetCharacterFactionLockAsync(profileId, faction, DateTime.UtcNow);
+                return;
+            }
+            catch (InvalidOperationException) when (attempt < 60)
+            {
+                await Task.Delay(50);
+            }
+            catch (Exception e)
+            {
+                _log.Error($"Could not save faction lock for {user} slot {slot}: {e}");
+                return;
+            }
+        }
+    }
+
+    private void OnIsJobAllowed(ref IsJobAllowedEvent ev)
+    {
+        if (!IsJobAllowed(ev.Player.UserId, ev.JobId))
+            ev.Cancelled = true;
+    }
+
+    private void OnStationJobsGetCandidates(ref StationJobsGetCandidatesEvent ev)
+    {
+        for (var i = ev.Jobs.Count - 1; i >= 0; i--)
+        {
+            if (!IsJobAllowed(ev.Player, ev.Jobs[i]))
+                ev.Jobs.RemoveAt(i);
+        }
+    }
+
+    private void OnGetDisallowedJobs(ref GetDisallowedJobsEvent ev)
+    {
+        if (_preferences.GetPreferencesOrNull(ev.Player.UserId) is not { } prefs)
+            return;
+        var locked = GetLock(ev.Player.UserId, prefs.SelectedCharacterIndex);
+        if (string.IsNullOrEmpty(locked))
+            return;
+        foreach (var job in _prototypes.EnumeratePrototypes<JobPrototype>())
+        {
+            if (!WGFactionLockPolicy.IsAllowed(locked, job.AssignedCompany.Id))
+                ev.Jobs.Add(job.ID);
+        }
+    }
+
+    private void SendState(ICommonSession session)
+    {
+        if (session.Status != SessionStatus.InGame)
+            return;
+        var copy = _locks.TryGetValue(session.UserId, out var bySlot)
+            ? new Dictionary<int, string>(bySlot)
+            : new Dictionary<int, string>();
+        RaiseNetworkEvent(new WGFactionLockState(copy), session.Channel);
+    }
+
+    private static int? SpawnedSlot(PlayerPreferences prefs, HumanoidCharacterProfile profile)
+    {
+        if (prefs.IndexOfCharacter(profile) is >= 0 and var slot)
+            return slot;
+        return prefs.SelectedCharacter.Name == profile.Name ? prefs.SelectedCharacterIndex : null;
+    }
+
+    private void Track(Task task)
+    {
+        _pending.RemoveAll(t => t.IsCompleted);
+        _pending.Add(task.ContinueWith(done =>
+        {
+            if (done.Exception != null)
+                _log.Error($"Faction lock task failed: {done.Exception}");
+        }, TaskScheduler.Default));
+    }
+}

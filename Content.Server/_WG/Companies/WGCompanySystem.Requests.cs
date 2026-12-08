@@ -207,7 +207,7 @@ public sealed partial class WGCompanySystem
             case WGCompanyAction.UpsertRank when owner && msg.RankId == company.OwnerRank.Id:
                 if (!WGCompanyPolicy.TryNormalizeRankTitle(msg.Name, out var ownerTitle))
                     return "wg-company-error-rank-title";
-                if (msg.BaseJob == null || !WGShipCrewJobs.Jobs.Contains(msg.BaseJob))
+                if (msg.BaseJob == null || !WGShipCrewJobs.Jobs.Contains(msg.BaseJob) || !IsVagrantJob(msg.BaseJob))
                     return "wg-company-error-rank";
                 company.OwnerRank.Title = ownerTitle;
                 company.OwnerRank.BaseJob = msg.BaseJob;
@@ -530,7 +530,7 @@ public sealed partial class WGCompanySystem
         if (!WGCompanyPolicy.TryNormalizeRankTitle(msg.Name, out var title))
             return "wg-company-error-rank-title";
         if (msg.Wage is < 0 or > WGCompanyPolicy.MaximumWage || msg.WithdrawCap is < 0 or > WGCompanyPolicy.MaximumWage ||
-            msg.BaseJob == null || !WGShipCrewJobs.Jobs.Contains(msg.BaseJob) || (msg.Permissions & ~WGCompanyPermissions.All) != 0)
+            msg.BaseJob == null || !WGShipCrewJobs.Jobs.Contains(msg.BaseJob) || !IsVagrantJob(msg.BaseJob) || (msg.Permissions & ~WGCompanyPermissions.All) != 0)
             return "wg-company-error-rank";
         // Nobody grants a permission they don't hold themselves.
         if ((msg.Permissions & ~Permissions(company, you)) != 0)
