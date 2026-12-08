@@ -68,7 +68,8 @@ escort encounters), `world_fauna.yml` (each world's hostiles for planetside work
   and 40.
 - **Claims**: a bounty's ships and a salvage wreck carry `[claimed: crew or holder]` in their name on every radar. The
   holder's crew get a waypoint for the target (or cargo to collect) on any player ship they are aboard, moved as it
-  moves; one they delete is not put back. When a claimed bounty ends, every player outside the holder's crew whose ship
+  moves; one they delete is not put back. On a planet, a repair, download or inspection's waypoint and app point at
+  its device, not the middle of the site. When a claimed bounty ends, every player outside the holder's crew whose ship
   hit it loses 2 standing with the contractor, unless they share a side with the holder or the contractor: a
   `wgContractFaction` (TSF, PDV or USSP and their civilians) or the same company. Contracts and pay owed last the
   round.

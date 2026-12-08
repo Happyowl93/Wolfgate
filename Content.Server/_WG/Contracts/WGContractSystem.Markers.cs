@@ -53,6 +53,9 @@ public sealed partial class WGContractSystem
     /// <summary>Where a live contract's target is now: a ship, a wreck or cargo waiting for pickup.</summary>
     private MapCoordinates? MarkerPosition(WGContract contract)
     {
+        if (PlanetDevice(contract) is { } device)
+            return _transform.GetMapCoordinates(device);
+
         switch (_proto.Index(contract.Prototype).Objective)
         {
             case WGContractBounty:
@@ -83,6 +86,17 @@ public sealed partial class WGContractSystem
         }
 
         return null;
+    }
+
+    /// <summary>A planetside repair, download or inspection's device while it exists.</summary>
+    private EntityUid? PlanetDevice(WGContract contract)
+    {
+        if (contract.PlanetSite == null
+            || _proto.Index(contract.Prototype).Objective is not (WGContractRepair or WGContractDownload or WGContractInspect)
+            || contract.Targets.FirstOrDefault() is not { Valid: true } device || TerminatingOrDeleted(device))
+            return null;
+
+        return device;
     }
 
     /// <summary>Puts or moves each live contract's waypoint on its crew's ships; deleted ones stay deleted.</summary>

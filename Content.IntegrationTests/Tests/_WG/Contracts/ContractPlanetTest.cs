@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using Content.IntegrationTests.Tests._WG.Planets;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.PlanetPois;
@@ -11,9 +12,12 @@ using Content.Shared._WG.CCVar;
 using Content.Shared._WG.Contracts;
 using Content.Shared._WG.Planets;
 using Content.Shared.CCVar;
+using Content.Shared.Doors.Components;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
+using Content.Shared.Maps;
 using Content.Shared.Mind;
+using Content.Shared.Physics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -44,7 +48,122 @@ public sealed class ContractPlanetTest
   entries:
   - dungeon: WGPoiAsclepiuResearch
     name: wg-poi-asclepiu-research
+
+# Merak's two contract sites, laid out as Merak lays them: with roads, so a site's bounds are its reservation.
+- type: wgPlanetPoiTable
+  id: WGPoisContractMerakTest
+  minCount: 2
+  maxCount: 2
+  spacing: 32
+  edgeMargin: 56
+  centreClear: 24
+  footprint: 24
+  roads:
+    tile: RMCPlanetHybrisaAsphalt
+    width: 5
+  entries:
+  - dungeon: WGPoiMerakMineshaft
+    name: wg-poi-merak-mineshaft
+    minCount: 1
+    maxCount: 1
+  - dungeon: WGPoiMerakOutpost
+    name: wg-poi-merak-outpost
+    minCount: 1
+    maxCount: 1
 ";
+
+    /// <summary>
+    /// ASF's field data on Merak (report #1993): each Merak site a contract can use gets its terminal inside the site,
+    /// and the crew's app and waypoint point at the terminal, not the middle of the site.
+    /// </summary>
+    [Test]
+    public async Task FieldDataTerminalsOnMerak()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var proto = server.ResolveDependency<IPrototypeManager>();
+        var networks = server.System<WGPlanetNetworkSystem>();
+        var contracts = entMan.System<WGContractSystem>();
+        var markerPosition = typeof(WGContractSystem).GetMethod("MarkerPosition", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        await PlanetFixture.EnableFeature(pair);
+        await server.WaitPost(() =>
+        {
+            server.CfgMan.SetCVar(PlanetCVars.Bounds, true);
+            server.CfgMan.SetCVar(PlanetCVars.Radius, 160);
+            server.CfgMan.SetCVar(PlanetCVars.Preload, true);
+            server.CfgMan.SetCVar(PlanetCVars.PreloadBudget, 1000f);
+            server.CfgMan.SetCVar(PlanetCVars.PoiTable, "WGPoisContractMerakTest");
+            server.CfgMan.SetCVar(PlanetCVars.PlanetExpeditions, false);
+            server.CfgMan.SetCVar(CCVars.NPCEnabled, false);
+        });
+
+        var map = await pair.CreateTestMap();
+        var layers = new List<EntityUid>();
+        EntityUid board = default, mob = default;
+        WGContractHolder holder = default;
+
+        await server.WaitPost(() =>
+        {
+            var built = networks.BuildNetwork(proto.Index<WGPlanetSurfacePrototype>("WGSurfaceMerak"), new Vector2(20000f, 0f), "Merak", null);
+            Assert.That(built, Is.Not.Null, "The test world failed to build.");
+            layers.AddRange(entMan.GetComponent<WGPlanetNetworkComponent>(built!.Value).Layers);
+
+            var central = ContractFlowTest.Station(server, map, Vector2.Zero, "Frontier");
+            ContractFlowTest.Station(server, map, new Vector2(6000f, 0f), "WGAsfLantern");
+            board = entMan.SpawnEntity("WGContractBoard", new EntityCoordinates(ContractFlowTest.Largest(server, central), 4.5f, 4.5f));
+            mob = entMan.SpawnEntity("MobHuman", new EntityCoordinates(ContractFlowTest.Largest(server, central), 2.5f, 2.5f));
+            var minds = entMan.System<SharedMindSystem>();
+            var mind = minds.CreateMind(pair.Player!.UserId, "Test Surveyor");
+            minds.TransferTo(mind.Owner, mob);
+            holder = contracts.HolderOf(mob)!.Value;
+        });
+
+        var ground = layers[0];
+        try
+        {
+            for (var i = 0; i < 600 && !entMan.HasComponent<WGPlanetPreloadedComponent>(ground); i++)
+            {
+                await pair.RunTicksSync(10);
+            }
+
+            Assert.That(entMan.HasComponent<WGPlanetPreloadedComponent>(ground), Is.True, "The ground never finished preloading.");
+            await server.WaitAssertion(() =>
+            {
+                var record = entMan.GetComponent<WGPlanetPoiComponent>(ground);
+                Assert.That(record.Sites.Count(s => s.Expeditions), Is.EqualTo(2), "Merak's two contract sites were not placed.");
+
+                // Two at once, so each takes the other site.
+                var taken = new List<WGContract>();
+                for (var i = 0; i < 2; i++)
+                {
+                    taken.Add(Take(contracts, mob, board, "WGContractAsfPlanetFieldData", crewCheck: false));
+                }
+
+                Assert.That(taken.Select(c => c.PlanetSite).Distinct().Count(), Is.EqualTo(2), "Both contracts took the same site.");
+                foreach (var data in taken)
+                {
+                    var site = record.Sites[data.PlanetSite!.Value];
+                    var terminal = data.Targets.Single();
+                    Assert.That(InSite(entMan, terminal, ground, site), Is.True, $"{site.Dungeon}'s terminal is outside the site.");
+                    Assert.That(ReachableFromEdge(entMan, ground, site, Tile(entMan, terminal)), Is.True,
+                        $"{site.Dungeon}'s terminal can't be walked to from the site's edge.");
+
+                    var at = entMan.System<SharedTransformSystem>().GetMapCoordinates(terminal);
+                    var marker = (MapCoordinates?) markerPosition.Invoke(contracts, new object[] { data });
+                    Assert.That(marker, Is.EqualTo(at), $"{site.Dungeon}'s waypoint does not point at its terminal.");
+                    Assert.That(contracts.View(data).Coordinates, Is.EqualTo(at.Position), $"{site.Dungeon}'s app does not point at its terminal.");
+                }
+            });
+        }
+        finally
+        {
+            await PlanetFixture.Teardown(pair, layers);
+        }
+
+        await pair.CleanReturnAsync();
+    }
 
     [Test]
     public async Task PlanetSitesRunAndRelease()
@@ -274,6 +393,9 @@ public sealed class ContractPlanetTest
             {
                 archive = Take(contracts, mob, board, "WGContractSevPlanetArchive", crewCheck: false);
                 before = archive.Spawned.Count;
+                Assert.That(contracts.View(archive).Coordinates,
+                    Is.EqualTo(entMan.System<SharedTransformSystem>().GetMapCoordinates(archive.Targets[0]).Position),
+                    "The archive's app does not point at its terminal.");
                 xforms.SetCoordinates(mob, entMan.GetComponent<TransformComponent>(archive.Targets[0]).Coordinates.Offset(new Vector2(1f, 0f)));
             });
             await pair.RunTicksSync(150);
@@ -390,6 +512,61 @@ public sealed class ContractPlanetTest
         return site.Bounds.Contains(tile);
     }
 
+    /// <summary>Whether a walk over open floor and doors from the site's edge comes next to a tile.</summary>
+    private static bool ReachableFromEdge(IEntityManager entMan, EntityUid ground,
+        WGPlanetPoiSite site, Vector2i target)
+    {
+        var maps = entMan.System<SharedMapSystem>();
+        var turfs = entMan.System<TurfSystem>();
+        var grid = entMan.GetComponent<MapGridComponent>(ground);
+        var bounds = site.Bounds;
+
+        bool Open(Vector2i tile)
+        {
+            if (!maps.TryGetTileRef(ground, grid, tile, out var tileRef) || turfs.IsSpace(tileRef))
+                return false;
+
+            if (!turfs.IsTileBlocked(ground, tile, CollisionGroup.Impassable, grid))
+                return true;
+
+            var anchored = maps.GetAnchoredEntitiesEnumerator(ground, grid, tile);
+            while (anchored.MoveNext(out var uid))
+            {
+                if (entMan.HasComponent<DoorComponent>(uid))
+                    return true;
+            }
+
+            return false;
+        }
+
+        var seen = new HashSet<Vector2i>();
+        var queue = new Queue<Vector2i>();
+        for (var x = bounds.Left; x <= bounds.Right; x++)
+        for (var y = bounds.Bottom; y <= bounds.Top; y++)
+        {
+            var tile = new Vector2i(x, y);
+            if ((x == bounds.Left || y == bounds.Bottom || x == bounds.Right || y == bounds.Top) && Open(tile) && seen.Add(tile))
+                queue.Enqueue(tile);
+        }
+
+        var steps = new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) };
+        while (queue.TryDequeue(out var tile))
+        {
+            if ((tile - target).Length <= 1f)
+                return true;
+
+            foreach (var step in steps)
+            {
+                var next = tile + step;
+                if (bounds.Contains(next) && !seen.Contains(next) && Open(next))
+                {
+                    seen.Add(next);
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return false;
     private static int Bosses(IEntityManager entMan, WGContractWorldFaunaPrototype fauna, List<EntityUid> spawned)
     {
         return spawned.Count(uid => !entMan.Deleted(uid)
