@@ -49,5 +49,6 @@ Admin commands: `factionlock_get <player> [slot]`, `factionlock_reset <player> <
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - per-character faction lock
   - a character's faction lock goes with the character
+- [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs): the deleted character's lock goes with it
 
 <!-- WOLFGATE-GENERATED END -->

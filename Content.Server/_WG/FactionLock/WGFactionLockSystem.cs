@@ -33,9 +33,6 @@ public sealed class WGFactionLockSystem : EntitySystem
     /// <summary>Locked faction id by character slot, per online player.</summary>
     private readonly Dictionary<NetUserId, Dictionary<int, string>> _locks = new();
 
-    /// <summary>Database profile id by character slot, per online player.</summary>
-    private readonly Dictionary<NetUserId, Dictionary<int, int>> _profileIds = new();
-
     private readonly List<Task> _pending = new();
 
     public override void Initialize()
@@ -114,6 +111,15 @@ public sealed class WGFactionLockSystem : EntitySystem
         return entry with { Faction = null };
     }
 
+    /// <summary>Drops a deleted character's cached lock, so a new character in that slot starts unlocked.</summary>
+    public void ForgetSlot(NetUserId user, int slot)
+    {
+        if (!_locks.TryGetValue(user, out var bySlot) || !bySlot.Remove(slot))
+            return;
+        if (_players.TryGetSessionById(user, out var session))
+            SendState(session);
+    }
+
     private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
     {
         if (args.NewStatus == SessionStatus.InGame)
@@ -123,7 +129,6 @@ public sealed class WGFactionLockSystem : EntitySystem
         else if (args.NewStatus == SessionStatus.Disconnected)
         {
             _locks.Remove(args.Session.UserId);
-            _profileIds.Remove(args.Session.UserId);
         }
     }
 
@@ -134,11 +139,9 @@ public sealed class WGFactionLockSystem : EntitySystem
         {
             try
             {
-                var ids = await _db.GetProfileIdsAsync(user.UserId);
                 var locks = await _db.GetCharacterFactionLocksAsync(user.UserId);
                 if (session.Status == SessionStatus.Disconnected)
                     return;
-                _profileIds[user] = ids;
                 _locks[user] = locks;
                 SendState(session);
                 return;
@@ -186,13 +189,10 @@ public sealed class WGFactionLockSystem : EntitySystem
         {
             try
             {
-                if (!_profileIds.TryGetValue(user, out var ids) || !ids.TryGetValue(slot, out var profileId))
-                {
-                    ids = await _db.GetProfileIdsAsync(user.UserId);
-                    _profileIds[user] = ids;
-                    if (!ids.TryGetValue(slot, out profileId))
-                        return;
-                }
+                // Read fresh: a slot's profile id changes when its character is deleted and remade.
+                var ids = await _db.GetProfileIdsAsync(user.UserId);
+                if (!ids.TryGetValue(slot, out var profileId))
+                    return;
                 await _db.SetCharacterFactionLockAsync(profileId, faction, DateTime.UtcNow);
                 return;
             }

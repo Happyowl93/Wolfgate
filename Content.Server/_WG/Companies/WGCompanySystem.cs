@@ -191,14 +191,14 @@ public sealed partial class WGCompanySystem : EntitySystem
             company.OwnerRank = new Rank
             {
                 Id = -row.Id, Title = row.OwnerTitle.Length > 0 ? row.OwnerTitle : Loc.GetString("wg-company-owner"),
-                BaseJob = row.OwnerJob.Length > 0 ? row.OwnerJob : "Contractor", Permissions = WGCompanyPermissions.All,
+                BaseJob = row.OwnerJob.Length > 0 && IsVagrantJob(row.OwnerJob) ? row.OwnerJob : "Contractor", Permissions = WGCompanyPermissions.All,
                 Icon = row.OwnerIcon?.Length == WGCompanyPolicy.IconBytes ? row.OwnerIcon : null, IconVersion = row.OwnerIconVersion,
                 Loadout = SplitLoadout(row.OwnerLoadout),
             };
             foreach (var rank in row.Ranks.OrderBy(rank => rank.Order))
             {
                 company.Ranks.Add(new Rank { Id = rank.Id, Title = rank.Title, Permissions = (WGCompanyPermissions) rank.Permissions,
-                    Wage = rank.Wage, WithdrawCap = rank.WithdrawCap, BaseJob = rank.BaseJob,
+                    Wage = rank.Wage, WithdrawCap = rank.WithdrawCap, BaseJob = IsVagrantJob(rank.BaseJob) ? rank.BaseJob : "Contractor",
                     Icon = rank.Icon?.Length == WGCompanyPolicy.IconBytes ? rank.Icon : null, IconVersion = rank.IconVersion,
                     Loadout = SplitLoadout(rank.Loadout) });
             }
