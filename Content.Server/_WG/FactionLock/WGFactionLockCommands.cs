@@ -147,7 +147,7 @@ public sealed class WGFactionLockSetCommand : LocalizedEntityCommands
             return;
         }
         var canonical = WGFactionLockPolicy.LockedFactionOf(args[2]);
-        if (canonical == null)
+        if (canonical == null || !_locks.IsLockableFaction(canonical))
         {
             shell.WriteError(Loc.GetString("wg-faction-lock-cmd-invalid-faction", ("faction", args[2])));
             return;

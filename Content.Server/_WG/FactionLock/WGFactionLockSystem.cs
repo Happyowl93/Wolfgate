@@ -78,6 +78,10 @@ public sealed class WGFactionLockSystem : EntitySystem
         return WGFactionLockPolicy.IsAllowed(locked, job.AssignedCompany.Id);
     }
 
+    /// <summary>Whether some job locks characters to <paramref name="faction"/>, so a lock to it can be honoured.</summary>
+    public bool IsLockableFaction(string faction) =>
+        _prototypes.EnumeratePrototypes<JobPrototype>().Any(job => WGFactionLockPolicy.LockedFactionOf(job.AssignedCompany.Id) == faction);
+
     /// <summary>Admin override: sets a character slot's faction lock in the database and refreshes the online client.</summary>
     public async Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string faction)
     {
