@@ -252,8 +252,8 @@ public sealed class PlanetWarrantTest
         {
             server.CfgMan.SetCVar(CCVars.AutoVoteEnabled, autoVote);
             var ticker = server.System<GameTicker>();
-            if (preset != null)
-                ticker.SetGamePreset(preset);
+            // A null preset is restored too: Sandbox left on the pair starts later lobby tests with its rule.
+            ticker.SetGamePreset(preset);
             ticker.RestartRound();
         });
         await pair.RunTicksSync(5);
