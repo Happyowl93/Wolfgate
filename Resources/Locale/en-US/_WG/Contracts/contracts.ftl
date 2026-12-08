@@ -198,6 +198,7 @@ wg-contract-parcel-on-pad = Your contract parcel is waiting on the pickup pad by
 
 wg-contract-location-courier = Pick up at {$origin}, deliver to {$destination} ({$km} km).
 wg-contract-location-supply = Fill the manifest parcel by using goods on it; bring it to {$destination} ({$km} km).
+wg-contract-location-supply-outpost = Fill the manifest parcel by using goods on it; set it down at the outpost on {$world}, or on a cargo depot there.
 wg-contract-location-bounty = {$active ->
     [true] Target last reported about {$km} km out from {$home}. It shows on the sector radar.
    *[false] Target reported about {$km} km out from {$home}. Exact position on accepting.

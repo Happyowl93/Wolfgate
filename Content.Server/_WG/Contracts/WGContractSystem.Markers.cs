@@ -1,10 +1,12 @@
 using System.Linq;
 using Content.Server._WG.Encounters.Components;
 using Content.Server._WG.Encounters.Systems;
+using Content.Server._WG.Planets;
 using Content.Server._WG.Waypoints;
 using Content.Shared._Mono.Company;
 using Content.Shared._NF.Shipyard.Components;
 using Content.Shared._WG.Contracts;
+using Content.Shared._WG.Planets;
 using Content.Shared._WG.Waypoints;
 using Robust.Shared.Map;
 
@@ -125,11 +127,52 @@ public sealed partial class WGContractSystem
                 if (known && id == null)
                     continue;
 
-                var placed = _waypoints.Place(ship, id, name, at);
+                var placed = _waypoints.Place(ship, id, name, MarkerOnMap(ship, at));
                 if (placed != null || known)
                     contract.Markers[ship] = placed;
             }
         }
+    }
+
+    /// <summary>
+    /// Where a ship's waypoint for a target on a world's layer goes: the same spot on whichever layer of that world the
+    /// ship is on, since the layers line up; the world's sector body while the ship is on the sector map; else the target.
+    /// </summary>
+    private MapCoordinates MarkerOnMap(EntityUid ship, MapCoordinates at)
+    {
+        var xform = Transform(ship);
+        if (xform.MapUid is not { } map || !_map.TryGetMap(at.MapId, out var target) || map == target.Value
+            || CompOrNull<WGPlanetLayerComponent>(target.Value)?.Network is not { } network)
+            return at;
+
+        if (CompOrNull<WGPlanetLayerComponent>(map)?.Network == network)
+            return new MapCoordinates(at.Position, xform.MapID);
+
+        if (TryGetEntity(network, out var networkUid) && CompOrNull<WGPlanetNetworkComponent>(networkUid)?.Planet is { } body
+            && !TerminatingOrDeleted(body) && Transform(body).MapUid == map)
+            return _transform.GetMapCoordinates(body);
+
+        return at;
+    }
+
+    /// <summary>The crew ships with a waypoint for the live contract holding a site on a ground, in order; empty for none.</summary>
+    public List<EntityUid> SiteShips(EntityUid ground, int site)
+    {
+        var ships = new List<EntityUid>();
+        foreach (var contract in _contracts.Values)
+        {
+            if (contract.Status != WGContractStatus.Active || contract.PlanetGround != ground || contract.PlanetSite != site)
+                continue;
+
+            foreach (var (ship, id) in contract.Markers)
+            {
+                if (id != null && !TerminatingOrDeleted(ship))
+                    ships.Add(ship);
+            }
+        }
+
+        ships.Sort();
+        return ships;
     }
 
     private string MarkerName(WGContract contract) => Loc.GetString("wg-contract-marker-name", ("id", contract.Id));

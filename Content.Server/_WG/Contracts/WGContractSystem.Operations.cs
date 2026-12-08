@@ -82,6 +82,8 @@ public sealed partial class WGContractSystem
                 contract.Reward += mail.PerStop * contract.Count + DistancePay(mail.PerKilometre, contract.Distance);
                 return true;
             }
+            case WGContractSweep { Planet: { } roads } road:
+                return RollRoadSweep(contract, road, roads);
             case WGContractSweep sweep:
                 contract.Count = _random.Next(sweep.Points.X, Math.Max(sweep.Points.X, sweep.Points.Y) + 1);
                 contract.Distance = (sweep.MinDistance + sweep.MaxDistance) / 2f;
@@ -183,6 +185,8 @@ public sealed partial class WGContractSystem
 
                 return true;
             }
+            case WGContractSweep { Planet: { } roads } road:
+                return StartRoadSweep(contract, road, roads);
             case WGContractSweep sweep:
                 return PickPoints(contract, sweep.MinDistance, sweep.MaxDistance);
             case WGContractDeploy deploy:
@@ -390,6 +394,9 @@ public sealed partial class WGContractSystem
                 if (contract.Delivered >= contract.Count)
                     Complete(contract);
                 return true;
+            case WGContractSweep { Planet: not null } road:
+                CheckRoadSweep(contract, road);
+                return true;
             case WGContractSweep sweep:
             {
                 var bodies = CrewBodies(contract);
@@ -502,6 +509,8 @@ public sealed partial class WGContractSystem
             case WGContractClear:
                 if (contract.Targets.All(Cleared))
                     Complete(contract);
+                else
+                    BreedDens(contract);
                 return true;
             case WGContractRepair repair:
             {
@@ -697,6 +706,9 @@ public sealed partial class WGContractSystem
 
                 return;
             }
+            case WGContractSweep { Planet: not null }:
+                ViewRoadSweep(contract, view, active);
+                return;
             case WGContractSweep:
             {
                 view.Site = WGContractSite.Space;
@@ -934,6 +946,10 @@ public sealed partial class WGContractSystem
         // The roll kept the held site unless the template doesn't allow its world.
         if (held is { } keep && offer.PlanetGround == keep.Ground && offer.PreferredSite == keep.Index)
             HoldSite(offer, keep.Ground, keep.World, keep.Index);
+
+        // An outpost's supply link is handed in on the world the chain built on.
+        if (template.Objective is WGContractSupply { Outpost: true } && site.Ground is { } outpost)
+            offer.TurnInGround = outpost;
 
         offer.ReservedFor = holder.User;
         offer.Deadline = _timing.CurTime + FollowUpLifetime;

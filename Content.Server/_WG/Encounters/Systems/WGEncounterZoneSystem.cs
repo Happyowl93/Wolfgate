@@ -760,8 +760,24 @@ public sealed partial class WGEncounterZoneSystem : EntitySystem
                     _dialogue.Left(encounter, ship, intruder, ship.Engaged.Contains(intruder));
                 Release(encounter, ship, intruder);
                 _alerts.EndZoneWarning(ship.Grid, intruder);
+                // Past the drawn warning ring the guns stop too, unless it fired or its side still holds it.
+                if (!HeldBySide(encounter, ship, intruder))
+                    _alerts.EndZoneThreat(ship.Grid, intruder);
             }
         }
+    }
+
+    /// <summary>Whether another ship of the side still has a vessel in its attack zone or under its warning shots.</summary>
+    private bool HeldBySide(WGEncounterComponent encounter, WGEncounterShipState ship, EntityUid intruder)
+    {
+        foreach (var other in encounter.Ships.Values)
+        {
+            if (other != ship && other.Side == ship.Side
+                && (other.Engaged.Contains(intruder) || _alerts.HasZoneWarning(other.Grid, intruder)))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether an interrogating ship has cause to fire on a vessel: it declared itself a threat, fired on the ship, or is already engaged.</summary>
