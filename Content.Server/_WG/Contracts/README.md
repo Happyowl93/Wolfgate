@@ -145,7 +145,7 @@ escort encounters), `world_fauna.yml` (each world's hostiles for planetside work
   expedition may use, nobody holds and no city stands on; one an expedition cleared counts). While no site is free the
   offer stays on the board, locked with the reason, and a start that fails keeps it there too. Accepting claims a site there (`ContractClaim`, which
   expeditions skip), loads and holds the ground chunks under it so its terrain stands before anything is placed (let go
-  when the site is), marks its orbit signal and places `hostiles` of the world's wildlife on it, mostly common ones,
+  when the site is, except chunks another contract or an expedition still holds), marks its orbit signal and places `hostiles` of the world's wildlife on it, mostly common ones,
   tougher ones from tier 2 and one boss from tier 4. A download's waves add `waveHostiles` more. Everything is placed
   inside the site's bounds, on floor open to its edge (doors count as open; sealed rooms and rock pockets are skipped).
   Objectives take roofed floor first (the site's buildings), then floor within six tiles of a roof, then open ground;
