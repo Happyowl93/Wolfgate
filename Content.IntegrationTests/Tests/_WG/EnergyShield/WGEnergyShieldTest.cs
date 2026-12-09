@@ -225,14 +225,27 @@ public sealed class WGEnergyShieldTest
                 return ev.Reflected;
             }
 
+            // A knife thrown from in front is a blow to the Zaslon and a thrown object to the field.
+            transform.SetWorldPosition(rig.Shooter, position + facing);
+            var knife = entities.SpawnEntity(Knife, rig.Coords);
+            entities.EnsureComponent<ThrownItemComponent>(knife);
+            void Throw() => entities.System<DamageableSystem>().TryChangeDamage(rig.Human, Damage("Slash", 10),
+                origin: rig.Shooter, tool: knife);
+
             Assert.That(BoltStopped(), Is.False, "A bolt the field would stop is left to the field.");
             Assert.That(BeamTurned(), Is.False, "A beam the field would stop is left to the field.");
-            Assert.That(zaslon.Charge, Is.EqualTo(zaslon.MaxCharge), "The Zaslon paid for shots the field takes.");
+            var fieldCharge = rig.Field.Runtime.Charge;
+            Throw();
+            Assert.That(rig.Field.Runtime.Charge, Is.EqualTo(fieldCharge - 10f).Within(0.01f), "The field takes the thrown knife.");
+            Assert.That(zaslon.Charge, Is.EqualTo(zaslon.MaxCharge), "The Zaslon paid for hits the field takes.");
 
             entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
             Assert.That(BoltStopped(), "With the field down, the Zaslon stops the bolt.");
             Assert.That(BeamTurned(), "With the field down, the Zaslon turns the beam.");
-            Assert.That(zaslon.Charge, Is.LessThan(zaslon.MaxCharge), "The Zaslon pays once the field is down.");
+            var zaslonCharge = zaslon.Charge;
+            Assert.That(zaslonCharge, Is.LessThan(zaslon.MaxCharge), "The Zaslon pays once the field is down.");
+            Throw();
+            Assert.That(zaslon.Charge, Is.EqualTo(zaslonCharge - 10f).Within(0.01f), "With the field down, the Zaslon takes the knife.");
         });
 
         await pair.CleanReturnAsync();

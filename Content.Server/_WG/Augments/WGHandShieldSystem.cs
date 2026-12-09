@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.EnergyShield;
 using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Actions;
 using Content.Shared.Body.Part;
@@ -37,10 +38,12 @@ public sealed class WGHandShieldSystem : SharedWGHandShieldSystem
         base.Initialize();
         SubscribeLocalEvent<WGHandShieldComponent, WGDeployAttemptEvent>(OnDeployAttempt);
         SubscribeLocalEvent<WGHandShieldUserComponent, HitScanReflectAttemptEvent>(OnHitscan);
-        // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself.
+        // Ahead of Wolfmed's routing, which takes over the body's damage and cancels the event itself. Behind a running
+        // energy field, which sits outside the shield: it takes a thrown weapon first and sees every blade it lets past.
         SubscribeLocalEvent<WGHandShieldUserComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
-            before: [typeof(WoundDamageRoutingSystem)]);
-        SubscribeLocalEvent<WGHandShieldUserComponent, BeforeStaminaDamageEvent>(OnBeforeStamina);
+            before: [typeof(WoundDamageRoutingSystem)], after: [typeof(WGEnergyShieldSystem)]);
+        SubscribeLocalEvent<WGHandShieldUserComponent, BeforeStaminaDamageEvent>(OnBeforeStamina,
+            after: [typeof(WGEnergyShieldSystem)]);
     }
 
     private void OnDeployAttempt(Entity<WGHandShieldComponent> ent, ref WGDeployAttemptEvent args)
