@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client._WG.EnergyShield;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Mono.PersonalShield;
@@ -12,9 +13,11 @@ using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Projectiles;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Reflect;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -133,6 +136,47 @@ public sealed class WGEnergyShieldTest
             var shot = new SelfBeforeGunShotEvent(rig.Human, (gun, entities.GetComponent<GunComponent>(gun)), new());
             entities.EventBus.RaiseLocalEvent(rig.Human, shot);
             Assert.That(field.RechargeAt, Is.GreaterThan(server.Timing.CurTime), "A shot from inside puts off the recharge.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ARunningFieldGoesBeforeAReflectiveVest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian", "ClothingOuterArmorReflective");
+        var entities = rig.Entities;
+
+        bool BoltTurned()
+        {
+            var bolt = entities.SpawnEntity("BulletLaser", new MapCoordinates(2, 0, rig.Coords.MapId));
+            var ev = new ProjectileReflectAttemptEvent(bolt, entities.GetComponent<ProjectileComponent>(bolt), false);
+            entities.EventBus.RaiseLocalEvent(rig.Human, ref ev);
+            return ev.Cancelled;
+        }
+
+        bool BeamTurned()
+        {
+            var beam = entities.SpawnEntity(Laser, rig.Coords);
+            var ev = new HitScanReflectAttemptEvent(rig.Shooter, rig.Shooter, ReflectType.Energy, new Vector2(-1, 0), false,
+                Damage("Heat", 20), beam);
+            entities.EventBus.RaiseLocalEvent(rig.Human, ref ev);
+            return ev.Reflected;
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.System<InventorySystem>().TryGetSlotEntity(rig.Human, "outerClothing", out var vest));
+            entities.GetComponent<ReflectComponent>(vest!.Value).ReflectProb = 1f;
+
+            Assert.That(BoltTurned(), Is.False, "A laser bolt the field would stop is left to the field.");
+            Assert.That(BeamTurned(), Is.False, "A beam the field would stop is left to the field.");
+
+            entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
+            Assert.That(BoltTurned(), Is.True, "With the field down, the vest turns the bolt.");
+            Assert.That(BeamTurned(), Is.True, "With the field down, the vest turns the beam.");
         });
 
         await pair.CleanReturnAsync();

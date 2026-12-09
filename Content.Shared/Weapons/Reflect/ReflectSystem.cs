@@ -67,6 +67,10 @@ public sealed partial class ReflectSystem : EntitySystem
         if (args.Reflected)
             return;
 
+        // WOLFGATE(EnergyShield): a running energy field meets the beam before anything worn or held turns it
+        if (FieldMeetsShot(uid, args.Shooter, args.Beam))
+            return;
+
         // Get all reflective items - from hands and vest slot
         var reflectiveItems = new List<(EntityUid Entity, ReflectComponent Component)>();
 
@@ -131,6 +135,10 @@ public sealed partial class ReflectSystem : EntitySystem
     {
         // First, check the projectile's reflective type
         if (!TryComp<ReflectiveComponent>(args.ProjUid, out var reflective))
+            return;
+
+        // WOLFGATE(EnergyShield): a running energy field meets the round before anything worn or held turns it
+        if (FieldMeetsShot(uid, args.Component.Shooter, args.ProjUid))
             return;
 
         // Get all reflective items - from hands and vest slot
