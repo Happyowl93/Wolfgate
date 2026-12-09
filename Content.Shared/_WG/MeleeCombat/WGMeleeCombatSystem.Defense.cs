@@ -232,7 +232,7 @@ public sealed partial class WGMeleeCombatSystem
 
     /// <summary>
     /// A shove into the front of a raised guard only winds its target, as a guarded blow would, so a shove can't knock a
-    /// guarding fighter down. Returns false when the guard doesn't meet it.
+    /// guarding fighter down. Returns false when the guard doesn't meet it. Server-side, as disarms are.
     /// </summary>
     public bool TryGuardShove(EntityUid target, EntityUid shover, float stamina)
     {
@@ -241,8 +241,8 @@ public sealed partial class WGMeleeCombatSystem
             return false;
 
         Wind(target, stamina, shover);
-        _audio.PlayPredicted(GuardSound, target, shover);
-        Effect(WGMeleeEffect.Guarded, target, shover, null, shover);
+        _audio.PlayPvs(GuardSound, target);
+        Effect(WGMeleeEffect.Guarded, target, shover, null, null);
         return true;
     }
 

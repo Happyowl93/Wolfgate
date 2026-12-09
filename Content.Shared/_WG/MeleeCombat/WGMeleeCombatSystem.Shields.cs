@@ -3,6 +3,8 @@ using Content.Shared.Blocking.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Popups;
+using Content.Shared.Projectiles;
+using Content.Shared.Throwing;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
@@ -28,12 +30,17 @@ public sealed partial class WGMeleeCombatSystem
         return null;
     }
 
-    /// <summary>The way a hit on <paramref name="user"/> came from: back along a moving shot, else toward whoever dealt it.</summary>
+    /// <summary>
+    /// The way a hit on <paramref name="user"/> came from: back along a flying shot or thrown item, else toward whoever
+    /// dealt it. A swung weapon or a fist moves with its wielder, so its velocity says nothing about where it came from.
+    /// </summary>
     public Vector2? IncomingDirection(EntityUid user, EntityUid? shot, EntityUid? origin)
     {
-        if (shot is { } moving && TryComp<PhysicsComponent>(moving, out var physics))
+        if (shot is { } moving && (HasComp<ProjectileComponent>(moving) || HasComp<ThrownItemComponent>(moving)) &&
+            TryComp<PhysicsComponent>(moving, out var physics))
         {
-            var velocity = _physics.GetMapLinearVelocity(moving, physics);
+            // Relative to the target, so a moving ship's own drift doesn't count.
+            var velocity = _physics.GetMapLinearVelocity(moving, physics) - _physics.GetMapLinearVelocity(user);
             if (velocity.LengthSquared() > 0.01f)
                 return -velocity;
         }
@@ -69,21 +76,23 @@ public sealed partial class WGMeleeCombatSystem
         if (!TryComp<WGMeleeCombatantComponent>(user, out var combatant))
             return false;
 
-        // Nobody predicts a shot landing, so the shield stands in as the predictor and every client sees the effect.
         var defense = HeldWeapon(user);
+        // A held shield's cheaper guard is already in the ratio; a body's own shield isn't held, so it applies here.
         var cost = damage * Stat(user, defense, WGMeleeStat.GuardStaminaRatio);
         if (HeldShield(user) == null)
             cost *= Stat(user, shield, WGMeleeStat.ShieldGuardCost);
+
+        // Nobody predicts a shot landing, so every client is sent the effect.
         if (!TryComp<StaminaComponent>(user, out var stamina) ||
             _stamina.TryTakeStamina(user, cost, stamina, source, shield))
         {
-            combatant.LastExertion = _timing.CurTime;
-            Effect(WGMeleeEffect.Guarded, user, source, shield, shield);
+            Exert(combatant);
+            Effect(WGMeleeEffect.Guarded, user, source, shield, null);
             return true;
         }
 
-        Effect(WGMeleeEffect.GuardBroken, user, source, shield, shield, Facing(user));
-        SetGuarding((user, combatant), false);
+        Effect(WGMeleeEffect.GuardBroken, user, source, shield, null, Facing(user));
+        LowerGuard((user, combatant));
         Expose(user, defense, Seconds(user, defense, WGMeleeStat.GuardBreakTime));
         _popup.PopupEntity(Loc.GetString("wg-melee-guard-broken-self"), user, user, PopupType.MediumCaution);
         _popup.PopupEntity(Loc.GetString("wg-melee-guard-broken", ("target", user)), user,

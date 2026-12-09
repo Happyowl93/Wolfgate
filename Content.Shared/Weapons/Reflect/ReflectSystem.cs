@@ -187,12 +187,14 @@ public sealed partial class ReflectSystem : EntitySystem
 
         // Try to reflect with the best reflector
         // WOLFGATE(MeleeCombat) START: the guard pays for a shot its shield turned
+        // A reflection makes the reflector the shooter, so the real one is read first.
         // if (TryReflectProjectile(uid, bestReflector.Entity, args.ProjUid, reflect: bestReflector.Component))
         //     args.Cancelled = true;
+        var shooter = args.Component.Shooter;
         if (TryReflectProjectile(uid, bestReflector.Entity, args.ProjUid, reflect: bestReflector.Component))
         {
             args.Cancelled = true;
-            PayForReflect(uid, bestReflector.Entity, args.Component.Damage, args.Component.Shooter);
+            PayForReflect(uid, bestReflector.Entity, args.Component.Damage, shooter);
         }
         // WOLFGATE END
     }
