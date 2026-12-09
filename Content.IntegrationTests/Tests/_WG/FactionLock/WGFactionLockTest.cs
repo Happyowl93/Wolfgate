@@ -16,6 +16,7 @@ using Content.Server.Station.Systems;
 using Content.Server.Voting.Managers;
 using Content.Shared._WG.Companies;
 using Content.Shared._WG.ExamineCard;
+using Content.Shared._WG.FactionLock;
 using Content.Shared._WG.ShipAccess;
 using Content.Shared.CCVar;
 using Content.Shared.Preferences;
@@ -56,6 +57,7 @@ public sealed class WGFactionLockTest
             {
                 server.CfgMan.SetCVar(CCVars.AutoVoteEnabled, false);
                 server.CfgMan.SetCVar(CCVars.GameRoleTimers, false);
+                server.CfgMan.SetCVar(WGFactionLockCVars.Record, true);
                 foreach (var vote in server.ResolveDependency<IVoteManager>().ActiveVotes.ToArray())
                     vote.Cancel();
                 preferences.SetProfile(player.UserId, slot, original.WithName("Vex Lock").WithBankBalance(200000)).Wait();
@@ -198,6 +200,7 @@ public sealed class WGFactionLockTest
                 if (preset != null)
                     ticker.SetGamePreset(preset);
                 server.CfgMan.SetCVar(CCVars.GameRoleTimers, timers);
+                server.CfgMan.SetCVar(WGFactionLockCVars.Record, false);
                 server.CfgMan.SetCVar(CCVars.AutoVoteEnabled, autoVote);
             });
             await companies.Flush();

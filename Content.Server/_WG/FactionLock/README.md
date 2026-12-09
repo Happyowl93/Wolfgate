@@ -8,6 +8,8 @@ Civilian factions remain freely hoppable for every character regardless of lock:
 
 `WGFactionLockSystem` enforces the lock on `IsJobAllowedEvent`, `StationJobsGetCandidatesEvent`, and `GetDisallowedJobsEvent` (covering roundstart, late-join, and Crew Setup), and pushes each player's per-slot locks to `WGFactionLockClientSystem` so `JobRequirementsManager` disables blocked jobs with a reason in the character editor and late-join picker.
 
+`wg.faction_lock.record` (default on) controls whether spawns create new locks; existing locks are enforced either way. The integration test pool turns it off so one test's faction spawn doesn't lock the pooled character for the next, and `WGFactionLockTest` turns it on.
+
 Admin commands: `factionlock_get <player> [slot]`, `factionlock_reset <player> <slot>`, `factionlock_set <player> <slot> <faction>`.
 
 <!-- WOLFGATE-GENERATED START -->
@@ -25,6 +27,7 @@ Admin commands: `factionlock_get <player> [slot]`, `factionlock_reset <player> <
 
 ### Shared
 
+- [`Content.Shared/_WG/FactionLock/WGFactionLockCVars.cs`](../../../Content.Shared/_WG/FactionLock/WGFactionLockCVars.cs)
 - [`Content.Shared/_WG/FactionLock/WGFactionLockMessages.cs`](../../../Content.Shared/_WG/FactionLock/WGFactionLockMessages.cs)
 - [`Content.Shared/_WG/FactionLock/WGFactionLockPolicy.cs`](../../../Content.Shared/_WG/FactionLock/WGFactionLockPolicy.cs)
 
@@ -48,6 +51,7 @@ Admin commands: `factionlock_get <player> [slot]`, `factionlock_reset <player> <
 ## Non-modular edits
 
 - [`Content.Client/Players/PlayTimeTracking/JobRequirementsManager.cs`](../../../Content.Client/Players/PlayTimeTracking/JobRequirementsManager.cs): block jobs from other non-civilian factions for locked characters
+- [`Content.IntegrationTests/PoolManager.Cvars.cs`](../../../Content.IntegrationTests/PoolManager.Cvars.cs): a faction spawn would lock the pooled character for later tests
 - [`Content.Server.Database/Model.cs`](../../../Content.Server.Database/Model.cs)
   - per-character faction lock
   - a character's faction lock goes with the character

@@ -11,6 +11,7 @@ using Content.Shared._WG.FactionLock;
 using Content.Shared.GameTicking;
 using Content.Shared.Roles;
 using Robust.Server.Player;
+using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -29,6 +30,7 @@ public sealed class WGFactionLockSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IChatManager _chat = default!;
     [Dependency] private UserDbDataManager _userDb = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
 
     private ISawmill _log = default!;
 
@@ -152,7 +154,7 @@ public sealed class WGFactionLockSystem : EntitySystem
 
     private void OnPlayerSpawned(PlayerSpawnCompleteEvent args)
     {
-        if (args.JobId == null || !_prototypes.TryIndex<JobPrototype>(args.JobId, out var job))
+        if (!_cfg.GetCVar(WGFactionLockCVars.Record) || args.JobId == null || !_prototypes.TryIndex<JobPrototype>(args.JobId, out var job))
             return;
         if (WGFactionLockPolicy.LockedFactionOf(job.AssignedCompany.Id) is not { } faction)
             return;
