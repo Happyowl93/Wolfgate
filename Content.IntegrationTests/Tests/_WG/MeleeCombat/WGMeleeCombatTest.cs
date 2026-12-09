@@ -1415,15 +1415,17 @@ public sealed class WGMeleeCombatTest
             Assert.That(combat.ShieldCovers(rig.Defender, shield, combat.IncomingDirection(rig.Defender, null, behind)), Is.False,
                 "A raised shield doesn't cover its holder's back.");
 
+            // The rig stands in vacuum, whose barotrauma may already have landed during setup; measure from here.
+            var start = rig.Total(rig.Defender);
             var stamina = rig.Stamina(rig.Defender);
             Hit(rig.Attacker);
-            Assert.That(rig.Total(rig.Defender), Is.EqualTo(FixedPoint2.Zero), "A raised shield takes a hit from the front.");
+            Assert.That(rig.Total(rig.Defender), Is.EqualTo(start), "A raised shield takes a hit from the front.");
             Assert.That(rig.Total(shield), Is.GreaterThan(FixedPoint2.Zero));
             Assert.That(rig.Stamina(rig.Defender), Is.GreaterThan(stamina), "The guard pays for what its shield takes.");
 
             var soaked = rig.Total(shield);
             Hit(behind);
-            Assert.That(rig.Total(rig.Defender), Is.GreaterThan(FixedPoint2.Zero), "A hit from behind gets past a raised shield.");
+            Assert.That(rig.Total(rig.Defender), Is.GreaterThan(start), "A hit from behind gets past a raised shield.");
             Assert.That(rig.Total(shield), Is.EqualTo(soaked));
         });
 
