@@ -231,6 +231,22 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
+    /// A shove into the front of a raised guard only winds its target, as a guarded blow would, so a shove can't knock a
+    /// guarding fighter down. Returns false when the guard doesn't meet it.
+    /// </summary>
+    public bool TryGuardShove(EntityUid target, EntityUid shover, float stamina)
+    {
+        if (!TryComp<WGMeleeCombatantComponent>(target, out var defender) || !defender.Guarding || IsExposed(target) ||
+            !Faces(target, shover, Stat(target, HeldWeapon(target), WGMeleeStat.GuardArc)))
+            return false;
+
+        Wind(target, stamina, shover);
+        _audio.PlayPredicted(GuardSound, target, shover);
+        Effect(WGMeleeEffect.Guarded, target, shover, null, shover);
+        return true;
+    }
+
+    /// <summary>
     /// Stamina a landed blunt blow knocks out of a body. A fighter in combat mode is only winded by it, so clubbing
     /// wears a fighter down but only puts one down once exposed; anyone else takes it in full.
     /// </summary>

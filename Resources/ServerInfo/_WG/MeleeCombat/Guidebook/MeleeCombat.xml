@@ -109,8 +109,14 @@
   If your stamina is gone while you guard, your [bold]guard breaks[/bold]. The attack hits, and you are exposed for
   two seconds.
 
-  [bold]Shields[/bold]: when you raise the block of a shield, you cannot move. But your guard covers a wider cone and
-  costs half as much. If an attack gets through your guard, the shield's protection still applies.
+  [bold]Shields[/bold]: hold a shield and guard to raise it. Your guard covers a wider cone and costs half as much.
+  A raised shield also stops shots that come from the front of your guard, and an energy or mirror shield can send
+  energy shots back. Each shot it stops costs stamina, as a blow does. If your stamina is gone, your guard breaks and
+  the shot hits you. A shield you do not raise does not protect you. The heavy ballistic shield is the exception: it
+  protects you when lowered, but you move at half speed.
+
+  [bold]Shoves[/bold]: a shove into the front of your guard only makes you tired, and cannot knock you down. A shove
+  from behind, or while you are exposed, can knock you down.
 
   [bold]Energy shields[/bold] stop bullets and beams. They do not stop blades, batons or fists. When a melee attack
   goes through the field, you hear the field ripple. Each melee attack delays the recharge of the field, as a shot

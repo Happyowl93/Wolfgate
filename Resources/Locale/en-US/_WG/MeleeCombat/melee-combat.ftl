@@ -45,3 +45,5 @@ ui-options-function-wg-melee-dodge = Dodge (while you move)
 ui-options-function-wg-melee-cycle-mode = Change attack mode
 
 guide-entry-wg-melee-combat = Melee Combat
+
+wg-blocking-fraction-raised = Raised in your guard, it blocks [color=lightblue]{$value}%[/color] of the damage from the front and:

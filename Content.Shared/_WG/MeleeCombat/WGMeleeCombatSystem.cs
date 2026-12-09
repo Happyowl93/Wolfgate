@@ -3,7 +3,6 @@ using Content.Shared._Goobstation.Weapons.Multihit;
 using Content.Shared._Mono.Claws;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Wolfmed.Wounds;
-using Content.Shared.Blocking.Components;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -174,7 +173,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         }
 
         if (stat is WGMeleeStat.GuardArc or WGMeleeStat.GuardStaminaRatio or WGMeleeStat.LightGuardShare &&
-            RaisedShield(user) is { } shield)
+            HeldShield(user) is { } shield)
         {
             value = stat == WGMeleeStat.GuardArc
                 ? value + Stat(user, shield, WGMeleeStat.ShieldGuardArc)
@@ -186,18 +185,6 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             RaiseLocalEvent(held, ref ev);
         RaiseLocalEvent(user, ref ev);
         return ev.Value;
-    }
-
-    /// <summary>A shield in hand whose block is raised: it widens and cheapens the guard while it holds you in place.</summary>
-    private EntityUid? RaisedShield(EntityUid user)
-    {
-        foreach (var item in _hands.EnumerateHeld(user))
-        {
-            if (TryComp<BlockingComponent>(item, out var blocking) && blocking.IsBlocking && blocking.User == user)
-                return item;
-        }
-
-        return null;
     }
 
     private TimeSpan Seconds(EntityUid user, EntityUid? weapon, WGMeleeStat stat)
