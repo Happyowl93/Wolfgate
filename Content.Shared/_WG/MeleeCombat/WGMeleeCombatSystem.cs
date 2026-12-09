@@ -699,7 +699,7 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
 
             // A windup ends at once when its body goes down or its weapon leaves the hand, and lapses if its blow never
             // came. A guard holds on the floor.
-            if (combatant.WindupWeapon is { } winding && (!CanFight(uid) ||
+            if (combatant.WindupWeapon is { } winding && (_standing.IsDown(uid) ||
                 HeldWeapon(uid) != winding || now > combatant.WindupEnd + TimeSpan.FromSeconds(1)))
                 EndWindup(ent);
 
@@ -740,13 +740,12 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     /// <summary>Whether a body is fit to fight: alive, standing, unstunned and in combat mode.</summary>
     public bool CanFight(EntityUid uid)
     {
-        return _mobState.IsAlive(uid) && !_standing.IsDown(uid) && !HasComp<StunnedComponent>(uid) &&
-               _combatMode.IsInCombatMode(uid);
+        return CanGuard(uid) && !_standing.IsDown(uid);
     }
 
     /// <summary>
-    /// Whether a body can guard and parry: as <see cref="CanFight"/>, but also lying down or getting up, so a floored
-    /// fighter can turn blows aside and finish standing.
+    /// Whether a body can guard and parry: alive, unstunned and in combat mode, standing or not, so a floored fighter
+    /// can turn blows aside and finish standing.
     /// </summary>
     public bool CanGuard(EntityUid uid)
     {
