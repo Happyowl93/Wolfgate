@@ -280,7 +280,7 @@ public sealed partial class WGRoundSetupWindow
                 card.AddChild(Description(unavailableReason));
             var create = Button("create", () => SendRequest(new WGRoundSetupRequest(WGRoundSetupAction.Create)
             {
-                CompanyId = CreateCompany(state),
+                CompanyId = scenario == WGRoundScenario.FactionShip ? null : CreateCompany(state),
                 Scenario = scenario,
                 Faction = scenario == WGRoundScenario.FactionShip ? _newFaction : WGCrewFaction.None,
                 Title = _newTitle,

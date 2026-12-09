@@ -586,6 +586,8 @@ public sealed partial class WGCompanySystem
             return "wg-company-error-amount";
         if (company.Frozen)
             return "wg-company-error-frozen";
+        if (IsFactionProfile(character.ProfileId))
+            return "wg-company-error-faction";
         if (!_players.TryGetSessionById(character.User, out var session) || _preferences.GetPreferencesOrNull(character.User) is not { } prefs ||
             !_bank.TryBankWithdraw(session, prefs, character.Profile, amount, out _))
             return "wg-company-error-funds";
@@ -603,6 +605,8 @@ public sealed partial class WGCompanySystem
             return "wg-company-error-frozen";
         if (company.Balance < amount)
             return "wg-company-error-balance";
+        if (IsFactionProfile(character.ProfileId))
+            return "wg-company-error-faction";
         var today = DateTime.UtcNow.Date;
         if (you.WithdrawDay != today)
         {
@@ -638,6 +642,8 @@ public sealed partial class WGCompanySystem
         var text = (note ?? string.Empty).Trim();
         if (text.Length > WGCompanyPolicy.MaximumPaymentNote || text.Any(char.IsControl))
             return "wg-company-error-note";
+        if (IsFactionProfile(member.Profile))
+            return "wg-company-error-faction";
         if (!_players.TryGetSessionById(member.User, out var session) || _preferences.GetPreferencesOrNull(member.User) is not { } prefs ||
             prefs.Characters.GetValueOrDefault(member.Slot) is not Content.Shared.Preferences.HumanoidCharacterProfile profile)
             return "wg-company-error-offline";

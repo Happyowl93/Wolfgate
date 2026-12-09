@@ -310,6 +310,11 @@ public sealed partial class WGCompanySystem : EntitySystem
     /// <summary>Whether a spawned session is currently playing a Vagrant job (or hasn't spawned yet).</summary>
     private bool IsPlayingVagrant(ICommonSession session) => !_factionSpawns.Contains(session.UserId);
 
+    /// <summary>Whether this round's last spawn of the character was into a faction job, which suspends its company.</summary>
+    private bool IsFactionProfile(int profileId) => _factionSpawns.Any(user =>
+        _spawnedSlots.TryGetValue(user, out var slot) && _profileIds.TryGetValue(user, out var ids) &&
+        ids.TryGetValue(slot, out var id) && id == profileId);
+
     private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
     {
         if (args.NewStatus == SessionStatus.InGame)

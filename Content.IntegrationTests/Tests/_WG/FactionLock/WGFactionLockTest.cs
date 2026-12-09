@@ -167,6 +167,20 @@ public sealed class WGFactionLockTest
                 Assert.That(companies.CutFor(player, 1000), Is.EqualTo(0), "Faction earnings must not be cut by player company.");
             });
 
+            // Company money and the company as seen by other systems (phone chat, cargo zones) are closed to a faction character.
+            long? balance = null;
+            await server.WaitPost(() =>
+            {
+                balance = companies.GetBalance(companyId!.Value);
+                companies.HandleRequest(new WGCompanyRequest(WGCompanyAction.Deposit) { CompanyId = companyId.Value, Amount = 1000 }, player).Wait();
+            });
+            await companies.Flush();
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(companies.GetBalance(companyId!.Value), Is.EqualTo(balance), "A faction character can't deposit into the company.");
+                Assert.That(companies.ActiveCompanyIdOf(player), Is.Null, "Other systems see no company for a faction character.");
+            });
+
             // 3. Verify admin reset clears the lock on server and client.
             await server.WaitPost(() => locks.SetLockAsync(player.UserId, slot, null).Wait());
             await pair.RunTicksSync(5);
