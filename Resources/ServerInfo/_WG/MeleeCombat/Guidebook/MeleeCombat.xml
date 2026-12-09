@@ -12,7 +12,8 @@
 
   - [bold]Light attack[/bold] ([keybind="Use"]): a fast, low-cost attack. It hits immediately.
   - [bold]Heavy attack[/bold] ([keybind="UseSecondary"]): a strong attack with a windup. It hits when the windup ends.
-  - [bold]Guard[/bold] (hold [keybind="WGMeleeGuard"]): protects you from attacks in front of you.
+  - [bold]Guard[/bold] (hold [keybind="WGMeleeGuard"]): protects you from attacks in front of you. It also works
+    when you are on the floor, so you can stand up while you guard.
   - [bold]Parry[/bold] (tap [keybind="WGMeleeGuard"] just before a light attack hits you).
   - [bold]Feint[/bold] (push [keybind="WGMeleeGuard"] during your heavy windup): stops your attack. It catches an
     opponent who guards against it.

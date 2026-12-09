@@ -690,16 +690,17 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
             }
 
             var ent = (uid, combatant);
-            if (!CanFight(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
+            if (!CanGuard(uid) || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical)
             {
                 LowerGuard(ent);
                 EndWindup(ent);
                 continue;
             }
 
-            // A windup ends at once when its weapon leaves the hand, and lapses if its blow never came.
-            if (combatant.WindupWeapon is { } winding &&
-                (HeldWeapon(uid) != winding || now > combatant.WindupEnd + TimeSpan.FromSeconds(1)))
+            // A windup ends at once when its body goes down or its weapon leaves the hand, and lapses if its blow never
+            // came. A guard holds on the floor.
+            if (combatant.WindupWeapon is { } winding && (!CanFight(uid) ||
+                HeldWeapon(uid) != winding || now > combatant.WindupEnd + TimeSpan.FromSeconds(1)))
                 EndWindup(ent);
 
             if (_net.IsServer && combatant.WindupWeapon is { } committing && !combatant.CommitCued &&
@@ -741,6 +742,15 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
     {
         return _mobState.IsAlive(uid) && !_standing.IsDown(uid) && !HasComp<StunnedComponent>(uid) &&
                _combatMode.IsInCombatMode(uid);
+    }
+
+    /// <summary>
+    /// Whether a body can guard and parry: as <see cref="CanFight"/>, but also lying down or getting up, so a floored
+    /// fighter can turn blows aside and finish standing.
+    /// </summary>
+    public bool CanGuard(EntityUid uid)
+    {
+        return _mobState.IsAlive(uid) && !HasComp<StunnedComponent>(uid) && _combatMode.IsInCombatMode(uid);
     }
 
     /// <summary>The melee weapon a body holds, or the body itself when it fights with its fists.</summary>

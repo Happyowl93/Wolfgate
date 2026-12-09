@@ -39,7 +39,7 @@ public sealed partial class WGMeleeCombatSystem
     public bool TryRaiseGuard(Entity<WGMeleeCombatantComponent> ent, bool parry = true)
     {
         var (uid, combatant) = ent;
-        if (combatant.Guarding || combatant.WindupWeapon != null || !CanFight(uid) || IsExposed(uid))
+        if (combatant.Guarding || combatant.WindupWeapon != null || !CanGuard(uid) || IsExposed(uid))
             return false;
 
         var now = _timing.CurTime;

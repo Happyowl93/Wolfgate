@@ -15,6 +15,7 @@ using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.MouseRotator;
+using Content.Shared.Standing;
 using Content.Shared.Movement.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
@@ -244,6 +245,31 @@ public sealed class WGMeleeCombatTest
             Assert.That(rig.Entities.GetComponent<StaminaComponent>(rig.Defender).CritThreshold,
                 Is.GreaterThan(rig.Entities.GetComponent<StaminaComponent>(rig.Attacker).CritThreshold), "An oni has the deeper pool.");
             Assert.That(rig.Entities.HasComponent<BonusMeleeDamageComponent>(rig.Defender), Is.False, "An oni hits no harder.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AFlooredFighterGuardsButCantSwing()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Entities.System<StandingStateSystem>().Down(rig.Defender, dropHeldItems: false));
+            Assert.That(rig.Combat.CanFight(rig.Defender), Is.False, "A floored fighter can't swing or dodge.");
+            Assert.That(rig.Combat.TryRaiseGuard((rig.Defender, rig.Def)), "A floored fighter can still guard.");
+        });
+
+        await pair.RunTicksSync(5);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(rig.Def.Guarding, "The guard holds on the floor.");
+            Assert.That(rig.Combat.TryDefend(rig.Attacker, rig.Defender, rig.AttackerKnife, rig.KnifeMelee, false), Is.True,
+                "A floored guard stops the blow.");
         });
 
         await pair.CleanReturnAsync();
