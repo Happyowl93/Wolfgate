@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.MeleeCombat;
 using Content.Shared.Actions;
 using Content.Shared.Body.Part;
 using Content.Shared.Damage;
@@ -25,6 +26,7 @@ public sealed class WGHandShieldSystem : SharedWGHandShieldSystem
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private WGDeployableImplantSystem _deployables = default!;
+    [Dependency] private WGMeleeCombatSystem _meleeCombat = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -76,27 +78,36 @@ public sealed class WGHandShieldSystem : SharedWGHandShieldSystem
     private void OnBeforeDamage(Entity<WGHandShieldUserComponent> ent, ref BeforeDamageChangedEvent args)
     {
         var damage = args.Damage.GetTotal().Float();
-        if (!args.Cancelled && damage > 0 && TryBlockBlow(ent, args.Origin, args.Tool, damage))
+        if (!args.Cancelled && damage > 0 && TryBlockBlow(ent, args.Origin, args.Tool, damage, true))
             args.Cancelled = true;
     }
 
     private void OnBeforeStamina(Entity<WGHandShieldUserComponent> ent, ref BeforeStaminaDamageEvent args)
     {
-        if (!args.Cancelled && args.Value > 0 && TryBlockBlow(ent, args.Source, args.With, args.Value))
+        // A raised guard pays its own costs, which carry the attacker's weapon, out of stamina and not the charge.
+        if (TryComp<WGMeleeCombatantComponent>(ent, out var fighter) && fighter.Guarding)
+            return;
+
+        if (!args.Cancelled && args.Value > 0 && TryBlockBlow(ent, args.Source, args.With, args.Value, false))
             args.Cancelled = true;
     }
 
     /// <summary>
     /// Soaks a blow if it is one (a weapon swung or a fist thrown by someone else, not a shot that already got past)
-    /// and comes from where the shield faces.
+    /// and comes from where the shield faces. A blow that would hurt also tires the holder as a raised shield's guard
+    /// would, so a melee fight drains stamina and not only the charge; a holder who can't pay is broken through.
     /// </summary>
-    private bool TryBlockBlow(Entity<WGHandShieldUserComponent> ent, EntityUid? origin, EntityUid? tool, float amount)
+    private bool TryBlockBlow(Entity<WGHandShieldUserComponent> ent, EntityUid? origin, EntityUid? tool, float amount,
+        bool hurts)
     {
         if (!IsBlow(ent, origin, tool, out var attacker))
             return false;
 
         var from = _transform.GetWorldPosition(attacker.Value) - _transform.GetWorldPosition(ent);
         if (!Covers(ent, from, out var shield))
+            return false;
+
+        if (hurts && !_meleeCombat.TryShieldTake(ent, shield.Deployed ?? ent.Comp.Part, amount, attacker))
             return false;
 
         Soak(ent, shield, amount, false);

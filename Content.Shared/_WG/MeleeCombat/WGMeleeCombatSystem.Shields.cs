@@ -57,8 +57,9 @@ public sealed partial class WGMeleeCombatSystem
     }
 
     /// <summary>
-    /// A raised shield takes a shot: the guard pays for its damage as for a heavy blow, cheapened by the shield, and gives
-    /// way if it can't, letting the shot through. Server-side; a client takes its word.
+    /// A raised shield takes a hit: the guard pays for its damage as for a heavy blow, cheapened by the shield, and gives
+    /// way if it can't, letting the hit through. The shield may be a held one or a body's own, such as the Zaslon augment.
+    /// Server-side; a client takes its word.
     /// </summary>
     public bool TryShieldTake(EntityUid user, EntityUid shield, float damage, EntityUid? source)
     {
@@ -71,6 +72,8 @@ public sealed partial class WGMeleeCombatSystem
         // Nobody predicts a shot landing, so the shield stands in as the predictor and every client sees the effect.
         var defense = HeldWeapon(user);
         var cost = damage * Stat(user, defense, WGMeleeStat.GuardStaminaRatio);
+        if (HeldShield(user) == null)
+            cost *= Stat(user, shield, WGMeleeStat.ShieldGuardCost);
         if (!TryComp<StaminaComponent>(user, out var stamina) ||
             _stamina.TryTakeStamina(user, cost, stamina, source, shield))
         {

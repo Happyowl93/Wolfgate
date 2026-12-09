@@ -113,6 +113,10 @@ lasers while simply switched on. Worn blocking items keep their passive block, a
 `WGPassiveBlock` (the heavy ballistic shield, which halves its bearer's speed for it). Reflectors that aren't shields,
 such as energy swords and reflective vests, work as before.
 
+The Zaslon augment's hand shield (`WGHandShieldSystem`, Augments) is raised by its own action and pays shots from its
+charge, but each melee blow it soaks also goes through `TryShieldTake`, at the same price as a held shield's guard. A
+guard raised beside it pays its own costs from stamina instead of the augment's charge.
+
 Shoves: a shove takes `PushProbability` × the crit threshold of stamina straight, so a fighter whose guard had drained
 them could be shoved into a knockdown. A shove into the front of a raised guard (`TryGuardShove`, from a marked hook in
 `StaminaSystem.OnDisarmed`) goes through `Wind` instead and sounds as a guarded blow; it can still knock the weapon
