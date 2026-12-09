@@ -642,7 +642,7 @@ public sealed partial class WGCompanySystem
         var text = (note ?? string.Empty).Trim();
         if (text.Length > WGCompanyPolicy.MaximumPaymentNote || text.Any(char.IsControl))
             return "wg-company-error-note";
-        if (IsFactionProfile(member.Profile))
+        if (IsFactionProfile(owner.Profile) || IsFactionProfile(member.Profile))
             return "wg-company-error-faction";
         if (!_players.TryGetSessionById(member.User, out var session) || _preferences.GetPreferencesOrNull(member.User) is not { } prefs ||
             prefs.Characters.GetValueOrDefault(member.Slot) is not Content.Shared.Preferences.HumanoidCharacterProfile profile)

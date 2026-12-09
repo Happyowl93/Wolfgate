@@ -211,8 +211,13 @@ public sealed class WGFactionLockSystem : EntitySystem
             {
                 Dictionary<int, int> ids = default!;
                 await Retry(async () => ids = await _db.GetProfileIdsAsync(user.UserId));
-                if (_versions.GetValueOrDefault((user, slot)) == version && ids.TryGetValue(slot, out var profileId))
+                if (_versions.GetValueOrDefault((user, slot)) == version)
+                {
+                    // A new character's row may still be saving; retry until it exists instead of dropping the lock.
+                    if (!ids.TryGetValue(slot, out var profileId))
+                        throw new InvalidOperationException($"Slot {slot} of {user} has no saved character yet");
                     await Retry(() => _db.SetCharacterFactionLockAsync(profileId, faction));
+                }
                 _unsaved.Remove((user, slot));
                 return;
             }

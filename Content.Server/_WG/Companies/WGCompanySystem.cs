@@ -43,6 +43,8 @@ public sealed partial class WGCompanySystem : EntitySystem
     private readonly Dictionary<NetUserId, int> _spawnedSlots = new();
     /// <summary>Players whose spawn this round is in a faction job, which suspends their company perks.</summary>
     private readonly HashSet<NetUserId> _factionSpawns = new();
+    /// <summary>Characters whose last spawn this round was into a faction job; kept by profile so a disconnect doesn't lift it.</summary>
+    private readonly HashSet<int> _factionProfiles = new();
     /// <summary>The mind each spawned character was given.</summary>
     private readonly Dictionary<NetUserId, EntityUid> _spawnedMinds = new();
     private readonly Dictionary<NetUserId, TimeSpan> _nextRequest = new();
@@ -259,6 +261,7 @@ public sealed partial class WGCompanySystem : EntitySystem
         _nextSave = TimeSpan.Zero;
         _spawnedSlots.Clear();
         _factionSpawns.Clear();
+        _factionProfiles.Clear();
         _spawnedMinds.Clear();
         _rankJoins.Clear();
         _newRecords.Clear();
@@ -288,16 +291,23 @@ public sealed partial class WGCompanySystem : EntitySystem
         else
             _spawnedMinds.Remove(args.Player.UserId);
         EnsureComp<WGCompanyRankHudComponent>(args.Mob);
+        int? profile = _profileIds.TryGetValue(args.Player.UserId, out var ids) && ids.TryGetValue(slot, out var id) ? id : null;
         if (!IsVagrantJob(args.JobId))
         {
             _factionSpawns.Add(args.Player.UserId);
             _rankJoins.Remove(args.Player.UserId);
-            // A respawn under the same name reuses the ID's record key, so a key captured on a Vagrant spawn would still open company doors.
-            if (_profileIds.TryGetValue(args.Player.UserId, out var ids) && ids.TryGetValue(slot, out var profile) && _memberKeys.Remove(profile))
-                _nextAccessSync = TimeSpan.Zero;
+            if (profile is { } suspended)
+            {
+                _factionProfiles.Add(suspended);
+                // A respawn under the same name reuses the ID's record key, so a key captured on a Vagrant spawn would still open company doors.
+                if (_memberKeys.Remove(suspended))
+                    _nextAccessSync = TimeSpan.Zero;
+            }
             return;
         }
         _factionSpawns.Remove(args.Player.UserId);
+        if (profile is { } resumed)
+            _factionProfiles.Remove(resumed);
         ApplyMemberIdentity(args.Player, args.Mob, slot, args.JobId, records);
         IssueRankLoadout(args.Player, args.Mob, slot);
     }
@@ -311,9 +321,7 @@ public sealed partial class WGCompanySystem : EntitySystem
     private bool IsPlayingVagrant(ICommonSession session) => !_factionSpawns.Contains(session.UserId);
 
     /// <summary>Whether this round's last spawn of the character was into a faction job, which suspends its company.</summary>
-    private bool IsFactionProfile(int profileId) => _factionSpawns.Any(user =>
-        _spawnedSlots.TryGetValue(user, out var slot) && _profileIds.TryGetValue(user, out var ids) &&
-        ids.TryGetValue(slot, out var id) && id == profileId);
+    private bool IsFactionProfile(int profileId) => _factionProfiles.Contains(profileId);
 
     private void OnPlayerStatus(object? sender, SessionStatusEventArgs args)
     {
