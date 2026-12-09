@@ -1,9 +1,13 @@
+using System.Linq;
 using System.Numerics;
 using Content.Client._WG.EnergyShield;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared._WG.Augments;
 using Content.Shared._WG.EnergyShield;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -21,6 +25,7 @@ using Content.Shared.Weapons.Reflect;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.IntegrationTests.Tests._WG.EnergyShield;
 
@@ -177,6 +182,57 @@ public sealed class WGEnergyShieldTest
             entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
             Assert.That(BoltTurned(), Is.True, "With the field down, the vest turns the bolt.");
             Assert.That(BeamTurned(), Is.True, "With the field down, the vest turns the beam.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ARunningFieldGoesBeforeAZaslon()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var rig = await Raise(pair, "WGEnergyShieldCivilian");
+        var entities = rig.Entities;
+        var transform = entities.System<SharedTransformSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            // A raised Zaslon, fitted straight onto the rig's left hand.
+            var hand = entities.System<SharedBodySystem>()
+                .GetBodyChildrenOfType(rig.Human, BodyPartType.Hand, symmetry: BodyPartSymmetry.Left).Single().Id;
+            var zaslon = new WGHandShieldComponent { Action = "WGActionToggleLeftHandShield" };
+            entities.AddComponent(hand, zaslon);
+            entities.EnsureComponent<WGHandShieldUserComponent>(rig.Human).Part = hand;
+
+            var facing = transform.GetWorldRotation(rig.Human).ToWorldVec();
+            var position = transform.GetWorldPosition(rig.Human);
+
+            bool BoltStopped()
+            {
+                var bolt = entities.SpawnEntity("BulletLaser", new MapCoordinates(position + facing * 2, rig.Coords.MapId));
+                entities.System<SharedPhysicsSystem>().SetLinearVelocity(bolt, -facing * 10);
+                var ev = new ProjectileReflectAttemptEvent(bolt, entities.GetComponent<ProjectileComponent>(bolt), false);
+                entities.EventBus.RaiseLocalEvent(rig.Human, ref ev);
+                return ev.Cancelled;
+            }
+
+            bool BeamTurned()
+            {
+                var ev = new HitScanReflectAttemptEvent(rig.Shooter, rig.Shooter, ReflectType.Energy, -facing, false,
+                    Damage("Heat", 20), entities.SpawnEntity(Laser, rig.Coords));
+                entities.EventBus.RaiseLocalEvent(rig.Human, ref ev);
+                return ev.Reflected;
+            }
+
+            Assert.That(BoltStopped(), Is.False, "A bolt the field would stop is left to the field.");
+            Assert.That(BeamTurned(), Is.False, "A beam the field would stop is left to the field.");
+            Assert.That(zaslon.Charge, Is.EqualTo(zaslon.MaxCharge), "The Zaslon paid for shots the field takes.");
+
+            entities.System<SharedPersonalShieldSystem>().Fracture((rig.Emitter, rig.Field));
+            Assert.That(BoltStopped(), "With the field down, the Zaslon stops the bolt.");
+            Assert.That(BeamTurned(), "With the field down, the Zaslon turns the beam.");
+            Assert.That(zaslon.Charge, Is.LessThan(zaslon.MaxCharge), "The Zaslon pays once the field is down.");
         });
 
         await pair.CleanReturnAsync();

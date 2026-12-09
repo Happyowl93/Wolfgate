@@ -66,7 +66,7 @@ public sealed class WGHandShieldSystem : SharedWGHandShieldSystem
 
     private void OnHitscan(Entity<WGHandShieldUserComponent> ent, ref HitScanReflectAttemptEvent args)
     {
-        if (args.Reflected || !Covers(ent, -args.Direction, out var shield))
+        if (args.Reflected || FieldMeetsShot(ent, args.Shooter, args.Beam) || !Covers(ent, -args.Direction, out var shield))
             return;
 
         Soak(ent, shield, args.Damage?.GetTotal().Float() ?? 0f, true);

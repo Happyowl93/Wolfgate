@@ -152,7 +152,9 @@ Four combat implants:
   Each hit drains its charge pool, which refills only while the shield is lowered. Drained, it collapses and can't be
   raised until it is full again (`WGDeployAttemptEvent`). The augment's `exclusive` group allows only one shield per
   body. Whether a shot is covered is decided in `SharedWGHandShieldSystem` on both sides, so the shooter's client stops
-  its predicted bullet at the shield; the server drains the charge. A blow it soaks also costs stamina, as a held shield's
+  its predicted bullet at the shield; the server drains the charge. A running energy field (`EnergyShield`) sits outside
+  it: a shot or beam the field would stop meets the field first (`WGEnergyShieldSystem.MeetsShot`), and the shield only
+  gets what the field lets through. A blow it soaks also costs stamina, as a held shield's
   guard pays (`WGMeleeCombatSystem.TryShieldTake`), so in melee it tires its holder and not only its charge; a holder
   who can't pay is broken through and exposed, and the blow lands. Stamina-only hits it soaks from the charge alone,
   except a raised guard's own costs, which a guarding holder pays from stamina. Like a held shield (`BlockingSystem`), a raised

@@ -28,9 +28,10 @@ A body runs one field at a time, and any emitter forms over any armour:
   shots, beams and thrown objects (a thrown baton counts as thrown), but not from blows or shoves, and nothing lethal.
 - An EMP collapses a field or drains it to its `empRetention`. Mono's shield-breaker rounds shatter it outright.
 - Explosions and other hits without a ranged tool pass through; shrapnel is projectiles and is stopped.
-- The field sits outside everything worn or held. A shot it would stop meets it before ricochet plating
-  (`ArmorDeflection`), reflective vests and anything held that reflects, a raised shield included (`MeetsShot`, hooked
-  into `ReflectSystem` by `ReflectSystem.EnergyShield.cs`). Those only turn shots once the field is down or for shots
+- The field sits outside everything worn, held or implanted. A shot it would stop meets it before ricochet plating
+  (`ArmorDeflection`), reflective vests, anything held that reflects (a raised shield included) and the Zaslon hand
+  shield augment (`MeetsShot`, hooked into `ReflectSystem` by `ReflectSystem.EnergyShield.cs` and called by
+  `SharedWGHandShieldSystem`). Those only turn shots once the field is down or for shots
   it lets through, and a hit too big for the charge left lands its remainder without a reflection roll. Damage it stops
   never reaches armour, plates or a shield's block; what gets past meets them as usual.
 - A blow the field lets through puts off its recharge as a hit would, plays a muffled ripple, and flashes the field red
