@@ -162,7 +162,9 @@ public sealed partial class WGMeleeCombatSystem : EntitySystem
         if (_proto.TryIndex(tuning, out var proto))
             proto.Stats.TryGetValue(stat, out value);
 
-        // The weapon's own numbers, then anything else in hand that changes its holder's.
+        // The body's own numbers, the weapon's, then anything else in hand that changes its holder's.
+        if (weapon != user && TryComp<WGMeleeStatModifiersComponent>(user, out var body))
+            value = body.Apply(stat, value);
         if (weapon is { } swung && TryComp<WGMeleeStatModifiersComponent>(swung, out var own))
             value = own.Apply(stat, value);
         foreach (var item in _hands.EnumerateHeld(user))

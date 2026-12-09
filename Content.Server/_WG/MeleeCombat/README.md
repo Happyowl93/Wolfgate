@@ -91,7 +91,9 @@ Every number is a `WGMeleeStat` in the `wgMeleeTuning` prototype `WGMeleeDefault
 `WGMeleeStatEvent`, which is raised on the weapon and then the body. A trait, augment, skill or piece of gear changes
 a number by subscribing to that event; nothing reads a tuning value directly. Per-item numbers need no code:
 `WGMeleeStatModifiers` multiplies and adds to stats when its item is the weapon (a greatsword's longer windup), or,
-with `offhand: true`, whenever it's held (a buckler's wider guard). A weapon can pin its own modes with
+with `offhand: true`, whenever it's held (a buckler's wider guard). On a body it changes every number read for that
+body: oni breathe at half `BreathRegen`, and in place of their old 1.2× melee damage they carry a 125-point stamina
+pool that decays at 3.5 a second instead of 5. A weapon can pin its own modes with
 `WGMeleeModes`. Otherwise it gets the tuning's `autoModes` for its main damage type.
 
 Shields: holding guard while a shield's block is raised (the upstream block action, which roots you in place)
@@ -209,5 +211,10 @@ scratch for SS14. No code was ported.
   - a lit baton hits as a shock club instead of for nothing
   - batons are clubs in melee; only a thrown baton still stuns
   - half the winding, so its concussive heavy can't chain into a stamina knockdown
+- [`Resources/Prototypes/Nyanotrasen/Damage/modifier_sets.yml`](../../../Resources/Prototypes/Nyanotrasen/Damage/modifier_sets.yml): was 0.85; oni lean on stamina instead
+- [`Resources/Prototypes/Nyanotrasen/Entities/Mobs/Species/oni.yml`](../../../Resources/Prototypes/Nyanotrasen/Entities/Mobs/Species/oni.yml)
+  - was 15; oni no longer trade guns for a melee damage bonus
+  - oni hold out longer in melee instead of hitting harder
+  - a deeper stamina pool that recovers slowly
 
 <!-- WOLFGATE-GENERATED END -->

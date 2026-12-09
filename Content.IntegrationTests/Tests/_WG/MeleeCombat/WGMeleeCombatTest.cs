@@ -17,6 +17,7 @@ using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.MouseRotator;
 using Content.Shared.Movement.Components;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Melee.Components;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Wieldable;
 using Content.Shared.Wieldable.Components;
@@ -221,6 +222,28 @@ public sealed class WGMeleeCombatTest
             offhand.Offhand = true;
             Assert.That(combat.Stat(rig.Attacker, rig.AttackerKnife, WGMeleeStat.GuardArc), Is.EqualTo(baseArc + 30f).Within(0.001f),
                 "An off-hand item adds to its holder's numbers.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task OniHoldOutInsteadOfHittingHarder()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var rig = await Setup(pair, defender: "MobOni");
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combat = rig.Combat;
+            var human = combat.Stat(rig.Attacker, rig.AttackerKnife, WGMeleeStat.BreathRegen);
+            Assert.That(combat.Stat(rig.Defender, null, WGMeleeStat.BreathRegen), Is.EqualTo(human * 0.5f).Within(0.001f),
+                "An oni breathes at half rate.");
+            Assert.That(combat.Stat(rig.Defender, rig.Defender, WGMeleeStat.BreathRegen), Is.EqualTo(human * 0.5f).Within(0.001f),
+                "Fighting unarmed doesn't apply the body's numbers twice.");
+            Assert.That(rig.Entities.GetComponent<StaminaComponent>(rig.Defender).CritThreshold,
+                Is.GreaterThan(rig.Entities.GetComponent<StaminaComponent>(rig.Attacker).CritThreshold), "An oni has the deeper pool.");
+            Assert.That(rig.Entities.HasComponent<BonusMeleeDamageComponent>(rig.Defender), Is.False, "An oni hits no harder.");
         });
 
         await pair.CleanReturnAsync();
