@@ -106,7 +106,7 @@ public sealed class WGFactionLockTest
                 AssertJobAllowed(server, player, "Cadet", true);
                 AssertJobAllowed(server, player, "TsfCivilian", true);
                 AssertJobAllowed(server, player, "Contractor", true);
-                AssertJobAllowed(server, player, "MMCEmployee", true);
+                AssertJobAllowed(server, player, "MMCEmployee", false);
                 AssertJobAllowed(server, player, "MdMedic", true);
 
                 AssertJobAllowed(server, player, "Pirate", false);
@@ -117,14 +117,14 @@ public sealed class WGFactionLockTest
                 var candidates = new List<ProtoId<JobPrototype>> { "Cadet", "Contractor", "MMCEmployee", "Pirate", "VGInfanteer" };
                 var candEv = new StationJobsGetCandidatesEvent(player.UserId, candidates);
                 em.EventBus.RaiseEvent(EventSource.Local, ref candEv);
-                Assert.That(candidates.Select(j => j.Id), Is.EquivalentTo(new[] { "Cadet", "Contractor", "MMCEmployee" }));
+                Assert.That(candidates.Select(j => j.Id), Is.EquivalentTo(new[] { "Cadet", "Contractor" }));
 
                 var disallowed = new HashSet<ProtoId<JobPrototype>>();
                 var disEv = new GetDisallowedJobsEvent(player, disallowed);
                 em.EventBus.RaiseEvent(EventSource.Local, ref disEv);
                 Assert.That(disallowed.Contains("Pirate"), Is.True);
                 Assert.That(disallowed.Contains("Contractor"), Is.False);
-                Assert.That(disallowed.Contains("MMCEmployee"), Is.False);
+                Assert.That(disallowed.Contains("MMCEmployee"), Is.True);
                 Assert.That(disallowed.Contains("Cadet"), Is.False);
             });
 
@@ -134,7 +134,7 @@ public sealed class WGFactionLockTest
                 Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("Pirate"), null, out var reason), Is.False);
                 Assert.That(reason, Is.Not.Null);
                 Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("Contractor"), null, out _), Is.True);
-                Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("MMCEmployee"), null, out _), Is.True);
+                Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("MMCEmployee"), null, out _), Is.False);
                 Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("Cadet"), null, out _), Is.True);
             });
 

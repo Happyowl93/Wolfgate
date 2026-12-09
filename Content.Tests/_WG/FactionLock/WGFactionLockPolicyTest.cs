@@ -12,7 +12,7 @@ public sealed class WGFactionLockPolicyTest
     [TestCase("", true, null)]
     [TestCase("None", true, null)]
     [TestCase("Colonial", false, null)]
-    [TestCase("MMC", false, null)]
+    [TestCase("MMC", false, "MMC")]
     [TestCase("TSF", false, "TSF")]
     [TestCase("TSFCivilian", false, "TSF")]
     [TestCase("TSFHighComm", false, "TSF")]
@@ -40,8 +40,10 @@ public sealed class WGFactionLockPolicyTest
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "TSFCivilian"), Is.True);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "None"), Is.True);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "Colonial"), Is.True);
-            Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "MMC"), Is.True);
 
+            Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "MMC"), Is.False);
+            Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "MMC"), Is.True);
+            Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "TSF"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "PDV"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "PDVCivilian"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "TheViperGroup"), Is.False);

@@ -11,13 +11,12 @@ public static class WGFactionLockPolicy
     private static readonly HashSet<string> CivilianFactions = new(StringComparer.Ordinal)
     {
         "Colonial",
-        "MMC",
     };
 
     /// <summary>Whether a job's assigned company is strictly Vagrant (no faction), making player companies active.</summary>
     public static bool IsVagrant(string? assignedCompany) => WGCompanyFamily.Of(assignedCompany).Length == 0;
 
-    /// <summary>The faction id a job locks a character to, or null for civilian jobs (Vagrant, Colonial, MMC).</summary>
+    /// <summary>The faction id a job locks a character to, or null for civilian jobs (Vagrant, Colonial).</summary>
     public static string? LockedFactionOf(string? assignedCompany)
     {
         var faction = WGCompanyFamily.Of(assignedCompany);
