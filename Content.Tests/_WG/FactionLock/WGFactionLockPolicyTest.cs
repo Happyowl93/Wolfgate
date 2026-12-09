@@ -45,6 +45,14 @@ public sealed class WGFactionLockPolicyTest
             Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "MMC"), Is.True);
             Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "TSF"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "PDV"), Is.False);
+
+            // USSP and MMC are allies: either lock admits both, and neither admits anyone else.
+            Assert.That(WGFactionLockPolicy.IsAllowed("USSP", "MMC"), Is.True);
+            Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "USSP"), Is.True);
+            Assert.That(WGFactionLockPolicy.IsAllowed("USSP", "TSF"), Is.False);
+            Assert.That(WGFactionLockPolicy.IsAllowed("MMC", "PDV"), Is.False);
+            Assert.That(WGFactionLockPolicy.SameSide("USSP", "MMC"), Is.True);
+            Assert.That(WGFactionLockPolicy.SameSide("USSP", "TSF"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "PDVCivilian"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "TheViperGroup"), Is.False);
             Assert.That(WGFactionLockPolicy.IsAllowed("TSF", "USSP"), Is.False);

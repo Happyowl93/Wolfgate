@@ -164,7 +164,8 @@ public sealed class WGFactionLockSystem : EntitySystem
         if (!_locks.TryGetValue(user, out var bySlot))
             _locks[user] = bySlot = new Dictionary<int, string>();
 
-        if (bySlot.TryGetValue(slot, out var existing) && existing == faction)
+        // A job of an allied faction keeps the faction the character first locked to.
+        if (bySlot.TryGetValue(slot, out var existing) && WGFactionLockPolicy.SameSide(existing, faction))
             return;
 
         // First spawn into a locked faction permanently binds this character until an admin resets it.

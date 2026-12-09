@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.NpcCrew;
 using Robust.Shared.Prototypes;
@@ -13,6 +14,16 @@ public static class WGFactionLockPolicy
         "Colonial",
     };
 
+    /// <summary>Lockable factions that share a lock: a character locked to one may also join the others.</summary>
+    private static readonly string[][] Alliances =
+    {
+        new[] { "USSP", "MMC" },
+    };
+
+    /// <summary>Whether two lock factions are the same faction or allies.</summary>
+    public static bool SameSide(string first, string second) =>
+        first == second || Alliances.Any(alliance => alliance.Contains(first) && alliance.Contains(second));
+
     /// <summary>Whether a job's assigned company is strictly Vagrant (no faction), making player companies active.</summary>
     public static bool IsVagrant(string? assignedCompany) => WGCompanyFamily.Of(assignedCompany).Length == 0;
 
@@ -27,8 +38,7 @@ public static class WGFactionLockPolicy
     public static bool IsAllowed(string? lockedFaction, string? jobAssignedCompany)
     {
         var jobFaction = LockedFactionOf(jobAssignedCompany);
-        return jobFaction == null || string.IsNullOrEmpty(lockedFaction) ||
-               string.Equals(lockedFaction, jobFaction, StringComparison.Ordinal);
+        return jobFaction == null || string.IsNullOrEmpty(lockedFaction) || SameSide(lockedFaction, jobFaction);
     }
 
     /// <summary>Human-readable name for a faction id, falling back to the raw id.</summary>
