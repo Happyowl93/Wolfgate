@@ -292,6 +292,9 @@ public sealed partial class WGCompanySystem : EntitySystem
         {
             _factionSpawns.Add(args.Player.UserId);
             _rankJoins.Remove(args.Player.UserId);
+            // A respawn under the same name reuses the ID's record key, so a key captured on a Vagrant spawn would still open company doors.
+            if (_profileIds.TryGetValue(args.Player.UserId, out var ids) && ids.TryGetValue(slot, out var profile) && _memberKeys.Remove(profile))
+                _nextAccessSync = TimeSpan.Zero;
             return;
         }
         _factionSpawns.Remove(args.Player.UserId);

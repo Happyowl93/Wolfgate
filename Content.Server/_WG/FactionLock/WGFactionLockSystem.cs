@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.Companies;
 using Content.Server.Chat.Managers;
@@ -27,11 +28,18 @@ public sealed class WGFactionLockSystem : EntitySystem
     [Dependency] private IServerPreferencesManager _preferences = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IChatManager _chat = default!;
+    [Dependency] private UserDbDataManager _userDb = default!;
 
     private ISawmill _log = default!;
 
     /// <summary>Locked faction id by character slot, per online player.</summary>
     private readonly Dictionary<NetUserId, Dictionary<int, string>> _locks = new();
+
+    /// <summary>Each player's load, spawn writes and admin changes, chained so they apply in order.</summary>
+    private readonly Dictionary<NetUserId, Task> _queues = new();
+
+    /// <summary>Bumped when a slot's character is deleted or an admin sets its lock, so older queued spawn writes are dropped.</summary>
+    private readonly Dictionary<(NetUserId User, int Slot), int> _versions = new();
 
     private readonly List<Task> _pending = new();
 
@@ -40,6 +48,8 @@ public sealed class WGFactionLockSystem : EntitySystem
         base.Initialize();
         _log = Logger.GetSawmill("wg.factionlock");
         _players.PlayerStatusChanged += OnPlayerStatus;
+        // Joining waits for user data, so no job is checked against locks that haven't loaded; a failed load kicks the player.
+        _userDb.AddOnLoadPlayer(LoadPlayer);
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawned);
         SubscribeLocalEvent<IsJobAllowedEvent>(OnIsJobAllowed);
         SubscribeLocalEvent<StationJobsGetCandidatesEvent>(OnStationJobsGetCandidates);
@@ -86,27 +96,30 @@ public sealed class WGFactionLockSystem : EntitySystem
     /// Admin override: sets a character slot's faction lock, or clears it when <paramref name="faction"/> is null,
     /// and refreshes the online client. Returns null when the slot holds no character.
     /// </summary>
-    public async Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string? faction)
-    {
-        var entry = (await _db.GetCharacterFactionLocksAsync(user.UserId)).FirstOrDefault(d => d.Slot == slot);
-        if (entry == null)
-            return null;
-        await _db.SetCharacterFactionLockAsync(entry.ProfileId, faction);
-        if (_locks.TryGetValue(user, out var bySlot))
+    public Task<WGStoredCharacterFaction?> SetLockAsync(NetUserId user, int slot, string? faction) =>
+        Serialize<WGStoredCharacterFaction?>(user, async () =>
         {
-            if (faction == null)
-                bySlot.Remove(slot);
-            else
-                bySlot[slot] = faction;
-        }
-        if (_players.TryGetSessionById(user, out var session))
-            SendState(session);
-        return entry with { Faction = faction };
-    }
+            var entry = (await _db.GetCharacterFactionLocksAsync(user.UserId)).FirstOrDefault(d => d.Slot == slot);
+            if (entry == null)
+                return null;
+            await _db.SetCharacterFactionLockAsync(entry.ProfileId, faction);
+            Bump(user, slot);
+            if (_locks.TryGetValue(user, out var bySlot))
+            {
+                if (faction == null)
+                    bySlot.Remove(slot);
+                else
+                    bySlot[slot] = faction;
+            }
+            if (_players.TryGetSessionById(user, out var session))
+                SendState(session);
+            return entry with { Faction = faction };
+        });
 
-    /// <summary>Drops a deleted character's cached lock, so a new character in that slot starts unlocked.</summary>
+    /// <summary>Drops a deleted character's cached lock and any queued spawn write, so a new character in that slot starts unlocked.</summary>
     public void ForgetSlot(NetUserId user, int slot)
     {
+        Bump(user, slot);
         if (!_locks.TryGetValue(user, out var bySlot) || !bySlot.Remove(slot))
             return;
         if (_players.TryGetSessionById(user, out var session))
@@ -117,39 +130,25 @@ public sealed class WGFactionLockSystem : EntitySystem
     {
         if (args.NewStatus == SessionStatus.InGame)
         {
-            Track(LoadPlayerAsync(args.Session));
+            SendState(args.Session);
         }
         else if (args.NewStatus == SessionStatus.Disconnected)
         {
             _locks.Remove(args.Session.UserId);
+            if (_queues.TryGetValue(args.Session.UserId, out var queue) && queue.IsCompleted)
+                _queues.Remove(args.Session.UserId);
         }
     }
 
-    private async Task LoadPlayerAsync(ICommonSession session)
-    {
-        var user = session.UserId;
-        for (var attempt = 0; ; attempt++)
+    private Task LoadPlayer(ICommonSession session, CancellationToken cancel) =>
+        Serialize(session.UserId, async () =>
         {
-            try
-            {
-                var stored = await _db.GetCharacterFactionLocksAsync(user.UserId);
-                if (session.Status == SessionStatus.Disconnected)
-                    return;
-                _locks[user] = stored.Where(e => e.Faction != null).ToDictionary(e => e.Slot, e => e.Faction!);
-                SendState(session);
-                return;
-            }
-            catch (InvalidOperationException) when (attempt < 60)
-            {
-                await Task.Delay(50);
-            }
-            catch (Exception e)
-            {
-                _log.Error($"Could not load faction locks for {user}: {e}");
-                return;
-            }
-        }
-    }
+            List<WGStoredCharacterFaction> stored = default!;
+            await Retry(async () => stored = await _db.GetCharacterFactionLocksAsync(session.UserId.UserId, cancel));
+            cancel.ThrowIfCancellationRequested();
+            _locks[session.UserId] = stored.Where(e => e.Faction != null).ToDictionary(e => e.Slot, e => e.Faction!);
+            SendState(session);
+        });
 
     private void OnPlayerSpawned(PlayerSpawnCompleteEvent args)
     {
@@ -171,32 +170,64 @@ public sealed class WGFactionLockSystem : EntitySystem
         // First spawn into a locked faction permanently binds this character until an admin resets it.
         bySlot[slot] = faction;
         SendState(args.Player);
-        Track(PersistLockAsync(user, slot, faction));
+        var version = _versions.GetValueOrDefault((user, slot));
+        Track(Serialize(user, () => PersistLockAsync(user, slot, faction, version)));
         var display = WGFactionLockPolicy.DisplayName(faction, _prototypes);
         _chat.DispatchServerMessage(args.Player, Loc.GetString("wg-faction-lock-locked-chat", ("faction", display)));
     }
 
-    private async Task PersistLockAsync(NetUserId user, int slot, string faction)
+    /// <summary>Saves a spawn's lock, unless the character was deleted or an admin set the slot since.</summary>
+    private async Task PersistLockAsync(NetUserId user, int slot, string faction, int version)
+    {
+        Dictionary<int, int> ids = default!;
+        await Retry(async () => ids = await _db.GetProfileIdsAsync(user.UserId));
+        if (_versions.GetValueOrDefault((user, slot)) != version || !ids.TryGetValue(slot, out var profileId))
+            return;
+        await Retry(() => _db.SetCharacterFactionLockAsync(profileId, faction));
+    }
+
+    private void Bump(NetUserId user, int slot) => _versions[(user, slot)] = _versions.GetValueOrDefault((user, slot)) + 1;
+
+    /// <summary>Runs <paramref name="work"/> after the player's earlier lock work, whether that succeeded or not.</summary>
+    private Task<T> Serialize<T>(NetUserId user, Func<Task<T>> work)
+    {
+        var next = After(_queues.GetValueOrDefault(user) ?? Task.CompletedTask, work);
+        _queues[user] = next;
+        return next;
+    }
+
+    private Task Serialize(NetUserId user, Func<Task> work) => Serialize(user, async () =>
+    {
+        await work();
+        return true;
+    });
+
+    private static async Task<T> After<T>(Task previous, Func<Task<T>> work)
+    {
+        try
+        {
+            await previous;
+        }
+        catch
+        {
+            // Reported by whoever awaited the earlier work.
+        }
+        return await work();
+    }
+
+    /// <summary>Runs a database call, retrying while it reports the database isn't ready.</summary>
+    private static async Task Retry(Func<Task> call)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                // Read fresh: a slot's profile id changes when its character is deleted and remade.
-                var ids = await _db.GetProfileIdsAsync(user.UserId);
-                if (!ids.TryGetValue(slot, out var profileId))
-                    return;
-                await _db.SetCharacterFactionLockAsync(profileId, faction);
+                await call();
                 return;
             }
             catch (InvalidOperationException) when (attempt < 60)
             {
                 await Task.Delay(50);
-            }
-            catch (Exception e)
-            {
-                _log.Error($"Could not save faction lock for {user} slot {slot}: {e}");
-                return;
             }
         }
     }

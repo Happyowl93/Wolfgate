@@ -6,6 +6,7 @@ using Content.Client.Players.PlayTimeTracking;
 using Content.Server._WG.Companies;
 using Content.Server._WG.FactionLock;
 using Content.Server._WG.RoundSetup;
+using Content.Server.Database;
 using Content.Server.GameTicking;
 using Content.Server.GameTicking.Events;
 using Content.Server.Preferences.Managers;
@@ -138,6 +139,10 @@ public sealed class WGFactionLockTest
                 Assert.That(clientReqs.IsAllowed(clientProtos.Index<JobPrototype>("Cadet"), null, out _), Is.True);
             });
 
+            var db = server.ResolveDependency<IServerDbManager>();
+            Assert.That((await db.GetCharacterFactionLocksAsync(player.UserId.UserId)).Single(e => e.Slot == slot).Faction,
+                Is.EqualTo("TSF"), "The spawn's lock is saved.");
+
             // 2. Verify player company perks are fully suspended while spawned as TSF Deputy.
             await server.WaitAssertion(() =>
             {
@@ -163,6 +168,8 @@ public sealed class WGFactionLockTest
             // 3. Verify admin reset clears the lock on server and client.
             await server.WaitPost(() => locks.SetLockAsync(player.UserId, slot, null).Wait());
             await pair.RunTicksSync(5);
+            Assert.That((await db.GetCharacterFactionLocksAsync(player.UserId.UserId)).Single(e => e.Slot == slot).Faction,
+                Is.Null, "The reset is saved.");
             await server.WaitAssertion(() =>
             {
                 Assert.That(locks.GetLock(player.UserId, slot), Is.Null);
