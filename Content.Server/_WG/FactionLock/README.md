@@ -8,6 +8,8 @@ Civilian factions remain freely hoppable for every character regardless of lock:
 
 `WGFactionLockSystem` enforces the lock on `IsJobAllowedEvent`, `StationJobsGetCandidatesEvent`, and `GetDisallowedJobsEvent` (covering roundstart, late-join, and Crew Setup), and pushes each player's per-slot locks to `WGFactionLockClientSystem` so `JobRequirementsManager` disables blocked jobs with a reason in the character editor and late-join picker.
 
+A character keeps its first lock: spawning into an allied faction leaves it, and a spawn that slipped past the job check (an admin-forced spawn) doesn't overwrite it. A lock whose save fails is retried, kept across a reconnect, and saved again on the character's next faction spawn.
+
 `wg.faction_lock.record` (default on) controls whether spawns create new locks; existing locks are enforced either way. The integration test pool turns it off so one test's faction spawn doesn't lock the pooled character for the next, and `WGFactionLockTest` turns it on.
 
 Admin commands: `factionlock_get <player> [slot]`, `factionlock_reset <player> <slot>`, `factionlock_set <player> <slot> <faction>`.

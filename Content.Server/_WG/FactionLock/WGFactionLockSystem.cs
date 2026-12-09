@@ -43,6 +43,12 @@ public sealed class WGFactionLockSystem : EntitySystem
     /// <summary>Bumped when a slot's character is deleted or an admin sets its lock, so older queued spawn writes are dropped.</summary>
     private readonly Dictionary<(NetUserId User, int Slot), int> _versions = new();
 
+    /// <summary>Spawn locks whose save failed, kept so a reconnect doesn't drop them and a later spawn saves them again.</summary>
+    private readonly Dictionary<(NetUserId User, int Slot), string> _unsaved = new();
+
+    private const int PersistAttempts = 3;
+    private static readonly TimeSpan PersistRetryDelay = TimeSpan.FromSeconds(5);
+
     private readonly List<Task> _pending = new();
 
     public override void Initialize()
@@ -148,7 +154,13 @@ public sealed class WGFactionLockSystem : EntitySystem
             List<WGStoredCharacterFaction> stored = default!;
             await Retry(async () => stored = await _db.GetCharacterFactionLocksAsync(session.UserId.UserId, cancel));
             cancel.ThrowIfCancellationRequested();
-            _locks[session.UserId] = stored.Where(e => e.Faction != null).ToDictionary(e => e.Slot, e => e.Faction!);
+            var locks = stored.Where(e => e.Faction != null).ToDictionary(e => e.Slot, e => e.Faction!);
+            foreach (var ((_, slot), faction) in _unsaved.Where(entry => entry.Key.User == session.UserId).ToArray())
+            {
+                locks[slot] = faction;
+                QueuePersist(session.UserId, slot, faction);
+            }
+            _locks[session.UserId] = locks;
             SendState(session);
         });
 
@@ -166,30 +178,63 @@ public sealed class WGFactionLockSystem : EntitySystem
         if (!_locks.TryGetValue(user, out var bySlot))
             _locks[user] = bySlot = new Dictionary<int, string>();
 
-        // A job of an allied faction keeps the faction the character first locked to.
-        if (bySlot.TryGetValue(slot, out var existing) && WGFactionLockPolicy.SameSide(existing, faction))
+        // A character keeps its first lock: an allied job leaves it, and a job outside it (an admin-forced spawn, or a
+        // lock set while the spawn waited for its body) doesn't overwrite it. Only admins change locks.
+        if (bySlot.TryGetValue(slot, out var existing))
+        {
+            if (_unsaved.TryGetValue((user, slot), out var unsaved))
+                QueuePersist(user, slot, unsaved);
             return;
+        }
 
         // First spawn into a locked faction permanently binds this character until an admin resets it.
         bySlot[slot] = faction;
         SendState(args.Player);
-        var version = _versions.GetValueOrDefault((user, slot));
-        Track(Serialize(user, () => PersistLockAsync(user, slot, faction, version)));
+        QueuePersist(user, slot, faction);
         var display = WGFactionLockPolicy.DisplayName(faction, _prototypes);
         _chat.DispatchServerMessage(args.Player, Loc.GetString("wg-faction-lock-locked-chat", ("faction", display)));
+    }
+
+    /// <summary>Queues a spawn's lock to be saved after the player's earlier lock work.</summary>
+    private void QueuePersist(NetUserId user, int slot, string faction)
+    {
+        var version = _versions.GetValueOrDefault((user, slot));
+        Track(Serialize(user, () => PersistLockAsync(user, slot, faction, version)));
     }
 
     /// <summary>Saves a spawn's lock, unless the character was deleted or an admin set the slot since.</summary>
     private async Task PersistLockAsync(NetUserId user, int slot, string faction, int version)
     {
-        Dictionary<int, int> ids = default!;
-        await Retry(async () => ids = await _db.GetProfileIdsAsync(user.UserId));
-        if (_versions.GetValueOrDefault((user, slot)) != version || !ids.TryGetValue(slot, out var profileId))
-            return;
-        await Retry(() => _db.SetCharacterFactionLockAsync(profileId, faction));
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Dictionary<int, int> ids = default!;
+                await Retry(async () => ids = await _db.GetProfileIdsAsync(user.UserId));
+                if (_versions.GetValueOrDefault((user, slot)) == version && ids.TryGetValue(slot, out var profileId))
+                    await Retry(() => _db.SetCharacterFactionLockAsync(profileId, faction));
+                _unsaved.Remove((user, slot));
+                return;
+            }
+            catch (Exception) when (attempt < PersistAttempts)
+            {
+                await Task.Delay(PersistRetryDelay);
+            }
+            catch
+            {
+                if (_versions.GetValueOrDefault((user, slot)) == version)
+                    _unsaved[(user, slot)] = faction;
+                throw;
+            }
+        }
     }
 
-    private void Bump(NetUserId user, int slot) => _versions[(user, slot)] = _versions.GetValueOrDefault((user, slot)) + 1;
+    /// <summary>Marks a slot changed by an admin or a deletion, dropping older queued and unsaved spawn locks.</summary>
+    private void Bump(NetUserId user, int slot)
+    {
+        _versions[(user, slot)] = _versions.GetValueOrDefault((user, slot)) + 1;
+        _unsaved.Remove((user, slot));
+    }
 
     /// <summary>Runs <paramref name="work"/> after the player's earlier lock work, whether that succeeded or not.</summary>
     private Task<T> Serialize<T>(NetUserId user, Func<Task<T>> work)
