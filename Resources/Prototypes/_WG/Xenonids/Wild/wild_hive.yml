@@ -65,6 +65,7 @@
       types:
         Slash: 300
   - type: WGHiveHeart
+  - type: WGXenoHiveBounty # played brood raise its price
   - type: XenoWeedsSpreading
   - type: XenoWeeds
     range: 7

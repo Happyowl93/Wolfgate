@@ -15,6 +15,10 @@ public sealed partial class WGWildHiveComponent : Component
     [DataField]
     public int MaxLevel = 5;
 
+    /// <summary>What each level adds to a hunt on the hive.</summary>
+    [DataField]
+    public int LevelWorth = 2;
+
     /// <summary>How long each level takes to grow.</summary>
     [DataField]
     public TimeSpan LevelTime = TimeSpan.FromMinutes(20);
@@ -55,7 +59,7 @@ public sealed partial class WGWildHiveComponent : Component
 
     /// <summary>How long a lost xeno takes to replace.</summary>
     [DataField]
-    public TimeSpan BroodInterval = TimeSpan.FromSeconds(90);
+    public TimeSpan BroodInterval = TimeSpan.FromMinutes(3);
 
     [ViewVariables]
     public TimeSpan NextBrood;

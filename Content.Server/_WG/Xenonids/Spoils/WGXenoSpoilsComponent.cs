@@ -5,14 +5,14 @@ namespace Content.Server._WG.Xenonids.Spoils;
 /// <summary>
 /// What a dead xeno is worth: butchered with a knife for chitin, or dissected with a scalpel for its heart, which a
 /// research server takes as points. One or the other: dissecting it leaves nothing to butcher, and butchering it
-/// leaves no body. Both go by the caste's tier unless set here.
+/// leaves no body. Both go by the caste's tier unless set here, as does what a played xeno adds to a bounty on its hive.
 /// </summary>
 [RegisterComponent, Access(typeof(WGXenoSpoilsSystem))]
 public sealed partial class WGXenoSpoilsComponent : Component
 {
     /// <summary>Chitin by tier; a tier past the list's end gets its last entry.</summary>
     [DataField]
-    public List<int> ChitinByTier = new() { 0, 1, 2, 3 };
+    public List<int> ChitinByTier = new() { 0, 2, 4, 6 };
 
     /// <summary>Chitin whatever the tier, as for a queen.</summary>
     [DataField]
@@ -37,6 +37,14 @@ public sealed partial class WGXenoSpoilsComponent : Component
     /// <summary>The heart whatever the tier, as for a queen.</summary>
     [DataField]
     public EntProtoId? Specimen;
+
+    /// <summary>What it adds to a bounty on its hive while a player has it, by tier; a tier past the list's end gets its last entry.</summary>
+    [DataField]
+    public List<int> ThreatByTier = new() { 1, 3, 4, 5 };
+
+    /// <summary>Threat whatever the tier, as for a queen.</summary>
+    [DataField]
+    public int? Threat;
 
     [DataField]
     public TimeSpan DissectTime = TimeSpan.FromSeconds(10);

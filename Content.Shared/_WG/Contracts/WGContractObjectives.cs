@@ -94,7 +94,8 @@ public sealed partial class WGContractClear : WGContractObjective
 
 /// <summary>
 /// Destroy one quarry already standing in the world, such as a wild hive, bound when posted. Its pay grows with what the
-/// quarry is worth then (<c>WGContractHuntWorthEvent</c>).
+/// quarry is worth (<c>WGContractHuntWorthEvent</c>), followed while it is offered and fixed when taken, times the
+/// hazard pay of the world it stands on.
 /// </summary>
 public sealed partial class WGContractHunt : WGContractObjective
 {
@@ -109,6 +110,10 @@ public sealed partial class WGContractHunt : WGContractObjective
     /// <summary>Pay added per point of worth.</summary>
     [DataField]
     public int PerWorth;
+
+    /// <summary>The least worth a quarry needs to be hunted; an offer whose quarry falls below it is withdrawn.</summary>
+    [DataField]
+    public int MinWorth = 1;
 
     /// <summary>The most worth paid for.</summary>
     [DataField]

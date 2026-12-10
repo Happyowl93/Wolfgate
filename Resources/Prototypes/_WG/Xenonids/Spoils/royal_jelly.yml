@@ -64,31 +64,32 @@
   - type: StaticPrice
     price: 6000
 
-# Hearts cut whole from a dead xeno (WGXenoSpoils): a research server takes each as points.
+# Hearts cut whole from a dead xeno (WGXenoSpoils): a research server takes each as points, full for the first of each
+# caste it gets in a round and half again for every repeat (WGXenoHeart).
 - type: entity
   parent: RMCOrganXenoHeartT1
   id: WGXenoHeartSpecimenT1
   components:
-  - type: ResearchDisk
-    points: 3000
+  - type: WGXenoHeart
+    points: 10000
 
 - type: entity
   parent: RMCOrganXenoHeartT2
   id: WGXenoHeartSpecimenT2
   components:
-  - type: ResearchDisk
-    points: 6000
+  - type: WGXenoHeart
+    points: 20000
 
 - type: entity
   parent: RMCOrganXenoHeartT3
   id: WGXenoHeartSpecimenT3
   components:
-  - type: ResearchDisk
-    points: 10000
+  - type: WGXenoHeart
+    points: 35000
 
 - type: entity
   parent: RMCOrganXenoHeartTQ
   id: WGXenoHeartSpecimenTQ
   components:
-  - type: ResearchDisk
-    points: 25000
+  - type: WGXenoHeart
+    points: 75000

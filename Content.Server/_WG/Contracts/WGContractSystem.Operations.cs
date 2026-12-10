@@ -132,7 +132,10 @@ public sealed partial class WGContractSystem
                     return false;
 
                 contract.Quarry = quarry;
+                contract.QuarryBase = contract.Reward;
+                contract.QuarryWorld = WorldOf(quarry);
                 contract.Count = QuarryWorth(quarry, hunt);
+                // Build adds the world's hazard pay.
                 contract.Reward += hunt.PerWorth * contract.Count;
                 return true;
             }
@@ -164,24 +167,47 @@ public sealed partial class WGContractSystem
         var bound = _contracts.Values.Select(c => c.Quarry).OfType<EntityUid>().ToHashSet();
         var options = EntityManager.GetAllComponents(registration.Type, includePaused: true)
             .Select(pair => pair.Uid)
-            .Where(uid => !bound.Contains(uid) && !Cleared(uid))
+            .Where(uid => !bound.Contains(uid) && !Cleared(uid) && RawWorth(uid) >= hunt.MinWorth)
             .ToList();
         return options.Count == 0 ? null : _random.Pick(options);
+    }
+
+    /// <summary>What a quarry reports it is worth, uncapped.</summary>
+    private int RawWorth(EntityUid quarry)
+    {
+        var ev = new WGContractHuntWorthEvent(0);
+        RaiseLocalEvent(quarry, ref ev);
+        return ev.Worth;
     }
 
     /// <summary>What a quarry is worth to a hunt, from 1 to its most.</summary>
     private int QuarryWorth(EntityUid quarry, WGContractHunt hunt)
     {
-        var ev = new WGContractHuntWorthEvent(0);
-        RaiseLocalEvent(quarry, ref ev);
-        return Math.Clamp(ev.Worth, 1, Math.Max(1, hunt.MaxWorth));
+        return Math.Clamp(RawWorth(quarry), 1, Math.Max(1, hunt.MaxWorth));
     }
 
-    /// <summary>Whether an offered hunt's quarry has gone before anyone took it.</summary>
+    /// <summary>Whether an offered hunt's quarry has gone, or fallen below the hunt's least worth, before anyone took it.</summary>
     private bool QuarryLost(WGContract contract)
     {
-        return _proto.Index(contract.Prototype).Objective is WGContractHunt
-               && (contract.Quarry is not { } quarry || Cleared(quarry));
+        return _proto.Index(contract.Prototype).Objective is WGContractHunt hunt
+               && (contract.Quarry is not { } quarry || Cleared(quarry) || RawWorth(quarry) < hunt.MinWorth);
+    }
+
+    /// <summary>Sets a hunt's pay from what its quarry is worth now: while it is offered, and once more when taken.</summary>
+    private void PriceHunt(WGContract contract)
+    {
+        if (_proto.Index(contract.Prototype).Objective is not WGContractHunt hunt || contract.Quarry is not { } quarry
+            || Cleared(quarry))
+            return;
+
+        var worth = QuarryWorth(quarry, hunt);
+        var reward = (int) Math.Round((contract.QuarryBase + hunt.PerWorth * worth) * HazardPay(contract) / 50.0) * 50;
+        if (worth == contract.Count && reward == contract.Reward)
+            return;
+
+        contract.Count = worth;
+        contract.Reward = reward;
+        _dirty = true;
     }
 
     private int RollTargets(WGContractClear clear)
@@ -305,6 +331,7 @@ public sealed partial class WGContractSystem
                 if (contract.Quarry is not { } prey || Cleared(prey))
                     return false;
 
+                PriceHunt(contract);
                 contract.Site = _transform.GetMapCoordinates(prey);
                 return true;
             case WGContractRepair repair:

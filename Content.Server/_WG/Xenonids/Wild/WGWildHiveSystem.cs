@@ -55,7 +55,7 @@ public sealed partial class WGWildHiveSystem : EntitySystem
     {
         var coords = Transform(ent).Coordinates;
         var level = ent.Comp.Level;
-        SpawnSpoils(ent.Comp.Jelly, 1 + (level + 1) / 2, coords);
+        SpawnSpoils(ent.Comp.Jelly, 2 + level, coords);
         SpawnSpoils(ent.Comp.Chitin, 1 + level, coords);
 
         if (ent.Comp.Marker is { } marker && !TerminatingOrDeleted(marker))
@@ -64,7 +64,7 @@ public sealed partial class WGWildHiveSystem : EntitySystem
 
     private void OnHuntWorth(Entity<WGWildHiveComponent> ent, ref WGContractHuntWorthEvent args)
     {
-        args.Worth = ent.Comp.Level;
+        args.Worth += ent.Comp.LevelWorth * ent.Comp.Level;
     }
 
     /// <summary>Ages a hive to a level at once, for admins and tests; its growth is laid out the next time someone is near.</summary>
@@ -213,12 +213,9 @@ public sealed partial class WGWildHiveSystem : EntitySystem
         for (var i = hive.Residents.Count - 1; i >= 0; i--)
         {
             var xeno = hive.Residents[i];
-            // One a player has taken over is theirs now.
+            // One a player has taken over stays out, and stays in the brood for bounties until it dies.
             if (TryComp<MindContainerComponent>(xeno, out var mind) && mind.HasMind)
-            {
-                hive.Residents.RemoveAt(i);
                 continue;
-            }
 
             if (MetaData(xeno).EntityPrototype is { } proto)
                 hive.Stored.Add(proto.ID);

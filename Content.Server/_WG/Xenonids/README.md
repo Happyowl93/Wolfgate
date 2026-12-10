@@ -36,10 +36,16 @@ spire (`WGHiveMarkerPylon`) on the mouth's lip above. A destroyed hive grows bac
 later. A wild core (`WGHiveCoreXenoWild`, `WGWildHiveSystem`) gains a level every 20 minutes up to 5. While a player is
 within 40 tiles it lays out two eggs and five resin walls per level, plus a pylon at level 3, and lets out its brood:
 one xeno plus one per level, tougher castes from higher levels. It replaces a lost xeno every 3 minutes and takes the
-brood back inside 2 minutes after the last player leaves. Destroyed, it leaves 1 + level/2 jars of royal jelly, a strong
-brute and burn healer that strains the heart (`Spoils/royal_jelly.yml`), and 1 + level chitin chunks; a built core leaves
-one jar and one or two chunks. The Marshals' hive purge (`WGContractMarshalsHivePurge`) is a hunt bound to one hive and
-pays 25,000 per level.
+brood back inside 2 minutes after the last player leaves; a xeno a player has taken stays out and stays in the brood.
+Destroyed, it leaves 2 + level jars of royal jelly, a strong brute and burn healer that strains the heart
+(`Spoils/royal_jelly.yml`), and 1 + level chitin chunks; a built core leaves one jar and one or two chunks.
+
+Hives are priced for the Marshals' hunts (`Bounty`, `WGXenoHiveBountySystem`): a core is worth 2, plus 2 per level for a
+wild one, plus the threat of every living xeno a player has in it (its brood, or a built core's hive): 1, 3, 4 or 5 by
+tier and 8 for a queen or king. The hive purge (`WGContractMarshalsHivePurge`, tier 4) binds a wild hive; the
+infestation bounty (`WGContractMarshalsHiveBounty`, tier 5, four crew) binds any core worth 14 or more, which takes three
+or four players. Each pays per point of worth, times Aerumna's hazard pay, and follows the hive's worth until taken:
+a queen and five other players in a hive on Aerumna pay about 1.2 million.
 
 The brood are wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no hive and run a guard AI
 (`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host (`WGTargetNotNestedCon`), and the
@@ -48,10 +54,11 @@ and pylons strengthen the weeds round them (`WGHiveHeartSystem`): weed healing a
 a core and 1.5 times beside a pylon, fading out over 12 and 8 tiles, for their own hive or, if they have none, for any
 xeno.
 
-A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (one per tier, six and a jar of jelly
-for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
-heart as 3,000, 6,000, 10,000 or 25,000 points for tier 1, 2, 3 or a queen or king. Dissecting removes the butchering,
-and butchering leaves no body.
+A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (two per tier, twelve and two jars of
+jelly for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
+heart (`WGXenoHeartSystem`) as 10,000, 20,000, 35,000 or 75,000 points for tier 1, 2, 3 or a queen or king, and half
+again for each heart of a caste it has already had this round. Dissecting removes the butchering, and butchering leaves
+no body.
 
 Off Aerumna: a xeno walks any grid that supports gravity even with it off, as with magboots (`WGXenoGripSystem`), but
 low pressure hurts it: after 5 seconds it takes any caste to critical in about 25 more (`WGXenoVacuumSystem`). An egg
@@ -97,6 +104,8 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/AcidBloodSplash/AcidBloodSplashSystem.cs`](AcidBloodSplash/AcidBloodSplashSystem.cs)
 - [`Content.Server/_WG/Xenonids/Announce/XenoAnnounceSystem.cs`](Announce/XenoAnnounceSystem.cs)
 - [`Content.Server/_WG/Xenonids/Blood/WGXenoBloodSystem.cs`](Blood/WGXenoBloodSystem.cs)
+- [`Content.Server/_WG/Xenonids/Bounty/WGXenoHiveBountyComponent.cs`](Bounty/WGXenoHiveBountyComponent.cs)
+- [`Content.Server/_WG/Xenonids/Bounty/WGXenoHiveBountySystem.cs`](Bounty/WGXenoHiveBountySystem.cs)
 - [`Content.Server/_WG/Xenonids/Burrow/XenoBurrowSystem.cs`](Burrow/XenoBurrowSystem.cs)
 - [`Content.Server/_WG/Xenonids/Construction/DeployedTraps/XenoDeployedTrapsSystem.cs`](Construction/DeployedTraps/XenoDeployedTrapsSystem.cs)
 - [`Content.Server/_WG/Xenonids/Construction/GhostRoleSystem.Spawner.cs`](Construction/GhostRoleSystem.Spawner.cs)
@@ -146,6 +155,8 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/Pheromones/XenoPheromonesSystem.cs`](Pheromones/XenoPheromonesSystem.cs)
 - [`Content.Server/_WG/Xenonids/Psychic/XenoPsychicCommunicationSystem.cs`](Psychic/XenoPsychicCommunicationSystem.cs)
 - [`Content.Server/_WG/Xenonids/Respawn/XenoRespawnSystem.cs`](Respawn/XenoRespawnSystem.cs)
+- [`Content.Server/_WG/Xenonids/Spoils/WGXenoHeartComponent.cs`](Spoils/WGXenoHeartComponent.cs)
+- [`Content.Server/_WG/Xenonids/Spoils/WGXenoHeartSystem.cs`](Spoils/WGXenoHeartSystem.cs)
 - [`Content.Server/_WG/Xenonids/Spoils/WGXenoSpoilsComponent.cs`](Spoils/WGXenoSpoilsComponent.cs)
 - [`Content.Server/_WG/Xenonids/Spoils/WGXenoSpoilsSystem.cs`](Spoils/WGXenoSpoilsSystem.cs)
 - [`Content.Server/_WG/Xenonids/Stab/XenoTailStabSystem.cs`](Stab/XenoTailStabSystem.cs)

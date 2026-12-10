@@ -60,6 +60,7 @@
     intersectRatio: 0.1
   - type: HiveLesserSpawner
   - type: HiveCore
+  - type: WGXenoHiveBounty # the Marshals price it by the players in its hive
   - type: WGHiveHeart # weeds heal up to twice as fast near the core
   - type: XenoWeedsSpreading
   - type: XenoWeeds

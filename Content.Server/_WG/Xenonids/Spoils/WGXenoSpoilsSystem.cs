@@ -8,6 +8,7 @@ using Content.Shared.Popups;
 using Content.Shared.Storage;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Utility;
@@ -66,6 +67,23 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
             return 0;
 
         var tier = Math.Max(0, CompOrNull<XenoComponent>(ent)?.Tier ?? 0);
+        return list[Math.Min(tier, list.Count - 1)];
+    }
+
+    /// <summary>What a xeno adds to a bounty on its hive while it is alive and a player has it; 0 otherwise.</summary>
+    public int PlayedThreat(EntityUid xeno)
+    {
+        if (!TryComp<WGXenoSpoilsComponent>(xeno, out var spoils) || !HasComp<ActorComponent>(xeno) || _mobState.IsDead(xeno))
+            return 0;
+
+        if (spoils.Threat is { } fixedThreat)
+            return fixedThreat;
+
+        var list = spoils.ThreatByTier;
+        if (list.Count == 0)
+            return 0;
+
+        var tier = Math.Max(0, CompOrNull<XenoComponent>(xeno)?.Tier ?? 0);
         return list[Math.Min(tier, list.Count - 1)];
     }
 
@@ -137,7 +155,15 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
 
         ent.Comp.Dissected = true;
         RemComp<ButcherableComponent>(ent);
-        return Spawn(specimen, Transform(ent).Coordinates.Offset(_random.NextVector2(0.3f)));
+        var heart = Spawn(specimen, Transform(ent).Coordinates.Offset(_random.NextVector2(0.3f)));
+        if (TryComp<WGXenoHeartComponent>(heart, out var record))
+        {
+            record.Caste = CompOrNull<XenoComponent>(ent)?.Role.Id is { Length: > 0 } role
+                ? role
+                : MetaData(ent).EntityPrototype?.ID;
+        }
+
+        return heart;
     }
 
     private void OnExamined(Entity<WGXenoSpoilsComponent> ent, ref ExaminedEvent args)

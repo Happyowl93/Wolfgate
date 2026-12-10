@@ -4,7 +4,7 @@ A contract board. Stations post offers on the public board at the crossing of Ca
 Central's plaza; any character, Vagrants included, takes one there, pays its deposit if it has one, and has until its
 deadline. Faction boards on the Halcyon (TSF), Camelot (USSP and the Viper Group), Helios (PDV), the Stellar
 Blessing (TSF civilians) and the ASF Lantern Post post work for their own members, paid in faction credits on top.
-Planetside work runs at sites on the sector's worlds, never Carcinoma. A hunt (`WGContractHunt`) binds no site: it picks a quarry already in the world that carries its component and no other contract holds, asks its worth (`WGContractHuntWorthEvent`), pays per point of worth, and completes when the quarry is gone. The Contracts PDA app (on every PDA) is the board
+Planetside work runs at sites on the sector's worlds, never Carcinoma. A hunt (`WGContractHunt`) binds no site: it picks a quarry already in the world that carries its component and no other contract holds, asks its worth (`WGContractHuntWorthEvent`, at least `minWorth`), pays per point of worth times the hazard pay of the world the quarry stands on, follows the worth while offered and fixes it when taken, and completes when the quarry is gone. The Contracts PDA app (on every PDA) is the board
 in a pocket: every offer the viewer may take (faction boards only for members), the crew's contracts with objectives,
 the clock, where to go and coordinates, history and standing, in two layers (a list page, then the picked contract's
 page with Accept or Abandon). An offer taken from the PDA hands its cargo out at a board that posts it: the nearest one

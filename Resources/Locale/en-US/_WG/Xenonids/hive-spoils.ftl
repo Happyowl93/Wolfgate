@@ -35,3 +35,9 @@ wg-xeno-dissect-need-scalpel = You need a scalpel or another slicing tool.
 wg-xeno-dissect-start = You start cutting into {THE($xeno)}.
 wg-xeno-dissect-done = You cut {THE($heart)} out of {THE($xeno)} whole. Nothing else on it is worth taking.
 wg-xeno-dissected-examine = Its chest has been opened and its heart cut out.
+
+wg-xeno-heart-inserted = The server logs the heart: {$points} research points.
+wg-xeno-heart-inserted-repeat = The server has studied {$times ->
+    [one] a heart of this caste already
+   *[other] {$times} hearts of this caste already
+}: {$points} research points.

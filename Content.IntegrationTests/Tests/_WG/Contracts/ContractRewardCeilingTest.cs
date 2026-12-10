@@ -33,7 +33,7 @@ public sealed class ContractRewardCeilingTest
             {
                 var (min, max) = Range(sys, c);
                 // Planetside work pays more on the harder worlds; held to the ceiling on the hardest it may stand on.
-                var hazard = sys.MaxHazardPay(c.Objective.Planet);
+                var hazard = sys.MaxHazardPayFor(c.Objective);
                 max = (int) System.Math.Round(max * hazard);
                 // The holder's pay, with the split's remainder, at every crew size that adds a bonus.
                 var minCrew = System.Math.Max(1, c.MinCrew);

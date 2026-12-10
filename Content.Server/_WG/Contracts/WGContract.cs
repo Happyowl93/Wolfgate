@@ -114,6 +114,10 @@ public sealed class WGContract
     /// <summary>A hunt's quarry, which stood before the contract and outlives it.</summary>
     public EntityUid? Quarry;
 
+    /// <summary>A hunt's pay before its quarry's worth and hazard pay, and the world its quarry stands on.</summary>
+    public int QuarryBase;
+    public string? QuarryWorld;
+
     /// <summary>What a clearing contract must destroy, or the device a repair, download or inspection is about.</summary>
     public List<EntityUid> Targets = new();
 

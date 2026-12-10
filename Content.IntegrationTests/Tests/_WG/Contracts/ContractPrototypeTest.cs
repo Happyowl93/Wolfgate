@@ -289,7 +289,7 @@ public sealed class ContractPrototypeTest
                         break;
                     case WGContractHunt hunt:
                         Check(factory.TryGetRegistration(hunt.Component, out _), id, $"unknown quarry component {hunt.Component}");
-                        Check(hunt.PerWorth >= 0 && hunt.MaxWorth >= 1, id, "bad pay per worth");
+                        Check(hunt.PerWorth >= 0 && hunt.MaxWorth >= 1 && hunt.MinWorth <= hunt.MaxWorth, id, "bad pay per worth");
                         Check(hunt.Planet == null, id, "a hunt is bound to its quarry, not a planet site");
                         break;
                     default:

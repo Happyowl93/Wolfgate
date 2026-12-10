@@ -536,9 +536,14 @@ public sealed partial class WGContractSystem : EntitySystem
     {
         foreach (var contract in _contracts.Values.ToList())
         {
-            if (contract.Status != WGContractStatus.Offered
-                || now < contract.Deadline && !TerminatingOrDeleted(contract.Home) && !QuarryLost(contract))
+            if (contract.Status != WGContractStatus.Offered)
                 continue;
+
+            if (now < contract.Deadline && !TerminatingOrDeleted(contract.Home) && !QuarryLost(contract))
+            {
+                PriceHunt(contract);
+                continue;
+            }
 
             // A follow-up never held a board slot, so its expiry doesn't hold the contractor back.
             if (contract.ReservedFor != null)

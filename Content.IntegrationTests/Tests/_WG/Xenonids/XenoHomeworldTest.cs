@@ -9,6 +9,7 @@ using Content.Server._WG.Xenonids.EggStasis;
 using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Mind;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Xenonids.EggStasis;
 using Content.Shared._WG.Xenonids.Hive;
@@ -22,6 +23,7 @@ using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Nutrition.Components;
+using Content.Shared.Research.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -35,7 +37,7 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 /// Xenos at home on Aerumna: they grip grids without gravity but die in vacuum, heal faster near a core, heal on wild
 /// weeds whatever their hive, and the wild hive guards itself, leaves spoils and gives up eggs to a stasis case. A wild
 /// hive in the cavern grows by level, keeps a bounded brood, pays out by level and is a hunt contract's quarry; a dead
-/// xeno is butchered for chitin or dissected for its heart.
+/// xeno is butchered for chitin or dissected for its heart. Played xenos raise what their hive is worth to a hunt.
 /// </summary>
 [TestFixture]
 public sealed class XenoHomeworldTest
@@ -271,7 +273,7 @@ public sealed class XenoHomeworldTest
             var damage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1300 } };
             server.System<DamageableSystem>().TryChangeDamage(core, damage, true);
             Assert.That(Count(entMan, "WGHiveCoreXenoWild"), Is.Zero, "The core should be destroyed.");
-            Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(3), "A level 3 core leaves 1 + 2 jars.");
+            Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(5), "A level 3 core leaves 2 + 3 jars.");
             Assert.That(Count(entMan, "ChitinChunk"), Is.EqualTo(4), "A level 3 core leaves 1 + 3 chitin.");
         });
 
@@ -297,12 +299,12 @@ public sealed class XenoHomeworldTest
             var praetorian = entMan.SpawnEntity("CMXenoPraetorian", map.GridCoords);
             var queen = entMan.SpawnEntity("CMXenoQueen", map.GridCoords);
             var larva = entMan.SpawnEntity("CMXenoLarva", map.GridCoords);
-            Assert.That(Chitin(runner), Is.EqualTo(1));
-            Assert.That(Chitin(warrior), Is.EqualTo(2));
-            Assert.That(Chitin(praetorian), Is.EqualTo(3));
-            Assert.That(Chitin(queen), Is.EqualTo(6));
-            Assert.That(entMan.GetComponent<ButcherableComponent>(queen).SpawnedEntities.Any(e => e.PrototypeId == "WGXenoRoyalJellyJar"),
-                "A queen butchers into a jar of jelly too.");
+            Assert.That(Chitin(runner), Is.EqualTo(2));
+            Assert.That(Chitin(warrior), Is.EqualTo(4));
+            Assert.That(Chitin(praetorian), Is.EqualTo(6));
+            Assert.That(Chitin(queen), Is.EqualTo(12));
+            Assert.That(entMan.GetComponent<ButcherableComponent>(queen).SpawnedEntities.Count(e => e.PrototypeId == "WGXenoRoyalJellyJar"),
+                Is.EqualTo(2), "A queen butchers into two jars of jelly too.");
             Assert.That(entMan.HasComponent<ButcherableComponent>(larva), Is.False, "A larva has nothing worth taking.");
 
             var spoils = server.System<WGXenoSpoilsSystem>();
@@ -316,6 +318,22 @@ public sealed class XenoHomeworldTest
             Assert.That(entMan.HasComponent<ButcherableComponent>(warrior), Is.False, "A dissected xeno can't be butchered.");
             Assert.That(spoils.Dissect((warrior, entMan.GetComponent<WGXenoSpoilsComponent>(warrior))), Is.Null,
                 "A heart comes out once.");
+
+            // A research server pays full for the first heart of a caste and half again for each repeat.
+            var second = entMan.SpawnEntity("CMXenoWarrior", map.GridCoords);
+            server.System<MobStateSystem>().ChangeMobState(second, MobState.Dead);
+            server.System<MobStateSystem>().ChangeMobState(runner, MobState.Dead);
+            var secondHeart = spoils.Dissect((second, entMan.GetComponent<WGXenoSpoilsComponent>(second)))!.Value;
+            var runnerHeart = spoils.Dissect((runner, entMan.GetComponent<WGXenoSpoilsComponent>(runner)))!.Value;
+            var rnd = entMan.SpawnEntity("ResearchAndDevelopmentServer", map.GridCoords);
+            var research = (rnd, entMan.GetComponent<ResearchServerComponent>(rnd));
+            var hearts = server.System<WGXenoHeartSystem>();
+            Assert.That(hearts.Feed((heart.Value, entMan.GetComponent<WGXenoHeartComponent>(heart.Value)), research),
+                Is.EqualTo((20000, 0)), "The first warrior heart pays in full.");
+            Assert.That(hearts.Feed((secondHeart, entMan.GetComponent<WGXenoHeartComponent>(secondHeart)), research),
+                Is.EqualTo((10000, 1)), "A second warrior heart pays half.");
+            Assert.That(hearts.Feed((runnerHeart, entMan.GetComponent<WGXenoHeartComponent>(runnerHeart)), research),
+                Is.EqualTo((10000, 0)), "Another caste's first heart pays in full.");
         });
 
         await pair.CleanReturnAsync();
@@ -343,9 +361,57 @@ public sealed class XenoHomeworldTest
             var offer = contracts.PostOffer("WGContractMarshalsHivePurge");
             Assert.That(offer, Is.Not.Null);
             Assert.That(offer!.Quarry, Is.EqualTo(core));
-            Assert.That(offer.Count, Is.EqualTo(3), "The hunt is worth the hive's level.");
-            Assert.That(offer.Reward, Is.InRange(60000 + 75000, 70000 + 75000));
+            Assert.That(offer.Count, Is.EqualTo(8), "A level 3 hive is worth 2 per level and 2 for its core.");
+            Assert.That(offer.Reward, Is.InRange(120000 + 160000, 140000 + 160000), "Off the worlds there is no hazard pay.");
             Assert.That(contracts.PostOffer("WGContractMarshalsHivePurge"), Is.Null, "A hive is bound to one hunt at a time.");
+            Assert.That(contracts.PostOffer("WGContractMarshalsHiveBounty"), Is.Null, "A hive without players gets no bounty.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PlayedXenosRaiseTheirHivesWorth()
+    {
+        // Dirty: the player keeps a xeno body.
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var builtMap = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            int Worth(EntityUid core)
+            {
+                var ev = new WGContractHuntWorthEvent(0);
+                entMan.EventBus.RaiseLocalEvent(core, ref ev);
+                return ev.Worth;
+            }
+
+            Floor(server, map.Grid, 8);
+            var hives = server.System<WGWildHiveSystem>();
+            var core = entMan.SpawnEntity("WGHiveCoreXenoWild", map.GridCoords);
+            var hive = entMan.GetComponent<WGWildHiveComponent>(core);
+            hives.Wake((core, hive));
+            Assert.That(Worth(core), Is.EqualTo(4), "A level 1 wild hive is worth 2 for its level and 2 for its core.");
+
+            var played = hive.Residents[0];
+            server.System<MindSystem>().ControlMob(pair.Player!.UserId, played);
+            Assert.That(Worth(core), Is.EqualTo(7), "A played tier 1 xeno adds 3.");
+
+            hives.Sleep((core, hive));
+            Assert.That(hive.Residents, Is.EqualTo(new[] { played }), "A played xeno stays out and stays in the brood.");
+            Assert.That(Worth(core), Is.EqualTo(7));
+
+            // A built core counts its hive's played xenos, a queen most of all.
+            var queen = entMan.SpawnEntity("CMXenoQueen", builtMap.GridCoords);
+            var built = entMan.SpawnEntity("HiveCoreXeno", builtMap.GridCoords);
+            server.System<SharedXenoHiveSystem>().SetSameHive(queen, built);
+            Assert.That(Worth(built), Is.EqualTo(2), "A built core with nobody playing is worth its core.");
+            server.System<MindSystem>().ControlMob(pair.Player!.UserId, queen);
+            Assert.That(Worth(built), Is.EqualTo(10), "A played queen adds 8.");
+            Assert.That(Worth(core), Is.EqualTo(4), "The xeno the player left no longer counts.");
         });
 
         await pair.CleanReturnAsync();
