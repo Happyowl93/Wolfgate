@@ -157,6 +157,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                 if (now < flank!.RushUntil)
                     return (false, null);
 
+                flank.RushUntil = now + cover.SearchCooldown;
                 break;
             case CoverPointMode.Fire:
                 if (now < cover.NextFireSearch)
@@ -388,7 +389,8 @@ public sealed partial class PickCoverOperator : HTNOperator
             (float Total, Vector2i Tile, EntityCoordinates Coordinates, PathResultEvent Path)? best = null;
             var partial = new bool[rays];
             var passes = others.Count > 0 && !stay ? 2 : 1;
-            for (var pass = 0; pass < passes; pass++)
+            // Points hidden from only the main threat are a fallback, tried when none is hidden from all.
+            for (var pass = 0; pass < passes && (pass == 0 || best == null); pass++)
             {
                 for (var i = 0; i < rays && paths < cover.MaxPaths; i++)
                 {

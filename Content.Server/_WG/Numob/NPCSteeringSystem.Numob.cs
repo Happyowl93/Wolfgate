@@ -21,11 +21,15 @@ public sealed partial class NPCSteeringSystem
     /// <summary>Makes a mob on a walking search walk in place of sprinting, unless it is in combat or senses a hostile.</summary>
     private void MobSearchWalk(EntityUid uid, InputMoverComponent mover)
     {
-        if (!_numob.Running || !TryComp<MobSearchComponent>(uid, out var search) || HasComp<WGCrewComponent>(uid))
+        if (HasComp<WGCrewComponent>(uid))
             return;
 
+        // Cleared before any return, so turning numob off or ending a search leaves no walk input behind.
         mover.CurTickWalkMovement = Vector2.Zero;
-        if (!search.Walking
+        if (!_numob.Running
+            || !TryComp<MobSearchComponent>(uid, out var search)
+            || !search.Walking
+            || _timing.CurTime >= search.Until
             || mover.CurTickSprintMovement == Vector2.Zero
             || HasComp<NPCRangedCombatComponent>(uid)
             || HasComp<NPCMeleeCombatComponent>(uid)

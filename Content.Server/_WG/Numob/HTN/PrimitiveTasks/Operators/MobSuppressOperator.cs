@@ -60,10 +60,15 @@ public sealed partial class MobSuppressOperator : HTNOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        // Update fails at once without these, which would replan into this task every tick.
+        if (!_entManager.HasComponent<MobAimComponent>(owner) || !_gun.TryGetGun(owner, out _))
+            return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
+
         if (Blocked)
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((CanBreakThrough(owner), null));
 
         var valid = _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            && senses.LastSeenPosition.MapId != MapId.Nullspace
             && (senses.HostileVisible
                 ? Visible || Order
                 : !Visible && _cover.IsExposed(senses.LastSeenPosition, _transform.GetMapCoordinates(owner)));

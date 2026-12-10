@@ -7,10 +7,12 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
+using Content.Shared.Tag;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -25,7 +27,9 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private TagSystem _tag = default!;
 
+    private static readonly ProtoId<TagPrototype> WindowTag = "Window";
     private static readonly Vector2i[] Sides = { Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right };
 
     private readonly List<RayCastResults> _rayHits = new();
@@ -167,7 +171,8 @@ public sealed partial class MobWindowCareSystem : EntitySystem
         if (!TryComp<AirtightComponent>(uid, out var airtight)
             || !airtight.AirBlocked
             || !HasComp<DestructibleComponent>(uid)
-            || HasComp<OccluderComponent>(uid))
+            // Walls and doors occlude; so does tinted glass, which still vents.
+            || HasComp<OccluderComponent>(uid) && !_tag.HasTag(uid, WindowTag))
             return false;
 
         var xform = Transform(uid);
