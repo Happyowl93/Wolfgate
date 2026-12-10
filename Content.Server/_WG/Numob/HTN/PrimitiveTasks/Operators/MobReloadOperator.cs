@@ -56,6 +56,8 @@ public sealed partial class MobReloadOperator : HTNOperator
         if (now < comp.ReloadAt)
             return HTNOperatorStatus.Continuing;
 
+        // A tube full of spent shells reads as full, so they go first.
+        _inventory.ClearSpent(owner, gun);
         if (blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager)
             && item != gun
             && _entManager.EntityExists(item)

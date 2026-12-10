@@ -1,6 +1,12 @@
+using System.Linq;
+using Content.Server.EntityEffects.EffectConditions;
+using Content.Server.EntityEffects.Effects;
+using Content.Shared.EntityEffects;
 using Content.Shared.GameTicking;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Robust.Shared.Prototypes;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -19,6 +25,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobItemUseSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -72,8 +79,64 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
     private void OnHyposprayCandidate(Entity<HyposprayComponent> ent, ref MobItemCandidateEvent args)
     {
-        if (!_solutions.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out _, out var solution) || solution.Volume <= 0)
+        if (!_solutions.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out _, out var solution)
+            || solution.Volume <= 0
+            || !Heals(solution))
             args.Cancelled = true;
+    }
+
+    /// <summary>
+    /// Whether the reagents' health effects, weighted by quantity, heal on balance, so a hypo of toxin is never taken
+    /// for medicine. Effects that need a reagent threshold, such as an overdose, are left out.
+    /// </summary>
+    private bool Heals(Solution solution)
+    {
+        var total = 0f;
+        foreach (var (reagent, quantity) in solution.Contents)
+        {
+            if (!_proto.TryIndex<ReagentPrototype>(reagent.Prototype, out var prototype) || prototype.Metabolisms == null)
+                continue;
+
+            foreach (var entry in prototype.Metabolisms.Values)
+            {
+                foreach (var effect in entry.Effects)
+                {
+                    if (Overdose(effect))
+                        continue;
+
+                    var damage = effect switch
+                    {
+                        HealthChange health => health.Damage.GetTotal().Float(),
+                        EvenHealthChange even => even.Damage.Values.Sum(amount => amount.Float()),
+                        _ => 0f,
+                    };
+
+                    total += damage * quantity.Float();
+                }
+            }
+        }
+
+        return total < 0f;
+    }
+
+    private static bool Overdose(EntityEffect effect)
+    {
+        if (effect.Conditions == null)
+            return false;
+
+        foreach (var condition in effect.Conditions)
+        {
+            if (condition is ReagentThreshold threshold && threshold.Min > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>True when the item is carried by the mob or lies loose, so taking it robs no one.</summary>
+    public bool IsFree(EntityUid uid, EntityUid item)
+    {
+        return Exists(item) && (!_container.IsEntityInContainer(item) || IsCarried(uid, item));
     }
 
     /// <summary>

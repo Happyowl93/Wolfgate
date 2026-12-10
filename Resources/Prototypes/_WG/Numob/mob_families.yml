@@ -247,7 +247,8 @@
 - type: mobFamily
   id: Zombies
   desc: Undead that press in, never retreat and never warn each other.
-  priority: 50
+  # Only zombified mobs are in the Zombie faction; this outranks every family that matches a zombie by parent.
+  priority: 75
   factions:
   - Zombie
   convert: true

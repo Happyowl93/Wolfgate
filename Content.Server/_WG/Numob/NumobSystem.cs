@@ -53,7 +53,6 @@ public sealed partial class NumobSystem : EntitySystem
 
     private const string VisionKey = "VisionRadius";
     private const string AggroVisionKey = "AggroVisionRadius";
-    private const string DoorUseName = "MobDoorUse";
     private const int MaxHolderDepth = 3;
 
     private readonly Dictionary<string, TraitPlan> _plans = new();
@@ -113,6 +112,10 @@ public sealed partial class NumobSystem : EntitySystem
     {
         if (args.NewMobState == MobState.Dead)
         {
+            // A nested change, such as zombifying on death, can make the mob alive again before this handler runs.
+            if (!_mobState.IsDead(ent))
+                return;
+
             SetLive(ent, false);
             _died.Add(ent);
         }
@@ -155,19 +158,18 @@ public sealed partial class NumobSystem : EntitySystem
         _wary.Reset(ent.Owner);
         _senses.ClearAggro(ent.Owner);
 
-        var prototype = MetaData(ent).EntityPrototype;
-        var family = ent.Comp.ActiveFamily is { } id && _proto.TryIndex(id, out var found) ? found : null;
-        var plan = GetPlan(family, ent.Comp.Traits, prototype);
-        foreach (var (name, entry) in plan.Add)
+        // Works from what was recorded when the traits went on, which a prototype reload since can't change.
+        var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
+        foreach (var name in ent.Comp.AddedComponents)
         {
-            if (entry.Component is not MobInventoryComponent && ent.Comp.AddedComponents.Contains(name))
-                RemComp(ent, entry.Component.GetType());
+            if (name != inventory && _factory.TryGetRegistration(name, out var registration))
+                RemComp(ent, registration.Type);
         }
 
-        if (prototype != null && plan.Replace.Count > 0)
+        if (MetaData(ent).EntityPrototype is { } prototype && ent.Comp.ReplacedComponents.Count > 0)
         {
             var original = new ComponentRegistry();
-            foreach (var name in plan.Replace.Keys)
+            foreach (var name in ent.Comp.ReplacedComponents)
             {
                 if (prototype.Components.TryGetValue(name, out var entry))
                     original[name] = entry;
@@ -176,10 +178,18 @@ public sealed partial class NumobSystem : EntitySystem
             EntityManager.AddComponents(ent, original);
         }
 
-        if (ent.Comp.AddedComponents.Contains(DoorUseName) && TryComp<HTNComponent>(ent, out var htn))
-            htn.Blackboard.Remove<bool>(NPCBlackboard.NavInteract);
+        if (ent.Comp.NavInteractSet && TryComp<HTNComponent>(ent, out var htn))
+        {
+            if (ent.Comp.OriginalNavInteract is { } interact)
+                htn.Blackboard.SetValue(NPCBlackboard.NavInteract, interact);
+            else
+                htn.Blackboard.Remove<bool>(NPCBlackboard.NavInteract);
+        }
 
+        ent.Comp.NavInteractSet = false;
+        ent.Comp.OriginalNavInteract = null;
         ent.Comp.AddedComponents.Clear();
+        ent.Comp.ReplacedComponents.Clear();
         ent.Comp.ActiveFamily = null;
         ent.Comp.ActiveTraits.Clear();
         ent.Comp.TraitsApplied = false;
@@ -253,22 +263,25 @@ public sealed partial class NumobSystem : EntitySystem
     private void Deactivate(Entity<NumobComponent> ent)
     {
         SetLive(ent, false);
-        if (TryComp<HTNComponent>(ent, out var nav))
-            nav.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+            if (ent.Comp.OriginalRoot is { } original)
+            {
+                if (ent.Comp.OriginalVision is { } vision)
+                    htn.Blackboard.SetValue(VisionKey, vision);
 
-        if (ent.Comp.OriginalRoot is not { } original || !TryComp<HTNComponent>(ent, out var htn))
-            return;
+                if (ent.Comp.OriginalAggroVision is { } aggroVision)
+                    htn.Blackboard.SetValue(AggroVisionKey, aggroVision);
 
-        if (ent.Comp.OriginalVision is { } vision)
-            htn.Blackboard.SetValue(VisionKey, vision);
+                SetRoot((ent, htn), original);
+            }
+        }
 
-        if (ent.Comp.OriginalAggroVision is { } aggroVision)
-            htn.Blackboard.SetValue(AggroVisionKey, aggroVision);
-
+        // Traits go on before the root swap and without an HTN, so they come off whether or not the root was swapped.
         ent.Comp.OriginalVision = null;
         ent.Comp.OriginalAggroVision = null;
         ent.Comp.OriginalRoot = null;
-        SetRoot((ent, htn), original);
 
         if (TryComp<MobInventoryComponent>(ent, out var inventory))
             _inventory.RestoreBuiltIn((ent, inventory));
@@ -311,13 +324,26 @@ public sealed partial class NumobSystem : EntitySystem
                 ent.Comp.AddedComponents.Add(name);
         }
 
+        ent.Comp.ReplacedComponents.Clear();
+        ent.Comp.ReplacedComponents.AddRange(plan.Replace.Keys);
+
         EntityManager.AddComponents(ent, plan.Add, false);
         EntityManager.AddComponents(ent, plan.Replace);
         ResetScaled(ent, plan, prototype);
         ApplyDifficulty(ent);
 
         if (HasComp<MobDoorUseComponent>(ent) && TryComp<HTNComponent>(ent, out var htn))
+        {
+            if (!ent.Comp.NavInteractSet)
+            {
+                ent.Comp.NavInteractSet = true;
+                ent.Comp.OriginalNavInteract = htn.Blackboard.ContainsKey(NPCBlackboard.NavInteract)
+                    ? htn.Blackboard.GetValue<bool>(NPCBlackboard.NavInteract)
+                    : null;
+            }
+
             htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
+        }
     }
 
     /// <summary>Merges the family's and the mob's traits into components to add and replace, cached.</summary>

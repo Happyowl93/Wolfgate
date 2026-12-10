@@ -137,9 +137,14 @@ public sealed partial class MobInventorySystem : EntitySystem
 
     private void OnBallisticCandidate(Entity<BallisticAmmoProviderComponent> ent, ref MobItemCandidateEvent args)
     {
-        // A gun with its own ammo, such as a pump shotgun, is judged by OnGunCandidate.
+        // A gun with its own ammo, such as a pump shotgun, is judged by OnGunCandidate, and is never an ammo box.
         if (HasComp<GunComponent>(ent))
+        {
+            if (_boxFor != null)
+                args.Cancelled = true;
+
             return;
+        }
 
         if (GetAmmo(ent) <= _minRounds || _boxFor != null && !(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, _boxFor)))
             args.Cancelled = true;
@@ -160,8 +165,14 @@ public sealed partial class MobInventorySystem : EntitySystem
 
         foreach (var uid in _pending)
         {
-            if (TryComp<MobInventoryComponent>(uid, out var comp))
-                Equip((uid, comp));
+            if (!TryComp<MobInventoryComponent>(uid, out var comp))
+                continue;
+
+            Equip((uid, comp));
+
+            // Numob went off before the kit came: the mob keeps its items but gets its built-in gun back.
+            if (!TryComp<NumobComponent>(uid, out var ai) || !ai.Live)
+                RestoreBuiltIn((uid, comp));
         }
 
         _pending.Clear();
@@ -814,12 +825,51 @@ public sealed partial class MobInventorySystem : EntitySystem
         }
     }
 
-    /// <summary>True when the gun is at capacity, or its single slot holds an item.</summary>
+    /// <summary>
+    /// True when the gun is at capacity, or its single slot holds an item. A pump gun's spent shells take room
+    /// until it is racked.
+    /// </summary>
     public bool IsFull(EntityUid gun)
     {
         var ammo = new GetAmmoCountEvent();
         RaiseLocalEvent(gun, ref ammo);
-        return TryGetContainerSlot(gun, out var slot) ? slot.HasItem : GetAmmo(gun) >= ammo.Capacity;
+        return TryGetContainerSlot(gun, out var slot) ? slot.HasItem : GetAmmo(gun) + SpentShells(gun) >= ammo.Capacity;
+    }
+
+    /// <summary>
+    /// Makes room for fresh rounds: racks spent shells out of a pump gun and empties a revolver with spent
+    /// casings, whose chambers take nothing until they are cleared.
+    /// </summary>
+    public void ClearSpent(EntityUid uid, EntityUid gun)
+    {
+        if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
+        {
+            if (HasSpentCasing(revolver))
+                _gun.EmptyRevolver(gun, revolver, uid);
+
+            return;
+        }
+
+        if (!TryComp<BallisticAmmoProviderComponent>(gun, out var ballistic))
+            return;
+
+        // Each rack ejects one shell; bounded in case the cycle verb is missing.
+        for (var i = 0; i < ballistic.Capacity && PumpNeedsRack(gun); i++)
+        {
+            RackPump(uid, gun);
+        }
+    }
+
+    private bool HasSpentCasing(RevolverAmmoProviderComponent revolver)
+    {
+        for (var i = 0; i < revolver.Capacity; i++)
+        {
+            if (revolver.Chambers[i] == false
+                || TryComp<CartridgeAmmoComponent>(revolver.AmmoSlots[i], out var cartridge) && cartridge.Spent)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>The single slot of a gun that fires what is put straight into it, such as a crossbow.</summary>
@@ -1152,25 +1202,27 @@ public sealed partial class MobInventorySystem : EntitySystem
             _container.Remove(item, holder, force: true);
     }
 
-    /// <summary>Picks up the ammo if in reach, loads the gun and stows any other magazine left in hand.</summary>
+    /// <summary>
+    /// Picks up the ammo if in reach, loads the gun and stows any other magazine left in hand. False when no round
+    /// went in; the ammo is then skipped for a while.
+    /// </summary>
     public bool Load(Entity<MobInventoryComponent> ent, EntityUid gun, EntityUid item)
     {
         if (!_hands.IsHolding(ent.Owner, item))
         {
-            if ((_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
+            // Only the mob's own ammo or loose ammo, never what someone else has picked up since it was planned.
+            if (!_items.IsFree(ent, item)
+                || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
                 return false;
 
             FreeHand(ent);
-            if (_container.TryGetContainingContainer((item, null, null), out var holder))
-                _container.Remove(item, holder, force: true);
-
+            Unstow(item);
             if (!_hands.TryPickupAnyHand(ent, item, false, animate: false))
                 return false;
         }
 
-        if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver) && GetAmmo(gun) == 0)
-            _gun.EmptyRevolver(gun, revolver, ent);
-
+        ClearSpent(ent, gun);
+        var before = GetAmmo(gun);
         _interaction.InteractUsing(ent, item, gun, Transform(gun).Coordinates, false, false);
 
         foreach (var held in _hands.EnumerateHeld(ent.Owner).ToArray())
@@ -1179,7 +1231,11 @@ public sealed partial class MobInventorySystem : EntitySystem
                 StowHeld(ent.Owner, held);
         }
 
-        return true;
+        if (GetAmmo(gun) > before)
+            return true;
+
+        _items.Reject(ent, item);
+        return false;
     }
 
     /// <summary>Racks the gun if it needs it, makes its hand active and wields it.</summary>

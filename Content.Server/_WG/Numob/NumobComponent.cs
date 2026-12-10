@@ -36,6 +36,18 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public List<string> AddedComponents = new();
 
+    /// <summary>Names of the prototype components the traits overrode, put back from the prototype with the traits.</summary>
+    [ViewVariables]
+    public List<string> ReplacedComponents = new();
+
+    /// <summary>Whether the traits set the blackboard's NavInteract, so removing them restores it.</summary>
+    [ViewVariables]
+    public bool NavInteractSet;
+
+    /// <summary>The blackboard's own NavInteract before the traits set it. Null when the key was unset.</summary>
+    [ViewVariables]
+    public bool? OriginalNavInteract;
+
     /// <summary>Whether the mob is alive and active, and so counted in <c>NumobSystem.Count</c>.</summary>
     [ViewVariables]
     public bool Live;

@@ -160,6 +160,11 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Client/_WG/Numob/NumobDebugOverlay.cs`](../../../Content.Client/_WG/Numob/NumobDebugOverlay.cs)
 - [`Content.Client/_WG/Numob/NumobDebugSystem.cs`](../../../Content.Client/_WG/Numob/NumobDebugSystem.cs)
 
+### Integration tests
+
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
+
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Numob/mob_barks.yml`](../../../Resources/Prototypes/_WG/Numob/mob_barks.yml)

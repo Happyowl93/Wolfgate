@@ -954,6 +954,21 @@ public sealed partial class MobSensesSystem : EntitySystem
         return false;
     }
 
+    /// <summary>Whether the mob itself or a living ally stands within the radius of a point, such as a blast.</summary>
+    public bool FriendlyNear(EntityUid uid, MapCoordinates point, float radius)
+    {
+        _fireLine.Clear();
+        _lookup.GetEntitiesInRange(point, radius, _fireLine);
+        foreach (var mob in _fireLine)
+        {
+            if (mob.Owner == uid
+                || _mobState.IsAlive(mob.Owner, mob.Comp) && _faction.IsEntityFriendly(uid, mob.Owner))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Whether a wall blocks both edges of the line to the offset.</summary>
     private bool WallBefore(EntityUid uid, MapCoordinates from, Vector2 offset)
     {
