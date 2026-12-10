@@ -353,14 +353,8 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
             anyWeeds = true;
 
-            if (isXeno && hive != null && _hive.IsMember(contacting, hive.Hive))
-            {
-                speedWeeds += weeds.SpeedMultiplierXeno;
-                friendlyWeeds = true;
-                entriesWeeds++;
-            }
             // Aerumna's wild weeds nurture every xeno as its own hive's would
-            else if (isXeno && _wildWeedsQuery.HasComp(contacting))
+            if (isXeno && (hive != null && _hive.IsMember(contacting, hive.Hive) || _wildWeedsQuery.HasComp(contacting)))
             {
                 speedWeeds += weeds.SpeedMultiplierXeno;
                 friendlyWeeds = true;

@@ -26,7 +26,7 @@ public sealed partial class WGContractSystem
     }
 
     /// <summary>How many ways a contract's pay is split for a crew of a size: never fewer than its minimum crew.</summary>
-    public static int Shares(WGContractPrototype proto, int crewSize) => Math.Max(Math.Max(1, crewSize), Math.Max(1, proto.MinCrew));
+    public static int Shares(WGContractPrototype proto, int crewSize) => Math.Max(1, Math.Max(crewSize, proto.MinCrew));
 
     /// <summary>Slots for a crew: one, plus one each time it doubles.</summary>
     public static int SlotsFor(int crewSize) => 1 + (int) Math.Floor(Math.Log2(Math.Max(1, crewSize)));

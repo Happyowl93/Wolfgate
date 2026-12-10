@@ -57,17 +57,9 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
     }
 
     /// <summary>How much chitin a xeno butchers into.</summary>
-    public int ChitinOf(Entity<WGXenoSpoilsComponent> ent)
+    private int ChitinOf(Entity<WGXenoSpoilsComponent> ent)
     {
-        if (ent.Comp.Chitin is { } fixedChitin)
-            return fixedChitin;
-
-        var list = ent.Comp.ChitinByTier;
-        if (list.Count == 0)
-            return 0;
-
-        var tier = Math.Max(0, CompOrNull<XenoComponent>(ent)?.Tier ?? 0);
-        return list[Math.Min(tier, list.Count - 1)];
+        return ent.Comp.Chitin ?? ByTier(ent, ent.Comp.ChitinByTier);
     }
 
     /// <summary>What a xeno adds to a bounty on its hive while it is alive and a player has it; 0 otherwise.</summary>
@@ -76,10 +68,12 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
         if (!TryComp<WGXenoSpoilsComponent>(xeno, out var spoils) || !HasComp<ActorComponent>(xeno) || _mobState.IsDead(xeno))
             return 0;
 
-        if (spoils.Threat is { } fixedThreat)
-            return fixedThreat;
+        return spoils.Threat ?? ByTier(xeno, spoils.ThreatByTier);
+    }
 
-        var list = spoils.ThreatByTier;
+    /// <summary>A xeno's entry in a by-tier list, the last for a tier past its end; 0 for an empty list.</summary>
+    private int ByTier(EntityUid xeno, List<int> list)
+    {
         if (list.Count == 0)
             return 0;
 
@@ -88,7 +82,7 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
     }
 
     /// <summary>The heart a dissection takes out of a xeno, if it has one worth taking.</summary>
-    public EntProtoId? SpecimenOf(Entity<WGXenoSpoilsComponent> ent)
+    private EntProtoId? SpecimenOf(Entity<WGXenoSpoilsComponent> ent)
     {
         if (ent.Comp.Specimen is { } fixedSpecimen)
             return fixedSpecimen;
@@ -104,19 +98,18 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
             return;
 
         var user = args.User;
-        var tool = args.Using;
-        var usable = tool is { } held && _tool.HasQuality(held, Slicing);
+        var tool = args.Using is { } held && _tool.HasQuality(held, Slicing) ? held : (EntityUid?) null;
         var target = ent.Owner;
         args.Verbs.Add(new InteractionVerb
         {
             Text = Loc.GetString("wg-xeno-dissect-verb"),
             Icon = new SpriteSpecifier.Texture(new ResPath("/Textures/Interface/VerbIcons/cutlery.svg.192dpi.png")),
-            Disabled = !usable,
-            Message = usable ? null : Loc.GetString("wg-xeno-dissect-need-scalpel"),
+            Disabled = tool == null,
+            Message = tool == null ? Loc.GetString("wg-xeno-dissect-need-scalpel") : null,
             Act = () =>
             {
-                if (usable)
-                    StartDissection(target, user, tool!.Value);
+                if (tool is { } scalpel)
+                    StartDissection(target, user, scalpel);
             },
         });
     }
