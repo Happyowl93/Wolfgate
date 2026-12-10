@@ -37,6 +37,15 @@
         !type:DamageTrigger
         damage: 1200
       behaviors:
+      # A destroyed core leaves its royal jelly and chitin (Spoils/royal_jelly.yml).
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          WGXenoRoyalJellyJar:
+            min: 1
+            max: 2
+          ChitinChunk:
+            min: 1
+            max: 3
       - !type:DoActsBehavior
         acts: ["Destruction"]
   - type: RepairableXenoStructure
@@ -51,6 +60,7 @@
     intersectRatio: 0.1
   - type: HiveLesserSpawner
   - type: HiveCore
+  - type: WGHiveHeart # weeds heal up to twice as fast near the core
   - type: XenoWeedsSpreading
   - type: XenoWeeds
     range: 7
@@ -149,6 +159,9 @@
         Slash: 25
   - type: HiveLesserSpawner
   - type: HivePylon
+  - type: WGHiveHeart
+    radius: 8
+    multiplier: 1.5
   - type: XenoWeedsSpreading
   # WOLFGATE: cut RoofingEntity
   - type: XenoWeeds

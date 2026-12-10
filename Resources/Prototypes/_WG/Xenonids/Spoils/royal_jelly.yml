@@ -1,0 +1,65 @@
+# What a destroyed hive core leaves (xeno_hive_core.yml): royal jelly and chitin. Royal jelly is the hive's own healer:
+# strong on bruises and burns, but every unit works the heart, so a crew that leans on it pays in heart surgery.
+
+# A jar (10 u) heals about 60 brute and 40 burn over 20 seconds and takes about 2 of the heart's 15 health. Past one
+# jar in the blood it turns poisonous and strains the heart three times as hard.
+- type: reagent
+  id: WGXenoRoyalJelly
+  name: reagent-name-wg-royal-jelly
+  group: Medicine
+  desc: reagent-desc-wg-royal-jelly
+  physicalDesc: reagent-physical-desc-gloopy
+  flavor: honey
+  color: "#E3DC8C"
+  metabolisms:
+    Medicine:
+      metabolismRate: 0.5
+      effects:
+      - !type:EvenHealthChange
+        damage:
+          Brute: -3
+          Burn: -2
+      - !type:ModifyBleedAmount
+        amount: -0.5
+      - !type:WGStrainHeart
+        amount: 0.1
+      - !type:WGStrainHeart
+        conditions:
+        - !type:ReagentThreshold
+          min: 11
+        amount: 0.2
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          min: 11
+        damage:
+          types:
+            Poison: 1.5
+      - !type:Jitter
+        conditions:
+        - !type:ReagentThreshold
+          min: 11
+      - !type:PopupMessage
+        type: Local
+        visualType: MediumCaution
+        messages: [ "wg-royal-jelly-heart-races" ]
+        probability: 0.05
+
+- type: entity
+  parent: DrinkBase
+  id: WGXenoRoyalJellyJar
+  components:
+  - type: Sprite
+    sprite: _NF/Objects/Consumable/Drinks/honey.rsi
+    state: icon
+  - type: Item
+    size: Small
+  - type: SolutionContainerManager
+    solutions:
+      drink:
+        maxVol: 10
+        reagents:
+        - ReagentId: WGXenoRoyalJelly
+          Quantity: 10
+  - type: StaticPrice
+    price: 3000

@@ -1,0 +1,22 @@
+reagent-name-wg-royal-jelly = royal jelly
+reagent-desc-wg-royal-jelly = Pale jelly scraped from a hive core. It knits bruises and burns fast but works the heart hard with every sip; more than a jar in the blood at once turns poisonous.
+wg-royal-jelly-heart-races = Your heart races.
+
+ent-WGXenoRoyalJellyJar = jar of royal jelly
+    .desc = Royal jelly from a xenonid hive core, sealed in a jar. A strong healer with a cost to the heart. Researchers pay well for it.
+
+ent-WGXenoEggStasisCase = egg stasis case
+    .desc = A powered specimen case. Use it on a dormant xenonid egg to seal the egg inside.
+ent-WGXenoEggStasisCaseSealed = egg stasis case
+    .desc = A sealed specimen case with a live xenonid egg asleep inside. It runs on its power cell; if that fails, the egg wakes.
+    .suffix = Sealed
+
+wg-xeno-egg-stasis-not-dormant = Only a dormant egg can be sealed in.
+wg-xeno-egg-stasis-sealing = You start easing the egg into the case...
+wg-xeno-egg-stasis-sealed = The case seals with a hiss. The egg inside goes still.
+wg-xeno-egg-stasis-examine-dormant = [color=lightblue]The egg inside is dormant.[/color]
+wg-xeno-egg-stasis-examine-failing = [color=red]The stasis field is failing. Something inside is moving.[/color]
+wg-xeno-egg-stasis-failing = The stasis case loses power. Something inside begins to stir!
+wg-xeno-egg-stasis-restored = The stasis case hums back to life.
+wg-xeno-egg-stasis-hatched = The stasis case bursts open!
+wg-xeno-egg-stasis-verb-break = Break the seal

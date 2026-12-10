@@ -56,16 +56,16 @@
   - type: WGPlanetFaunaSpawner
     table: WGFaunaAerumna
 
-# The hive's own: nothing but xenos, thick on the hive ground.
+# The hive's own: nothing but wild xenos (Xenonids/Wild), thick on the hive ground.
 - type: entityTable
   id: WGFaunaAerumnaHive
   table: !type:GroupSelector
     children:
-    - id: MobXenoRunner
+    - id: WGXenoRunnerWild
       weight: 5
-    - id: MobXenoDrone
+    - id: WGXenoDroneWild
       weight: 4
-    - id: MobXenoSpitter
+    - id: WGXenoWarriorWild
       weight: 1
 
 - type: entity

@@ -105,18 +105,18 @@
   - type: WGPlanetFaunaSpawner
     table: WGCavernFaunaAerumnaGeode
 
-# The nest's own: nothing but xenos.
+# The nest's own: nothing but wild xenos (Xenonids/Wild).
 - type: entityTable
   id: WGCavernFaunaAerumnaNest
   table: !type:GroupSelector
     children:
-    - id: MobXenoRunner
+    - id: WGXenoRunnerWild
       weight: 5
-    - id: MobXenoDrone
+    - id: WGXenoDroneWild
       weight: 4
-    - id: MobXenoSpitter
+    - id: WGXenoWarriorWild
       weight: 2
-    - id: MobXenoPraetorian
+    - id: WGXenoPraetorianWild
       weight: 0.5
 
 - type: entity

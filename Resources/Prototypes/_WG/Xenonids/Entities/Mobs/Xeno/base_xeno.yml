@@ -296,6 +296,8 @@
   - type: ComplexInteraction
   - type: UserLimitHits
   - type: MovementAlwaysTouching
+  - type: WGXenoGrip
+  - type: WGXenoVacuum
   # WOLFGATE: cut DisableConstruction
   - type: XenoAnnounceDeath
     message: cm-xeno-death
@@ -389,7 +391,7 @@
   components:
   - type: CombatMode
     canDisarm: true
-    disarmFailChance: 0.35 # one shove no longer always lands
+    disarmFailChance: 0.10 # one shove doesn't always land
   - type: MeleeWeapon
     autoAttack: true
     widePrimary: true

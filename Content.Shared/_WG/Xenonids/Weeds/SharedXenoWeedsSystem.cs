@@ -80,6 +80,7 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
     private EntityQuery<AffectableByWeedsComponent> _affectedQuery;
     private EntityQuery<XenoWeedsComponent> _weedsQuery;
+    private EntityQuery<WGXenoWildWeedsComponent> _wildWeedsQuery;
     private EntityQuery<ResinSlowdownModifierComponent> _slowResinQuery;
     private EntityQuery<ResinSpeedupModifierComponent> _fastResinQuery;
     private EntityQuery<XenoComponent> _xenoQuery;
@@ -91,6 +92,7 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
     {
         _affectedQuery = GetEntityQuery<AffectableByWeedsComponent>();
         _weedsQuery = GetEntityQuery<XenoWeedsComponent>();
+        _wildWeedsQuery = GetEntityQuery<WGXenoWildWeedsComponent>();
         _slowResinQuery = GetEntityQuery<ResinSlowdownModifierComponent>();
         _fastResinQuery = GetEntityQuery<ResinSpeedupModifierComponent>();
         _xenoQuery = GetEntityQuery<XenoComponent>();
@@ -356,6 +358,13 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
                 friendlyWeeds = true;
                 entriesWeeds++;
             }
+            // Aerumna's wild weeds nurture every xeno as its own hive's would
+            else if (isXeno && _wildWeedsQuery.HasComp(contacting))
+            {
+                speedWeeds += weeds.SpeedMultiplierXeno;
+                friendlyWeeds = true;
+                entriesWeeds++;
+            }
             // Weeds never slow a xeno that has no hive or sits on weeds nobody owns; only a rival hive's weeds do
             else if (isXeno && (!_hive.HasHive(ent.Owner) || !_hive.HasHive(contacting)))
             {
@@ -501,6 +510,9 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
         var weeds = GetWeedsOnFloor((gridUid, grid), coordinates);
         if (weeds == null)
             return false;
+
+        if (_wildWeedsQuery.HasComp(weeds.Value) && HasComp<XenoComponent>(entity))
+            return true;
 
         if (!_hive.FromSameHive(entity.Owner, weeds.Value.Owner))
             return false;

@@ -765,6 +765,36 @@
     planet:
       hostiles: 7, 10
 
+# A xenonid hive on Aerumna: put its core down. The core leaves royal jelly and chitin for the crew that does.
+- type: wgContract
+  id: WGContractMarshalsHivePurge
+  contractor: WGContractorCaelMarshals
+  category: Bounty
+  tier: 4
+  title: wg-contract-marshals-hive-purge
+  briefing: wg-contract-marshals-hive-purge-brief
+  reward: 130000, 155000
+  deposit: 4000
+  minutes: 90
+  weight: 0.6
+  minCrew: 3
+  crewBonus: 0.25
+  objective: !type:WGContractClear
+    wrecks: []
+    targets:
+      entity: HiveCoreXeno
+      count: 1, 1
+    infestation:
+    - entity: WGXenoRunnerWild
+      count: 3, 5
+    - entity: WGXenoDroneWild
+      count: 2, 4
+    - entity: WGXenoWarriorWild
+      count: 1, 2
+    planet:
+      worlds: [ WGSurfaceAerumna ]
+      hostiles: 2, 4
+
 - type: wgContract
   id: WGContractOutpostClaim
   contractor: WGContractorColonialDevelopment
