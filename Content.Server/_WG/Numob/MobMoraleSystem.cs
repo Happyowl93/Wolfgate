@@ -1,7 +1,11 @@
+using Content.Server.Chat.Systems;
+using Content.Shared._WG.Numob;
+using Content.Shared.Chat;
 using Content.Shared.Damage;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
+using System.Numerics;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -13,17 +17,20 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private ChatSystem _chat = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobOrderSystem _order = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan LeaderInterval = TimeSpan.FromSeconds(1);
+
+    private const string SurrenderEmote = "WGNumobSurrender";
 
     private readonly HashSet<Entity<MobMoraleComponent>> _nearby = new();
     private float _deathRange;
@@ -33,6 +40,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<MobMoraleComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<MobMoraleComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobMoraleComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobMoraleComponent, MobNearMissEvent>(OnNearMiss);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
@@ -43,10 +51,42 @@ public sealed partial class MobMoraleSystem : EntitySystem
         _deathRange = MathF.Max(_deathRange, ent.Comp.AllyDeathRange);
     }
 
+    private void OnShutdown(Entity<MobMoraleComponent> ent, ref ComponentShutdown args)
+    {
+        RemComp<MobMoraleSignalComponent>(ent);
+    }
+
     private void OnDamageChanged(Entity<MobMoraleComponent> ent, ref DamageChangedEvent args)
     {
-        if (_ai.Enabled && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
-            AddSuppression(ent.Comp, ent.Comp.DamageGain);
+        if (!_ai.Enabled || !args.DamageIncreased || args.Origin is not { } origin || _ai.Attacker(origin) == ent.Owner)
+            return;
+
+        AddSuppression(ent.Comp, ent.Comp.DamageGain);
+        if (ent.Comp.State >= MobMoraleState.Flee && !ent.Comp.LastStand)
+            CountLastStandHit(ent);
+    }
+
+    /// <summary>Counts a hit on a fleeing or surrendered mob, and starts its last stand once enough land.</summary>
+    private void CountLastStandHit(Entity<MobMoraleComponent> ent)
+    {
+        var now = _timing.CurTime;
+        if (ent.Comp.FleeHits == 0 || now - ent.Comp.FleeHitsAt > ent.Comp.LastStandWindow)
+        {
+            ent.Comp.FleeHits = 0;
+            ent.Comp.FleeHitsAt = now;
+        }
+
+        ent.Comp.FleeHits++;
+        if (ent.Comp.FleeHits < ent.Comp.LastStandHits)
+            return;
+
+        ent.Comp.LastStand = true;
+        ent.Comp.Suppression = 0f;
+        ent.Comp.State = MobMoraleState.Steady;
+        ent.Comp.StateSince = now;
+        RemComp<MobMoraleSignalComponent>(ent);
+        _bark.TryBark(ent, MobBarkKind.LastStand);
+        _ai.Log(ent, MobDecisionKind.Morale, null, (float) MobMoraleState.Steady);
     }
 
     private void OnNearMiss(Entity<MobMoraleComponent> ent, ref MobNearMissEvent args)
@@ -57,6 +97,9 @@ public sealed partial class MobMoraleSystem : EntitySystem
     /// <summary>Hits the morale of allies that see a mob go down, or rallies them for an enraging leader.</summary>
     private void OnMobStateChanged(MobStateChangedEvent args)
     {
+        if (args.NewMobState != MobState.Alive)
+            RemComp<MobMoraleSignalComponent>(args.Target);
+
         if (!_ai.Running || args.OldMobState != MobState.Alive)
             return;
 
@@ -197,7 +240,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             return MobMoraleState.Steady;
 
         var state = Evaluate(uid, morale);
-        if (state == MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
+        if (state >= MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
             morale.FleeFrom = threat;
 
         return state;
@@ -208,7 +251,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     {
         position = MapCoordinates.Nullspace;
         if (!TryComp<MobMoraleComponent>(uid, out var morale)
-            || morale.State != MobMoraleState.Flee
+            || morale.State < MobMoraleState.Flee
             || morale.FleeFrom.MapId == MapId.Nullspace)
             return false;
 
@@ -230,16 +273,23 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
     private MobMoraleState Evaluate(EntityUid uid, MobMoraleComponent morale)
     {
+        if (morale.LastStand)
+            return MobMoraleState.Steady;
+
+        if (morale.State == MobMoraleState.Surrender)
+        {
+            if (_senses.Sense(uid) is { HostileVisible: true })
+                _bark.TryBark(uid, MobBarkKind.Surrendered);
+
+            return MobMoraleState.Surrender;
+        }
 
         var now = _timing.CurTime;
         var suppression = GetSuppression(morale, now);
         var senses = _senses.Sense(uid);
         var allies = senses?.Allies ?? 0;
         var outnumbered = Math.Clamp((senses?.Hostiles ?? 0) - allies - 1, 0, morale.MaxOutnumbered);
-        var damage = 0f;
-        if (TryComp<DamageableComponent>(uid, out var damageable)
-            && _thresholds.TryGetIncapPercentage(uid, damageable.TotalDamage, out var percentage))
-            damage = percentage.Value.Float();
+        var damage = _ai.Hurt(uid);
 
         if (now >= morale.NextLeaderCheck)
         {
@@ -265,7 +315,14 @@ public sealed partial class MobMoraleSystem : EntitySystem
         }
 
         var desired = MobMoraleState.Steady;
-        if (now >= morale.RallyUntil && morale.Morale < morale.FleeBelow + (previous == MobMoraleState.Flee ? morale.RecoverMargin : 0f))
+        var fleeing = previous == MobMoraleState.Flee;
+        if (morale.CanSurrender
+            && (morale.Morale < morale.SurrenderBelow
+                || _squad.IsSurrendered(uid)
+                || fleeing && now - morale.StateSince >= morale.MinHold && IsCaught(morale, senses)))
+            desired = MobMoraleState.Surrender;
+        else if (now >= morale.RallyUntil
+            && (morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f) || _squad.IsRouting(uid)))
             desired = MobMoraleState.Flee;
         else if (allies > 0 && morale.Morale < morale.RegroupBelow + (previous == MobMoraleState.Regroup ? morale.RecoverMargin : 0f))
             desired = MobMoraleState.Regroup;
@@ -275,7 +332,9 @@ public sealed partial class MobMoraleSystem : EntitySystem
         if (desired == previous || desired < previous && !rallied && now - morale.StateSince < morale.MinHold)
             return previous;
 
-        if (desired == MobMoraleState.Flee)
+        if (desired == MobMoraleState.Surrender)
+            Surrender(uid, morale);
+        else if (desired == MobMoraleState.Flee)
             _bark.TryBark(uid, MobBarkKind.Flee);
         else if (desired == MobMoraleState.Regroup)
         {
@@ -286,6 +345,48 @@ public sealed partial class MobMoraleSystem : EntitySystem
         _ai.Log(uid, MobDecisionKind.Morale, null, (float) desired);
         morale.State = desired;
         morale.StateSince = now;
+        SetSignal(uid, desired);
         return desired;
+    }
+
+    /// <summary>Whether a hostile the fleeing mob can see is close enough that running is no use.</summary>
+    private static bool IsCaught(MobMoraleComponent morale, MobSensesComponent? senses)
+    {
+        return senses is { HostileVisible: true } && senses.HostileDistance <= morale.SurrenderDistance;
+    }
+
+    /// <summary>Puts the mob's weapons away, throwing what won't fit, and raises its hands.</summary>
+    private void Surrender(EntityUid uid, MobMoraleComponent morale)
+    {
+        var own = _transform.GetMapCoordinates(uid);
+        var away = Vector2.UnitX;
+        if (_senses.TryGetThreatPosition(uid, out var threat) && threat.MapId == own.MapId)
+        {
+            var offset = own.Position - threat.Position;
+            if (offset.LengthSquared() > 0.01f)
+                away = new Angle(MathF.PI / 2f).RotateVec(Vector2.Normalize(offset));
+        }
+
+        _inventory.PutAwayHeld(uid, away, morale.ThrowDistance);
+        _chat.TryEmoteWithChat(uid, SurrenderEmote, ChatTransmitRange.Normal, hideLog: true, ignoreActionBlocker: true);
+        _bark.TryBark(uid, MobBarkKind.Surrender);
+    }
+
+    /// <summary>Shows the flee or surrender icon over the mob, or clears it.</summary>
+    private void SetSignal(EntityUid uid, MobMoraleState state)
+    {
+        if (state < MobMoraleState.Flee)
+        {
+            RemComp<MobMoraleSignalComponent>(uid);
+            return;
+        }
+
+        var signal = EnsureComp<MobMoraleSignalComponent>(uid);
+        var wanted = state == MobMoraleState.Surrender ? MobMoraleSignal.Surrender : MobMoraleSignal.Flee;
+        if (signal.Signal == wanted)
+            return;
+
+        signal.Signal = wanted;
+        Dirty(uid, signal);
     }
 }

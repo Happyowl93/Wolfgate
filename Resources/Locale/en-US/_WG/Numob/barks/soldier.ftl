@@ -1,0 +1,141 @@
+numob-bark-soldier-contact-1 = Contact!
+numob-bark-soldier-contact-2 = Hostile, right there!
+numob-bark-soldier-contact-3 = Got eyes on one!
+numob-bark-soldier-contact-4 = Intruder!
+numob-bark-soldier-contact-5 = There! Light 'em up!
+
+numob-bark-soldier-contact-reply-1 = I see 'em!
+numob-bark-soldier-contact-reply-2 = On it!
+numob-bark-soldier-contact-reply-3 = Moving!
+numob-bark-soldier-contact-reply-4 = Copy, engaging!
+
+numob-bark-soldier-lost-1 = Lost sight!
+numob-bark-soldier-lost-2 = Where'd they go?
+numob-bark-soldier-lost-3 = No visual!
+numob-bark-soldier-lost-4 = They ducked out!
+
+numob-bark-soldier-lost-reply-1 = Watch the corners!
+numob-bark-soldier-lost-reply-2 = Stay sharp!
+numob-bark-soldier-lost-reply-3 = Keep your eyes open!
+numob-bark-soldier-lost-reply-4 = They're still close!
+
+numob-bark-soldier-rushed-1 = They're charging!
+numob-bark-soldier-rushed-2 = Coming right at me!
+numob-bark-soldier-rushed-3 = Back off!
+numob-bark-soldier-rushed-4 = Too close, too close!
+
+numob-bark-soldier-gun-1 = Gun! Get down!
+numob-bark-soldier-gun-2 = They're armed!
+numob-bark-soldier-gun-3 = Shooter! Find cover!
+numob-bark-soldier-gun-4 = Weapon! Heads down!
+
+numob-bark-soldier-man-down-1 = Man down! { $count } of us left!
+numob-bark-soldier-man-down-2 = We lost one! { $count } still standing!
+numob-bark-soldier-man-down-3 = They got one of ours!
+numob-bark-soldier-man-down-4 = Man down!
+
+numob-bark-soldier-last-standing-1 = I'm the last one!
+numob-bark-soldier-last-standing-2 = They're all dead! I need backup!
+numob-bark-soldier-last-standing-3 = Anyone left? Anyone?
+numob-bark-soldier-last-standing-4 = It's just me now!
+
+numob-bark-soldier-leader-down-1 = The boss is down!
+numob-bark-soldier-leader-down-2 = They got the boss!
+numob-bark-soldier-leader-down-3 = The boss is dead!
+numob-bark-soldier-leader-down-4 = We lost the boss!
+
+numob-bark-soldier-rally-1 = Hold the line!
+numob-bark-soldier-rally-2 = Stay on them! Nobody runs!
+numob-bark-soldier-rally-3 = Keep fighting!
+numob-bark-soldier-rally-4 = Stand your ground!
+
+numob-bark-soldier-fall-back-1 = Falling back!
+numob-bark-soldier-fall-back-2 = Pulling back to you!
+numob-bark-soldier-fall-back-3 = Regroup! Regroup!
+numob-bark-soldier-fall-back-4 = I'm not holding this alone!
+
+numob-bark-soldier-flee-1 = I'm out of here!
+numob-bark-soldier-flee-2 = Forget this!
+numob-bark-soldier-flee-3 = Not worth the pay!
+numob-bark-soldier-flee-4 = Run!
+
+numob-bark-soldier-rout-1 = Everyone out, now!
+numob-bark-soldier-rout-2 = We're done here, pull out!
+numob-bark-soldier-rout-3 = Abort! Get clear!
+
+numob-bark-soldier-surrender-1 = Don't shoot! I'm done!
+numob-bark-soldier-surrender-2 = I give up! Hands up, see?
+numob-bark-soldier-surrender-3 = Weapon's away! I yield!
+
+numob-bark-soldier-surrendered-1 = I give up!
+numob-bark-soldier-surrendered-2 = Leave me alone!
+numob-bark-soldier-surrendered-3 = I'm unarmed, back off!
+numob-bark-soldier-surrendered-4 = Please, I'm done fighting!
+numob-bark-soldier-surrendered-5 = Don't shoot, I surrendered!
+numob-bark-soldier-surrendered-6 = Just let me go!
+
+numob-bark-soldier-group-surrender-1 = We surrender! Hold your fire!
+numob-bark-soldier-group-surrender-2 = Guns down, all of you! It's over!
+
+numob-bark-soldier-last-stand-1 = No quarter? Then come and get me!
+numob-bark-soldier-last-stand-2 = Fine! I'm taking you with me!
+numob-bark-soldier-last-stand-3 = You won't let me go? Then fight!
+
+numob-bark-soldier-hit-1 = I'm hit!
+numob-bark-soldier-hit-2 = Taking fire, I'm hurt!
+numob-bark-soldier-hit-3 = I'm bleeding bad!
+numob-bark-soldier-hit-4 = Can't take much more!
+
+numob-bark-soldier-hit-reply-1 = Hang in there!
+numob-bark-soldier-hit-reply-2 = Get to cover!
+numob-bark-soldier-hit-reply-3 = Stay down, I've got you!
+numob-bark-soldier-hit-reply-4 = Keep it together!
+
+numob-bark-soldier-grenade-1 = Grenade out!
+numob-bark-soldier-grenade-2 = Frag out!
+numob-bark-soldier-grenade-3 = Catch this!
+numob-bark-soldier-grenade-4 = Throwing!
+
+numob-bark-soldier-flank-1 = Moving up!
+numob-bark-soldier-flank-2 = Going around!
+numob-bark-soldier-flank-3 = Flanking, cover me!
+numob-bark-soldier-flank-4 = Taking the side!
+
+numob-bark-soldier-flank-reply-1 = Covering!
+numob-bark-soldier-flank-reply-2 = Go, I've got you!
+numob-bark-soldier-flank-reply-3 = Keeping their head down!
+numob-bark-soldier-flank-reply-4 = Move, move!
+
+numob-bark-soldier-no-cover-1 = Nowhere to go!
+numob-bark-soldier-no-cover-2 = I've got no cover!
+numob-bark-soldier-no-cover-3 = I'm in the open!
+numob-bark-soldier-no-cover-4 = Nothing to hide behind!
+
+numob-bark-soldier-reload-1 = Reloading!
+numob-bark-soldier-reload-2 = Changing mag!
+numob-bark-soldier-reload-3 = I'm dry!
+numob-bark-soldier-reload-4 = Loading!
+
+numob-bark-soldier-dry-1 = I'm out!
+numob-bark-soldier-dry-2 = No ammo left!
+numob-bark-soldier-dry-3 = Out of ammo, going in!
+
+numob-bark-soldier-reload-reply-1 = Covering you!
+numob-bark-soldier-reload-reply-2 = Got you covered!
+numob-bark-soldier-reload-reply-3 = Make it quick!
+numob-bark-soldier-reload-reply-4 = I'll keep them busy!
+
+numob-bark-soldier-search-1 = Spread out, find them!
+numob-bark-soldier-search-2 = Check the corners!
+numob-bark-soldier-search-3 = They can't have gone far!
+numob-bark-soldier-search-4 = Sweep the area!
+
+numob-bark-soldier-search-reply-1 = On it!
+numob-bark-soldier-search-reply-2 = Checking!
+numob-bark-soldier-search-reply-3 = I'll watch the door!
+numob-bark-soldier-search-reply-4 = Moving!
+
+numob-bark-soldier-clear-1 = Nothing here.
+numob-bark-soldier-clear-2 = All clear.
+numob-bark-soldier-clear-3 = They're gone.
+numob-bark-soldier-clear-4 = Lost them. Heading back.

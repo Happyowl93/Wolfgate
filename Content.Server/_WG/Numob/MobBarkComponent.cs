@@ -1,5 +1,3 @@
-using Content.Shared.Dataset;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Content.Server._WG.Numob;
@@ -8,9 +6,13 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobBarkComponent : Component
 {
-    /// <summary>Datasets per event. A trait setting some events keeps the rest from the trait below it.</summary>
+    /// <summary>Bark sets (`barks/&lt;set&gt;.ftl`), the first with lines for an event is used. None means silent.</summary>
+    [DataField]
+    public List<string> Sets = new();
+
+    /// <summary>Timing per event. A trait setting some events keeps the rest from the trait below it.</summary>
     [DataField, AlwaysPushInheritance]
-    public Dictionary<MobBarkKind, MobBarkLines> Lines = new();
+    public Dictionary<MobBarkKind, MobBarkEvent> Events = new();
 
     /// <summary>Shortest time between two barks from this mob, unless the bark is urgent.</summary>
     [DataField]
@@ -41,18 +43,10 @@ public sealed partial class MobBarkComponent : Component
     public TimeSpan NextBark;
 }
 
-/// <summary>The lines and timing for one bark kind.</summary>
+/// <summary>The timing for one bark kind.</summary>
 [DataDefinition]
-public sealed partial class MobBarkLines
+public sealed partial class MobBarkEvent
 {
-    /// <summary>Lines the mob says.</summary>
-    [DataField(required: true)]
-    public ProtoId<LocalizedDatasetPrototype> Call;
-
-    /// <summary>Lines the nearest ally says back.</summary>
-    [DataField]
-    public ProtoId<LocalizedDatasetPrototype>? Reply;
-
     /// <summary>Replaces the component's kind cooldown for this kind.</summary>
     [DataField]
     public TimeSpan? Cooldown;
@@ -83,4 +77,9 @@ public enum MobBarkKind : byte
     LeaderDown,
     Rally,
     Dry,
+    Surrender,
+    GroupSurrender,
+    Rout,
+    LastStand,
+    Surrendered,
 }

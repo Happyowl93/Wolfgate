@@ -9,6 +9,7 @@ public enum MobMoraleState : byte
     Cover,
     Regroup,
     Flee,
+    Surrender,
 }
 
 /// <summary>Morale score and state for a mob, built from allies, hostiles, damage, suppression and deaths.</summary>
@@ -158,4 +159,40 @@ public sealed partial class MobMoraleComponent : Component
     /// <summary>Where a fleeing mob last knew its danger to be.</summary>
     [ViewVariables]
     public MapCoordinates FleeFrom = MapCoordinates.Nullspace;
+
+    /// <summary>Whether the mob gives up instead of only fleeing. Off for animals and suicidal mobs.</summary>
+    [DataField]
+    public bool CanSurrender;
+
+    /// <summary>Morale below which a mob that can surrender does so.</summary>
+    [DataField]
+    public float SurrenderBelow = 0.05f;
+
+    /// <summary>A fleeing mob with a hostile in sight this close surrenders, as it can't get away.</summary>
+    [DataField]
+    public float SurrenderDistance = 4f;
+
+    /// <summary>How far a surrendering mob throws a weapon it can't stow.</summary>
+    [DataField]
+    public float ThrowDistance = 2.5f;
+
+    /// <summary>Hits while fleeing or surrendered, inside <see cref="LastStandWindow"/>, that start a last stand.</summary>
+    [DataField]
+    public int LastStandHits = 2;
+
+    /// <summary>Time in which <see cref="LastStandHits"/> must land.</summary>
+    [DataField]
+    public TimeSpan LastStandWindow = TimeSpan.FromSeconds(6);
+
+    /// <summary>Hits counted towards the last stand.</summary>
+    [ViewVariables]
+    public int FleeHits;
+
+    /// <summary>When the first counted hit landed.</summary>
+    [ViewVariables]
+    public TimeSpan FleeHitsAt;
+
+    /// <summary>The mob fights to the death and never flees, regroups or surrenders again.</summary>
+    [ViewVariables]
+    public bool LastStand;
 }

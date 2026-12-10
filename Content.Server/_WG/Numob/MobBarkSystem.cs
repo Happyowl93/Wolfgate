@@ -3,9 +3,7 @@ using Content.Server.Chat.Systems;
 using Content.Shared.NPC;
 using Content.Shared.Chat;
 using Content.Shared.Damage;
-using Content.Shared.Dataset;
 using Content.Shared.Mobs.Systems;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -15,19 +13,18 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobBarkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private IPrototypeManager _prototype = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private MobThresholdSystem _thresholds = default!;
 
     private const int SweepAt = 64;
+    private const string Prefix = "numob-bark-";
 
     private readonly Dictionary<(EntityUid Area, MobBarkKind Kind), TimeSpan> _spoken = new();
     private readonly List<(EntityUid Area, MobBarkKind Kind)> _expired = new();
     private readonly Dictionary<string, List<int>> _decks = new();
-    private readonly List<(TimeSpan At, EntityUid Uid, ProtoId<LocalizedDatasetPrototype> Lines)> _replies = new();
+    private readonly List<(TimeSpan At, EntityUid Uid, MobBarkKind Kind)> _replies = new();
 
     public override void Initialize()
     {
@@ -35,21 +32,15 @@ public sealed partial class MobBarkSystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
 
         SubscribeLocalEvent<MobBarkComponent, DamageChangedEvent>(OnDamageChanged);
-        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
-    }
-
-    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
-    {
-        _decks.Clear();
     }
 
     private void OnDamageChanged(Entity<MobBarkComponent> ent, ref DamageChangedEvent args)
     {
         if (_ai.Enabled
             && args.DamageIncreased
-            && _thresholds.TryGetIncapPercentage(ent, args.Damageable.TotalDamage, out var hurt)
-            && hurt.Value.Float() >= ent.Comp.HurtAbove
-            && hurt.Value.Float() < 1f)
+            && _ai.Hurt(ent) is var hurt
+            && hurt >= ent.Comp.HurtAbove
+            && hurt < 1f)
             TryBark(ent, MobBarkKind.Hit);
     }
 
@@ -57,15 +48,17 @@ public sealed partial class MobBarkSystem : EntitySystem
     public bool TryBark(EntityUid uid, MobBarkKind kind, int count = 0)
     {
         if (!TryComp<MobBarkComponent>(uid, out var bark)
-            || !bark.Lines.TryGetValue(kind, out var lines)
             || !HasComp<ActiveNPCComponent>(uid)
-            || !_mobState.IsAlive(uid))
+            || !_mobState.IsAlive(uid)
+            || FindLines(bark, kind, false) is not { } lines)
             return false;
+
+        var timing = bark.Events.GetValueOrDefault(kind);
 
         var now = _timing.CurTime;
         var xform = Transform(uid);
         var key = (xform.GridUid ?? xform.MapUid ?? uid, kind);
-        if (!lines.Urgent && now < bark.NextBark || _spoken.TryGetValue(key, out var until) && now < until)
+        if (timing?.Urgent != true && now < bark.NextBark || _spoken.TryGetValue(key, out var until) && now < until)
             return false;
 
         if (_spoken.Count >= SweepAt)
@@ -83,14 +76,13 @@ public sealed partial class MobBarkSystem : EntitySystem
             }
         }
 
-        _spoken[key] = now + (lines.Cooldown ?? bark.KindCooldown);
-        Speak((uid, bark), lines.Call, count);
+        _spoken[key] = now + (timing?.Cooldown ?? bark.KindCooldown);
+        Speak((uid, bark), lines, count);
 
-        if (lines.Reply is { } reply
-            && TryComp<MobSensesComponent>(uid, out var senses)
+        if (TryComp<MobSensesComponent>(uid, out var senses)
             && senses.NearestAlly is { } ally
             && HasComp<MobBarkComponent>(ally))
-            _replies.Add((now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax)), ally, reply));
+            _replies.Add((now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax)), ally, kind));
 
         return true;
     }
@@ -105,28 +97,80 @@ public sealed partial class MobBarkSystem : EntitySystem
         var now = _timing.CurTime;
         for (var i = _replies.Count - 1; i >= 0; i--)
         {
-            var (at, uid, lines) = _replies[i];
+            var (at, uid, kind) = _replies[i];
             if (now < at)
                 continue;
 
             _replies.RemoveAt(i);
-            if (TryComp<MobBarkComponent>(uid, out var bark) && HasComp<ActiveNPCComponent>(uid) && _mobState.IsAlive(uid))
+            if (TryComp<MobBarkComponent>(uid, out var bark)
+                && HasComp<ActiveNPCComponent>(uid)
+                && _mobState.IsAlive(uid)
+                && FindLines(bark, kind, true) is { } lines)
                 Speak((uid, bark), lines, 0);
         }
     }
 
-    /// <summary>Says the next line from a shuffled deck, so no line repeats until all are used.</summary>
-    private void Speak(Entity<MobBarkComponent> ent, ProtoId<LocalizedDatasetPrototype> lines, int count)
+    /// <summary>The key prefix and line count of the first of the mob's sets with lines for an event.</summary>
+    private (string Prefix, int Count)? FindLines(MobBarkComponent bark, MobBarkKind kind, bool reply)
     {
-        if (!_prototype.TryIndex(lines, out var dataset) || dataset.Values.Count == 0)
-            return;
+        var name = Key(kind);
+        foreach (var set in bark.Sets)
+        {
+            var prefix = reply ? $"{Prefix}{set}-{name}-reply-" : $"{Prefix}{set}-{name}-";
+            var count = 0;
+            while (Loc.HasString($"{prefix}{count + 1}"))
+            {
+                count++;
+            }
 
-        if (!_decks.TryGetValue(lines, out var deck))
-            _decks[lines] = deck = new List<int>();
+            if (count > 0)
+                return (prefix, count);
+        }
+
+        return null;
+    }
+
+    /// <summary>The Fluent key part of an event, kebab case.</summary>
+    private static string Key(MobBarkKind kind)
+    {
+        return kind switch
+        {
+            MobBarkKind.Contact => "contact",
+            MobBarkKind.Lost => "lost",
+            MobBarkKind.Rushed => "rushed",
+            MobBarkKind.Gun => "gun",
+            MobBarkKind.ManDown => "man-down",
+            MobBarkKind.LastStanding => "last-standing",
+            MobBarkKind.FallBack => "fall-back",
+            MobBarkKind.Flee => "flee",
+            MobBarkKind.Hit => "hit",
+            MobBarkKind.Grenade => "grenade",
+            MobBarkKind.Flank => "flank",
+            MobBarkKind.NoCover => "no-cover",
+            MobBarkKind.Reload => "reload",
+            MobBarkKind.Search => "search",
+            MobBarkKind.Clear => "clear",
+            MobBarkKind.LeaderDown => "leader-down",
+            MobBarkKind.Rally => "rally",
+            MobBarkKind.Dry => "dry",
+            MobBarkKind.Surrender => "surrender",
+            MobBarkKind.GroupSurrender => "group-surrender",
+            MobBarkKind.Rout => "rout",
+            MobBarkKind.LastStand => "last-stand",
+            MobBarkKind.Surrendered => "surrendered",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
+    }
+
+    /// <summary>Says the next line from a shuffled deck, so no line repeats until all are used.</summary>
+    private void Speak(Entity<MobBarkComponent> ent, (string Prefix, int Count) lines, int count)
+    {
+        if (!_decks.TryGetValue(lines.Prefix, out var deck))
+            _decks[lines.Prefix] = deck = new List<int>();
 
         if (deck.Count == 0)
         {
-            for (var i = 0; i < dataset.Values.Count; i++)
+            for (var i = 1; i <= lines.Count; i++)
             {
                 deck.Add(i);
             }
@@ -134,7 +178,7 @@ public sealed partial class MobBarkSystem : EntitySystem
             _random.Shuffle(deck);
         }
 
-        var line = dataset.Values[deck[^1]];
+        var line = $"{lines.Prefix}{deck[^1]}";
         deck.RemoveAt(deck.Count - 1);
         ent.Comp.NextBark = _timing.CurTime + ent.Comp.Cooldown;
         _chat.TrySendInGameICMessage(ent,
@@ -149,5 +193,6 @@ public sealed partial class MobBarkSystem : EntitySystem
     {
         _spoken.Clear();
         _replies.Clear();
+        _decks.Clear();
     }
 }

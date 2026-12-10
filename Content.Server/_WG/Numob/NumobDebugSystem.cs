@@ -124,6 +124,9 @@ public sealed partial class NumobDebugSystem : EntitySystem
                     ("state", morale.State.ToString()),
                     ("morale", morale.Morale.ToString("F2")),
                     ("suppression", _moraleSystem.GetSuppression(mob).ToString("F2"))));
+
+            if (morale.LastStand)
+                AppendState(ref state, Loc.GetString("numob-debug-last-stand"));
         }
 
         if (TryComp<MobDormantComponent>(mob, out var dormant))
@@ -205,6 +208,11 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
             if (group.Retreating)
                 _text.Append(' ').Append(Loc.GetString("numob-debug-retreating"));
+
+            if (group.Surrendered)
+                _text.Append(' ').Append(Loc.GetString("numob-debug-surrendered"));
+            else if (group.Routing)
+                _text.Append(' ').Append(Loc.GetString("numob-debug-routing"));
         }
 
         if (TryComp<MobSquadComponent>(mob, out var squad) && squad.SlotTarget != null && now < squad.SlotUntil)

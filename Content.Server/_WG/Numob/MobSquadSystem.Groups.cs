@@ -38,13 +38,19 @@ public sealed class MobSquadGroup
 
     /// <summary>When a member last sensed a hostile.</summary>
     public TimeSpan LastContact;
+
+    /// <summary>True while the whole squad flees.</summary>
+    public bool Routing;
+
+    /// <summary>True once the squad has given up. It stays given up.</summary>
+    public bool Surrendered;
 }
 
 public sealed partial class MobSquadSystem
 {
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobOrderSystem _order = default!;
-    [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan GroupInterval = TimeSpan.FromSeconds(1);
@@ -86,6 +92,18 @@ public sealed partial class MobSquadSystem
         return TryGetGroup(uid, out var group) ? group.Confidence : 0.5f;
     }
 
+    /// <summary>Whether the mob's squad is fleeing as a whole.</summary>
+    public bool IsRouting(EntityUid uid)
+    {
+        return TryGetGroup(uid, out var group) && group.Routing;
+    }
+
+    /// <summary>Whether the mob's squad has surrendered as a whole.</summary>
+    public bool IsSurrendered(EntityUid uid)
+    {
+        return TryGetGroup(uid, out var group) && group.Surrendered;
+    }
+
     /// <summary>Whether the mob's squad lets it advance now.</summary>
     public bool AdvanceAllowed(EntityUid uid)
     {
@@ -107,10 +125,7 @@ public sealed partial class MobSquadSystem
     /// <summary>How close the mob is to being downed, from 0 to 1.</summary>
     private float Hurt(EntityUid uid)
     {
-        return TryComp<DamageableComponent>(uid, out var damageable)
-            && _thresholds.TryGetIncapPercentage(uid, damageable.TotalDamage, out var hurt)
-                ? hurt.Value.Float()
-                : 0f;
+        return _ai.Hurt(uid);
     }
 
     /// <summary>Takes the mob out of its squad and drops the squad once empty.</summary>
@@ -259,6 +274,38 @@ public sealed partial class MobSquadSystem
         }
     }
 
+    /// <summary>Starts or ends a squad rout, and makes the squad surrender once enough members have.</summary>
+    private void UpdateBreak(MobSquadGroup group, MobSquadComponent lead, TimeSpan now, bool contact,
+        int fleeing, int surrendered, bool leaderSurrendered)
+    {
+        var count = group.Members.Count;
+        if (!group.Surrendered
+            && surrendered > 0
+            && (leaderSurrendered || surrendered >= lead.SurrenderShare * count))
+        {
+            group.Surrendered = true;
+            group.Routing = false;
+            _bark.TryBark(group.Members[0], MobBarkKind.GroupSurrender);
+            return;
+        }
+
+        if (group.Surrendered)
+            return;
+
+        if (!group.Routing
+            && contact
+            && (group.Confidence < lead.RouteBelow || fleeing + surrendered >= lead.SurrenderShare * count))
+        {
+            group.Routing = true;
+            _bark.TryBark(group.Members[0], MobBarkKind.Rout);
+        }
+        else if (group.Routing
+            && (group.Confidence >= lead.RecoverAbove || now - group.LastContact > lead.RetreatLinger))
+        {
+            group.Routing = false;
+        }
+    }
+
     /// <summary>Recomputes the squad's confidence, retreat and roles from the first member's settings.</summary>
     private void UpdateGroup(MobSquadGroup group, TimeSpan now)
     {
@@ -267,6 +314,8 @@ public sealed partial class MobSquadSystem
         var guns = 0;
         var hostileGuns = 0;
         var fleeing = 0;
+        var surrendered = 0;
+        var leaderSurrendered = false;
         var leader = false;
         var axis = Vector2.Zero;
         _contact.Clear();
@@ -276,8 +325,16 @@ public sealed partial class MobSquadSystem
             if (_ai.HasGun(member) && !_ai.HasEmptyGun(member))
                 guns++;
 
-            if (TryComp<MobMoraleComponent>(member, out var morale) && morale.State == MobMoraleState.Flee)
-                fleeing++;
+            if (TryComp<MobMoraleComponent>(member, out var morale) && !morale.LastStand)
+            {
+                if (morale.State == MobMoraleState.Flee)
+                    fleeing++;
+                else if (morale.State == MobMoraleState.Surrender)
+                {
+                    surrendered++;
+                    leaderSurrendered |= HasComp<MobLeaderComponent>(member);
+                }
+            }
 
             leader |= HasComp<MobLeaderComponent>(member);
             if (!TryComp<MobSensesComponent>(member, out var senses) || senses.Hostile == null)
@@ -296,11 +353,13 @@ public sealed partial class MobSquadSystem
             + lead.HealthWeight * (1f - hurt / count)
             + lead.GunWeight * strength
             + (leader ? lead.LeaderBonus : 0f)
-            - lead.FleePenalty * fleeing, 0f, 1f);
+            - lead.FleePenalty * (fleeing + surrendered), 0f, 1f);
 
         var contact = _contact.Count > 0;
         if (contact)
             group.LastContact = now;
+
+        UpdateBreak(group, lead, now, contact, fleeing, surrendered, leaderSurrendered);
 
         if (!group.Retreating && contact && count >= 2 && group.Confidence < lead.RetreatBelow)
         {

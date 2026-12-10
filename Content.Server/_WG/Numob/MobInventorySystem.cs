@@ -29,6 +29,8 @@ using Content.Shared.Verbs;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
 using System.Linq;
+using System.Numerics;
+using Content.Shared.Throwing;
 
 namespace Content.Server._WG.Numob;
 
@@ -55,6 +57,7 @@ public sealed partial class MobInventorySystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedVerbSystem _verbs = default!;
     [Dependency] private SharedWieldableSystem _wield = default!;
+    [Dependency] private ThrowingSystem _throwing = default!;
 
     private const string MagazineSlot = "gun_magazine";
     private const string ChamberSlot = "gun_chamber";
@@ -1163,6 +1166,42 @@ public sealed partial class MobInventorySystem : EntitySystem
         }
 
         _hands.TryDrop(uid, checkActionBlocker: false);
+    }
+
+    /// <summary>Puts away everything the mob holds, throwing what fits nowhere along <paramref name="away"/>.</summary>
+    public void PutAwayHeld(EntityUid uid, Vector2 away, float distance)
+    {
+        if (TryGetHeldGun(uid, out var gun) && TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
+            _wield.TryUnwield(gun, wieldable, uid, true);
+
+        foreach (var held in _hands.EnumerateHeld(uid).ToArray())
+        {
+            if (HasComp<VirtualItemComponent>(held))
+                continue;
+
+            if (CanStow(uid, held))
+                StowHeld(uid, held);
+            else if (_hands.TryDrop(uid, held, checkActionBlocker: false))
+                _throwing.TryThrow(held, away * distance, 5f, uid, recoil: false);
+        }
+    }
+
+    /// <summary>Whether a held item fits in a bag or spare slot.</summary>
+    private bool CanStow(EntityUid uid, EntityUid item)
+    {
+        if (TryFindStow(uid, item, out _))
+            return true;
+
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
+            return false;
+
+        foreach (var slot in comp.SpareSlots)
+        {
+            if (_inventory.CanEquip(uid, item, slot, out _))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Puts a held item in a bag or spare slot, else drops it at its feet. False if still held.</summary>

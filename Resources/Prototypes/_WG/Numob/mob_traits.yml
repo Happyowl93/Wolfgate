@@ -57,55 +57,21 @@
       - AlwaysHot
   - type: Speech
   - type: MobBark
-    lines:
-      Contact:
-        call: WGNumobBarkContact
-        reply: WGNumobBarkContactReply
-      Lost:
-        call: WGNumobBarkLost
-        reply: WGNumobBarkLostReply
-      Rushed:
-        call: WGNumobBarkRushed
-      Gun:
-        call: WGNumobBarkGun
+    events:
       ManDown:
-        call: WGNumobBarkManDown
         urgent: true
       LastStanding:
-        call: WGNumobBarkLastStanding
         urgent: true
       LeaderDown:
-        call: WGNumobBarkLeaderDown
         urgent: true
       Rally:
-        call: WGNumobBarkRally
         urgent: true
-      FallBack:
-        call: WGNumobBarkFallBack
-      Flee:
-        call: WGNumobBarkFlee
-      Hit:
-        call: WGNumobBarkHit
-        reply: WGNumobBarkHitReply
-      Grenade:
-        call: WGNumobBarkGrenade
-      Flank:
-        call: WGNumobBarkFlank
-        reply: WGNumobBarkFlankReply
       NoCover:
-        call: WGNumobBarkNoCover
         cooldown: 30
-      Reload:
-        call: WGNumobBarkReload
-        reply: WGNumobBarkReloadReply
-      Dry:
-        call: WGNumobBarkDry
-      Search:
-        call: WGNumobBarkSearch
-        reply: WGNumobBarkSearchReply
       Clear:
-        call: WGNumobBarkClear
         cooldown: 15
+      Surrendered:
+        cooldown: 8
 
 - type: mobTrait
   id: Construct
@@ -141,12 +107,12 @@
   - type: MobSenses
     alertRange: 18
   - type: MobMorale
-    base: 0.7
+    base: 0.6
     allyBonus: 0.1
     outnumberedPenalty: 0.1
-    damagePenalty: 0.6
+    damagePenalty: 0.7
     suppressionPenalty: 0.3
-    allyDeathPenalty: 0.25
+    allyDeathPenalty: 0.3
     nearMissGain: 0.1
     damageGain: 0.2
     allyDeathGain: 0.5
@@ -155,6 +121,7 @@
     coverExit: 0.25
     regroupBelow: 0.4
     fleeBelow: 0.2
+    canSurrender: true
   - type: MobCover
     radius: 7
     rays: 160
@@ -189,6 +156,7 @@
     attackSlots: 3
     slotMin: 2
     slotMax: 4
+    routeBelow: 0.45
     restMin: 0.5
     restMax: 1.5
   - type: MobKeepDistance
@@ -242,6 +210,7 @@
     regroupBelow: 0
     fleeBelow: 0.35
     fleeMax: 6
+    canSurrender: true
     rallyTime: 15
   - type: MobCover
     radius: 7
@@ -591,19 +560,18 @@
     duckChance: 0.9
 
 - type: mobTrait
+  id: SoldierBarks
+  layer: Tuning
+  components:
+  - type: MobBark
+    sets:
+    - soldier
+
+- type: mobTrait
   id: PunkBarks
   layer: Tuning
   components:
   - type: MobBark
-    lines:
-      Contact:
-        call: WGNumobBarkPunkContact
-        reply: WGNumobBarkContactReply
-      ManDown:
-        call: WGNumobBarkPunkManDown
-        urgent: true
-      Flee:
-        call: WGNumobBarkPunkFlee
-      Reload:
-        call: WGNumobBarkPunkReload
-        reply: WGNumobBarkReloadReply
+    sets:
+    - punk
+    - soldier

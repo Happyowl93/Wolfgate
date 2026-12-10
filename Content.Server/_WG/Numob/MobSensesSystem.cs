@@ -297,12 +297,13 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether the entity is alive and conscious, so a mob still fights it.</summary>
+    /// <summary>Whether the entity is alive, conscious and hasn't surrendered, so a mob still fights it.</summary>
     public bool IsFighting(EntityUid uid)
     {
         return _mobState.IsAlive(uid)
             && !(TryComp<WolfmedConsciousnessComponent>(uid, out var consciousness)
-                && consciousness.State != WolfmedConsciousness.Up);
+                && consciousness.State != WolfmedConsciousness.Up)
+            && !(TryComp<MobMoraleComponent>(uid, out var morale) && morale.State == MobMoraleState.Surrender);
     }
 
     /// <summary>Drops every aggro an ally's alert gave the mob.</summary>

@@ -40,6 +40,14 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float RetreatBelow = 0.6f;
 
+    /// <summary>Below this squad confidence, in contact, the whole squad flees.</summary>
+    [DataField]
+    public float RouteBelow = 0.35f;
+
+    /// <summary>Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.</summary>
+    [DataField]
+    public float SurrenderShare = 0.5f;
+
     /// <summary>Squad confidence at which a retreat ends.</summary>
     [DataField]
     public float RecoverAbove = 0.75f;

@@ -1,7 +1,5 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
-using Content.Shared.Damage;
-using Content.Shared.Mobs.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
@@ -13,7 +11,6 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
     private MobAimSystem _aim = default!;
-    private MobThresholdSystem _thresholds = default!;
     private MobCoverSystem _cover = default!;
     private MobInventorySystem _inventory = default!;
     private MobMoraleSystem _morale = default!;
@@ -24,7 +21,6 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _aim = sysManager.GetEntitySystem<MobAimSystem>();
-        _thresholds = sysManager.GetEntitySystem<MobThresholdSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
         _morale = sysManager.GetEntitySystem<MobMoraleSystem>();
@@ -56,9 +52,7 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
             && _aim.IsBlocked(owner)
             && (_morale.GetSuppression(owner) > cover.BlockedCoverSuppression
                 || _timing.CurTime < senses.ThreatUntil
-                || _entManager.TryGetComponent<DamageableComponent>(owner, out var damageable)
-                && _thresholds.TryGetIncapPercentage(owner, damageable.TotalDamage, out var hurt)
-                && hurt.Value.Float() > cover.BlockedCoverHurt))
+                || _ai.Hurt(owner) > cover.BlockedCoverHurt))
             return true;
 
         return _cover.WantsCover((owner, cover), senses)

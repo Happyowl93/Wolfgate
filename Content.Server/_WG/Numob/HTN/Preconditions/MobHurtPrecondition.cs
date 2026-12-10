@@ -1,7 +1,5 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
-using Content.Shared.Damage;
-using Content.Shared.Mobs.Systems;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
@@ -9,7 +7,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobHurtPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
-    private MobThresholdSystem _thresholds = default!;
+    private NumobSystem _ai = default!;
 
     /// <summary>Share of the incapacitation threshold, from 0 to 1.</summary>
     [DataField(required: true)]
@@ -22,15 +20,13 @@ public sealed partial class MobHurtPrecondition : HTNPrecondition
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _thresholds = sysManager.GetEntitySystem<MobThresholdSystem>();
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var met = _entManager.TryGetComponent<DamageableComponent>(owner, out var damageable)
-            && _thresholds.TryGetIncapPercentage(owner, damageable.TotalDamage, out var percentage)
-            && percentage.Value.Float() > Above;
+        var met = _ai.Hurt(owner) > Above;
         return met != Invert;
     }
 }

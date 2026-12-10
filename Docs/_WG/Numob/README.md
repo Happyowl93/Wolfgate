@@ -47,7 +47,7 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
 - `Resources/Prototypes/_WG/Numob/mob_traits.yml` - the traits a family lists.
 - `Resources/Prototypes/_WG/Numob/numob.yml` - the root task `WGNumobCompound`. Content developers do not edit it.
 - `Resources/Prototypes/_WG/Numob/mob_kits.yml` - the kits.
-- `Resources/Prototypes/_WG/Numob/mob_barks.yml` and `Resources/Locale/en-US/_WG/Numob/numob.ftl` - the barks.
+- `Resources/Locale/en-US/_WG/Numob/barks/` - the bark sets, one `.ftl` per set.
 - `Resources/Prototypes/_WG/Numob/mob_spawners.yml` - one spawner marker per mob, used by the arena.
 - `Resources/Maps/_WG/Numob/numob_arena.yml` - the arena map.
 - `Content.Server/_WG/Numob/` - the components, the systems, and under `HTN/` the preconditions and operators the
@@ -159,10 +159,14 @@ stock AI, such as the rouny in Xenos.
 list it on the family. Fanatic and Raider are examples made only from values. Copy the nearest one and change
 numbers.
 
-**A family with its own barks.** Add a `mobTrait` with `layer: Tuning` and a `MobBark` that lists only the events
-to change, then list it on the family. `PunkBarks` is the example. Each event names a `localizedDataset` in
-`mob_barks.yml`, with its lines in `numob.ftl`. An event the trait lists is replaced whole, so write its `reply`,
-`cooldown` and `urgent` again if the Humanoid body has them.
+**A family with its own barks.** Write the lines in a new `barks/<set>.ftl`, then add a `mobTrait` with
+`layer: Tuning` and a `MobBark` whose `sets` names the file, and list it on the family. A humanoid with no bark trait
+never barks. Lines are numbered from 1 per event, `numob-bark-<set>-<event>-<n>`, and an ally's answer is
+`numob-bark-<set>-<event>-reply-<n>`. The game counts them, so an added line is used without other changes. Events
+are kebab case: `contact`, `lost`, `rushed`, `gun`, `man-down`, `last-standing`, `leader-down`, `rally`, `fall-back`,
+`flee`, `hit`, `grenade`, `flank`, `no-cover`, `reload`, `dry`, `search`, `clear`. `ManDown` and `LastStanding`
+lines get `{ $count }`, the allies left. `PunkBarks` is the example: punks use their own lines for the 4 events
+`punk.ftl` has and the soldier lines for the rest.
 
 ```yaml
 - type: mobTrait
@@ -170,9 +174,9 @@ to change, then list it on the family. `PunkBarks` is the example. Each event na
   layer: Tuning
   components:
   - type: MobBark
-    lines:
-      Flee:
-        call: WGNumobBarkPunkFlee
+    sets:
+    - punk
+    - soldier
 ```
 
 **One mob that differs from its family.** Put `Numob` on its prototype with `traits:` (added on top of the family's)
@@ -265,6 +269,10 @@ with the default numbers.
 - `retreatBelow` (0.6), `recoverAbove` (0.75), `swapTime` (3) - below the first the squad retreats: half fall back
   firing while the other half give covering fire, then they swap. It stops at the second, or once no member has
   seen a hostile for `retreatLinger` (8).
+- `routeBelow` (0.35), `surrenderShare` (0.5) - in contact and below the first, or with that share of members
+  fleeing, the whole squad flees, until confidence reaches `recoverAbove` or contact is lost for `retreatLinger`.
+  Once that share has surrendered, or its leader has, every member that can surrender does. Squad confidence counts
+  surrendered members as fleeing ones.
 - `aliveWeight`, `healthWeight`, `gunWeight`, `leaderBonus`, `fleePenalty` - the parts of squad confidence.
 - `followGap` (1.2) - a walking member keeps this far from the squad mate ahead of it. Cover picking also avoids the
   routes squad mates are walking.
@@ -299,7 +307,19 @@ with the default numbers.
   `rallyTime`.
 - `safeDistance` (20) - a fleeing mob this far from its danger, with no hostile in sight, stops, uses a healing item
   if it has or sees one, and watches.
-- `allyDeathPenalty`, `damagePenalty` - the two that set how brittle a family is.
+- `allyDeathPenalty`, `damagePenalty` - the two that set how brittle a family is. On a Wolfmed body the damage share
+  is how close the body is to going down, so pain and blood loss count, not only raw damage.
+- `canSurrender`, `surrenderBelow` (0.05), `surrenderDistance` (4) - a mob that can surrender does so below
+  `surrenderBelow`, when its squad surrenders, or when it flees with a hostile in sight this close. It puts its held
+  items in its bag or a spare slot, throws what fits nowhere `throwDistance` (2.5) tiles to its side, raises its
+  hands (emote `WGNumobSurrender`), then walks away and hides in cover. It stays surrendered and keeps pleading
+  ("I give up!") while a hostile is in sight, at most every 8 seconds per grid. Other mobs stop
+  fighting it. Soldier and Raider set it.
+- `lastStandHits` (2), `lastStandWindow` (6) - a fleeing or surrendered mob hit this often in this time fights to the
+  death: it never flees, regroups or surrenders again and re-arms from its bag.
+
+A fleeing mob shows a yellow `!` beside its head, and a surrendered one a white figure with its hands up to the
+right of its head (`MobMoraleSignal`, the only part of numob the client sees).
 
 **MobOrder** - light squad orders between allies.
 
@@ -378,8 +398,9 @@ What a mob with a kit does:
 - A gun that takes one round in an item slot, such as a crossbow, is loaded from the ammunition the mob carries.
 - A gun that recharges is never empty and needs no `ammo`.
 
-**MobBark** - barks by event (`lines`), with a `call` and optional `reply` dataset each. The Humanoid body sets all
-18 events. A trait that sets `lines` replaces only the events it lists.
+**MobBark** - barks on 18 events. `sets` lists the bark sets it speaks from, the first with lines for an event wins.
+An ally answers from its own sets. `events` sets `urgent` (skips the mob's own cooldown) and `cooldown` (replaces
+the per-grid cooldown) per event. The Humanoid body sets these but names no set.
 
 **MobWary** - one component behind Prey, Herd and Territorial.
 
@@ -533,8 +554,6 @@ twitch:
   or "Allied to: (mob types)" so they actively team up. There would probably be few of these, but it should at least
   be possible, even if none are set up.
   For numob this may replace faction relations. How factions treat each other is worth looking at.
-- Fighting mercs, their morale seemed very high at the group level: they never surrendered or retreated as a group.
-  Also make surrender clear, for example with a "surrendered" icon over the mob.
 - Explore a director system that manages a grid or area. It should only cover the places, mobs and groups where it
   makes sense: two groups of mobs on two different grids don't need to be balanced against each other.
 - Explore smart objects that meet needs, such as a medkit cabinet or an ammo cabinet or armory. Mobs from a grid
@@ -545,8 +564,8 @@ twitch:
 - Consider a setting for whether a mob has remote communications, such as a radio or a psychic link, to contact
   others in its group and share what it knows.
 - Consider preventing friendly fire on a mob's own allies.
-- Grenades (research gap 9): no kit gives any, there is no throw range, mobs don't throw one to flush a target out
-  of cover, and they never move away from a grenade.
+- Let humanoids use grenades (research gap 9): no kit gives any, there is no throw range, mobs don't throw one to
+  flush a target out of cover, and they never move away from a grenade.
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids
   too, or at least a framework that lets devs add emotes and species sounds as barks.
 - Consider changing barks in vacuum: the Speech module turns them into whispers that carry about 2 tiles, so a fight
@@ -557,3 +576,10 @@ twitch:
   cap on live mobs, finding bodies, opening doors on patrol, covering exits and hit-rate rules.
 - Syndicate mobs leave their loadout tool on the floor at spawn. The loadout hand pickup fails without numob too.
 - Not tested yet: boarding a moving ship, cannon fire, and the overlay as a non-admin.
+- Intelligent animal behaviour, such as Xenos: smarter than a normal animal.
+- A trait that makes mobs loot you.
+- Explore splitting the existing traits into smaller ones for more customisation, or combining ones that are always
+  taken together.
+- Interaction beyond combat, such as feeding animals so they don't attack you. Or others ones for humanoids. (Throw spesos at mercs?)
+- Consider more complex movement and dodging in melee. Zombies may need their own, for example dumb melee against
+  smart melee.

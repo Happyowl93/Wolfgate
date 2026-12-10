@@ -113,6 +113,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierBarks
 
 - type: mobFamily
   id: VoidShades
@@ -124,6 +125,7 @@
   traits:
   - Humanoid
   - Fanatic
+  - SoldierBarks
 
 - type: mobFamily
   id: Mercenaries
@@ -136,6 +138,7 @@
   - Humanoid
   - Soldier
   - RealWeapons
+  - SoldierBarks
 
 - type: mobFamily
   id: Explorers
@@ -148,6 +151,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsExplorer
+  - SoldierBarks
 
 - type: mobFamily
   id: Syndicate
@@ -160,6 +164,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsSyndicate
+  - SoldierBarks
 
 - type: mobFamily
   id: Pirates
@@ -172,6 +177,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsNoBundle
+  - SoldierBarks
 
 - type: mobFamily
   id: Marines
@@ -184,6 +190,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsNoBundle
+  - SoldierBarks
 
 - type: mobFamily
   id: Punks
@@ -209,6 +216,7 @@
   traits:
   - Humanoid
   - Raider
+  - SoldierBarks
 
 - type: mobFamily
   id: Cultists
@@ -221,6 +229,7 @@
   - Humanoid
   - Fanatic
   - RealWeaponsCult
+  - SoldierBarks
 
 - type: mobFamily
   id: Monolithic
@@ -373,6 +382,7 @@
   traits:
   - Humanoid
   - Raider
+  - SoldierBarks
 
 - type: mobFamily
   id: Stalkers
@@ -459,6 +469,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierBarks
 
 - type: mobFamily
   id: AnyAnimal

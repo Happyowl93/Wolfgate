@@ -148,15 +148,18 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/NumobEvents.cs`](NumobEvents.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.cs`](NumobSystem.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Difficulty.cs`](NumobSystem.Difficulty.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.Hurt.cs`](NumobSystem.Hurt.cs)
 - [`Content.Server/_WG/Numob/PathfindingSystem.Hazards.cs`](PathfindingSystem.Hazards.cs)
 
 ### Shared
 
 - [`Content.Shared/_WG/Numob/MobFootstepEvent.cs`](../../../Content.Shared/_WG/Numob/MobFootstepEvent.cs)
+- [`Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs`](../../../Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs)
 - [`Content.Shared/_WG/Numob/NumobDebugEvents.cs`](../../../Content.Shared/_WG/Numob/NumobDebugEvents.cs)
 
 ### Client
 
+- [`Content.Client/_WG/Numob/MobMoraleIconSystem.cs`](../../../Content.Client/_WG/Numob/MobMoraleIconSystem.cs)
 - [`Content.Client/_WG/Numob/NumobDebugOverlay.cs`](../../../Content.Client/_WG/Numob/NumobDebugOverlay.cs)
 - [`Content.Client/_WG/Numob/NumobDebugSystem.cs`](../../../Content.Client/_WG/Numob/NumobDebugSystem.cs)
 
@@ -169,19 +172,26 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 ### Prototypes
 
-- [`Resources/Prototypes/_WG/Numob/mob_barks.yml`](../../../Resources/Prototypes/_WG/Numob/mob_barks.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_families.yml`](../../../Resources/Prototypes/_WG/Numob/mob_families.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_hazards.yml`](../../../Resources/Prototypes/_WG/Numob/mob_hazards.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_kits.yml`](../../../Resources/Prototypes/_WG/Numob/mob_kits.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_spawners.yml`](../../../Resources/Prototypes/_WG/Numob/mob_spawners.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_traits.yml`](../../../Resources/Prototypes/_WG/Numob/mob_traits.yml)
+- [`Resources/Prototypes/_WG/Numob/morale_signals.yml`](../../../Resources/Prototypes/_WG/Numob/morale_signals.yml)
 - [`Resources/Prototypes/_WG/Numob/numob.yml`](../../../Resources/Prototypes/_WG/Numob/numob.yml)
 
 ### Localization
 
+- [`Resources/Locale/en-US/_WG/Numob/barks/punk.ftl`](../../../Resources/Locale/en-US/_WG/Numob/barks/punk.ftl)
+- [`Resources/Locale/en-US/_WG/Numob/barks/soldier.ftl`](../../../Resources/Locale/en-US/_WG/Numob/barks/soldier.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/numob.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/numob_command.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob_command.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/numob_demo.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob_demo.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Numob/morale_icons.rsi/`](../../../Resources/Textures/_WG/Numob/morale_icons.rsi/)
+- [`Resources/Textures/_WG/Numob/surrender_figure.rsi/`](../../../Resources/Textures/_WG/Numob/surrender_figure.rsi/)
 
 ### Maps
 

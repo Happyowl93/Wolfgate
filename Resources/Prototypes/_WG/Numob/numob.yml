@@ -79,6 +79,13 @@
 
     - preconditions:
         - !type:MobMoralePrecondition
+          state: Surrender
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSurrenderCompound
+
+    - preconditions:
+        - !type:MobMoralePrecondition
           state: Flee
       tasks:
         - !type:HTNCompoundTask
@@ -494,6 +501,7 @@
           invert: true
         - !type:MobMoralePrecondition
           state: Flee
+          orWorse: true
           invert: true
       tasks:
         - !type:HTNCompoundTask
@@ -505,6 +513,7 @@
           invert: true
         - !type:MobMoralePrecondition
           state: Flee
+          orWorse: true
           invert: true
         - !type:MobSearchPrecondition
       tasks:
@@ -657,6 +666,84 @@
           preconditions:
             - !type:KeyExistsPrecondition
               key: FleeTime
+
+- type: htnCompound
+  id: WGNumobSurrenderCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:PickTacticalPointOperator
+            mode: Safe
+
+        - !type:HTNPrimitiveTask
+          operator: !type:PickCoverOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+            rangeKey: MovementRangeClose
+
+        - !type:HTNPrimitiveTask
+          operator: !type:SetRandomFloatOperator
+            targetKey: HideTime
+            minAmount: 3
+            maxAmount: 6
+
+        - !type:HTNPrimitiveTask
+          operator: !type:WaitOperator
+            key: HideTime
+          preconditions:
+            - !type:KeyExistsPrecondition
+              key: HideTime
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:PickTacticalPointOperator
+            mode: Safe
+
+        - !type:HTNPrimitiveTask
+          operator: !type:RotateToTargetOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:SetRandomFloatOperator
+            targetKey: HideTime
+            minAmount: 1
+            maxAmount: 2
+
+        - !type:HTNPrimitiveTask
+          operator: !type:WaitOperator
+            key: HideTime
+          preconditions:
+            - !type:KeyExistsPrecondition
+              key: HideTime
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:PickTacticalPointOperator
+            mode: Bolt
+            step: 7
+            angles: [ 0, 40, -40, 80, -80 ]
+            failCooldown: 2
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:SetRandomFloatOperator
+            targetKey: HideTime
+            minAmount: 1
+            maxAmount: 2
+
+        - !type:HTNPrimitiveTask
+          operator: !type:WaitOperator
+            key: HideTime
+          preconditions:
+            - !type:KeyExistsPrecondition
+              key: HideTime
 
 - type: htnCompound
   id: WGNumobRegroupCompound
