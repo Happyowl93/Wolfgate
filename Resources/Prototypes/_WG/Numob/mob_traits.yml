@@ -1,0 +1,609 @@
+- type: mobTrait
+  id: Animal
+  layer: Body
+  components:
+  - type: MobSenses
+    alertMode: Witness
+    alertRange: 8
+    hearingRange: 12
+    alertMemory: 15
+    visionAngle: 240
+  - type: MobLeash
+    range: 15
+  - type: MobHazard
+
+- type: mobTrait
+  id: Humanoid
+  layer: Body
+  components:
+  - type: MobSenses
+    guardTime: 90
+    visionAngle: 200
+  - type: MobLeash
+    range: 25
+  - type: MobHazard
+  - type: MobWindowCare
+  - type: MobAim
+    reactionMin: 0.2
+    reactionMax: 0.3
+    reactionSpread: 0.15
+    missStart: 0.5
+    missEnd: 0.1
+    rampTime: 2
+    burstMin: 2
+    burstMax: 5
+    pauseMin: 0.5
+    pauseMax: 1.5
+  - type: MobDoorUse
+  - type: MobHeavyAttack
+  - type: MobEngageRange
+  - type: WGMeleeCombatant
+  - type: MobItemUse
+    searchRange: 6
+  - type: MobSearch
+    durationMin: 20
+    durationMax: 30
+    stagger: 4
+    steps: 30
+    tilesPerStep: 25
+    lookRange: 5
+    searchersLoud: 3
+    searchersQuiet: 1
+    mergeRange: 8
+  - type: MobHaunt
+    calmTime: 120
+    whitelist:
+      components:
+      - AlwaysHot
+  - type: Speech
+  - type: MobBark
+    lines:
+      Contact:
+        call: WGNumobBarkContact
+        reply: WGNumobBarkContactReply
+      Lost:
+        call: WGNumobBarkLost
+        reply: WGNumobBarkLostReply
+      Rushed:
+        call: WGNumobBarkRushed
+      Gun:
+        call: WGNumobBarkGun
+      ManDown:
+        call: WGNumobBarkManDown
+        urgent: true
+      LastStanding:
+        call: WGNumobBarkLastStanding
+        urgent: true
+      LeaderDown:
+        call: WGNumobBarkLeaderDown
+        urgent: true
+      Rally:
+        call: WGNumobBarkRally
+        urgent: true
+      FallBack:
+        call: WGNumobBarkFallBack
+      Flee:
+        call: WGNumobBarkFlee
+      Hit:
+        call: WGNumobBarkHit
+        reply: WGNumobBarkHitReply
+      Grenade:
+        call: WGNumobBarkGrenade
+      Flank:
+        call: WGNumobBarkFlank
+        reply: WGNumobBarkFlankReply
+      NoCover:
+        call: WGNumobBarkNoCover
+        cooldown: 30
+      Reload:
+        call: WGNumobBarkReload
+        reply: WGNumobBarkReloadReply
+      Dry:
+        call: WGNumobBarkDry
+      Search:
+        call: WGNumobBarkSearch
+        reply: WGNumobBarkSearchReply
+      Clear:
+        call: WGNumobBarkClear
+        cooldown: 15
+
+- type: mobTrait
+  id: Construct
+  layer: Body
+  components:
+  - type: MobSenses
+  - type: MobLeash
+    range: 12
+    hard: true
+  - type: MobDormant
+
+- type: mobTrait
+  id: Undead
+  layer: Body
+  components:
+  - type: MobSenses
+    alertRange: 0
+  - type: MobLeash
+  - type: MobDormant
+  - type: MobSquad
+    melee: true
+    attackSlots: 3
+    closeRange: 2.5
+    slotMin: 3
+    slotMax: 6
+    restMin: 1
+    restMax: 2
+
+- type: mobTrait
+  id: Soldier
+  layer: Doctrine
+  components:
+  - type: MobSenses
+    alertRange: 18
+  - type: MobMorale
+    base: 0.7
+    allyBonus: 0.1
+    outnumberedPenalty: 0.1
+    damagePenalty: 0.6
+    suppressionPenalty: 0.3
+    allyDeathPenalty: 0.25
+    nearMissGain: 0.1
+    damageGain: 0.2
+    allyDeathGain: 0.5
+    suppressionDecay: 0.25
+    coverAbove: 0.5
+    coverExit: 0.25
+    regroupBelow: 0.4
+    fleeBelow: 0.2
+  - type: MobCover
+    radius: 7
+    rays: 160
+    margin: 0.35
+    whenThreatHasGun: true
+    duckMin: 0.75
+    duckMax: 1.5
+    duckChance: 0.5
+    maxThreats: 2
+    pushRatio: 3
+    pushDuckScale: 0.5
+    fireRays: 64
+    fireStride: 2
+    fireBand: 6
+    fireCooldown: 0.5
+    spreadRadius: 2
+    spreadWeight: 2
+    fallbackScale: 1.5
+    dangerMemory: 60
+    dangerWeight: 3
+  - type: MobFlank
+    radius: 10
+    minAngle: 20
+    maxAngle: 150
+    idealAngle: 80
+    angleFalloff: 60
+    cooldownMin: 6
+    cooldownMax: 10
+    approachGain: 2
+    rushCommit: 6
+  - type: MobSquad
+    attackSlots: 3
+    slotMin: 2
+    slotMax: 4
+    restMin: 0.5
+    restMax: 1.5
+  - type: MobKeepDistance
+    distance: 3
+  - type: MobMeleeFootwork
+  - type: MobOrder
+    range: 8
+    interval: 1.5
+    supportTime: 3
+    advanceTime: 6
+    advancers: 2
+    cooldown: 6
+
+- type: mobTrait
+  id: Fanatic
+  layer: Doctrine
+  components:
+  - type: MobSenses
+    alertRange: 20
+  - type: MobLeash
+    range: 40
+  - type: MobAim
+    reactionMin: 0.1
+    reactionMax: 0.2
+    missStart: 0.7
+    missEnd: 0.3
+    burstMin: 4
+    burstMax: 8
+    pauseMin: 0.2
+    pauseMax: 0.6
+  - type: MobMeleeFootwork
+
+- type: mobTrait
+  id: Raider
+  layer: Doctrine
+  components:
+  - type: MobMorale
+    base: 0.55
+    allyBonus: 0.15
+    outnumberedPenalty: 0.15
+    damagePenalty: 0.8
+    suppressionPenalty: 0.3
+    allyDeathPenalty: 0.45
+    allyDeathMemory: 15
+    nearMissGain: 0.15
+    damageGain: 0.3
+    allyDeathGain: 0.6
+    suppressionDecay: 0.25
+    coverAbove: 0.6
+    coverExit: 0.3
+    regroupBelow: 0
+    fleeBelow: 0.35
+    fleeMax: 6
+    rallyTime: 15
+  - type: MobCover
+    radius: 7
+    rays: 160
+    margin: 0.35
+    whenThreatHasGun: true
+    duckMin: 0.4
+    duckMax: 0.8
+    duckChance: 0.2
+    maxThreats: 2
+    pushRatio: 3
+    pushDuckScale: 0.5
+    fireRays: 64
+    fireStride: 2
+    fireBand: 6
+    fireCooldown: 0.5
+    spreadRadius: 2
+    spreadWeight: 2
+    fallbackScale: 1.5
+    dangerMemory: 60
+    dangerWeight: 3
+  - type: MobFlank
+    radius: 10
+    minAngle: 20
+    maxAngle: 150
+    idealAngle: 80
+    angleFalloff: 60
+    cooldownMin: 3
+    cooldownMax: 6
+    approachGain: 2
+    rushCommit: 6
+  - type: MobSquad
+    attackSlots: 4
+    slotMin: 2
+    slotMax: 4
+    restMin: 0.5
+    restMax: 1.5
+  - type: MobKeepDistance
+    distance: 2
+  - type: MobMeleeFootwork
+  - type: MobOrder
+    range: 8
+    interval: 1.5
+    supportTime: 3
+    advanceTime: 6
+    advancers: 3
+    cooldown: 6
+
+- type: mobTrait
+  id: Predator
+  layer: Doctrine
+  components:
+  - type: MobMorale
+    base: 0.6
+    allyBonus: 0
+    suppressionPenalty: 0
+    allyDeathPenalty: 0
+    coverAbove: 0
+    regroupBelow: 0
+    fleeBelow: 0.15
+    recoverMargin: 0.24
+    fleeMax: 60
+    rallyTime: 10
+  - type: MobMeleeFootwork
+
+- type: mobTrait
+  id: Hive
+  layer: Doctrine
+  components:
+  - type: MobSenses
+    alertMode: Link
+  - type: MobMorale
+    base: 0.6
+    allyBonus: 0
+    suppressionPenalty: 0
+    allyDeathPenalty: 0
+    coverAbove: 0
+    regroupBelow: 0
+    fleeBelow: 0.1
+    recoverMargin: 0.1
+    fleeMax: 5
+    rallyTime: 10
+  - type: MobMeleeFootwork
+  - type: MobLurk
+    range: 5
+    notice: 12
+    patience: 20
+    maxAllies: 0
+
+- type: mobTrait
+  id: Pack
+  layer: Doctrine
+  components:
+  - type: MobMorale
+    base: 0.45
+    allyBonus: 0.15
+    suppressionPenalty: 0
+    allyDeathPenalty: 0.15
+    coverAbove: 0
+    regroupBelow: 0.3
+    fleeBelow: 0.1
+    recoverMargin: 0.15
+    fleeMax: 60
+    rallyTime: 10
+  - type: MobMeleeFootwork
+  - type: MobPack
+  - type: MobHerd
+
+- type: mobTrait
+  id: Prey
+  layer: Doctrine
+  components:
+  - type: MobWary
+    fears:
+    - NanoTrasen
+    - Syndicate
+    - SyndicateNF
+    - PirateNF
+    - PetsNT
+    - Cat
+    - Pibble
+    - SimpleHostile
+    - Xeno
+    - Dragon
+    - Zombie
+    - DinosaursNF
+    - AberrantFleshExpeditionNF
+    noticeRange: 11
+    reactRange: 7
+    panicRange: 2.5
+    runDistance: 14
+    holdTime: 25
+
+- type: mobTrait
+  id: Herd
+  layer: Doctrine
+  components:
+  - type: MobWary
+    fears:
+    - SimpleHostile
+    - Xeno
+    - Dragon
+    - Zombie
+    - DinosaursNF
+    - AberrantFleshExpeditionNF
+    noticeRange: 10
+    reactRange: 5
+    panicRange: 2
+    runDistance: 10
+    holdTime: 12
+  - type: MobHerd
+
+- type: mobTrait
+  id: Territorial
+  layer: Doctrine
+  components:
+  - type: MobWary
+    reaction: Fight
+    fears:
+    - NanoTrasen
+    - Syndicate
+    - SyndicateNF
+    - PirateNF
+    - PetsNT
+    - Cat
+    - Pibble
+    - SimpleHostile
+    - Xeno
+    - Dragon
+    - Zombie
+    - DinosaursNF
+    - AberrantFleshExpeditionNF
+    noticeRange: 12
+    reactRange: 5
+    patience: 6
+    holdTime: 8
+  - type: MobLeash
+    range: 12
+  - type: MobMorale
+    base: 0.6
+    allyBonus: 0
+    suppressionPenalty: 0
+    allyDeathPenalty: 0
+    coverAbove: 0
+    regroupBelow: 0
+    fleeBelow: 0.15
+    recoverMargin: 0.24
+    fleeMax: 60
+    rallyTime: 10
+  - type: MobMeleeFootwork
+
+- type: mobTrait
+  id: Suicidal
+  layer: Doctrine
+  components:
+  - type: MobWindowCare
+    enabled: false
+
+- type: mobTrait
+  id: Patrol
+  layer: Ability
+  components:
+  - type: MobPatrol
+    areaSize: 6
+    maxAreas: 64
+
+- type: mobTrait
+  id: Leader
+  layer: Ability
+  components:
+  - type: MobLeader
+    range: 14
+    steady: 0.2
+    deathPenalty: 0.8
+
+- type: mobTrait
+  id: RealWeapons
+  layer: Ability
+  components:
+  - type: MobInventory
+    earlyReload: 0.34
+    lootSlots:
+    - back
+    - belt
+    - wallet
+    bags:
+      back: ClothingBackpackDuffelMercenary
+      belt: ClothingBeltMercenaryWebbing
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: RealWeaponsSyndicate
+  layer: Ability
+  components:
+  - type: MobInventory
+    earlyReload: 0.34
+    lootSlots:
+    - back
+    bags:
+      back: ClothingBackpackDuffelSyndicate
+    skipGuns:
+    - WeaponSprayNozzle
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: RealWeaponsPunk
+  layer: Ability
+  components:
+  - type: MobInventory
+    earlyReload: 0.34
+    lootSlots:
+    - pocket2
+    bags:
+      back: ClothingBackpackSatchelLeather
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: RealWeaponsNoBundle
+  layer: Ability
+  components:
+  - type: MobInventory
+    earlyReload: 0.34
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: RealWeaponsExplorer
+  layer: Ability
+  components:
+  - type: MobInventory
+    lootSlots:
+    - pocket1
+    bags:
+      back: ClothingBackpackSatchelLeather
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: RealWeaponsCult
+  layer: Ability
+  components:
+  - type: MobInventory
+    lootSlots:
+    - back
+    bags:
+      back: ClothingBackpackSatchelLeather
+    remove:
+    - Gun
+    - BasicEntityAmmoProvider
+    - RechargeBasicEntityAmmo
+    - ProjectileBatteryAmmoProvider
+    - BatterySelfRecharger
+    - Battery
+
+- type: mobTrait
+  id: Aggressive
+  layer: Tuning
+  components:
+  - type: MobAim
+    burstMin: 3
+    burstMax: 6
+    pauseMin: 0.3
+    pauseMax: 0.8
+  - type: MobCover
+    duckMin: 0.5
+    duckMax: 1
+    duckChance: 0.25
+
+- type: mobTrait
+  id: Cautious
+  layer: Tuning
+  components:
+  - type: MobAim
+    burstMin: 2
+    burstMax: 4
+  - type: MobCover
+    duckMin: 1.5
+    duckMax: 3
+    duckChance: 0.9
+
+- type: mobTrait
+  id: PunkBarks
+  layer: Tuning
+  components:
+  - type: MobBark
+    lines:
+      Contact:
+        call: WGNumobBarkPunkContact
+        reply: WGNumobBarkContactReply
+      ManDown:
+        call: WGNumobBarkPunkManDown
+        urgent: true
+      Flee:
+        call: WGNumobBarkPunkFlee
+      Reload:
+        call: WGNumobBarkPunkReload
+        reply: WGNumobBarkReloadReply

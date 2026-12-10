@@ -177,7 +177,10 @@ public sealed partial class NPCSteeringSystem
             // Try smashing obstacles.
             else if ((component.Flags & PathFlags.Smashing) != 0x0)
             {
-                if (_melee.TryGetWeapon(uid, out _, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
+                // WOLFGATE(Numob) START: attack with the weapon the component is on, a held one failed the owner check
+                // if (_melee.TryGetWeapon(uid, out _, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
+                if (_melee.TryGetWeapon(uid, out var meleeUid, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
+                // WOLFGATE END
                 {
                     _combat.SetInCombatMode(uid, true, combatMode);
                     var destructibleQuery = GetEntityQuery<DestructibleComponent>();
@@ -189,9 +192,15 @@ public sealed partial class NPCSteeringSystem
                     foreach (var ent in obstacleEnts)
                     {
                         // TODO: Validate we can damage it
-                        if (destructibleQuery.HasComponent(ent))
+                        // WOLFGATE(Numob) START: mobs with window care don't smash a window that would vent the room
+                        // if (destructibleQuery.HasComponent(ent))
+                        if (destructibleQuery.HasComponent(ent) && !MobSparesObstacle(uid, ent))
+                        // WOLFGATE END
                         {
-                            attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
+                            // WOLFGATE(Numob) START: attack with the weapon the component is on
+                            // attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
+                            attackResult = _melee.AttemptLightAttack(uid, meleeUid, meleeWeapon, ent);
+                            // WOLFGATE END
                             break;
                         }
                     }

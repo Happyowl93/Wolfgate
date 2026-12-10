@@ -338,6 +338,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
 
         component.CurTickSprintMovement = value;
         CrewWalkNearSlip(uid, component); // WOLFGATE(NpcCrew): crew walk past a slippery puddle instead of running into it
+        MobSearchWalk(uid, component); // WOLFGATE(Numob): mobs on a quiet search walk
         component.LastInputTick = _timing.CurTick;
         component.LastInputSubTick = ushort.MaxValue;
 

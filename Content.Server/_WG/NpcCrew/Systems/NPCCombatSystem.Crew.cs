@@ -52,11 +52,14 @@ public sealed partial class NPCCombatSystem
             combat.ShootAccumulator = combat.ShootDelay - CrewSemiAutoInterval;
     }
 
-    /// <summary>Where a crewman's shot actually goes: the aim point, swung off by up to his skill's error.</summary>
+    /// <summary>
+    /// Where an NPC's shot actually goes: for a crewman, the aim point swung off by up to his skill's error, and for
+    /// any other NPC, numob's <c>MobAim</c> miss.
+    /// </summary>
     private EntityCoordinates CrewAim(EntityUid uid, EntityCoordinates target)
     {
         if (!TryComp<WGCrewComponent>(uid, out var crew))
-            return target;
+            return MobAim(uid, target);
 
         var error = WGCrewSkills.Of(crew).AimError;
         if (error <= 0f)

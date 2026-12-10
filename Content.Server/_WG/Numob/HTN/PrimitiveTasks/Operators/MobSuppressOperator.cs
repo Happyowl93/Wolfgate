@@ -1,0 +1,149 @@
+using Content.Shared.Interaction;
+using Content.Server.NPC;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Shared.Weapons.Ranged.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Random;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
+
+/// <summary>Fires scattered shots at the hostile or where it was last seen, for a time or an order.</summary>
+public sealed partial class MobSuppressOperator : HTNOperator
+{
+    [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    private NumobSystem _ai = default!;
+    private MobCoverSystem _cover = default!;
+    private MobOrderSystem _order = default!;
+    private MobSensesSystem _senses = default!;
+    private RotateToFaceSystem _rotate = default!;
+    private SharedGunSystem _gun = default!;
+    private SharedTransformSystem _transform = default!;
+    private MobWindowCareSystem _windowCare = default!;
+
+    private const string ShotsKey = "SuppressShots";
+    private const double FacingTolerance = 2;
+
+    /// <summary>Blackboard key of the seconds left to fire.</summary>
+    [DataField(required: true)]
+    public string Key = string.Empty;
+
+    /// <summary>Fires at a visible hostile, else at where a hidden hostile was last seen.</summary>
+    [DataField]
+    public bool Visible;
+
+    /// <summary>Runs while the mob has a suppress order instead of on a timer, at whichever position applies.</summary>
+    [DataField]
+    public bool Order;
+
+    /// <summary>Fires at a visible hostile through grille or glass until the shot is clear, unless it vents.</summary>
+    [DataField]
+    public bool Blocked;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _cover = sysManager.GetEntitySystem<MobCoverSystem>();
+        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _senses = sysManager.GetEntitySystem<MobSensesSystem>();
+        _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
+        _gun = sysManager.GetEntitySystem<SharedGunSystem>();
+        _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _windowCare = sysManager.GetEntitySystem<MobWindowCareSystem>();
+    }
+
+    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+        CancellationToken cancelToken)
+    {
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (Blocked)
+            return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((CanBreakThrough(owner), null));
+
+        var valid = _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            && (senses.HostileVisible
+                ? Visible || Order
+                : !Visible && _cover.IsExposed(senses.LastSeenPosition, _transform.GetMapCoordinates(owner)));
+        return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        var timer = 0f;
+        if (!Order && !blackboard.TryGetValue(Key, out timer, _entManager)
+            || !_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            || !_entManager.TryGetComponent<MobAimComponent>(owner, out var aim)
+            || !Order && senses.HostileVisible != (Visible || Blocked)
+            || senses.LastSeenPosition.MapId == MapId.Nullspace
+            || !_gun.TryGetGun(owner, out var gunEnt))
+            return HTNOperatorStatus.Failed;
+
+        if (Blocked && senses.Hostile is { } hostile && _ai.HasClearShot(owner, hostile))
+            return HTNOperatorStatus.Finished;
+
+        var gunUid = gunEnt.Owner;
+        var gun = gunEnt.Comp;
+
+        if (Order)
+        {
+            if (_order.GetOrder(owner) != MobOrderKind.Suppress)
+                return HTNOperatorStatus.Finished;
+        }
+        else
+        {
+            timer -= frameTime;
+            blackboard.SetValue(Key, timer);
+            if (timer <= 0f)
+                return HTNOperatorStatus.Finished;
+        }
+
+        var xform = _entManager.GetComponent<TransformComponent>(owner);
+        var own = _transform.GetMapCoordinates(owner, xform);
+        var visible = Order ? senses.HostileVisible : Visible || Blocked;
+        var target = visible ? senses.HostilePosition : senses.LastSeenPosition;
+        if (own.MapId != target.MapId)
+            return HTNOperatorStatus.Failed;
+
+        var goal = (target.Position - own.Position).ToWorldAngle();
+        var facing = _transform.GetWorldRotation(xform);
+        if (Math.Abs(Angle.ShortestDistance(facing, goal).Degrees) > FacingTolerance
+            && !_rotate.TryRotateTo(owner, goal, frameTime, Angle.FromDegrees(30), float.MaxValue, xform)
+            || !_gun.CanShoot(gun))
+            return HTNOperatorStatus.Continuing;
+
+        var shots = blackboard.GetValueOrDefault<int>(ShotsKey, _entManager);
+        if (shots >= aim.SuppressRounds)
+            return HTNOperatorStatus.Finished;
+
+        var scatter = visible ? _random.NextVector2(aim.PressureMissMin, aim.PressureMissMax) : _random.NextVector2(aim.SuppressScatter);
+        var scattered = new MapCoordinates(target.Position + scatter, target.MapId);
+        _gun.AttemptShoot(owner, gunUid, gun, _transform.ToCoordinates(scattered));
+        blackboard.SetValue(ShotsKey, shots + 1);
+        return HTNOperatorStatus.Continuing;
+    }
+
+    /// <summary>Whether the mob sees its hostile, has no clear shot and may shoot through what is in the way.</summary>
+    private bool CanBreakThrough(EntityUid owner)
+    {
+        if (_senses.Sense(owner) is not { Hostile: { } hostile, HostileVisible: true } senses
+            || _ai.HasClearShot(owner, hostile))
+            return false;
+
+        return !_windowCare.Cares(owner)
+            || !_windowCare.VentingWindowOnLine(owner, _transform.GetMapCoordinates(owner), senses.HostilePosition, 0f);
+    }
+
+    public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
+    {
+        base.TaskShutdown(blackboard, status);
+        blackboard.Remove<int>(ShotsKey);
+        if (Order)
+            _order.Clear(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        else
+            blackboard.Remove<float>(Key);
+    }
+}

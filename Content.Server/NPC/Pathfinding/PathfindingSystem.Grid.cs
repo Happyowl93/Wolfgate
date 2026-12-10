@@ -495,6 +495,7 @@ public sealed partial class PathfindingSystem
 
                 var tile = _maps.GetTileRef(grid.Owner, grid.Comp, tilePos);
                 var flags = tile.Tile.IsEmpty ? PathfindingBreadcrumbFlag.Space : PathfindingBreadcrumbFlag.None;
+                var wgHazard = WgHazardTile(grid, tilePos); // WOLFGATE(Numob): anchored hazards such as lava
                 // var isBorder = x < 0 || y < 0 || x == ChunkSize - 1 || y == ChunkSize - 1;
 
                 tileEntities.Clear();
@@ -661,6 +662,9 @@ public sealed partial class PathfindingSystem
                         // WOLFGATE(NpcCrew) START: mark points held only by loose crates; flags carry over between points, this must not
                         var pointFlags = movable == true ? flags | PathfindingBreadcrumbFlag.Movable : flags;
                         // WOLFGATE END
+                        // WOLFGATE(Numob): a hazard tile keeps its flag on every point, for opt-in routes
+                        if (wgHazard)
+                            pointFlags |= PathfindingBreadcrumbFlag.Hazard;
 
                         var crumb = new PathfindingBreadcrumb()
                         {

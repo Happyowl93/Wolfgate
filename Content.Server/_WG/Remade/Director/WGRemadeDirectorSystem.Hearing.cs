@@ -62,6 +62,11 @@ public sealed partial class WGRemadeDirectorSystem
     {
         Noise(_transform.GetMapCoordinates(ent), ent.Comp.SoundGunshot == null ? QuietGunRange : GunRange);
 
+        // A suppressor swaps in a short-range sound rather than none.
+        var quiet = ent.Comp.SoundGunshotModified is not { } sound || sound.Params.MaxDistance <= QuietGunRange;
+        var heard = new WGGunHeardEvent(ent, args.User, quiet);
+        RaiseLocalEvent(ref heard);
+
         // Remade that dodge get to react to a shot going by close, which is no event of their own.
         if (args.ToCoordinates.IsValid(EntityManager))
             _abilities.NearMiss(args.User, _transform.ToMapCoordinates(args.ToCoordinates));

@@ -1,0 +1,14 @@
+namespace Content.Server._WG.Numob;
+
+/// <summary>Steers the mob toward the centre of its living allies in range when it flees or wanders.</summary>
+[RegisterComponent]
+public sealed partial class MobHerdComponent : Component
+{
+    /// <summary>How far away herd members still count towards the herd centre.</summary>
+    [DataField]
+    public float Range = 20f;
+
+    /// <summary>How strongly the mob is drawn to the herd centre. 0 turns it off.</summary>
+    [DataField]
+    public float Cohesion = 3f;
+}

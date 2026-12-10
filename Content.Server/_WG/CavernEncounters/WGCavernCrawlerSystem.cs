@@ -83,6 +83,7 @@ public sealed partial class WGCavernCrawlerSystem : EntitySystem
         foreach (var mob in _heard)
         {
             if (mob.Owner == ent.Owner || HasComp<WGCavernCrawlerComponent>(mob) || !_mobState.IsAlive(mob)
+                || _faction.IsEntityFriendly(ent.Owner, mob.Owner)
                 || !HasComp<InputMoverComponent>(mob) || !IsRunning(mob))
                 continue;
 

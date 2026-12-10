@@ -1,0 +1,35 @@
+using Content.Server.NPC;
+using Content.Server.NPC.HTN.Preconditions;
+
+namespace Content.Server._WG.Numob.HTN.Preconditions;
+
+/// <summary>Met when the mob's morale is in the given state.</summary>
+public sealed partial class MobMoralePrecondition : HTNPrecondition
+{
+    private MobMoraleSystem _morale = default!;
+
+    /// <summary>The morale state to match.</summary>
+    [DataField(required: true)]
+    public MobMoraleState State;
+
+    /// <summary>Also met by any worse state.</summary>
+    [DataField]
+    public bool OrWorse;
+
+    /// <summary>Met when the state doesn't match instead.</summary>
+    [DataField]
+    public bool Invert;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _morale = sysManager.GetEntitySystem<MobMoraleSystem>();
+    }
+
+    public override bool IsMet(NPCBlackboard blackboard)
+    {
+        var state = _morale.GetState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        var met = OrWorse ? state >= State : state == State;
+        return met != Invert;
+    }
+}

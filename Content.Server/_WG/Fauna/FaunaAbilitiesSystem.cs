@@ -2,6 +2,7 @@ using Content.Server.Interaction;
 using Content.Server.NPC.HTN;
 using Content.Shared.Actions;
 using Content.Shared.Damage;
+using Content.Shared.Magic.Events;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.NPC;
@@ -174,6 +175,16 @@ public sealed partial class FaunaAbilitiesSystem : EntitySystem
 
         if (ev == null)
             return false;
+
+        if (ev is ProjectileSpellEvent)
+        {
+            var attempt = new FaunaShotAttemptEvent(target,
+                _transform.GetMapCoordinates(uid),
+                _transform.GetMapCoordinates(target));
+            RaiseLocalEvent(uid, ref attempt);
+            if (attempt.Cancelled)
+                return false;
+        }
 
         _actions.PerformAction(uid, null, ability.ActionEnt!.Value, action, ev, _timing.CurTime, false);
         return ev.Handled;

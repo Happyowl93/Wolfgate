@@ -52,6 +52,10 @@ public sealed partial class PathfindingSystem
             return 0f;
         }
 
+        // WOLFGATE(Numob): opt-in paths pay extra to cross a hazard such as lava
+        if ((request.Flags & PathFlags.AvoidHazards) != 0x0 && (end.Data.Flags & PathfindingBreadcrumbFlag.Hazard) != 0x0)
+            modifier += WgHazardCost;
+
         if ((request.CollisionLayer & end.Data.CollisionMask) != 0x0 ||
             (request.CollisionMask & end.Data.CollisionLayer) != 0x0)
         {

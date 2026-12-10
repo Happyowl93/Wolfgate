@@ -1,0 +1,167 @@
+- type: localizedDataset
+  id: WGNumobBarkContact
+  values:
+    prefix: numob-bark-contact-
+    count: 5
+
+- type: localizedDataset
+  id: WGNumobBarkContactReply
+  values:
+    prefix: numob-bark-contact-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkLost
+  values:
+    prefix: numob-bark-lost-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkLostReply
+  values:
+    prefix: numob-bark-lost-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkRushed
+  values:
+    prefix: numob-bark-rushed-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkGun
+  values:
+    prefix: numob-bark-gun-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkManDown
+  values:
+    prefix: numob-bark-man-down-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkLastStanding
+  values:
+    prefix: numob-bark-last-standing-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkLeaderDown
+  values:
+    prefix: numob-bark-leader-down-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkRally
+  values:
+    prefix: numob-bark-rally-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkFallBack
+  values:
+    prefix: numob-bark-fall-back-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkFlee
+  values:
+    prefix: numob-bark-flee-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkHit
+  values:
+    prefix: numob-bark-hit-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkHitReply
+  values:
+    prefix: numob-bark-hit-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkGrenade
+  values:
+    prefix: numob-bark-grenade-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkFlank
+  values:
+    prefix: numob-bark-flank-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkFlankReply
+  values:
+    prefix: numob-bark-flank-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkNoCover
+  values:
+    prefix: numob-bark-no-cover-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkReload
+  values:
+    prefix: numob-bark-reload-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkDry
+  values:
+    prefix: numob-bark-dry-
+    count: 3
+
+- type: localizedDataset
+  id: WGNumobBarkReloadReply
+  values:
+    prefix: numob-bark-reload-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkSearch
+  values:
+    prefix: numob-bark-search-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkSearchReply
+  values:
+    prefix: numob-bark-search-reply-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkClear
+  values:
+    prefix: numob-bark-clear-
+    count: 4
+
+- type: localizedDataset
+  id: WGNumobBarkPunkContact
+  values:
+    prefix: numob-bark-punk-contact-
+    count: 3
+
+- type: localizedDataset
+  id: WGNumobBarkPunkManDown
+  values:
+    prefix: numob-bark-punk-man-down-
+    count: 3
+
+- type: localizedDataset
+  id: WGNumobBarkPunkFlee
+  values:
+    prefix: numob-bark-punk-flee-
+    count: 3
+
+- type: localizedDataset
+  id: WGNumobBarkPunkReload
+  values:
+    prefix: numob-bark-punk-reload-
+    count: 3

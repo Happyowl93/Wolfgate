@@ -1,0 +1,152 @@
+using Content.Server.NPC;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Systems;
+using Content.Shared.CombatMode;
+using Robust.Shared.Map;
+using Robust.Shared.Timing;
+
+namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
+
+/// <summary>Walks to a point and, with a loaded gun, fires at the mob's visible hostile the whole way.</summary>
+public sealed partial class MobFireMoveOperator : HTNOperator, IHtnConditionalShutdown
+{
+    [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    private NumobSystem _ai = default!;
+    private NPCSteeringSystem _steering = default!;
+    private SharedTransformSystem _transform = default!;
+
+    private static readonly TimeSpan SightHold = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>When the move's steering stops.</summary>
+    [DataField]
+    public HTNPlanState ShutdownState { get; private set; } = HTNPlanState.TaskFinished;
+
+    /// <summary>Blackboard key of the coordinates to move to.</summary>
+    [DataField(required: true)]
+    public string TargetKey = default!;
+
+    /// <summary>Blackboard key of a path found while planning.</summary>
+    [DataField]
+    public string PathfindKey = NPCBlackboard.PathfindKey;
+
+    /// <summary>Blackboard key of how close counts as arrived.</summary>
+    [DataField]
+    public string RangeKey = "MovementRange";
+
+    /// <summary>Blackboard key of the time spent walking.</summary>
+    [DataField]
+    public string TimerKey = "FireMoveTimer";
+
+    /// <summary>Blackboard key set when the target is reached by moving straight at it, off a grid.</summary>
+    [DataField]
+    public string DirectMoveKey = "DirectMoveTarget";
+
+    /// <summary>Ends the move once the mob sees its target.</summary>
+    [DataField]
+    public bool StopOnLineOfSight;
+
+    /// <summary>Removes the target coordinates from the blackboard when the move ends.</summary>
+    [DataField]
+    public bool RemoveKeyOnFinish = true;
+
+    /// <summary>The walk fails after this many seconds.</summary>
+    [DataField]
+    public float Timeout = 12f;
+
+    /// <summary>The decision written to the mob's log when the walk starts.</summary>
+    [DataField]
+    public MobDecisionKind Decision = MobDecisionKind.None;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _steering = sysManager.GetEntitySystem<NPCSteeringSystem>();
+        _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
+    }
+
+    public override void Startup(NPCBlackboard blackboard)
+    {
+        base.Startup(blackboard);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        blackboard.SetValue(TimerKey, _timing.CurTime + TimeSpan.FromSeconds(Timeout));
+        if (!blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var coordinates, _entManager)
+            || _entManager.Deleted(coordinates.EntityId))
+            return;
+
+        var steering = _steering.Register(owner, coordinates);
+        steering.ArriveOnLineOfSight = StopOnLineOfSight;
+        if (blackboard.TryGetValue<float>(RangeKey, out var range, _entManager))
+            steering.Range = range;
+
+        if (blackboard.TryGetValue<PathResultEvent>(PathfindKey, out var result, _entManager))
+        {
+            steering.DirectMove = false;
+            var own = _transform.GetMapCoordinates(owner);
+            _steering.PrunePath(owner, own, _transform.ToMapCoordinates(coordinates).Position - own.Position, result.Path);
+            steering.CurrentPath = new Queue<PathPoly>(result.Path);
+        }
+        else if (blackboard.TryGetValue<bool>(DirectMoveKey, out var direct, _entManager) && direct)
+        {
+            steering.DirectMove = true;
+        }
+
+        if (Decision != MobDecisionKind.None)
+            _ai.Log(owner, Decision);
+    }
+
+    public void ConditionalShutdown(NPCBlackboard blackboard)
+    {
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        _steering.Unregister(owner);
+        StopFiring(owner);
+        blackboard.Remove<TimeSpan>(TimerKey);
+        blackboard.Remove<bool>(DirectMoveKey);
+        blackboard.Remove<PathResultEvent>(PathfindKey);
+        if (RemoveKeyOnFinish)
+            blackboard.Remove<EntityCoordinates>(TargetKey);
+    }
+
+    private void StopFiring(EntityUid owner)
+    {
+        if (_entManager.RemoveComponent<NPCRangedCombatComponent>(owner))
+            _entManager.System<SharedCombatModeSystem>().SetInCombatMode(owner, false);
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!_entManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering))
+            return HTNOperatorStatus.Failed;
+
+        if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(TimerKey, _entManager))
+            return HTNOperatorStatus.Failed;
+
+        var armed = _ai.HasGun(owner) && !_ai.HasEmptyGun(owner);
+        if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            && senses.Hostile is { } hostile
+            && senses.HostileVisible
+            && armed)
+        {
+            var ranged = _entManager.EnsureComponent<NPCRangedCombatComponent>(owner);
+            ranged.Target = hostile;
+            if (blackboard.TryGetValue<float>(NPCBlackboard.RotateSpeed, out var rotSpeed, _entManager))
+                ranged.RotationSpeed = new Angle(rotSpeed);
+        }
+        else if (!armed || senses == null || _timing.CurTime - senses.LastSeen > SightHold)
+        {
+            StopFiring(owner);
+        }
+
+        return steering.Status switch
+        {
+            SteeringStatus.InRange => HTNOperatorStatus.Finished,
+            SteeringStatus.NoPath => HTNOperatorStatus.Failed,
+            _ => HTNOperatorStatus.Continuing,
+        };
+    }
+}

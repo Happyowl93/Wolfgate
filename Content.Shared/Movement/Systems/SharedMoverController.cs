@@ -364,6 +364,14 @@ public abstract partial class SharedMoverController : VirtualController
                 var soundModifier = mover.Sprinting ? InputMoverComponent.SprintingSoundModifier
                     : InputMoverComponent.WalkingSoundModifier;
 
+                // WOLFGATE(Numob) START: mobs hear sprinting footsteps
+                if (mover.Sprinting && !Timing.InPrediction)
+                {
+                    var wgStep = new Content.Shared._WG.Numob.MobFootstepEvent(uid);
+                    RaiseLocalEvent(ref wgStep);
+                }
+                // WOLFGATE END
+
                 var audioParams = sound.Params
                     .WithVolume(sound.Params.Volume + soundModifier)
                     .WithVariation(sound.Params.Variation ?? mobMover.FootstepVariation);

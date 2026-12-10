@@ -1,0 +1,257 @@
+using Content.Shared.GameTicking;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory;
+using Content.Shared.Item;
+using Content.Shared.Whitelist;
+using Robust.Shared.Containers;
+using Robust.Shared.Timing;
+using Content.Shared.Damage;
+using Content.Server.Medical.Components;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Ranged.Components;
+
+namespace Content.Server._WG.Numob;
+
+/// <summary>Finds items a mob carries or sees that pass a whitelist, and tracks rejects and throw cooldowns.</summary>
+public sealed partial class MobItemUseSystem : EntitySystem
+{
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private EntityWhitelistSystem _whitelist = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private const int SweepAt = 64;
+
+    private readonly HashSet<Entity<ItemComponent>> _items = new();
+    private readonly Dictionary<EntityUid, TimeSpan> _thrownAt = new();
+    private readonly List<EntityWhitelist> _expiredSearches = new();
+    private readonly List<EntityUid> _expired = new();
+
+    /// <summary>Set around a search. Above zero, skips any gun and any melee weapon with less total damage.</summary>
+    public float MinMeleeDamage;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+
+        SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
+        SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
+        SubscribeLocalEvent<MeleeWeaponComponent, MobItemCandidateEvent>(OnMeleeCandidate);
+    }
+
+    private void OnMeleeCandidate(Entity<MeleeWeaponComponent> ent, ref MobItemCandidateEvent args)
+    {
+        if (MinMeleeDamage > 0f
+            && (HasComp<GunComponent>(ent) || ent.Comp.Damage.GetTotal().Float() < MinMeleeDamage))
+            args.Cancelled = true;
+    }
+
+    /// <summary>True when the mob holds or wears an item that passes the whitelist.</summary>
+    public bool Carries(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist)
+    {
+        return Search(ent, whitelist, false, out _);
+    }
+
+    private void OnHealingCandidate(Entity<HealingComponent> ent, ref MobItemCandidateEvent args)
+    {
+        if (ent.Comp.DamageContainers is { } containers
+            && TryComp<DamageableComponent>(args.User, out var damageable)
+            && damageable.DamageContainerID is { } container
+            && !containers.Contains(container))
+            args.Cancelled = true;
+    }
+
+    private void OnHyposprayCandidate(Entity<HyposprayComponent> ent, ref MobItemCandidateEvent args)
+    {
+        if (!_solutions.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out _, out var solution) || solution.Volume <= 0)
+            args.Cancelled = true;
+    }
+
+    /// <summary>
+    /// Finds an item that passes the whitelist. A failed search waits out its cooldown, which it starts unless
+    /// <paramref name="remember"/> is false.
+    /// </summary>
+    public bool TryFindItem(
+        Entity<MobItemUseComponent> ent,
+        EntityWhitelist whitelist,
+        bool allowGround,
+        out EntityUid item,
+        bool remember = true)
+    {
+        item = default;
+        var now = _timing.CurTime;
+        if (ent.Comp.FailedSearches.TryGetValue(whitelist, out var until) && now < until
+            || !TryComp<HandsComponent>(ent, out var hands)
+            || hands.Count == 0)
+            return false;
+
+        if (Search(ent, whitelist, allowGround, out item))
+            return true;
+
+        if (!remember)
+            return false;
+
+        _expiredSearches.Clear();
+        foreach (var (key, expires) in ent.Comp.FailedSearches)
+        {
+            if (now >= expires)
+                _expiredSearches.Add(key);
+        }
+
+        foreach (var key in _expiredSearches)
+        {
+            ent.Comp.FailedSearches.Remove(key);
+        }
+
+        _expiredSearches.Clear();
+        ent.Comp.FailedSearches[whitelist] = now + ent.Comp.Cooldown;
+        return false;
+    }
+
+    /// <summary>Checks held items, then worn items two levels deep, then the nearest visible floor item.</summary>
+    private bool Search(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, bool allowGround, out EntityUid item)
+    {
+        foreach (var held in _hands.EnumerateHeld(ent.Owner))
+        {
+            if (!IsCandidate(ent, whitelist, held))
+                continue;
+
+            item = held;
+            return true;
+        }
+
+        if (_inventory.TryGetContainerSlotEnumerator(ent.Owner, out var slots))
+        {
+            while (slots.MoveNext(out var slot))
+            {
+                foreach (var worn in slot.ContainedEntities)
+                {
+                    if (TryFindInside(ent, whitelist, worn, 2, out item))
+                        return true;
+                }
+            }
+        }
+
+        item = default;
+        if (!allowGround)
+            return false;
+
+        var own = _transform.GetMapCoordinates(ent);
+        var nearest = ent.Comp.SearchRange;
+        var found = false;
+        _items.Clear();
+        _lookup.GetEntitiesInRange(own, ent.Comp.SearchRange, _items, LookupFlags.Uncontained);
+
+        foreach (var candidate in _items)
+        {
+            var position = _transform.GetMapCoordinates(candidate);
+            var distance = (position.Position - own.Position).Length();
+            if (distance > nearest
+                || _container.IsEntityInContainer(candidate)
+                || !IsCandidate(ent, whitelist, candidate)
+                || !_senses.CanSee(own, position))
+                continue;
+
+            nearest = distance;
+            item = candidate;
+            found = true;
+        }
+
+        return found;
+    }
+
+    /// <summary>Checks the entity, then its containers down to the given depth.</summary>
+    private bool TryFindInside(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, EntityUid uid, int depth, out EntityUid item)
+    {
+        item = uid;
+        if (IsCandidate(ent, whitelist, uid))
+            return true;
+
+        if (depth <= 0 || !TryComp<ContainerManagerComponent>(uid, out var manager))
+            return false;
+
+        foreach (var container in _container.GetAllContainers(uid, manager))
+        {
+            foreach (var child in container.ContainedEntities)
+            {
+                if (TryFindInside(ent, whitelist, child, depth - 1, out item))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Makes the mob skip the item for its reject time.</summary>
+    public void Reject(EntityUid uid, EntityUid item)
+    {
+        if (!TryComp<MobItemUseComponent>(uid, out var comp))
+            return;
+
+        comp.Rejected = item;
+        comp.RejectedUntil = _timing.CurTime + comp.RejectTime;
+    }
+
+    /// <summary>True when the item's outermost container belongs to the mob.</summary>
+    public bool IsCarried(EntityUid uid, EntityUid item)
+    {
+        return Exists(item) && _container.TryGetOuterContainer(item, Transform(item), out var container) && container.Owner == uid;
+    }
+
+    /// <summary>True when no mob's throw cooldown on the target is running.</summary>
+    public bool CanThrowAt(EntityUid target)
+    {
+        return !_thrownAt.TryGetValue(target, out var until) || _timing.CurTime >= until;
+    }
+
+    /// <summary>Starts the mob's throw cooldown on the target, clearing expired ones once the list grows.</summary>
+    public void MarkThrown(EntityUid uid, EntityUid target)
+    {
+        if (!TryComp<MobItemUseComponent>(uid, out var comp))
+            return;
+
+        var now = _timing.CurTime;
+        if (_thrownAt.Count >= SweepAt)
+        {
+            _expired.Clear();
+            foreach (var (key, until) in _thrownAt)
+            {
+                if (now >= until)
+                    _expired.Add(key);
+            }
+
+            foreach (var key in _expired)
+            {
+                _thrownAt.Remove(key);
+            }
+        }
+
+        _thrownAt[target] = now + comp.ThrowCooldown;
+    }
+
+    /// <summary>True when the item passes the whitelist, isn't rejected and no handler cancels it.</summary>
+    private bool IsCandidate(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, EntityUid item)
+    {
+        if (ent.Comp.Rejected == item && _timing.CurTime < ent.Comp.RejectedUntil
+            || !_whitelist.IsWhitelistPass(whitelist, item))
+            return false;
+
+        var ev = new MobItemCandidateEvent(ent.Owner);
+        RaiseLocalEvent(item, ref ev);
+        return !ev.Cancelled;
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _thrownAt.Clear();
+    }
+}

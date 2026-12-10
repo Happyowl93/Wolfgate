@@ -1,0 +1,275 @@
+using Content.Shared.GameTicking;
+using Content.Server.NPC.Pathfinding;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC;
+using Content.Shared.NPC.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
+using System.Diagnostics.CodeAnalysis;
+
+namespace Content.Server._WG.Numob;
+
+/// <summary>One shared search around the place a hostile was last seen or heard.</summary>
+public sealed class MobSearchState
+{
+    /// <summary>The search's id, stored on each member.</summary>
+    public int Id;
+    /// <summary>The grid the search is on.</summary>
+    public EntityUid Grid;
+    /// <summary>The tile the search spreads from.</summary>
+    public Vector2i OriginTile;
+    /// <summary>Where the hostile was last seen or heard.</summary>
+    public MapCoordinates Origin;
+
+    /// <summary>Set by a loud alert, which sends more searchers and makes them run.</summary>
+    public bool Loud;
+    /// <summary>Whether a member has reached the origin.</summary>
+    public bool OriginVisited;
+
+    /// <summary>When the search ends and stops taking members.</summary>
+    public TimeSpan Until;
+
+    /// <summary>When the search is dropped, after its last member's time ends.</summary>
+    public TimeSpan Expires;
+
+    /// <summary>Reachable tiles around the origin with their step count, built on first use.</summary>
+    public List<(Vector2i Tile, int Step)>? Field;
+
+    /// <summary>Direction the hostile was moving when it was lost, or zero.</summary>
+    public System.Numerics.Vector2 Heading;
+
+    /// <summary>Tiles some member has already looked at.</summary>
+    public readonly HashSet<Vector2i> Searched = new();
+    public readonly List<EntityUid> Members = new();
+}
+
+/// <summary>Groups nearby mobs into shared searches, picks who searches or holds, and builds the area.</summary>
+public sealed partial class MobSearchSystem : EntitySystem
+{
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobHazardSystem _hazard = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private MobSquadSystem _squad = default!;
+    [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private PathfindingSystem _pathfinding = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private static readonly Vector2i[] Directions = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
+    private readonly Dictionary<int, MobSearchState> _searches = new();
+    private readonly List<int> _expired = new();
+    private int _nextId;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+    }
+
+    /// <summary>Moves the origin of every search on a ship that moved.</summary>
+    public void Carry(EntityUid grid, MobCarrySystem carry, GridPose pose)
+    {
+        foreach (var state in _searches.Values)
+        {
+            if (state.Grid == grid)
+                carry.Carry(ref state.Origin, pose);
+        }
+    }
+
+    /// <summary>Adds the mob to a friendly search near the origin, or starts one, and gives it a role.</summary>
+    public void Join(Entity<MobSearchComponent> ent, MapCoordinates origin, bool loud)
+    {
+        var now = _timing.CurTime;
+        if (!_ai.CanReach(ent, origin)
+            || !_map.TryFindGridAt(origin, out var gridUid, out var grid)
+            || !_ai.IsInsideLeash(ent, gridUid, origin))
+            return;
+
+        MobSearchState? state = null;
+        foreach (var other in _searches.Values)
+        {
+            if (now >= other.Until
+                || other.Grid != gridUid
+                || (other.Origin.Position - origin.Position).Length() > ent.Comp.MergeRange
+                || other.Members.Count > 0 && other.Members[0] != ent.Owner && !_faction.IsEntityFriendly(ent.Owner, other.Members[0]))
+                continue;
+
+            state = other;
+            break;
+        }
+
+        if (state != null && ent.Comp.Search == state.Id && now < ent.Comp.Until)
+        {
+            state.Loud |= loud;
+            return;
+        }
+
+        if (state == null)
+        {
+            Sweep(now);
+            state = new MobSearchState
+            {
+                Id = ++_nextId,
+                Grid = gridUid,
+                OriginTile = _map.WorldToTile(gridUid, grid, origin.Position),
+                Origin = origin,
+                Until = now + TimeSpan.FromSeconds(_random.NextFloat(ent.Comp.DurationMin, ent.Comp.DurationMax)),
+            };
+            state.Expires = state.Until;
+            if (TryComp<MobSensesComponent>(ent, out var senses) && (now - senses.LostAt).TotalSeconds <= ent.Comp.HeadingMemory)
+                state.Heading = senses.LostHeading;
+
+            _searches[state.Id] = state;
+            _bark.TryBark(ent, MobBarkKind.Search);
+        }
+
+        state.Loud |= loud;
+
+        // Dead members never call End, so drop them here before they stretch the stagger.
+        state.Members.RemoveAll(member => member != ent.Owner && !_mobState.IsAlive(member));
+        var searchers = 0;
+        foreach (var member in state.Members)
+        {
+            if (member != ent.Owner
+                && _mobState.IsAlive(member)
+                && TryComp<MobSearchComponent>(member, out var other)
+                && other.Search == state.Id
+                && other.Role == MobSearchRole.Search
+                && now < other.Until)
+                searchers++;
+        }
+
+        if (ent.Comp.Search != state.Id && _searches.TryGetValue(ent.Comp.Search, out var old))
+            old.Members.Remove(ent);
+
+        if (!state.Members.Contains(ent))
+            state.Members.Add(ent);
+
+        ent.Comp.Search = state.Id;
+        ent.Comp.Role = searchers < (state.Loud ? ent.Comp.SearchersLoud : ent.Comp.SearchersQuiet) && !_squad.NeedsRest(ent)
+            ? MobSearchRole.Search
+            : MobSearchRole.Hold;
+        ent.Comp.Walking = ent.Comp.Role == MobSearchRole.Search && !state.Loud;
+        ent.Comp.Until = state.Until + ent.Comp.Stagger * (state.Members.Count - 1);
+        if (ent.Comp.Until > state.Expires)
+            state.Expires = ent.Comp.Until;
+
+        _ai.Log(ent, ent.Comp.Role == MobSearchRole.Search ? MobDecisionKind.SearchJoin : MobDecisionKind.HoldJoin, origin, state.Id);
+    }
+
+    /// <summary>Gets the mob's current search, ending its part in it once its time is up.</summary>
+    public bool TryGetSearch(Entity<MobSearchComponent> ent, [NotNullWhen(true)] out MobSearchState? state)
+    {
+        state = null;
+        if (ent.Comp.Search == 0)
+            return false;
+
+        if (_timing.CurTime < ent.Comp.Until && _searches.TryGetValue(ent.Comp.Search, out state))
+            return true;
+
+        End(ent);
+        return false;
+    }
+
+    /// <summary>Takes the mob out of its search.</summary>
+    public void End(Entity<MobSearchComponent> ent)
+    {
+        if (ent.Comp.Search == 0)
+            return;
+
+        if (ent.Comp.Role == MobSearchRole.Search)
+            _bark.TryBark(ent, MobBarkKind.Clear);
+
+        _ai.Log(ent, MobDecisionKind.SearchEnd, null, ent.Comp.Search);
+        if (_searches.TryGetValue(ent.Comp.Search, out var state))
+            state.Members.Remove(ent);
+
+        ent.Comp.Search = 0;
+        ent.Comp.Role = MobSearchRole.None;
+        ent.Comp.Walking = false;
+        Sweep(_timing.CurTime);
+    }
+
+    /// <summary>Gets the search's reachable tiles with their step count, flood filling them on first call.</summary>
+    public List<(Vector2i Tile, int Step)> GetField(MobSearchState state, Entity<MobSearchComponent> ent)
+    {
+        if (state.Field != null)
+            return state.Field;
+
+        var field = new List<(Vector2i Tile, int Step)>();
+        state.Field = field;
+        if (!TryComp<MapGridComponent>(state.Grid, out var grid))
+            return field;
+
+        var doors = HasComp<MobDoorUseComponent>(ent);
+        var visited = new HashSet<Vector2i> { state.OriginTile };
+        var frontier = new List<Vector2i> { state.OriginTile };
+        var next = new List<Vector2i>();
+        for (var step = 1; step <= ent.Comp.Steps && frontier.Count > 0; step++)
+        {
+            next.Clear();
+            foreach (var tile in frontier)
+            {
+                if (next.Count >= ent.Comp.TilesPerStep)
+                    break;
+
+                foreach (var direction in Directions)
+                {
+                    var neighbour = tile + direction;
+                    if (!visited.Add(neighbour)
+                        || _pathfinding.GetPoly(_map.GridTileToLocal(state.Grid, grid, neighbour)) is not { } poly
+                        || !poly.Data.IsFreeSpace && (!doors || poly.Data.Flags != PathfindingBreadcrumbFlag.Door || !poly.Data.Damage.Equals(0f))
+                        || _hazard.IsHazard(ent.Owner, state.Grid, neighbour))
+                        continue;
+
+                    next.Add(neighbour);
+                    field.Add((neighbour, step));
+                }
+            }
+
+            (frontier, next) = (next, frontier);
+        }
+
+        return field;
+    }
+
+    /// <summary>Marks the tile and its eight neighbours as searched.</summary>
+    public void MarkSeen(MobSearchState state, Vector2i tile)
+    {
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                state.Searched.Add(tile + new Vector2i(dx, dy));
+            }
+        }
+    }
+
+    /// <summary>Drops expired searches.</summary>
+    private void Sweep(TimeSpan now)
+    {
+        _expired.Clear();
+        foreach (var (id, state) in _searches)
+        {
+            if (now >= state.Expires)
+                _expired.Add(id);
+        }
+
+        foreach (var id in _expired)
+        {
+            _searches.Remove(id);
+        }
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _searches.Clear();
+    }
+}

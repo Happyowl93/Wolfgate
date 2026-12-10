@@ -113,6 +113,13 @@ namespace Content.Client.Entry
             _prototypeManager.RegisterIgnore("holiday");
             _prototypeManager.RegisterIgnore("htnCompound");
             _prototypeManager.RegisterIgnore("htnPrimitive");
+            // WOLFGATE(Numob) START: numob prototypes are server-only
+            _prototypeManager.RegisterIgnore("mobFamily");
+            _prototypeManager.RegisterIgnore("mobConvertRoots");
+            _prototypeManager.RegisterIgnore("mobTrait");
+            _prototypeManager.RegisterIgnore("mobWeaponKit");
+            _prototypeManager.RegisterIgnore("mobHazardSet");
+            // WOLFGATE END
             _prototypeManager.RegisterIgnore("gameMap");
             _prototypeManager.RegisterIgnore("gameMapPool");
             _prototypeManager.RegisterIgnore("lobbyBackground");

@@ -472,6 +472,11 @@ namespace Content.Server.NPC.Pathfinding
                 flags |= PathFlags.Shoving;
             // WOLFGATE END
 
+            // WOLFGATE(Numob) START: opt-in NPCs route round hazards such as lava.
+            if (blackboard.TryGetValue<bool>(WgAvoidHazardsKey, out var avoid, EntityManager) && avoid)
+                flags |= PathFlags.AvoidHazards;
+            // WOLFGATE END
+
             if (blackboard.TryGetValue<bool>(NPCBlackboard.NavPry, out var pry, EntityManager) && pry)
             {
                 flags |= PathFlags.Prying;

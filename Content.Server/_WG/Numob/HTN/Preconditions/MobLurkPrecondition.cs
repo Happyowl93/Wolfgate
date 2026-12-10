@@ -1,0 +1,21 @@
+using Content.Server.NPC;
+using Content.Server.NPC.HTN.Preconditions;
+
+namespace Content.Server._WG.Numob.HTN.Preconditions;
+
+/// <summary>Met while the mob lurks out of its hostile's sight.</summary>
+public sealed partial class MobLurkPrecondition : HTNPrecondition
+{
+    private MobLurkSystem _lurk = default!;
+
+    public override void Initialize(IEntitySystemManager sysManager)
+    {
+        base.Initialize(sysManager);
+        _lurk = sysManager.GetEntitySystem<MobLurkSystem>();
+    }
+
+    public override bool IsMet(NPCBlackboard blackboard)
+    {
+        return _lurk.ShouldLurk(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+    }
+}

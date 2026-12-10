@@ -1,0 +1,427 @@
+using Robust.Shared.Map;
+using System.Numerics;
+
+namespace Content.Server._WG.Numob;
+
+/// <summary>What a mob sees, hears and remembers of hostiles, alerts and allies.</summary>
+[RegisterComponent]
+public sealed partial class MobSensesComponent : Component
+{
+    /// <summary>How far the mob's alert reaches allies. Zero or less turns alerting off.</summary>
+    [DataField]
+    public float AlertRange = 10f;
+
+    /// <summary>How far the mob hears a loud sound in the open. Zero or less turns hearing off.</summary>
+    [DataField]
+    public float HearingRange = 15f;
+
+    /// <summary>Above zero, replaces the HTN vision and aggro ranges.</summary>
+    [DataField]
+    public float VisionRange;
+
+    /// <summary>A hostile stealthed past this is not seen.</summary>
+    [DataField]
+    public float StealthThreshold = 0.5f;
+
+    /// <summary>Which allies hear the mob's alert.</summary>
+    [DataField]
+    public MobAlertMode AlertMode;
+
+    /// <summary>Range for counting allies and passing glances on.</summary>
+    [DataField]
+    public float AllyRange = 8f;
+
+    /// <summary>Seconds between idle glances, from min to max. A max of zero turns glances off.</summary>
+    [DataField]
+    public float GlanceMin = 15f;
+
+    /// <summary>Most seconds between idle glances.</summary>
+    [DataField]
+    public float GlanceMax = 25f;
+
+    /// <summary>How far the mob looks for something to glance at.</summary>
+    [DataField]
+    public float GlanceRange = 8f;
+
+    /// <summary>How recent an ally's glance must be for the mob to look the same way.</summary>
+    [DataField]
+    public TimeSpan GlanceFollow = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long the mob remembers who attacked it.</summary>
+    [DataField]
+    public TimeSpan ThreatMemory = TimeSpan.FromSeconds(6);
+
+    /// <summary>How long an alert lasts.</summary>
+    [DataField]
+    public TimeSpan AlertMemory = TimeSpan.FromSeconds(20);
+
+    /// <summary>How long the mob remembers a hostile after last seeing it.</summary>
+    [DataField]
+    public TimeSpan HostileMemory = TimeSpan.FromSeconds(15);
+
+    /// <summary>Shortest time between two alerts the mob sends, and between two loud sounds it reacts to.</summary>
+    [DataField]
+    public TimeSpan AlertCooldown = TimeSpan.FromSeconds(3);
+
+    /// <summary>Time between sense passes while the mob has no hostile or alert.</summary>
+    [DataField]
+    public TimeSpan SenseInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Degrees of the cone around the mob's facing in which it notices hostiles. 0 is all round.</summary>
+    [DataField]
+    public float VisionAngle = 200f;
+
+    /// <summary>A hostile this close is noticed whichever way the mob faces.</summary>
+    [DataField]
+    public float CloseRange = 2.5f;
+
+    /// <summary>Seconds of clear sight to notice a hostile beside the mob, and one at its vision's edge.</summary>
+    [DataField]
+    public float NoticeNear = 0.3f;
+
+    /// <summary>Seconds of clear sight to notice a hostile at the edge of the mob's vision.</summary>
+    [DataField]
+    public float NoticeFar = 1.2f;
+
+    /// <summary>Awareness at which the mob goes to look. At 1 the hostile is known.</summary>
+    [DataField]
+    public float SuspectAt = 0.35f;
+
+    /// <summary>Awareness lost per second while the hostile is not in sight.</summary>
+    [DataField]
+    public float AwarenessDecay = 0.4f;
+
+    /// <summary>Sight multiplier for a hostile in the dark, standing still, sprinting or lying down.</summary>
+    [DataField]
+    public float DarkFactor = 0.5f;
+
+    /// <summary>Sight multiplier for a hostile standing still.</summary>
+    [DataField]
+    public float StillFactor = 0.7f;
+
+    /// <summary>Sight multiplier for a sprinting hostile.</summary>
+    [DataField]
+    public float SprintFactor = 1.3f;
+
+    /// <summary>Sight multiplier for a hostile lying down.</summary>
+    [DataField]
+    public float DownFactor = 0.6f;
+
+    /// <summary>How far a light is looked for around a hostile.</summary>
+    [DataField]
+    public float LightRange = 8f;
+
+    /// <summary>Awareness a quiet sound adds for the one who made it.</summary>
+    [DataField]
+    public float HeardAwareness = 0.5f;
+
+    /// <summary>Hearing range is multiplied by this for each wall between the mob and the sound.</summary>
+    [DataField]
+    public float WallHearing = 0.7f;
+
+    /// <summary>A failed path to a hostile is forgotten after this, so the mob tries again.</summary>
+    [DataField]
+    public TimeSpan NoPathMemory = TimeSpan.FromSeconds(2);
+
+    /// <summary>How close each unknown hostile is to being noticed, from 0 to 1.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, float> Awareness = new();
+
+    /// <summary>Which way the hostile was moving when the mob lost it.</summary>
+    [ViewVariables]
+    public Vector2 LostHeading;
+
+    /// <summary>When the mob lost the hostile.</summary>
+    [ViewVariables]
+    public TimeSpan LostAt;
+
+    /// <summary>Time between sense passes while the mob has a hostile or an alert.</summary>
+    [DataField]
+    public TimeSpan ContactSenseInterval = TimeSpan.FromSeconds(0.2);
+
+    /// <summary>Set when the mob should replan at once. Cleared when its plan is next asked for.</summary>
+    [ViewVariables]
+    public bool Rethink;
+
+    /// <summary>Speed toward the mob at which a hostile within rush range counts as rushing.</summary>
+    [DataField]
+    public float RushSpeed = 2.5f;
+
+    /// <summary>A hostile farther than this never counts as rushing.</summary>
+    [DataField]
+    public float RushRange = 8f;
+
+    /// <summary>How long the mob stays rushed after the last rush.</summary>
+    [DataField]
+    public TimeSpan RushHold = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long the hostile must be out of sight before the mob calls it lost.</summary>
+    [DataField]
+    public TimeSpan LostGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long the mob stays on guard after it last had a hostile. Zero turns guarding off.</summary>
+    [DataField]
+    public TimeSpan GuardTime;
+
+    /// <summary>The mob stays on guard until this time.</summary>
+    [ViewVariables]
+    public TimeSpan GuardUntil;
+
+    /// <summary>How long the mob keeps tracking an unseen hostile's real position.</summary>
+    [DataField]
+    public TimeSpan Intuition = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long after a loud sound or an attack a lost hostile still raises a loud alert.</summary>
+    [DataField]
+    public TimeSpan LoudMemory = TimeSpan.FromSeconds(20);
+
+    /// <summary>Seconds before the mob alerts allies to a new hostile, or an ally follows its glance.</summary>
+    [DataField]
+    public float CalloutDelayMin = 0.5f;
+
+    /// <summary>Most seconds before the mob alerts allies to a new hostile.</summary>
+    [DataField]
+    public float CalloutDelayMax = 1f;
+
+    /// <summary>Score bonus for a hostile the mob sees.</summary>
+    [DataField]
+    public float VisibleWeight = 0.5f;
+
+    /// <summary>Score bonus for damage the hostile dealt, full at the damage scale.</summary>
+    [DataField]
+    public float DamageWeight = 0.5f;
+
+    /// <summary>Damage dealt at which <see cref="DamageWeight"/> is given in full.</summary>
+    [DataField]
+    public float DamageScale = 30f;
+
+    /// <summary>Damage a hostile dealt that the mob forgets per second.</summary>
+    [DataField]
+    public float DamageDecay = 5f;
+
+    /// <summary>Score taken off a hostile per ally already focused on it.</summary>
+    [DataField]
+    public float CrowdWeight = 0.15f;
+
+    /// <summary>Score bonus for the hostile the mob already focuses on.</summary>
+    [DataField]
+    public float StickWeight = 0.25f;
+
+    /// <summary>Taken off a hostile's score while an ally stands in the mob's line of fire to it.</summary>
+    [DataField]
+    public float BlockedWeight = 2f;
+
+    /// <summary>Hostiles the mob knows of, best score first.</summary>
+    [ViewVariables]
+    public List<MobKnownHostile> Known = new();
+
+    /// <summary>How many hostiles the mob knows of.</summary>
+    [ViewVariables]
+    public int Hostiles;
+
+    /// <summary>Known hostiles with guns on the mob's map, skipping those outside a hard leash.</summary>
+    [ViewVariables]
+    public int Guns;
+
+    /// <summary>When the last sense pass ran.</summary>
+    [ViewVariables]
+    public TimeSpan LastSense;
+
+    /// <summary>The mob counts as rushed until this time.</summary>
+    [ViewVariables]
+    public TimeSpan RushedUntil;
+
+    /// <summary>When the mob alerts allies to the hostile it just saw.</summary>
+    [ViewVariables]
+    public TimeSpan CalloutAt;
+
+    /// <summary>The mob has called out that it lost its hostile, and not seen it since.</summary>
+    [ViewVariables]
+    public bool LostCalled;
+
+    /// <summary>Who last attacked the mob.</summary>
+    [ViewVariables]
+    public EntityUid? Threat;
+
+    /// <summary>Where the last attacker was when it attacked.</summary>
+    [ViewVariables]
+    public MapCoordinates ThreatPosition = MapCoordinates.Nullspace;
+
+    /// <summary>The mob remembers its last attacker until this time.</summary>
+    [ViewVariables]
+    public TimeSpan ThreatUntil;
+
+    /// <summary>Where the current alert points.</summary>
+    [ViewVariables]
+    public MapCoordinates AlertPosition = MapCoordinates.Nullspace;
+
+    /// <summary>When the current alert ends.</summary>
+    [ViewVariables]
+    public TimeSpan AlertUntil;
+
+    /// <summary>How strong the current alert is.</summary>
+    [ViewVariables]
+    public MobAlertKind AlertKind;
+
+    /// <summary>A lost hostile still raises a loud alert until this time.</summary>
+    [ViewVariables]
+    public TimeSpan LoudUntil;
+
+    /// <summary>The hostile the mob last failed to find a path to.</summary>
+    [ViewVariables]
+    public EntityUid? NoPath;
+
+    /// <summary>Where that hostile was when the path failed.</summary>
+    [ViewVariables]
+    public MapCoordinates NoPathPosition = MapCoordinates.Nullspace;
+
+    /// <summary>When the path failed.</summary>
+    [ViewVariables]
+    public TimeSpan NoPathAt;
+
+    /// <summary>Earliest time the mob sends its next alert.</summary>
+    [ViewVariables]
+    public TimeSpan NextAlert;
+
+    /// <summary>Aggro an ally's alert gave the mob, and when each runs out.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> AlertAggro = new();
+
+    /// <summary>Earliest time the mob reacts to another loud sound.</summary>
+    [ViewVariables]
+    public TimeSpan NextHeard;
+
+    /// <summary>When the next sense pass runs.</summary>
+    [ViewVariables]
+    public TimeSpan NextSense;
+
+    /// <summary>The known hostile with the best score.</summary>
+    [ViewVariables]
+    public EntityUid? Hostile;
+
+    /// <summary>Where the mob thinks <see cref="Hostile"/> is.</summary>
+    [ViewVariables]
+    public MapCoordinates HostilePosition = MapCoordinates.Nullspace;
+
+    /// <summary>Distance to <see cref="HostilePosition"/>.</summary>
+    [ViewVariables]
+    public float HostileDistance;
+
+    /// <summary>The mob sees <see cref="Hostile"/> now.</summary>
+    [ViewVariables]
+    public bool HostileVisible;
+
+    /// <summary>What <see cref="Hostile"/> holds.</summary>
+    [ViewVariables]
+    public MobThreatWeapon HostileWeapon;
+
+    /// <summary>Where <see cref="Hostile"/> was last seen.</summary>
+    [ViewVariables]
+    public MapCoordinates LastSeenPosition = MapCoordinates.Nullspace;
+
+    /// <summary>When <see cref="Hostile"/> was last seen.</summary>
+    [ViewVariables]
+    public TimeSpan LastSeen;
+
+    /// <summary>Earliest time of the next retreat point search, after one found nothing.</summary>
+    [ViewVariables]
+    public TimeSpan NextRetreatSearch;
+
+    /// <summary>When the mob next glances around.</summary>
+    [ViewVariables]
+    public TimeSpan NextGlance;
+
+    /// <summary>When the mob last glanced, so allies can look the same way.</summary>
+    [ViewVariables]
+    public TimeSpan GlanceAt;
+
+    /// <summary>What the mob last glanced at.</summary>
+    [ViewVariables]
+    public MapCoordinates GlancePosition = MapCoordinates.Nullspace;
+
+    /// <summary>Allies within <see cref="AllyRange"/> on the last sense pass.</summary>
+    [ViewVariables]
+    public int Allies;
+
+    /// <summary>The nearest of those allies.</summary>
+    [ViewVariables]
+    public EntityUid? NearestAlly;
+}
+
+/// <summary>What a mob knows of one hostile.</summary>
+public sealed class MobKnownHostile
+{
+    /// <summary>The hostile.</summary>
+    public EntityUid Uid;
+
+    /// <summary>Where the mob thinks the hostile is, tracking it while seen or within intuition.</summary>
+    public MapCoordinates Position = MapCoordinates.Nullspace;
+
+    /// <summary>Where the hostile was last seen.</summary>
+    public MapCoordinates SeenPosition = MapCoordinates.Nullspace;
+
+    /// <summary>The hostile's velocity when last tracked.</summary>
+    public Vector2 Velocity;
+
+    /// <summary>When the hostile was last seen. Zero if never.</summary>
+    public TimeSpan LastSeen;
+
+    /// <summary>When <see cref="Position"/> was last updated.</summary>
+    public TimeSpan PositionAt;
+
+    /// <summary>The mob forgets the hostile after this time.</summary>
+    public TimeSpan KnownUntil;
+
+    /// <summary>Seen on the last sense pass.</summary>
+    public bool Visible;
+
+    /// <summary>Within vision range on the last sense pass.</summary>
+    public bool Near;
+
+    /// <summary>Distance to <see cref="Position"/>.</summary>
+    public float Distance;
+
+    /// <summary>What the hostile holds.</summary>
+    public MobThreatWeapon Weapon;
+
+    /// <summary>Damage the hostile dealt the mob, fading over time.</summary>
+    public float Damage;
+
+    /// <summary>Target score. The highest becomes the mob's hostile.</summary>
+    public float Score;
+
+    /// <summary>Position of the last sample for spotting a rush.</summary>
+    public Vector2 RushSample;
+
+    /// <summary>When <see cref="RushSample"/> was taken.</summary>
+    public TimeSpan RushSampleAt;
+}
+
+/// <summary>Which allies hear a mob's alert.</summary>
+public enum MobAlertMode : byte
+{
+    /// <summary>Allies within alert range.</summary>
+    Callout,
+
+    /// <summary>Allies within alert range that can see the mob.</summary>
+    Witness,
+
+    /// <summary>Every ally on the same grid.</summary>
+    Link,
+}
+
+/// <summary>How strong an alert is, weakest first.</summary>
+public enum MobAlertKind : byte
+{
+    Quiet,
+    Loud,
+    Contact,
+}
+
+/// <summary>The kind of weapon a hostile holds.</summary>
+public enum MobThreatWeapon : byte
+{
+    None,
+    Melee,
+    Gun,
+}

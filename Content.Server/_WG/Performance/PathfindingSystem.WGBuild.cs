@@ -42,6 +42,26 @@ public sealed partial class PathfindingSystem
     {
         Subs.CVar(_wgCfg, WGPathfindingBuildCVars.SkipLoose, value => _wgSkipLoose = value, true);
         Subs.CVar(_wgCfg, WGPathfindingBuildCVars.ChunkLookup, value => _wgChunkLookup = value, true);
+        SubscribeLocalEvent<GridPathfindingComponent, MapInitEvent>(WgOnGridMapInit);
+    }
+
+    /// <summary>
+    /// Marks every chunk with a tile for building when the map of a grid that is its own map initializes. Such a grid
+    /// has no bounds, so its open floor with nothing anchored on it was never built. Planet layers build their own.
+    /// </summary>
+    private void WgOnGridMapInit(Entity<GridPathfindingComponent> ent, ref MapInitEvent args)
+    {
+        if (!TryComp<MapGridComponent>(ent, out var grid)
+            || grid.LocalAABB.Width > 0f
+            || grid.LocalAABB.Height > 0f
+            || WgOnPlanet(ent))
+            return;
+
+        var tiles = _maps.GetAllTilesEnumerator(ent, grid);
+        while (tiles.MoveNext(out var tile))
+        {
+            DirtyChunk(ent, _maps.GridTileToLocal(ent, grid, tile.Value.GridIndices));
+        }
     }
 
     /// <summary>Whether a body can't block a path, so nothing that happens to it changes the navmesh.</summary>
