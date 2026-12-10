@@ -210,12 +210,8 @@ public sealed partial class MobSensesSystem : EntitySystem
         _listeners.Clear();
         if (ent.Comp.AlertMode == MobAlertMode.Link && Transform(ent).GridUid is { } grid)
         {
-            var linked = EntityQueryEnumerator<MobSensesComponent, TransformComponent>();
-            while (linked.MoveNext(out var other, out var otherSenses, out var otherXform))
-            {
-                if (otherXform.GridUid == grid)
-                    _listeners.Add((other, otherSenses));
-            }
+            _lookup.GetEntitiesInRange(own, ent.Comp.LinkRange, _listeners);
+            _listeners.RemoveWhere(other => Transform(other).GridUid != grid);
         }
         else
         {

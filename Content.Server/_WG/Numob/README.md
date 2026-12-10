@@ -164,6 +164,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs)
 
 ### Prototypes
 

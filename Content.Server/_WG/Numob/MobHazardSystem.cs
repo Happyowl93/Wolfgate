@@ -280,10 +280,14 @@ public sealed partial class MobHazardSystem : EntitySystem
         if (_atmos.GetTileMixture(grid, null, tile) is not { } air)
             return false;
 
+        // As with pressure: a mob already burning or freezing flees bad air, and otherwise only a mob in tolerable
+        // air avoids it, or on a frozen planet every tile would be a hazard.
         if (air.TotalMoles >= MinMoles
             && TryComp<TemperatureComponent>(mob, out var temperature)
-            && (air.Temperature >= temperature.HeatDamageThreshold
-                || air.Temperature <= temperature.ColdDamageThreshold))
+            && HurtsAt(temperature, air.Temperature)
+            && (temperature.TakingDamage
+                || !(_atmos.GetTileMixture((mob, null)) is { TotalMoles: >= MinMoles } ownAir
+                    && HurtsAt(temperature, ownAir.Temperature))))
             return true;
 
         if (!TryComp<BarotraumaComponent>(mob, out var barotrauma))
@@ -297,6 +301,11 @@ public sealed partial class MobHazardSystem : EntitySystem
         return HurtsAt(mob, barotrauma, pressure)
             && _atmos.GetTileMixture((mob, null)) is { } own
             && !HurtsAt(mob, barotrauma, own.Pressure);
+    }
+
+    private static bool HurtsAt(TemperatureComponent temperature, float air)
+    {
+        return air >= temperature.HeatDamageThreshold || air <= temperature.ColdDamageThreshold;
     }
 
     /// <summary>Whether the pressure hurts the mob, after its suit or other protection.</summary>

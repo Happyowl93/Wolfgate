@@ -27,6 +27,10 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public MobAlertMode AlertMode;
 
+    /// <summary>In link mode, how far the alert reaches allies on the mob's grid, so a planet-wide hive isn't one mind.</summary>
+    [DataField]
+    public float LinkRange = 40f;
+
     /// <summary>Range for counting allies and passing glances on.</summary>
     [DataField]
     public float AllyRange = 8f;

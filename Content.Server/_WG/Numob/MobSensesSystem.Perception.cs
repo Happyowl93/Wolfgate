@@ -1,5 +1,7 @@
 using Content.Shared.GameTicking;
+using System.Linq;
 using System.Numerics;
+using Content.Shared.NPC.Components;
 using Content.Server._WG.Fauna;
 using Content.Shared._WG.Explosion;
 using Content.Shared._WG.Numob;
@@ -35,6 +37,7 @@ public sealed partial class MobSensesSystem
     private const float FootstepSound = 0.6f;
     private const float BlastSound = 2f;
     private const int SweepAt = 256;
+    private const float OpenerRange = 1.5f;
     private static readonly TimeSpan LitMemory = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan SoundGap = TimeSpan.FromSeconds(0.75);
 
@@ -43,6 +46,8 @@ public sealed partial class MobSensesSystem
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
     private readonly Dictionary<EntityUid, (bool Lit, TimeSpan Until)> _lit = new();
     private readonly Dictionary<EntityUid, TimeSpan> _soundAt = new();
+    private readonly List<EntityUid> _expiredSounds = new();
+    private readonly HashSet<Entity<MobStateComponent>> _openers = new();
     private readonly List<RayCastResults> _wallHits = new();
 
     private void InitializePerception()
@@ -79,8 +84,29 @@ public sealed partial class MobSensesSystem
 
     private void OnDoor(EntityUid uid, DoorComponent door, DoorStateChangedEvent args)
     {
-        if (args.State == DoorState.Opening)
-            Sound(uid, uid, QuietSound);
+        if (args.State == DoorState.Opening && _ai.Running)
+            Sound(uid, Opener(uid), QuietSound);
+    }
+
+    /// <summary>The living mob nearest the door, taken to have opened it, else the door itself.</summary>
+    private EntityUid Opener(EntityUid door)
+    {
+        var at = _transform.GetMapCoordinates(door);
+        var opener = door;
+        var nearest = OpenerRange;
+        _openers.Clear();
+        _lookup.GetEntitiesInRange(at, OpenerRange, _openers);
+        foreach (var mob in _openers)
+        {
+            var distance = (_transform.GetMapCoordinates(mob).Position - at.Position).Length();
+            if (distance > nearest || !_mobState.IsAlive(mob.Owner, mob.Comp))
+                continue;
+
+            nearest = distance;
+            opener = mob.Owner;
+        }
+
+        return opener;
     }
 
     /// <summary>Makes a sound at an entity, at most one per source every 0.75 seconds.</summary>
@@ -94,10 +120,26 @@ public sealed partial class MobSensesSystem
             return;
 
         if (_soundAt.Count >= SweepAt)
-            _soundAt.Clear();
+            SweepSounds(now);
 
         _soundAt[source] = now + SoundGap;
         Hear(_transform.GetMapCoordinates(at), source, loudness, loud);
+    }
+
+    /// <summary>Drops sources whose gap is over, so the throttle never lapses for the ones still inside it.</summary>
+    private void SweepSounds(TimeSpan now)
+    {
+        _expiredSounds.Clear();
+        foreach (var (source, until) in _soundAt)
+        {
+            if (now >= until)
+                _expiredSounds.Add(source);
+        }
+
+        foreach (var source in _expiredSounds)
+        {
+            _soundAt.Remove(source);
+        }
     }
 
     /// <summary>Makes the noise of a melee fight when the blow came from close by.</summary>
@@ -130,7 +172,9 @@ public sealed partial class MobSensesSystem
                 || distance > range * senses.WallHearing
                 && distance > range * MathF.Pow(senses.WallHearing, Walls(own, origin))
                 || !_mobState.IsAlive(listener)
-                || Exists(source) && _faction.IsEntityFriendly(listener, source))
+                || Exists(source) && _faction.IsEntityFriendly(listener, source)
+                // A quiet sound from a mob alerts only those hostile to it, not to neutral critters or crew.
+                || !loud && HasComp<MobStateComponent>(source) && !IsHostileTo(listener, source))
                 continue;
 
             if (loud)
@@ -148,6 +192,27 @@ public sealed partial class MobSensesSystem
             if (Exists(source) && Find(senses.Known, source) == null)
                 senses.Awareness[source] = MathF.Min(0.99f, senses.Awareness.GetValueOrDefault(source) + senses.HeardAwareness);
         }
+    }
+
+    /// <summary>Whether the listener is hostile to the source: aggro on it, or hostile to one of its factions.</summary>
+    private bool IsHostileTo(EntityUid listener, EntityUid source)
+    {
+        if (_faction.IsEntityFriendly(listener, source) || _faction.IsIgnored(listener, source))
+            return false;
+
+        if (_faction.GetHostiles(listener).Contains(source))
+            return true;
+
+        if (!TryComp<NpcFactionMemberComponent>(source, out var member))
+            return false;
+
+        foreach (var faction in member.Factions)
+        {
+            if (_faction.IsFactionHostile(faction, listener))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>How many walls stand between two points, counted up to <see cref="MaxWalls"/>.</summary>

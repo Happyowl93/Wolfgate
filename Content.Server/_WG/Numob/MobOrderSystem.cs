@@ -240,15 +240,22 @@ public sealed partial class MobOrderSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Gathers the mob's living squad mates, or with no squad the living friendly mobs in range.</summary>
+    /// <summary>
+    /// Gathers the mob's living squad mates within its squad range, or with no squad the living friendly mobs in range.
+    /// </summary>
     private void Gather(Entity<MobOrderComponent> ent, MapCoordinates own)
     {
         _nearby.Clear();
         if (_squad.TryGetGroup(ent, out var group))
         {
+            var range = CompOrNull<MobSquadComponent>(ent)?.SquadRange ?? ent.Comp.Range;
             foreach (var member in group.Members)
             {
-                if (member != ent.Owner && TryComp<MobOrderComponent>(member, out var order) && _mobState.IsAlive(member))
+                if (member == ent.Owner || !TryComp<MobOrderComponent>(member, out var order) || !_mobState.IsAlive(member))
+                    continue;
+
+                var at = _transform.GetMapCoordinates(member);
+                if (at.MapId == own.MapId && (at.Position - own.Position).Length() <= range)
                     _nearby.Add((member, order));
             }
 

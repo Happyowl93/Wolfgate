@@ -159,17 +159,17 @@ public sealed partial class MobSquadSystem
         ent.Comp.Squad = group.Id;
     }
 
-    /// <summary>Whether any squad member is within range of the position.</summary>
+    /// <summary>
+    /// Whether the squad's first member is within range of the position. Measured from one member, not any, so a
+    /// squad can't chain across a whole map.
+    /// </summary>
     private bool Near(MobSquadGroup group, MapCoordinates position, float range)
     {
-        foreach (var other in group.Members)
-        {
-            var at = _transform.GetMapCoordinates(other);
-            if (at.MapId == position.MapId && (at.Position - position.Position).Length() <= range)
-                return true;
-        }
+        if (group.Members.Count == 0)
+            return false;
 
-        return false;
+        var at = _transform.GetMapCoordinates(group.Members[0]);
+        return at.MapId == position.MapId && (at.Position - position.Position).Length() <= range;
     }
 
     public override void Update(float frameTime)
@@ -207,6 +207,7 @@ public sealed partial class MobSquadSystem
                 group.Members.RemoveAt(i);
             }
 
+            Split(group);
             if (group.Members.Count == 0)
             {
                 _emptyGroups.Add(group.Id);
@@ -230,6 +231,31 @@ public sealed partial class MobSquadSystem
         foreach (var id in _emptyGroups)
         {
             _groups.Remove(id);
+        }
+    }
+
+    /// <summary>
+    /// Drops members that left the first member's map or strayed past twice the squad range, to join a squad where
+    /// they are next update.
+    /// </summary>
+    private void Split(MobSquadGroup group)
+    {
+        if (group.Members.Count < 2)
+            return;
+
+        var lead = _transform.GetMapCoordinates(group.Members[0]);
+        for (var i = group.Members.Count - 1; i >= 1; i--)
+        {
+            var member = group.Members[i];
+            var squad = Comp<MobSquadComponent>(member);
+            var at = _transform.GetMapCoordinates(member);
+            if (at.MapId == lead.MapId && (at.Position - lead.Position).Length() <= squad.SquadRange * 2f)
+                continue;
+
+            group.Members.RemoveAt(i);
+            squad.Squad = 0;
+            squad.Role = MobSquadRole.None;
+            _joining.Add(member);
         }
     }
 

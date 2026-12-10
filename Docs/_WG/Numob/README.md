@@ -24,7 +24,7 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
 - **Target** - the one hostile the mob has picked to fight.
 - **Threat** - whoever last hurt the mob. For a mob with `MobWary`, what it is watching or running from.
 - **Ally** - a living mob of the same or a friendly faction.
-- **Squad** - the mobs of one faction that share a home grid and stand within `squadRange` of each other. Each
+- **Squad** - the mobs of one faction that share a home grid and stand within `squadRange` of its first member. Each
   member has a role in a fight: Line, Flank, Suppress, Rest, or in a retreat FallBack and Cover.
 - **Squad confidence** - one value from 0 to 1 per squad: members alive, their health, guns against the hostiles'
   guns, a leader alive and members fleeing.
@@ -195,7 +195,7 @@ named here are the ones worth tuning. Times are seconds, distances are tiles.
 or out cold is not a target.
 
 - `alertRange`, `alertMode` - who hears of a hostile it sees. Callout: Allies in range. Witness: Allies that can see
-  the caller. Link: Every ally on the grid.
+  the caller. Link: Every ally on the grid within `linkRange` (40).
 - `hearingRange` (15, animals 12) - how far it hears a sound of loudness 1. A gunshot is 1.4, an explosion 2, a blow
   landed in melee 0.6, footsteps of a sprinting body 0.6, a reload, a round racked or a door opening 0.5. Each wall
   between, up to 3, multiplies the range by `wallHearing` (0.7). A gunshot carries 21 tiles in the open and about 15
@@ -254,8 +254,9 @@ with the default numbers.
 - `attackSlots` - how many.
 - `slotMin`, `slotMax`, `restMin`, `restMax` - how long a turn lasts, then the rest.
 - `melee: true`, `closeRange` - applies the cap to melee within that range.
-- `squadRange` (20) - how near a member it joins a squad of its faction on its home grid. Squads on two grids never
-  count against each other.
+- `squadRange` (20) - how near the squad's first member it joins a squad of its faction on its home grid. A member
+  more than twice this from the first member, or on another map, leaves and joins a squad where it is. Squads on two
+  grids never count against each other, and orders only reach squad mates within this range.
 - `flankers` (1), `suppressors` (1) - members in contact the squad sends round the side and has give covering fire.
   The nearest one and the rest hold the line, each in its own lane `laneSpacing` (2) tiles apart. Flankers go round
   opposite sides. A member hurt past `restHurt` (0.5) or with a dry gun rests and takes no turn to attack.

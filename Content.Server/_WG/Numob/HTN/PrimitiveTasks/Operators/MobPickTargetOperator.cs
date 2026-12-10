@@ -7,9 +7,13 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Plans with the mob's sensed hostile as the target.</summary>
+/// <summary>
+/// Plans with the mob's sensed hostile as the target. A visible hostile is followed; a hidden one is sought where
+/// the mob thinks it is, never tracked through walls.
+/// </summary>
 public sealed partial class MobPickTargetOperator : HTNOperator
 {
+    private NumobSystem _ai = default!;
     private MobSensesSystem _senses = default!;
 
     /// <summary>Blackboard key the hostile goes in.</summary>
@@ -23,6 +27,7 @@ public sealed partial class MobPickTargetOperator : HTNOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
@@ -30,13 +35,23 @@ public sealed partial class MobPickTargetOperator : HTNOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_senses.Sense(owner) is not { Hostile: { } target })
+        if (_senses.Sense(owner) is not { Hostile: { } target } senses)
+            return (false, null);
+
+        EntityCoordinates coordinates;
+        if (senses.HostileVisible)
+            coordinates = new EntityCoordinates(target, Vector2.Zero);
+        else if (senses.HostilePosition.MapId != MapId.Nullspace)
+            coordinates = _ai.ToGridCoordinates(senses.HostilePosition);
+        else if (senses.LastSeenPosition.MapId != MapId.Nullspace)
+            coordinates = _ai.ToGridCoordinates(senses.LastSeenPosition);
+        else
             return (false, null);
 
         return (true, new Dictionary<string, object>
         {
             { Key, target },
-            { KeyCoordinates, new EntityCoordinates(target, Vector2.Zero) },
+            { KeyCoordinates, coordinates },
         });
     }
 }
