@@ -45,7 +45,8 @@ public sealed class NumobLifecycleTest
             {
                 Assert.That(ai.Live, Is.True, "the mob did not activate");
                 Assert.That(ai.AddedComponents, Does.Contain("MobDoorUse"), "the Humanoid trait added no door use");
-                Assert.That(htn.RootTask.Task, Is.EqualTo(ai.Root.Id), "the root task was not swapped");
+                Assert.That(ai.ActiveRoot?.Id, Is.EqualTo(NumobSystem.DefaultRoot.Id), "the default root was not chosen");
+                Assert.That(htn.RootTask.Task, Is.EqualTo(ai.ActiveRoot?.Id), "the root task was not swapped");
             });
 
             cfg.SetCVar(NumobCVars.NumobEnabled, false);

@@ -11,7 +11,8 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Walks to a point and, with a loaded gun, fires at the mob's visible hostile the whole way.</summary>
-public sealed partial class MobFireMoveOperator : HTNOperator, IHtnConditionalShutdown
+[NumobRequires]
+public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalShutdown
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;

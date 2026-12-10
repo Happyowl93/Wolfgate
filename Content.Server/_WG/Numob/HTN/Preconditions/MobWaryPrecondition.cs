@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob's wary state is one of the listed states.</summary>
-public sealed partial class MobWaryPrecondition : HTNPrecondition
+public sealed partial class MobWaryPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobWarySystem _wary = default!;
 
@@ -20,5 +20,12 @@ public sealed partial class MobWaryPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         return States.Contains(_wary.GetState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)));
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        // A mob without wariness is always Calm.
+        if (!States.Contains(MobWaryState.Calm))
+            required.Add(typeof(MobWaryComponent));
     }
 }

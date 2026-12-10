@@ -5,7 +5,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Takes an advance place while the hostile is hidden, or fails when the mob may not advance.</summary>
-public sealed partial class MobClaimAdvanceOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobClaimAdvanceOperator : MobOperator
 {
     private NumobSystem _ai = default!;
     private MobOrderSystem _order = default!;

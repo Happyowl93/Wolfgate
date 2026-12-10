@@ -4,6 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met while the mob lurks out of its hostile's sight.</summary>
+[NumobRequires(typeof(MobLurkComponent))]
 public sealed partial class MobLurkPrecondition : HTNPrecondition
 {
     private MobLurkSystem _lurk = default!;

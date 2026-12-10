@@ -1,0 +1,74 @@
+# Roots for families that don't use the full WGNumobCompound. Each lists the shared subtrees its family can run, in
+# the same priority order as WGNumobCompound; NumobRequirementsSystem logs any branch the family's traits can't run.
+
+# Livestock: hazards, the herd's wary states, a fight when cornered, then idling. The gun, squad, cover, item and
+# dormant branches are left out.
+- type: htnCompound
+  id: WGNumobLivestockCompound
+  branches:
+    - preconditions:
+        - !type:MobInHazardPrecondition
+          burningOnSafe: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobResistFireOperator
+
+    - preconditions:
+        - !type:MobInHazardPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobEscapeHazardCompound
+
+    - preconditions:
+        - !type:MobWaryPrecondition
+          states:
+          - Flee
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobBoltCompound
+
+    - preconditions:
+        - !type:MobWaryPrecondition
+          states:
+          - Hold
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobGoHomeCompound
+
+    - preconditions:
+        - !type:MobWaryPrecondition
+          states:
+          - Uneasy
+          - Hold
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobWaryWatchCompound
+
+    - preconditions:
+        - !type:MobInContactPrecondition
+        - !type:MobMeleeAllowedPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobMeleeCombatCompound
+
+    - preconditions:
+        - !type:MobInContactPrecondition
+          sensedOnly: true
+          invert: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobInvestigateCompound
+
+    - preconditions:
+        - !type:MobOnGuardPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobGuardCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobGlanceCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobIdleCompound

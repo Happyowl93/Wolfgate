@@ -4,6 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>With a gun and keep-distance, met only while a hostile is within that distance, else always met.</summary>
+[NumobRequires]
 public sealed partial class MobMeleeAllowedPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;

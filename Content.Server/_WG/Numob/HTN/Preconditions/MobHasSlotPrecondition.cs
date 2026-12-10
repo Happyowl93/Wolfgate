@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met unless the mob's squad holds it back for lack of an attack slot on its hostile.</summary>
-public sealed partial class MobHasSlotPrecondition : HTNPrecondition
+public sealed partial class MobHasSlotPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
     private NumobSystem _ai = default!;
@@ -33,5 +33,15 @@ public sealed partial class MobHasSlotPrecondition : HTNPrecondition
                 ? senses.HostileDistance > squad.CloseRange || _squad.Holds((owner, squad), target)
                 : senses.HostileDistance <= squad.CloseRange || !_ai.HasGun(owner) || _squad.CanHold((owner, squad), target));
         return met != Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        // Met for a mob in no squad, so only the inverted check needs one.
+        if (!Invert)
+            return;
+
+        required.Add(typeof(MobSquadComponent));
+        required.Add(typeof(MobSensesComponent));
     }
 }

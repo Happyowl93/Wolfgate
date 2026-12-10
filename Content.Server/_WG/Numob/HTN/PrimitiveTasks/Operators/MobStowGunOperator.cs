@@ -5,7 +5,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Puts the held gun into a worn bag.</summary>
-public sealed partial class MobStowGunOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobStowGunOperator : MobOperator
 {
     private MobInventorySystem _inventory = default!;
 

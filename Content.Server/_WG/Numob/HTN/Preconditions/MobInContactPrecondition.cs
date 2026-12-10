@@ -5,7 +5,7 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met while the mob has a hostile or a recent threat, or when it has no senses.</summary>
-public sealed partial class MobInContactPrecondition : HTNPrecondition
+public sealed partial class MobInContactPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IGameTiming _timing = default!;
     private MobSensesSystem _senses = default!;
@@ -29,5 +29,12 @@ public sealed partial class MobInContactPrecondition : HTNPrecondition
         var senses = _senses.Sense(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         var met = senses == null || senses.Hostile != null || !SensedOnly && _timing.CurTime < senses.ThreatUntil;
         return met != Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        // A mob without senses counts as in contact, so only the inverted check needs them.
+        if (Invert)
+            required.Add(typeof(MobSensesComponent));
     }
 }

@@ -5,7 +5,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob has every listed component.</summary>
-public sealed partial class MobHasComponentPrecondition : HTNPrecondition
+public sealed partial class MobHasComponentPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IComponentFactory _factory = default!;
@@ -27,5 +27,17 @@ public sealed partial class MobHasComponentPrecondition : HTNPrecondition
         }
 
         return !Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (Invert)
+            return;
+
+        var factory = IoCManager.Resolve<IComponentFactory>();
+        foreach (var name in Components.Keys)
+        {
+            required.Add(factory.GetRegistration(name).Type);
+        }
     }
 }

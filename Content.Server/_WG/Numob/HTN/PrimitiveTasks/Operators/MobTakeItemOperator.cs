@@ -7,7 +7,8 @@ using Content.Shared.Interaction;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Puts the item in the mob's active hand, from the floor or its own storage.</summary>
-public sealed partial class MobTakeItemOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobTakeItemOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private SharedHandsSystem _hands = default!;

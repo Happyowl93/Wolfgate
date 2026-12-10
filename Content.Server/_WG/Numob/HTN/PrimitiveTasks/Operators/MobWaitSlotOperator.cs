@@ -9,7 +9,8 @@ using Content.Shared.Interaction;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Has a melee squad mob face its hostile until it gets an attack slot or the wait runs out.</summary>
-public sealed partial class MobWaitSlotOperator : HTNOperator
+[NumobRequires(typeof(MobSquadComponent), typeof(MobSensesComponent))]
+public sealed partial class MobWaitSlotOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -35,7 +36,7 @@ public sealed partial class MobWaitSlotOperator : HTNOperator
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
-    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

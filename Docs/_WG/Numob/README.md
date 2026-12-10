@@ -12,14 +12,18 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
 - **Numob** - this system. Its main system, component, cvars, commands and files are named `Numob` or `numob`.
   The other parts keep the shorter `Mob` prefix (`MobSenses`, `mobFamily`, `mob_traits.yml`).
 - **Simple mob** - a mob whose original root task is in a `mobConvertRoots` list, such as `SimpleHostileCompound`.
-- **Root task** - the HTN task a mob runs (`rootTask` on its `HTN` component). Numob's root task is `WGNumobCompound`.
+- **Root task** - the HTN task a mob runs (`rootTask` on its `HTN` component). Numob's default root task is
+  `WGNumobCompound`; a family can name its own with `root`.
 - **Original root task** - the root task on
 - the mob's prototype. A mob goes back to it when numob is switched off.
 - **Branch** - one entry of a root task: preconditions, then the tasks to run when they all pass.
+- **Subtree** - a named `htnCompound` in `numob.yml` that a root task's branch runs, such as `WGNumobBoltCompound`.
+  The roots share them.
+- **Requirement** - a component an HTN node needs. A branch with a node whose requirement the mob lacks never runs.
 - **Family** - a `mobFamily` prototype. It says which mobs it matches and which traits they get.
 - **Trait** - a `mobTrait` prototype: a list of components with values.
 - **Layer** - the slot a trait fills: Body, Doctrine, Ability or Tuning.
-- **Convert** - numob swaps a simple mob's root task to `WGNumobCompound` as the mob spawns.
+- **Convert** - numob swaps a simple mob's root task to its numob root task as the mob spawns.
 - **Hostile** - an entity the mob knows about and its faction is hostile to.
 - **Target** - the one hostile the mob has picked to fight.
 - **Threat** - whoever last hurt the mob. For a mob with `MobWary`, what it is watching or running from.
@@ -45,7 +49,9 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
 
 - `Resources/Prototypes/_WG/Numob/mob_families.yml` - the families. Start here.
 - `Resources/Prototypes/_WG/Numob/mob_traits.yml` - the traits a family lists.
-- `Resources/Prototypes/_WG/Numob/numob.yml` - the root task `WGNumobCompound`. Content developers do not edit it.
+- `Resources/Prototypes/_WG/Numob/numob.yml` - the default root task `WGNumobCompound` and the subtrees the roots
+  share. Content developers do not edit it.
+- `Resources/Prototypes/_WG/Numob/family_roots.yml` - root tasks for families that run only some of the branches.
 - `Resources/Prototypes/_WG/Numob/mob_kits.yml` - the kits.
 - `Resources/Locale/en-US/_WG/Numob/barks/` - the bark sets, one `.ftl` per set.
 - `Resources/Prototypes/_WG/Numob/mob_spawners.yml` - one spawner marker per mob, used by the arena.
@@ -66,8 +72,8 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
    - **Tuning** - changes values only. Any number.
 4. Values are merged one by one. A trait only lists what it changes. A value written on the mob's own prototype wins
    over every trait.
-5. The mob's root task is swapped to `WGNumobCompound`. Each branch in it needs a component, so a mob only does what its
-   traits gave it.
+5. The mob's root task is swapped to its family's `root`, or to `WGNumobCompound` when the family names none. Each
+   branch needs components, so a mob only does what its traits gave it.
 
 Code never checks which family a mob is in. If two families must differ, they differ in a value.
 
@@ -178,6 +184,11 @@ lines get `{ $count }`, the allies left. `PunkBarks` is the example: punks use t
     - punk
     - soldier
 ```
+
+**A family that only does some things.** Give it a `root` in `family_roots.yml` that lists only the branches it uses,
+copied from `WGNumobCompound` in the same order. `WGNumobLivestockCompound` is the example. Each branch keeps its
+preconditions and runs a subtree. At startup `NumobRequirementsSystem` logs an error for each branch the family's
+traits can't run, naming the node and the missing component.
 
 **One mob that differs from its family.** Put `Numob` on its prototype with `traits:` (added on top of the family's)
 or `family:` (forces a family). Or write the component value on the prototype, which wins over traits.
@@ -524,20 +535,43 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 - A mob with no grid under it cannot path unless it flies. A mob with `MobLeash` counts every tile of another ship as
   outside its leash.
 
+## Building a root task
+
+A root task is an `htnCompound`: branches in priority order, each with preconditions and tasks. A task is a subtree
+(`!type:HTNCompoundTask`) or one operator. Subtrees, operators and preconditions are under `Content.Server/_WG/Numob/HTN`
+and in `numob.yml`.
+
+Each numob node says which components it needs, with `[NumobRequires(typeof(...))]`, or with `INumobRequirements`
+when the answer depends on its fields (an inverted precondition often needs nothing). Operators derive from
+`MobOperator`, which refuses to plan when the mob lacks one. `NumobTreeTest` fails a node that does neither.
+
+Nodes for any mob:
+
+- `MobChancePrecondition` - met with `chance` (0 to 1), rolled at each check.
+- `MobCooldownPrecondition` - met unless the time stored under `key` is still ahead.
+- `MobStartCooldownOperator` - stores a time `min` to `max` ahead under `key`, when the plan starts.
+- The upstream `KeyBoolEqualsPrecondition`, `KeyFloatGreaterPrecondition` and `KeyFloatLessPrecondition` compare
+  blackboard values. Don't use `KeyFloatEqualsPrecondition`: it compares the value with itself.
+
+The operators that pick a point to move to or an angle to face are one class each, under
+`HTN/PrimitiveTasks/Operators/Points`: `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator`,
+`MobFaceGuardOperator` and the rest. Their scoring is in `MobTacticsSystem`.
+
 ## Rules for changing the root task
 
 Only needed when a behaviour cannot be made from the existing components. Break one of these and mobs freeze or
 twitch:
 
-- Branch order in `WGNumobCompound` is priority. A branch that must interrupt others sits directly in `WGNumobCompound`, not
-  nested in another compound.
+- Branch order in a root task is priority. A branch that must interrupt others sits directly in the root task, not
+  nested in a subtree. Its preconditions stay in the root task too.
 - A precondition must not change anything. It runs many times a second for plans that are thrown away. Claim or
-  reserve things in an operator's `Startup`.
+  reserve things in an operator's `Startup`. An operator's `Plan` only picks; it changes things in `Startup`.
 - A new plan replaces a running one only when its branch is higher up, so a running plan finishes even after its
   precondition turns false.
 - Idle is the last branch and has no precondition. The `MobDormant` branches sit at the top, then the `MobWary` ones.
 - `MoveToOperator` with `shutdownState: PlanFinished` finishes at once, so it is never the last task of a plan.
-- A `MoveTo` after `PickCoverOperator` uses `rangeKey: MovementRangeClose`, or the mob stops short of its tile.
+- A `MoveTo` after a cover pick (`MobPickCoverOperator`, `MobPickFlankOperator` and the others) uses
+  `rangeKey: MovementRangeClose`, or the mob stops short of its tile.
 - Tunable numbers go on a component as data fields, never in code.
 
 ## Todo

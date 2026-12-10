@@ -424,6 +424,7 @@
   traits:
   - Animal
   - Herd
+  root: WGNumobLivestockCompound
 
 - type: mobFamily
   id: Vermin

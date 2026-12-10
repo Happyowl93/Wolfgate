@@ -12,7 +12,8 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Fires in place until time runs out, the gun empties or the target is down or stays out of range.</summary>
-public sealed partial class MobStandFireOperator : HTNOperator, IHtnConditionalShutdown
+[NumobRequires(typeof(MobKeepDistanceComponent))]
+public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalShutdown
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -42,7 +43,7 @@ public sealed partial class MobStandFireOperator : HTNOperator, IHtnConditionalS
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         return (blackboard.TryGetValue<EntityUid>(TargetKey, out _, _entManager), null);

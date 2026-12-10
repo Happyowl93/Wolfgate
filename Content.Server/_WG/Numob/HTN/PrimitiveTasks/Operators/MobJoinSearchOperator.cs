@@ -5,7 +5,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Turns the alert the mob holds into a search around it.</summary>
-public sealed partial class MobJoinSearchOperator : HTNOperator
+[NumobRequires(typeof(MobSearchComponent), typeof(MobSensesComponent))]
+public sealed partial class MobJoinSearchOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private MobSearchSystem _search = default!;

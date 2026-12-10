@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met while the mob sees a hostile, or while it doesn't when inverted.</summary>
-public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition
+public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INumobRequirements
 {
     private NumobSystem _ai = default!;
     private MobSensesSystem _senses = default!;
@@ -36,5 +36,11 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition
             return false;
 
         return !ClearShot || _ai.HasClearShot(owner, hostile);
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (!Invert)
+            required.Add(typeof(MobSensesComponent));
     }
 }

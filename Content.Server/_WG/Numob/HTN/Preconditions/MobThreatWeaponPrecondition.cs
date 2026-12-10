@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the hostile holds the given kind of weapon.</summary>
-public sealed partial class MobThreatWeaponPrecondition : HTNPrecondition
+public sealed partial class MobThreatWeaponPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobSensesSystem _senses = default!;
 
@@ -27,5 +27,11 @@ public sealed partial class MobThreatWeaponPrecondition : HTNPrecondition
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var met = _senses.Sense(owner) is { Hostile: not null } senses && senses.HostileWeapon == Weapon;
         return met != Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (!Invert)
+            required.Add(typeof(MobSensesComponent));
     }
 }

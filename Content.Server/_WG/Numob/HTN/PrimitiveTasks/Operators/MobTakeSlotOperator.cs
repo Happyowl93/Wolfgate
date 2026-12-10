@@ -4,7 +4,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Takes an attack slot on the hostile the mob sees.</summary>
-public sealed partial class MobTakeSlotOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobTakeSlotOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private MobSensesSystem _senses = default!;

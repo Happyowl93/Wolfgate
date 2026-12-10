@@ -1,5 +1,3 @@
-using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
-
 namespace Content.Server._WG.Numob;
 
 /// <summary>Settings and state for how a mob picks cover, fire and clear points.</summary>

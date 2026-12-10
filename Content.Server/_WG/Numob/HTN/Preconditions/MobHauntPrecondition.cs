@@ -5,6 +5,7 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when a haunting mob has not seen a hostile for its calm time.</summary>
+[NumobRequires(typeof(MobHauntComponent))]
 public sealed partial class MobHauntPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;

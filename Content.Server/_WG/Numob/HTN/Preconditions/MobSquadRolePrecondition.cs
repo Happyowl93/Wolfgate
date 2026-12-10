@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob's squad has given it this role.</summary>
-public sealed partial class MobSquadRolePrecondition : HTNPrecondition
+public sealed partial class MobSquadRolePrecondition : HTNPrecondition, INumobRequirements
 {
     private MobSquadSystem _squad = default!;
 
@@ -21,5 +21,11 @@ public sealed partial class MobSquadRolePrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         return _squad.GetRole(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)) == Role;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (Role != MobSquadRole.None)
+            required.Add(typeof(MobSquadComponent));
     }
 }

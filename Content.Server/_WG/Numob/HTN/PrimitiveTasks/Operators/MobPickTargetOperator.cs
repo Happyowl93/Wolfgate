@@ -11,7 +11,8 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// Plans with the mob's sensed hostile as the target. A visible hostile is followed; a hidden one is sought where
 /// the mob thinks it is, never tracked through walls.
 /// </summary>
-public sealed partial class MobPickTargetOperator : HTNOperator
+[NumobRequires(typeof(MobSensesComponent))]
+public sealed partial class MobPickTargetOperator : MobOperator
 {
     private NumobSystem _ai = default!;
     private MobSensesSystem _senses = default!;
@@ -31,7 +32,7 @@ public sealed partial class MobPickTargetOperator : HTNOperator
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

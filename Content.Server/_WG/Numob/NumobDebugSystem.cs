@@ -37,6 +37,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private readonly List<ICommonSession> _dropped = new();
     private readonly HashSet<Entity<NumobComponent>> _mobs = new();
     private readonly StringBuilder _text = new();
+    private readonly List<string> _path = new();
     private TimeSpan _next;
 
     public override void Initialize()
@@ -237,23 +238,38 @@ public sealed partial class NumobDebugSystem : EntitySystem
         return _text.ToString();
     }
 
-    /// <summary>Appends the mob's top compound task and current operator.</summary>
+    /// <summary>Appends the path of compound tasks the mob's plan runs through, down to its current operator.</summary>
     private void AppendPlan(EntityUid mob)
     {
         if (!TryComp<HTNComponent>(mob, out var htn) || htn.Plan is not { } plan)
             return;
 
-        var task = plan.CurrentOperator.GetType().Name.Replace("Operator", string.Empty);
-        if (plan.BranchTraversalRecord.Count > 0
-            && _proto.TryIndex<HTNCompoundPrototype>(htn.RootTask.Task, out var root)
-            && plan.BranchTraversalRecord[0] < root.Branches.Count
-            && root.Branches[plan.BranchTraversalRecord[0]].Tasks is { Count: > 0 } tasks
-            && tasks[0] is HTNCompoundTask compound)
+        _path.Clear();
+        var compound = htn.RootTask.Task;
+        foreach (var index in plan.BranchTraversalRecord)
         {
-            task = $"{compound.Task.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty)} > {task}";
+            if (!_proto.TryIndex<HTNCompoundPrototype>(compound, out var proto) || index >= proto.Branches.Count)
+                break;
+
+            string? next = null;
+            foreach (var task in proto.Branches[index].Tasks)
+            {
+                if (task is not HTNCompoundTask nested)
+                    continue;
+
+                next = nested.Task;
+                break;
+            }
+
+            if (next == null)
+                break;
+
+            _path.Add(next.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty));
+            compound = next;
         }
 
-        AppendLine(Loc.GetString("numob-debug-doing", ("task", task)));
+        _path.Add(plan.CurrentOperator.GetType().Name.Replace("Operator", string.Empty));
+        AppendLine(Loc.GetString("numob-debug-doing", ("task", string.Join(" > ", _path))));
     }
 
     private void AppendLine(string text)

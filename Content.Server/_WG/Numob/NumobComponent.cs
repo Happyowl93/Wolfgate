@@ -16,9 +16,13 @@ public sealed partial class NumobComponent : Component
     [DataField]
     public ProtoId<MobFamilyPrototype>? Family;
 
-    /// <summary>The HTN root task the mob runs while numob is on.</summary>
+    /// <summary>The HTN root task the mob runs while numob is on. Null runs its family's root.</summary>
     [DataField]
-    public ProtoId<HTNCompoundPrototype> Root = "WGNumobCompound";
+    public ProtoId<HTNCompoundPrototype>? Root;
+
+    /// <summary>The HTN root task the mob runs, from <see cref="Root"/>, its family or the default.</summary>
+    [ViewVariables]
+    public ProtoId<HTNCompoundPrototype>? ActiveRoot;
 
     /// <summary>The family whose traits are applied.</summary>
     [ViewVariables]

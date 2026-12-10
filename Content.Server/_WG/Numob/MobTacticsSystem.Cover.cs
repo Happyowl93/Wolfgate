@@ -3,16 +3,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
-using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.NPC;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
-namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
+namespace Content.Server._WG.Numob;
 
 /// <summary>The kind of cover point to look for, in the order of MobDecisionKind's pick and fail entries.</summary>
 public enum CoverPointMode : byte
@@ -25,79 +23,40 @@ public enum CoverPointMode : byte
     Wait,
 }
 
-/// <summary>Scores tiles near the mob or its hostile and plans a path to the best point for the mode.</summary>
-public sealed partial class PickCoverOperator : HTNOperator
+/// <summary>Score weights a cover point search takes from its operator.</summary>
+/// <param name="SideBonus">Score a flanker gets for a point on the side its squad gave it.</param>
+/// <param name="LaneWeight">Score lost per tile a line holder's fire point is off its lane.</param>
+/// <param name="SharedPathWeight">Score lost per path tile a squad mate is already walking.</param>
+public readonly record struct CoverPickWeights(float SideBonus, float LaneWeight, float SharedPathWeight);
+
+/// <summary>A cover point search's result: where to go, the path there, and whether it is a new pick or staying put.</summary>
+public readonly record struct CoverPick(EntityCoordinates Target, PathResultEvent? Path, bool Picked);
+
+public sealed partial class MobTacticsSystem
 {
-    [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private IRobustRandom _random = default!;
-    private NumobSystem _ai = default!;
-    private MobSquadSystem _squadSystem = default!;
+    [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobCoverSystem _cover = default!;
+    [Dependency] private MobOrderSystem _order = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobSquadSystem _squad = default!;
 
-    /// <summary>Score a flanker gets for a point on the side its squad gave it.</summary>
-    [DataField]
-    public float SideBonus = 6f;
-
-    /// <summary>Score lost per tile a line holder's point is off its lane.</summary>
-    [DataField]
-    public float LaneWeight = 1f;
-
-    /// <summary>Score lost per path tile a squad mate is already walking.</summary>
-    [DataField]
-    public float SharedPathWeight = 0.5f;
-    private MobBarkSystem _bark = default!;
-    private MobCoverSystem _cover = default!;
-    private MobHazardSystem _hazard = default!;
-    private MobWindowCareSystem _windowCare = default!;
-    private MobOrderSystem _order = default!;
-    private MobSensesSystem _senses = default!;
-    private PathfindingSystem _pathfinding = default!;
-    private SharedMapSystem _map = default!;
-    private SharedTransformSystem _transform = default!;
-
-    /// <summary>The kind of point to pick.</summary>
-    [DataField]
-    public CoverPointMode Mode;
-
-    /// <summary>Blackboard key the cover point goes in.</summary>
-    [DataField]
-    public string TargetKey = "TacticalCoordinates";
-
-    /// <summary>Blackboard key the path to the cover goes in.</summary>
-    [DataField]
-    public string PathfindKey = NPCBlackboard.PathfindKey;
-
-    public override void Initialize(IEntitySystemManager sysManager)
+    /// <summary>Scores tiles near the mob or its hostile and paths to the best point for the mode, or null.</summary>
+    public async Task<CoverPick?> PickCoverPoint(EntityUid owner, CoverPointMode mode, CoverPickWeights weights,
+        NPCBlackboard blackboard, CancellationToken cancelToken)
     {
-        base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
-        _squadSystem = sysManager.GetEntitySystem<MobSquadSystem>();
-        _bark = sysManager.GetEntitySystem<MobBarkSystem>();
-        _cover = sysManager.GetEntitySystem<MobCoverSystem>();
-        _hazard = sysManager.GetEntitySystem<MobHazardSystem>();
-        _windowCare = sysManager.GetEntitySystem<MobWindowCareSystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
-        _senses = sysManager.GetEntitySystem<MobSensesSystem>();
-        _pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
-        _map = sysManager.GetEntitySystem<SharedMapSystem>();
-        _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
-    }
-
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
-        CancellationToken cancelToken)
-    {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover)
+        if (!TryComp<MobCoverComponent>(owner, out var cover)
             || !_senses.TryGetThreatPosition(owner, out var threat))
-            return (false, null);
+            return null;
 
         MobFlankComponent? flank = null;
-        if (Mode is CoverPointMode.Flank or CoverPointMode.Approach && !_entManager.TryGetComponent(owner, out flank))
-            return (false, null);
+        if (mode is CoverPointMode.Flank or CoverPointMode.Approach && !TryComp(owner, out flank))
+            return null;
 
-        var xform = _entManager.GetComponent<TransformComponent>(owner);
-        if (xform.GridUid is not { } gridUid || !_entManager.TryGetComponent<MapGridComponent>(gridUid, out var grid))
-            return (false, null);
+        var xform = Transform(owner);
+        if (xform.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid))
+            return null;
 
         var own = _transform.GetMapCoordinates(owner, xform);
         var ownTile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
@@ -105,83 +64,73 @@ public sealed partial class PickCoverOperator : HTNOperator
         var sensed = _senses.Sense(owner);
         var beams = _cover.FiresBeams(sensed != null && now < sensed.ThreatUntil ? sensed.Threat : sensed?.Hostile);
         var others = new List<MapCoordinates>();
-        if (Mode is not (CoverPointMode.Fire or CoverPointMode.Clear or CoverPointMode.Wait))
+        if (mode is not (CoverPointMode.Fire or CoverPointMode.Clear or CoverPointMode.Wait))
             _senses.GetGunThreats(owner, threat, cover.MaxThreats, others);
 
         MobAimComponent? aim = null;
-        var clear = Mode == CoverPointMode.Clear;
-        if (clear && !_entManager.TryGetComponent(owner, out aim))
-            return (false, null);
+        var clear = mode == CoverPointMode.Clear;
+        if (clear && !TryComp(owner, out aim))
+            return null;
 
         var peek = clear && _senses.Sense(owner) is { Guns: > 0 };
 
-        if (Mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear && !_order.CanMove(owner))
+        if (mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear && !_order.CanMove(owner))
         {
-            if (clear || Mode == CoverPointMode.Fire)
+            if (clear || mode == CoverPointMode.Fire)
                 _order.StartWait(owner);
 
-            return (false, null);
+            return null;
         }
 
         var stay = false;
         var onHazard = _hazard.IsHazard(owner, xform.Coordinates);
 
-        switch (Mode)
+        switch (mode)
         {
             case CoverPointMode.Cover:
                 stay = !onHazard && !_cover.IsExposed(threat, own, beams);
                 if (stay && (others.Count == 0 || now < cover.NextSearch || HiddenFromAll(others, own, cover.Margin)))
-                {
-                    return (true, new Dictionary<string, object>
-                    {
-                        { TargetKey, xform.Coordinates },
-                    });
-                }
+                    return new CoverPick(xform.Coordinates, null, false);
 
                 if (now < cover.NextSearch)
-                    return (false, null);
+                    return null;
 
                 cover.NextSearch = now + cover.SearchCooldown;
                 break;
             case CoverPointMode.Flank:
                 if (now < flank!.NextFlank || now < flank.NextSearch)
-                    return (false, null);
+                    return null;
 
-                if (_entManager.TryGetComponent<MobSquadComponent>(owner, out var flankSquad)
+                if (TryComp<MobSquadComponent>(owner, out var flankSquad)
                     && flankSquad.Role is not (MobSquadRole.None or MobSquadRole.Flank))
-                    return (false, null);
+                    return null;
 
                 flank.NextSearch = now + cover.SearchCooldown;
                 break;
             case CoverPointMode.Approach:
                 if (now < flank!.RushUntil)
-                    return (false, null);
+                    return null;
 
                 flank.RushUntil = now + cover.SearchCooldown;
                 break;
             case CoverPointMode.Fire:
                 if (now < cover.NextFireSearch)
-                    return (false, null);
+                    return null;
 
                 cover.NextFireSearch = now + cover.FireCooldown;
                 break;
             case CoverPointMode.Clear:
                 if (now < cover.NextClearSearch)
-                    return (false, null);
+                    return null;
 
                 cover.NextClearSearch = now + cover.ClearCooldown;
                 break;
             case CoverPointMode.Wait:
                 if (!onHazard && !_cover.IsExposed(threat, own, beams))
-                {
-                    return (true, new Dictionary<string, object>
-                    {
-                        { TargetKey, xform.Coordinates },
-                    });
-                }
+                    return new CoverPick(xform.Coordinates, null, false);
 
                 if (now < cover.NextSearch)
-                    return (false, null);
+                    return null;
 
                 cover.NextSearch = now + cover.SearchCooldown;
                 break;
@@ -193,19 +142,19 @@ public sealed partial class PickCoverOperator : HTNOperator
         var ownThreatDistance = ownBearing.Length();
         var minDistance = MathF.Max(cover.MinThreatDistance, ownThreatDistance - cover.MaxAdvance);
         var candidates = new List<(float Score, Vector2i Tile, EntityCoordinates Coordinates)>();
-        _entManager.TryGetComponent<MobSquadComponent>(owner, out var squad);
+        TryComp<MobSquadComponent>(owner, out var squad);
         var squadPath = GatherSquadPaths(owner);
-        var fire = Mode == CoverPointMode.Fire;
+        var fire = mode == CoverPointMode.Fire;
         var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _ai.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
         var centre = fire ? _map.LocalToTile(gridUid, grid, _transform.ToCoordinates(gridUid, threat)) : ownTile;
         var stride = fire ? cover.FireStride : 1;
         var maxRays = fire ? cover.FireRays : cover.Rays;
-        var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == Mode && now - cover.LastPickAt < cover.KeepTime;
+        var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == mode && now - cover.LastPickAt < cover.KeepTime;
         var avoid = new List<Vector2>();
         _cover.GetAvoid(owner, gridUid, own, radius + cover.SpreadRadius, avoid);
         var shooters = new List<Vector2>();
         _cover.GetShooters(owner, gridUid, own, radius + cover.SpreadRadius, shooters);
-        var pathLimit = Mode switch
+        var pathLimit = mode switch
         {
             CoverPointMode.Flank or CoverPointMode.Fire => MathF.Min(cover.MinThreatDistance, ownThreatDistance - 0.5f),
             CoverPointMode.Clear => MathF.Min(cover.ClearPathDistance, ownThreatDistance - 0.5f),
@@ -216,13 +165,10 @@ public sealed partial class PickCoverOperator : HTNOperator
         if (fire && !onHazard && FiresFromHere(owner, own, threat, ownThreatDistance, radius))
         {
             _ai.Log(owner, MobDecisionKind.FirePick, own, 0f);
-            return (true, new Dictionary<string, object>
-            {
-                { TargetKey, xform.Coordinates },
-            });
+            return new CoverPick(xform.Coordinates, null, false);
         }
 
-        var attempts = Mode == CoverPointMode.Cover && !stay ? 2 : 1;
+        var attempts = mode == CoverPointMode.Cover && !stay ? 2 : 1;
         for (var attempt = 0; attempt < attempts; attempt++)
         {
             if (attempt == 1)
@@ -251,7 +197,7 @@ public sealed partial class PickCoverOperator : HTNOperator
 
                     float score;
 
-                    switch (Mode)
+                    switch (mode)
                     {
                         case CoverPointMode.Flank:
                             if (threatDistance < cover.MinThreatDistance || threatDistance > ownThreatDistance + flank!.MaxRetreat)
@@ -266,7 +212,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                             score = flank.AngleWeight * flank.IdealAngle * peak - distance;
                             if (squad is { Role: MobSquadRole.Flank }
                                 && MathF.Sign(ownBearing.X * -toThreat.Y - ownBearing.Y * -toThreat.X) == squad.FlankSide)
-                                score += SideBonus;
+                                score += weights.SideBonus;
                             break;
                         case CoverPointMode.Approach:
                             if (threatDistance > ownThreatDistance - flank!.ApproachGain || threatDistance < flank.ApproachMinDistance)
@@ -279,7 +225,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                                 || threatDistance > radius)
                                 continue;
 
-                            score = -distance - LaneMiss(squad, threat, coordinates);
+                            score = -distance - LaneMiss(squad, threat, coordinates, weights.LaneWeight);
                             break;
                         case CoverPointMode.Clear:
                             if (threatDistance < MathF.Min(cover.MinThreatDistance, ownThreatDistance))
@@ -318,7 +264,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                             || SegmentsCross(ownLocal, coordinates.Position, shooter, threatLocal))
                             score -= cover.PathFireLineWeight;
 
-                        if (Mode != CoverPointMode.Cover
+                        if (mode != CoverPointMode.Cover
                             && (SegmentDistance(coordinates.Position, shooter, threatLocal) <= cover.FireLineClearance
                                 || SegmentDistance(shooter, coordinates.Position, threatLocal) <= cover.FireLineClearance))
                             score -= cover.FireLineWeight;
@@ -358,7 +304,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                     var (score, tile, coordinates) = open[i];
                     var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
                     if (cancelToken.IsCancellationRequested)
-                        return (false, null);
+                        return null;
 
                     if (path.Result != PathResult.Path
                         || pathLimit > 0f && _senses.PathApproaches(path, threat, pathLimit)
@@ -366,20 +312,15 @@ public sealed partial class PickCoverOperator : HTNOperator
                         continue;
 
                     var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
-                        - SharedPathWeight * SharedNodes(path, squadPath);
+                        - weights.SharedPathWeight * SharedNodes(path, squadPath);
                     if (total >= -cover.MaxMoveCost && (clearest == null || total > clearest.Value.Total))
                         clearest = (total, tile, coordinates, path);
                 }
 
                 if (clearest is { } cleared)
                 {
-                    Remember(cover, gridUid, cleared.Tile, now);
                     _ai.Log(owner, MobDecisionKind.ClearPick, _transform.ToMapCoordinates(cleared.Coordinates), cleared.Total);
-                    return (true, new Dictionary<string, object>
-                    {
-                        { TargetKey, cleared.Coordinates },
-                        { PathfindKey, cleared.Path },
-                    });
+                    return new CoverPick(cleared.Coordinates, cleared.Path, true);
                 }
 
                 break;
@@ -418,7 +359,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                     paths++;
                     var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
                     if (cancelToken.IsCancellationRequested)
-                        return (false, null);
+                        return null;
 
                     if (path.Result != PathResult.Path
                         || pathLimit > 0f && _senses.PathApproaches(path, threat, pathLimit)
@@ -427,7 +368,7 @@ public sealed partial class PickCoverOperator : HTNOperator
                         continue;
 
                     var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
-                        - SharedPathWeight * SharedNodes(path, squadPath);
+                        - weights.SharedPathWeight * SharedNodes(path, squadPath);
                     if (total >= -cover.MaxMoveCost && (best == null || total > best.Value.Total))
                         best = (total, tile, coordinates, path);
                 }
@@ -435,40 +376,30 @@ public sealed partial class PickCoverOperator : HTNOperator
 
             if (best is { } picked)
             {
-                Remember(cover, gridUid, picked.Tile, now);
-                _ai.Log(owner, MobDecisionKind.CoverPick + (byte) Mode, _transform.ToMapCoordinates(picked.Coordinates), picked.Total);
-                return (true, new Dictionary<string, object>
-                {
-                    { TargetKey, picked.Coordinates },
-                    { PathfindKey, picked.Path },
-                });
+                _ai.Log(owner, MobDecisionKind.CoverPick + (byte) mode, _transform.ToMapCoordinates(picked.Coordinates), picked.Total);
+                return new CoverPick(picked.Coordinates, picked.Path, true);
             }
         }
 
         if (stay)
-        {
-            return (true, new Dictionary<string, object>
-            {
-                { TargetKey, xform.Coordinates },
-            });
-        }
+            return new CoverPick(xform.Coordinates, null, false);
 
-        _ai.Log(owner, MobDecisionKind.CoverFail + (byte) Mode, own);
-        if (Mode == CoverPointMode.Fire)
+        _ai.Log(owner, MobDecisionKind.CoverFail + (byte) mode, own);
+        if (mode == CoverPointMode.Fire)
             cover.NextFireSearch = now + cover.FireFailCooldown;
 
-        if (clear || Mode == CoverPointMode.Fire)
+        if (clear || mode == CoverPointMode.Fire)
             _order.StartWait(owner);
 
-        if (Mode == CoverPointMode.Approach)
+        if (mode == CoverPointMode.Approach)
             flank!.RushUntil = now + flank.RushCommit;
-        else if (Mode == CoverPointMode.Cover)
+        else if (mode == CoverPointMode.Cover)
         {
             cover.NoCoverUntil = now + cover.NoCoverHold;
             _bark.TryBark(owner, MobBarkKind.NoCover);
         }
 
-        return (false, null);
+        return null;
     }
 
     /// <summary>Whether the path has to break through something solid, such as a grille or window.</summary>
@@ -494,49 +425,24 @@ public sealed partial class PickCoverOperator : HTNOperator
             || !_cover.IsExposed(threat, own))
             return false;
 
-        if (_entManager.TryGetComponent<MobKeepDistanceComponent>(owner, out var keep)
+        if (TryComp<MobKeepDistanceComponent>(owner, out var keep)
             && threatDistance < _ai.KeepDistance(owner, keep))
             return false;
 
-        return !_entManager.TryGetComponent<MobAimComponent>(owner, out var aim)
+        return !TryComp<MobAimComponent>(owner, out var aim)
             || !_senses.AllyInFireLine(owner, own, threat, aim.FireLineRange, aim.FireLineSpread, aim.FireLineBody);
     }
 
-    public override void Startup(NPCBlackboard blackboard)
+    /// <summary>Notes the picked point so the next search of this mode keeps it unless a point is clearly better.</summary>
+    public void Remember(Entity<MobCoverComponent> mob, CoverPointMode mode, EntityCoordinates target)
     {
-        base.Startup(blackboard);
-
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var target, _entManager)
-            || !_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover)
-            || _transform.GetGrid(target) is not { } gridUid
-            || !_entManager.TryGetComponent<MapGridComponent>(gridUid, out var grid))
+        if (_transform.GetGrid(target) is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
             return;
 
-        _cover.Claim(gridUid, _map.LocalToTile(gridUid, grid, target), owner, cover.ClaimTime);
-        if (Mode is CoverPointMode.Flank or CoverPointMode.Approach)
-            _order.RequestSupport(owner);
-
-        if (Mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear)
-        {
-            _order.StartMove(owner);
-            _order.EndWait(owner);
-        }
-
-        if (Mode == CoverPointMode.Flank && _entManager.TryGetComponent<MobFlankComponent>(owner, out var flank))
-        {
-            flank.NextFlank = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat(flank.CooldownMin, flank.CooldownMax));
-            _bark.TryBark(owner, MobBarkKind.Flank);
-        }
-    }
-
-    /// <summary>Notes the picked point so the next search of this mode keeps it unless a point is clearly better.</summary>
-    private void Remember(MobCoverComponent cover, EntityUid grid, Vector2i tile, TimeSpan now)
-    {
-        cover.LastPickGrid = grid;
-        cover.LastPickTile = tile;
-        cover.LastPickMode = Mode;
-        cover.LastPickAt = now;
+        mob.Comp.LastPickGrid = grid;
+        mob.Comp.LastPickTile = _map.LocalToTile(grid, gridComp, target);
+        mob.Comp.LastPickMode = mode;
+        mob.Comp.LastPickAt = _timing.CurTime;
     }
 
     /// <summary>Whether the point is hidden from every one of the threats.</summary>
@@ -571,26 +477,26 @@ public sealed partial class PickCoverOperator : HTNOperator
     }
 
     /// <summary>How far, sideways along the squad's line, a point is from the member's own lane.</summary>
-    private float LaneMiss(MobSquadComponent? squad, MapCoordinates threat, EntityCoordinates coordinates)
+    private float LaneMiss(MobSquadComponent? squad, MapCoordinates threat, EntityCoordinates coordinates, float laneWeight)
     {
         if (squad is not { Role: MobSquadRole.Line } || squad.LineAxis == Vector2.Zero)
             return 0f;
 
         var point = _transform.ToMapCoordinates(coordinates).Position - threat.Position;
         var across = new Vector2(-squad.LineAxis.Y, squad.LineAxis.X);
-        return LaneWeight * MathF.Abs(Vector2.Dot(point, across) - squad.LaneOffset);
+        return laneWeight * MathF.Abs(Vector2.Dot(point, across) - squad.LaneOffset);
     }
 
     /// <summary>Collects the path tiles squad mates are walking, so two members don't take the same route.</summary>
     private HashSet<Vector2i>? GatherSquadPaths(EntityUid owner)
     {
-        if (!_squadSystem.TryGetGroup(owner, out var group) || group.Members.Count < 2)
+        if (!_squad.TryGetGroup(owner, out var group) || group.Members.Count < 2)
             return null;
 
         var tiles = new HashSet<Vector2i>();
         foreach (var member in group.Members)
         {
-            if (member == owner || !_entManager.TryGetComponent<NPCSteeringComponent>(member, out var steering))
+            if (member == owner || !TryComp<NPCSteeringComponent>(member, out var steering))
                 continue;
 
             foreach (var node in steering.CurrentPath)

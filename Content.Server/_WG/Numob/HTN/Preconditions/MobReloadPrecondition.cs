@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob can reload or ready its gun, with Dry if it's dry, with Stow if a bag takes it.</summary>
-public sealed partial class MobReloadPrecondition : HTNPrecondition
+public sealed partial class MobReloadPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobInventorySystem _inventory = default!;
 
@@ -28,5 +28,11 @@ public sealed partial class MobReloadPrecondition : HTNPrecondition
         return Dry
             ? Stow ? _inventory.CanStowGun(owner) : _inventory.IsDry(owner)
             : _inventory.CanReload(owner) || _inventory.NeedsReady(owner);
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (Dry && Stow)
+            required.Add(typeof(MobInventoryComponent));
     }
 }

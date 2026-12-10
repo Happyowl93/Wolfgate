@@ -5,6 +5,7 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met until the guard time has passed since the mob last had a hostile.</summary>
+[NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobOnGuardPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;

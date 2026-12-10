@@ -24,6 +24,7 @@ public sealed partial class MobFamilySystem : EntitySystem
     private readonly Dictionary<string, HashSet<string>> _parents = new();
     private readonly HashSet<(string, string)> _reportedTies = new();
     private readonly HashSet<string> _roots = new();
+    private readonly HashSet<string> _numobRoots = new();
     private bool _convert;
     private bool _enabled;
 
@@ -67,6 +68,8 @@ public sealed partial class MobFamilySystem : EntitySystem
         _parents.Clear();
         _reportedTies.Clear();
         _roots.Clear();
+        _numobRoots.Clear();
+        _numobRoots.Add(NumobSystem.DefaultRoot);
 
         foreach (var list in _proto.EnumeratePrototypes<MobConvertRootsPrototype>())
         {
@@ -82,6 +85,8 @@ public sealed partial class MobFamilySystem : EntitySystem
         foreach (var family in _proto.EnumeratePrototypes<MobFamilyPrototype>())
         {
             _families.Add(family);
+            if (family.Root is { } root)
+                _numobRoots.Add(root);
 
             foreach (var parent in family.Parents)
             {
@@ -95,6 +100,12 @@ public sealed partial class MobFamilySystem : EntitySystem
             var order = b.Priority.CompareTo(a.Priority);
             return order != 0 ? order : string.CompareOrdinal(a.ID, b.ID);
         });
+    }
+
+    /// <summary>Whether the HTN root task is one numob sets: the default or a family's.</summary>
+    public bool IsNumobRoot(string root)
+    {
+        return _numobRoots.Contains(root);
     }
 
     private void OnMapInit(Entity<NpcFactionMemberComponent> ent, ref MapInitEvent args)

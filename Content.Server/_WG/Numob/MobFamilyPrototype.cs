@@ -47,6 +47,13 @@ public sealed partial class MobFamilyPrototype : IPrototype
     /// <summary>Traits every member gets.</summary>
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Traits = new();
+
+    /// <summary>
+    /// The HTN root task members run, listing the subtrees the family uses in priority order. Null runs
+    /// <c>WGNumobCompound</c>. Every branch of it must be one the family's traits can run.
+    /// </summary>
+    [DataField]
+    public ProtoId<HTNCompoundPrototype>? Root;
 }
 
 /// <summary>A list of root tasks that any converting family may replace.</summary>

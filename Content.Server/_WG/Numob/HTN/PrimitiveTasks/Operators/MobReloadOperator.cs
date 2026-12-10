@@ -6,7 +6,8 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Waits out the reload time, loads the ammo on the blackboard into the held gun and readies it.</summary>
-public sealed partial class MobReloadOperator : HTNOperator
+[NumobRequires(typeof(MobInventoryComponent))]
+public sealed partial class MobReloadOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;

@@ -7,7 +7,8 @@ using Content.Shared.Whitelist;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Finds a carried or visible item that passes the whitelist and puts it on the blackboard.</summary>
-public sealed partial class MobFindItemOperator : HTNOperator
+[NumobRequires(typeof(MobItemUseComponent))]
+public sealed partial class MobFindItemOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private MobBarkSystem _bark = default!;
@@ -50,7 +51,7 @@ public sealed partial class MobFindItemOperator : HTNOperator
             _bark.TryBark(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), bark);
     }
 
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

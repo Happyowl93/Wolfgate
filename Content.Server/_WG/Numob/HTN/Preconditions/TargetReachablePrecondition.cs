@@ -4,6 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob can reach the target, or optionally when it sees the target within vision range.</summary>
+[NumobRequires]
 public sealed partial class TargetReachablePrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;

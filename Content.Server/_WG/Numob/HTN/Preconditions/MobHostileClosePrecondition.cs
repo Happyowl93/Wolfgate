@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when a hostile is within the distance the mob keeps from it.</summary>
-public sealed partial class MobHostileClosePrecondition : HTNPrecondition
+public sealed partial class MobHostileClosePrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
     private NumobSystem _ai = default!;
@@ -28,5 +28,14 @@ public sealed partial class MobHostileClosePrecondition : HTNPrecondition
             && _senses.Sense(owner) is { Hostile: not null } senses
             && senses.HostileDistance <= _ai.KeepDistance(owner, keep);
         return met != Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        if (Invert)
+            return;
+
+        required.Add(typeof(MobKeepDistanceComponent));
+        required.Add(typeof(MobSensesComponent));
     }
 }

@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob's morale is in the given state.</summary>
-public sealed partial class MobMoralePrecondition : HTNPrecondition
+public sealed partial class MobMoralePrecondition : HTNPrecondition, INumobRequirements
 {
     private MobMoraleSystem _morale = default!;
 
@@ -31,5 +31,13 @@ public sealed partial class MobMoralePrecondition : HTNPrecondition
         var state = _morale.GetState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         var met = OrWorse ? state >= State : state == State;
         return met != Invert;
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        // A mob without morale is always Steady.
+        var steady = OrWorse ? MobMoraleState.Steady >= State : State == MobMoraleState.Steady;
+        if (steady == Invert)
+            required.Add(typeof(MobMoraleComponent));
     }
 }

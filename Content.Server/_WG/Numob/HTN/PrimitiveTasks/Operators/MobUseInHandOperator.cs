@@ -7,7 +7,8 @@ using Content.Shared.Interaction;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Uses the held item in hand and waits for any do-after it starts.</summary>
-public sealed partial class MobUseInHandOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobUseInHandOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private SharedDoAfterSystem _doAfter = default!;

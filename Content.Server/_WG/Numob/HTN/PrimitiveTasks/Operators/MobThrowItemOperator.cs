@@ -18,7 +18,8 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// Throws the held item at the hostile unless an ally, close wall or venting window is in the way, or the blast
 /// would reach the mob or an ally. A blocked throw puts the item away.
 /// </summary>
-public sealed partial class MobThrowItemOperator : HTNOperator
+[NumobRequires(typeof(MobSensesComponent))]
+public sealed partial class MobThrowItemOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;

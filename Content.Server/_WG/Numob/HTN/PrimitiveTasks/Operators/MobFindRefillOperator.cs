@@ -6,7 +6,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Picks the ammo box to refill the held gun's magazine from.</summary>
-public sealed partial class MobFindRefillOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobFindRefillOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private MobInventorySystem _inventory = default!;
@@ -25,7 +26,7 @@ public sealed partial class MobFindRefillOperator : HTNOperator
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
     }
 
-    public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

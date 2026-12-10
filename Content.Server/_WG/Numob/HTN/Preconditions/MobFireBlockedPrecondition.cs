@@ -4,6 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met when the mob's line of fire has been blocked long enough that it should move.</summary>
+[NumobRequires(typeof(MobAimComponent))]
 public sealed partial class MobFireBlockedPrecondition : HTNPrecondition
 {
     private MobAimSystem _aim = default!;

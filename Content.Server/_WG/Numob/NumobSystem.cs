@@ -51,6 +51,9 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
+    /// <summary>The HTN root task a mob runs when neither it nor its family names one.</summary>
+    public static readonly ProtoId<HTNCompoundPrototype> DefaultRoot = "WGNumobCompound";
+
     private const string VisionKey = "VisionRadius";
     private const string AggroVisionKey = "AggroVisionRadius";
     private const int MaxHolderDepth = 3;
@@ -249,13 +252,19 @@ public sealed partial class NumobSystem : EntitySystem
             htn.Blackboard.SetValue(AggroVisionKey, senses.VisionRange);
         }
 
+        var root = ent.Comp.Root
+            ?? (_proto.TryIndex(ent.Comp.ActiveFamily, out var family) ? family.Root : null)
+            ?? DefaultRoot;
+        ent.Comp.ActiveRoot = root;
         ent.Comp.OriginalRoot = htn.RootTask.Task;
-        if (ent.Comp.OriginalRoot == ent.Comp.Root.Id
+
+        // A mob that runs a numob root already, such as one zombified into another family, restores its prototype's.
+        if (_family.IsNumobRoot(ent.Comp.OriginalRoot)
             && MetaData(ent).EntityPrototype is { } prototype
             && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
             ent.Comp.OriginalRoot = original.RootTask.Task;
 
-        SetRoot((ent, htn), ent.Comp.Root.Id);
+        SetRoot((ent, htn), root);
         SetLive(ent, true);
     }
 
@@ -282,6 +291,7 @@ public sealed partial class NumobSystem : EntitySystem
         ent.Comp.OriginalVision = null;
         ent.Comp.OriginalAggroVision = null;
         ent.Comp.OriginalRoot = null;
+        ent.Comp.ActiveRoot = null;
 
         if (TryComp<MobInventoryComponent>(ent, out var inventory))
             _inventory.RestoreBuiltIn((ent, inventory));
@@ -506,6 +516,15 @@ public sealed partial class NumobSystem : EntitySystem
     }
 
     /// <summary>The merged traits and the components they add to or replace on a mob.</summary>
+    /// <summary>The names of the components a family's traits put on every member.</summary>
+    public HashSet<string> TraitComponents(MobFamilyPrototype family)
+    {
+        var plan = GetPlan(family, new List<ProtoId<MobTraitPrototype>>(), null);
+        var names = new HashSet<string>(plan.Add.Keys);
+        names.UnionWith(plan.Replace.Keys);
+        return names;
+    }
+
     private sealed class TraitPlan
     {
         public readonly List<ProtoId<MobTraitPrototype>> Traits = new();

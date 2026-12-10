@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Fires scattered shots at the hostile or where it was last seen, for a time or an order.</summary>
-public sealed partial class MobSuppressOperator : HTNOperator
+public sealed partial class MobSuppressOperator : MobOperator, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -56,12 +56,12 @@ public sealed partial class MobSuppressOperator : HTNOperator
         _windowCare = sysManager.GetEntitySystem<MobWindowCareSystem>();
     }
 
-    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        // Update fails at once without these, which would replan into this task every tick.
-        if (!_entManager.HasComponent<MobAimComponent>(owner) || !_gun.TryGetGun(owner, out _))
+        // Update fails at once without a gun, which would replan into this task every tick.
+        if (!_gun.TryGetGun(owner, out _))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
         if (Blocked)
@@ -150,5 +150,13 @@ public sealed partial class MobSuppressOperator : HTNOperator
             _order.Clear(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         else
             blackboard.Remove<float>(Key);
+    }
+
+    public void GetRequirements(List<Type> required)
+    {
+        required.Add(typeof(MobAimComponent));
+        required.Add(typeof(MobSensesComponent));
+        if (Order)
+            required.Add(typeof(MobOrderComponent));
     }
 }

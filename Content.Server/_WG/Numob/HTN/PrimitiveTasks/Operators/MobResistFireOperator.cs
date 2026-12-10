@@ -5,7 +5,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Stops, drops and rolls to put the burning mob out.</summary>
-public sealed partial class MobResistFireOperator : HTNOperator
+[NumobRequires]
+public sealed partial class MobResistFireOperator : MobOperator
 {
     private NumobSystem _ai = default!;
     private MobHazardSystem _hazard = default!;

@@ -4,6 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>Met unless the mob has a gun, can't see a hostile and may not advance.</summary>
+[NumobRequires]
 public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
 {
     private NumobSystem _ai = default!;

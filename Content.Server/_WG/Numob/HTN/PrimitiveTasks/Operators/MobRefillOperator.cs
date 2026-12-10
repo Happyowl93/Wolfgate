@@ -5,7 +5,8 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Refills the held gun's magazine from an ammo box in reach, one round at a time.</summary>
-public sealed partial class MobRefillOperator : HTNOperator
+[NumobRequires(typeof(MobInventoryComponent))]
+public sealed partial class MobRefillOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private NumobSystem _ai = default!;
