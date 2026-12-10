@@ -37,15 +37,15 @@
         !type:DamageTrigger
         damage: 1200
       behaviors:
-      # A destroyed core leaves its royal jelly and chitin (Spoils/royal_jelly.yml).
+      # A built core leaves a little royal jelly and chitin; a wild one's spoils go by its level (Wild/wild_hive.yml).
       - !type:SpawnEntitiesBehavior
         spawn:
           WGXenoRoyalJellyJar:
             min: 1
-            max: 2
+            max: 1
           ChitinChunk:
             min: 1
-            max: 3
+            max: 2
       - !type:DoActsBehavior
         acts: ["Destruction"]
   - type: RepairableXenoStructure

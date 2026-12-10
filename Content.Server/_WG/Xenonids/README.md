@@ -30,14 +30,28 @@ Aerumna's hive region lays wild weeds and eggs by itself (`Resources/Prototypes/
 level 0, so a hive's weeds replace it; `WGXenoEggWild` sets `XenoEgg.Planted`, so it comes grown and cultivated and opens for anyone who steps
 on it. `WildHiveTest` covers both.
 
-Aerumna is the xenos' homeworld. Its hive ground spawns wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no
-hive and run a guard AI (`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host
-(`WGTargetNotNestedCon`), and the AI sleeps when a player takes the body. Wild weeds heal any xeno as its own hive's
-would (`WGXenoWildWeeds`). Hive cores and pylons strengthen the weeds round them (`WGHiveHeartSystem`): weed healing and
-plasma run up to twice as fast beside a core and 1.5 times beside a pylon, fading out over 12 and 8 tiles, for their own
-hive or, if they have none, for any xeno. A destroyed core leaves one or two jars of royal jelly, a strong brute and
-burn healer that strains the heart (`Spoils/royal_jelly.yml`), and one to three chitin chunks. The Marshals post a hive
-purge on Aerumna (`WGContractMarshalsHivePurge`).
+Aerumna is the xenos' homeworld. Its wild hives grow in the cavern below (`WGWildHiveDirectorSystem`, on caverns whose
+level adds `WGWildHiveRange`): up to two, each 12 to 30 steps from a cavern mouth other than the gate, with a resin
+spire (`WGHiveMarkerPylon`) on the mouth's lip above. A destroyed hive grows back by another mouth 30 to 45 minutes
+later. A wild core (`WGHiveCoreXenoWild`, `WGWildHiveSystem`) gains a level every 20 minutes up to 5. While a player is
+within 40 tiles it lays out two eggs and five resin walls per level, plus a pylon at level 3, and lets out its brood:
+one xeno plus one per level, tougher castes from higher levels. It replaces a lost xeno every 3 minutes and takes the
+brood back inside 2 minutes after the last player leaves. Destroyed, it leaves 1 + level/2 jars of royal jelly, a strong
+brute and burn healer that strains the heart (`Spoils/royal_jelly.yml`), and 1 + level chitin chunks; a built core leaves
+one jar and one or two chunks. The Marshals' hive purge (`WGContractMarshalsHivePurge`) is a hunt bound to one hive and
+pays 25,000 per level.
+
+The brood are wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no hive and run a guard AI
+(`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host (`WGTargetNotNestedCon`), and the
+AI sleeps when a player takes the body. Wild weeds heal any xeno as its own hive's would (`WGXenoWildWeeds`). Hive cores
+and pylons strengthen the weeds round them (`WGHiveHeartSystem`): weed healing and plasma run up to twice as fast beside
+a core and 1.5 times beside a pylon, fading out over 12 and 8 tiles, for their own hive or, if they have none, for any
+xeno.
+
+A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (one per tier, six and a jar of jelly
+for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
+heart as 3,000, 6,000, 10,000 or 25,000 points for tier 1, 2, 3 or a queen or king. Dissecting removes the butchering,
+and butchering leaves no body.
 
 Off Aerumna: a xeno walks any grid that supports gravity even with it off, as with magboots (`WGXenoGripSystem`), but
 low pressure hurts it: after 5 seconds it takes any caste to critical in about 25 more (`WGXenoVacuumSystem`). An egg
@@ -132,6 +146,8 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/Pheromones/XenoPheromonesSystem.cs`](Pheromones/XenoPheromonesSystem.cs)
 - [`Content.Server/_WG/Xenonids/Psychic/XenoPsychicCommunicationSystem.cs`](Psychic/XenoPsychicCommunicationSystem.cs)
 - [`Content.Server/_WG/Xenonids/Respawn/XenoRespawnSystem.cs`](Respawn/XenoRespawnSystem.cs)
+- [`Content.Server/_WG/Xenonids/Spoils/WGXenoSpoilsComponent.cs`](Spoils/WGXenoSpoilsComponent.cs)
+- [`Content.Server/_WG/Xenonids/Spoils/WGXenoSpoilsSystem.cs`](Spoils/WGXenoSpoilsSystem.cs)
 - [`Content.Server/_WG/Xenonids/Stab/XenoTailStabSystem.cs`](Stab/XenoTailStabSystem.cs)
 - [`Content.Server/_WG/Xenonids/TailFountain/XenoTailFountainSystem.cs`](TailFountain/XenoTailFountainSystem.cs)
 - [`Content.Server/_WG/Xenonids/Vacuum/WGXenoVacuumSystem.cs`](Vacuum/WGXenoVacuumSystem.cs)
@@ -139,6 +155,10 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/Weeds/RemoveInvalidWeedsCommand.cs`](Weeds/RemoveInvalidWeedsCommand.cs)
 - [`Content.Server/_WG/Xenonids/Weeds/XenoWeedsSystem.cs`](Weeds/XenoWeedsSystem.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGTargetNotNestedCon.cs`](Wild/WGTargetNotNestedCon.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGWildHiveComponent.cs`](Wild/WGWildHiveComponent.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGWildHiveDirectorSystem.cs`](Wild/WGWildHiveDirectorSystem.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGWildHiveRangeComponent.cs`](Wild/WGWildHiveRangeComponent.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGWildHiveSystem.cs`](Wild/WGWildHiveSystem.cs)
 - [`Content.Server/_WG/Xenonids/XenoAnnounceCommand.cs`](XenoAnnounceCommand.cs)
 
 ### Shared
@@ -839,6 +859,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/SpitToggle/XenoSpitToggleActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/SpitToggle/XenoSpitToggleActionEvent.cs)
 - [`Content.Shared/_WG/Xenonids/SpitToggle/XenoToggleSpitComponent.cs`](../../../Content.Shared/_WG/Xenonids/SpitToggle/XenoToggleSpitComponent.cs)
 - [`Content.Shared/_WG/Xenonids/SpitToggle/XenoToggleSpitSystem.cs`](../../../Content.Shared/_WG/Xenonids/SpitToggle/XenoToggleSpitSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Spoils/WGXenoDissectDoAfterEvent.cs`](../../../Content.Shared/_WG/Xenonids/Spoils/WGXenoDissectDoAfterEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Spray/ActiveAcidSprayingComponent.cs`](../../../Content.Shared/_WG/Xenonids/Spray/ActiveAcidSprayingComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Spray/SprayAcidedComponent.cs`](../../../Content.Shared/_WG/Xenonids/Spray/SprayAcidedComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Spray/XenoAcidSplatterComponent.cs`](../../../Content.Shared/_WG/Xenonids/Spray/XenoAcidSplatterComponent.cs)

@@ -126,6 +126,16 @@ public sealed partial class WGContractSystem
                 // Fixed when posted, so the board shows how many before anyone takes it.
                 contract.Count = RollTargets(clear);
                 return true;
+            case WGContractHunt hunt:
+            {
+                if (PickQuarry(hunt) is not { } quarry)
+                    return false;
+
+                contract.Quarry = quarry;
+                contract.Count = QuarryWorth(quarry, hunt);
+                contract.Reward += hunt.PerWorth * contract.Count;
+                return true;
+            }
             case WGContractRepair repair:
                 return RollWreck(contract, repair.Wrecks, repair.MinDistance, repair.MaxDistance, repair.StationClearance);
             case WGContractDownload download:
@@ -143,6 +153,35 @@ public sealed partial class WGContractSystem
         }
 
         return null;
+    }
+
+    /// <summary>A live quarry for a hunt that no other contract has bound, or null if none stands.</summary>
+    private EntityUid? PickQuarry(WGContractHunt hunt)
+    {
+        if (!_factory.TryGetRegistration(hunt.Component, out var registration))
+            return null;
+
+        var bound = _contracts.Values.Select(c => c.Quarry).OfType<EntityUid>().ToHashSet();
+        var options = EntityManager.GetAllComponents(registration.Type, includePaused: true)
+            .Select(pair => pair.Uid)
+            .Where(uid => !bound.Contains(uid) && !Cleared(uid))
+            .ToList();
+        return options.Count == 0 ? null : _random.Pick(options);
+    }
+
+    /// <summary>What a quarry is worth to a hunt, from 1 to its most.</summary>
+    private int QuarryWorth(EntityUid quarry, WGContractHunt hunt)
+    {
+        var ev = new WGContractHuntWorthEvent(0);
+        RaiseLocalEvent(quarry, ref ev);
+        return Math.Clamp(ev.Worth, 1, Math.Max(1, hunt.MaxWorth));
+    }
+
+    /// <summary>Whether an offered hunt's quarry has gone before anyone took it.</summary>
+    private bool QuarryLost(WGContract contract)
+    {
+        return _proto.Index(contract.Prototype).Objective is WGContractHunt
+               && (contract.Quarry is not { } quarry || Cleared(quarry));
     }
 
     private int RollTargets(WGContractClear clear)
@@ -262,6 +301,12 @@ public sealed partial class WGContractSystem
                 Infest(contract, grid, clear.Infestation);
                 return true;
             }
+            case WGContractHunt:
+                if (contract.Quarry is not { } prey || Cleared(prey))
+                    return false;
+
+                contract.Site = _transform.GetMapCoordinates(prey);
+                return true;
             case WGContractRepair repair:
                 return StartDevice(contract, repair.Device, repair.MinDistance, repair.MaxDistance, repair.StationClearance,
                     repair.Infestation, device =>
@@ -518,6 +563,10 @@ public sealed partial class WGContractSystem
                     Complete(contract);
                 else
                     BreedDens(contract);
+                return true;
+            case WGContractHunt:
+                if (contract.Quarry is not { } quarry || Cleared(quarry))
+                    Complete(contract);
                 return true;
             case WGContractRepair repair:
             {
@@ -781,6 +830,17 @@ public sealed partial class WGContractSystem
                     ("done", contract.Targets.Count(Cleared)), ("count", contract.Count),
                     ("planet", _proto.Index(contract.Prototype).Objective.Planet != null)), false));
                 break;
+            case WGContractHunt hunt:
+            {
+                view.Site = WGContractSite.Planet;
+                var place = contract.Quarry is { } at && !TerminatingOrDeleted(at) && Transform(at).MapUid is { } map
+                    ? Name(map)
+                    : Loc.GetString("wg-contract-world-unknown");
+                view.Location = Loc.GetString("wg-contract-location-hunt", ("place", place), ("active", active));
+                view.Objectives.Add(new WGContractObjectiveView(Loc.GetString(hunt.Objective, ("worth", contract.Count)),
+                    active && contract.Quarry is { } quarry && Cleared(quarry)));
+                break;
+            }
             case WGContractRepair:
             {
                 view.Site = WGContractSite.Space;

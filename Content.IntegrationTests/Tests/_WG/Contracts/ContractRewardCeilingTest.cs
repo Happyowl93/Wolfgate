@@ -101,6 +101,10 @@ public sealed class ContractRewardCeilingTest
                 min += v.PerAnomaly * v.Count.X;
                 max += v.PerAnomaly * v.Count.Y;
                 break;
+            case WGContractHunt h:
+                min += h.PerWorth;
+                max += h.PerWorth * h.MaxWorth;
+                break;
             case WGContractEscort e:
                 min += WGContractSystem.DistancePay(e.PerKilometre, 1000f);
                 max += WGContractSystem.DistancePay(e.PerKilometre, 30000f);

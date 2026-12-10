@@ -1,6 +1,13 @@
 #nullable enable
 using System.Numerics;
+using System.Linq;
+using Content.IntegrationTests.Tests._WG.Caverns;
+using Content.IntegrationTests.Tests._WG.Contracts;
+using Content.Server._WG.Caverns;
+using Content.Server._WG.Contracts;
 using Content.Server._WG.Xenonids.EggStasis;
+using Content.Server._WG.Xenonids.Spoils;
+using Content.Server._WG.Xenonids.Wild;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Xenonids.EggStasis;
@@ -11,15 +18,24 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
+using Content.Shared.Maps;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Nutrition.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.UnitTesting;
 
 namespace Content.IntegrationTests.Tests._WG.Xenonids;
 
 /// <summary>
 /// Xenos at home on Aerumna: they grip grids without gravity but die in vacuum, heal faster near a core, heal on wild
-/// weeds whatever their hive, and the wild hive guards itself, leaves spoils and gives up eggs to a stasis case.
+/// weeds whatever their hive, and the wild hive guards itself, leaves spoils and gives up eggs to a stasis case. A wild
+/// hive in the cavern grows by level, keeps a bounded brood, pays out by level and is a hunt contract's quarry; a dead
+/// xeno is butchered for chitin or dissected for its heart.
 /// </summary>
 [TestFixture]
 public sealed class XenoHomeworldTest
@@ -172,8 +188,8 @@ public sealed class XenoHomeworldTest
         await server.WaitAssertion(() =>
         {
             Assert.That(Count(entMan, "HiveCoreXeno"), Is.Zero, "The core should be destroyed.");
-            Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.InRange(1, 2));
-            Assert.That(Count(entMan, "ChitinChunk"), Is.InRange(1, 3));
+            Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(1));
+            Assert.That(Count(entMan, "ChitinChunk"), Is.InRange(1, 2));
         });
 
         await pair.CleanReturnAsync();
@@ -218,6 +234,189 @@ public sealed class XenoHomeworldTest
         });
 
         await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task WildHiveGrowsAndPaysByLevel()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            Floor(server, map.Grid, 8);
+            var hives = server.System<WGWildHiveSystem>();
+            var core = entMan.SpawnEntity("WGHiveCoreXenoWild", map.GridCoords);
+            var hive = entMan.GetComponent<WGWildHiveComponent>(core);
+            Assert.That(hive.Level, Is.EqualTo(1));
+            Assert.That(hive.Stored, Has.Count.EqualTo(2), "A new level 1 hive keeps two xenos inside.");
+
+            hives.Wake((core, hive));
+            Assert.That(hive.Residents, Has.Count.EqualTo(2), "Waking it lets its brood out.");
+            Assert.That(hive.Stored, Is.Empty);
+            Assert.That(Count(entMan, "WGXenoEggWild"), Is.EqualTo(2), "Level 1 lays two eggs.");
+            Assert.That(Count(entMan, "WallXenoResin") + Count(entMan, "WallXenoResinThick"), Is.EqualTo(5), "Level 1 raises five walls.");
+
+            hives.SetLevel((core, hive), 3);
+            hives.Wake((core, hive));
+            Assert.That(Count(entMan, "WGXenoEggWild"), Is.EqualTo(6), "Each level lays its own eggs.");
+            Assert.That(Count(entMan, "WGHivePylonXenoWild"), Is.EqualTo(1), "Level 3 grows a pylon.");
+
+            hives.Sleep((core, hive));
+            Assert.That(hive.Residents, Is.Empty, "Asleep, the brood goes back inside.");
+            Assert.That(hive.Stored, Has.Count.EqualTo(2), "Nothing is lost by going inside.");
+
+            var damage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1300 } };
+            server.System<DamageableSystem>().TryChangeDamage(core, damage, true);
+            Assert.That(Count(entMan, "WGHiveCoreXenoWild"), Is.Zero, "The core should be destroyed.");
+            Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(3), "A level 3 core leaves 1 + 2 jars.");
+            Assert.That(Count(entMan, "ChitinChunk"), Is.EqualTo(4), "A level 3 core leaves 1 + 3 chitin.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DeadXenosButcherOrDissectByTier()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            int Chitin(EntityUid uid) => entMan.TryGetComponent<ButcherableComponent>(uid, out var butcher)
+                ? butcher.SpawnedEntities.Where(e => e.PrototypeId == "ChitinChunk").Sum(e => e.Amount)
+                : 0;
+
+            var runner = entMan.SpawnEntity("CMXenoRunner", map.GridCoords);
+            var warrior = entMan.SpawnEntity("CMXenoWarrior", map.GridCoords);
+            var praetorian = entMan.SpawnEntity("CMXenoPraetorian", map.GridCoords);
+            var queen = entMan.SpawnEntity("CMXenoQueen", map.GridCoords);
+            var larva = entMan.SpawnEntity("CMXenoLarva", map.GridCoords);
+            Assert.That(Chitin(runner), Is.EqualTo(1));
+            Assert.That(Chitin(warrior), Is.EqualTo(2));
+            Assert.That(Chitin(praetorian), Is.EqualTo(3));
+            Assert.That(Chitin(queen), Is.EqualTo(6));
+            Assert.That(entMan.GetComponent<ButcherableComponent>(queen).SpawnedEntities.Any(e => e.PrototypeId == "WGXenoRoyalJellyJar"),
+                "A queen butchers into a jar of jelly too.");
+            Assert.That(entMan.HasComponent<ButcherableComponent>(larva), Is.False, "A larva has nothing worth taking.");
+
+            var spoils = server.System<WGXenoSpoilsSystem>();
+            Assert.That(spoils.Dissect((warrior, entMan.GetComponent<WGXenoSpoilsComponent>(warrior))), Is.Null,
+                "A living xeno can't be dissected.");
+
+            server.System<MobStateSystem>().ChangeMobState(warrior, MobState.Dead);
+            var heart = spoils.Dissect((warrior, entMan.GetComponent<WGXenoSpoilsComponent>(warrior)));
+            Assert.That(heart, Is.Not.Null);
+            Assert.That(entMan.GetComponent<MetaDataComponent>(heart!.Value).EntityPrototype?.ID, Is.EqualTo("WGXenoHeartSpecimenT2"));
+            Assert.That(entMan.HasComponent<ButcherableComponent>(warrior), Is.False, "A dissected xeno can't be butchered.");
+            Assert.That(spoils.Dissect((warrior, entMan.GetComponent<WGXenoSpoilsComponent>(warrior))), Is.Null,
+                "A heart comes out once.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HuntBindsToAHiveAndPaysByLevel()
+    {
+        // Dirty: the test builds stations the next test should not inherit.
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var hiveMap = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var central = ContractFlowTest.Station(server, map, Vector2.Zero, "Frontier");
+            entMan.SpawnEntity("WGContractBoard", new EntityCoordinates(ContractFlowTest.Largest(server, central), 4.5f, 4.5f));
+            var contracts = entMan.System<WGContractSystem>();
+            Assert.That(contracts.PostOffer("WGContractMarshalsHivePurge"), Is.Null, "No hive, no hunt.");
+
+            var core = entMan.SpawnEntity("WGHiveCoreXenoWild", hiveMap.GridCoords);
+            server.System<WGWildHiveSystem>().SetLevel((core, entMan.GetComponent<WGWildHiveComponent>(core)), 3);
+            var offer = contracts.PostOffer("WGContractMarshalsHivePurge");
+            Assert.That(offer, Is.Not.Null);
+            Assert.That(offer!.Quarry, Is.EqualTo(core));
+            Assert.That(offer.Count, Is.EqualTo(3), "The hunt is worth the hive's level.");
+            Assert.That(offer.Reward, Is.InRange(60000 + 75000, 70000 + 75000));
+            Assert.That(contracts.PostOffer("WGContractMarshalsHivePurge"), Is.Null, "A hive is bound to one hunt at a time.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HivesGrowByCavernMouthsNotTheGate()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        await CavernFixture.EnableCaverns(pair);
+        await CavernFixture.DisableClaims(pair);
+        var world = await CavernFixture.BuildWorld(pair, "WGSurfaceAerumna");
+        var gate = await CavernFixture.Gate(pair, world);
+        WGCavernMouth? opened = null;
+
+        await server.WaitAssertion(() =>
+        {
+            var ground = entMan.GetComponent<WGCavernGroundComponent>(world.Ground);
+            var range = entMan.GetComponent<WGWildHiveRangeComponent>(world.Cavern);
+            var director = server.System<WGWildHiveDirectorSystem>();
+            Assert.That(director.TryGrowHive((world.Ground, ground), (world.Cavern, range)), Is.Null, "No hive grows by the gate.");
+
+            var mouths = server.System<WGCavernMouthSystem>();
+            for (var dx = 40; dx <= 120 && opened == null; dx += 8)
+            {
+                if (mouths.TryOpenMouth((world.Ground, ground), gate.Origin + new Vector2i(dx, 0), out _))
+                    opened = ground.Mouths[^1];
+            }
+
+            Assert.That(opened, Is.Not.Null, "Precondition: no admin mouth could be opened near the gate.");
+        });
+        await pair.RunTicksSync(5);
+
+        await server.WaitAssertion(() =>
+        {
+            var ground = entMan.GetComponent<WGCavernGroundComponent>(world.Ground);
+            var range = entMan.GetComponent<WGWildHiveRangeComponent>(world.Cavern);
+            // The director may have grown it already in the ticks just run.
+            var core = range.Hives.FirstOrDefault();
+            if (!core.IsValid())
+                core = server.System<WGWildHiveDirectorSystem>().TryGrowHive((world.Ground, ground), (world.Cavern, range)) ?? default;
+
+            Assert.That(core.IsValid(), "A hive should grow by the new mouth.");
+            Assert.That(entMan.GetComponent<TransformComponent>(core).MapUid, Is.EqualTo(world.Cavern), "It grows in the cavern.");
+            var hive = entMan.GetComponent<WGWildHiveComponent>(core);
+            Assert.That(hive.Mouth, Is.EqualTo(opened!.Origin));
+            Assert.That(hive.Marker, Is.Not.Null, "A marker pylon stands on the mouth's lip.");
+            var marker = hive.Marker!.Value;
+            Assert.That(entMan.GetComponent<TransformComponent>(marker).MapUid, Is.EqualTo(world.Ground), "The marker is on the surface.");
+
+            var damage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1300 } };
+            server.System<DamageableSystem>().TryChangeDamage(core, damage, true);
+            Assert.That(entMan.Deleted(marker) || entMan.IsQueuedForDeletion(marker), "The marker goes with its hive.");
+        });
+
+        await CavernFixture.Teardown(pair, world);
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Lays plating round a grid's origin, out to a radius.</summary>
+    private static void Floor(RobustIntegrationTest.ServerIntegrationInstance server, Entity<MapGridComponent> grid, int radius)
+    {
+        var plating = server.ResolveDependency<ITileDefinitionManager>()["Plating"].TileId;
+        var maps = server.System<SharedMapSystem>();
+        for (var x = -radius; x <= radius; x++)
+        for (var y = -radius; y <= radius; y++)
+        {
+            maps.SetTile(grid, new Vector2i(x, y), new Tile(plating));
+        }
     }
 
     private static FixedPoint2 Damage(IEntityManager entMan, EntityUid uid)

@@ -14,6 +14,10 @@
   - type: PressureImmunity
   - type: MovedByPressure
     enabled: false
+  - type: WGXenoSpoils # a queen's or king's body: six chitin, a jar of jelly and the biggest heart
+    chitin: 6
+    extra: [ WGXenoRoyalJellyJar ]
+    specimen: WGXenoHeartSpecimenTQ
   - type: CanBuildThickFromConstructNode
   - type: GuideHelp
     guides:

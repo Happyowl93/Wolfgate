@@ -111,6 +111,9 @@ public sealed class WGContract
     public List<MapCoordinates> Points = new();
     public HashSet<int> Logged = new();
 
+    /// <summary>A hunt's quarry, which stood before the contract and outlives it.</summary>
+    public EntityUid? Quarry;
+
     /// <summary>What a clearing contract must destroy, or the device a repair, download or inspection is about.</summary>
     public List<EntityUid> Targets = new();
 

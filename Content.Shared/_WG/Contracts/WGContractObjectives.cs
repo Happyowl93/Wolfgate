@@ -92,6 +92,29 @@ public sealed partial class WGContractClear : WGContractObjective
     public float StationClearance = 2500f;
 }
 
+/// <summary>
+/// Destroy one quarry already standing in the world, such as a wild hive, bound when posted. Its pay grows with what the
+/// quarry is worth then (<c>WGContractHuntWorthEvent</c>).
+/// </summary>
+public sealed partial class WGContractHunt : WGContractObjective
+{
+    /// <summary>The component every quarry has.</summary>
+    [DataField(required: true)]
+    public string Component = string.Empty;
+
+    /// <summary>The objective line, given the quarry's worth.</summary>
+    [DataField(required: true)]
+    public LocId Objective;
+
+    /// <summary>Pay added per point of worth.</summary>
+    [DataField]
+    public int PerWorth;
+
+    /// <summary>The most worth paid for.</summary>
+    [DataField]
+    public int MaxWorth = 5;
+}
+
 /// <summary>Repair a derelict beacon: weld it whole and fit a power cell. It jumps away a while after.</summary>
 public sealed partial class WGContractRepair : WGContractObjective
 {

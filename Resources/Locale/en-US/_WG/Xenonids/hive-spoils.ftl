@@ -20,3 +20,18 @@ wg-xeno-egg-stasis-failing = The stasis case loses power. Something inside begin
 wg-xeno-egg-stasis-restored = The stasis case hums back to life.
 wg-xeno-egg-stasis-hatched = The stasis case bursts open!
 wg-xeno-egg-stasis-verb-break = Break the seal
+
+ent-WGXenoHeartSpecimenT1 = xenonid heart specimen
+    .desc = A small acidic heart cut whole from a xenonid. A research server can learn from it.
+ent-WGXenoHeartSpecimenT2 = xenonid heart specimen
+    .desc = An acidic heart cut whole from a xenonid. A research server can learn a good deal from it.
+ent-WGXenoHeartSpecimenT3 = xenonid heart specimen
+    .desc = A large acidic heart cut whole from a xenonid. A research server can learn a great deal from it.
+ent-WGXenoHeartSpecimenTQ = royal heart specimen
+    .desc = The enormous heart of a xenonid queen or king, cut out whole. A research server can learn more from it than from almost anything else.
+
+wg-xeno-dissect-verb = Dissect
+wg-xeno-dissect-need-scalpel = You need a scalpel or another slicing tool.
+wg-xeno-dissect-start = You start cutting into {THE($xeno)}.
+wg-xeno-dissect-done = You cut {THE($heart)} out of {THE($xeno)} whole. Nothing else on it is worth taking.
+wg-xeno-dissected-examine = Its chest has been opened and its heart cut out.

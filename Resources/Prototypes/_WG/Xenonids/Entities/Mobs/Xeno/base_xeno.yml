@@ -298,6 +298,7 @@
   - type: MovementAlwaysTouching
   - type: WGXenoGrip
   - type: WGXenoVacuum
+  - type: WGXenoSpoils # butchered for chitin or dissected for its heart, by tier
   # WOLFGATE: cut DisableConstruction
   - type: XenoAnnounceDeath
     message: cm-xeno-death
