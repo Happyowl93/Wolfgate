@@ -66,6 +66,7 @@
         Slash: 300
   - type: WGHiveHeart
   - type: WGXenoHiveBounty # played brood raise its price
+  - type: WGXenoWildWeeds # the core is weeds on its own tile, friendly to any xeno like the rest
   - type: XenoWeedsSpreading
   - type: XenoWeeds
     range: 7

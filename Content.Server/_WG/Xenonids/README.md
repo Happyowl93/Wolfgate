@@ -32,8 +32,8 @@ on it. `WildHiveTest` covers both.
 
 Aerumna is the xenos' homeworld. Its wild hives grow in the cavern below (`WGWildHiveDirectorSystem`, on caverns whose
 level adds `WGWildHiveRange`): up to two, each 12 to 30 steps from a cavern mouth other than the gate, with a resin
-spire (`WGHiveMarkerPylon`) on the mouth's lip above. A destroyed hive grows back by another mouth 30 to 45 minutes
-later. A wild core (`WGHiveCoreXenoWild`, `WGWildHiveSystem`) gains a level every 20 minutes up to 5. While a player is
+spire (`WGHiveMarkerPylon`) on the mouth's lip above. A destroyed hive grows back by an eligible mouth, possibly the same one,
+30 to 45 minutes later. A wild core (`WGHiveCoreXenoWild`, `WGWildHiveSystem`) gains a level every 20 minutes up to 5. While a player is
 within 40 tiles it lays out two eggs and five resin walls per level, plus a pylon at level 3, and lets out its brood:
 one xeno plus one per level, tougher castes from higher levels. It replaces a lost xeno every 3 minutes and takes the
 brood back inside 2 minutes after the last player leaves; a xeno a player has taken stays out and stays in the brood.
@@ -48,8 +48,8 @@ or four players. Each pays per point of worth, times Aerumna's hazard pay, and f
 a queen and five other players in a hive on Aerumna pay about 1.2 million.
 
 The brood are wild castes (`WGXeno*Wild` in `Xenonids/Wild`) that join no hive and run a guard AI
-(`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host (`WGTargetNotNestedCon`), and the
-AI sleeps when a player takes the body. Wild weeds heal any xeno as its own hive's would (`WGXenoWildWeeds`). Hive cores
+(`WGXenoGuardCompound`): they go for anything hostile nearby but never a nested host (`WGTargetNotNestedCon`, and
+`WGXenoGuardSystem` drops a target the moment it is nested), and the AI sleeps when a player takes the body. Wild weeds heal any xeno as its own hive's would (`WGXenoWildWeeds`). Hive cores
 and pylons strengthen the weeds round them (`WGHiveHeartSystem`): weed healing and plasma run up to twice as fast beside
 a core and 1.5 times beside a pylon, fading out over 12 and 8 tiles, for their own hive or, if they have none, for any
 xeno.
@@ -57,7 +57,8 @@ xeno.
 A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (two per tier, twelve and two jars of
 jelly for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
 heart (`WGXenoHeartSystem`) as 10,000, 20,000, 35,000 or 75,000 points for tier 1, 2, 3 or a queen or king, and half
-again for each heart of a caste it has already had this round. Dissecting removes the butchering, and butchering leaves
+as much as the last for each heart of a caste its ship's servers have already had this round (`WGXenoHeartLogComponent`,
+kept on the grid). Dissecting removes the butchering, and butchering leaves
 no body.
 
 Off Aerumna: a xeno walks any grid that supports gravity even with it off, as with magboots (`WGXenoGripSystem`), but
@@ -170,6 +171,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveDirectorSystem.cs`](Wild/WGWildHiveDirectorSystem.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveRangeComponent.cs`](Wild/WGWildHiveRangeComponent.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveSystem.cs`](Wild/WGWildHiveSystem.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGXenoGuardSystem.cs`](Wild/WGXenoGuardSystem.cs)
 - [`Content.Server/_WG/Xenonids/XenoAnnounceCommand.cs`](XenoAnnounceCommand.cs)
 
 ### Shared

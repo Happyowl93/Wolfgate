@@ -106,9 +106,16 @@ public sealed partial class WGWildHiveDirectorSystem : EntitySystem
             if (PlaceCore((cavern, biome, grid), range.Comp, mouth.Origin) is not { } core)
                 continue;
 
+            // A hive always has its spire; with no room for one, the mouth is tried again later.
+            if (PlaceMarker(ground, range.Comp, mouth) is not { } marker)
+            {
+                Del(core);
+                continue;
+            }
+
             var hive = EnsureComp<WGWildHiveComponent>(core);
             hive.Mouth = mouth.Origin;
-            hive.Marker = PlaceMarker(ground, range.Comp, mouth);
+            hive.Marker = marker;
             range.Comp.Hives.Add(core);
             Log.Info($"Grew a wild hive {ToPrettyString(core)} by the cavern mouth at {mouth.Origin} under {ToPrettyString(ground)}.");
             return core;

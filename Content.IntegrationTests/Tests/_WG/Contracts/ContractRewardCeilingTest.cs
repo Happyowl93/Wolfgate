@@ -35,14 +35,16 @@ public sealed class ContractRewardCeilingTest
                 // Planetside work pays more on the harder worlds; held to the ceiling on the hardest it may stand on.
                 var hazard = sys.MaxHazardPayFor(c.Objective);
                 max = (int) System.Math.Round(max * hazard);
-                // The holder's pay, with the split's remainder, at every crew size that adds a bonus.
+                // The holder's pay, with the split's remainder, at every crew size up to the last that adds a bonus,
+                // including a crew that shrank below the minimum after taking the job.
                 var minCrew = System.Math.Max(1, c.MinCrew);
                 var crew = minCrew;
                 var each = 0;
-                for (var n = minCrew; n <= minCrew + WGContractSystem.MaxBonusCrew; n++)
+                for (var n = 1; n <= minCrew + WGContractSystem.MaxBonusCrew; n++)
                 {
                     var pool = WGContractSystem.CrewPool(max, c, n);
-                    var holderPay = pool / n + pool % n;
+                    var shares = WGContractSystem.Shares(c, n);
+                    var holderPay = pool / shares + pool % shares;
                     if (holderPay <= each)
                         continue;
 

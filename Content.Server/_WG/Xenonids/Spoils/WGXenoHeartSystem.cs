@@ -5,7 +5,7 @@ using Content.Shared.Research.Components;
 
 namespace Content.Server._WG.Xenonids.Spoils;
 
-/// <summary>Feeds xeno hearts to research servers, halving each repeat of a caste so a hive can't be farmed for points.</summary>
+/// <summary>Feeds xeno hearts to research servers, halving each repeat of a caste on a ship so a hive can't be farmed for points.</summary>
 public sealed partial class WGXenoHeartSystem : EntitySystem
 {
     [Dependency] private ResearchSystem _research = default!;
@@ -30,10 +30,10 @@ public sealed partial class WGXenoHeartSystem : EntitySystem
         args.Handled = true;
     }
 
-    /// <summary>Gives a heart to a server and uses it up; the points paid and how many of its caste the server had before.</summary>
+    /// <summary>Gives a heart to a server and uses it up; the points paid and how many of its caste the server's ship had before.</summary>
     public (int Points, int Repeats) Feed(Entity<WGXenoHeartComponent> heart, Entity<ResearchServerComponent> server)
     {
-        var log = EnsureComp<WGXenoHeartLogComponent>(server);
+        var log = EnsureComp<WGXenoHeartLogComponent>(Transform(server).GridUid ?? server.Owner);
         var caste = heart.Comp.Caste ?? MetaData(heart).EntityPrototype?.ID ?? string.Empty;
         var repeats = log.Taken.GetValueOrDefault(caste);
         log.Taken[caste] = repeats + 1;

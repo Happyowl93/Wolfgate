@@ -344,7 +344,7 @@ wg-contract-location-planet = {$active ->
    *[false] A site on {$world}. Exact site on accepting.
 }
 wg-contract-location-hunt = {$active ->
-    [true] In the {$place}. It is marked on your ships; go down and find it.
+    [true] In the {$place}. It is marked on your ships.
    *[false] In the {$place}. Marked on accepting.
 }
 wg-contract-world-unknown = an unknown world

@@ -49,6 +49,10 @@ public sealed partial class WGWildHiveComponent : Component
     [DataField]
     public int PylonLevel = 3;
 
+    /// <summary>Whether the pylon found no room when its level was laid out, and is tried again at the next wake.</summary>
+    [ViewVariables]
+    public bool PylonPending;
+
     /// <summary>The castes it raises, each from a level on.</summary>
     [DataField]
     public List<WGWildHiveBrood> Brood = new();

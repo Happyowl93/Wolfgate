@@ -150,7 +150,9 @@ public sealed partial class WGXenoSpoilsSystem : EntitySystem
     /// <summary>Takes a dead xeno's heart out, leaving nothing to butcher; the heart, or null if it had none or is alive.</summary>
     public EntityUid? Dissect(Entity<WGXenoSpoilsComponent> ent)
     {
-        if (ent.Comp.Dissected || TerminatingOrDeleted(ent) || !_mobState.IsDead(ent) || SpecimenOf(ent) is not { } specimen)
+        // Butchering queues the body for deletion; a dissection finishing in the same tick takes nothing.
+        if (ent.Comp.Dissected || TerminatingOrDeleted(ent) || EntityManager.IsQueuedForDeletion(ent) || !_mobState.IsDead(ent)
+            || SpecimenOf(ent) is not { } specimen)
             return null;
 
         ent.Comp.Dissected = true;

@@ -10,7 +10,9 @@ using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Mind;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Shared._WG.Xenonids.Construction.Nest;
 using Content.Shared._WG.Xenonids.EggStasis;
 using Content.Shared._WG.Xenonids.Hive;
 using Content.Shared._WG.Xenonids.HiveHeart;
@@ -19,6 +21,7 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -234,6 +237,72 @@ public sealed class XenoHomeworldTest
             Assert.That(Count(entMan, "CMXenoParasite"), Is.EqualTo(1), "The egg should hatch a parasite.");
             Assert.That(Count(entMan, "WGXenoEggStasisCase"), Is.EqualTo(1), "An empty case should be left behind.");
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SameTickActionsTakeOnce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var stasis = server.System<WGXenoEggStasisSystem>();
+            var hands = server.System<SharedHandsSystem>();
+            var egg = entMan.SpawnEntity("WGXenoEggWild", map.GridCoords);
+            var user = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var other = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var firstCase = entMan.SpawnEntity("WGXenoEggStasisCase", map.GridCoords);
+            var secondCase = entMan.SpawnEntity("WGXenoEggStasisCase", map.GridCoords);
+            var filler = entMan.SpawnEntity("Crowbar", map.GridCoords);
+            Assert.That(hands.TryPickupAnyHand(user, firstCase) && hands.TryPickupAnyHand(user, filler), "Precondition: both hands full.");
+
+            var sealedCase = stasis.Seal((firstCase, entMan.GetComponent<WGXenoEggStasisCaseComponent>(firstCase)), egg, user);
+            Assert.That(sealedCase, Is.Not.Null);
+            Assert.That(hands.IsHolding(user, sealedCase), "The sealed case takes the empty case's hand.");
+            Assert.That(stasis.Seal((secondCase, entMan.GetComponent<WGXenoEggStasisCaseComponent>(secondCase)), egg, other), Is.Null,
+                "An egg already sealed this tick can't be sealed again.");
+
+            var sealedStasis = (sealedCase!.Value, entMan.GetComponent<WGXenoEggStasisComponent>(sealedCase.Value));
+            stasis.Hatch(sealedStasis);
+            stasis.Hatch(sealedStasis);
+            Assert.That(Count(entMan, "CMXenoParasite"), Is.EqualTo(1), "A case breaking twice in a tick hatches once.");
+
+            var runner = entMan.SpawnEntity("CMXenoRunner", map.GridCoords);
+            server.System<MobStateSystem>().ChangeMobState(runner, MobState.Dead);
+            entMan.QueueDeleteEntity(runner);
+            Assert.That(server.System<WGXenoSpoilsSystem>().Dissect((runner, entMan.GetComponent<WGXenoSpoilsComponent>(runner))), Is.Null,
+                "A body butchered this tick has no heart left to take.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task GuardsDropANestedTarget()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid guard = default;
+
+        await server.WaitPost(() =>
+        {
+            guard = entMan.SpawnEntity("WGXenoRunnerWild", map.GridCoords);
+            var host = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            entMan.EnsureComponent<NPCMeleeCombatComponent>(guard).Target = host;
+            entMan.EnsureComponent<XenoNestedComponent>(host);
+        });
+
+        await pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+            Assert.That(entMan.HasComponent<NPCMeleeCombatComponent>(guard), Is.False, "A wild xeno stops hitting a nested host."));
 
         await pair.CleanReturnAsync();
     }

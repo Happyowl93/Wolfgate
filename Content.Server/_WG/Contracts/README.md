@@ -62,7 +62,8 @@ escort encounters), `world_fauna.yml` (each world's hostiles for planetside work
 - **Accepting** needs a character (mind with a name, not a ghost), a free crew slot, the crew `minCrew` asks and the
   standing the tier needs.
   The deposit comes from the bank.
-- **Ending**: done splits the reward evenly among the holder and their crewmates in the round, less each member's
+- **Ending**: done splits the reward evenly among the holder and their crewmates in the round, never fewer than
+  `minCrew` ways (`Shares`: a crew that shrank after taking the job leaves the missing shares unpaid), less each member's
   company cut (taken only from pay that lands, never from the deposit), returns the deposit and
   any faction `credits` to the holder, raises each one's standing (1, or 2 from tier 3) and lowers it with every
   contractor in `harms`. Failing (deadline, cargo or escort lost, target escaped) or abandoning forfeits the deposit and

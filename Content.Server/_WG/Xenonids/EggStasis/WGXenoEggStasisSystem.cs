@@ -68,12 +68,17 @@ public sealed class WGXenoEggStasisSystem : EntitySystem
     /// <summary>Seals a dormant egg into the case, which becomes a sealed case in the user's hand.</summary>
     public EntityUid? Seal(Entity<WGXenoEggStasisCaseComponent> ent, EntityUid egg, EntityUid user)
     {
-        if (!TryComp<XenoEggComponent>(egg, out var eggComp) || eggComp.State != XenoEggState.Grown)
+        // Two seals finishing in one tick must not both take the egg or the case.
+        if (!TryComp<XenoEggComponent>(egg, out var eggComp) || eggComp.State != XenoEggState.Grown
+            || EntityManager.IsQueuedForDeletion(egg) || EntityManager.IsQueuedForDeletion(ent))
             return null;
 
         var parasite = eggComp.Spawn;
         var coords = _transform.GetMapCoordinates(user);
         QueueDel(egg);
+        // Out of the hand now, so the sealed case can take its place.
+        if (_container.TryGetContainingContainer(ent.Owner, out var holder))
+            _container.Remove(ent.Owner, holder);
         QueueDel(ent);
 
         var sealedCase = Spawn(ent.Comp.Sealed, coords);
@@ -143,7 +148,7 @@ public sealed class WGXenoEggStasisSystem : EntitySystem
     /// <summary>Opens the case: the parasite comes out, the cell drops and an empty case is left.</summary>
     public void Hatch(Entity<WGXenoEggStasisComponent> ent)
     {
-        if (TerminatingOrDeleted(ent))
+        if (TerminatingOrDeleted(ent) || EntityManager.IsQueuedForDeletion(ent))
             return;
 
         var coords = _transform.GetMapCoordinates(ent);

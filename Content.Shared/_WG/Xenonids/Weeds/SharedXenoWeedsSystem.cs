@@ -235,7 +235,8 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
     private void OnWeedsStartCollide(Entity<XenoWeedsComponent> ent, ref StartCollideEvent args)
     {
         var other = args.OtherEntity;
-        if (_affectedQuery.TryComp(other, out var affected) && !affected.OnXenoWeeds)
+        // Wild weeds can turn hostile weeds friendly, so they refresh even a xeno already on weeds.
+        if (_affectedQuery.TryComp(other, out var affected) && (!affected.OnXenoWeeds || _wildWeedsQuery.HasComp(ent)))
             _toUpdate.Add(other);
     }
 

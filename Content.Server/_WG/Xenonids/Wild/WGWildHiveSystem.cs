@@ -184,9 +184,13 @@ public sealed partial class WGWildHiveSystem : EntitySystem
                 SpawnNear(_random.Pick(hive.Walls), grid, centre, 4, 6);
             }
 
-            if (hive.Grown == hive.PylonLevel && hive.Pylon is { } pylon)
-                SpawnNear(pylon, grid, centre, 3, 5);
+            if (hive.Grown == hive.PylonLevel)
+                hive.PylonPending = true;
         }
+
+        // Lost eggs and walls are only looks, but the pylon heals the brood, so a blocked one waits for room.
+        if (hive.PylonPending && hive.Pylon is { } pylon && SpawnNear(pylon, grid, centre, 3, 5) != null)
+            hive.PylonPending = false;
     }
 
     /// <summary>Sends out the brood kept inside.</summary>

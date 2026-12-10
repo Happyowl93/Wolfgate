@@ -200,6 +200,8 @@ public sealed partial class WGContractSystem
             || Cleared(quarry))
             return;
 
+        // A built core rides its ship between worlds and space.
+        contract.QuarryWorld = WorldOf(quarry);
         var worth = QuarryWorth(quarry, hunt);
         var reward = (int) Math.Round((contract.QuarryBase + hunt.PerWorth * worth) * HazardPay(contract) / 50.0) * 50;
         if (worth == contract.Count && reward == contract.Reward)
@@ -328,7 +330,8 @@ public sealed partial class WGContractSystem
                 return true;
             }
             case WGContractHunt:
-                if (contract.Quarry is not { } prey || Cleared(prey))
+                // Its worth can fall below the hunt's least between offer refreshes.
+                if (contract.Quarry is not { } prey || QuarryLost(contract))
                     return false;
 
                 PriceHunt(contract);
@@ -859,7 +862,7 @@ public sealed partial class WGContractSystem
                 break;
             case WGContractHunt hunt:
             {
-                view.Site = WGContractSite.Planet;
+                view.Site = contract.QuarryWorld != null ? WGContractSite.Planet : WGContractSite.Space;
                 var place = contract.Quarry is { } at && !TerminatingOrDeleted(at) && Transform(at).MapUid is { } map
                     ? Name(map)
                     : Loc.GetString("wg-contract-world-unknown");
@@ -903,7 +906,9 @@ public sealed partial class WGContractSystem
                 break;
         }
 
-        if (active && PlanetDevice(contract) is { } planetDevice)
+        if (active && contract.Quarry is { } liveQuarry && !TerminatingOrDeleted(liveQuarry))
+            view.Coordinates = _transform.GetWorldPosition(liveQuarry);
+        else if (active && PlanetDevice(contract) is { } planetDevice)
             view.Coordinates = _transform.GetWorldPosition(planetDevice);
         else if (active && contract.WreckGrid is { } wreck && !TerminatingOrDeleted(wreck))
             view.Coordinates = _transform.GetWorldPosition(wreck);
