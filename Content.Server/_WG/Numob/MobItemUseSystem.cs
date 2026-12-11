@@ -62,10 +62,10 @@ public sealed partial class MobItemUseSystem : EntitySystem
             args.Cancelled = true;
     }
 
-    /// <summary>True when the mob holds or wears an item that passes the whitelist.</summary>
-    public bool Carries(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist)
+    /// <summary>True when the mob holds or wears an item that passes the whitelist, whether or not it uses items.</summary>
+    public bool Carries(EntityUid uid, EntityWhitelist whitelist)
     {
-        return Search(ent, whitelist, false, out _);
+        return Search((uid, CompOrNull<MobItemUseComponent>(uid)), whitelist, false, out _);
     }
 
     private void OnHealingCandidate(Entity<HealingComponent> ent, ref MobItemCandidateEvent args)
@@ -157,7 +157,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
             || hands.Count == 0)
             return false;
 
-        if (Search(ent, whitelist, allowGround, out item))
+        if (Search((ent, ent.Comp), whitelist, allowGround, out item))
             return true;
 
         if (!remember)
@@ -180,8 +180,11 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Checks held items, then worn items two levels deep, then the nearest visible floor item.</summary>
-    private bool Search(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, bool allowGround, out EntityUid item)
+    /// <summary>
+    /// Checks held items, then worn items two levels deep, then the nearest visible floor item, which needs the
+    /// component.
+    /// </summary>
+    private bool Search(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, bool allowGround, out EntityUid item)
     {
         foreach (var held in _hands.EnumerateHeld(ent.Owner))
         {
@@ -205,14 +208,14 @@ public sealed partial class MobItemUseSystem : EntitySystem
         }
 
         item = default;
-        if (!allowGround)
+        if (!allowGround || ent.Comp is not { } comp)
             return false;
 
         var own = _transform.GetMapCoordinates(ent);
-        var nearest = ent.Comp.SearchRange;
+        var nearest = comp.SearchRange;
         var found = false;
         _items.Clear();
-        _lookup.GetEntitiesInRange(own, ent.Comp.SearchRange, _items, LookupFlags.Uncontained);
+        _lookup.GetEntitiesInRange(own, comp.SearchRange, _items, LookupFlags.Uncontained);
 
         foreach (var candidate in _items)
         {
@@ -233,7 +236,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
     }
 
     /// <summary>Checks the entity, then its containers down to the given depth.</summary>
-    private bool TryFindInside(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, EntityUid uid, int depth, out EntityUid item)
+    private bool TryFindInside(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, EntityUid uid, int depth, out EntityUid item)
     {
         item = uid;
         if (IsCandidate(ent, whitelist, uid))
@@ -302,9 +305,9 @@ public sealed partial class MobItemUseSystem : EntitySystem
     }
 
     /// <summary>True when the item passes the whitelist, isn't rejected and no handler cancels it.</summary>
-    private bool IsCandidate(Entity<MobItemUseComponent> ent, EntityWhitelist whitelist, EntityUid item)
+    private bool IsCandidate(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, EntityUid item)
     {
-        if (ent.Comp.Rejected == item && _timing.CurTime < ent.Comp.RejectedUntil
+        if (ent.Comp is { } comp && comp.Rejected == item && _timing.CurTime < comp.RejectedUntil
             || !_whitelist.IsWhitelistPass(whitelist, item))
             return false;
 

@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -9,7 +10,11 @@ using Content.Server.Damage.Systems;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared.CCVar;
 using Content.Shared.Damage;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.NPC;
+using Content.Shared.Whitelist;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -169,5 +174,135 @@ public sealed partial class WGCrewTest
         await WaitUntil(() => SEntMan.GetComponent<MobSensesComponent>(hand) is { Hostile: { } seen, LastSeen.Ticks: > 0 } && seen == hostile,
             900, () => $"pos={SEntMan.GetComponent<TransformComponent>(hand).LocalPosition} btr={string.Join(",", SEntMan.GetComponent<HTNComponent>(hand).Plan?.BranchTraversalRecord ?? new())} order={Server.System<MobOrderSystem>().GetOrder(hand)} wait={Server.System<MobOrderSystem>().IsWaiting(hand)} counts={string.Join(" ", SEntMan.GetComponent<NumobComponent>(hand).Counts.Select(c => $"{c.Key}={c.Value}"))} {Describe(hand)}");
         await Server.WaitPost(() => SEntMan.GetComponent<HTNComponent>(hand).Enabled = false);
+    }
+
+    /// <summary>A new move given mid-walk takes over at once, though its plan runs through the same branches.</summary>
+    [Test]
+    public async Task NewMoveTakesOverMidWalk()
+    {
+        var deck = await CreateDeck(new Vector2(180, 0), 21, gravity: true);
+        EntityUid cow = default;
+        var east = new EntityCoordinates(deck, new Vector2(19.5f, 10.5f));
+        var west = new EntityCoordinates(deck, new Vector2(1.5f, 10.5f));
+        bool Heading(EntityCoordinates goal) => SEntMan.GetComponent<HTNComponent>(cow).Blackboard
+            .TryGetValue<EntityCoordinates>("CommandCoordinates", out var at, SEntMan) && at == goal;
+
+        await StayAwake(async () =>
+        {
+            await Server.WaitAssertion(() =>
+            {
+                FillCrewTestAir(deck);
+                cow = SEntMan.SpawnAtPosition("MobCow", new EntityCoordinates(deck, new Vector2(10.5f)));
+                SEntMan.EnsureComponent<NumobComponent>(cow);
+                Assert.That(Server.System<MobCommandSystem>().Command(cow, MobCommand.MoveTo(east, 1f)), Is.True);
+            });
+
+            await WaitUntil(() => Heading(east), 300, () => "the cow never set out on the first move");
+            await Server.WaitAssertion(() =>
+                Assert.That(Server.System<MobCommandSystem>().Command(cow, MobCommand.MoveTo(west, 1f)), Is.True));
+            await WaitUntil(() => Heading(west), 40, () => "the cow kept walking to the old point");
+            await Server.WaitPost(() => SEntMan.GetComponent<HTNComponent>(cow).Enabled = false);
+        });
+    }
+
+    /// <summary>
+    /// The crew's weapon sweep leaves an attack command's target alone though the crew's rules would not fight it,
+    /// and still drops one they won't fight once the command is gone.
+    /// </summary>
+    [Test]
+    public async Task WeaponSweepKeepsTheOrderedTarget()
+    {
+        var home = await CreateDeck(new Vector2(220, 0), 5, gravity: true);
+        var near = await CreateDeck(new Vector2(220, 7), 5, gravity: true);
+        EntityUid hand = default, outside = default;
+        bool HasTarget() => SEntMan.GetComponent<HTNComponent>(hand).Blackboard
+            .TryGetValue<EntityUid>("Target", out var target, SEntMan) && target == outside;
+
+        await StayAwake(async () =>
+        {
+            await Server.WaitAssertion(() =>
+            {
+                hand = ConvoyCrew(home, "WGCrewDeckhand", "reavers", new Vector2(1.5f, 4.5f));
+                outside = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(near, new Vector2(1.5f, 0.5f)));
+                Assert.That(Server.System<WGCrewWeaponSystem>().CanEngage(hand, outside), Is.False,
+                    "Precondition: a crew starts nothing off its ship.");
+
+                // Only the sweep touches the target: his own planning is off.
+                var htn = SEntMan.GetComponent<HTNComponent>(hand);
+                htn.Enabled = false;
+                htn.Blackboard.SetValue("Target", outside);
+                Assert.That(Server.System<MobCommandSystem>().Command(hand, MobCommand.Attack(outside)), Is.True);
+            });
+
+            await RunTicks(60);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SEntMan.HasComponent<ActiveNPCComponent>(hand), Is.True, "Precondition: the sweep runs on him.");
+                Assert.That(HasTarget(), Is.True, "the sweep dropped the target of an attack command");
+                Server.System<MobCommandSystem>().Clear(hand);
+            });
+
+            await RunTicks(60);
+            await Server.WaitAssertion(() => Assert.That(HasTarget(), Is.False, "the sweep kept a target the crew won't fight"));
+        });
+    }
+
+    /// <summary>Runs the body with NPCs awake though no player is near them.</summary>
+    private async Task StayAwake(Func<Task> body)
+    {
+        var cfg = Server.ResolveDependency<IConfigurationManager>();
+        await Server.WaitPost(() => cfg.SetCVar(CCVars.NPCPauseWhenNoPlayersInRange, false));
+        try
+        {
+            await body();
+        }
+        finally
+        {
+            await Server.WaitPost(() => cfg.SetCVar(CCVars.NPCPauseWhenNoPlayersInRange, true));
+        }
+    }
+
+    /// <summary>Crew stop fighting one who has given up, as numob's combat does.</summary>
+    [Test]
+    public async Task CrewLeaveOneWhoGaveUp()
+    {
+        var home = await CreateDeck(new Vector2(240, 0), 5, gravity: true);
+        var near = await CreateDeck(new Vector2(240, 7), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.EnsureComponent<WGCrewOnSightComponent>(home);
+            var hand = ConvoyCrew(home, "WGCrewDeckhand", "reavers", new Vector2(1.5f, 4.5f));
+            var enemy = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(near, new Vector2(1.5f, 0.5f)));
+            var weapons = Server.System<WGCrewWeaponSystem>();
+            Assert.That(weapons.CanEngage(hand, enemy), Is.True, "Precondition: an on-sight hand fires on an enemy he sees.");
+
+            SEntMan.EnsureComponent<MobMoraleComponent>(enemy).State = MobMoraleState.Surrender;
+            Assert.That(weapons.CanEngage(hand, enemy), Is.False, "the crewman still fights one who surrendered");
+        });
+    }
+
+    /// <summary>
+    /// Carried ammo counts for a mob that can't go looking for items, such as a crewman, so his gun running empty
+    /// doesn't make the squad rest him while he reloads.
+    /// </summary>
+    [Test]
+    public async Task CarriedAmmoCountsWithoutItemUse()
+    {
+        var deck = await CreateDeck(new Vector2(260, 0), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "reavers", new Vector2(1.5f));
+            Assert.That(SEntMan.HasComponent<MobItemUseComponent>(hand), Is.False, "Precondition: crew don't search for items.");
+            var magazines = new EntityWhitelist { Components = new[] { "BallisticAmmoProvider" } };
+            var items = Server.System<MobItemUseSystem>();
+            foreach (var held in Server.System<SharedHandsSystem>().EnumerateHeld(hand).ToArray())
+            {
+                SEntMan.DeleteEntity(held);
+            }
+
+            var magazine = SEntMan.SpawnAtPosition("Magazine45_ACPPistolFMJ", new EntityCoordinates(deck, new Vector2(1.5f)));
+            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(hand, magazine), Is.True);
+            Assert.That(items.Carries(hand, magazines), Is.True, "a held magazine doesn't count for a crewman");
+        });
     }
 }

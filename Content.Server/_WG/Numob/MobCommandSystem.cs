@@ -23,6 +23,10 @@ public sealed class MobCommandSystem : EntitySystem
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(0.5);
     private TimeSpan _nextCheck;
 
+    /// <summary>Mobs whose command changed, which drop their plan on the next update.</summary>
+    private readonly HashSet<EntityUid> _restart = new();
+    private readonly List<EntityUid> _restarting = new();
+
     /// <summary>Whether the mob takes commands: it runs numob and is alive.</summary>
     public bool CanCommand(EntityUid mob)
     {
@@ -42,6 +46,17 @@ public sealed class MobCommandSystem : EntitySystem
             return false;
 
         var comp = EnsureComp<MobCommandComponent>(mob);
+        var until = command.Duration > TimeSpan.Zero ? _timing.CurTime + command.Duration : TimeSpan.Zero;
+
+        // The same command again only renews it, so a director that repeats itself doesn't restart the plan.
+        if (comp.Kind == command.Kind && comp.Point == command.Point && comp.Target == command.Target
+            && comp.Range.Equals(command.Range) && comp.Fight == command.Fight)
+        {
+            comp.Until = until;
+            comp.Issuer = command.Issuer;
+            return true;
+        }
+
         if (comp.Kind != MobCommandKind.None)
             End((mob, comp), MobCommandEnd.Replaced, false);
 
@@ -50,7 +65,7 @@ public sealed class MobCommandSystem : EntitySystem
         comp.Target = command.Target;
         comp.Range = command.Range;
         comp.Fight = command.Fight;
-        comp.Until = command.Duration > TimeSpan.Zero ? _timing.CurTime + command.Duration : TimeSpan.Zero;
+        comp.Until = until;
         comp.Issuer = command.Issuer;
 
         if (comp.Kind == MobCommandKind.Attack)
@@ -158,6 +173,16 @@ public sealed class MobCommandSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        // Copied out first: a plan's shutdown may give a mob a new command.
+        _restarting.AddRange(_restart);
+        _restart.Clear();
+        foreach (var mob in _restarting)
+        {
+            Restart(mob);
+        }
+
+        _restarting.Clear();
+
         var now = _timing.CurTime;
         if (now < _nextCheck)
             return;
@@ -233,9 +258,31 @@ public sealed class MobCommandSystem : EntitySystem
             Replan(ent);
     }
 
+    /// <summary>
+    /// Has the mob drop its plan on the next update, so its next plan follows the new command. A plain replan isn't
+    /// enough: HTN keeps the old plan over a new one through the same branches, such as one move for another. It
+    /// waits for the update since a command may come from inside the mob's own plan, as through a hit it lands.
+    /// </summary>
     private void Replan(EntityUid mob)
     {
-        if (TryComp<HTNComponent>(mob, out var htn))
-            _htn.Replan(htn);
+        _restart.Add(mob);
+    }
+
+    /// <summary>Drops the mob's plan and any plan still being made, then has it plan again.</summary>
+    private void Restart(EntityUid mob)
+    {
+        if (TerminatingOrDeleted(mob) || !TryComp<HTNComponent>(mob, out var htn))
+            return;
+
+        htn.PlanningToken?.Cancel();
+        htn.PlanningToken = null;
+        htn.PlanningJob = null;
+        if (htn.Plan is { } plan)
+        {
+            _htn.ShutdownTask(plan.CurrentOperator, htn.Blackboard, HTNOperatorStatus.Failed);
+            _htn.ShutdownPlan(htn);
+        }
+
+        _htn.Replan(htn);
     }
 }

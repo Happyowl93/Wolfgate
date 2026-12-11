@@ -402,8 +402,7 @@ public sealed partial class MobInventorySystem : EntitySystem
     {
         return GetAmmo(gun) > 0
             || TryGetAmmoWhitelist(gun, out var whitelist, out _)
-            && TryComp<MobItemUseComponent>(uid, out var use)
-            && _items.Carries((uid, use), whitelist);
+            && _items.Carries(uid, whitelist);
     }
 
     /// <summary>Finds a worn bag that takes the item.</summary>
@@ -1050,9 +1049,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         if (!TryGetHeldGun(uid, out var gun) || !NeedsAmmo(gun) || Recharges(gun))
             return false;
 
-        if (TryComp<MobItemUseComponent>(uid, out var use)
-            && TryGetAmmoWhitelist(gun, out var whitelist, out _)
-            && _items.Carries((uid, use), whitelist))
+        // Carried ammo counts for a mob that can't go looking for more too, such as crew, who reload themselves.
+        if (TryGetAmmoWhitelist(gun, out var whitelist, out _) && _items.Carries(uid, whitelist))
             return false;
 
         return !TryFindAmmo(uid, gun, out _, remember) && !TryFindRefill(uid, out _, out _, remember);

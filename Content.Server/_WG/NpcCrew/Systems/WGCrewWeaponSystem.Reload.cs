@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
@@ -37,6 +38,8 @@ public sealed partial class WGCrewWeaponSystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedTransformSystem _xformSystem = default!;
     [Dependency] private Robust.Shared.Random.IRobustRandom _random = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     private const string MagazineSlot = "gun_magazine";
     private const float LookupRange = 10f;
@@ -104,10 +107,12 @@ public sealed partial class WGCrewWeaponSystem
             // Components made before the skill changed keep up; new ones start with it (OnRangedInit).
             if (TryComp<Content.Server.NPC.Components.NPCRangedCombatComponent>(uid, out var ranged) && TryComp<WGCrewComponent>(uid, out var shooter))
                 ranged.ShootDelay = WGCrewSkills.Of(shooter).ShootDelay;
+            // An attack command sends him after its target whatever his rules say.
+            var ordered = _commands.AttackTarget(uid);
             if (TryComp<HTNComponent>(uid, out var plan)
                 && plan.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager))
             {
-                if (!CanEngage(uid, target))
+                if (target != ordered && !CanEngage(uid, target))
                 {
                     EntityManager.System<HTNSystem>().Replan(plan);
                     EntityManager.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Unregister(uid);
@@ -134,7 +139,7 @@ public sealed partial class WGCrewWeaponSystem
             // Mid-throw both hands are spoken for; the grenade system gives the gun back.
             if (HasComp<WGCrewArmedGrenadeComponent>(uid))
                 continue;
-            if (HasLiveThreat(uid) || IsBracing((uid, weapon)))
+            if (ordered != null || HasLiveThreat(uid) || IsBracing((uid, weapon)))
                 TryReloadOrSwitch(uid);
             // A grabber's baton is out for someone who isn't a threat; holstering it here also restarts its cooldown for good.
             // At battle stations the crew's fighters keep theirs out.
@@ -235,7 +240,8 @@ public sealed partial class WGCrewWeaponSystem
     /// <summary>Whether the crewman fights a hostile, covers the approach to it unseen, or leaves it be.</summary>
     public WGCrewEngage Assess(EntityUid uid, EntityUid target)
     {
-        if (TerminatingOrDeleted(target) || !_mobs.IsAlive(target) || Transform(uid).GridUid is not { } grid)
+        // Numob's rule: one who is down, out cold or has given up is no longer fought.
+        if (TerminatingOrDeleted(target) || !_senses.IsFighting(target) || Transform(uid).GridUid is not { } grid)
             return WGCrewEngage.No;
 
         // Someone it has finished with, or a boarding party's mark that has not hit it (NpcIntents).

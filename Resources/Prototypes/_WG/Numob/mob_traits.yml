@@ -254,6 +254,7 @@
     slotMin: 2
     slotMax: 4
     routeBelow: 0
+    retreatBelow: 0
     restMin: 0.5
     restMax: 1.5
   - type: MobKeepDistance

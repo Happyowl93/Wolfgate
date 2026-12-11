@@ -591,8 +591,10 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
 `MobOrderSystem`, which is the squad's own suppress and advance calls.
 
 - `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
-  and `CommandAll` takes a group. A command replaces the one before it. False when the mob can't take it: no
-  `Numob`, no HTN, dead, or a point or target that is not valid.
+  and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next
+  update: HTN would keep a walk to the old point over a new plan through the same branches. The same command again
+  only renews its duration and issuer. False when the mob can't take it: no `Numob`, no HTN, dead, or a point or
+  target that is not valid.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there. Follow ends when the target is gone. An attack makes the target
@@ -605,7 +607,8 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
 A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
 `WGNumobCommandMoveCompound` (`MobPickCommandPointOperator`, then `MoveToOperator`) or stays with
 `WGNumobCommandStayCompound`. Put a stand down, and a move or retreat with `fight: false`, near the top, above the
-fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobOpeningCompound` and
+fight, and gate the fight with `MobCommandPrecondition` `fight: true`, so a move that can't plan doesn't fall through
+to it. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobOpeningCompound` and
 `WGNumobClosingCompound` hold these branches, so every root that uses them takes commands. A family root without them
 ignores commands.
 

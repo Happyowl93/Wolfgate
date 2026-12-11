@@ -84,7 +84,11 @@
         - !type:HTNCompoundTask
           task: WGNumobFindMeleeCompound
 
-    - tasks:
+    # A command that forbids the fight keeps it out even when the command's own move can't plan.
+    - preconditions:
+        - !type:MobCommandPrecondition
+          fight: true
+      tasks:
         - !type:HTNCompoundTask
           task: WGNumobCombatCompound
 

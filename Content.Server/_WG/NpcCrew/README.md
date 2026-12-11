@@ -353,7 +353,8 @@ after a new target takes a place in its hunt party (`ClaimAdvance`), so the rest
 `always: true`, so crew keep numob with `wg.npc.numob` off: they have no other fight. Directors
 command crew as they do any Numob mob, through `MobCommandSystem`. A move or retreat without a fight comes before
 everything. A stand down keeps him at work but throws no grenade and starts no fight. An attack sends him after a
-target his own rules would leave alone. Other moves and holds come after the fight. Ship surrender
+target his own rules would leave alone, and the weapon sweep keeps his gun out and that target set. Like numob, crew
+leave a hostile that is down, out cold or has surrendered. Other moves and holds come after the fight. Ship surrender
 (`WGShipSurrenderSystem`) stands down the crew and every Numob mob aboard on their side, and takes it back when the
 ship fights again. A JudgeLine responder sends its guards after the nearest threat with attack orders, taken back
 when they stand down.
