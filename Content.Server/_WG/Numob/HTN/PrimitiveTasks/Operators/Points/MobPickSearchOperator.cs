@@ -35,10 +35,13 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
 
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
+        if (Ai.ToMap(state.Origin).MapId != own.MapId)
+            return (false, null);
+
         var flags = Pathfinding.GetFlags(blackboard);
         if (!state.OriginVisited)
         {
-            var origin = Ai.ToGridCoordinates(state.Origin);
+            var origin = state.Origin;
             var originPath = await Pathfinding.GetPath(owner, xform.Coordinates, origin, 1.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
@@ -79,7 +82,8 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
             if (cover != null)
                 distance += cover.DangerWeight * _cover.GetDanger(state.Grid, tile, cover.DangerMemory);
 
-            var fromOrigin = point.Position - state.Origin.Position;
+            // Both are on the search's grid, the frame its heading is stored in.
+            var fromOrigin = coordinates.Position - state.Origin.Position;
             if (state.Heading != Vector2.Zero && fromOrigin.LengthSquared() > 0.01f)
                 distance -= search.HeadingWeight * Vector2.Dot(Vector2.Normalize(fromOrigin), state.Heading);
 

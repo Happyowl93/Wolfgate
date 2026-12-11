@@ -1,6 +1,7 @@
 using Content.Shared._WG.NpcCrew;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Radio;
 using Content.Server.Radio.EntitySystems;
 using Content.Shared.Inventory;
@@ -17,6 +18,8 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     private (EntityUid Sender, EntityUid Target, EntityUid Radio, WGRadioLine? Incident)? _report;
     private readonly Dictionary<(EntityUid Grid, string Group, WGRadioLine? Kind, EntityUid Subject), TimeSpan> _incidents = new();
     private readonly List<EntityUid> _stale = new();
@@ -105,15 +108,26 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         while (query.MoveNext(out _, out var crew))
         {
             if (crew.RadioSightings.Count == 0)
+            {
+                crew.RadioSightingsAt.Clear();
                 continue;
+            }
             _stale.Clear();
             foreach (var (seen, until) in crew.RadioSightings)
             {
                 if (now >= until || TerminatingOrDeleted(seen))
                     _stale.Add(seen);
             }
+            foreach (var seen in crew.RadioSightingsAt.Keys)
+            {
+                if (!crew.RadioSightings.ContainsKey(seen))
+                    _stale.Add(seen);
+            }
             foreach (var seen in _stale)
+            {
                 crew.RadioSightings.Remove(seen);
+                crew.RadioSightingsAt.Remove(seen);
+            }
         }
     }
 
@@ -135,6 +149,8 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         if (report.Incident is WGRadioLine.CaptainDown or WGRadioLine.HelmDown)
             return;
         crew.RadioSightings[report.Target] = _timing.CurTime + TimeSpan.FromSeconds(30);
+        // Where the report placed it: the listener knows it there, not wherever it goes after.
+        crew.RadioSightingsAt[report.Target] = (_numob.Anchor(_transform.GetMapCoordinates(report.Target)), _timing.CurTime);
         EntityManager.System<WGCrewSecuritySystem>().ReceiveSighting(wearer, report.Target);
     }
 }

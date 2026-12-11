@@ -8,7 +8,7 @@ namespace Content.Server._WG.Numob;
 /// <param name="ThrowRange">The farthest he throws.</param>
 /// <param name="LandNear">The farthest from the hostile it may land.</param>
 /// <param name="MinUnseen">Seconds the hostile must have been out of his sight.</param>
-/// <param name="GroupCooldown">Seconds before anyone of his group on the same grid throws again.</param>
+/// <param name="GroupCooldown">Seconds before anyone of his group (<see cref="MobGroupKey"/>) throws again.</param>
 /// <param name="MinFuse">The least fuse, in seconds, left when it lands: the time to react to the shout.</param>
 public readonly record struct MobGrenadeRules(
     float BlastRadius,
@@ -24,7 +24,8 @@ public readonly record struct MobGrenadeTarget(EntityUid Uid, MapCoordinates Pos
 
 /// <summary>
 /// Raised on a mob before it plans or arms a grenade. A handler may stop the throw, give the time it holds an armed
-/// grenade before letting go, and name the group whose throws share a cooldown.
+/// grenade before letting go, and rename the group whose throws share a cooldown: the mob's <see cref="MobGroupKey"/>
+/// keeps its grid and takes <see cref="Group"/> as its name.
 /// </summary>
 [ByRefEvent]
 public record struct MobGrenadeAttemptEvent(bool Cancelled = false, float CookTime = 0f, string? Group = null);

@@ -17,7 +17,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
     [Dependency] private IRobustRandom _random = default!;
     private NumobSystem _ai = default!;
     private MobCoverSystem _cover = default!;
-    private MobOrderSystem _order = default!;
+    private MobSquadSystem _squad = default!;
     private MobSensesSystem _senses = default!;
     private RotateToFaceSystem _rotate = default!;
     private SharedGunSystem _gun = default!;
@@ -48,7 +48,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
         _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
         _gun = sysManager.GetEntitySystem<SharedGunSystem>();
@@ -68,10 +68,11 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((CanBreakThrough(owner), null));
 
         var valid = _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
-            && senses.LastSeenPosition.MapId != MapId.Nullspace
+            && _ai.ToMap(senses.LastSeenPosition) is var lastSeen
+            && lastSeen.MapId != MapId.Nullspace
             && (senses.HostileVisible
                 ? Visible || Order
-                : !Visible && _cover.IsExposed(senses.LastSeenPosition, _transform.GetMapCoordinates(owner)));
+                : !Visible && _cover.IsExposed(lastSeen, _transform.GetMapCoordinates(owner)));
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 
@@ -83,7 +84,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
             || !_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
             || !_entManager.TryGetComponent<MobAimComponent>(owner, out var aim)
             || !Order && senses.HostileVisible != (Visible || Blocked)
-            || senses.LastSeenPosition.MapId == MapId.Nullspace
+            || _ai.ToMap(senses.LastSeenPosition).MapId == MapId.Nullspace
             || !_gun.TryGetGun(owner, out var gunEnt))
             return HTNOperatorStatus.Failed;
 
@@ -95,7 +96,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
 
         if (Order)
         {
-            if (_order.GetOrder(owner) != MobOrderKind.Suppress)
+            if (_squad.GetOrder(owner) != MobSquadOrderKind.Suppress)
                 return HTNOperatorStatus.Finished;
         }
         else
@@ -109,7 +110,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         var xform = _entManager.GetComponent<TransformComponent>(owner);
         var own = _transform.GetMapCoordinates(owner, xform);
         var visible = Order ? senses.HostileVisible : Visible || Blocked;
-        var target = visible ? senses.HostilePosition : senses.LastSeenPosition;
+        var target = _ai.ToMap(visible ? senses.HostilePosition : senses.LastSeenPosition);
         if (own.MapId != target.MapId)
             return HTNOperatorStatus.Failed;
 
@@ -139,7 +140,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
             return false;
 
         return !_windowCare.Cares(owner)
-            || !_windowCare.VentingWindowOnLine(owner, _transform.GetMapCoordinates(owner), senses.HostilePosition, 0f);
+            || !_windowCare.VentingWindowOnLine(owner, _transform.GetMapCoordinates(owner), _ai.ToMap(senses.HostilePosition), 0f);
     }
 
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
@@ -147,7 +148,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         base.TaskShutdown(blackboard, status);
         blackboard.Remove<int>(ShotsKey);
         if (Order)
-            _order.Clear(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+            _squad.ClearOrder(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         else
             blackboard.Remove<float>(Key);
     }
@@ -157,6 +158,6 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         required.Add(typeof(MobAimComponent));
         required.Add(typeof(MobSensesComponent));
         if (Order)
-            required.Add(typeof(MobOrderComponent));
+            required.Add(typeof(MobSquadComponent));
     }
 }

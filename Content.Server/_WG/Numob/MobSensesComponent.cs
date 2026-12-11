@@ -127,7 +127,11 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public Dictionary<EntityUid, float> Awareness = new();
 
-    /// <summary>Which way the hostile was moving when the mob lost it.</summary>
+    /// <summary>Where the mob lost the hostile.</summary>
+    [ViewVariables]
+    public EntityCoordinates LostPosition = EntityCoordinates.Invalid;
+
+    /// <summary>Which way the hostile was moving when the mob lost it, in the frame of <see cref="LostPosition"/>.</summary>
     [ViewVariables]
     public Vector2 LostHeading;
 
@@ -142,6 +146,21 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Set when the mob should replan at once. Cleared when its plan is next asked for.</summary>
     [ViewVariables]
     public bool Rethink;
+
+    /// <summary>
+    /// How long a change in whether its hostile is visible must last before the mob replans for it. A hostile seen for
+    /// the first time, or a new hostile, replans at once.
+    /// </summary>
+    [DataField]
+    public TimeSpan VisibilityHold = TimeSpan.FromSeconds(0.4);
+
+    /// <summary>Whether the hostile was visible when the mob last replanned for its senses.</summary>
+    [ViewVariables]
+    public bool PlannedVisible;
+
+    /// <summary>Since when the hostile's visibility has differed from <see cref="PlannedVisible"/>. Zero while it doesn't.</summary>
+    [ViewVariables]
+    public TimeSpan VisibilityChangedAt;
 
     /// <summary>Speed toward the mob at which a hostile within rush range counts as rushing.</summary>
     [DataField]
@@ -245,7 +264,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Where the last attacker was when it attacked.</summary>
     [ViewVariables]
-    public MapCoordinates ThreatPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates ThreatPosition = EntityCoordinates.Invalid;
 
     /// <summary>The mob remembers its last attacker until this time.</summary>
     [ViewVariables]
@@ -253,7 +272,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Where the current alert points.</summary>
     [ViewVariables]
-    public MapCoordinates AlertPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates AlertPosition = EntityCoordinates.Invalid;
 
     /// <summary>When the current alert ends.</summary>
     [ViewVariables]
@@ -273,7 +292,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Where that hostile was when the path failed.</summary>
     [ViewVariables]
-    public MapCoordinates NoPathPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates NoPathPosition = EntityCoordinates.Invalid;
 
     /// <summary>When the path failed.</summary>
     [ViewVariables]
@@ -282,10 +301,6 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Earliest time the mob sends its next alert.</summary>
     [ViewVariables]
     public TimeSpan NextAlert;
-
-    /// <summary>Aggro an ally's alert gave the mob, and when each runs out.</summary>
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> AlertAggro = new();
 
     /// <summary>Earliest time the mob reacts to another loud sound.</summary>
     [ViewVariables]
@@ -301,7 +316,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Where the mob thinks <see cref="Hostile"/> is.</summary>
     [ViewVariables]
-    public MapCoordinates HostilePosition = MapCoordinates.Nullspace;
+    public EntityCoordinates HostilePosition = EntityCoordinates.Invalid;
 
     /// <summary>Distance to <see cref="HostilePosition"/>.</summary>
     [ViewVariables]
@@ -317,15 +332,11 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Where <see cref="Hostile"/> was last seen.</summary>
     [ViewVariables]
-    public MapCoordinates LastSeenPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates LastSeenPosition = EntityCoordinates.Invalid;
 
     /// <summary>When <see cref="Hostile"/> was last seen.</summary>
     [ViewVariables]
     public TimeSpan LastSeen;
-
-    /// <summary>Earliest time of the next retreat point search, after one found nothing.</summary>
-    [ViewVariables]
-    public TimeSpan NextRetreatSearch;
 
     /// <summary>When the mob next glances around.</summary>
     [ViewVariables]
@@ -337,7 +348,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>What the mob last glanced at.</summary>
     [ViewVariables]
-    public MapCoordinates GlancePosition = MapCoordinates.Nullspace;
+    public EntityCoordinates GlancePosition = EntityCoordinates.Invalid;
 
     /// <summary>Allies within <see cref="AllyRange"/> on the last sense pass.</summary>
     [ViewVariables]
@@ -359,12 +370,12 @@ public sealed class MobKnownHostile
     public EntityUid Uid;
 
     /// <summary>Where the mob thinks the hostile is, tracking it while seen or within intuition.</summary>
-    public MapCoordinates Position = MapCoordinates.Nullspace;
+    public EntityCoordinates Position = EntityCoordinates.Invalid;
 
     /// <summary>Where the hostile was last seen.</summary>
-    public MapCoordinates SeenPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates SeenPosition = EntityCoordinates.Invalid;
 
-    /// <summary>The hostile's velocity when last tracked.</summary>
+    /// <summary>The hostile's velocity when last seen, in the frame of <see cref="SeenPosition"/>.</summary>
     public Vector2 Velocity;
 
     /// <summary>When the hostile was last seen. Zero if never.</summary>

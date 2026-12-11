@@ -1,6 +1,8 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -10,9 +12,10 @@ namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>
 /// Picks the console a crewman mans for his duty, the helm or a gun console, and writes it and where to walk to the
-/// blackboard. Fails at planning when there is none, so he idles instead. Picks again as it starts, in case the
-/// console or chair was taken since planning.
+/// blackboard. Fails at planning when there is none, so he idles instead. Picks again as it runs, in case the
+/// console or chair was taken since planning; planning changes nothing.
 /// </summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGPickConsoleOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
@@ -59,6 +62,9 @@ public sealed partial class WGPickConsoleOperator : HTNOperator
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (Seat)
+            _seats.EndMissedWalk(owner);
+
         if (!TryPick(owner, out var console, out var seat, out var walkTo))
             return HTNOperatorStatus.Failed;
 

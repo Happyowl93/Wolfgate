@@ -38,6 +38,11 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        return stage == nameof(TraderDevourStage.Eat) ? MobJobSystem.Until(Eat(mob)) : HTNOperatorStatus.Finished;
+    }
+
     private static readonly TimeSpan ThinkInterval = TimeSpan.FromSeconds(1);
 
     [Dependency] private EntityLookupSystem _lookup = default!;

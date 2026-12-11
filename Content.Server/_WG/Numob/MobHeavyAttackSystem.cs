@@ -18,7 +18,6 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGMeleeCombatSystem _combat = default!;
 
@@ -87,7 +86,7 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     {
         foreach (var hit in arc)
         {
-            if (!_mobState.IsDead(hit) && _faction.IsEntityFriendly(uid, hit))
+            if (!_mobState.IsDead(hit) && _ai.IsAlly(uid, hit))
                 return true;
         }
 

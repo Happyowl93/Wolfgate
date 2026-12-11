@@ -189,6 +189,15 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
             || !HasComp<ActorComponent>(shooter) && ProtectedCrew(shooter, target, shipWeapon: false);
     }
 
+    /// <summary>
+    /// Whether a crewman counts another as his ally, by the rule his own weapons are held to: his crew, and anyone
+    /// authorized aboard or of a friendly faction, unless they attacked him or his crew.
+    /// </summary>
+    public bool IsCrewAlly(EntityUid crewman, EntityUid other)
+    {
+        return ProtectedCrew(crewman, other, shipWeapon: false);
+    }
+
     private bool ProtectedShot(EntityUid source, EntityUid target)
     {
         return TryComp<WGCrewShipFireComponent>(source, out var firing)
@@ -231,7 +240,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
                 alliedGrid = grid;
             }
         }
-        if (_security.IsAuthorized(shooter, target) || _factions.IsEntityFriendly(shooter, target))
+        if (_factions.IsEntityFriendly(shooter, target) || _security.IsAuthorized(shooter, target))
             return true;
         return alliedGrid is { } friendlyGrid
             && (_security.IsAuthorized(shooter, friendlyGrid) || _factions.IsEntityFriendly(shooter, friendlyGrid));

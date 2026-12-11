@@ -94,9 +94,11 @@ public sealed class NumobTreeTest
     [Test]
     public void EveryNodeDeclaresRequirementsTest()
     {
+        // Every Wolfgate node, so the family checks know what crew, intent, trader and other trees need too. Only
+        // numob's own operators must be MobOperators, which refuse to plan without what they need.
         var nodes = typeof(NumobSystem).Assembly.GetTypes()
             .Where(t => !t.IsAbstract
-                && t.Namespace?.StartsWith("Content.Server._WG.Numob") == true
+                && t.Namespace?.StartsWith("Content.Server._WG") == true
                 && (typeof(HTNPrecondition).IsAssignableFrom(t) || typeof(HTNOperator).IsAssignableFrom(t)))
             .ToList();
 
@@ -106,7 +108,7 @@ public sealed class NumobTreeTest
             foreach (var node in nodes)
             {
                 Assert.That(NumobRequirements.Declares(node), $"{node.Name} does not say which components it needs");
-                if (typeof(HTNOperator).IsAssignableFrom(node))
+                if (typeof(HTNOperator).IsAssignableFrom(node) && node.Namespace!.StartsWith("Content.Server._WG.Numob"))
                     Assert.That(typeof(MobOperator).IsAssignableFrom(node), $"{node.Name} is not a MobOperator");
             }
         });

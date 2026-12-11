@@ -1,28 +1,34 @@
-# The crew root: fight, then work the duty the WGCrewDuty key names, then idle. The planner replans every half
-# second and swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers
-# and resume their job afterwards. Every duty starts by holstering; the fight starts by drawing. Skilled crew also
-# fall back to patch wounds, throw grenades round a held corner and brace for a hostile they may not hunt
-# (WGCrewSkills), and a crew losing a boarding fight musters to hold and push together (WGCrewMusterSystem).
+# The crew root, in numob's layer order (numob.yml): hazards and commands that forbid the fight, then the fight, then
+# a command's move or hold, then work: the medic, kit, jobs, battle stations, a break, the way back to the post and
+# the duty the WGCrewDuty key names (WGCrewDutyCompound), down to idle. The planner replans every half second and
+# swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers and resume
+# their job afterwards. Every duty starts by holstering; the fight starts by drawing. Skilled crew also fall back to
+# patch wounds, throw grenades round a held corner and brace for a hostile they may not hunt (WGCrewSkills), and a
+# crew losing a boarding fight musters to hold and push together (WGCrewMusterSystem).
 - type: htnCompound
   id: WGCrewCompound
   branches:
-  # A command from MobCommandSystem (a director): sent somewhere without a fight comes before all else. A crewman
-  # stood down keeps working; he only throws nothing and fights nobody.
+  # Burning, or standing in fire, vacuum or another hazard: out of it before anything else.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobHazardCompound
+  # A command from MobCommandSystem (a director): sent somewhere without a fight comes next. A crewman stood down
+  # keeps working; every fighting branch below is gated by MobCommandPrecondition fight: true, so he fights nobody.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobMoveNoFightCompound
+  # Sent to take someone alive: that comes before any other fight.
   - preconditions:
     - !type:MobCommandPrecondition
-      kinds:
-      - Move
-      - Retreat
-      fight: false
+      fight: true
     tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobCommandMoveCompound
-  # Sent to take someone alive: that comes before any other fight.
-  - tasks:
     - !type:HTNCompoundTask
       task: WGCrewGrabCompound
   # Wounded in a fight: duck out of the hostile's sight and patch up (WGCrewFallBackSystem).
-  - tasks:
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewFallBackOperator
     - !type:HTNPrimitiveTask
@@ -32,14 +38,8 @@
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewPatchOperator
-  # A known hostile holding a corner out of sight: a grenade round it (numob's MobGrenadeSystem, on crew rules).
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobGrenadeOperator
-  # A fight his rules allow, or one an attack command sends him to even where they would not.
+  # A fight his rules allow, or one an attack command sends him to even where they would not. Grenades round a held
+  # corner are WGNumobCombatCompound's.
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
@@ -52,28 +52,14 @@
     - !type:HTNCompoundTask
       task: WGNumobCombatCompound
   # A command to go somewhere or hold a place, between fights.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      kinds:
-      - Move
-      - Hold
-      - Follow
-      - Attack
-      atGoal: false
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobCommandMoveCompound
-  - preconditions:
-    - !type:MobCommandPrecondition
-      kinds:
-      - Hold
-      - Follow
-      atGoal: true
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobCommandStayCompound
-  # Mustered: to his place at the rally point, then weapon up with the rest of the crew (WGCrewMusterSystem).
   - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandGoalCompound
+  # Mustered: to his place at the rally point, then weapon up with the rest of the crew (WGCrewMusterSystem).
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewMusterOperator
     - !type:HTNPrimitiveTask
@@ -83,7 +69,10 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewBraceOperator
   # A hostile known aboard that he may not go after: weapon up, covering its approach.
-  - tasks:
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewBraceOperator
   # A medic with a patient (WGCrewMedicSystem): walk to them, or with them in tow to a bed, and treat them there.
@@ -130,13 +119,22 @@
       operator: !type:MoveToOperator
         targetKey: WGCrewReturn
         rangeKey: WGCrewPostRange
+  # His duty, weapon holstered.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNCompoundTask
+      task: WGCrewDutyCompound
+
+# The duty the WGCrewDuty key names, else standing at the post. WGCrewCompound holsters the weapon first.
+- type: htnCompound
+  id: WGCrewDutyCompound
+  branches:
   - preconditions:
     - !type:KeyEqualsPrecondition
       key: WGCrewDuty
       value: Pilot
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewPilotCompound
   - preconditions:
@@ -144,8 +142,6 @@
       key: WGCrewDuty
       value: Gunnery
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewGunneryCompound
   - preconditions:
@@ -153,8 +149,6 @@
       key: WGCrewDuty
       value: Janitor
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewJanitorCompound
   # Bartender: serve the orders and collect the empties (bartender.yml).
@@ -163,8 +157,6 @@
       key: WGCrewDuty
       value: Bartender
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewBartenderCompound
   - preconditions:
@@ -172,14 +164,10 @@
       key: WGCrewDuty
       value: Chef
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewChefCompound
   # Guard, and any duty with nothing to do: stand at the post.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
@@ -196,66 +184,18 @@
       - Done
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabStandDownOperator
-  # In tow: to the chair, and strapped in.
+      operator: !type:MobJobStepOperator
+        job: Grab
+  # Up to them, or to the chair with them in tow, and the step (WGCrewGrabberSystem's Act): strapped in (Towing),
+  # taken in tow once cuffed (Cuffed), the cuffs while they are down (Subdued), or the baton while they stand
+  # (Standing).
   - preconditions:
     - !type:MobJobPrecondition
       job: Grab
       stages:
       - Towing
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Grab
-        targetKey: WGCrewGrabDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewGrabDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabStrapOperator
-  # Cuffed: taken in tow.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Grab
-      stages:
       - Cuffed
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Grab
-        targetKey: WGCrewGrabDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewGrabDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabTowOperator
-  # Down, or swung at long enough: the cuffs.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Grab
-      stages:
       - Subdued
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Grab
-        targetKey: WGCrewGrabDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewGrabDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabCuffOperator
-  # Still on their feet: the baton.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Grab
-      stages:
       - Standing
     tasks:
     - !type:HTNPrimitiveTask
@@ -268,7 +208,8 @@
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabSwingOperator
+      operator: !type:MobJobStepOperator
+        job: Grab
 
 # A break. WGCrewDowntimeSystem says when one is due and calls it off when something comes up or it has run five
 # minutes. Each branch reads what he holds, so a break picked up again after a pause goes on from where it was.
@@ -488,6 +429,9 @@
       operator: !type:UtilityOperator
         proto: WGCrewShipPuddles
     - !type:HTNPrimitiveTask
+      operator: !type:MobClaimOperator
+        key: Target
+    - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: true
         removeKeyOnFinish: false
@@ -507,18 +451,17 @@
         proto: WGCrewShipPuddles
         key: Target
   # Rubbish in hand: into the nearest disposal unit. One the unit won't take is dropped and left a while.
-  - preconditions:
-    - !type:MobHoldingPrecondition
-      whitelist:
-        tags:
-        - Trash
-    tasks:
+  - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobFindHeldOperator
+      operator: !type:MobFindItemOperator
+        sources: Held
+        checkUse: false
+        rejectUntaken: false
         whitelist:
           tags:
           - Trash
         key: Rubbish
+        coordinatesKey: RubbishCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MobFindEntityOperator
         whitelist:
@@ -567,8 +510,11 @@
         targetKey: RubbishCoordinates
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
-      operator: !type:MobPickUpOperator
+      operator: !type:MobTakeItemOperator
         key: Rubbish
+        unstow: false
+        setActive: false
+        rejectAll: 120
   # Footprints, dirt and blood off the floor, and blood splats off the walls, across the ship.
   - tasks:
     - !type:HTNPrimitiveTask

@@ -1,3 +1,11 @@
+# Every numob root, this one, the family roots and the crew's, is built from layers in this order:
+# 1. Reflex: hazards (WGNumobHazardCompound), then commands that forbid the fight (WGNumobStandDownCompound,
+#    WGNumobMoveNoFightCompound). WGNumobOpeningCompound runs all three.
+# 2. Survival: dormant, wary and morale states.
+# 3. Combat: rearming, then WGNumobCombatCompound, gated by MobCommandPrecondition fight: true.
+# 4. Duty: a command's move or hold (WGNumobCommandGoalCompound), and a family's own work such as the crew's.
+# 5. Idle: investigate, search, return, guard, glance and idle (WGNumobQuietCompound). WGNumobClosingCompound runs
+#    the command goal and this.
 - type: htnCompound
   id: WGNumobCompound
   branches:
@@ -100,6 +108,22 @@
 - type: htnCompound
   id: WGNumobOpeningCompound
   branches:
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobHazardCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobStandDownCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobMoveNoFightCompound
+
+# Burning on a safe tile: stop, drop and roll. Standing in a hazard: walk out of it.
+- type: htnCompound
+  id: WGNumobHazardCompound
+  branches:
     - preconditions:
         - !type:MobInHazardPrecondition
           burningOnSafe: true
@@ -113,6 +137,10 @@
         - !type:HTNCompoundTask
           task: WGNumobEscapeHazardCompound
 
+# Stood down by a command: holds where it is and fights nobody.
+- type: htnCompound
+  id: WGNumobStandDownCompound
+  branches:
     - preconditions:
         - !type:MobCommandPrecondition
           kinds:
@@ -121,6 +149,10 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandStayCompound
 
+# Sent somewhere by a command that forbids the fight on the way, such as a retreat.
+- type: htnCompound
+  id: WGNumobMoveNoFightCompound
+  branches:
     - preconditions:
         - !type:MobCommandPrecondition
           kinds:
@@ -132,9 +164,21 @@
           task: WGNumobCommandMoveCompound
 
 # The last branches of every numob family root, once nothing is to be fought: a command's move or hold, then what a
-# mob does between fights, down to idling. Each branch plans only for a mob with the components it needs.
+# mob does between fights, down to idling.
 - type: htnCompound
   id: WGNumobClosingCompound
+  branches:
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandGoalCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobQuietCompound
+
+# A command between fights: walk to its point or target, or once there hold it.
+- type: htnCompound
+  id: WGNumobCommandGoalCompound
   branches:
     - preconditions:
         - !type:MobCommandPrecondition
@@ -158,6 +202,11 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandStayCompound
 
+# What a mob does between fights with no command, down to idling. Each branch plans only for a mob with the components
+# it needs.
+- type: htnCompound
+  id: WGNumobQuietCompound
+  branches:
     - preconditions:
         - !type:MobInContactPrecondition
           sensedOnly: true
@@ -279,7 +328,7 @@
           task: WGNumobKeepDistanceCompound
 
     - preconditions:
-        - !type:MobOrderPrecondition
+        - !type:MobSquadOrderPrecondition
           kind: Suppress
         - !type:MobGunReadyPrecondition
       tasks:
@@ -289,7 +338,7 @@
             order: true
 
     - preconditions:
-        - !type:MobOrderPrecondition
+        - !type:MobSquadOrderPrecondition
           kind: Advance
         - !type:MobTargetVisiblePrecondition
           invert: true
@@ -411,6 +460,7 @@
           operator: !type:MoveToOperator
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
+            rangeKey: MovementRangeClose
 
 # A dormant mob turns to face whatever disturbed it.
 - type: htnCompound
@@ -438,7 +488,7 @@
             min: 1
             max: 1
 
-# A spooked animal bolts away from the threat.
+# A spooked animal bolts away from the threat. With no way out it is cornered, and fights or holds.
 - type: htnCompound
   id: WGNumobBoltCompound
   branches:
@@ -453,6 +503,11 @@
           operator: !type:MoveToOperator
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobGiveUpOperator
+            what: Retreat
 
 # Walks back to the leash's home.
 - type: htnCompound
@@ -674,7 +729,8 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFindRefillOperator
+          operator: !type:MobFindAmmoOperator
+            refill: true
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -715,7 +771,7 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-# Stalks the target from out of its sight.
+# Stalks the target from out of its sight. With no hiding point to reach it commits.
 - type: htnCompound
   id: WGNumobLurkCompound
   branches:
@@ -737,7 +793,12 @@
             min: 1
             max: 1
 
-# Follows the pack leader.
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobGiveUpOperator
+            what: Lurk
+
+# Follows the pack leader. With no path to its slot it attacks.
 - type: htnCompound
   id: WGNumobShadowCompound
   branches:
@@ -756,6 +817,11 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobShadowOperator
 
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobGiveUpOperator
+            what: Shadow
+
 # Takes a firing slot, then fights at range.
 - type: htnCompound
   id: WGNumobShootCompound
@@ -767,7 +833,7 @@
         - !type:HTNCompoundTask
           task: WGNumobRangedCombatCompound
 
-# Walks back to where it went dormant.
+# Walks back to where it went dormant. With no path home it sleeps where it stands.
 - type: htnCompound
   id: WGNumobReturnCompound
   branches:
@@ -779,6 +845,11 @@
           operator: !type:MoveToOperator
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobGiveUpOperator
+            what: Return
 
 # Watches the way the last alert came from.
 - type: htnCompound

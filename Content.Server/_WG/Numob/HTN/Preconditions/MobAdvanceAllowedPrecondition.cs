@@ -8,14 +8,14 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
 {
     private NumobSystem _ai = default!;
-    private MobOrderSystem _order = default!;
+    private MobSquadSystem _squad = default!;
     private MobSensesSystem _senses = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
@@ -25,6 +25,6 @@ public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
         if (_senses.Sense(owner) is not { HostileVisible: false } || !_ai.HasGun(owner))
             return true;
 
-        return _order.CanAdvance(owner);
+        return _squad.CanAdvance(owner);
     }
 }

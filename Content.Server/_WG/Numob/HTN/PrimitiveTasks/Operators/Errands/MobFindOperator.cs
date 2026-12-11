@@ -35,7 +35,7 @@ public abstract partial class MobFindOperator : MobOperator
     [DataField]
     public TimeSpan ClaimTime = TimeSpan.FromMinutes(3);
 
-    /// <summary>How long the mob waits to look again after it found nothing.</summary>
+    /// <summary>How long the mob waits to look again after it found nothing, held back per find node.</summary>
     [DataField]
     public TimeSpan Retry = TimeSpan.FromSeconds(2);
 
@@ -47,15 +47,11 @@ public abstract partial class MobFindOperator : MobOperator
     [DataField]
     public string CoordinatesKey = "TargetCoordinates";
 
-    /// <summary>This find's name for the search throttle: one per task in the tree, so two finds never hold each other back.</summary>
-    private string _search = string.Empty;
-
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         Errands = sysManager.GetEntitySystem<MobErrandSystem>();
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
-        _search = $"{GetType().Name}:{Key}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)}";
     }
 
     /// <summary>Every thing that might do near the origin, before distance, grid and claims are checked.</summary>
@@ -76,10 +72,6 @@ public abstract partial class MobFindOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var search = _search;
-        if (!Errands.MaySearch(owner, search))
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var origin = Xform.GetMapCoordinates(owner, xform);
         if (NearKey != null && blackboard.TryGetValue<EntityCoordinates>(NearKey, out var near, EntManager)
@@ -109,7 +101,7 @@ public abstract partial class MobFindOperator : MobOperator
 
         if (best is not { } found)
         {
-            Errands.SearchFailed(owner, search, Retry);
+            HoldRetry(owner, Retry);
             return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
         }
 

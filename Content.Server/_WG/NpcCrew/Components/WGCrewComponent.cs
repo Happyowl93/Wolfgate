@@ -24,6 +24,10 @@ public sealed partial class WGCrewComponent : Component
     public TimeSpan NextPatrol;
     public Dictionary<EntityUid, TimeSpan> RadioSightings = new();
 
+    /// <summary>Where and when each of <see cref="RadioSightings"/> was seen by the crewman who reported it.</summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, (EntityCoordinates At, TimeSpan When)> RadioSightingsAt = new();
+
     /// <summary>When each attacker last struck this crewman himself; only a fresh blow sends him after someone unseen.</summary>
     [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> Struck = new();

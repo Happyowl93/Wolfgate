@@ -245,7 +245,6 @@ everything pack-level.
 - [`Content.Server/_WG/Remade/Abilities/WGVomitAbility.cs`](Abilities/WGVomitAbility.cs)
 - [`Content.Server/_WG/Remade/AI/WGPickCorpseOperator.cs`](AI/WGPickCorpseOperator.cs)
 - [`Content.Server/_WG/Remade/AI/WGReanimateOperator.cs`](AI/WGReanimateOperator.cs)
-- [`Content.Server/_WG/Remade/AI/WGRemadeOrderNodes.cs`](AI/WGRemadeOrderNodes.cs)
 - [`Content.Server/_WG/Remade/Betrayal/WGBetrayalComponents.cs`](Betrayal/WGBetrayalComponents.cs)
 - [`Content.Server/_WG/Remade/Betrayal/WGBetrayalFearSystem.cs`](Betrayal/WGBetrayalFearSystem.cs)
 - [`Content.Server/_WG/Remade/Betrayal/WGBetrayalFearSystem.Mind.cs`](Betrayal/WGBetrayalFearSystem.Mind.cs)

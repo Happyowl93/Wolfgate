@@ -38,7 +38,7 @@ public sealed partial class WGNpcIntentSystem
         var there = _transform.GetMapCoordinates(victim);
         var near = there.MapId == here.MapId ? Vector2.Distance(here.Position, there.Position) : float.MaxValue;
 
-        // A brain with the intent tree walks up and takes as a step of it (WGIntentTakeOperator); this is for the rest.
+        // A brain with the intent tree walks up and takes as a step of it (its Taking step); this is for the rest.
         if (near <= comp.TakeRange && !TreeRuns(ent))
         {
             Take(ent, victim);

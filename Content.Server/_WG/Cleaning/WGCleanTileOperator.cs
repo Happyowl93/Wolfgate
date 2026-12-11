@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -11,6 +12,7 @@ namespace Content.Server._WG.Cleaning;
 /// <summary>
 /// Washes the cleanable decals off the tile at the target key, as a cleanbot does once it reaches it.
 /// </summary>
+[NumobRequires]
 public sealed partial class WGCleanTileOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;

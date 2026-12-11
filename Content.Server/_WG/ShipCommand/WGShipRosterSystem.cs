@@ -268,8 +268,7 @@ public sealed class WGShipRosterSystem : EntitySystem
         {
             crew.Duty = WGCrewDuties.Guard;
             crew.Engagement = WGCrewEngagement.Never;
-            crew.Post = grid.Comp.Bay;
-            _crew.Apply((mob, crew));
+            _crew.SetPost((mob, crew), grid.Comp.Bay);
         }
 
         var relieved = EnsureComp<WGShipRelievedComponent>(mob);

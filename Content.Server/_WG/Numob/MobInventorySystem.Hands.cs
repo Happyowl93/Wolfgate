@@ -1,0 +1,204 @@
+using System.Linq;
+using System.Numerics;
+using Content.Shared.Inventory.VirtualItem;
+using Content.Shared.Storage;
+using Content.Shared.Wieldable.Components;
+
+namespace Content.Server._WG.Numob;
+
+public sealed partial class MobInventorySystem
+{
+    /// <summary>Finds a worn bag that takes the item.</summary>
+    private bool TryFindStow(EntityUid uid, EntityUid item, out EntityUid bag)
+    {
+        bag = default;
+        if (!_inventory.TryGetContainerSlotEnumerator(uid, out var slots))
+            return false;
+
+        while (slots.MoveNext(out var slot))
+        {
+            foreach (var worn in slot.ContainedEntities)
+            {
+                if (!TryComp<StorageComponent>(worn, out var storage) || !_storage.CanInsert(worn, item, out _, storage))
+                    continue;
+
+                bag = worn;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when the held gun is dry and a worn bag takes it.</summary>
+    public bool CanStowGun(EntityUid uid)
+    {
+        return HasComp<MobInventoryComponent>(uid) && TryGetHeldGun(uid, out var gun) && IsDry(uid) && TryFindStow(uid, gun, out _);
+    }
+
+    /// <summary>Puts the held gun into a worn bag. It stays in hand when no bag takes it.</summary>
+    public bool StowGun(EntityUid uid)
+    {
+        if (!TryGetHeldGun(uid, out var gun) || !TryFindStow(uid, gun, out var bag))
+            return false;
+
+        Unwield(uid, gun);
+
+        if (!_hands.TryDrop(uid, gun, checkActionBlocker: false))
+            return false;
+
+        if (_storage.Insert(bag, gun, out _, playSound: false))
+            return true;
+
+        _hands.TryPickupAnyHand(uid, gun, false, animate: false);
+        return false;
+    }
+
+    /// <summary>
+    /// Unwields the item and deletes its grips at once: unwielding only queues them for deletion, which would keep
+    /// the hand full for the rest of the tick.
+    /// </summary>
+    public void Unwield(EntityUid uid, EntityUid item)
+    {
+        if (!TryComp<WieldableComponent>(item, out var wieldable) || !wieldable.Wielded)
+            return;
+
+        _wield.TryUnwield(item, wieldable, uid, true);
+        _grips.Clear();
+        foreach (var held in _hands.EnumerateHeld(uid))
+        {
+            if (TryComp<VirtualItemComponent>(held, out var virt) && virt.BlockingEntity == item)
+                _grips.Add(held);
+        }
+
+        foreach (var grip in _grips)
+        {
+            Del(grip);
+        }
+
+        _grips.Clear();
+    }
+
+    /// <summary>Wields the item if it can be, first freeing a hand by stowing what else the mob holds.</summary>
+    public void Wield(EntityUid uid, EntityUid item)
+    {
+        if (!TryComp<WieldableComponent>(item, out var wieldable) || wieldable.Wielded)
+            return;
+
+        // Never by dropping: the item to wield is the active one.
+        FreeHand(uid, drop: false);
+        if (_wield.CanWield(item, wieldable, uid, true))
+            _wield.TryWield(item, wieldable, uid);
+    }
+
+    /// <summary>
+    /// Unwields the gun, then frees a hand by stowing a held item or, with <paramref name="drop"/>, dropping the active
+    /// one.
+    /// </summary>
+    public void FreeHand(EntityUid uid, bool drop = true)
+    {
+        if (TryGetHeldGun(uid, out var gun))
+            Unwield(uid, gun);
+
+        if (_hands.TryGetEmptyHand(uid, out _))
+            return;
+
+        var keep = gun.IsValid() ? gun : _hands.GetActiveItem(uid) ?? default;
+        foreach (var held in _hands.EnumerateHeld(uid).ToArray())
+        {
+            if (held == keep || HasComp<VirtualItemComponent>(held))
+                continue;
+
+            StowHeld(uid, held);
+            return;
+        }
+
+        if (drop)
+            _hands.TryDrop(uid, checkActionBlocker: false);
+    }
+
+    /// <summary>Puts away everything the mob holds, throwing what fits nowhere along <paramref name="away"/>.</summary>
+    public void PutAwayHeld(EntityUid uid, Vector2 away, float distance)
+    {
+        if (TryGetHeldGun(uid, out var gun))
+            Unwield(uid, gun);
+
+        foreach (var held in _hands.EnumerateHeld(uid).ToArray())
+        {
+            if (HasComp<VirtualItemComponent>(held))
+                continue;
+
+            if (CanStow(uid, held))
+                StowHeld(uid, held);
+            else if (_hands.TryDrop(uid, held, checkActionBlocker: false))
+                _throwing.TryThrow(held, away * distance, 5f, uid, recoil: false);
+        }
+    }
+
+    /// <summary>Whether a held item fits in a bag or spare slot.</summary>
+    private bool CanStow(EntityUid uid, EntityUid item)
+    {
+        if (TryFindStow(uid, item, out _))
+            return true;
+
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
+            return false;
+
+        foreach (var slot in comp.SpareSlots)
+        {
+            if (_inventory.CanEquip(uid, item, slot, out _))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Puts a held item in a bag or spare slot, else drops it at its feet. False if still held.</summary>
+    public bool StowHeld(EntityUid uid, EntityUid item)
+    {
+        var stow = TryFindStow(uid, item, out var bag);
+        TryComp<MobInventoryComponent>(uid, out var comp);
+        string? spare = null;
+        if (!stow && comp != null)
+        {
+            foreach (var slot in comp.SpareSlots)
+            {
+                if (!_inventory.CanEquip(uid, item, slot, out _))
+                    continue;
+
+                spare = slot;
+                break;
+            }
+        }
+
+        if (!_hands.TryDrop(uid, item, checkActionBlocker: false))
+            return false;
+
+        if (stow && _storage.Insert(bag, item, out _, playSound: false))
+            return true;
+
+        if (spare != null)
+            _inventory.TryEquip(uid, item, spare, true, true);
+
+        return true;
+    }
+
+    /// <summary>Takes the item out of whatever container holds it.</summary>
+    public void Unstow(EntityUid item)
+    {
+        if (_container.TryGetContainingContainer((item, null, null), out var holder))
+            _container.Remove(item, holder, force: true);
+    }
+
+    /// <summary>Racks the gun if it needs it, makes its hand active and wields it.</summary>
+    public void Ready(EntityUid uid, EntityUid gun)
+    {
+        Rack(uid, gun);
+
+        if (!_hands.IsHolding(uid, gun, out var hand))
+            return;
+
+        _hands.TrySetActiveHand(uid, hand.Name);
+        Wield(uid, gun);
+    }
+}

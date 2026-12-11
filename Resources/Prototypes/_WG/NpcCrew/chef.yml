@@ -41,87 +41,21 @@
       stock: 2
 
 # Chef: cook what has run short on the counter, else stand at the post (WGCrewIdleCompound). WGCrewChefSystem says
-# which dish is due and gives one up that takes too long; each branch is a step of the dish under way.
+# which dish is due and gives one up that takes too long; the job's step is the step of the dish under way.
 - type: htnCompound
   id: WGCrewChefCompound
   branches:
-  # The dish is in his hands: out to the counter with it.
+  # To where the step is done, and the step (WGCrewChefSystem's Act): the next ingredient taken out of the stores
+  # (Fetch), the ingredients put in the appliance, which starts once they are all in (Load), standing by it while it
+  # runs (Cook), the dish picked up where it left it (Collect), and out to the counter with it (Serve).
   - preconditions:
     - !type:MobJobPrecondition
       job: Chef
       stages:
       - Serve
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Chef
-        targetKey: WGCrewChefDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewChefDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewChefServeOperator
-  # The dish lies where the appliance left it: picked up.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Chef
-      stages:
       - Collect
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Chef
-        targetKey: WGCrewChefDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewChefDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewChefCollectOperator
-  # The appliance is running: he stands by it.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Chef
-      stages:
       - Cook
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Chef
-        targetKey: WGCrewChefDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewChefDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewChefCookOperator
-  # Ingredients in hand: into the appliance, which starts once they are all in.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Chef
-      stages:
       - Load
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Chef
-        targetKey: WGCrewChefDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewChefDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewChefLoadOperator
-  # Ingredients still in the stores: the next one is taken out.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Chef
-      stages:
       - Fetch
     tasks:
     - !type:HTNPrimitiveTask
@@ -134,7 +68,8 @@
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewChefFetchOperator
+      operator: !type:MobJobStepOperator
+        job: Chef
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound

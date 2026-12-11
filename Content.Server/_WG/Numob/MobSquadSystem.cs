@@ -8,7 +8,10 @@ using Robust.Shared.Player;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Forms squads with roles, confidence and retreats, and gates melee attacks with attack slots.</summary>
+/// <summary>
+/// Forms squads of one group (<see cref="MobGroupSystem"/>) with roles, confidence, retreats, shared sightings and
+/// orders, and gates melee attacks with attack slots.
+/// </summary>
 public sealed partial class MobSquadSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -50,6 +53,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     {
         Release(ent);
         Leave(ent);
+        _registry.Untrack(ent);
     }
 
     /// <summary>Whether the mob holds or may take an attack slot on the target.</summary>

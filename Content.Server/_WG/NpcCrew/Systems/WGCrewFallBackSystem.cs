@@ -1,12 +1,13 @@
-using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
-using Content.Shared.Maps;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -15,18 +16,19 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
-/// Falling back: a wounded crewman whose skill allows it breaks contact at most once a minute, ducks to a tile nearby
-/// out of the hostile's sight and patches himself up with the self-care items, then rejoins the fight.
+/// Falling back: a wounded crewman whose skill allows it breaks contact at most once a minute, ducks to cover picked
+/// by numob's cover search (<see cref="MobTacticsSystem.PickFallBackPoint"/>) and patches himself up with the
+/// self-care items, then rejoins the fight. When and how long are the crew's; where is numob's.
 /// </summary>
 public sealed class WGCrewFallBackSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private RotateToFaceSystem _rotate = default!;
-    [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
-    [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private MobCoverSystem _cover = default!;
+    [Dependency] private MobTacticsSystem _tactics = default!;
     [Dependency] private WGCrewMedicSystem _medic = default!;
     [Dependency] private WGCrewSpeechSystem _speech = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
@@ -40,9 +42,6 @@ public sealed class WGCrewFallBackSystem : EntitySystem
     /// <summary>How long a crewman who found no cover waits before looking again.</summary>
     private static readonly TimeSpan RetryGap = TimeSpan.FromSeconds(5);
 
-    /// <summary>How far he looks for cover, in tiles.</summary>
-    private const int CoverRange = 5;
-
     /// <summary>The longest he patches before rejoining.</summary>
     private static readonly TimeSpan PatchLimit = TimeSpan.FromSeconds(8);
 
@@ -50,54 +49,38 @@ public sealed class WGCrewFallBackSystem : EntitySystem
     private static readonly TimeSpan PatchGap = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Whether the crewman should fall back now, and to where: the nearest tile he can walk straight to that the
-    /// hostile has no line of sight to. Failing to find one holds off the next look for a few seconds.
+    /// Where the crewman falls back to, if he should now: a tile hidden from the hostile and the other guns he knows
+    /// of, by numob's cover search, or where he stands when he already is. Finding none holds off the next look for a
+    /// few seconds.
     /// </summary>
-    public bool TryFindCover(EntityUid uid, out EntityCoordinates cover)
+    public async Task<EntityCoordinates?> FindCover(EntityUid uid, NPCBlackboard blackboard, CancellationToken cancelToken)
     {
-        cover = default;
-        var now = _timing.CurTime;
+        if (!MayFallBack(uid, out var weapon, out var hostile))
+            return null;
+
+        if (await _tactics.PickFallBackPoint(uid, hostile, blackboard, cancelToken) is { } pick)
+            return pick.Target;
+
+        if (!cancelToken.IsCancellationRequested)
+            weapon.NextFallBack = _timing.CurTime + RetryGap;
+
+        return null;
+    }
+
+    /// <summary>Whether the crewman falls back now, and from whom: wounded, his skill allows it and it is time.</summary>
+    private bool MayFallBack(EntityUid uid, out WGCrewWeaponComponent weapon, out EntityUid hostile)
+    {
+        weapon = default!;
+        hostile = default;
         if (!TryComp<WGCrewComponent>(uid, out var crew) || !WGCrewSkills.Of(crew).FallsBack
-            || !TryComp<WGCrewWeaponComponent>(uid, out var weapon) || now < weapon.NextFallBack
+            || !TryComp(uid, out WGCrewWeaponComponent? found) || _timing.CurTime < found.NextFallBack
             || HasComp<ActorComponent>(uid) || _weapons.IsStationCrew(uid) || !_mobs.IsAlive(uid) || !Wounded(uid)
-            || Hostile(uid, weapon) is not { } hostile
-            || Transform(uid).GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp)
-            || Transform(hostile).GridUid != grid)
+            || Hostile(uid, found) is not { } target
+            || Transform(uid).GridUid is not { } grid || Transform(target).GridUid != grid)
             return false;
 
-        var from = _xform.GetMapCoordinates(uid);
-        var eyes = _xform.GetMapCoordinates(hostile);
-        var centre = _maps.TileIndicesFor(grid, gridComp, from);
-        var best = float.MaxValue;
-        MapCoordinates? found = null;
-        for (var dx = -CoverRange; dx <= CoverRange; dx++)
-        {
-            for (var dy = -CoverRange; dy <= CoverRange; dy++)
-            {
-                var tile = centre + new Vector2i(dx, dy);
-                var spot = _maps.GridTileToWorld(grid, gridComp, tile);
-                var distance = Vector2.Distance(spot.Position, from.Position);
-                if (distance > CoverRange || distance >= best
-                    || !_maps.TryGetTileRef(grid, gridComp, tile, out var tileRef) || tileRef.Tile.IsEmpty
-                    || _turf.IsTileBlocked(tileRef, CollisionGroup.Impassable)
-                    || !_interaction.InRangeUnobstructed(from, spot, distance + 0.01f, CollisionGroup.Impassable,
-                        e => e == uid || !Transform(e).Anchored)
-                    || _interaction.InRangeUnobstructed(eyes, spot, Vector2.Distance(eyes.Position, spot.Position) + 0.01f,
-                        CollisionGroup.Opaque, e => e == hostile || !Transform(e).Anchored))
-                    continue;
-
-                best = distance;
-                found = spot;
-            }
-        }
-
-        if (found is not { } at)
-        {
-            weapon.NextFallBack = now + RetryGap;
-            return false;
-        }
-
-        cover = _xform.ToCoordinates(grid, at);
+        weapon = found;
+        hostile = target;
         return true;
     }
 
@@ -114,14 +97,19 @@ public sealed class WGCrewFallBackSystem : EntitySystem
             ?? _weapons.PickTarget(uid);
     }
 
-    /// <summary>Starts a fall back: no other for a minute, and a call to his crew.</summary>
-    public void Begin(EntityUid uid)
+    /// <summary>Starts a fall back: no other for a minute, the cover claimed against other mobs, and a call to his crew.</summary>
+    public void Begin(EntityUid uid, EntityCoordinates cover)
     {
         if (!TryComp<WGCrewWeaponComponent>(uid, out var weapon))
             return;
 
         weapon.NextFallBack = _timing.CurTime + FallBackGap;
         weapon.PatchUntil = TimeSpan.Zero;
+        if (TryComp<MobCoverComponent>(uid, out var mobCover)
+            && _xform.GetGrid(cover) is { } grid
+            && TryComp<MapGridComponent>(grid, out var gridComp))
+            _cover.Claim(grid, _maps.LocalToTile(grid, gridComp, cover), uid, mobCover.ClaimTime);
+
         _speech.Say(uid, "fallback");
     }
 

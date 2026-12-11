@@ -24,9 +24,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobHiveSystem _hive = default!;
     [Dependency] private MobCoverSystem _cover = default!;
-    [Dependency] private MobOrderSystem _order = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan LeaderInterval = TimeSpan.FromSeconds(1);
@@ -128,7 +126,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             if ((position - fallen.Position).Length() > MathF.Max(morale.AllyDeathRange, leader?.Range ?? 0f))
                 continue;
 
-            if (!_mobState.IsAlive(uid) || !_faction.IsEntityFriendly(uid, args.Target))
+            if (!_mobState.IsAlive(uid) || !_ai.IsAlly(uid, args.Target))
                 continue;
 
             left++;
@@ -222,7 +220,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
                 || xform.MapID != own.MapId
                 || (_transform.GetWorldPosition(xform) - own.Position).Length() > leader.Range
                 || !_mobState.IsAlive(other)
-                || !_faction.IsEntityFriendly(uid, other))
+                || !_ai.IsAlly(uid, other))
                 continue;
 
             steady = leader.Steady;
@@ -245,7 +243,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
         var state = Evaluate(uid, morale);
         if (state >= MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
-            morale.FleeFrom = threat;
+            morale.FleeFrom = _ai.Anchor(threat);
 
         return state;
     }
@@ -254,13 +252,11 @@ public sealed partial class MobMoraleSystem : EntitySystem
     public bool TryGetFleeFrom(EntityUid uid, out MapCoordinates position)
     {
         position = MapCoordinates.Nullspace;
-        if (!TryComp<MobMoraleComponent>(uid, out var morale)
-            || morale.State < MobMoraleState.Flee
-            || morale.FleeFrom.MapId == MapId.Nullspace)
+        if (!TryComp<MobMoraleComponent>(uid, out var morale) || morale.State < MobMoraleState.Flee)
             return false;
 
-        position = morale.FleeFrom;
-        return true;
+        position = _ai.ToMap(morale.FleeFrom);
+        return position.MapId != MapId.Nullspace;
     }
 
     /// <summary>Whether a fleeing mob is far enough from its danger, with no hostile in sight, to stop running.</summary>
@@ -326,11 +322,13 @@ public sealed partial class MobMoraleSystem : EntitySystem
                 || fleeing && now - morale.StateSince >= morale.MinHold && IsCaught(morale, senses)))
             desired = MobMoraleState.Surrender;
         else if (now >= morale.RallyUntil
-            && (morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
+            && (morale.FleeBelow > 0f && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
                 || _squad.IsRouting(uid)
                 || _hive.WantsWithdraw(uid)))
             desired = MobMoraleState.Flee;
-        else if (allies > 0 && morale.Morale < morale.RegroupBelow + (previous == MobMoraleState.Regroup ? morale.RecoverMargin : 0f))
+        else if (allies > 0
+            && morale.RegroupBelow > 0f
+            && morale.Morale < morale.RegroupBelow + (previous == MobMoraleState.Regroup ? morale.RecoverMargin : 0f))
             desired = MobMoraleState.Regroup;
         else if (morale.CoverAbove > 0f && suppression > (previous == MobMoraleState.Cover ? morale.CoverExit : morale.CoverAbove))
             desired = MobMoraleState.Cover;
@@ -345,7 +343,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
         else if (desired == MobMoraleState.Regroup)
         {
             _bark.TryBark(uid, MobBarkKind.FallBack);
-            _order.RequestSupport(uid);
+            _squad.RequestSupport(uid);
         }
 
         _ai.Log(uid, MobDecisionKind.Morale, null, (float) desired);

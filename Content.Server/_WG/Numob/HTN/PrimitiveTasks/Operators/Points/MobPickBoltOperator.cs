@@ -5,18 +5,25 @@ using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
-using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>Paths away from the threat, steered away from other known hostiles and along with the herd.</summary>
+/// <summary>
+/// Paths away from the threat, steered away from other known hostiles and along with the herd. Finding none holds
+/// every bolt node back for the mob for <see cref="FailCooldown"/>; a branch after it with
+/// <see cref="MobGiveUpOperator"/> corners a wary mob.
+/// </summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickBoltOperator : MobPointOperator
 {
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     private MobMoraleSystem _morale = default!;
     private MobWarySystem _wary = default!;
+
+    /// <summary>One retry key for every bolt in the tree, so a failed search holds them all back.</summary>
+    private static readonly object BoltRetryKey = new();
+
+    protected override object RetryKey => BoltRetryKey;
 
     /// <summary>How far the mob runs, halved once if nothing is found that far.</summary>
     [DataField]
@@ -26,7 +33,7 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
     [DataField]
     public List<float> Angles = new();
 
-    /// <summary>Wait before the mob looks for a point again after it finds none.</summary>
+    /// <summary>Wait before the mob looks for a point again, with any bolt, after it finds none.</summary>
     [DataField]
     public TimeSpan FailCooldown;
 
@@ -48,10 +55,6 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
             && !_morale.TryGetFleeFrom(owner, out threat))
             return (false, null);
 
-        var now = _timing.CurTime;
-        if (now < senses.NextRetreatSearch)
-            return (false, null);
-
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
         if (threat.MapId != own.MapId)
@@ -63,9 +66,10 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
         var spread = Vector2.Zero;
         foreach (var known in senses.Known)
         {
-            var off = own.Position - known.Position.Position;
+            var position = Ai.ToMap(known.Position);
+            var off = own.Position - position.Position;
             var length = off.Length();
-            if (known.Position.MapId == own.MapId && length > 0.01f)
+            if (position.MapId == own.MapId && length > 0.01f)
                 spread += off / (length * length);
         }
 
@@ -111,8 +115,7 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
             }
         }
 
-        senses.NextRetreatSearch = now + FailCooldown;
-        _wary.NoRetreat(owner);
+        HoldRetry(owner, FailCooldown);
         return (false, null);
     }
 }

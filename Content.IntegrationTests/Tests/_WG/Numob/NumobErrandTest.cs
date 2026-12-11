@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.NPC;
@@ -53,9 +54,9 @@ public sealed class NumobErrandTest
             Assert.That(errands.Free(mob, sheet), "a plan cut off set its thing aside");
 
             blackboard.SetValue(find.Key, sheet);
-            blackboard.SetValue(NPCBlackboard.WGPlanFailed, true);
+            blackboard.SetValue(NumobBlackboard.PlanFailed, true);
             find.PlanShutdown(blackboard);
-            blackboard.Remove<bool>(NPCBlackboard.WGPlanFailed);
+            blackboard.Remove<bool>(NumobBlackboard.PlanFailed);
             Assert.That(errands.Free(mob, sheet), Is.False, "a failed plan did not set its thing aside");
         });
 

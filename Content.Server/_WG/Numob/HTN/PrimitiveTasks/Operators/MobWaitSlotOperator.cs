@@ -3,19 +3,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Has a melee squad mob face its hostile until it gets an attack slot or the wait runs out.</summary>
+/// <summary>
+/// Takes an attack slot as <see cref="MobTakeSlotOperator"/> does, then has a melee squad mob face its hostile until it
+/// gets one or the wait runs out.
+/// </summary>
 [NumobRequires(typeof(MobSquadComponent), typeof(MobSensesComponent))]
-public sealed partial class MobWaitSlotOperator : MobOperator
+public sealed partial class MobWaitSlotOperator : MobTakeSlotOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
-    private MobSensesSystem _senses = default!;
-    private MobSquadSystem _squad = default!;
     private RotateToFaceSystem _rotate = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -30,8 +29,6 @@ public sealed partial class MobWaitSlotOperator : MobOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _senses = sysManager.GetEntitySystem<MobSensesSystem>();
-        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
@@ -40,7 +37,7 @@ public sealed partial class MobWaitSlotOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var valid = _entManager.TryGetComponent<MobSquadComponent>(owner, out var squad) && squad.Melee;
+        var valid = EntManager.TryGetComponent<MobSquadComponent>(owner, out var squad) && squad.Melee;
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 
@@ -48,26 +45,21 @@ public sealed partial class MobWaitSlotOperator : MobOperator
     {
         base.Startup(blackboard);
         blackboard.SetValue(Key, _timing.CurTime + TimeSpan.FromSeconds(Time));
-
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_entManager.TryGetComponent<MobSquadComponent>(owner, out var squad)
-            && _senses.Sense(owner) is { Hostile: { } target })
-            _squad.Take((owner, squad), target);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!_entManager.TryGetComponent<MobSquadComponent>(owner, out var squad)
-            || _senses.Sense(owner) is not { Hostile: { } target } senses
-            || _squad.Holds((owner, squad), target))
+        if (!EntManager.TryGetComponent<MobSquadComponent>(owner, out var squad)
+            || Senses.Sense(owner) is not { Hostile: { } target } senses
+            || Squad.Holds((owner, squad), target))
             return HTNOperatorStatus.Finished;
 
-        if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(Key, _entManager))
+        if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(Key, EntManager))
             return HTNOperatorStatus.Finished;
 
         var own = _transform.GetMapCoordinates(owner);
-        _rotate.TryRotateTo(owner, (senses.HostilePosition.Position - own.Position).ToWorldAngle(), frameTime, Angle.FromDegrees(5), float.MaxValue);
+        _rotate.TryRotateTo(owner, (_transform.ToMapCoordinates(senses.HostilePosition, false).Position - own.Position).ToWorldAngle(), frameTime, Angle.FromDegrees(5), float.MaxValue);
         return HTNOperatorStatus.Continuing;
     }
 

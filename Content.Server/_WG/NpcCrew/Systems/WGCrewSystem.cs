@@ -39,12 +39,16 @@ public sealed partial class WGCrewSystem : EntitySystem
     [Dependency] private NPCRetaliationSystem _retaliation = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private MetaDataSystem _meta = default!;
-    [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SuitSensorSystem _suitSensors = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crewman holds for whoever attacked him.</summary>
+    public const string StruckAggro = "crew-struck";
 
     private readonly List<EntityUid> _expired = new();
     private readonly List<EntityUid> _kept = new();
@@ -69,14 +73,24 @@ public sealed partial class WGCrewSystem : EntitySystem
     public const string PostLeaveRangeKey = "WGCrewPostLeaveRange";
 
     /// <summary>
-    /// Gives a crewman a new post or patrol point. Until he reaches it he walks there from anywhere past
+    /// Sends a crewman to a patrol point for one leg of his round. It only moves where he walks to (the
+    /// <see cref="PostKey"/> blackboard point); his standing post (<see cref="WGCrewComponent.Post"/>) stays, and
+    /// changes only through <see cref="SetPost(Entity{WGCrewComponent?}, EntityCoordinates?)"/>.
+    /// </summary>
+    public void SetPatrolPoint(EntityUid uid, WGCrewComponent crew, HTNComponent htn, EntityCoordinates point)
+    {
+        WritePostPoint(uid, crew, htn, point);
+    }
+
+    /// <summary>
+    /// Writes the point a crewman walks to. Until he reaches it he walks there from anywhere past
     /// <see cref="WGCrewComponent.PostRange"/>; <see cref="MarkPostReached"/> then widens that to the leave range.
     /// </summary>
-    public void SetPost(EntityUid uid, WGCrewComponent crew, HTNComponent htn, EntityCoordinates post)
+    private void WritePostPoint(EntityUid uid, WGCrewComponent crew, HTNComponent htn, EntityCoordinates point)
     {
         crew.PostReached = false;
         _npc.SetBlackboard(uid, PostLeaveRangeKey, crew.PostRange, htn);
-        _npc.SetBlackboard(uid, PostKey, post, htn);
+        _npc.SetBlackboard(uid, PostKey, point, htn);
     }
 
     /// <summary>Marks the crewman's post reached once he stands within its range, so small nudges no longer send him back.</summary>
@@ -220,14 +234,17 @@ public sealed partial class WGCrewSystem : EntitySystem
     /// <summary>Makes a crewman hostile to an attacker and remembers the attack for his memory's length.</summary>
     public void Remember(EntityUid uid, NPCRetaliationComponent retaliation, EntityUid attacker)
     {
-        _factions.AggroEntity(uid, attacker);
         if (retaliation.AttackMemoryLength is not { } length)
+        {
+            _aggro.Claim(uid, attacker, StruckAggro);
             return;
+        }
 
         var memories = retaliation.AttackMemories;
         var until = _timing.CurTime + length;
         if (!memories.TryGetValue(attacker, out var known) || known < until)
             memories[attacker] = until;
+        _aggro.Claim(uid, attacker, StruckAggro, memories[attacker]);
     }
 
     /// <summary>
@@ -365,7 +382,11 @@ public sealed partial class WGCrewSystem : EntitySystem
                         _kept.Add(attacker);
                 }
                 foreach (var attacker in _kept)
+                {
                     memories[attacker] = now + Linger;
+                    if (_aggro.Has(uid, attacker, StruckAggro))
+                        _aggro.Claim(uid, attacker, StruckAggro, now + Linger);
+                }
             }
             if (!prune)
                 continue;
@@ -375,15 +396,9 @@ public sealed partial class WGCrewSystem : EntitySystem
                 if (now >= until || TerminatingOrDeleted(attacker))
                     _expired.Add(attacker);
             }
+            // Hostility another claim still holds, such as a boarding rule's, is put back by MobAggroSystem.
             foreach (var attacker in _expired)
-            {
                 memories.Remove(attacker);
-                // Upstream just dropped this hostility; restore it where a boarding rule or shared alert still owns it.
-                if (!TerminatingOrDeleted(attacker)
-                    && (EntityManager.System<WGCrewSecuritySystem>().IsHostileVisitor(uid, attacker)
-                        || EntityManager.System<WGCrewAlertSystem>().SharesHostile(uid, attacker)))
-                    _factions.AggroEntity(uid, attacker);
-            }
         }
     }
 
@@ -567,6 +582,11 @@ public sealed partial class WGCrewSystem : EntitySystem
         Apply((ent, ent.Comp));
     }
 
+    /// <summary>
+    /// Gives a crewman his standing post, or none, and applies it. The one writer of <see cref="WGCrewComponent.Post"/>
+    /// after spawning: the post decides which ship is his and where his duty is worked, so it is an assignment and not
+    /// a numob command. Duty, engagement and the like set beforehand are applied with it.
+    /// </summary>
     public void SetPost(Entity<WGCrewComponent?> ent, EntityCoordinates? post)
     {
         if (!Resolve(ent, ref ent.Comp))
@@ -604,6 +624,8 @@ public sealed partial class WGCrewSystem : EntitySystem
                 _suitSensors.SetSensor((worn, sensor), SuitSensorMode.SensorOff);
         }
         EntityManager.System<WGCrewEscortSystem>().Invalidate();
+        // His crew and post make his numob group key; move him to it now rather than at the next refresh.
+        _groups.Refresh(uid);
 
         if (TryComp<HTNComponent>(uid, out var htn))
         {
@@ -616,7 +638,7 @@ public sealed partial class WGCrewSystem : EntitySystem
                 && htn.Blackboard.TryGetValue<EntityCoordinates>(PostKey, out var current, EntityManager) && current.Equals(post))
                 _npc.SetBlackboard(uid, PostLeaveRangeKey, Math.Max(crew.PostLeaveRange, crew.PostRange), htn);
             else if (crew.Post is { } newPost)
-                SetPost(uid, crew, htn, newPost);
+                WritePostPoint(uid, crew, htn, newPost);
             else
                 htn.Blackboard.Remove<EntityCoordinates>(PostKey);
 

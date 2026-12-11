@@ -27,7 +27,10 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
-    /// <summary>A crewman is a numob mob of the Crew family, on his own root, whose morale never makes him give up.</summary>
+    /// <summary>
+    /// A crewman is a numob mob of the Crew family, on his own root, with no numob morale to make him run or give up,
+    /// who sees hazards.
+    /// </summary>
     [Test]
     public async Task CrewAreNumobMobs()
     {
@@ -39,7 +42,12 @@ public sealed partial class WGCrewTest
             Assert.That(numob!.ActiveFamily?.Id, Is.EqualTo("Crew"));
             Assert.That(SEntMan.GetComponent<HTNComponent>(hand).RootTask.Task, Is.EqualTo("WGCrewCompound"));
             Assert.That(SEntMan.HasComponent<MobSensesComponent>(hand), Is.True, "the Crew traits were not applied");
-            Assert.That(SEntMan.GetComponent<MobMoraleComponent>(hand).CanSurrender, Is.False, "crew morale may surrender");
+            var morale = SEntMan.GetComponent<MobMoraleComponent>(hand);
+            Assert.That(morale.FleeBelow + morale.RegroupBelow, Is.Zero, "numob morale may make crew flee or regroup");
+            Assert.That(morale.CanSurrender, Is.False, "numob morale may make crew surrender");
+            var squad = SEntMan.GetComponent<MobSquadComponent>(hand);
+            Assert.That(squad.RetreatBelow + squad.RouteBelow, Is.Zero, "a crew's squad may retreat or rout");
+            Assert.That(SEntMan.HasComponent<MobHazardComponent>(hand), Is.True, "crew don't see hazards");
             Assert.That(Server.System<MobCommandSystem>().CanCommand(hand), Is.True, "a crewman can't be commanded");
             var aim = SEntMan.GetComponent<MobAimComponent>(hand);
             Assert.That(aim.ReactionMax + aim.ReactionSpread, Is.Zero, "numob's aim adds a reaction to the crew skill's fire delay");
@@ -117,9 +125,9 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A hostile the crewman knows of without seeing it goes into numob's memory where it stands now.</summary>
+    /// <summary>A hostile the crewman knows of without seeing it stays in numob's memory where it was last known, not where it stands now.</summary>
     [Test]
-    public async Task CrewMarkKnownHostilesWhereTheyStand()
+    public async Task CrewRememberUnseenHostilesWhereLastKnown()
     {
         var home = await CreateDeck(new Vector2(140, 0), 5, gravity: true);
         var near = await CreateDeck(new Vector2(140, 7), 5, gravity: true);
@@ -131,6 +139,7 @@ public sealed partial class WGCrewTest
             Assert.That(commands.Command(hand, MobCommand.Attack(target)), Is.True, "the attack command was refused");
 
             var xforms = Server.System<SharedTransformSystem>();
+            var known = xforms.GetMapCoordinates(target).Position;
             xforms.SetCoordinates(target, new EntityCoordinates(near, new Vector2(3.5f, 2.5f)));
             var senses = SEntMan.GetComponent<MobSensesComponent>(hand);
             var args = new MobSenseHostilesEvent(new List<EntityUid>(), senses.Known);
@@ -138,8 +147,8 @@ public sealed partial class WGCrewTest
 
             var entry = senses.Known.Find(known => known.Uid == target);
             Assert.That(entry, Is.Not.Null, "the target is not in numob's memory");
-            var there = xforms.GetMapCoordinates(target).Position;
-            Assert.That((entry!.Position.Position - there).Length(), Is.LessThan(0.01f), "numob remembers where the target was");
+            Assert.That((xforms.ToMapCoordinates(entry!.Position).Position - known).Length(), Is.LessThan(0.01f),
+                "numob tracks an unseen hostile's live position instead of where it was last known");
             commands.Clear(hand);
         });
     }
@@ -178,7 +187,7 @@ public sealed partial class WGCrewTest
         });
 
         await WaitUntil(() => SEntMan.GetComponent<MobSensesComponent>(hand) is { Hostile: { } seen, LastSeen.Ticks: > 0 } && seen == hostile,
-            900, () => $"pos={SEntMan.GetComponent<TransformComponent>(hand).LocalPosition} btr={string.Join(",", SEntMan.GetComponent<HTNComponent>(hand).Plan?.BranchTraversalRecord ?? new())} order={Server.System<MobOrderSystem>().GetOrder(hand)} wait={Server.System<MobOrderSystem>().IsWaiting(hand)} counts={string.Join(" ", SEntMan.GetComponent<NumobComponent>(hand).Counts.Select(c => $"{c.Key}={c.Value}"))} {Describe(hand)}");
+            900, () => $"pos={SEntMan.GetComponent<TransformComponent>(hand).LocalPosition} btr={string.Join(",", SEntMan.GetComponent<HTNComponent>(hand).Plan?.BranchTraversalRecord ?? new())} order={Server.System<MobSquadSystem>().GetOrder(hand)} wait={Server.System<MobSquadSystem>().IsWaiting(hand)} counts={string.Join(" ", SEntMan.GetComponent<NumobComponent>(hand).Counts.Select(c => $"{c.Key}={c.Value}"))} {Describe(hand)}");
         await Server.WaitPost(() => SEntMan.GetComponent<HTNComponent>(hand).Enabled = false);
     }
 
@@ -374,11 +383,11 @@ public sealed partial class WGCrewTest
     }
 
     /// <summary>
-    /// A hostile a numob alert made the crewman fight, which his own security then answers, is his security's: the
-    /// alert running out doesn't end it.
+    /// A hostile both a numob alert and the crewman's own security claim stays hostile when the alert's claim runs
+    /// out, and goes once security lets him go too.
     /// </summary>
     [Test]
-    public async Task SecurityTakesOverAlertHostility()
+    public async Task AlertExpiryKeepsSecurityHostility()
     {
         var deck = await CreateDeck(new Vector2(340, -40), 7, gravity: true);
         await Server.WaitAssertion(() =>
@@ -390,16 +399,23 @@ public sealed partial class WGCrewTest
             var visitor = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(3.5f, 3.5f)));
 
             var senses = Server.System<MobSensesSystem>();
+            var aggro = Server.System<MobAggroSystem>();
+            var factions = Server.System<NpcFactionSystem>();
             var comp = SEntMan.GetComponent<MobSensesComponent>(hand);
             var now = Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
-            Assert.That(senses.MarkHostile((hand, comp), Server.System<SharedTransformSystem>().GetMapCoordinates(visitor),
-                visitor, null, now), Is.True, "Precondition: the alert gave aggro.");
+            senses.MarkHostile((hand, comp), Server.System<SharedTransformSystem>().GetMapCoordinates(visitor),
+                visitor, null, now);
+            Assert.That(aggro.Has(hand, visitor, MobSensesSystem.AlertAggro), Is.True, "Precondition: the alert gave aggro.");
 
             var security = Server.System<WGCrewSecuritySystem>();
             security.ReceiveSighting(hand, visitor);
-            Assert.That(security.IsHostileVisitor(hand, visitor), Is.True, "security left an alert's hostile unowned");
-            Assert.That(comp.AlertAggro.ContainsKey(visitor), Is.False, "the alert's expiry would still drop the hostility");
-            Assert.That(Server.System<NpcFactionSystem>().GetHostiles(hand), Does.Contain(visitor));
+            Assert.That(security.IsHostileVisitor(hand, visitor), Is.True, "security did not claim the alert's hostile");
+
+            aggro.Release(hand, visitor, MobSensesSystem.AlertAggro);
+            Assert.That(factions.GetHostiles(hand), Does.Contain(visitor), "the alert running out dropped security's hostility");
+
+            security.Reset(hand);
+            Assert.That(factions.GetHostiles(hand), Does.Not.Contain(visitor), "the hostility outlived every claim");
         });
     }
 

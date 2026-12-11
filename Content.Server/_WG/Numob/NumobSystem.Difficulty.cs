@@ -11,8 +11,8 @@ public sealed partial class NumobSystem
     private static readonly Type[] ScaledComponents =
     {
         typeof(MobAimComponent), typeof(MobSensesComponent), typeof(MobFlankComponent), typeof(MobCoverComponent),
-        typeof(MobSearchComponent), typeof(MobSquadComponent), typeof(MobOrderComponent),
-        typeof(MobKeepDistanceComponent), typeof(MobHeavyAttackComponent), typeof(MobMoraleComponent),
+        typeof(MobSearchComponent), typeof(MobSquadComponent), typeof(MobKeepDistanceComponent),
+        typeof(MobHeavyAttackComponent), typeof(MobMoraleComponent),
     };
 
     /// <summary>
@@ -88,10 +88,10 @@ public sealed partial class NumobSystem
         }
 
         if (TryComp<MobSquadComponent>(uid, out var squad))
+        {
             squad.AttackSlots = Math.Max(1, (int) MathF.Round(squad.AttackSlots * scale));
-
-        if (TryComp<MobOrderComponent>(uid, out var order))
-            order.Advancers = Math.Max(1, (int) MathF.Round(order.Advancers * scale));
+            squad.Advancers = Math.Max(1, (int) MathF.Round(squad.Advancers * scale));
+        }
 
         if (TryComp<MobKeepDistanceComponent>(uid, out var keep))
             keep.Distance /= scale;

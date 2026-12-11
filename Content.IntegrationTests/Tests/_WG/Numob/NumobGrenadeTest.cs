@@ -98,7 +98,7 @@ public sealed class NumobGrenadeTest
                 senses.Hostile = hostile;
                 senses.HostileVisible = false;
                 senses.LastSeen = timing.CurTime - TimeSpan.FromSeconds(5);
-                senses.LastSeenPosition = lastSeen;
+                senses.LastSeenPosition = entMan.System<NumobSystem>().Anchor(lastSeen);
                 senses.NextSense = timing.CurTime + TimeSpan.FromHours(1);
             }
 

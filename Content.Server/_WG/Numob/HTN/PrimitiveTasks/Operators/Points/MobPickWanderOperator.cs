@@ -36,7 +36,7 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
     [DataField]
     public float HeadingWeight;
 
-    /// <summary>Blackboard key of the heading a wander keeps.</summary>
+    /// <summary>Blackboard key of the heading a wander keeps, in the frame of the grid the mob stands on.</summary>
     [DataField]
     public string HeadingKey = "WanderHeading";
 
@@ -51,7 +51,9 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
             return await GoHome(owner, blackboard, cancelToken);
 
         var limit = _random.Prob(RoamChance) ? RoamLimit : Limit;
-        var heading = blackboard.TryGetValue<Vector2>(HeadingKey, out var last, EntManager) ? last : Vector2.Zero;
+        var heading = blackboard.TryGetValue<Vector2>(HeadingKey, out var last, EntManager)
+            ? Ai.ToWorldDirection(xform.Coordinates, last)
+            : Vector2.Zero;
         var candidates = new List<(float Score, PathResultEvent Path, EntityCoordinates Target, Vector2 Direction)>();
         var herded = Senses.TryGetHerdCentre(owner, out var centre, out var cohesion);
 
@@ -91,7 +93,7 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
         {
             { TargetKey, pick.Target },
             { PathfindKey, pick.Path },
-            { HeadingKey, pick.Direction },
+            { HeadingKey, Ai.AnchorDirection(xform.Coordinates, pick.Direction) },
         });
     }
 }

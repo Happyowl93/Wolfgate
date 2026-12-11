@@ -24,11 +24,17 @@ using System.Numerics;
 using Content.Shared.Stealth;
 using Content.Shared.Stealth.Components;
 using Robust.Shared.Physics.Components;
+using Content.Server.NPC.Systems;
+using Content.Shared.NPC;
 
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Tracks the hostiles each mob knows about, picks its hostile, and passes alerts between allies.</summary>
+/// <summary>
+/// Tracks the hostiles each mob knows about, picks its hostile, and passes alerts between allies. Each awake numob mob
+/// senses from this system's update at its own interval; everything else, HTN preconditions included, reads the
+/// cached result through <see cref="Sense"/>.
+/// </summary>
 public sealed partial class MobSensesSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -36,6 +42,7 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCommsSystem _comms = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
@@ -46,6 +53,9 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStealthSystem _stealth = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of aggro an ally's alert gave the mob.</summary>
+    public const string AlertAggro = "numob-alert";
 
     private static readonly TimeSpan ShotWindow = TimeSpan.FromSeconds(0.5);
 
@@ -58,7 +68,10 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly HashSet<Entity<MobHerdComponent>> _herd = new();
     private readonly HashSet<EntityUid> _heardShooters = new();
     private readonly Dictionary<EntityUid, int> _crowd = new();
-    private readonly List<EntityUid> _expiredAggro = new();
+    private readonly HashSet<EntityUid> _firstSeen = new();
+
+    /// <summary>What advance paths planned since the last update found, applied by the update.</summary>
+    private readonly List<(EntityUid Mob, EntityUid? Hostile, EntityCoordinates Target, bool Visible, bool Found)> _advancePaths = new();
     private const string TargetKey = "Target";
     private const float MovingSpeed = 0.5f;
     private const float MaxHearing = 30f;
@@ -74,6 +87,68 @@ public sealed partial class MobSensesSystem : EntitySystem
         SubscribeLocalEvent<FlyBySoundComponent, StartCollideEvent>(OnFlyBy);
         SubscribeLocalEvent<GunComponent, GunShotEvent>(OnGunShot);
         InitializePerception();
+        // Senses are fresh when the NPCs plan, which happens in NPCSystem's update.
+        UpdatesBefore.Add(typeof(NPCSystem));
+    }
+
+    /// <summary>Applies what planned advances found, then senses every awake numob mob whose interval is due.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+        {
+            _advancePaths.Clear();
+            return;
+        }
+
+        ApplyAdvancePaths();
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out var senses, out _, out var ai))
+        {
+            if (ai.Live && now >= senses.NextSense)
+                Refresh(uid, senses);
+        }
+    }
+
+    /// <summary>
+    /// Notes what an advance path planned to the mob's hostile found. Planning changes nothing: the next update logs
+    /// a failure and forgets an unseen hostile, or remembers the spot of a seen one so the mob doesn't retry it.
+    /// </summary>
+    public void ReportAdvancePath(EntityUid mob, EntityUid? hostile, EntityCoordinates target, bool visible, bool found)
+    {
+        _advancePaths.Add((mob, hostile, target, visible, found));
+    }
+
+    private void ApplyAdvancePaths()
+    {
+        if (_advancePaths.Count == 0)
+            return;
+
+        var now = _timing.CurTime;
+        foreach (var (mob, hostile, target, visible, found) in _advancePaths)
+        {
+            if (!TryComp<MobSensesComponent>(mob, out var senses))
+                continue;
+
+            if (found)
+            {
+                senses.NoPath = null;
+                continue;
+            }
+
+            _ai.Log(mob, MobDecisionKind.NoPath, _ai.ToMap(target));
+            if (!visible && hostile is { } unseen)
+            {
+                Forget(mob, unseen);
+                continue;
+            }
+
+            senses.NoPath = hostile;
+            senses.NoPathPosition = target;
+            senses.NoPathAt = now;
+        }
+
+        _advancePaths.Clear();
     }
 
     private void OnDamageChanged(Entity<MobSensesComponent> ent, ref DamageChangedEvent args)
@@ -95,7 +170,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
 
         var damage = args.DamageDelta?.GetTotal().Float() ?? 0f;
-        if (HasComp<NumobComponent>(origin) && _faction.IsEntityFriendly(ent.Owner, origin))
+        if (HasComp<NumobComponent>(origin) && _ai.IsAlly(ent.Owner, origin))
         {
             _ai.Log(origin, MobDecisionKind.FriendlyHit, _transform.GetMapCoordinates(ent), damage);
             Log.Info($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
@@ -128,7 +203,7 @@ public sealed partial class MobSensesSystem : EntitySystem
             || !TryComp<ProjectileComponent>(ent, out var projectile)
             || projectile.Shooter is not { } shooter
             || shooter == args.OtherEntity
-            || _faction.IsEntityFriendly(args.OtherEntity, shooter))
+            || _ai.IsAlly(args.OtherEntity, shooter))
             return;
 
         RecordThreat((args.OtherEntity, senses), shooter);
@@ -176,11 +251,12 @@ public sealed partial class MobSensesSystem : EntitySystem
     /// <summary>Records an attacker as a threat, raises a loud alert and alerts allies.</summary>
     public void RecordThreat(Entity<MobSensesComponent> ent, EntityUid threat, float damage = 0f)
     {
-        if (threat == ent.Owner || !Exists(threat) || _faction.IsEntityFriendly(ent.Owner, threat))
+        if (threat == ent.Owner || !Exists(threat) || _ai.IsAlly(ent.Owner, threat))
             return;
 
         var now = _timing.CurTime;
         var position = _transform.GetMapCoordinates(threat);
+        var anchored = _ai.Anchor(position);
         if (HasComp<MobStateComponent>(threat))
         {
             var entry = Find(ent.Comp.Known, threat);
@@ -190,7 +266,7 @@ public sealed partial class MobSensesSystem : EntitySystem
                 ent.Comp.Known.Add(entry);
             }
 
-            entry.Position = position;
+            entry.Position = anchored;
             entry.PositionAt = now;
             entry.Damage += damage;
             if (entry.KnownUntil < now + ent.Comp.ThreatMemory)
@@ -199,13 +275,13 @@ public sealed partial class MobSensesSystem : EntitySystem
 
         ent.Comp.Rethink |= ent.Comp.Threat != threat || now >= ent.Comp.ThreatUntil;
         ent.Comp.Threat = threat;
-        ent.Comp.ThreatPosition = position;
+        ent.Comp.ThreatPosition = anchored;
         ent.Comp.ThreatUntil = now + ent.Comp.ThreatMemory;
         ent.Comp.LoudUntil = now + ent.Comp.LoudMemory;
 
         // An ally's alert gave this aggro, but the attacker now hits the mob itself, so it lasts from this hit.
-        if (ent.Comp.AlertAggro.ContainsKey(threat))
-            ent.Comp.AlertAggro[threat] = ent.Comp.ThreatUntil;
+        if (_aggro.Has(ent, threat, AlertAggro))
+            _aggro.Claim(ent, threat, AlertAggro, ent.Comp.ThreatUntil);
 
         SetAlert(ent.Comp, position, now, MobAlertKind.Loud);
         AlertAllies(ent, position, HasComp<MobStateComponent>(threat) ? threat : null, now);
@@ -229,7 +305,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         {
             if (ally.Owner == ent.Owner
                 || !_mobState.IsAlive(ally)
-                || !_faction.IsEntityFriendly(ent.Owner, ally.Owner))
+                || !_ai.IsAlly(ent.Owner, ally.Owner))
                 continue;
 
             if (ent.Comp.AlertMode == MobAlertMode.Witness && !CanSee(_transform.GetMapCoordinates(ally), own))
@@ -260,10 +336,10 @@ public sealed partial class MobSensesSystem : EntitySystem
     }
 
     /// <summary>
-    /// Makes the hostile seen at the position known to the mob, and gives it aggro on the attacker for its threat
-    /// memory, whatever its temperament. Returns whether the aggro is the mob's own from this call or an earlier mark.
+    /// Makes the hostile seen at the position known to the mob, and claims aggro on the attacker for its threat
+    /// memory under <see cref="AlertAggro"/>, whatever its temperament.
     /// </summary>
-    public bool MarkHostile(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
+    public void MarkHostile(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
     {
         if (spotted is { } seen)
         {
@@ -276,7 +352,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
             if (!told.Visible)
             {
-                told.Position = position;
+                told.Position = _ai.Anchor(position);
                 told.PositionAt = now;
             }
 
@@ -284,22 +360,35 @@ public sealed partial class MobSensesSystem : EntitySystem
                 told.KnownUntil = now + ent.Comp.ThreatMemory;
         }
 
-        if (aggro is not { } attacker)
-            return false;
+        if (aggro is { } attacker)
+            _aggro.Claim(ent, attacker, AlertAggro, now + ent.Comp.ThreatMemory);
+    }
 
-        if (!ent.Comp.AlertAggro.ContainsKey(attacker))
+    /// <summary>
+    /// Makes a hostile known at a point someone else saw it, as placed there at <paramref name="seenAt"/>. The mob's
+    /// own sighting this pass, or a newer placing, wins; a point the mob can see empty is dropped as any other.
+    /// </summary>
+    public void Recall(Entity<MobSensesComponent> ent, EntityUid hostile, EntityCoordinates at, TimeSpan seenAt, TimeSpan now)
+    {
+        var entry = Find(ent.Comp.Known, hostile);
+        if (entry == null)
         {
-            foreach (var hostile in _faction.GetHostiles(ent.Owner))
-            {
-                if (hostile == attacker)
-                    return false;
-            }
-
-            _faction.AggroEntity(ent.Owner, attacker);
+            entry = new MobKnownHostile { Uid = hostile, Weapon = GetWeapon(hostile) };
+            ent.Comp.Known.Add(entry);
         }
+        else if (entry.Visible || entry.PositionAt >= seenAt)
+            return;
 
-        ent.Comp.AlertAggro[attacker] = now + ent.Comp.ThreatMemory;
-        return true;
+        entry.Position = at;
+        entry.PositionAt = seenAt;
+        if (entry.KnownUntil < now + ent.Comp.ThreatMemory)
+            entry.KnownUntil = now + ent.Comp.ThreatMemory;
+    }
+
+    /// <summary>Whether the mob's last sense pass saw the hostile.</summary>
+    public bool Sees(EntityUid uid, EntityUid hostile)
+    {
+        return TryComp<MobSensesComponent>(uid, out var senses) && Find(senses.Known, hostile) is { Visible: true };
     }
 
     /// <summary>Makes the mob notice hostiles at once and look often until the time runs out.</summary>
@@ -307,23 +396,6 @@ public sealed partial class MobSensesSystem : EntitySystem
     {
         if (until > senses.BracedUntil)
             senses.BracedUntil = until;
-    }
-
-    /// <summary>Drops aggro from ally alerts that has run out.</summary>
-    private void ForgetAggro(EntityUid uid, MobSensesComponent senses, TimeSpan now)
-    {
-        _expiredAggro.Clear();
-        foreach (var (attacker, until) in senses.AlertAggro)
-        {
-            if (now >= until)
-                _expiredAggro.Add(attacker);
-        }
-
-        foreach (var attacker in _expiredAggro)
-        {
-            senses.AlertAggro.Remove(attacker);
-            _faction.DeAggroEntity(uid, attacker);
-        }
     }
 
     /// <summary>Whether the entity is alive, conscious and hasn't surrendered, so a mob still fights it.</summary>
@@ -335,37 +407,14 @@ public sealed partial class MobSensesSystem : EntitySystem
             && !(TryComp<MobMoraleComponent>(uid, out var morale) && morale.State == MobMoraleState.Surrender);
     }
 
-    /// <summary>
-    /// Hands aggro an ally's alert gave the mob to another owner, so its expiry no longer drops it. Returns whether the
-    /// alert held it.
-    /// </summary>
-    public bool TakeAggro(EntityUid uid, EntityUid attacker)
-    {
-        return TryComp<MobSensesComponent>(uid, out var senses) && senses.AlertAggro.Remove(attacker);
-    }
-
-    /// <summary>Drops every aggro an ally's alert gave the mob.</summary>
-    public void ClearAggro(EntityUid uid)
-    {
-        if (!TryComp<MobSensesComponent>(uid, out var senses))
-            return;
-
-        foreach (var attacker in senses.AlertAggro.Keys)
-        {
-            _faction.DeAggroEntity(uid, attacker);
-        }
-
-        senses.AlertAggro.Clear();
-    }
-
     /// <summary>Sets the alert unless a stronger one is still running, or always when forced.</summary>
-    private static void SetAlert(MobSensesComponent senses, MapCoordinates position, TimeSpan now, MobAlertKind kind, bool force = false)
+    private void SetAlert(MobSensesComponent senses, MapCoordinates position, TimeSpan now, MobAlertKind kind, bool force = false)
     {
         if (!force && now < senses.AlertUntil && kind < senses.AlertKind)
             return;
 
         senses.Rethink |= now >= senses.AlertUntil || kind > senses.AlertKind;
-        senses.AlertPosition = position;
+        senses.AlertPosition = _ai.Anchor(position);
         senses.AlertKind = kind;
         senses.AlertUntil = now + senses.AlertMemory;
     }
@@ -378,7 +427,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (!TryComp<MobSensesComponent>(uid, out var senses) || _timing.CurTime >= senses.AlertUntil)
             return false;
 
-        position = senses.AlertPosition;
+        position = _ai.ToMap(senses.AlertPosition);
         kind = senses.AlertKind;
         return true;
     }
@@ -434,7 +483,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         _lookup.GetEntitiesInRange(own, herd.Range, _herd);
         foreach (var other in _herd)
         {
-            if (other.Owner == uid || !_mobState.IsAlive(other) || !_faction.IsEntityFriendly(uid, other.Owner))
+            if (other.Owner == uid || !_mobState.IsAlive(other) || !_ai.IsAlly(uid, other.Owner))
                 continue;
 
             centre += _transform.GetMapCoordinates(other).Position;
@@ -476,10 +525,11 @@ public sealed partial class MobSensesSystem : EntitySystem
             if (TryComp<MobSensesComponent>(other, out var theirs)
                 && theirs.GlanceAt > TimeSpan.Zero
                 && now - theirs.GlanceAt <= senses.GlanceFollow
-                && theirs.GlancePosition.MapId == own.MapId
-                && _faction.IsEntityFriendly(uid, other.Owner))
+                && _ai.ToMap(theirs.GlancePosition) is var glance
+                && glance.MapId == own.MapId
+                && _ai.IsAlly(uid, other.Owner))
             {
-                point = theirs.GlancePosition;
+                point = glance;
                 follow = true;
                 return true;
             }
@@ -511,12 +561,12 @@ public sealed partial class MobSensesSystem : EntitySystem
             return;
 
         senses.GlanceAt = now;
-        senses.GlancePosition = point;
+        senses.GlancePosition = _ai.Anchor(point);
         _listeners.Clear();
         _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), senses.AllyRange, _listeners);
         foreach (var ally in _listeners)
         {
-            if (ally.Owner == uid || ally.Comp.GlanceMax <= 0f || !_faction.IsEntityFriendly(uid, ally.Owner))
+            if (ally.Owner == uid || ally.Comp.GlanceMax <= 0f || !_ai.IsAlly(uid, ally.Owner))
                 continue;
 
             var soon = now + TimeSpan.FromSeconds(_random.NextFloat(ally.Comp.CalloutDelayMin, ally.Comp.CalloutDelayMax));
@@ -525,29 +575,30 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
     }
 
-    /// <summary>Returns the mob's senses, updating hostiles and allies when its interval is due.</summary>
+    /// <summary>The mob's senses as its last sense pass left them. Reading them changes nothing.</summary>
     public MobSensesComponent? Sense(EntityUid uid)
     {
-        if (!TryComp<MobSensesComponent>(uid, out var senses))
-            return null;
+        return CompOrNull<MobSensesComponent>(uid);
+    }
 
+    /// <summary>
+    /// Senses now: updates the mob's known hostiles, its hostile and allies, barks, alerts allies and schedules the
+    /// next pass at its sense interval, or its contact interval while it has a hostile, an alert or is braced.
+    /// </summary>
+    public void Refresh(EntityUid uid, MobSensesComponent senses)
+    {
         var now = _timing.CurTime;
-        if (now < senses.NextSense)
-            return senses;
-
         var interval = senses.Hostile != null || now < senses.AlertUntil || now < senses.BracedUntil
             ? senses.ContactSenseInterval
             : senses.SenseInterval;
         senses.NextSense = now + interval * _random.NextFloat(0.9f, 1.1f);
-        var wasVisible = senses.HostileVisible;
+        _firstSeen.Clear();
 
         var own = _transform.GetMapCoordinates(uid);
         var vision = Vision(uid);
         var previous = senses.Hostile;
         var threat = now < senses.ThreatUntil ? senses.Threat : null;
         var known = senses.Known;
-        if (senses.AlertAggro.Count > 0)
-            ForgetAggro(uid, senses, now);
 
         var inverse = _transform.GetInvWorldMatrix(Transform(uid).ParentUid);
         var facing = _transform.GetWorldRotation(uid).ToWorldVec();
@@ -590,8 +641,8 @@ public sealed partial class MobSensesSystem : EntitySystem
             }
 
             entry.Near = true;
-            if (visible || now - entry.PositionAt <= senses.Intuition)
-                entry.Position = position;
+            var anchored = visible || now - entry.PositionAt <= senses.Intuition ? _ai.Anchor(position) : entry.Position;
+            entry.Position = anchored;
 
             if (!visible)
                 continue;
@@ -599,9 +650,14 @@ public sealed partial class MobSensesSystem : EntitySystem
             entry.Visible = true;
             entry.PositionAt = now;
             entry.Weapon = GetWeapon(hostile);
+            if (entry.LastSeen == TimeSpan.Zero)
+                _firstSeen.Add(hostile);
+
             entry.LastSeen = now;
-            entry.SeenPosition = position;
-            entry.Velocity = TryComp<PhysicsComponent>(hostile, out var moving) ? moving.LinearVelocity : Vector2.Zero;
+            entry.SeenPosition = anchored;
+            entry.Velocity = TryComp<PhysicsComponent>(hostile, out var moving)
+                ? _ai.AnchorDirection(anchored, moving.LinearVelocity)
+                : Vector2.Zero;
             entry.KnownUntil = now + senses.HostileMemory;
 
             var local = Vector2.Transform(position.Position, inverse);
@@ -623,6 +679,9 @@ public sealed partial class MobSensesSystem : EntitySystem
             entry.RushSampleAt = now;
         }
 
+        var sensed = new MobSensedHostilesEvent(known, now);
+        RaiseLocalEvent(uid, ref sensed);
+
         Forget(senses, step);
         var first = senses.LastSense == TimeSpan.Zero;
         var elapsed = (float) (now - senses.LastSense).TotalSeconds;
@@ -631,21 +690,27 @@ public sealed partial class MobSensesSystem : EntitySystem
         for (var i = known.Count - 1; i >= 0; i--)
         {
             var entry = known[i];
-            entry.Distance = (entry.Position.Position - own.Position).Length();
+            var position = _ai.ToMap(entry.Position);
+            entry.Distance = position.MapId == own.MapId ? (position.Position - own.Position).Length() : float.MaxValue;
             var alive = IsFighting(entry.Uid);
             var gone = entry.Uid != threat
                 && (now >= entry.KnownUntil
+                    || position.MapId != own.MapId
                     || !entry.Visible
                     && now - entry.PositionAt > senses.Intuition
                     && entry.Distance <= vision
-                    && CanSee(own, entry.Position));
+                    && CanSee(own, position));
 
             if (!alive || gone)
             {
-                if (alive && entry.Uid == previous)
+                if (alive && entry.Uid == previous && position.MapId == own.MapId)
                 {
-                    lost = entry.Position;
-                    senses.LostHeading = entry.Velocity.LengthSquared() > 0.25f ? Vector2.Normalize(entry.Velocity) : Vector2.Zero;
+                    lost = position;
+                    var velocity = _ai.ToWorldDirection(entry.SeenPosition, entry.Velocity);
+                    senses.LostPosition = entry.Position;
+                    senses.LostHeading = velocity.LengthSquared() > 0.25f
+                        ? _ai.AnchorDirection(entry.Position, Vector2.Normalize(velocity))
+                        : Vector2.Zero;
                     senses.LostAt = now;
                 }
 
@@ -672,7 +737,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (calm && !first && now >= senses.AlertUntil)
         {
             ClearHostile(senses, vision);
-            return senses;
+            return;
         }
 
         senses.Allies = 0;
@@ -682,7 +747,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         _lookup.GetEntitiesInRange(own, senses.AllyRange, _nearby);
         foreach (var ally in _nearby)
         {
-            if (ally.Owner == uid || !_faction.IsEntityFriendly(uid, ally.AsNullable()) || !_mobState.IsAlive(ally))
+            if (ally.Owner == uid || !_mobState.IsAlive(ally) || !_ai.IsAlly(uid, ally.Owner))
                 continue;
 
             senses.Allies++;
@@ -700,7 +765,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (calm)
         {
             ClearHostile(senses, vision);
-            return senses;
+            return;
         }
 
         var hard = TryComp<MobLeashComponent>(uid, out var leash) && leash.Hard;
@@ -713,10 +778,11 @@ public sealed partial class MobSensesSystem : EntitySystem
         foreach (var entry in known)
         {
             entry.Score = float.MinValue;
-            if (entry.Position.MapId != own.MapId)
+            var position = _ai.ToMap(entry.Position);
+            if (position.MapId != own.MapId)
                 continue;
 
-            if (hard && !_ai.IsInsideLeash(uid, Transform(entry.Uid).GridUid, entry.Position))
+            if (hard && !_ai.IsInsideLeash(uid, Transform(entry.Uid).GridUid, position))
                 continue;
 
             if (entry.Weapon == MobThreatWeapon.Gun)
@@ -730,7 +796,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
             if (aim != null && (entry.Uid == previous ? stuck : entry.Visible && AllyInFireLine(uid,
                     own,
-                    entry.Position,
+                    position,
                     aim.FireLineRange,
                     aim.FireLineSpread,
                     aim.FireLineBody,
@@ -749,7 +815,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (best == null)
         {
             ClearHostile(senses, vision);
-            return senses;
+            return;
         }
 
         if (best.Visible)
@@ -768,7 +834,7 @@ public sealed partial class MobSensesSystem : EntitySystem
             _bark.TryBark(uid, MobBarkKind.Lost);
         }
 
-        senses.Rethink |= best.Uid != previous || best.Visible != wasVisible;
+        UpdateVisibilityRethink(senses, best, previous, now);
         senses.Hostile = best.Uid;
         senses.HostilePosition = best.Position;
         senses.HostileDistance = best.Distance;
@@ -786,12 +852,44 @@ public sealed partial class MobSensesSystem : EntitySystem
             htn.Blackboard.SetValue(TargetKey, best.Uid);
 
         if (best.Visible && now >= senses.CalloutAt)
-            AlertAllies((uid, senses), best.Position, null, now, best.Uid);
+            AlertAllies((uid, senses), _ai.ToMap(best.Position), null, now, best.Uid);
 
         if (senses.NoPath != null && (senses.NoPath != best.Uid || now - senses.NoPathAt > senses.NoPathMemory))
             senses.NoPath = null;
+    }
 
-        return senses;
+    /// <summary>
+    /// Asks for a replan when the hostile changes, or when it is first seen at all, at once. A flip of whether the same
+    /// hostile is visible must hold for <see cref="MobSensesComponent.VisibilityHold"/> first, so one flickering in a
+    /// doorway doesn't replan the mob every pass.
+    /// </summary>
+    private void UpdateVisibilityRethink(MobSensesComponent senses, MobKnownHostile best, EntityUid? previous, TimeSpan now)
+    {
+        if (best.Uid != previous || best.Visible && _firstSeen.Contains(best.Uid))
+        {
+            senses.Rethink = true;
+            return;
+        }
+
+        if (best.Visible == senses.PlannedVisible)
+        {
+            senses.VisibilityChangedAt = TimeSpan.Zero;
+            return;
+        }
+
+        if (senses.VisibilityChangedAt == TimeSpan.Zero)
+            senses.VisibilityChangedAt = now;
+
+        if (now - senses.VisibilityChangedAt >= senses.VisibilityHold)
+            senses.Rethink = true;
+    }
+
+    /// <summary>Marks the senses as planned on, for the visibility hold: called when a replan takes them in.</summary>
+    public static void MarkPlanned(MobSensesComponent senses)
+    {
+        senses.Rethink = false;
+        senses.PlannedVisible = senses.HostileVisible;
+        senses.VisibilityChangedAt = TimeSpan.Zero;
     }
 
     private static void ClearHostile(MobSensesComponent senses, float vision)
@@ -826,16 +924,18 @@ public sealed partial class MobSensesSystem : EntitySystem
             if (into.Count >= max)
                 return;
 
-            if (entry.Weapon != MobThreatWeapon.Gun
-                || entry.Position.MapId != primary.MapId
-                || (entry.Position.Position - primary.Position).Length() < 0.5f)
+            if (entry.Weapon != MobThreatWeapon.Gun)
                 continue;
 
-            into.Add(entry.Position);
+            var position = _ai.ToMap(entry.Position);
+            if (position.MapId != primary.MapId || (position.Position - primary.Position).Length() < 0.5f)
+                continue;
+
+            into.Add(position);
         }
     }
 
-    /// <summary>Whether a hostile charged the mob recently.</summary>
+    /// <summary>Whether a hostile charged the mob recently, by its last sense pass.</summary>
     public bool IsRushed(EntityUid uid)
     {
         return Sense(uid) is { } senses && _timing.CurTime < senses.RushedUntil;
@@ -885,11 +985,11 @@ public sealed partial class MobSensesSystem : EntitySystem
 
         if (_timing.CurTime < senses.ThreatUntil)
         {
-            position = Exists(senses.Threat) ? _transform.GetMapCoordinates(senses.Threat.Value) : senses.ThreatPosition;
+            position = Exists(senses.Threat) ? _transform.GetMapCoordinates(senses.Threat.Value) : _ai.ToMap(senses.ThreatPosition);
             return true;
         }
 
-        position = senses.HostilePosition;
+        position = _ai.ToMap(senses.HostilePosition);
         return senses.Hostile != null;
     }
 
@@ -955,7 +1055,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine);
         foreach (var ally in _fireLine)
         {
-            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !_faction.IsEntityFriendly(uid, ally.Owner))
+            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !_ai.IsAlly(uid, ally.Owner))
                 continue;
 
             var position = _transform.GetMapCoordinates(ally.Owner).Position;
@@ -1001,7 +1101,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         foreach (var mob in _fireLine)
         {
             if (mob.Owner == uid
-                || _mobState.IsAlive(mob.Owner, mob.Comp) && _faction.IsEntityFriendly(uid, mob.Owner))
+                || _mobState.IsAlive(mob.Owner, mob.Comp) && _ai.IsAlly(uid, mob.Owner))
                 return true;
         }
 
@@ -1048,7 +1148,7 @@ public sealed partial class MobSensesSystem : EntitySystem
             if (!HasComp<MobStateComponent>(hit.HitEntity))
                 return false;
 
-            if (_mobState.IsAlive(hit.HitEntity) && _faction.IsEntityFriendly(uid, hit.HitEntity))
+            if (_mobState.IsAlive(hit.HitEntity) && _ai.IsAlly(uid, hit.HitEntity))
                 return true;
         }
 
@@ -1065,3 +1165,10 @@ public sealed partial class MobSensesSystem : EntitySystem
         return _examine.InRangeUnOccluded(from, to, range, null);
     }
 }
+
+/// <summary>
+/// Raised on a mob once a sense pass has worked out which known hostiles it sees, before unseen ones are dropped, so
+/// another module can share those sightings or place hostiles others saw.
+/// </summary>
+[ByRefEvent]
+public readonly record struct MobSensedHostilesEvent(List<MobKnownHostile> Known, TimeSpan Now);

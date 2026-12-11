@@ -2,6 +2,7 @@ using Content.Server._WG.Numob;
 using Content.Server._WG.Remade.Conversion;
 using Content.Server._WG.Remade.Structures;
 using Content.Server._WG.Remade.Vents;
+using Content.Server.NPC.HTN;
 using Content.Shared.Damage;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
@@ -22,6 +23,27 @@ public sealed partial class WGRemadeDirectorSystem : IMobJob
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
         => Goal(mob, out goal, out range);
+
+    // Going into a vent or stopping to work puts the brain to sleep and drops the plan; MobJobStepOperator sees to that.
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            case nameof(WGRemadeOrder.Retreat):
+                return EnterVent(mob) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
+            case nameof(WGRemadeOrder.Raise):
+                BeginWork(mob);
+                break;
+            case nameof(WGRemadeOrder.Fetch):
+                TakeCorpse(mob);
+                break;
+            case nameof(WGRemadeOrder.Drag):
+                StashCorpse(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
+    }
 
     private const float RetreatReach = 2.2f;
 

@@ -14,7 +14,6 @@ public sealed partial class MobLurkSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
@@ -57,7 +56,7 @@ public sealed partial class MobLurkSystem : EntitySystem
         if (!ShouldLurk(uid) || !TryComp<MobLurkComponent>(uid, out var lurk))
             return false;
 
-        target = lurk.Target;
+        target = _ai.ToMap(lurk.Target);
         return true;
     }
 
@@ -75,7 +74,7 @@ public sealed partial class MobLurkSystem : EntitySystem
         MapCoordinates target;
         if (senses is { Hostile: not null })
         {
-            target = senses.HostilePosition;
+            target = _ai.ToMap(senses.HostilePosition);
         }
         else if (!_senses.TryGetAlert(ent, out target, out var kind) || kind != MobAlertKind.Contact)
         {
@@ -92,11 +91,11 @@ public sealed partial class MobLurkSystem : EntitySystem
 
             if (now - lurk.Since >= lurk.Patience)
             {
-                _senses.Alert(ent, lurk.Target);
+                _senses.Alert(ent, _ai.ToMap(lurk.Target));
                 return Commit(ent, MobLurkCommit.Time);
             }
 
-            target = lurk.Target;
+            target = _ai.ToMap(lurk.Target);
         }
 
         if (lurk.Committed)
@@ -132,11 +131,11 @@ public sealed partial class MobLurkSystem : EntitySystem
         _lookup.GetEntitiesInRange(target, lurk.Range, _nearby);
         foreach (var other in _nearby)
         {
-            if (other.Owner != ent.Owner && _mobState.IsAlive(other) && _faction.IsEntityFriendly(ent.Owner, other.Owner))
+            if (other.Owner != ent.Owner && _mobState.IsAlive(other) && _ai.IsAlly(ent.Owner, other.Owner))
                 return Commit(ent, MobLurkCommit.Allies);
         }
 
-        lurk.Target = target;
+        lurk.Target = _ai.Anchor(target);
         return true;
     }
 

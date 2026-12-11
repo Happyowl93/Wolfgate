@@ -480,7 +480,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
             }
             case WGTargetUnclaimedCon:
             {
-                return EntityManager.System<WGCrewClaimSystem>().ClaimedByOther(owner, targetUid, "Target") ? 0f : 1f;
+                return EntityManager.System<Content.Server._WG.Numob.MobErrandSystem>().Free(owner, targetUid) ? 1f : 0f;
             }
             // WOLFGATE END
             default:

@@ -1,25 +1,24 @@
-using System.Linq;
 using System.Numerics;
 using Content.Server.NPC.Events;
 using Content.Server.NPC.Systems;
-using Content.Shared.Damage;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
-using Content.Shared.NPC.Components;
 using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>One squad: the mobs of one faction that share a home grid and stand near each other.</summary>
+/// <summary>One squad: mobs of one group (<see cref="MobGroupKey"/>) that stand near each other.</summary>
 public sealed class MobSquadGroup
 {
     /// <summary>The group's id.</summary>
     public int Id;
-    /// <summary>The faction every member shares.</summary>
-    public string Faction = string.Empty;
-    /// <summary>The grid the group is on, or null off-grid.</summary>
-    public EntityUid? Grid;
+
+    /// <summary>The group every member belongs to.</summary>
+    public MobGroupKey Key;
+
     public readonly List<EntityUid> Members = new();
+
+    /// <summary>Hostiles a member has seen, shared with every member's senses.</summary>
+    public readonly Dictionary<EntityUid, MobSquadHostile> Known = new();
 
     /// <summary>The most members the squad has had.</summary>
     public int Start;
@@ -46,11 +45,46 @@ public sealed class MobSquadGroup
     public bool Surrendered;
 }
 
+/// <summary>A hostile a squad member has seen.</summary>
+public sealed class MobSquadHostile
+{
+    /// <summary>Where a member last saw it.</summary>
+    public EntityCoordinates Position = EntityCoordinates.Invalid;
+
+    /// <summary>When a member last saw it.</summary>
+    public TimeSpan SeenAt;
+}
+
+/// <summary>
+/// The squad-wide settings, combined from every member's own each update. Retreat, rout and surrender go by the most
+/// cautious member: the highest <see cref="MobSquadComponent.RetreatBelow"/>, <see cref="MobSquadComponent.RouteBelow"/>
+/// and <see cref="MobSquadComponent.RecoverAbove"/>, the longest <see cref="MobSquadComponent.RetreatLinger"/> and the
+/// lowest <see cref="MobSquadComponent.SurrenderShare"/>. The rest (confidence weights, swap time, flankers,
+/// suppressors, lane spacing) are the members' mean. What a member does alone (slots, rest, advancing) keeps its own.
+/// </summary>
+public struct MobSquadSettings
+{
+    public float RetreatBelow;
+    public float RouteBelow;
+    public float RecoverAbove;
+    public float SurrenderShare;
+    public TimeSpan RetreatLinger;
+    public TimeSpan SwapTime;
+    public float AliveWeight;
+    public float HealthWeight;
+    public float GunWeight;
+    public float LeaderBonus;
+    public float FleePenalty;
+    public int Flankers;
+    public int Suppressors;
+    public float LaneSpacing;
+}
+
 public sealed partial class MobSquadSystem
 {
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobGroupSystem _registry = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
-    [Dependency] private MobOrderSystem _order = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan GroupInterval = TimeSpan.FromSeconds(1);
@@ -59,6 +93,7 @@ public sealed partial class MobSquadSystem
     private readonly HashSet<EntityUid> _joining = new();
     private readonly List<int> _emptyGroups = new();
     private readonly List<(EntityUid Uid, float Distance)> _contact = new();
+    private readonly List<EntityUid> _forgotten = new();
     private int _nextGroup;
     private TimeSpan _nextGroupUpdate;
 
@@ -66,11 +101,63 @@ public sealed partial class MobSquadSystem
     {
         SubscribeLocalEvent<MobSquadComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MobSquadComponent, NPCSteeringEvent>(OnSteering);
+        SubscribeLocalEvent<MobSquadComponent, MobGroupChangedEvent>(OnGroupChanged);
+        SubscribeLocalEvent<MobSquadComponent, MobSenseHostilesEvent>(OnSenseHostiles);
+        SubscribeLocalEvent<MobSquadComponent, MobSensedHostilesEvent>(OnSensedHostiles);
     }
 
     private void OnStartup(Entity<MobSquadComponent> ent, ref ComponentStartup args)
     {
+        _registry.Track(ent);
         _joining.Add(ent);
+    }
+
+    /// <summary>Moves a member whose group changed, as by a new faction or post, to a squad of its new group.</summary>
+    private void OnGroupChanged(Entity<MobSquadComponent> ent, ref MobGroupChangedEvent args)
+    {
+        Leave(ent);
+        _joining.Add(ent);
+    }
+
+    /// <summary>Makes the hostiles the squad has seen known to the member, where a member last saw them.</summary>
+    private void OnSenseHostiles(Entity<MobSquadComponent> ent, ref MobSenseHostilesEvent args)
+    {
+        if (!TryGetGroup(ent, out var group) || group.Known.Count == 0 || !TryComp<MobSensesComponent>(ent, out var senses))
+            return;
+
+        var now = _timing.CurTime;
+        foreach (var (hostile, known) in group.Known)
+        {
+            if (now - known.SeenAt > ent.Comp.Memory
+                || !known.Position.IsValid(EntityManager)
+                || !_senses.IsFighting(hostile)
+                || _ai.IsAlly(ent, hostile))
+                continue;
+
+            _senses.Recall((ent, senses), hostile, known.Position, known.SeenAt, now);
+        }
+    }
+
+    /// <summary>Adds what the member sees this pass to the squad's shared memory.</summary>
+    private void OnSensedHostiles(Entity<MobSquadComponent> ent, ref MobSensedHostilesEvent args)
+    {
+        if (!TryGetGroup(ent, out var group))
+            return;
+
+        foreach (var entry in args.Known)
+        {
+            if (!entry.Visible || !entry.Position.IsValid(EntityManager))
+                continue;
+
+            if (!group.Known.TryGetValue(entry.Uid, out var known))
+            {
+                known = new MobSquadHostile();
+                group.Known[entry.Uid] = known;
+            }
+
+            known.Position = entry.Position;
+            known.SeenAt = args.Now;
+        }
     }
 
     /// <summary>Gets the squad the mob belongs to.</summary>
@@ -143,26 +230,23 @@ public sealed partial class MobSquadSystem
         ent.Comp.Role = MobSquadRole.None;
     }
 
-    /// <summary>Puts the mob in a nearby squad of its faction and home grid, or starts a squad.</summary>
+    /// <summary>Puts the mob in a nearby squad of its group, or starts a squad. A mob in no group joins none.</summary>
     private void Join(Entity<MobSquadComponent> ent)
     {
-        if (!TryComp<NpcFactionMemberComponent>(ent, out var member) || member.Factions.Count == 0)
+        if (!_registry.TryGetKey(ent, out var key))
             return;
 
-        var faction = member.Factions.Select(f => f.Id).Min()!;
-        var xform = Transform(ent);
-        var grid = CompOrNull<MobLeashComponent>(ent)?.HomeGrid ?? xform.GridUid;
-        var position = _transform.GetMapCoordinates(ent, xform);
+        var position = _transform.GetMapCoordinates(ent);
         foreach (var group in _groups.Values)
         {
-            if (group.Faction != faction || group.Grid != grid || !Near(group, position, ent.Comp.SquadRange))
+            if (group.Key != key || !Near(group, position, ent.Comp.SquadRange))
                 continue;
 
             Add(group, ent);
             return;
         }
 
-        var created = new MobSquadGroup { Id = ++_nextGroup, Faction = faction, Grid = grid };
+        var created = new MobSquadGroup { Id = ++_nextGroup, Key = key };
         _groups[created.Id] = created;
         Add(created, ent);
     }
@@ -275,7 +359,7 @@ public sealed partial class MobSquadSystem
     }
 
     /// <summary>Starts or ends a squad rout, and makes the squad surrender once enough members have.</summary>
-    private void UpdateBreak(MobSquadGroup group, MobSquadComponent lead, TimeSpan now, bool contact,
+    private void UpdateBreak(MobSquadGroup group, in MobSquadSettings lead, TimeSpan now, bool contact,
         int fleeing, int surrendered, bool leaderSurrendered)
     {
         var count = group.Members.Count;
@@ -306,10 +390,72 @@ public sealed partial class MobSquadSystem
         }
     }
 
-    /// <summary>Recomputes the squad's confidence, retreat and roles from the first member's settings.</summary>
+    /// <summary>Combines the members' settings into the squad's; see <see cref="MobSquadSettings"/>.</summary>
+    private MobSquadSettings Combine(MobSquadGroup group, out TimeSpan memory)
+    {
+        var settings = new MobSquadSettings { SurrenderShare = float.MaxValue };
+        float swap = 0f, flankers = 0f, suppressors = 0f;
+        memory = TimeSpan.Zero;
+        foreach (var member in group.Members)
+        {
+            var squad = Comp<MobSquadComponent>(member);
+            settings.RetreatBelow = MathF.Max(settings.RetreatBelow, squad.RetreatBelow);
+            settings.RouteBelow = MathF.Max(settings.RouteBelow, squad.RouteBelow);
+            settings.RecoverAbove = MathF.Max(settings.RecoverAbove, squad.RecoverAbove);
+            settings.SurrenderShare = MathF.Min(settings.SurrenderShare, squad.SurrenderShare);
+            if (squad.RetreatLinger > settings.RetreatLinger)
+                settings.RetreatLinger = squad.RetreatLinger;
+            if (squad.Memory > memory)
+                memory = squad.Memory;
+
+            swap += (float) squad.SwapTime.TotalSeconds;
+            settings.AliveWeight += squad.AliveWeight;
+            settings.HealthWeight += squad.HealthWeight;
+            settings.GunWeight += squad.GunWeight;
+            settings.LeaderBonus += squad.LeaderBonus;
+            settings.FleePenalty += squad.FleePenalty;
+            flankers += squad.Flankers;
+            suppressors += squad.Suppressors;
+            settings.LaneSpacing += squad.LaneSpacing;
+        }
+
+        var count = Math.Max(1, group.Members.Count);
+        settings.SwapTime = TimeSpan.FromSeconds(swap / count);
+        settings.AliveWeight /= count;
+        settings.HealthWeight /= count;
+        settings.GunWeight /= count;
+        settings.LeaderBonus /= count;
+        settings.FleePenalty /= count;
+        settings.Flankers = (int) MathF.Round(flankers / count);
+        settings.Suppressors = (int) MathF.Round(suppressors / count);
+        settings.LaneSpacing /= count;
+        return settings;
+    }
+
+    /// <summary>Drops shared sightings older than the longest member memory, and hostiles no longer fighting.</summary>
+    private void PruneKnown(MobSquadGroup group, TimeSpan now, TimeSpan memory)
+    {
+        if (group.Known.Count == 0)
+            return;
+
+        _forgotten.Clear();
+        foreach (var (hostile, known) in group.Known)
+        {
+            if (now - known.SeenAt > memory || !_senses.IsFighting(hostile))
+                _forgotten.Add(hostile);
+        }
+
+        foreach (var hostile in _forgotten)
+        {
+            group.Known.Remove(hostile);
+        }
+    }
+
+    /// <summary>Recomputes the squad's confidence, retreat and roles from the combined settings.</summary>
     private void UpdateGroup(MobSquadGroup group, TimeSpan now)
     {
-        var lead = Comp<MobSquadComponent>(group.Members[0]);
+        var lead = Combine(group, out var memory);
+        PruneKnown(group, now, memory);
         var hurt = 0f;
         var guns = 0;
         var hostileGuns = 0;
@@ -343,8 +489,9 @@ public sealed partial class MobSquadSystem
             hostileGuns = Math.Max(hostileGuns, senses.Guns);
             _contact.Add((member, senses.HostileDistance));
             var own = _transform.GetMapCoordinates(member);
-            if (senses.HostilePosition.MapId == own.MapId)
-                axis += own.Position - senses.HostilePosition.Position;
+            var hostileAt = _ai.ToMap(senses.HostilePosition);
+            if (hostileAt.MapId == own.MapId)
+                axis += own.Position - hostileAt.Position;
         }
 
         var count = group.Members.Count;
@@ -399,7 +546,7 @@ public sealed partial class MobSquadSystem
     }
 
     /// <summary>Falls the squad back, with members in contact in two waves that take turns to move and cover.</summary>
-    private void AssignRetreat(MobSquadGroup group, MobSquadComponent lead, TimeSpan now)
+    private void AssignRetreat(MobSquadGroup group, in MobSquadSettings lead, TimeSpan now)
     {
         if (now >= group.NextSwap)
         {
@@ -415,7 +562,7 @@ public sealed partial class MobSquadSystem
             var moving = !inContact || index++ % 2 == group.Wave;
             var role = moving ? MobSquadRole.FallBack : MobSquadRole.Cover;
             if (role == MobSquadRole.Cover && squad.Role != MobSquadRole.Cover)
-                _order.Suppress(member, lead.SwapTime);
+                Suppress(member, lead.SwapTime);
 
             squad.Role = role;
         }
@@ -433,7 +580,7 @@ public sealed partial class MobSquadSystem
     }
 
     /// <summary>Gives members in contact, nearest first, their roles and spaces the line across the axis.</summary>
-    private void AssignRoles(MobSquadGroup group, MobSquadComponent lead, Vector2 axis)
+    private void AssignRoles(MobSquadGroup group, in MobSquadSettings lead, Vector2 axis)
     {
         var flankers = 0;
         var suppressors = 0;

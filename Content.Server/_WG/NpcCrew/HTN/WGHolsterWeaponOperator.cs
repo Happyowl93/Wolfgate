@@ -1,4 +1,6 @@
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -6,6 +8,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>Holsters whatever the crewman drew. A no-op when nothing is drawn, so every duty can start with it.</summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGHolsterWeaponOperator : HTNOperator
 {
     private WGCrewWeaponSystem _weapons = default!;

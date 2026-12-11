@@ -195,7 +195,7 @@ public sealed partial class WGRemadeDirectorSystem
             }
 
             // Taking hold of the body and going in with it are the hauler's own steps once it stands there (TakeCorpse and
-            // StashCorpse, run by WGRemadeTakeCorpseOperator and WGRemadeStashCorpseOperator); this keeps it pointed.
+            // StashCorpse, its Fetch and Drag steps); this keeps it pointed.
             if (behaviour.Known != null)
                 continue;
 

@@ -26,7 +26,6 @@
   traits:
   - CrewBody
   - Soldier
-  - CrewMorale
 
 - type: mobFamily
   id: Bosses
@@ -129,6 +128,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - SoldierBarks
 
 - type: mobFamily
@@ -153,6 +153,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - RealWeapons
   - Radio
   - SoldierBarks
@@ -167,6 +168,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - RealWeaponsExplorer
   - Radio
   - SoldierBarks
@@ -181,6 +183,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - RealWeaponsSyndicate
   - Radio
   - SoldierBarks
@@ -195,6 +198,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - RealWeaponsNoBundle
   - Radio
   - SoldierBarks
@@ -209,6 +213,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - RealWeaponsNoBundle
   - Radio
   - SoldierBarks
@@ -496,6 +501,7 @@
   traits:
   - Humanoid
   - Soldier
+  - SoldierMorale
   - SoldierBarks
 
 - type: mobFamily

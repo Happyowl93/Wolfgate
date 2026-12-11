@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -13,6 +14,7 @@ namespace Content.Server._WG.Cleaning;
 /// <summary>
 /// Picks a nearby tile with cleanable decals on the NPC's grid and puts its centre into the target key.
 /// </summary>
+[NumobRequires]
 public sealed partial class WGPickDirtyTileOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;

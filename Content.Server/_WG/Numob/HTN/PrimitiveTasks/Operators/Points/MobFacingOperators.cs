@@ -42,7 +42,7 @@ public sealed partial class MobFaceAlertOperator : MobFacingOperator
         var own = TransformSystem.GetMapCoordinates(owner);
         MapCoordinates point;
         if (Senses.Sense(owner) is { Hostile: not null } senses)
-            point = senses.HostilePosition;
+            point = TransformSystem.ToMapCoordinates(senses.HostilePosition, false);
         else if (!Senses.TryGetAlert(owner, out point, out _))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
@@ -69,10 +69,11 @@ public sealed partial class MobFaceGuardOperator : MobFacingOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var own = TransformSystem.GetMapCoordinates(owner);
         var senses = EntManager.GetComponent<MobSensesComponent>(owner);
-        if (senses.LastSeenPosition.MapId != own.MapId)
+        var lastSeen = TransformSystem.ToMapCoordinates(senses.LastSeenPosition, false);
+        if (lastSeen.MapId != own.MapId)
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
-        var angle = (senses.LastSeenPosition.Position - own.Position).ToWorldAngle() + Angle.FromDegrees(_random.NextFloat(-Step, Step));
+        var angle = (lastSeen.Position - own.Position).ToWorldAngle() + Angle.FromDegrees(_random.NextFloat(-Step, Step));
         return Task.FromResult(Face(angle));
     }
 }
@@ -160,9 +161,13 @@ public sealed partial class MobFaceSearchOriginOperator : MobFacingOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var search = EntManager.GetComponent<MobSearchComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner);
-        if (!_search.TryGetSearch((owner, search), out var state) || own.MapId != state.Origin.MapId)
+        if (!_search.TryGetSearch((owner, search), out var state))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
-        return Task.FromResult(Face(own, state.Origin));
+        var origin = TransformSystem.ToMapCoordinates(state.Origin, false);
+        if (own.MapId != origin.MapId)
+            return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
+
+        return Task.FromResult(Face(own, origin));
     }
 }

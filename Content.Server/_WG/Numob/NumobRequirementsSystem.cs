@@ -47,8 +47,14 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
         var problems = new List<string>();
         foreach (var family in _proto.EnumeratePrototypes<MobFamilyPrototype>())
         {
-            if (family.Root is { } root)
-                CheckRoot(root, _numob.TraitComponents(family), problems, $"Mob family {family.ID}");
+            if (family.Root is not { } root)
+                continue;
+
+            // A family matched by a whitelist of components can count on its members having them.
+            var components = _numob.TraitComponents(family);
+            if (family.Whitelist?.Components is { } names)
+                components.UnionWith(names);
+            CheckRoot(root, components, problems, $"Mob family {family.ID}");
         }
 
         return problems;

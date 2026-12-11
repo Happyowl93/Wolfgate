@@ -6,6 +6,7 @@ using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
@@ -37,12 +38,44 @@ public sealed partial class WGCrewTest
             var slots = Server.System<ItemSlotsSystem>();
             if (slots.TryEject(gun, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
-            Assert.That(weapons.AmmoCount(gun), Is.GreaterThan(0));
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun), Is.GreaterThan(0));
             Assert.That(weapons.TryReloadOrSwitch(mob), Is.True);
             var shot = new TakeAmmoEvent(1, new List<(EntityUid? Entity, IShootable Shootable)>(),
                 SEntMan.GetComponent<TransformComponent>(mob).Coordinates, mob);
             SEntMan.EventBus.RaiseLocalEvent(gun, shot);
             Assert.That(shot.Ammo.Count, Is.EqualTo(1), "Loaded crew guns must fire rather than merely report magazine rounds.");
+        });
+    }
+
+    /// <summary>A spent case left in the chamber counts as no round; the crew's reload racks it out for a live one.</summary>
+    [Test]
+    public async Task CrewRacksSpentChamber()
+    {
+        var deck = await CreateDeck(new Vector2(6, 0), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var mob = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Marine,
+                new EntityCoordinates(deck, new Vector2(2.5f)), "spent")!.Value;
+            SEntMan.GetComponent<HTNComponent>(mob).Enabled = false;
+            var weapons = Server.System<WGCrewWeaponSystem>();
+            var guns = Server.System<MobInventorySystem>();
+            Assert.That(weapons.TryDraw(mob), Is.True);
+            var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(mob).Drawn!.Value;
+            Assert.That(Server.System<ItemSlotsSystem>().TryGetSlot(gun, "gun_chamber", out var chamber) && chamber.Item is { },
+                Is.True, "Precondition: a round in the chamber.");
+            var count = new GetAmmoCountEvent();
+            SEntMan.EventBus.RaiseLocalEvent(gun, ref count);
+            Assert.That(count.Count, Is.GreaterThan(1), "Precondition: rounds in the magazine.");
+            var spent = chamber!.Item!.Value;
+            SEntMan.GetComponent<CartridgeAmmoComponent>(spent).Spent = true;
+
+            Assert.That(guns.GetAmmo(gun), Is.EqualTo(count.Count - 1), "The spent case counted as a round.");
+            Assert.That(guns.IsEmpty(gun), Is.True, "A spent chamber needs racking before the gun fires.");
+            Assert.That(weapons.TryReloadOrSwitch(mob), Is.True);
+            var bolt = SEntMan.GetComponent<ChamberMagazineAmmoProviderComponent>(gun);
+            Assert.That(chamber.Item, Is.Not.Null.And.Not.EqualTo(spent), $"The spent case was not racked out of {SEntMan.ToPrettyString(gun)} (bolt {bolt.BoltClosed}, can rack {bolt.CanRack}).");
+            Assert.That(SEntMan.GetComponent<CartridgeAmmoComponent>(chamber.Item!.Value).Spent, Is.False);
+            Assert.That(guns.IsEmpty(gun), Is.False);
         });
     }
 
@@ -67,7 +100,7 @@ public sealed partial class WGCrewTest
                 SEntMan.DeleteEntity(magazine.Value);
             if (slots.TryEject(original, "gun_chamber", null, out var cartridge))
                 SEntMan.DeleteEntity(cartridge.Value);
-            Assert.That(weapons.AmmoCount(original), Is.Zero);
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(original), Is.Zero);
             if (!spare)
             {
                 // Every spare goes, the webbing's with it; a marine keeps his sidearm.
@@ -83,14 +116,14 @@ public sealed partial class WGCrewTest
             {
                 Assert.That(loaded, Is.True);
                 Assert.That(drawn, Is.EqualTo(original));
-                Assert.That(weapons.AmmoCount(original), Is.GreaterThan(0));
+                Assert.That(Server.System<MobInventorySystem>().GetAmmo(original), Is.GreaterThan(0));
                 Assert.That(inventory.TryGetSlotEntity(crew, marine ? "pocket1" : "pocket2", out _), Is.False,
                     "The pocket's magazine goes before the webbing's.");
             }
             else if (marine)
             {
                 Assert.That(drawn, Is.Not.Null.And.Not.EqualTo(original));
-                Assert.That(weapons.AmmoCount(drawn!.Value), Is.GreaterThan(0));
+                Assert.That(Server.System<MobInventorySystem>().GetAmmo(drawn!.Value), Is.GreaterThan(0));
             }
             else
                 Assert.That(drawn, Is.Null);
@@ -122,13 +155,13 @@ public sealed partial class WGCrewTest
             Assert.That(slots.TryInsert(rifle, slot, spent, null), Is.True);
             if (slots.TryEject(rifle, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
-            Assert.That(weapons.AmmoCount(rifle), Is.Zero);
-            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var spare) && weapons.AmmoCount(spare.Value) > 0, Is.True,
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.Zero);
+            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var spare) && Server.System<MobInventorySystem>().GetAmmo(spare.Value) > 0, Is.True,
                 "Precondition: a loaded spare in the first pocket.");
 
             Assert.That(weapons.TryReloadOrSwitch(crew), Is.True);
             Assert.That(slot.Item, Is.EqualTo(spare));
-            Assert.That(weapons.AmmoCount(rifle), Is.GreaterThan(0));
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
             Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
             Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var pocket) && pocket == spent, Is.True,
@@ -164,13 +197,13 @@ public sealed partial class WGCrewTest
                 SEntMan.DeleteEntity(round.Value);
             Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var pocketed), Is.True);
             SEntMan.DeleteEntity(pocketed!.Value);
-            Assert.That(weapons.AmmoCount(rifle), Is.Zero);
-            int Loaded() => stowed.ContainedEntities.Count(item => weapons.AmmoCount(item) > 0 && slots.CanInsert(rifle, item, crew, slot, swap: true));
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.Zero);
+            int Loaded() => stowed.ContainedEntities.Count(item => Server.System<MobInventorySystem>().GetAmmo(item) > 0 && slots.CanInsert(rifle, item, crew, slot, swap: true));
             var before = Loaded();
             Assert.That(before, Is.GreaterThan(1), "Precondition: rifle magazines in the webbing.");
 
             Assert.That(weapons.TryReloadOrSwitch(crew), Is.True);
-            Assert.That(weapons.AmmoCount(rifle), Is.GreaterThan(0));
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
             Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
             Assert.That(Loaded(), Is.EqualTo(before - 1), "One magazine left the webbing.");

@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -12,6 +13,7 @@ namespace Content.Server._WG.NpcCrew.HTN;
 /// Covers the approach to a hostile the crewman knows of but may not go after: weapon drawn and loaded, standing where
 /// he is, facing its way, until he can fight it or it no longer needs covering.
 /// </summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewBraceOperator : HTNOperator
 {
     /// <summary>The hostile being braced for.</summary>

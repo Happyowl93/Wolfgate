@@ -597,99 +597,25 @@
     - !type:HTNCompoundTask
       task: IdleCompound
 
-# The Director's orders (WGRemadeDirectorSystem.Order), a branch each. The Director picks the order and the place and
-# keeps the clocks; a branch walks there and does what belongs to arriving. The place stays on the blackboard when a
+# The Director's orders (WGRemadeDirectorSystem.Order). The Director picks the order and the place and keeps the
+# clocks; the branch walks there and does what belongs to arriving. The place stays on the blackboard when a
 # walk ends: the Director owns it and clears it, and a move that dropped it left a Remade that took a single step
 # towards what it heard and then wandered.
 - type: htnCompound
   id: WGRemadeOrdersCompound
   branches:
-  # An Infector sent to raise a growth: to the site, where it stops and works until the growth stands.
+  # On arriving: an Infector works until the growth stands (Raise); a hold on the corpse nobody is watching (Fetch);
+  # into the ducts with it at the vent (Drag); hurt and unseen, into the nearest vent once nobody is looking (Retreat,
+  # looked at once a second). Stalking, guarding and hunting are the walk alone, to MovementRange: out of sight of the
+  # crewman it follows, the next spot on its round of the stone, or where it last heard or sensed the crew.
   - preconditions:
     - !type:MobJobPrecondition
       job: Remade
       stages:
       - Raise
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Remade
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadeRaiseGrowthOperator
-  # Sent for a corpse nobody is watching: to the body, and a hold on it.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Remade
-      stages:
       - Fetch
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Remade
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadeTakeCorpseOperator
-  # With the corpse in tow: to the vent, and into the ducts with it.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Remade
-      stages:
       - Drag
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Remade
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadeStashCorpseOperator
-  # Hurt and unseen: to the nearest vent, and in once nobody is looking.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Remade
-      stages:
       - Retreat
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Remade
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        rangeKey: WGRemadeReach
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadeEnterVentOperator
-  # Stalking, guarding or hunting: to where the Director keeps it out of sight of the crewman it follows, the next
-  # spot on its round of the stone, or where it last heard or sensed the crew.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Remade
-      stages:
       - Stalk
       - Guard
       - Hunt
@@ -703,7 +629,12 @@
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
         removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:MobJobStepOperator
+        job: Remade
+        interval: 1
 
 - type: htnCompound
   id: WGRemadeInfectorCompound

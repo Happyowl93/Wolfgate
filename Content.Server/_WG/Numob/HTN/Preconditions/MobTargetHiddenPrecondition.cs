@@ -10,6 +10,7 @@ public sealed partial class MobTargetHiddenPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
+    private NumobSystem _ai = default!;
     private MobSensesSystem _senses = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -28,6 +29,7 @@ public sealed partial class MobTargetHiddenPrecondition : HTNPrecondition
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
@@ -46,7 +48,11 @@ public sealed partial class MobTargetHiddenPrecondition : HTNPrecondition
         if (max == null || hidden < MinHidden || hidden >= max)
             return false;
 
-        return MinDistance <= 0f
-            || (_transform.GetMapCoordinates(owner).Position - senses.LastSeenPosition.Position).Length() >= MinDistance;
+        if (MinDistance <= 0f)
+            return true;
+
+        var own = _transform.GetMapCoordinates(owner);
+        var seen = _ai.ToMap(senses.LastSeenPosition);
+        return seen.MapId != own.MapId || (own.Position - seen.Position).Length() >= MinDistance;
     }
 }

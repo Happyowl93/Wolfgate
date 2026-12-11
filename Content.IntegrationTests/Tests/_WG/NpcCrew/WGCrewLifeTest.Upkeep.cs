@@ -4,6 +4,7 @@ using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -108,7 +109,7 @@ public sealed partial class WGCrewLifeTest
             var pen = entMan.SpawnEntity("BruteAutoInjector", scene.Origin.Offset(new System.Numerics.Vector2(1, 0)));
             entMan.System<TagSystem>().AddTag(pen, "Trash");
 
-            Assert.That(WGCrewTree.RunBranch<MobPickUpOperator>(entMan, janitor, "WGCrewJanitorCompound"), Is.EqualTo(HTNOperatorStatus.Finished),
+            Assert.That(WGCrewTree.RunBranch<MobTakeItemOperator>(entMan, janitor, "WGCrewJanitorCompound"), Is.EqualTo(HTNOperatorStatus.Finished),
                 "The janitor goes for the spent pen.");
             Assert.That(entMan.System<SharedHandsSystem>().IsHolding(janitor, pen, out _), Is.True, "He picks it up.");
             Assert.That(WGCrewTree.RunBranch<MobUseOnOperator>(entMan, janitor, "WGCrewJanitorCompound"), Is.EqualTo(HTNOperatorStatus.Finished),
@@ -138,7 +139,7 @@ public sealed partial class WGCrewLifeTest
 
             var errands = entMan.System<MobErrandSystem>();
             errands.Claim(first, pen, System.TimeSpan.FromMinutes(1));
-            Assert.That(WGCrewTree.RunBranch<MobPickUpOperator>(entMan, second, "WGCrewJanitorCompound"), Is.Null,
+            Assert.That(WGCrewTree.RunBranch<MobTakeItemOperator>(entMan, second, "WGCrewJanitorCompound"), Is.Null,
                 "The pen another janitor is after is left to him.");
             errands.Release(first, pen);
             errands.Reject(pen, System.TimeSpan.FromMinutes(1));

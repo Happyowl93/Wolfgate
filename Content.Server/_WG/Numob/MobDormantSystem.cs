@@ -1,9 +1,13 @@
 using Content.Shared.Damage;
+using Content.Shared.NPC;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Wakes a dormant mob that sees a hostile or is hurt, and sends it home to sleep once quiet.</summary>
+/// <summary>
+/// Wakes a dormant mob that sees a hostile or is hurt, and sends it home to sleep once quiet. The state steps in this
+/// system's update, once per sense interval for each awake mob; the precondition only reads it.
+/// </summary>
 public sealed partial class MobDormantSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -27,20 +31,32 @@ public sealed partial class MobDormantSystem : EntitySystem
             StartWake(ent, MobDormantWake.Hurt);
     }
 
-    /// <summary>Whether the mob is dormant, re-checked once per sense interval.</summary>
-    public bool IsDormant(EntityUid uid)
+    public override void Update(float frameTime)
     {
-        if (!TryComp<MobDormantComponent>(uid, out var dormant))
-            return false;
+        if (!_ai.Running)
+            return;
 
         var now = _timing.CurTime;
-        if (now < dormant.NextCheck)
-            return dormant.Dormant;
+        var query = EntityQueryEnumerator<MobDormantComponent, ActiveNPCComponent>();
+        while (query.MoveNext(out var uid, out var dormant, out _))
+        {
+            if (now < dormant.NextCheck)
+                continue;
 
-        var senses = _senses.Sense(uid);
-        dormant.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
-        dormant.Dormant = Evaluate((uid, dormant), senses, now);
-        return dormant.Dormant;
+            var senses = _senses.Sense(uid);
+            dormant.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+            var wasDormant = dormant.Dormant;
+            var wasReturning = dormant.Returning;
+            dormant.Dormant = Evaluate((uid, dormant), senses, now);
+            if (senses != null && (dormant.Dormant != wasDormant || dormant.Returning != wasReturning))
+                senses.Rethink = true;
+        }
+    }
+
+    /// <summary>Whether the mob is dormant, as the last check left it.</summary>
+    public bool IsDormant(EntityUid uid)
+    {
+        return TryComp<MobDormantComponent>(uid, out var dormant) && dormant.Dormant;
     }
 
     /// <summary>Whether the awake mob is heading back to its leash home before going dormant.</summary>

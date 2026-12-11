@@ -52,52 +52,20 @@
     range: 6
 
 # Bartender: the order under way (a dispenser to pour at, then the counter), else an empty glass on the bar, else his
-# post (WGCrewIdleCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; each
-# branch is a step of serving one.
+# post (WGCrewIdleCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; the
+# job's step is the step of serving one.
 - type: htnCompound
   id: WGCrewBartenderCompound
   branches:
-  # Nothing left to pour: the drink goes on the counter in front of the customer, or into their hands.
+  # To where the step is done, and the step (WGCrewBartenderSystem's Act): a glass from the rack and a pour at the
+  # next dispenser the order needs (Mix), the drink on the counter in front of the customer or in their hands (Serve),
+  # or, with no order, an empty glass off the bar and back on the rack (Collect).
   - preconditions:
     - !type:MobJobPrecondition
       job: Bartender
       stages:
       - Serve
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Bartender
-        targetKey: WGCrewBartenderDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewBartenderDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBartenderServeOperator
-  # An order under way or waiting: to the next dispenser it needs, a glass from the rack, and a pour.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Bartender
-      stages:
       - Mix
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Bartender
-        targetKey: WGCrewBartenderDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewBartenderDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBartenderMixOperator
-  # No order: an empty glass left on the bar goes back on the rack.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Bartender
-      stages:
       - Collect
     tasks:
     - !type:HTNPrimitiveTask
@@ -110,7 +78,8 @@
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBartenderCollectOperator
+      operator: !type:MobJobStepOperator
+        job: Bartender
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound

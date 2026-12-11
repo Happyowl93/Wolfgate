@@ -40,7 +40,7 @@ public sealed partial class MobLurkComponent : Component
 
     /// <summary>Where the hostile or the contact alert was.</summary>
     [ViewVariables]
-    public MapCoordinates Target = MapCoordinates.Nullspace;
+    public EntityCoordinates Target = EntityCoordinates.Invalid;
 
     /// <summary>A hit keeps the mob committed until this time.</summary>
     [ViewVariables]

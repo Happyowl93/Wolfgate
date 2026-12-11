@@ -243,6 +243,12 @@ with the sidearm in the other pocket; a freighter's crew keeps its one or two ma
 holstered in favor of a loaded sidearm, melee weapon, or empty hands; no ammunition is created, unless the crewman has
 `InfiniteAmmo` (a commanded ship's roster sets it), when his magazine refills in place. Two-handed guns are wielded
 when drawn and after a reload, for their wielded spread.
+Which slots, when and whose gun are the crew's (`WGCrewWeaponSystem`); the gun mechanics are numob's
+`MobInventorySystem` primitives: `GetAmmo` counts rounds (spent pump shells and a bolt-action's spent chambered case
+don't count), `Rack` cycles a pump gun or works the bolt, `ClearSpent` empties spent shells before an `InfiniteAmmo`
+top-up, and `Wield`/`Unwield` take the second hand and free it on the same tick. Crew have no `MobInventory` or
+`MobItemUse`: numob's ammo searches find nothing in their slot rules, and its mid-fight medicine and floor pickups would
+cut across the medic, the fall back and the grenade rules, so `WGReloadOperator` stays in the fight branch.
 
 `WGCrewRallySystem` turns a whole crew on whoever downs one of them, and on the hostiles its alert knows aboard: every
 crewman who may fight, pilot and gunners included, leaves his station for it. A stranger aboard who damages, cuts into
@@ -258,17 +264,21 @@ at full focus as each fight starts, from 0.8/0.45 for Green to 0.2/0 for Elite. 
 the crewman's cached threat check and replans him on the spot (`WGCrewSystem.OnBeforeCrewDamage`). From Regular up, a crewman who knows of
 a hostile aboard but may not hunt it braces: weapon drawn and loaded, facing its way, for up to 90 s without sight of
 it (`WGCrewWeaponSystem.Brace.cs`). Regulars and up also throw a grenade they carry (any slot item with a use timer;
-reaver riflemen carry one `ExGrenade`) at a known hostile out of sight for three seconds within nine tiles: shouted
+reaver riflemen carry one `ExGrenade`), in a fight their rules allow (`WGCrewMayFightPrecondition`), at a known hostile
+out of sight for 2 to 15 seconds, within nine tiles and last seen at least six off (the grenade branch and tunables of
+`WGNumobCombatCompound`): shouted
 first, cooked by skill but always with 1.5 s of fuse left on landing, never with a crewmate on his feet or a bystander
 in the blast (a crewman already down, conscious or not, holds no throw back), never where the throw or blast would
-break a window open to space (numob's `MobWindowCareSystem`), once per crew every 20 s, and nobody hunts into it until it has gone off. The throw is numob's
+break a window open to space (numob's `MobWindowCareSystem`), once per crew every 10 s, and nobody hunts into it until it has gone off. The throw is numob's
 (`MobGrenadeSystem`, the `MobGrenadeOperator` task); `WGCrewGrenadeSystem` only answers its events with the crew's
 skill, targets and whom to spare. The cooldown
 is checked again as he arms it, and the blast and flight path (anything a thrown item hits, loose crates included)
 again as it leaves his hand: with someone or something now in the way he picks
 another spot, or holds on while the fuse allows. Veterans and
 elites hunt in pairs and, once a minute, fall back out of the
-hostile's sight past 50 damage to patch up for up to eight seconds (`WGCrewFallBackSystem`).
+hostile's sight past 50 damage to patch up for up to eight seconds (`WGCrewFallBackSystem`). The tile comes from
+numob's cover search (`MobTacticsSystem.PickFallBackPoint`, the `Soldier` trait's `MobCover`): hidden from that
+hostile and the other guns he knows of, off hazards, out of allies' fire, unclaimed and pathed to, and claimed for him.
 
 A crew that is losing a boarding fight musters (`WGCrewMusterSystem`). With two of its own down inside two minutes
 (critical, dead, or on the floor conscious under Wolfmed while the mob state still says alive), three fighters still on
@@ -297,7 +307,7 @@ through it (`NPCSteeringSystem.Fire.cs`), walk rather than run past a puddle a r
 its zone keys, and both come back on revival with the door lists it was on (`WGShipAccessServerSystem.SuspendEntry`); a card
 swapped while he was down replaces the old one. Janitors (`WGCrewJanitor`, duty Janitor) mop puddles on their own ship
 (`WGCrewShipPuddles`, scored by `WGTargetOnHomeGridCon`) and wash dirt off the floor across it with their own hands, as a cleanbot does, and wait at their post when it's clean.
-A puddle another crewman's plan holds is left to him (`WGTargetUnclaimedCon`, `WGCrewClaimSystem`), as is a dirty tile
+A puddle another crewman's plan holds is left to him (`WGTargetUnclaimedCon`, claimed by `MobClaimOperator` in `MobErrandSystem`), as is a dirty tile
 another cleaner is headed for, so several janitors spread out. Every two minutes a janitor may go after a mouse or a
 roach loose on his ship (`WGCrewPestHunterComponent` on the role, `WGCrewPestSystem`, `WGCrewPestOperator`), one
 hunter to a pest, for up to 45 s. He bins loose rubbish (anything tagged Trash, the medics' spent medipens included)
@@ -339,12 +349,11 @@ opens, reads and reorders in the Numob behaviour editor:
   (`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands`) and the crew's own in `WGCrewBreakNodes.cs` and
   `WGCrewRedressNodes.cs`. Each branch is gated by what the crewman holds.
 - A grab (`WGCrewGrabCompound`), the chef's dish (`WGCrewChefCompound`), the bartender's order
-  (`WGCrewBartenderCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, with `WGCrewRepairCompound` and
-  `WGCrewHaulCompound`, in `work.yml`) and a medic's patient (`WGCrewMedicCompound`, in `medics.yml`) keep their job
-  in their system, which says what step it is at (`Stage`), where that step is done (`Goal`) and does each step as its
-  own method. Each system registers as a Numob job (`IMobJob`). A branch per step is gated by
-  `MobJobPrecondition` (`job: Chef`, `stages: [...]`) and runs `MobPickJobGoalOperator`, a walk, then the step's
-  own node from `HTN/WGCrew<Job>Nodes.cs`.
+  (`WGCrewBartenderCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, in `work.yml`) and a medic's patient
+  (`WGCrewMedicCompound`, in `medics.yml`) keep their job in their system, which says what step it is at (`Stage`),
+  where that step is done (`Goal`) and does the step in `Act`. Each system registers as a Numob job (`IMobJob`). One
+  branch, gated by `MobJobPrecondition` (`job: Chef`, `stages: [...]`), runs `MobPickJobGoalOperator`, a walk, then
+  `MobJobStepOperator`, which calls the job's `Act` for the step the plan was made for.
 
 The systems still decide what is due (which dish is short, who is the patient, which job a hand gets) and give up a
 job that takes too long. A step that finishes ends the plan and the next plan picks the branch of the new step, so a
@@ -356,9 +365,13 @@ shared hostiles and radio sightings among them. Each goes into numob's memory wh
 takes it up as soon as the crew's rules do rather than after numob's own noticing. Once his weapon is drawn, he fights them with Numob's combat (`WGNumobCombatCompound`: cover, flanking, keeping
 distance, fire in turns, squad suppress and advance), which also hunts a hostile nobody aboard can see. Setting out
 after a new target takes a place in its hunt party (`ClaimAdvance`), so the rest brace. The Crew family has
-`always: true`, so crew keep numob with `wg.npc.numob` off: they have no other fight. Directors
-command crew as they do any Numob mob, through `MobCommandSystem`. A move or retreat without a fight comes before
-everything. A stand down keeps him at work but throws no grenade and starts no fight. An attack sends him after a
+`always: true`, so crew keep numob with `wg.npc.numob` off: they have no other fight. Numob's hazard layer comes first
+in his root (`WGNumobHazardCompound`, from `MobHazard` on the `CrewBody` trait): burning on a safe tile he rolls, in fire
+or bad air he walks out. His numob morale only tracks suppression (the Crew family leaves out `SoldierMorale`), so numob never makes him
+flee, regroup, surrender or rout. Directors command crew as they do any Numob mob, through `MobCommandSystem`, with
+numob's command layers (`WGNumobMoveNoFightCompound`, `WGNumobCommandGoalCompound`). A move or retreat without a fight
+comes right after hazards. A stand down keeps him at work but grabs nobody, falls back to patch up nowhere, starts no
+fight and joins no muster or brace. An attack sends him after a
 target his own rules would leave alone, and the weapon sweep keeps his gun out and that target set. Like numob, crew
 leave a hostile that is down, out cold or has surrendered. Other moves and holds come after the fight. Ship surrender
 (`WGShipSurrenderSystem`) stands down the crew and every Numob mob aboard on their side, and takes it back when the
@@ -514,20 +527,15 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBartenderNodes.cs`](HTN/WGCrewBartenderNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBraceOperator.cs`](HTN/WGCrewBraceOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBreakNodes.cs`](HTN/WGCrewBreakNodes.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewChefNodes.cs`](HTN/WGCrewChefNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewFallBackOperator.cs`](HTN/WGCrewFallBackOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrabNodes.cs`](HTN/WGCrewGrabNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMayFightPrecondition.cs`](HTN/WGCrewMayFightPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewMedicNodes.cs`](HTN/WGCrewMedicNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMusterOperator.cs`](HTN/WGCrewMusterOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewPestOperator.cs`](HTN/WGCrewPestOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewReturnOperator.cs`](HTN/WGCrewReturnOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewStationsOperator.cs`](HTN/WGCrewStationsOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewWorkNodes.cs`](HTN/WGCrewWorkNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGDrawWeaponOperator.cs`](HTN/WGDrawWeaponOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGHolsterWeaponOperator.cs`](HTN/WGHolsterWeaponOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickConsoleOperator.cs`](HTN/WGPickConsoleOperator.cs)
@@ -559,7 +567,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewBartenderSystem.cs`](Systems/WGCrewBartenderSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewBartenderSystem.Orders.cs`](Systems/WGCrewBartenderSystem.Orders.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewChefSystem.cs`](Systems/WGCrewChefSystem.cs)
-- [`Content.Server/_WG/NpcCrew/Systems/WGCrewClaimSystem.cs`](Systems/WGCrewClaimSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewCommsSystem.cs`](Systems/WGCrewCommsSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewConductSystem.Bodies.cs`](Systems/WGCrewConductSystem.Bodies.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewConductSystem.cs`](Systems/WGCrewConductSystem.cs)
@@ -689,6 +696,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Numob.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Numob.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NumobBridge.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NumobBridge.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs)

@@ -16,6 +16,13 @@ public sealed partial class MobCoverComponent : Component
     [DataField]
     public int Rays = 160;
 
+    /// <summary>
+    /// Candidates hidden from the main threat after which a search checks no more sight lines, or 0 to check up to
+    /// <see cref="Rays"/>. The best of those found are what the search paths to.
+    /// </summary>
+    [DataField]
+    public int EnoughHidden = 8;
+
     /// <summary>Sideways offset that must also be out of sight for a point to count as hidden.</summary>
     [DataField]
     public float Margin = 0.35f;

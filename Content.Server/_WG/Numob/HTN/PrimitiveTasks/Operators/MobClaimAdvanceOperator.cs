@@ -9,14 +9,14 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobClaimAdvanceOperator : MobOperator
 {
     private NumobSystem _ai = default!;
-    private MobOrderSystem _order = default!;
+    private MobSquadSystem _squad = default!;
     private MobSensesSystem _senses = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
@@ -26,6 +26,6 @@ public sealed partial class MobClaimAdvanceOperator : MobOperator
         if (_senses.Sense(owner) is not { HostileVisible: false } || !_ai.HasGun(owner))
             return HTNOperatorStatus.Finished;
 
-        return _order.MayAdvance(owner) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
+        return _squad.MayAdvance(owner) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 }

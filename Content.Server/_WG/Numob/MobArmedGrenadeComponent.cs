@@ -19,7 +19,7 @@ public sealed partial class MobArmedGrenadeComponent : Component
 
     /// <summary>Where the hostile was taken to be, to pick a new spot if the first stops being safe.</summary>
     [ViewVariables]
-    public MapCoordinates TargetPosition;
+    public EntityCoordinates TargetPosition;
 
     /// <summary>The rules it was planned under.</summary>
     [ViewVariables]

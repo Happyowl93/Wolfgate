@@ -27,7 +27,7 @@ public sealed partial class WGCavernRaiderSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
-    void IMobJob.GoalEnded(EntityUid mob) => EndRun(mob);
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end) => EndRun(mob);
 
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;

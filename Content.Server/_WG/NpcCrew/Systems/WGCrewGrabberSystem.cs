@@ -1,6 +1,7 @@
 using Content.Server._WG.Numob;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server.NPC.HTN;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -62,6 +63,42 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     {
         range = null;
         return Goal(mob, State(mob) == WGCrewGrabState.Towing, out goal);
+    }
+
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            // Swings while they stand within reach, until they go down or step away.
+            case nameof(WGCrewGrabState.Standing):
+                if (State(mob) != WGCrewGrabState.Standing || !InReach(mob, false))
+                    break;
+
+                Swing(mob);
+                return HTNOperatorStatus.Continuing;
+            // Cuffs while they are down within reach, trying again when the cuffs don't go on.
+            case nameof(WGCrewGrabState.Subdued):
+                if (State(mob) != WGCrewGrabState.Subdued || !InReach(mob, false))
+                    break;
+
+                Cuff(mob);
+                return HTNOperatorStatus.Continuing;
+            case nameof(WGCrewGrabState.Cuffed):
+                if (InReach(mob, false))
+                    Tow(mob);
+
+                break;
+            case nameof(WGCrewGrabState.Towing):
+                if (State(mob) != WGCrewGrabState.Towing || !InReach(mob, true))
+                    break;
+
+                return MobJobSystem.Until(Strap(mob));
+            case nameof(WGCrewGrabState.Done):
+                StandDown(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
     }
 
     [Dependency] private BatterySystem _battery = default!;

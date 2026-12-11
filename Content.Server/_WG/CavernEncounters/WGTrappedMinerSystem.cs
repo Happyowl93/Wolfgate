@@ -26,7 +26,7 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
-    void IMobJob.GoalEnded(EntityUid mob) => EndLeave(mob);
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end) => EndLeave(mob);
 
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private IGameTiming _timing = default!;

@@ -1,7 +1,6 @@
 using Content.Server.NPC.HTN;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -16,10 +15,13 @@ public sealed class MobCommandSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private HTNSystem _htn = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the aggro an attack command gives the mob on its target.</summary>
+    public const string CommandAggro = "numob-command";
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(0.5);
 
@@ -38,7 +40,10 @@ public sealed class MobCommandSystem : EntitySystem
             && _mobState.IsAlive(mob);
     }
 
-    /// <summary>Gives the mob a command in place of any it had. False when the mob takes no commands.</summary>
+    /// <summary>
+    /// Gives the mob a command in place of any it had. False when the mob takes no commands, or when another issuer's
+    /// running command has a higher <see cref="MobCommand.Priority"/>.
+    /// </summary>
     public bool Command(EntityUid mob, MobCommand command)
     {
         if (!CanCommand(mob) || command.Kind == MobCommandKind.None)
@@ -50,8 +55,14 @@ public sealed class MobCommandSystem : EntitySystem
             && (command.Target is not { } target || TerminatingOrDeleted(target)))
             return false;
 
-        var comp = EnsureComp<MobCommandComponent>(mob);
-        var until = command.Duration > TimeSpan.Zero ? _timing.CurTime + command.Duration : TimeSpan.Zero;
+        var now = _timing.CurTime;
+        if (TryComp<MobCommandComponent>(mob, out var current) && current.Kind != MobCommandKind.None
+            && current.Issuer != command.Issuer && command.Priority < current.Priority
+            && (current.Until == TimeSpan.Zero || now < current.Until))
+            return false;
+
+        var comp = current ?? EnsureComp<MobCommandComponent>(mob);
+        var until = command.Duration > TimeSpan.Zero ? now + command.Duration : TimeSpan.Zero;
 
         // The same command again only renews it, so a director that repeats itself doesn't restart the plan.
         if (comp.Kind == command.Kind && comp.Point == command.Point && comp.Target == command.Target
@@ -59,6 +70,7 @@ public sealed class MobCommandSystem : EntitySystem
         {
             comp.Until = until;
             comp.Issuer = command.Issuer;
+            comp.Priority = command.Priority;
             return true;
         }
 
@@ -72,11 +84,12 @@ public sealed class MobCommandSystem : EntitySystem
         comp.Fight = command.Fight;
         comp.Until = until;
         comp.Issuer = command.Issuer;
+        comp.Priority = command.Priority;
 
         if (comp.Kind == MobCommandKind.Attack)
             Mark((mob, comp));
         else if (comp.Kind == MobCommandKind.StandDown)
-            _senses.ClearAggro(mob);
+            _aggro.ReleaseAll(mob, MobSensesSystem.AlertAggro);
 
         Replan(mob);
         return true;
@@ -279,33 +292,33 @@ public sealed class MobCommandSystem : EntitySystem
     /// <summary>Makes the attack target known to the mob and hostile to it, even for a mob that would rather flee.</summary>
     private void Mark(Entity<MobCommandComponent> ent)
     {
-        if (ent.Comp.Target is not { } target || !TryComp<MobSensesComponent>(ent, out var senses))
+        if (ent.Comp.Target is not { } target)
             return;
 
-        var owned = !senses.AlertAggro.ContainsKey(target);
-        if (_senses.MarkHostile((ent, senses), _transform.GetMapCoordinates(target), target, target, _timing.CurTime))
-            ent.Comp.Aggro |= owned;
+        _aggro.Claim(ent, target, CommandAggro);
+        if (TryComp<MobSensesComponent>(ent, out var senses))
+            _senses.MarkHostile((ent, senses), _transform.GetMapCoordinates(target), null, target, _timing.CurTime);
     }
 
     private void End(Entity<MobCommandComponent> ent, MobCommandEnd reason, bool replan = true)
     {
         var kind = ent.Comp.Kind;
         var issuer = ent.Comp.Issuer;
-        if (kind == MobCommandKind.Attack && ent.Comp.Aggro && ent.Comp.Target is { } target
-            && TryComp<MobSensesComponent>(ent, out var senses) && senses.AlertAggro.ContainsKey(target))
+        if (kind == MobCommandKind.Attack && ent.Comp.Target is { } target)
         {
             // A target that hit the mob keeps the aggro as long as the hit is remembered, as any attacker would.
-            if (senses.Threat == target && _timing.CurTime < senses.ThreatUntil)
-                senses.AlertAggro[target] = senses.ThreatUntil;
-            else if (senses.AlertAggro.Remove(target))
-                _faction.DeAggroEntity(ent.Owner, target);
+            if (TryComp<MobSensesComponent>(ent, out var senses) && senses.Threat == target
+                && _timing.CurTime < senses.ThreatUntil)
+                _aggro.Claim(ent, target, MobSensesSystem.AlertAggro, senses.ThreatUntil);
+
+            _aggro.Release(ent, target, CommandAggro);
         }
 
         ent.Comp.Kind = MobCommandKind.None;
         ent.Comp.Target = null;
         ent.Comp.Point = EntityCoordinates.Invalid;
         ent.Comp.Issuer = null;
-        ent.Comp.Aggro = false;
+        ent.Comp.Priority = MobCommand.Director;
         ent.Comp.Until = TimeSpan.Zero;
         ent.Comp.Unreachable = TimeSpan.Zero;
 

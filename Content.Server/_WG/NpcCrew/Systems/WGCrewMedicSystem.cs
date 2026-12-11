@@ -13,6 +13,7 @@ using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Wolfmed.Consciousness;
 using Content.Server._WG.Wolfmed.Life;
 using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
 using Content.Shared.Body.Systems;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -71,6 +72,22 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     {
         range = null;
         return Goal(mob, out goal);
+    }
+
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        return stage switch
+        {
+            nameof(WGCrewMedicStage.Carry) => MobJobSystem.Until(PutDown(mob)),
+            nameof(WGCrewMedicStage.Pod) => MobJobSystem.Until(AttendPod(mob)),
+            nameof(WGCrewMedicStage.Table) => MobJobSystem.Until(Operate(mob)),
+            nameof(WGCrewMedicStage.Hold) => MobJobSystem.Until(TakeHoldAgain(mob)),
+            nameof(WGCrewMedicStage.TakeIn) => MobJobSystem.Until(TakeIn(mob)),
+            nameof(WGCrewMedicStage.ToPod) => MobJobSystem.Until(TakeToPod(mob)),
+            nameof(WGCrewMedicStage.ToTable) => MobJobSystem.Until(TakeToTable(mob)),
+            nameof(WGCrewMedicStage.Treat) => MobJobSystem.Until(Tend(mob)),
+            _ => HTNOperatorStatus.Finished,
+        };
     }
 
     [Dependency] private IGameTiming _timing = default!;

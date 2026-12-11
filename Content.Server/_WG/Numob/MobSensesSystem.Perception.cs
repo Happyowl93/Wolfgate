@@ -172,7 +172,7 @@ public sealed partial class MobSensesSystem
                 || distance > range * senses.WallHearing
                 && distance > range * MathF.Pow(senses.WallHearing, Walls(own, origin))
                 || !_mobState.IsAlive(listener)
-                || Exists(source) && _faction.IsEntityFriendly(listener, source)
+                || Exists(source) && _ai.IsAlly(listener, source)
                 // A quiet sound from a mob alerts only those hostile to it, not to neutral critters or crew.
                 || !loud && HasComp<MobStateComponent>(source) && !IsHostileTo(listener, source))
                 continue;
@@ -197,7 +197,7 @@ public sealed partial class MobSensesSystem
     /// <summary>Whether the listener is hostile to the source: aggro on it, or hostile to one of its factions.</summary>
     public bool IsHostileTo(EntityUid listener, EntityUid source)
     {
-        if (_faction.IsEntityFriendly(listener, source) || _faction.IsIgnored(listener, source))
+        if (_ai.IsAlly(listener, source) || _faction.IsIgnored(listener, source))
             return false;
 
         if (_faction.GetHostiles(listener).Contains(source))

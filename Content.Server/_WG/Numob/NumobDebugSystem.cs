@@ -191,12 +191,6 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 AppendLine(Loc.GetString("numob-debug-noticing",
                     ("awareness", senses.Awareness.Values.Max().ToString("F2"))));
             }
-
-            if (now < senses.NextRetreatSearch)
-            {
-                AppendLine(Loc.GetString("numob-debug-no-back-off",
-                    ("seconds", (senses.NextRetreatSearch - now).TotalSeconds.ToString("F1"))));
-            }
         }
 
         if (_gun.TryGetGun(mob, out var gun))
@@ -250,8 +244,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 ("seconds", (squad.SlotUntil - now).TotalSeconds.ToString("F1"))));
         }
 
-        if (TryComp<MobOrderComponent>(mob, out var order) && now < order.Until)
-            AppendLine(Loc.GetString("numob-debug-order", ("kind", order.Kind.ToString())));
+        if (_squadSystem.GetOrder(mob) is var order and not MobSquadOrderKind.None)
+            AppendLine(Loc.GetString("numob-debug-order", ("kind", order.ToString())));
 
         for (var i = 1; i <= Lines; i++)
         {

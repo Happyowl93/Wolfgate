@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
 using Content.Server.NPC.Components;
@@ -30,6 +31,10 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a rally gives a crewman with no attack memory.</summary>
+    public const string AggroOwner = "crew-rally";
 
     /// <summary>How recently a crewman must have been hit for his attacker to be taken for the one who downed him.</summary>
     private static readonly TimeSpan StruckWindow = TimeSpan.FromSeconds(10);
@@ -177,7 +182,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
                 _crew.Remember(uid, retaliation, hostile);
         }
         else if (!_factions.IsEntityFriendly(uid, hostile))
-            _factions.AggroEntity(uid, hostile);
+            _aggro.Claim(uid, hostile, AggroOwner);
     }
 
     /// <summary>Whoever hit a crewman last, within <see cref="StruckWindow"/>.</summary>

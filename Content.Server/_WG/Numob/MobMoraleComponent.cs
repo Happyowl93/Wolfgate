@@ -84,11 +84,11 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public float CoverExit = 0.25f;
 
-    /// <summary>Morale below which a mob with allies regroups.</summary>
+    /// <summary>Morale below which a mob with allies regroups. 0 or less turns regrouping off.</summary>
     [DataField]
     public float RegroupBelow = 0.4f;
 
-    /// <summary>Morale below which the mob flees.</summary>
+    /// <summary>Morale below which the mob flees. 0 or less turns fleeing on morale off; a rout or hive withdrawal still sends it.</summary>
     [DataField]
     public float FleeBelow = 0.2f;
 
@@ -158,7 +158,7 @@ public sealed partial class MobMoraleComponent : Component
 
     /// <summary>Where a fleeing mob last knew its danger to be.</summary>
     [ViewVariables]
-    public MapCoordinates FleeFrom = MapCoordinates.Nullspace;
+    public EntityCoordinates FleeFrom = EntityCoordinates.Invalid;
 
     /// <summary>Whether the mob gives up instead of only fleeing. Off for animals and suicidal mobs.</summary>
     [DataField]

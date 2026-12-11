@@ -21,18 +21,17 @@ public sealed class WGCrewPestSystem : EntitySystem
 
     private float _timer;
 
-    /// <summary>The pest a hunter is after and where it is, if he is after one.</summary>
+    /// <summary>
+    /// The pest a hunter is after and where it is, if he is after one and the hunt still holds. Changes nothing, so
+    /// planning may call it; <see cref="Update"/> drops a hunt that ran out.
+    /// </summary>
     public bool TryGetPest(EntityUid hunter, out EntityUid pest, out EntityCoordinates coordinates)
     {
         pest = default;
         coordinates = default;
-        if (!TryComp<WGCrewPestHunterComponent>(hunter, out var comp) || comp.Target is not { } target)
+        if (!TryComp<WGCrewPestHunterComponent>(hunter, out var comp) || comp.Target is not { } target
+            || !StillHunting(hunter, comp, target))
             return false;
-        if (!StillHunting(hunter, comp, target))
-        {
-            comp.Target = null;
-            return false;
-        }
         pest = target;
         coordinates = Transform(target).Coordinates;
         return true;

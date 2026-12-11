@@ -3,6 +3,7 @@ using System.Numerics; // Mono
 using System.Text;
 using System.Threading;
 using Content.Server.Administration.Managers;
+using Content.Server._WG.Numob.HTN; // WOLFGATE(Numob)
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.CPUJob.JobQueues.Queues;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -435,9 +436,9 @@ public sealed partial class HTNSystem : EntitySystem
                 case HTNOperatorStatus.Failed:
                     ShutdownTask(currentOperator, blackboard, status);
                     // WOLFGATE(Numob) START: tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
-                    blackboard.SetValue(NPCBlackboard.WGPlanFailed, true);
+                    blackboard.SetValue(NumobBlackboard.PlanFailed, true);
                     ShutdownPlan(component);
-                    blackboard.Remove<bool>(NPCBlackboard.WGPlanFailed);
+                    blackboard.Remove<bool>(NumobBlackboard.PlanFailed);
                     // WOLFGATE END
                     break;
                 // Operator completed so go to the next one.

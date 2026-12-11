@@ -40,6 +40,7 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobFamilySystem _family = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobState = default!;
@@ -95,6 +96,10 @@ public sealed partial class NumobSystem : EntitySystem
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
 
         Subs.CVar(_cfg, NumobCVars.NumobEnabled, OnEnabledChanged, true);
+
+        // Rethinks from this tick's sense passes replan before the NPCs plan.
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+        UpdatesBefore.Add(typeof(Content.Server.NPC.Systems.NPCSystem));
     }
 
     private void OnShutdown(Entity<NumobComponent> ent, ref ComponentShutdown args)
@@ -211,7 +216,7 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         _wary.Reset(ent.Owner);
-        _senses.ClearAggro(ent.Owner);
+        _aggro.ReleaseAll(ent.Owner, MobSensesSystem.AlertAggro);
 
         // Works from what was recorded when the traits went on, which a prototype reload since can't change.
         var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
@@ -550,12 +555,15 @@ public sealed partial class NumobSystem : EntitySystem
 
         var now = _timing.CurTime;
         var query = EntityQueryEnumerator<MobSensesComponent, HTNComponent, ActiveNPCComponent>();
-        while (query.MoveNext(out _, out var senses, out var htn, out _))
+        while (query.MoveNext(out var uid, out var senses, out var htn, out _))
         {
             if (senses.Rethink)
             {
-                senses.Rethink = false;
-                senses.NextSense = TimeSpan.Zero;
+                // The replan plans on fresh senses: sensed now unless this tick's pass already ran.
+                if (senses.LastSense != now && TryComp<NumobComponent>(uid, out var ai) && ai.Live)
+                    _senses.Refresh(uid, senses);
+
+                MobSensesSystem.MarkPlanned(senses);
                 _htn.Replan(htn);
             }
             else if (htn.Plan == null && htn.PlanningJob == null && (senses.Hostile != null || now < senses.AlertUntil))

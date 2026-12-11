@@ -25,6 +25,7 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
     private SharedContainerSystem _containers = default!;
     private EntityLookupSystem _lookup = default!;
     private EntityWhitelistSystem _whitelist = default!;
+    private EntityQuery<TransformComponent> _xforms;
 
     [DataField(required: true)]
     public EntityWhitelist Whitelist = new();
@@ -50,17 +51,30 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
         _containers = sysManager.GetEntitySystem<SharedContainerSystem>();
         _lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
         _whitelist = sysManager.GetEntitySystem<EntityWhitelistSystem>();
+        _xforms = EntManager.GetEntityQuery<TransformComponent>();
     }
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        // A whitelist every match of which has one component: only the things that have it are looked at.
+        // A whitelist every match of which has one component: only the things that have it are looked at. They are
+        // the whole server's, so the grid or map and the range are checked on their transforms before anything else.
         if (Whitelist.Components is { Length: > 0 } names && OnlyComponent(names)
             && _factory.TryGetRegistration(names[0], out var registration))
         {
+            var ownGrid = xform.GridUid;
+            if (SameGrid && ownGrid == null)
+                yield break;
+
+            var within = Range * Range;
             foreach (var (uid, _) in EntManager.GetAllComponents(registration.Type))
             {
-                yield return uid;
+                if (!_xforms.TryGetComponent(uid, out var candidate)
+                    || (SameGrid ? candidate.GridUid != ownGrid : candidate.MapID != origin.MapId))
+                    continue;
+
+                var at = Xform.GetMapCoordinates(uid, candidate);
+                if (at.MapId == origin.MapId && (at.Position - origin.Position).LengthSquared() < within)
+                    yield return uid;
             }
 
             yield break;
@@ -114,7 +128,7 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         // Before the base drops the key.
-        if (Reject > TimeSpan.Zero && blackboard.ContainsKey(NPCBlackboard.WGPlanFailed)
+        if (Reject > TimeSpan.Zero && PlanFailed(blackboard)
             && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager)
             && EntManager.TryGetComponent<TransformComponent>(target, out var xform)
             && !xform.Anchored && !_containers.IsEntityInContainer(target))

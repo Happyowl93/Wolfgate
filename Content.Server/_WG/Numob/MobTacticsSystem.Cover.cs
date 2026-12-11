@@ -38,9 +38,18 @@ public sealed partial class MobTacticsSystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCoverSystem _cover = default!;
-    [Dependency] private MobOrderSystem _order = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
+
+    /// <summary>Score lost per path tile a squad mate walks, for a fall back pick: MobPickCoverOperator's default.</summary>
+    private const float FallBackSharedPathWeight = 0.5f;
+
+    /// <summary>Candidates best first, ties in scan order, so filtering them lazily keeps the same order.</summary>
+    private static readonly Comparison<(float Score, int Order, Vector2i Tile, EntityCoordinates Coordinates)> ByScore =
+        (a, b) => b.Score != a.Score ? b.Score.CompareTo(a.Score) : a.Order.CompareTo(b.Order);
+
+    /// <summary>Spare search states. A search awaits paths, so searches interleave and each rents its own.</summary>
+    private readonly Stack<CoverSearch> _searches = new();
 
     /// <summary>Scores tiles near the mob or its hostile and paths to the best point for the mode, or null.</summary>
     public async Task<CoverPick?> PickCoverPoint(EntityUid owner, CoverPointMode mode, CoverPickWeights weights,
@@ -50,6 +59,50 @@ public sealed partial class MobTacticsSystem
             || !_senses.TryGetThreatPosition(owner, out var threat))
             return null;
 
+        var sensed = _senses.Sense(owner);
+        var beams = _cover.FiresBeams(sensed != null && _timing.CurTime < sensed.ThreatUntil ? sensed.Threat : sensed?.Hostile);
+        return await Pick((owner, cover), mode, threat, beams, weights, false, blackboard, cancelToken);
+    }
+
+    /// <summary>
+    /// A cover point from one hostile, scored and pathed as <see cref="CoverPointMode.Cover"/>: hidden from it and
+    /// from the other guns the mob knows of, off hazards and claims and out of allies' fire, or where the mob stands
+    /// when it already is. For a mob breaking contact by its own rules, such as wounded crew: the search ignores and
+    /// starts no cover cooldown, and finding nothing leaves the mob as it was.
+    /// </summary>
+    public async Task<CoverPick?> PickFallBackPoint(EntityUid owner, EntityUid hostile, NPCBlackboard blackboard,
+        CancellationToken cancelToken)
+    {
+        if (!TryComp<MobCoverComponent>(owner, out var cover) || TerminatingOrDeleted(hostile))
+            return null;
+
+        var weights = new CoverPickWeights(0f, 0f, FallBackSharedPathWeight);
+        return await Pick((owner, cover), CoverPointMode.Cover, _transform.GetMapCoordinates(hostile),
+            _cover.FiresBeams(hostile), weights, true, blackboard, cancelToken);
+    }
+
+    /// <summary>Runs one search on a rented state. Quiet searches skip the mode's cooldown and failure effects.</summary>
+    private async Task<CoverPick?> Pick(Entity<MobCoverComponent> mob, CoverPointMode mode, MapCoordinates threat,
+        bool beams, CoverPickWeights weights, bool quiet, NPCBlackboard blackboard, CancellationToken cancelToken)
+    {
+        var search = _searches.TryPop(out var spare) ? spare : new CoverSearch();
+        try
+        {
+            return await Search(mob, mode, threat, beams, weights, quiet, search, blackboard, cancelToken);
+        }
+        finally
+        {
+            search.Clear();
+            _searches.Push(search);
+        }
+    }
+
+    private async Task<CoverPick?> Search(Entity<MobCoverComponent> mob, CoverPointMode mode, MapCoordinates threat,
+        bool beams, CoverPickWeights weights, bool quiet, CoverSearch search, NPCBlackboard blackboard,
+        CancellationToken cancelToken)
+    {
+        var owner = mob.Owner;
+        var cover = mob.Comp;
         MobFlankComponent? flank = null;
         if (mode is CoverPointMode.Flank or CoverPointMode.Approach && !TryComp(owner, out flank))
             return null;
@@ -61,9 +114,7 @@ public sealed partial class MobTacticsSystem
         var own = _transform.GetMapCoordinates(owner, xform);
         var ownTile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
         var now = _timing.CurTime;
-        var sensed = _senses.Sense(owner);
-        var beams = _cover.FiresBeams(sensed != null && now < sensed.ThreatUntil ? sensed.Threat : sensed?.Hostile);
-        var others = new List<MapCoordinates>();
+        var others = search.Others;
         if (mode is not (CoverPointMode.Fire or CoverPointMode.Clear or CoverPointMode.Wait))
             _senses.GetGunThreats(owner, threat, cover.MaxThreats, others);
 
@@ -74,10 +125,10 @@ public sealed partial class MobTacticsSystem
 
         var peek = clear && _senses.Sense(owner) is { Guns: > 0 };
 
-        if (mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear && !_order.CanMove(owner))
+        if (mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear && !_squad.CanMove(owner))
         {
             if (clear || mode == CoverPointMode.Fire)
-                _order.StartWait(owner);
+                _squad.StartWait(owner);
 
             return null;
         }
@@ -89,8 +140,11 @@ public sealed partial class MobTacticsSystem
         {
             case CoverPointMode.Cover:
                 stay = !onHazard && !_cover.IsExposed(threat, own, beams);
-                if (stay && (others.Count == 0 || now < cover.NextSearch || HiddenFromAll(others, own, cover.Margin)))
+                if (stay && (others.Count == 0 || !quiet && now < cover.NextSearch || HiddenFromAll(others, own, cover.Margin)))
                     return new CoverPick(xform.Coordinates, null, false);
+
+                if (quiet)
+                    break;
 
                 if (now < cover.NextSearch)
                     return null;
@@ -141,18 +195,17 @@ public sealed partial class MobTacticsSystem
         var ownBearing = ownLocal - threatLocal;
         var ownThreatDistance = ownBearing.Length();
         var minDistance = MathF.Max(cover.MinThreatDistance, ownThreatDistance - cover.MaxAdvance);
-        var candidates = new List<(float Score, Vector2i Tile, EntityCoordinates Coordinates)>();
+        var candidates = search.Candidates;
         TryComp<MobSquadComponent>(owner, out var squad);
-        var squadPath = GatherSquadPaths(owner);
         var fire = mode == CoverPointMode.Fire;
         var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _ai.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
         var centre = fire ? _map.LocalToTile(gridUid, grid, _transform.ToCoordinates(gridUid, threat)) : ownTile;
         var stride = fire ? cover.FireStride : 1;
         var maxRays = fire ? cover.FireRays : cover.Rays;
         var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == mode && now - cover.LastPickAt < cover.KeepTime;
-        var avoid = new List<Vector2>();
+        var avoid = search.Avoid;
         _cover.GetAvoid(owner, gridUid, own, radius + cover.SpreadRadius, avoid);
-        var shooters = new List<Vector2>();
+        var shooters = search.Shooters;
         _cover.GetShooters(owner, gridUid, own, radius + cover.SpreadRadius, shooters);
         var pathLimit = mode switch
         {
@@ -167,6 +220,9 @@ public sealed partial class MobTacticsSystem
             _ai.Log(owner, MobDecisionKind.FirePick, own, 0f);
             return new CoverPick(xform.Coordinates, null, false);
         }
+
+        search.Set(owner, cover, xform.Coordinates, threat, gridUid, ownLocal, threatLocal, pathLimit, fire, weights,
+            blackboard, GatherSquadPaths(owner, search.SquadPath));
 
         var attempts = mode == CoverPointMode.Cover && !stay ? 2 : 1;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -247,11 +303,8 @@ public sealed partial class MobTacticsSystem
                             break;
                     }
 
-                    if (!IsFree(coordinates)
-                        || _cover.IsClaimed(gridUid, tile, owner)
-                        || _hazard.IsHazard(owner, gridUid, tile))
-                        continue;
-
+                    // Only arithmetic here: whether the tile is free, unclaimed and safe is asked of the candidates
+                    // the search reaches, best first (NextValid).
                     foreach (var other in avoid)
                     {
                         if ((other - coordinates.Position).Length() <= cover.SpreadRadius)
@@ -274,18 +327,18 @@ public sealed partial class MobTacticsSystem
                     if (kept)
                         score += cover.KeepBonus;
 
-                    candidates.Add((score, tile, coordinates));
+                    candidates.Add((score, candidates.Count, tile, coordinates));
                 }
             }
 
-            candidates.Sort((a, b) => b.Score.CompareTo(a.Score));
-            var rays = Math.Min(maxRays, candidates.Count);
+            candidates.Sort(ByScore);
+            var cursor = 0;
             if (clear)
             {
-                var open = new List<(float Score, Vector2i Tile, EntityCoordinates Coordinates)>();
-                for (var i = 0; i < rays && open.Count < cover.MaxPaths * 2; i++)
+                var open = search.Open;
+                for (var i = 0; i < maxRays && open.Count < cover.MaxPaths * 2 && NextValid(search, ref cursor, out var index); i++)
                 {
-                    var (score, tile, coordinates) = candidates[i];
+                    var (score, _, tile, coordinates) = candidates[index];
                     var point = _transform.ToMapCoordinates(coordinates);
                     if (!_cover.IsExposed(threat, point)
                         || _senses.AllyInFireLine(owner, point, threat, aim!.FireLineRange, aim.FireLineSpread, aim.FireLineBody))
@@ -298,23 +351,16 @@ public sealed partial class MobTacticsSystem
                 }
 
                 open.Sort((a, b) => b.Score.CompareTo(a.Score));
-                (float Total, Vector2i Tile, EntityCoordinates Coordinates, PathResultEvent Path)? clearest = null;
+                (float Total, EntityCoordinates Coordinates, PathResultEvent Path)? clearest = null;
                 for (var i = 0; i < open.Count && i < cover.MaxPaths; i++)
                 {
-                    var (score, tile, coordinates) = open[i];
-                    var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
-                    if (cancelToken.IsCancellationRequested)
+                    var (score, _, coordinates) = open[i];
+                    var scored = await ScorePath(search, coordinates, score, cancelToken);
+                    if (scored.Cancelled)
                         return null;
 
-                    if (path.Result != PathResult.Path
-                        || pathLimit > 0f && _senses.PathApproaches(path, threat, pathLimit)
-                        || _windowCare.PathBreaksVentingWindow(owner, path))
-                        continue;
-
-                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
-                        - weights.SharedPathWeight * SharedNodes(path, squadPath);
-                    if (total >= -cover.MaxMoveCost && (clearest == null || total > clearest.Value.Total))
-                        clearest = (total, tile, coordinates, path);
+                    if (scored.Total is { } total && (clearest == null || total > clearest.Value.Total))
+                        clearest = (total, coordinates, scored.Path!);
                 }
 
                 if (clearest is { } cleared)
@@ -327,51 +373,54 @@ public sealed partial class MobTacticsSystem
             }
 
             var paths = 0;
-            (float Total, Vector2i Tile, EntityCoordinates Coordinates, PathResultEvent Path)? best = null;
-            var partial = new bool[rays];
+            (float Total, EntityCoordinates Coordinates, PathResultEvent Path)? best = null;
+            var partial = search.Partial;
+            partial.Clear();
             var passes = others.Count > 0 && !stay ? 2 : 1;
-            // Points hidden from only the main threat are a fallback, tried when none is hidden from all.
-            for (var pass = 0; pass < passes && (pass == 0 || best == null); pass++)
+            var hidden = 0;
+            // Sight lines stop once enough candidates are hidden: the best of those are what the paths try.
+            for (var i = 0; i < maxRays
+                 && paths < cover.MaxPaths
+                 && (cover.EnoughHidden <= 0 || hidden < cover.EnoughHidden)
+                 && NextValid(search, ref cursor, out var index); i++)
             {
-                for (var i = 0; i < rays && paths < cover.MaxPaths; i++)
+                var (score, _, _, coordinates) = candidates[index];
+                var point = _transform.ToMapCoordinates(coordinates);
+                if (fire
+                    ? !_cover.IsExposed(threat, point)
+                    : !_cover.IsHidden(threat, point, cover.Margin, beams))
+                    continue;
+
+                hidden++;
+                if (!HiddenFromAll(others, point, cover.Margin))
                 {
-                    var (score, tile, coordinates) = candidates[i];
-                    var point = _transform.ToMapCoordinates(coordinates);
-                    if (pass == 1)
-                    {
-                        if (!partial[i])
-                            continue;
-                    }
-                    else
-                    {
-                        if (fire
-                            ? !_cover.IsExposed(threat, point)
-                            : !_cover.IsHidden(threat, point, cover.Margin, beams))
-                            continue;
+                    if (passes > 1)
+                        partial.Add(index);
 
-                        if (!HiddenFromAll(others, point, cover.Margin))
-                        {
-                            partial[i] = true;
-                            continue;
-                        }
-                    }
-
-                    paths++;
-                    var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
-                    if (cancelToken.IsCancellationRequested)
-                        return null;
-
-                    if (path.Result != PathResult.Path
-                        || pathLimit > 0f && _senses.PathApproaches(path, threat, pathLimit)
-                        || _windowCare.PathBreaksVentingWindow(owner, path)
-                        || fire && NeedsSmash(path))
-                        continue;
-
-                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
-                        - weights.SharedPathWeight * SharedNodes(path, squadPath);
-                    if (total >= -cover.MaxMoveCost && (best == null || total > best.Value.Total))
-                        best = (total, tile, coordinates, path);
+                    continue;
                 }
+
+                paths++;
+                var scored = await ScorePath(search, coordinates, score, cancelToken);
+                if (scored.Cancelled)
+                    return null;
+
+                if (scored.Total is { } total && (best == null || total > best.Value.Total))
+                    best = (total, coordinates, scored.Path!);
+            }
+
+            // Points hidden from only the main threat are a fallback, tried when none is hidden from all.
+            var fallback = best == null ? partial.Count : 0;
+            for (var i = 0; i < fallback && paths < cover.MaxPaths; i++)
+            {
+                var (score, _, _, coordinates) = candidates[partial[i]];
+                paths++;
+                var scored = await ScorePath(search, coordinates, score, cancelToken);
+                if (scored.Cancelled)
+                    return null;
+
+                if (scored.Total is { } total && (best == null || total > best.Value.Total))
+                    best = (total, coordinates, scored.Path!);
             }
 
             if (best is { } picked)
@@ -384,12 +433,15 @@ public sealed partial class MobTacticsSystem
         if (stay)
             return new CoverPick(xform.Coordinates, null, false);
 
+        if (quiet)
+            return null;
+
         _ai.Log(owner, MobDecisionKind.CoverFail + (byte) mode, own);
         if (mode == CoverPointMode.Fire)
             cover.NextFireSearch = now + cover.FireFailCooldown;
 
         if (clear || mode == CoverPointMode.Fire)
-            _order.StartWait(owner);
+            _squad.StartWait(owner);
 
         if (mode == CoverPointMode.Approach)
             flank!.RushUntil = now + flank.RushCommit;
@@ -400,6 +452,106 @@ public sealed partial class MobTacticsSystem
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Moves the cursor to the next candidate, best first, on a free tile no other mob claims and that wouldn't hurt
+    /// the mob. Each candidate is asked at most once per search.
+    /// </summary>
+    private bool NextValid(CoverSearch search, ref int cursor, out int index)
+    {
+        var candidates = search.Candidates;
+        while (cursor < candidates.Count)
+        {
+            index = cursor++;
+            var (_, _, tile, coordinates) = candidates[index];
+            if (IsFree(coordinates)
+                && !_cover.IsClaimed(search.Grid, tile, search.Owner)
+                && !_hazard.IsHazard(search.Owner, search.Grid, tile))
+                return true;
+        }
+
+        index = -1;
+        return false;
+    }
+
+    /// <summary>Paths to a candidate and adds the path's costs to its score; no total when the path won't do.</summary>
+    private async Task<(bool Cancelled, float? Total, PathResultEvent? Path)> ScorePath(CoverSearch search,
+        EntityCoordinates coordinates, float score, CancellationToken cancelToken)
+    {
+        var path = await _pathfinding.GetPath(search.Owner, search.Origin, coordinates, 0.5f, cancelToken,
+            _pathfinding.GetFlags(search.Blackboard!));
+        if (cancelToken.IsCancellationRequested)
+            return (true, null, null);
+
+        if (path.Result != PathResult.Path
+            || search.PathLimit > 0f && _senses.PathApproaches(path, search.Threat, search.PathLimit)
+            || _windowCare.PathBreaksVentingWindow(search.Owner, path)
+            || search.Fire && NeedsSmash(path))
+            return (false, null, null);
+
+        var cover = search.Cover!;
+        var total = score
+            - cover.PathFireLineWeight * PathCrossings(path, search.Grid, search.Shooters, search.OwnLocal, search.ThreatLocal, cover.FireLineClearance)
+            - search.Weights.SharedPathWeight * SharedNodes(path, search.HasSquadPath ? search.SquadPath : null);
+        return total >= -cover.MaxMoveCost ? (false, total, path) : (false, null, null);
+    }
+
+    /// <summary>One cover search's lists and settings, pooled so a search allocates none.</summary>
+    private sealed class CoverSearch
+    {
+        public readonly List<MapCoordinates> Others = new();
+        public readonly List<(float Score, int Order, Vector2i Tile, EntityCoordinates Coordinates)> Candidates = new();
+        public readonly List<int> Partial = new();
+        public readonly List<(float Score, Vector2i Tile, EntityCoordinates Coordinates)> Open = new();
+        public readonly List<Vector2> Avoid = new();
+        public readonly List<Vector2> Shooters = new();
+        public readonly HashSet<Vector2i> SquadPath = new();
+
+        public EntityUid Owner;
+        public MobCoverComponent? Cover;
+        public EntityCoordinates Origin;
+        public MapCoordinates Threat;
+        public EntityUid Grid;
+        public Vector2 OwnLocal;
+        public Vector2 ThreatLocal;
+        public float PathLimit;
+        public bool Fire;
+        public CoverPickWeights Weights;
+        public NPCBlackboard? Blackboard;
+        public bool HasSquadPath;
+
+        /// <summary>Notes what the path scoring needs, once the search knows it.</summary>
+        public void Set(EntityUid owner, MobCoverComponent cover, EntityCoordinates origin, MapCoordinates threat,
+            EntityUid grid, Vector2 ownLocal, Vector2 threatLocal, float pathLimit, bool fire, CoverPickWeights weights,
+            NPCBlackboard blackboard, bool hasSquadPath)
+        {
+            Owner = owner;
+            Cover = cover;
+            Origin = origin;
+            Threat = threat;
+            Grid = grid;
+            OwnLocal = ownLocal;
+            ThreatLocal = threatLocal;
+            PathLimit = pathLimit;
+            Fire = fire;
+            Weights = weights;
+            Blackboard = blackboard;
+            HasSquadPath = hasSquadPath;
+        }
+
+        public void Clear()
+        {
+            Others.Clear();
+            Candidates.Clear();
+            Partial.Clear();
+            Open.Clear();
+            Avoid.Clear();
+            Shooters.Clear();
+            SquadPath.Clear();
+            Cover = null;
+            Blackboard = null;
+        }
     }
 
     /// <summary>Whether the path has to break through something solid, such as a grille or window.</summary>
@@ -488,12 +640,12 @@ public sealed partial class MobTacticsSystem
     }
 
     /// <summary>Collects the path tiles squad mates are walking, so two members don't take the same route.</summary>
-    private HashSet<Vector2i>? GatherSquadPaths(EntityUid owner)
+    private bool GatherSquadPaths(EntityUid owner, HashSet<Vector2i> tiles)
     {
+        tiles.Clear();
         if (!_squad.TryGetGroup(owner, out var group) || group.Members.Count < 2)
-            return null;
+            return false;
 
-        var tiles = new HashSet<Vector2i>();
         foreach (var member in group.Members)
         {
             if (member == owner || !TryComp<NPCSteeringComponent>(member, out var steering))
@@ -506,7 +658,7 @@ public sealed partial class MobTacticsSystem
             }
         }
 
-        return tiles;
+        return true;
     }
 
     /// <summary>How many tiles of the path squad mates are already walking.</summary>

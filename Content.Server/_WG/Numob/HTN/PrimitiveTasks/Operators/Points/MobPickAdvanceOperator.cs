@@ -2,19 +2,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
-using Robust.Shared.Timing;
+using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 /// <summary>
-/// Paths to the hostile. A failed path to an unseen hostile forgets it, a failed path to a seen one is remembered
-/// so the mob does not retry the same spot.
+/// Paths to the hostile. Planning only reports what it found (<see cref="MobSensesSystem.ReportAdvancePath"/>): the
+/// senses' next update forgets an unseen hostile it found no path to, and remembers the spot of a seen one so the mob
+/// does not retry it.
 /// </summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickAdvanceOperator : MobPointOperator
 {
-    [Dependency] private IGameTiming _timing = default!;
-
     /// <summary>Blackboard key that tells the move to go straight at the point, for a mob moving off a grid.</summary>
     [DataField]
     public string DirectMoveKey = "DirectMoveTarget";
@@ -23,21 +22,25 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (Senses.Sense(owner) is not { Hostile: not null } senses || !Ai.CanReach(owner, senses.HostilePosition))
+        if (Senses.Sense(owner) is not { Hostile: not null } senses)
+            return (false, null);
+
+        var position = Ai.ToMap(senses.HostilePosition);
+        if (position.MapId == MapId.Nullspace || !Ai.CanReach(owner, position))
             return (false, null);
 
         var hostile = senses.Hostile;
-        var position = senses.HostilePosition;
+        var noPath = Ai.ToMap(senses.NoPathPosition);
         if (senses.NoPath == hostile
-            && senses.NoPathPosition.MapId == position.MapId
-            && (senses.NoPathPosition.Position - position.Position).Length() <= 1f)
+            && noPath.MapId == position.MapId
+            && (noPath.Position - position.Position).Length() <= 1f)
             return (false, null);
 
-        var target = Ai.ToGridCoordinates(position);
+        var target = senses.HostilePosition;
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         if (Ai.CanMoveInSpace(owner) && (xform.GridUid is not { } ownGrid || TransformSystem.GetGrid(target) != ownGrid))
         {
-            senses.NoPath = null;
+            Senses.ReportAdvancePath(owner, hostile, target, senses.HostileVisible, true);
             return (true, new Dictionary<string, object>
             {
                 { TargetKey, target },
@@ -50,22 +53,8 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
         if (cancelToken.IsCancellationRequested)
             return (false, null);
 
-        if (path.Result != PathResult.Path || !Tactics.Safe(owner, path, target))
-        {
-            Ai.Log(owner, MobDecisionKind.NoPath, position);
-            if (!senses.HostileVisible && hostile is { } unseen)
-            {
-                Senses.Forget(owner, unseen);
-                return (false, null);
-            }
-
-            senses.NoPath = hostile;
-            senses.NoPathPosition = position;
-            senses.NoPathAt = _timing.CurTime;
-            return (false, null);
-        }
-
-        senses.NoPath = null;
-        return Result(path, target);
+        var found = path.Result == PathResult.Path && Tactics.Safe(owner, path, target);
+        Senses.ReportAdvancePath(owner, hostile, target, senses.HostileVisible, found);
+        return found ? Result(path, target) : (false, null);
     }
 }

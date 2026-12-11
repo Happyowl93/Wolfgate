@@ -2,7 +2,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Makes the mob one body of a hive: one mind for every body of its faction on its grid.</summary>
+/// <summary>Makes the mob one body of a hive: one mind for every body of its group (<see cref="MobGroupKey"/>).</summary>
 [RegisterComponent]
 public sealed partial class MobHiveComponent : Component
 {
@@ -80,7 +80,7 @@ public enum MobHiveMode : byte
 public sealed class MobHiveHostile
 {
     /// <summary>Where a body last saw it.</summary>
-    public MapCoordinates Position;
+    public EntityCoordinates Position = EntityCoordinates.Invalid;
 
     /// <summary>When a body last saw it.</summary>
     public TimeSpan SeenAt;
@@ -89,17 +89,14 @@ public sealed class MobHiveHostile
     public bool Gun;
 }
 
-/// <summary>One hive: the hive bodies of one faction on one grid.</summary>
+/// <summary>One hive: the hive bodies of one group (<see cref="MobGroupKey"/>).</summary>
 public sealed class MobHive
 {
     /// <summary>The hive's id.</summary>
     public int Id;
 
-    /// <summary>The faction every body shares.</summary>
-    public string Faction = string.Empty;
-
-    /// <summary>The grid the hive lives on, or null off-grid.</summary>
-    public EntityUid? Grid;
+    /// <summary>The group every body belongs to.</summary>
+    public MobGroupKey Key;
 
     /// <summary>The live bodies.</summary>
     public readonly List<EntityUid> Members = new();
@@ -117,13 +114,13 @@ public sealed class MobHive
     public readonly Dictionary<EntityUid, MobHiveHostile> Known = new();
 
     /// <summary>A sound or a glimpse a held body had, for one scout to check.</summary>
-    public MapCoordinates Lead = MapCoordinates.Nullspace;
+    public EntityCoordinates Lead = EntityCoordinates.Invalid;
 
     /// <summary>When the lead came in.</summary>
     public TimeSpan LeadAt;
 
     /// <summary>Where the hive last fought.</summary>
-    public MapCoordinates Trail = MapCoordinates.Nullspace;
+    public EntityCoordinates Trail = EntityCoordinates.Invalid;
 
     /// <summary>Until when scouts may be sent to the trail.</summary>
     public TimeSpan TrailUntil;

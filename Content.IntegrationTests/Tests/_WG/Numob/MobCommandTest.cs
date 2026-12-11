@@ -18,7 +18,8 @@ namespace Content.IntegrationTests.Tests._WG.Numob;
 
 /// <summary>
 /// The command API: a numob mob takes a move and finishes it once there, a command runs out, an attack makes the
-/// target known and hostile until it is down, stand down holds the fight, and a command wakes a dormant mob.
+/// target known and hostile until it is down, stand down holds the fight, another issuer's order of lower priority is
+/// refused, and a command wakes a dormant mob.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(MobCommandSystem))]
@@ -225,6 +226,42 @@ public sealed class MobCommandTest
             commands.Clear(mob, "test");
             Assert.That(standDown.IsMet(blackboard), Is.False, "the issuer's clear did not end it");
             Assert.That(commands.MayFight(mob), "a mob with no command may not fight");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task LowerPriorityIsRefusedTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var commands = entMan.System<MobCommandSystem>();
+            var mob = entMan.SpawnEntity(Mob, map.GridCoords);
+            entMan.EnsureComponent<NumobComponent>(mob);
+            var point = new EntityCoordinates(map.MapUid, new Vector2(6f, 0f));
+
+            Assert.That(commands.Command(mob, MobCommand.StandDown(issuer: "surrender", priority: MobCommand.Surrender)));
+            Assert.That(commands.Command(mob, MobCommand.Hold(point, issuer: "encounter", priority: MobCommand.Encounter)), Is.False,
+                "an encounter's order replaced a surrender");
+            Assert.That(commands.TryGetCommand(mob, out var kind, out var issuer));
+            Assert.That(kind, Is.EqualTo(MobCommandKind.StandDown));
+            Assert.That(issuer, Is.EqualTo("surrender"));
+
+            // Its own issuer may replace it at any priority.
+            Assert.That(commands.Command(mob, MobCommand.Hold(point, issuer: "surrender")), "the issuer could not replace its own order");
+            Assert.That(commands.Command(mob, MobCommand.Hold(point, issuer: "encounter", priority: MobCommand.Encounter)),
+                "a higher priority was refused");
+            Assert.That(commands.Command(mob, MobCommand.MoveTo(point, issuer: "director")), Is.False,
+                "a director's order replaced an encounter's");
+            Assert.That(commands.Command(mob, MobCommand.MoveTo(point, issuer: "other", priority: MobCommand.Encounter)),
+                "an equal priority was refused");
+            Assert.That(commands.Kind(mob), Is.EqualTo(MobCommandKind.Move));
         });
 
         await pair.CleanReturnAsync();

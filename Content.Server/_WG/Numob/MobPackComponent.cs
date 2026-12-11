@@ -60,9 +60,12 @@ public sealed partial class MobPackComponent : Component
 
     /// <summary>Where the mob's slot is.</summary>
     [ViewVariables]
-    public MapCoordinates Slot = MapCoordinates.Nullspace;
+    public EntityCoordinates Slot = EntityCoordinates.Invalid;
 
-    /// <summary>The pack leader's bearing from the hostile, which the other slots are spaced from.</summary>
+    /// <summary>
+    /// The pack leader's bearing from the hostile, which the other slots are spaced from, in the frame of the
+    /// leader's remembered hostile position so it turns with the ship.
+    /// </summary>
     [ViewVariables]
     public Angle Base;
 

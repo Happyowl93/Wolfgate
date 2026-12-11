@@ -50,6 +50,24 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            // Stands with its weapon on the target until the hold-up or the warning is answered or runs out.
+            case nameof(WGNpcIntentPhase.Demanding):
+            case nameof(WGNpcIntentPhase.Warning):
+                return Phase(mob) is WGNpcIntentPhase.Demanding or WGNpcIntentPhase.Warning
+                    ? HTNOperatorStatus.Continuing
+                    : HTNOperatorStatus.Finished;
+            case nameof(WGNpcIntentPhase.Taking):
+                Take(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
+    }
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private HTNSystem _htn = default!;
@@ -59,6 +77,14 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a refused hold-up or warning gives the NPC.</summary>
+    public const string AggroOwner = "npc-intent";
+
+    /// <summary>The <see cref="MobCommandSystem"/> issuer of a numob NPC's walk off.</summary>
+    public const string CommandIssuer = "npc-intent";
     [Dependency] private RotateToFaceSystem _rotate = default!;
     [Dependency] private SharedCombatModeSystem _combat = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -160,13 +186,24 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         return ent.Comp.Holds && TryComp(ent, out HTNComponent? htn) && htn.Enabled && _npc.IsAwake(ent, htn);
     }
 
-    /// <summary>Starts an NPC walking for its phase: the intent tree walks a brain that has it, the cavern walker any other.</summary>
+    /// <summary>
+    /// Starts an NPC walking for its phase: the intent tree walks a brain that has it, a numob command walks a numob
+    /// mob (without fighting, for the phase's time), and the cavern walker any other.
+    /// </summary>
     private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to)
     {
-        if (!ent.Comp.Holds)
+        if (ent.Comp.Holds)
+        {
+            if (TryComp(ent, out HTNComponent? htn))
+                _htn.Replan(htn);
+        }
+        else if (_commands.CanCommand(ent))
+        {
+            _commands.Command(ent, MobCommand.MoveTo(to, fight: false,
+                duration: TimeSpan.FromSeconds(ent.Comp.LeaveSeconds), issuer: CommandIssuer));
+        }
+        else
             _walker.WalkTo(ent, to);
-        else if (TryComp(ent, out HTNComponent? htn))
-            _htn.Replan(htn);
     }
 
     /// <summary>Whether an NPC is currently leaving a target alone.</summary>
@@ -588,6 +625,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         var set = _proto.Index(ent.Comp.Set);
         ent.Comp.Cooldowns[target] = _timing.CurTime + TimeSpan.FromSeconds(set.Cooldown);
         _factions.IgnoreEntity(ent.Owner, target);
+        // Untracked hostility, such as a retaliation, goes too; the ignore holds off any claim that stays.
+        _aggro.Release(ent.Owner, target, AggroOwner);
         _factions.DeAggroEntity(ent.Owner, target);
         StopFighting(ent);
     }
@@ -607,11 +646,12 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// Has the NPC stop fighting a target and aim at them. A brain with the intent tree stands still for it
-    /// (<c>WGIntentCoverOperator</c>, by the phase the caller sets); StopFighting replans it.
+    /// (its Demanding and Warning steps, by the phase the caller sets); StopFighting replans it.
     /// </summary>
     private void Hold(Entity<WGNpcIntentComponent> ent, EntityUid target)
     {
         _factions.IgnoreEntity(ent.Owner, target);
+        _aggro.Release(ent.Owner, target, AggroOwner);
         _factions.DeAggroEntity(ent.Owner, target);
         StopFighting(ent);
         _combat.SetInCombatMode(ent, true);
@@ -644,7 +684,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         comp.LastSeen = _timing.CurTime;
 
         if (target is { } enemy)
-            _factions.AggroEntity(ent.Owner, enemy);
+            _aggro.Claim(ent.Owner, enemy, AggroOwner);
 
         // The rest of the gang that was holding the same target takes the fight up too.
         var query = EntityQueryEnumerator<WGNpcIntentComponent>();
@@ -657,7 +697,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
             if (target is { } t)
             {
                 _factions.UnignoreEntity(uid, t);
-                _factions.AggroEntity(uid, t);
+                _aggro.Claim(uid, t, AggroOwner);
             }
 
             other.Active = next;
@@ -699,8 +739,12 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
                 _factions.UnignoreEntity(ent.Owner, held);
         }
 
-        if (comp.LeaveTo is { } to && _walker.MoveTarget(ent) is { } current && current.Equals(to))
-            _walker.Stop(ent);
+        if (comp.LeaveTo is { } to)
+        {
+            _commands.Clear(ent, CommandIssuer);
+            if (_walker.MoveTarget(ent) is { } current && current.Equals(to))
+                _walker.Stop(ent);
+        }
 
         comp.LeaveTo = null;
         comp.WalkedOff = false;

@@ -1,8 +1,9 @@
 # Roots for families that don't use the full WGNumobCompound. Each lists the shared subtrees its family can run, in
-# the same priority order as WGNumobCompound; NumobRequirementsSystem logs any branch the family's traits can't run.
+# the layer order at the top of numob.yml; NumobRequirementsSystem logs any branch the family's traits can't run.
 
-# Livestock: the shared opening (hazards, commands), the herd's wary states, a fight when cornered, then the shared
-# closing. The gun, squad, cover, item, morale and dormant branches are left out.
+# Livestock: the shared opening (hazards, commands that forbid the fight), the herd's wary states, a fight when
+# cornered, then the shared closing (a command's move or hold, then idle). The gun, squad, cover, item, morale and
+# dormant branches are left out.
 - type: htnCompound
   id: WGNumobLivestockCompound
   branches:

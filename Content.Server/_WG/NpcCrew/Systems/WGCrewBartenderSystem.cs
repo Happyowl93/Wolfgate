@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server.Chat.Systems;
 using Content.Server.Chemistry.Components;
+using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Chat;
 using Content.Shared.Chemistry.Components;
@@ -48,6 +49,23 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     {
         range = null;
         return Goal(mob, out goal);
+    }
+
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            case nameof(WGCrewBartenderStage.Mix):
+                return MobJobSystem.Until(Mix(mob));
+            case nameof(WGCrewBartenderStage.Serve):
+                Serve(mob);
+                break;
+            case nameof(WGCrewBartenderStage.Collect):
+                Collect(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
     }
 
     [Dependency] private ChatSystem _chat = default!;

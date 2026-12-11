@@ -2,6 +2,7 @@
 using System.Numerics;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.NPC.HTN;
 using Content.Server.Radio.EntitySystems;
@@ -45,7 +46,7 @@ public sealed partial class WGCrewTest
                 if (inventory.TryGetSlotEntity(crew, name, out var ammo))
                     SEntMan.DeleteEntity(ammo.Value);
             }
-            Assert.That(weapons.AmmoCount(gun), Is.Zero);
+            Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun), Is.Zero);
             Assert.That(weapons.TryReloadOrSwitch(crew), Is.False);
             Assert.That(Server.System<SharedHandsSystem>().TryGetActiveItem(crew, out _), Is.False);
         });

@@ -47,11 +47,37 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            case nameof(WGCrewWorkStage.FetchTool):
+                FetchTool(mob);
+                break;
+            case nameof(WGCrewWorkStage.Mend):
+                return MobJobSystem.Until(Mend(mob));
+            case nameof(WGCrewWorkStage.Rebuild):
+                return MobJobSystem.Until(Rebuild(mob));
+            case nameof(WGCrewWorkStage.Take):
+                Take(mob);
+                break;
+            case nameof(WGCrewWorkStage.Unload):
+                Unload(mob);
+                break;
+            case nameof(WGCrewWorkStage.Feed):
+                Feed(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
+    }
+
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedToolSystem _tools = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WGCrewEvaSystem _eva = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
@@ -308,7 +334,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             {
                 WGCrewObjectiveKind.Salvage => HasComp<StackComponent>(item),
                 WGCrewObjectiveKind.Loot => HasComp<Content.Shared.Item.ItemComponent>(item),
-                _ => HasComp<BallisticAmmoProviderComponent>(item) && !HasComp<GunComponent>(item) && _weapons.AmmoCount(item) > 0
+                _ => HasComp<BallisticAmmoProviderComponent>(item) && !HasComp<GunComponent>(item) && _mobInventory.GetAmmo(item) > 0
                      || TryComp<Content.Shared.Atmos.Components.GasTankComponent>(item, out var tank) && _eva.IsUsableSpare(item, tank),
             };
             if (!wanted || !HasStandingRoom(item))

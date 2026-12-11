@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -9,6 +10,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>Returns displaced crew to their assigned ship, through the docking ports when it is docked alongside.</summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewReturnOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entities = default!;

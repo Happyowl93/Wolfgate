@@ -67,7 +67,7 @@ public sealed partial class MobWaryComponent : Component
 
     /// <summary>Where the threat was last seen.</summary>
     [ViewVariables]
-    public MapCoordinates ThreatPosition = MapCoordinates.Nullspace;
+    public EntityCoordinates ThreatPosition = EntityCoordinates.Invalid;
 
     /// <summary>When the threat was last seen.</summary>
     [ViewVariables]
@@ -81,7 +81,7 @@ public sealed partial class MobWaryComponent : Component
     [ViewVariables]
     public TimeSpan SampleAt;
 
-    /// <summary>The threat the mob took aggro on to fight it.</summary>
+    /// <summary>The threat the mob fights, claimed as aggro under <see cref="MobWarySystem.WaryAggro"/>.</summary>
     [ViewVariables]
     public EntityUid? Aggroed;
 

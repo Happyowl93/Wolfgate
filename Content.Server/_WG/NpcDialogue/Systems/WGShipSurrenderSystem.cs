@@ -148,7 +148,7 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
     /// </summary>
     private void StandDownCrew(WGEncounterShipState ship)
     {
-        var order = MobCommand.StandDown(issuer: Issuer(ship));
+        var order = MobCommand.StandDown(issuer: Issuer(ship), priority: MobCommand.Surrender);
         EntityUid? anyone = null;
         var crew = EntityQueryEnumerator<WGCrewComponent>();
         while (crew.MoveNext(out var uid, out var member))

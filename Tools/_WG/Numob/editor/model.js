@@ -37,6 +37,8 @@ export function familyComponents(state, familyId) {
       if (entry && entry.type) components.add(entry.type);
     }
   }
+  // A family matched by a whitelist of components can count on its members having them.
+  for (const name of (family.data.whitelist && family.data.whitelist.components) || []) components.add(name);
   return components;
 }
 

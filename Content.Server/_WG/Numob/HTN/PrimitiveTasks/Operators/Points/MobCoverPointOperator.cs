@@ -15,7 +15,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
     [Dependency] private IRobustRandom _random = default!;
     private MobBarkSystem _bark = default!;
     private MobCoverSystem _cover = default!;
-    private MobOrderSystem _order = default!;
+    private MobSquadSystem _squad = default!;
     private SharedMapSystem _map = default!;
 
     /// <summary>Set on the plan when the point is a new pick, so it is remembered only if the plan runs.</summary>
@@ -37,7 +37,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
         base.Initialize(sysManager);
         _bark = sysManager.GetEntitySystem<MobBarkSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _map = sysManager.GetEntitySystem<SharedMapSystem>();
     }
 
@@ -77,12 +77,12 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
 
         _cover.Claim(gridUid, _map.LocalToTile(gridUid, grid, target), owner, cover.ClaimTime);
         if (Mode is CoverPointMode.Flank or CoverPointMode.Approach)
-            _order.RequestSupport(owner);
+            _squad.RequestSupport(owner);
 
         if (Mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear)
         {
-            _order.StartMove(owner);
-            _order.EndWait(owner);
+            _squad.StartMove(owner);
+            _squad.EndWait(owner);
         }
 
         if (Mode == CoverPointMode.Flank && EntManager.TryGetComponent<MobFlankComponent>(owner, out var flank))

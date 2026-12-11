@@ -10,6 +10,7 @@ using Robust.Shared.Map;
 namespace Content.Server._WG.CavernEncounters.HTN;
 
 /// <summary>Takes whoever is leading the surveyor out as the one he follows, for as long as the plan runs.</summary>
+[NumobRequires(typeof(WGCavernSurveyorComponent))]
 public sealed partial class WGCavernSurveyorLeaderOperator : HTNOperator
 {
     private WGCavernSurveyorSystem _surveyors = default!;

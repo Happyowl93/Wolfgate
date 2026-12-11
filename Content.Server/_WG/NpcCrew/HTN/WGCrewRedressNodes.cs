@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
@@ -13,6 +14,7 @@ namespace Content.Server._WG.NpcCrew.HTN;
 /// something no person holds. Not while he is down, fighting, in a medic's hands, on a break or on a job. A piece he
 /// sets out for and doesn't get is left a while.
 /// </summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewFindKitOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
@@ -64,6 +66,7 @@ public sealed partial class WGCrewFindKitOperator : HTNOperator
 }
 
 /// <summary>Takes the piece from where it lies and puts it back on, a suit's helmet with the suit.</summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewWearOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;

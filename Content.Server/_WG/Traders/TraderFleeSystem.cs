@@ -37,7 +37,7 @@ public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
 
     void IMobJob.GoalStarted(EntityUid mob) => BeginRun(mob);
 
-    void IMobJob.GoalEnded(EntityUid mob) => EndRun(mob);
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end) => EndRun(mob);
 
     /// <summary>
     /// Blackboard key the trader's HTN walks to.

@@ -36,9 +36,9 @@ public sealed partial class MobCommandComponent : Component
     [ViewVariables]
     public string? Issuer;
 
-    /// <summary>Whether the attack target was given the mob as aggro, to take back when the command ends.</summary>
+    /// <summary>How much the command outranks another issuer's; see <see cref="MobCommand.Priority"/>.</summary>
     [ViewVariables]
-    public bool Aggro;
+    public int Priority;
 
     /// <summary>Since when the point has had no path from the mob. Zero while it has one.</summary>
     [ViewVariables]
@@ -88,7 +88,10 @@ public enum MobCommandEnd : byte
     Failed,
 }
 
-/// <summary>A command to give a mob. Build one with the static methods.</summary>
+/// <summary>
+/// A command to give a mob. Build one with the static methods. A running command refuses another issuer's of lower
+/// <see cref="Priority"/>; one of equal or higher priority, or from the same issuer, replaces it.
+/// </summary>
 public readonly record struct MobCommand(
     MobCommandKind Kind,
     EntityCoordinates Point,
@@ -96,31 +99,41 @@ public readonly record struct MobCommand(
     float Range,
     bool Fight,
     TimeSpan Duration,
-    string? Issuer)
+    string? Issuer,
+    int Priority = MobCommand.Director)
 {
+    /// <summary>A director's or a mob's own routine order: anything else may replace it.</summary>
+    public const int Director = 0;
+
+    /// <summary>An encounter's order to its mobs, such as a response team sent after a threat.</summary>
+    public const int Encounter = 10;
+
+    /// <summary>A surrender: nothing else moves the mob until it is taken back.</summary>
+    public const int Surrender = 100;
+
     /// <summary>Go to a point, fighting on the way unless <paramref name="fight"/> is off.</summary>
-    public static MobCommand MoveTo(EntityCoordinates point, float range = 1.5f, bool fight = true, TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.Move, point, null, range, fight, duration, issuer);
+    public static MobCommand MoveTo(EntityCoordinates point, float range = 1.5f, bool fight = true, TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.Move, point, null, range, fight, duration, issuer, priority);
 
     /// <summary>Go to a point without stopping to fight.</summary>
-    public static MobCommand Retreat(EntityCoordinates point, float range = 1.5f, TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.Retreat, point, null, range, false, duration, issuer);
+    public static MobCommand Retreat(EntityCoordinates point, float range = 1.5f, TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.Retreat, point, null, range, false, duration, issuer, priority);
 
     /// <summary>Hold a point: go there, fight what comes, and come back.</summary>
-    public static MobCommand Hold(EntityCoordinates point, float range = 2f, TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.Hold, point, null, range, true, duration, issuer);
+    public static MobCommand Hold(EntityCoordinates point, float range = 2f, TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.Hold, point, null, range, true, duration, issuer, priority);
 
     /// <summary>Keep within range of someone.</summary>
-    public static MobCommand Follow(EntityUid target, float range = 3f, TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.Follow, EntityCoordinates.Invalid, target, range, true, duration, issuer);
+    public static MobCommand Follow(EntityUid target, float range = 3f, TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.Follow, EntityCoordinates.Invalid, target, range, true, duration, issuer, priority);
 
     /// <summary>Go after someone, wherever they are, until they are down.</summary>
-    public static MobCommand Attack(EntityUid target, TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.Attack, EntityCoordinates.Invalid, target, 1.5f, true, duration, issuer);
+    public static MobCommand Attack(EntityUid target, TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.Attack, EntityCoordinates.Invalid, target, 1.5f, true, duration, issuer, priority);
 
     /// <summary>Stop fighting and stand still.</summary>
-    public static MobCommand StandDown(TimeSpan duration = default, string? issuer = null)
-        => new(MobCommandKind.StandDown, EntityCoordinates.Invalid, null, 0f, false, duration, issuer);
+    public static MobCommand StandDown(TimeSpan duration = default, string? issuer = null, int priority = Director)
+        => new(MobCommandKind.StandDown, EntityCoordinates.Invalid, null, 0f, false, duration, issuer, priority);
 }
 
 /// <summary>Raised on a mob when its command ends, for the issuer to follow up.</summary>

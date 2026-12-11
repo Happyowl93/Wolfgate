@@ -16,11 +16,15 @@ public sealed partial class MobWarySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the aggro a wary mob takes to fight its threat.</summary>
+    public const string WaryAggro = "numob-wary";
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
 
@@ -37,8 +41,7 @@ public sealed partial class MobWarySystem : EntitySystem
 
     private void OnShutdown(Entity<MobWaryComponent> ent, ref ComponentShutdown args)
     {
-        if (ent.Comp.Aggroed is { } aggroed)
-            _faction.DeAggroEntity(ent.Owner, aggroed);
+        _aggro.ReleaseAll(ent.Owner, WaryAggro);
     }
 
     private void OnDamageChanged(Entity<MobWaryComponent> ent, ref DamageChangedEvent args)
@@ -50,7 +53,7 @@ public sealed partial class MobWarySystem : EntitySystem
         if (origin == ent.Owner
             || !Exists(origin)
             || !_mobState.IsAlive(ent)
-            || _faction.IsEntityFriendly(ent.Owner, origin))
+            || _ai.IsAlly(ent.Owner, origin))
             return;
 
         ent.Comp.ProvokedUntil = _timing.CurTime + ent.Comp.HoldTime;
@@ -80,7 +83,7 @@ public sealed partial class MobWarySystem : EntitySystem
         if (!TryComp<MobWaryComponent>(uid, out var wary) || wary.State == MobWaryState.Calm)
             return false;
 
-        position = wary.ThreatPosition;
+        position = _ai.ToMap(wary.ThreatPosition);
         return position.MapId != MapId.Nullspace;
     }
 
@@ -89,7 +92,7 @@ public sealed partial class MobWarySystem : EntitySystem
     {
         var now = _timing.CurTime;
         ent.Comp.Threat = threat;
-        ent.Comp.ThreatPosition = position;
+        ent.Comp.ThreatPosition = _ai.Anchor(position);
         ent.Comp.LastSeen = now;
 
         if (react)
@@ -148,7 +151,7 @@ public sealed partial class MobWarySystem : EntitySystem
             && senses.HostileDistance < seenDistance)
         {
             seen = hostile;
-            seenPosition = senses.HostilePosition;
+            seenPosition = _ai.ToMap(senses.HostilePosition);
             seenDistance = senses.HostileDistance;
         }
 
@@ -164,7 +167,7 @@ public sealed partial class MobWarySystem : EntitySystem
                 react *= wary.RushScale;
 
             wary.Threat = seen;
-            wary.ThreatPosition = seenPosition;
+            wary.ThreatPosition = _ai.Anchor(seenPosition);
             wary.LastSeen = now;
             wary.SampleDistance = seenDistance;
             wary.SampleAt = now;
@@ -209,10 +212,11 @@ public sealed partial class MobWarySystem : EntitySystem
 
                 break;
             case MobWaryState.Flee:
+                var threatAt = _ai.ToMap(wary.ThreatPosition);
                 var away = seen != null
                     ? seenDistance
-                    : wary.ThreatPosition.MapId == own.MapId
-                        ? (wary.ThreatPosition.Position - own.Position).Length()
+                    : threatAt.MapId == own.MapId
+                        ? (threatAt.Position - own.Position).Length()
                         : float.MaxValue;
 
                 if (away >= wary.RunDistance || seen == null && now - wary.LastSeen > wary.HoldTime)
@@ -269,9 +273,7 @@ public sealed partial class MobWarySystem : EntitySystem
         if (!TryComp<MobWaryComponent>(uid, out var wary))
             return;
 
-        if (wary.Aggroed is { } aggroed)
-            _faction.DeAggroEntity(uid, aggroed);
-
+        _aggro.ReleaseAll(uid, WaryAggro);
         wary.Aggroed = null;
         wary.State = MobWaryState.Calm;
         wary.StateSince = _timing.CurTime;
@@ -309,14 +311,14 @@ public sealed partial class MobWarySystem : EntitySystem
 
         if (wary.Aggroed is { } old)
         {
-            _faction.DeAggroEntity(ent.Owner, old);
+            _aggro.Release(ent.Owner, old, WaryAggro);
             _senses.Forget(ent, old);
             wary.Aggroed = null;
         }
 
         wary.State = state;
         wary.StateSince = now;
-        _ai.Log(ent, MobDecisionKind.Wary, wary.ThreatPosition, (float) state);
+        _ai.Log(ent, MobDecisionKind.Wary, _ai.ToMap(wary.ThreatPosition), (float) state);
 
         switch (state)
         {
@@ -336,7 +338,7 @@ public sealed partial class MobWarySystem : EntitySystem
             case MobWaryState.Fight:
                 if (wary.Threat is { } threat && Exists(threat))
                 {
-                    _faction.AggroEntity(ent.Owner, threat);
+                    _aggro.Claim(ent.Owner, threat, WaryAggro);
                     wary.Aggroed = threat;
                 }
 
@@ -362,11 +364,11 @@ public sealed partial class MobWarySystem : EntitySystem
             if (ally.Owner == ent.Owner
                 || ally.Comp.State >= ent.Comp.State
                 || !_mobState.IsAlive(ally)
-                || !_faction.IsEntityFriendly(ent.Owner, ally.Owner)
+                || !_ai.IsAlly(ent.Owner, ally.Owner)
                 || !_senses.CanSee(_transform.GetMapCoordinates(ally), own))
                 continue;
 
-            Startle(ally, ent.Comp.Threat, ent.Comp.ThreatPosition, react, false);
+            Startle(ally, ent.Comp.Threat, _ai.ToMap(ent.Comp.ThreatPosition), react, false);
         }
     }
 }

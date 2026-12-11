@@ -39,7 +39,8 @@
         targetKey: WGIntentDestination
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
-      operator: !type:WGIntentTakeOperator
+      operator: !type:MobJobStepOperator
+        job: Intent
   # A hold-up or a warning: it stands with its weapon on them until that is answered.
   - preconditions:
     - !type:MobJobPrecondition
@@ -49,4 +50,5 @@
       - Warning
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGIntentCoverOperator
+      operator: !type:MobJobStepOperator
+        job: Intent

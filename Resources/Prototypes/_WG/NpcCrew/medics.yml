@@ -95,144 +95,28 @@
   - type: WGCrewMedic
     rank: Surgeon
 
-# A medic with a patient. WGCrewMedicSystem picks the patient and lets them go; each branch is what they need of him
+# A medic with a patient. WGCrewMedicSystem picks the patient and lets them go; the step is what they need of him
 # now, read from how things stand (WGCrewMedicSystem.Stage), so a treatment someone else gave or a patient moved by
-# another hand puts him on the right step. No patient, no branch. Carrying comes first so nothing else cuts a carry
-# short.
+# another hand puts him on the right step. No patient, no branch.
 - type: htnCompound
   id: WGCrewMedicCompound
   branches:
-  # The patient is in his arms or in tow: to the bed, drawer, pod or table, and into it.
+  # To the patient or where they go, and the step (WGCrewMedicSystem's Act): the patient in his arms or in tow put in
+  # the bed, drawer, pod or table (Carry); the autodoc stocked, run and emptied (Pod); the surgery a step at a time
+  # (Table); hold of them again after they slipped it (Hold); a downed patient picked up for a free bed or drawer
+  # (TakeIn); a bed patient taken to a free pod (ToPod) or, with none, a free operating table (ToTable); or what can be
+  # done where they lie, the most urgent first (Treat).
   - preconditions:
     - !type:MobJobPrecondition
       job: Medic
       stages:
       - Carry
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicPutDownOperator
-  # The patient is in the autodoc: he stands by it, stocks it, starts its runs and takes them out after.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - Pod
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicAttendPodOperator
-  # The patient is on his operating table: the surgery a step at a time, then back to a bed.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - Table
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicOperateOperator
-  # Taking them somewhere but they slipped his hold: to them, and hold of them again.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - Hold
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicTakeHoldOperator
-  # Paramedic, a downed patient and a free bed (a drawer for the dead): to them, and up into his arms.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - TakeIn
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicTakeInOperator
-  # Surgeon, a bed patient the autodoc could help and a free pod: off the bed with them.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - ToPod
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicToPodOperator
-  # Surgeon, the same patient with no pod free but a free operating table: off the bed with them.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - ToTable
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Medic
-        targetKey: WGCrewMedicDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicToTableOperator
-  # Anything else: to them, and what can be done where they lie, the most urgent first.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Medic
-      stages:
       - Treat
     tasks:
     - !type:HTNPrimitiveTask
@@ -245,4 +129,5 @@
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicTreatOperator
+      operator: !type:MobJobStepOperator
+        job: Medic

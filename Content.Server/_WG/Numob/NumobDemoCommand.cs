@@ -1,5 +1,4 @@
 using Content.Server._NF.StationEvents.Components;
-using Content.Server._WG.NpcCrew.Components;
 using Content.Server.Administration;
 using Content.Server.NPC.HTN;
 using Content.Server.Procedural;
@@ -219,14 +218,14 @@ public sealed class NumobDemoCommand : LocalizedEntityCommands
         return mobs;
     }
 
-    /// <summary>Swaps each NPC mob on the grid, not turrets or crew, for a random one from the list.</summary>
+    /// <summary>Swaps each NPC mob on the grid, not turrets or mobs another module hosts, for a random one from the list.</summary>
     private int SwapMobs(EntityUid grid, List<EntProtoId> mobs)
     {
         var spots = new List<(EntityUid Uid, EntityCoordinates Coordinates)>();
         var query = EntityManager.EntityQueryEnumerator<HTNComponent, MobStateComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out _, out var xform))
         {
-            if (xform.GridUid == grid && !EntityManager.HasComponent<WGCrewComponent>(uid))
+            if (xform.GridUid == grid && !EntityManager.HasComponent<NumobHostedComponent>(uid))
                 spots.Add((uid, xform.Coordinates));
         }
 

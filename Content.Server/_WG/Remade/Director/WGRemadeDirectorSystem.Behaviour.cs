@@ -115,7 +115,7 @@ public sealed partial class WGRemadeDirectorSystem
             return;
         }
 
-        // Going in is its own step once it stands there (EnterVent, run by WGRemadeEnterVentOperator). One that has got
+        // Going in is its own step once it stands there (EnterVent, its Retreat step). One that has got
         // into a fight at the vent's mouth has no plan that reaches the step, and still goes in.
         var at = Transform(vent).Coordinates;
         if (behaviour.Known == null || !Arrived(remade, at, RetreatReach))

@@ -2,10 +2,8 @@ using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
 using Robust.Shared.Player;
 using Content.Shared.Weapons.Ranged.Components;
-using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Mobs.Systems;
 using Content.Server.NPC.Components;
@@ -20,7 +18,10 @@ using System.Linq;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Reloads from real equipment slots and falls back to another weapon when ammunition is exhausted.</summary>
+/// <summary>
+/// Reloads from real equipment slots and falls back to another weapon when ammunition is exhausted. Which slots and
+/// when are the crew's; counting rounds, racking and clearing spent cases are <see cref="MobInventorySystem"/>'s.
+/// </summary>
 public sealed partial class WGCrewWeaponSystem
 {
     [Dependency] private ItemSlotsSystem _slots = default!;
@@ -42,7 +43,7 @@ public sealed partial class WGCrewWeaponSystem
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobGrenadeSystem _grenades = default!;
 
-    private const string MagazineSlot = "gun_magazine";
+    private const string MagazineSlot = MobInventorySystem.MagazineSlot;
     private const float LookupRange = 10f;
     private static readonly TimeSpan ThreatCacheTime = TimeSpan.FromSeconds(0.5);
     private readonly Dictionary<EntityUid, (TimeSpan Until, bool Threat)> _threats = new();
@@ -551,38 +552,6 @@ public sealed partial class WGCrewWeaponSystem
         return null;
     }
 
-    /// <summary>Racks a loaded gun only when its chamber is empty or its bolt is open.</summary>
-    private void ReadyChamber(EntityUid user, EntityUid gun)
-    {
-        if (!TryComp<ChamberMagazineAmmoProviderComponent>(gun, out var chamber))
-            return;
-        if (chamber.BoltClosed == false)
-            _guns.SetBoltClosed(gun, chamber, true, user);
-        else if (_slots.TryGetSlot(gun, "gun_chamber", out var slot)
-                 && (!slot.HasItem || slot.Item is { } round && TryComp<CartridgeAmmoComponent>(round, out var cartridge) && cartridge.Spent))
-        {
-            if (chamber.BoltClosed != null)
-            {
-                _guns.SetBoltClosed(gun, chamber, false, user);
-                _guns.SetBoltClosed(gun, chamber, true, user);
-                return;
-            }
-            RaiseLocalEvent(gun, new UseInHandEvent(user));
-        }
-    }
-
-    /// <summary>Returns the ammunition reported by the item's ordinary provider.</summary>
-    public int AmmoCount(EntityUid item)
-    {
-        var ev = new GetAmmoCountEvent();
-        RaiseLocalEvent(item, ref ev);
-        if (HasComp<ChamberMagazineAmmoProviderComponent>(item)
-            && _slots.TryGetSlot(item, "gun_chamber", out var chamber) && chamber.Item is { } round
-            && TryComp<CartridgeAmmoComponent>(round, out var cartridge) && cartridge.Spent)
-            return Math.Max(0, ev.Count - 1);
-        return ev.Count;
-    }
-
     /// <summary>Whether the crewman wearing this gun can reload it: a spare magazine, or never-dry ammo it can refill.</summary>
     private bool FindMagazineForOwner(EntityUid gun)
     {
@@ -604,7 +573,7 @@ public sealed partial class WGCrewWeaponSystem
         foreach (var name in WeaponSlots)
         {
             if (!_inventory.TryGetSlotEntity(owner, name, out var candidate) || candidate == gun
-                || AmmoCount(candidate.Value) <= 0 || !_slots.CanInsert(gun, candidate.Value, owner, slot, swap: true))
+                || _mobInventory.GetAmmo(candidate.Value) <= 0 || !_slots.CanInsert(gun, candidate.Value, owner, slot, swap: true))
                 continue;
             magazine = candidate.Value;
             equipmentSlot = name;
@@ -617,7 +586,7 @@ public sealed partial class WGCrewWeaponSystem
                 continue;
             foreach (var stowed in storage.Container.ContainedEntities)
             {
-                if (AmmoCount(stowed) <= 0 || !_slots.CanInsert(gun, stowed, owner, slot, swap: true))
+                if (_mobInventory.GetAmmo(stowed) <= 0 || !_slots.CanInsert(gun, stowed, owner, slot, swap: true))
                     continue;
                 magazine = stowed;
                 equipmentSlot = name;
@@ -635,28 +604,33 @@ public sealed partial class WGCrewWeaponSystem
         if (!TryComp<WGCrewWeaponComponent>(uid, out var weapon) || weapon.Drawn is not { } gun
             || !IsDrawn(uid) || !HasComp<GunComponent>(gun))
             return false;
-        if (AmmoCount(gun) > 0)
+        if (_mobInventory.GetAmmo(gun) > 0)
         {
-            ReadyChamber(uid, gun);
+            _mobInventory.Rack(uid, gun);
             return true;
         }
 
-        if (TryComp<WGCrewComponent>(uid, out var crew) && crew.InfiniteAmmo && Refill(gun))
+        if (TryComp<WGCrewComponent>(uid, out var crew) && crew.InfiniteAmmo)
         {
-            EntityManager.System<WGCrewSpeechSystem>().Say(uid, "reload");
-            ReadyChamber(uid, gun);
-            return AmmoCount(gun) > 0;
+            // Spent shells still fill a pump gun's tube until they are racked out.
+            _mobInventory.ClearSpent(uid, gun);
+            if (Refill(gun))
+            {
+                EntityManager.System<WGCrewSpeechSystem>().Say(uid, "reload");
+                _mobInventory.Rack(uid, gun);
+                return _mobInventory.GetAmmo(gun) > 0;
+            }
         }
 
         if (FindMagazine(uid, gun, out var magazine, out var equipmentSlot, out var rig)
             && SwapMagazine(uid, gun, magazine, equipmentSlot, rig))
         {
             EntityManager.System<WGCrewSpeechSystem>().Say(uid, "reload");
-            ReadyChamber(uid, gun);
-            return AmmoCount(gun) > 0;
+            _mobInventory.Rack(uid, gun);
+            return _mobInventory.GetAmmo(gun) > 0;
         }
 
-        Unwield(uid, gun);
+        _mobInventory.Unwield(uid, gun);
         RemCompDeferred<NPCRangedCombatComponent>(uid);
         if (TryComp<HTNComponent>(uid, out var htn))
             EntityManager.System<HTNSystem>().Replan(htn);

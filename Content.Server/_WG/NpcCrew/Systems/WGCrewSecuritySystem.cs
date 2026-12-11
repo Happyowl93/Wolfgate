@@ -30,8 +30,11 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
     [Dependency] private WGCrewSystem _crews = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private WGCrewCommsSystem _comms = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     private float _timer;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crewman's boarding rule gives him on a visitor.</summary>
+    public const string AggroOwner = "crew-security";
 
     // Scratch collections for the 1 Hz sweep, cleared at the start of each pass.
     private readonly HashSet<(EntityUid Crew, EntityUid Visitor)> _present = new();
@@ -41,9 +44,8 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
     private readonly Dictionary<EntityUid, List<EntityUid>> _people = new();
     private readonly Stack<List<EntityUid>> _peopleLists = new();
     private readonly List<KeyValuePair<(EntityUid Grid, string Group, EntityUid Visitor), TimeSpan>> _dockScratch = new();
-    private readonly List<(EntityUid Crew, EntityUid Visitor)> _staleHostiles = new();
+    private readonly List<EntityUid> _claimed = new();
     private readonly HashSet<(EntityUid Crew, EntityUid Visitor)> _boarders = new();
-    private readonly HashSet<(EntityUid Crew, EntityUid Visitor)> _ownedHostiles = new();
     private readonly Dictionary<(EntityUid Grid, string Group, EntityUid Visitor), TimeSpan> _hostileDocks = new();
 
     /// <summary>Strangers a Warn crew has noticed aboard: when their time to leave runs out, and whether it has.</summary>
@@ -54,15 +56,22 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         _warned.TryGetValue((grid, group, visitor), out var warning) && warning.Turned;
 
     /// <summary>Whether the crew member has a visitor explicitly marked hostile by its boarding rule.</summary>
-    public bool HasThreat(EntityUid crew) => _ownedHostiles.Any(pair => pair.Crew == crew);
+    public bool HasThreat(EntityUid crew) => _aggro.HasAny(crew, AggroOwner);
 
     /// <summary>Whether the current security rule explicitly targets this visitor.</summary>
-    public bool IsHostileVisitor(EntityUid crew, EntityUid visitor) => _ownedHostiles.Contains((crew, visitor));
+    public bool IsHostileVisitor(EntityUid crew, EntityUid visitor) => _aggro.Has(crew, visitor, AggroOwner);
 
     /// <summary>Whether any crewman standing on this grid holds a visitor hostile under its boarding rule.</summary>
-    public bool OwnsHostile(EntityUid grid, EntityUid visitor) =>
-        _ownedHostiles.Any(pair => pair.Visitor == visitor && !TerminatingOrDeleted(pair.Crew)
-            && Transform(pair.Crew).GridUid == grid);
+    public bool OwnsHostile(EntityUid grid, EntityUid visitor)
+    {
+        var query = EntityQueryEnumerator<WGCrewSecurityComponent, MobAggroComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var xform))
+        {
+            if (xform.GridUid == grid && _aggro.Has(uid, visitor, AggroOwner))
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Explicit docking hostility overrides faction friendship for the current ship threat.</summary>
     public bool IsHostileDockingTarget(EntityUid grid, string group, EntityUid visitor) =>
@@ -123,11 +132,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         var boarding = BoardingResponse(uid, visitor, rules);
         if (boarding == WGCrewSecurityResponse.Hostile)
         {
-            // Hostility a numob alert gave is taken over, so the alert running out doesn't end it.
-            if (!TryComp<FactionExceptionComponent>(uid, out var exceptions) || !exceptions.Hostiles.Any(target => target == visitor)
-                || _senses.TakeAggro(uid, visitor))
-                _ownedHostiles.Add((uid, visitor));
-            _factions.AggroEntity(uid, visitor);
+            _aggro.Claim(uid, visitor, AggroOwner);
             var answered = new WGCrewAttackAnsweredEvent(crew.Group, visitor, Sighting: true);
             RaiseLocalEvent(grid, ref answered);
         }
@@ -150,11 +155,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
     /// <summary>Re-evaluates visitors after a policy edit without retaining hostility introduced by the old rule.</summary>
     public void Reset(EntityUid crew)
     {
-        foreach (var pair in _ownedHostiles.Where(pair => pair.Crew == crew).ToArray())
-        {
-            _factions.DeAggroEntity(crew, pair.Visitor);
-            _ownedHostiles.Remove(pair);
-        }
+        _aggro.ReleaseAll(crew, AggroOwner);
         _boarders.RemoveWhere(pair => pair.Crew == crew);
         if (TryComp<WGCrewComponent>(crew, out var member) && Transform(crew).GridUid is { } grid)
         {
@@ -211,8 +212,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
             && TryComp<CompanyComponent>(other, out var visitorCompany))
             return WGCompanyFamily.Same(company.CompanyName, visitorCompany.CompanyName);
         return TryComp<NpcFactionMemberComponent>(crew, out var faction)
-            && TryComp<NpcFactionMemberComponent>(other, out var visitorFaction)
-            && faction.Factions.Intersect(visitorFaction.Factions).Any();
+            && _factions.IsMemberOfAny(other, faction.Factions);
     }
 
     /// <summary>Whether the system commanding the crewman's ship welcomes someone; false where no such system answers.</summary>
@@ -334,19 +334,16 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         }
         LastWarnings(seen);
         CheckWarnings(strangers, seen);
-        if (_ownedHostiles.Count > 0)
+        // A visitor no longer aboard, or a crewman no longer on guard, ends the rule's hostility.
+        var claims = EntityQueryEnumerator<WGCrewComponent, MobAggroComponent>();
+        while (claims.MoveNext(out var uid, out _, out _))
         {
-            _staleHostiles.Clear();
-            foreach (var pair in _ownedHostiles)
+            _claimed.Clear();
+            _aggro.GetTargets(uid, AggroOwner, _claimed);
+            foreach (var visitor in _claimed)
             {
-                if (!present.Contains(pair))
-                    _staleHostiles.Add(pair);
-            }
-            foreach (var pair in _staleHostiles)
-            {
-                if (!TerminatingOrDeleted(pair.Crew))
-                    _factions.DeAggroEntity(pair.Crew, pair.Visitor);
-                _ownedHostiles.Remove(pair);
+                if (!present.Contains((uid, visitor)))
+                    _aggro.Release(uid, visitor, AggroOwner);
             }
         }
         _boarders.RemoveWhere(pair => !present.Contains(pair));

@@ -5,16 +5,27 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>A numob operator. It plans only when the mob has every component the operator requires.</summary>
+/// <summary>
+/// A numob operator. It plans only when the mob has every component the operator requires and the node is not held
+/// back for the mob by <see cref="HoldRetry"/>.
+/// </summary>
 public abstract partial class MobOperator : HTNOperator
 {
     [Dependency] private IEntityManager _requiresEntManager = default!;
+    private MobErrandSystem _retries = default!;
 
     private readonly List<Type> _required = new();
+
+    /// <summary>This node's own key in the retry store, so two nodes never hold each other back.</summary>
+    private readonly object _retryKey = new();
+
+    /// <summary>The key <see cref="HoldRetry"/> holds the node back under; nodes that share one hold back together.</summary>
+    protected virtual object RetryKey => _retryKey;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
+        _retries = sysManager.GetEntitySystem<MobErrandSystem>();
         _required.Clear();
         NumobRequirements.Collect(this, _required);
     }
@@ -29,6 +40,9 @@ public abstract partial class MobOperator : HTNOperator
                 return (false, null);
         }
 
+        if (!_retries.MayRetry(owner, RetryKey))
+            return (false, null);
+
         return await PlanMob(blackboard, cancelToken);
     }
 
@@ -37,5 +51,20 @@ public abstract partial class MobOperator : HTNOperator
         CancellationToken cancelToken)
     {
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true, null));
+    }
+
+    /// <summary>
+    /// Keeps this node from planning for the mob for a while, after it found nothing or its plan failed. Planning may
+    /// call it: the hold is a memo only this node reads.
+    /// </summary>
+    protected void HoldRetry(EntityUid owner, TimeSpan wait)
+    {
+        _retries.HoldRetry(owner, RetryKey, wait);
+    }
+
+    /// <summary>Whether the plan is shutting down because one of its steps failed, for use in <c>PlanShutdown</c>.</summary>
+    protected static bool PlanFailed(NPCBlackboard blackboard)
+    {
+        return blackboard.ContainsKey(NumobBlackboard.PlanFailed);
     }
 }

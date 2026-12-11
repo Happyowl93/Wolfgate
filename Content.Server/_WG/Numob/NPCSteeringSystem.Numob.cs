@@ -1,5 +1,4 @@
 using System.Numerics;
-using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared.Movement.Components;
@@ -21,7 +20,7 @@ public sealed partial class NPCSteeringSystem
     /// <summary>Makes a mob on a walking search walk in place of sprinting, unless it is in combat or senses a hostile.</summary>
     private void MobSearchWalk(EntityUid uid, InputMoverComponent mover)
     {
-        if (HasComp<WGCrewComponent>(uid))
+        if (HasComp<NumobHostedComponent>(uid))
             return;
 
         // Cleared before any return, so turning numob off or ending a search leaves no walk input behind.

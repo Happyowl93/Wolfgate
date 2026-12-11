@@ -15,7 +15,8 @@
       - Eat
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:TraderDevourEatOperator
+      operator: !type:MobJobStepOperator
+        job: TraderDevour
   # A body lies in his place: he walks to it.
   - preconditions:
     - !type:MobJobPrecondition

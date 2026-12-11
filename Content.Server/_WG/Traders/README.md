@@ -45,7 +45,6 @@ so they resell for no more, and each sale is recorded as service use.
 
 ### Server
 
-- [`Content.Server/_WG/Traders/HTN/TraderNodes.cs`](HTN/TraderNodes.cs)
 - [`Content.Server/_WG/Traders/IdCardOwnerSystem.cs`](IdCardOwnerSystem.cs)
 - [`Content.Server/_WG/Traders/TraderDevourSystem.cs`](TraderDevourSystem.cs)
 - [`Content.Server/_WG/Traders/TraderEvents.cs`](TraderEvents.cs)

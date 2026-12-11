@@ -42,6 +42,17 @@ public sealed partial class MobHazardSystem : EntitySystem
     private readonly List<Vector2i> _expired = new();
     private TimeSpan _nextSweep;
 
+    /// <summary>
+    /// This tick's tile answers per mob and grid, so a cover search, its wider second pass and the path checks after
+    /// it ask the atmosphere and the anchored entities about each tile once.
+    /// </summary>
+    private readonly Dictionary<(EntityUid Mob, EntityUid Grid, Vector2i Tile), bool> _tileCache = new();
+
+    /// <summary>This tick's air on each asking mob's own tile, which every bad-air check compares against.</summary>
+    private readonly Dictionary<EntityUid, GasMixture?> _ownAir = new();
+
+    private GameTick _cacheTick;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -90,12 +101,25 @@ public sealed partial class MobHazardSystem : EntitySystem
         return Matches(uid, DefaultSet);
     }
 
-    /// <summary>Whether the tile would hurt the mob.</summary>
+    /// <summary>Whether the tile would hurt the mob. Answers hold for the rest of the tick.</summary>
     public bool IsHazard(Entity<MobHazardComponent?> mob, EntityUid grid, Vector2i tile)
     {
         if (!Resolve(mob, ref mob.Comp, false) || !TryComp<MapGridComponent>(grid, out var gridComp))
             return false;
 
+        FreshCache();
+        var key = (mob.Owner, grid, tile);
+        if (_tileCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var hazard = TileHurts((mob.Owner, mob.Comp), grid, gridComp, tile);
+        _tileCache[key] = hazard;
+        return hazard;
+    }
+
+    /// <summary>Learned hurt, a hazard entity anchored on the tile, or harmful air.</summary>
+    private bool TileHurts(Entity<MobHazardComponent> mob, EntityUid grid, MapGridComponent gridComp, Vector2i tile)
+    {
         if (_learned.TryGetValue(grid, out var tiles)
             && tiles.TryGetValue(tile, out var until)
             && _timing.CurTime < until)
@@ -221,6 +245,7 @@ public sealed partial class MobHazardSystem : EntitySystem
             }
 
             mob.Comp.RecentHurt.Clear();
+            _tileCache.Clear();
             return;
         }
 
@@ -232,6 +257,28 @@ public sealed partial class MobHazardSystem : EntitySystem
             tiles.Remove(Oldest(tiles));
 
         tiles[tile] = now + LearnedMemory;
+        _tileCache.Clear();
+    }
+
+    /// <summary>Drops the cached answers once the tick they were asked in is over.</summary>
+    private void FreshCache()
+    {
+        if (_timing.CurTick == _cacheTick)
+            return;
+
+        _cacheTick = _timing.CurTick;
+        _tileCache.Clear();
+        _ownAir.Clear();
+    }
+
+    /// <summary>The air on the mob's own tile, read once a tick.</summary>
+    private GasMixture? OwnAir(EntityUid mob)
+    {
+        FreshCache();
+        if (!_ownAir.TryGetValue(mob, out var air))
+            _ownAir[mob] = air = _atmos.GetTileMixture((mob, null));
+
+        return air;
     }
 
     /// <summary>Adds the tile to the mob's recent hurt and says whether enough tiles were hurt lately.</summary>
@@ -286,7 +333,7 @@ public sealed partial class MobHazardSystem : EntitySystem
             && TryComp<TemperatureComponent>(mob, out var temperature)
             && HurtsAt(temperature, air.Temperature)
             && (temperature.TakingDamage
-                || !(_atmos.GetTileMixture((mob, null)) is { TotalMoles: >= MinMoles } ownAir
+                || !(OwnAir(mob) is { TotalMoles: >= MinMoles } ownAir
                     && HurtsAt(temperature, ownAir.Temperature))))
             return true;
 
@@ -299,7 +346,7 @@ public sealed partial class MobHazardSystem : EntitySystem
 
         // Only a mob in good air avoids bad pressure, or on a vacuum rock every tile would be a hazard.
         return HurtsAt(mob, barotrauma, pressure)
-            && _atmos.GetTileMixture((mob, null)) is { } own
+            && OwnAir(mob) is { } own
             && !HurtsAt(mob, barotrauma, own.Pressure);
     }
 
@@ -367,5 +414,7 @@ public sealed partial class MobHazardSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
         _learned.Clear();
+        _tileCache.Clear();
+        _ownAir.Clear();
     }
 }

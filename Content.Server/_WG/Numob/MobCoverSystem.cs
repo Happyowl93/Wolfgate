@@ -24,7 +24,7 @@ public sealed partial class MobCoverSystem : EntitySystem
     [Dependency] private SharedGunSystem _gun = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private const CollisionGroup BulletMask = CollisionGroup.Impassable | CollisionGroup.BulletImpassable;
@@ -127,7 +127,7 @@ public sealed partial class MobCoverSystem : EntitySystem
         _lookup.GetEntitiesInRange(own, range, _allies);
         foreach (var ally in _allies)
         {
-            if (ally.Owner != owner && _mobState.IsAlive(ally) && _faction.IsEntityFriendly(owner, ally.Owner))
+            if (ally.Owner != owner && _mobState.IsAlive(ally) && _ai.IsAlly(owner, ally.Owner))
                 into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(ally)).Position);
         }
 
@@ -155,7 +155,7 @@ public sealed partial class MobCoverSystem : EntitySystem
             if (ally.Owner != owner
                 && ally.Comp.HostileVisible
                 && _mobState.IsAlive(ally)
-                && _faction.IsEntityFriendly(owner, ally.Owner))
+                && _ai.IsAlly(owner, ally.Owner))
                 into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(ally)).Position);
         }
     }

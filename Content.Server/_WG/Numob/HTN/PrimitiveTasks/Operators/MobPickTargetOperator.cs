@@ -42,10 +42,10 @@ public sealed partial class MobPickTargetOperator : MobOperator
         EntityCoordinates coordinates;
         if (senses.HostileVisible)
             coordinates = new EntityCoordinates(target, Vector2.Zero);
-        else if (senses.HostilePosition.MapId != MapId.Nullspace)
-            coordinates = _ai.ToGridCoordinates(senses.HostilePosition);
-        else if (senses.LastSeenPosition.MapId != MapId.Nullspace)
-            coordinates = _ai.ToGridCoordinates(senses.LastSeenPosition);
+        else if (_ai.ToMap(senses.HostilePosition).MapId != MapId.Nullspace)
+            coordinates = senses.HostilePosition;
+        else if (_ai.ToMap(senses.LastSeenPosition).MapId != MapId.Nullspace)
+            coordinates = senses.LastSeenPosition;
         else
             return (false, null);
 

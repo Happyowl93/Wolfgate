@@ -12,7 +12,6 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
-using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -44,8 +43,11 @@ public sealed class MobGrenadeSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private MobWindowCareSystem _windowCare = default!;
@@ -75,8 +77,8 @@ public sealed class MobGrenadeSystem : EntitySystem
     /// <summary>Within this of the thrower's line a mob the throw spares is in the grenade's way.</summary>
     private const float LineClearance = 0.75f;
 
-    /// <summary>When each group, on each grid, may next throw.</summary>
-    private readonly Dictionary<(EntityUid Grid, string Group), TimeSpan> _cooldowns = new();
+    /// <summary>When each group may next throw.</summary>
+    private readonly Dictionary<MobGroupKey, TimeSpan> _cooldowns = new();
 
     /// <summary>When each mob may next look for somewhere to throw.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _nextTry = new();
@@ -118,9 +120,9 @@ public sealed class MobGrenadeSystem : EntitySystem
         at = default;
         var now = _timing.CurTime;
         if (_nextTry.TryGetValue(uid, out var next) && now < next
-            || !MayThrow(uid, out var attempt)
+            || !MayThrow(uid, out _, out var group)
             || Transform(uid).GridUid is not { } grid
-            || OnCooldown(grid, attempt.Group, now))
+            || OnCooldown(group, now))
             return false;
 
         // Taking one up off the floor frees a hand of itself; one already in hand needs none.
@@ -154,30 +156,32 @@ public sealed class MobGrenadeSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Whether the mob may throw at all now, and what its family says about the throw.</summary>
-    private bool MayThrow(EntityUid uid, out MobGrenadeAttemptEvent attempt)
+    /// <summary>
+    /// Whether the mob may throw at all now, what its family says about the throw, and the group whose throws share a
+    /// cooldown: its <see cref="MobGroupKey"/>, under the name the family gave if it named one. A mob in no group
+    /// is a group of its own.
+    /// </summary>
+    private bool MayThrow(EntityUid uid, out MobGrenadeAttemptEvent attempt, out MobGroupKey group)
     {
         attempt = new MobGrenadeAttemptEvent();
+        group = default;
         if (HasComp<ActorComponent>(uid) || HasComp<MobArmedGrenadeComponent>(uid) || !_mobs.IsAlive(uid)
             || !_npcCombat.CanNpcShoot(uid))
             return false;
 
         RaiseLocalEvent(uid, ref attempt);
-        attempt.Group ??= DefaultGroup(uid);
+        group = _groups.TryGetKey(uid, out var key)
+            ? key
+            : new MobGroupKey(Transform(uid).GridUid ?? EntityUid.Invalid, uid.ToString());
+        if (attempt.Group is { } name)
+            group = group with { Name = name };
+
         return !attempt.Cancelled;
     }
 
-    /// <summary>A mob's group when its family names none: its faction.</summary>
-    private string DefaultGroup(EntityUid uid)
+    private bool OnCooldown(MobGroupKey group, TimeSpan now)
     {
-        return TryComp<NpcFactionMemberComponent>(uid, out var member) && member.Factions.Count > 0
-            ? member.Factions.Select(faction => faction.Id).Min()!
-            : uid.ToString();
-    }
-
-    private bool OnCooldown(EntityUid grid, string? group, TimeSpan now)
-    {
-        return group != null && _cooldowns.TryGetValue((grid, group), out var ready) && now < ready;
+        return _cooldowns.TryGetValue(group, out var ready) && now < ready;
     }
 
     /// <summary>
@@ -192,7 +196,7 @@ public sealed class MobGrenadeSystem : EntitySystem
             || (now - senses.LastSeen).TotalSeconds < rules.MinUnseen)
             return;
 
-        _targets.Add(new MobGrenadeTarget(hostile, senses.LastSeenPosition));
+        _targets.Add(new MobGrenadeTarget(hostile, _ai.ToMap(senses.LastSeenPosition)));
     }
 
     /// <summary>Whether a hostile is worth a grenade: on the thrower's grid, near, standing and no grenade on its way.</summary>
@@ -399,13 +403,13 @@ public sealed class MobGrenadeSystem : EntitySystem
         MapCoordinates? targetPosition = null)
     {
         if (!TryComp<OnUseTimerTriggerComponent>(grenade, out var timer) || !IsGrenade(grenade)
-            || Transform(uid).GridUid is not { } grid || !Carries(uid, grenade, out var slot)
-            || TerminatingOrDeleted(target) || !MayThrow(uid, out var attempt))
+            || Transform(uid).GridUid == null || !Carries(uid, grenade, out var slot)
+            || TerminatingOrDeleted(target) || !MayThrow(uid, out var attempt, out var group))
             return false;
 
         // A mob of the same group who planned in the same moment may have thrown first.
         var now = _timing.CurTime;
-        if (OnCooldown(grid, attempt.Group, now))
+        if (OnCooldown(group, now))
             return false;
 
         var aimed = new MobGrenadeTarget(target, targetPosition ?? _xform.GetMapCoordinates(target));
@@ -423,7 +427,7 @@ public sealed class MobGrenadeSystem : EntitySystem
         var active = _hands.GetActiveItem(uid);
         var wielded = WieldedItem(uid);
         if (wielded != null && !_hands.IsHolding(uid, grenade, out _))
-            Unwield(uid, wielded.Value);
+            _mobInventory.Unwield(uid, wielded.Value);
         if (!TakeInHand(uid, grenade, slot))
         {
             Regrip(uid, active, wielded != null);
@@ -439,40 +443,16 @@ public sealed class MobGrenadeSystem : EntitySystem
         armed.Grenade = grenade;
         armed.At = at;
         armed.Target = target;
-        armed.TargetPosition = aimed.Position;
+        armed.TargetPosition = _ai.Anchor(aimed.Position);
         armed.Rules = rules;
         armed.ThrowTime = now + TimeSpan.FromSeconds(cook);
         armed.Regrip = active == grenade ? null : active;
         armed.Rewield = wielded != null;
-        if (attempt.Group != null)
-            _cooldowns[(grid, attempt.Group)] = now + TimeSpan.FromSeconds(rules.GroupCooldown);
+        _cooldowns[group] = now + TimeSpan.FromSeconds(rules.GroupCooldown);
         var hold = now + TimeSpan.FromSeconds(timer.Delay + 0.5f);
         if (!_blastHolds.TryGetValue(target, out var held) || held < hold)
             _blastHolds[target] = hold;
         return true;
-    }
-
-    /// <summary>
-    /// Frees the second hand at once. Unwielding only queues the grip's placeholder for deletion, which would keep
-    /// the hand full for the rest of the tick.
-    /// </summary>
-    private void Unwield(EntityUid uid, EntityUid item)
-    {
-        if (!TryComp<WieldableComponent>(item, out var wield) || !wield.Wielded)
-            return;
-
-        _wieldable.TryUnwield(item, wield, uid, force: true);
-        var grips = new List<EntityUid>();
-        foreach (var held in _hands.EnumerateHeld(uid))
-        {
-            if (TryComp<VirtualItemComponent>(held, out var virt) && virt.BlockingEntity == item)
-                grips.Add(held);
-        }
-
-        foreach (var grip in grips)
-        {
-            Del(grip);
-        }
     }
 
     /// <summary>Takes the item it had ready back in its active hand, and in both if it was wielded.</summary>
@@ -568,7 +548,7 @@ public sealed class MobGrenadeSystem : EntitySystem
             return true;
         }
 
-        var target = new MobGrenadeTarget(armed.Target, armed.TargetPosition);
+        var target = new MobGrenadeTarget(armed.Target, _ai.ToMap(armed.TargetPosition));
         if (TryFindLanding(uid, target, armed.Grenade, rules, out var landing, timer.TimeRemaining))
         {
             armed.At = landing;

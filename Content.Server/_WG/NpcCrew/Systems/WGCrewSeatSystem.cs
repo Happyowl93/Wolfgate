@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.HTN;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Cockpit;
 using Content.Shared._WG.NpcCrew;
@@ -21,6 +22,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
     [Dependency] private SharedBuckleSystem _buckle = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IGameTiming _timing = default!;
 
@@ -44,6 +46,9 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
 
     /// <summary>How long a chair he couldn't reach or work from is passed over.</summary>
     private static readonly TimeSpan AvoidTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>The reject list of chairs he set out for and never reached, only passed over when he walks to one.</summary>
+    private const string UnreachableKind = "WGCrewSeatWalk";
 
     private readonly HashSet<Entity<StrapComponent>> _straps = new();
 
@@ -157,7 +162,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (!_interaction.InRangeUnobstructed(uid, console))
         {
             _buckle.Unbuckle((uid, buckle), uid);
-            comp.Unusable[seat] = _timing.CurTime + AvoidTime;
+            _errands.Reject(uid, seat, AvoidTime);
             return false;
         }
 
@@ -183,9 +188,22 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
     }
 
     /// <summary>
+    /// As a new walk to a chair starts: the chair he set out for last time and never reached is passed over for a
+    /// while.
+    /// </summary>
+    public void EndMissedWalk(EntityUid uid)
+    {
+        if (!TryComp<WGCrewSeatComponent>(uid, out var comp) || comp.Walking is not { } missed)
+            return;
+
+        _errands.Reject(uid, missed, AvoidTime, UnreachableKind);
+        comp.Walking = null;
+    }
+
+    /// <summary>
     /// The free chair nearest the console within <see cref="SeatReach"/> of it, with a clear line to it. With
     /// <paramref name="walk"/>, a chair he set out for and never reached is passed over too. None while he waits out
-    /// being unbuckled.
+    /// being unbuckled. Changes nothing, so planning may call it.
     /// </summary>
     public bool TryFindSeat(EntityUid uid, EntityUid console, bool walk, out EntityUid seat)
     {
@@ -199,21 +217,12 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (TerminatingOrDeleted(console) || Transform(console) is not { GridUid: { } grid } consoleXform)
             return false;
 
-        var now = _timing.CurTime;
         var comp = CompOrNull<WGCrewSeatComponent>(uid);
-        if (comp != null)
-        {
-            if (now < comp.SitAgainAfter)
-                return false;
+        if (comp != null && _timing.CurTime < comp.SitAgainAfter)
+            return false;
 
-            Expire(comp.Unreachable, now);
-            Expire(comp.Unusable, now);
-            if (walk && comp.Walking is { } missed && !SeatWalkRunning(uid))
-            {
-                comp.Unreachable[missed] = now + AvoidTime;
-                comp.Walking = null;
-            }
-        }
+        // A walk he set out on that is no longer running missed its chair; EndMissedWalk records it as the next walk starts.
+        var missed = walk && comp?.Walking is { } walking && !SeatWalkRunning(uid) ? walking : (EntityUid?) null;
 
         var there = _transform.GetWorldPosition(consoleXform);
         var best = float.MaxValue;
@@ -224,7 +233,8 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             var xform = Transform(strap);
             if (xform.GridUid != grid || !strapComp.Enabled || strapComp.Position != StrapPosition.Stand
                 || !HasComp<WGCockpitSeatComponent>(strap) || !SeatFree(uid, strap, strapComp, out var bump)
-                || comp != null && (comp.Unusable.ContainsKey(strap) || walk && comp.Unreachable.ContainsKey(strap)))
+                || _errands.RejectedFor(uid, strap)
+                || walk && (strap == missed || _errands.RejectedFor(uid, strap, UnreachableKind)))
                 continue;
 
             // A loose office chair rolls off when the hull is hit; a bolted one is taken first. A pilot takes a gunner's
@@ -302,17 +312,5 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         }
 
         return false;
-    }
-
-    private static void Expire(Dictionary<EntityUid, TimeSpan> avoided, TimeSpan now)
-    {
-        if (avoided.Count == 0)
-            return;
-
-        foreach (var (seat, until) in avoided)
-        {
-            if (until <= now)
-                avoided.Remove(seat);
-        }
     }
 }

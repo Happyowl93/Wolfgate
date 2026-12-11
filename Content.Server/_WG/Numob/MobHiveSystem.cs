@@ -1,7 +1,6 @@
 using System.Linq;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
-using Content.Shared.NPC.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -9,11 +8,16 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// Runs each hive as one mind: shares what any body sees, sends a capped few bodies at each hostile, holds the rest,
-/// spares hurt bodies and pulls the whole hive back once it has lost too many.
+/// spares hurt bodies and pulls the whole hive back once it has lost too many. A hive is every body of one group
+/// (<see cref="MobGroupSystem"/>). Each body is pulled back by its own <see cref="MobHiveComponent.WithdrawHurt"/>;
+/// the hive-wide numbers combine the bodies' own like a squad's: the whole hive pulls back by the lowest
+/// <see cref="MobHiveComponent.WithdrawShare"/> and for the longest <see cref="MobHiveComponent.RetreatTime"/>, and
+/// the rest are the bodies' mean.
 /// </summary>
 public sealed partial class MobHiveSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private MobGroupSystem _registry = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NumobSystem _ai = default!;
@@ -38,18 +42,38 @@ public sealed partial class MobHiveSystem : EntitySystem
 
         SubscribeLocalEvent<MobHiveComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MobHiveComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<MobHiveComponent, MobGroupChangedEvent>(OnGroupChanged);
     }
 
     private void OnStartup(Entity<MobHiveComponent> ent, ref ComponentStartup args)
     {
+        _registry.Track(ent);
         _joining.Add(ent);
     }
 
     private void OnShutdown(Entity<MobHiveComponent> ent, ref ComponentShutdown args)
     {
+        Leave(ent);
+        _registry.Untrack(ent);
+    }
+
+    /// <summary>Moves a body whose group changed to the hive of its new group.</summary>
+    private void OnGroupChanged(Entity<MobHiveComponent> ent, ref MobGroupChangedEvent args)
+    {
+        Leave(ent);
+        _joining.Add(ent);
+    }
+
+    private void Leave(Entity<MobHiveComponent> ent)
+    {
         _joining.Remove(ent);
         if (_hives.TryGetValue(ent.Comp.Hive, out var hive))
             hive.Members.Remove(ent);
+
+        ent.Comp.Hive = 0;
+        ent.Comp.SentAt = null;
+        ent.Comp.ScoutUntil = TimeSpan.Zero;
+        ent.Comp.Withdrawing = false;
     }
 
     /// <summary>Gets the hive the body belongs to.</summary>
@@ -57,23 +81,6 @@ public sealed partial class MobHiveSystem : EntitySystem
     {
         hive = null;
         return TryComp<MobHiveComponent>(uid, out var body) && body.Hive != 0 && _hives.TryGetValue(body.Hive, out hive);
-    }
-
-    /// <summary>Moves the places the hives on a moving grid remember along with it.</summary>
-    public void Carry(EntityUid grid, MobCarrySystem carry, GridPose pose)
-    {
-        foreach (var hive in _hives.Values)
-        {
-            if (hive.Grid != grid)
-                continue;
-
-            carry.Carry(ref hive.Lead, pose);
-            carry.Carry(ref hive.Trail, pose);
-            foreach (var hostile in hive.Known.Values)
-            {
-                carry.Carry(ref hostile.Position, pose);
-            }
-        }
     }
 
     /// <summary>Whether the hive wants this body pulled back, to spare it or because the whole hive retreats.</summary>
@@ -122,18 +129,16 @@ public sealed partial class MobHiveSystem : EntitySystem
         }
     }
 
-    /// <summary>Puts the body in the hive of its faction and home grid, or starts one.</summary>
+    /// <summary>Puts the body in the hive of its group, or starts one. A body in no group joins none.</summary>
     private void Join(Entity<MobHiveComponent> ent)
     {
-        if (!TryComp<NpcFactionMemberComponent>(ent, out var member) || member.Factions.Count == 0)
+        if (!_registry.TryGetKey(ent, out var key))
             return;
 
-        var faction = member.Factions.Select(f => f.Id).Min()!;
-        var grid = CompOrNull<MobLeashComponent>(ent)?.HomeGrid ?? Transform(ent).GridUid;
         MobHive? found = null;
         foreach (var hive in _hives.Values)
         {
-            if (hive.Faction == faction && hive.Grid == grid)
+            if (hive.Key == key)
             {
                 found = hive;
                 break;
@@ -142,7 +147,7 @@ public sealed partial class MobHiveSystem : EntitySystem
 
         if (found == null)
         {
-            found = new MobHive { Id = ++_nextHive, Faction = faction, Grid = grid };
+            found = new MobHive { Id = ++_nextHive, Key = key };
             _hives[found.Id] = found;
         }
 
@@ -151,9 +156,41 @@ public sealed partial class MobHiveSystem : EntitySystem
         ent.Comp.Hive = found.Id;
     }
 
+    /// <summary>The hive-wide settings, combined from every body's own; see the class summary.</summary>
+    private MobHiveComponent Combine(MobHive hive)
+    {
+        var settings = new MobHiveComponent { WithdrawShare = float.MaxValue, MaxShare = 0f, RetreatTime = TimeSpan.Zero };
+        float bodies = 0f, gunBonus = 0f, maxCommitted = 0f, scouts = 0f, memory = 0f, trail = 0f;
+        foreach (var member in hive.Members)
+        {
+            var body = Comp<MobHiveComponent>(member);
+            settings.WithdrawShare = MathF.Min(settings.WithdrawShare, body.WithdrawShare);
+            if (body.RetreatTime > settings.RetreatTime)
+                settings.RetreatTime = body.RetreatTime;
+
+            bodies += body.BodiesPerHostile;
+            gunBonus += body.GunBonus;
+            maxCommitted += body.MaxCommitted;
+            scouts += body.Scouts;
+            settings.MaxShare += body.MaxShare;
+            memory += (float) body.Memory.TotalSeconds;
+            trail += (float) body.TrailTime.TotalSeconds;
+        }
+
+        var count = Math.Max(1, hive.Members.Count);
+        settings.BodiesPerHostile = (int) MathF.Round(bodies / count);
+        settings.GunBonus = (int) MathF.Round(gunBonus / count);
+        settings.MaxCommitted = (int) MathF.Round(maxCommitted / count);
+        settings.Scouts = (int) MathF.Round(scouts / count);
+        settings.MaxShare /= count;
+        settings.Memory = TimeSpan.FromSeconds(memory / count);
+        settings.TrailTime = TimeSpan.FromSeconds(trail / count);
+        return settings;
+    }
+
     private void UpdateHive(MobHive hive, TimeSpan now)
     {
-        var settings = Comp<MobHiveComponent>(hive.Members[0]);
+        var settings = Combine(hive);
         Gather(hive, settings, now);
 
         if (hive.Mode == MobHiveMode.Hunt
@@ -195,7 +232,7 @@ public sealed partial class MobHiveSystem : EntitySystem
 
             foreach (var entry in senses.Known)
             {
-                if (!entry.Visible || entry.Position.MapId == MapId.Nullspace)
+                if (!entry.Visible || !entry.Position.IsValid(EntityManager))
                     continue;
 
                 if (!hive.Known.TryGetValue(entry.Uid, out var known))
@@ -221,7 +258,7 @@ public sealed partial class MobHiveSystem : EntitySystem
 
             if (_senses.TryGetAlert(member, out var heard, out var kind) && kind != MobAlertKind.Contact)
             {
-                hive.Lead = heard;
+                hive.Lead = _ai.Anchor(heard);
                 hive.LeadAt = now;
                 _senses.ClearAlert(member);
             }
@@ -260,7 +297,7 @@ public sealed partial class MobHiveSystem : EntitySystem
             var busy = senses?.Hostile != null || body.SentAt != null || now < body.ScoutUntil;
             if (body.Withdrawing)
             {
-                if (_ai.Hurt(member) < settings.WithdrawHurt - 0.15f)
+                if (_ai.Hurt(member) < body.WithdrawHurt - 0.15f)
                     body.Withdrawing = false;
 
                 continue;
@@ -273,7 +310,7 @@ public sealed partial class MobHiveSystem : EntitySystem
             }
 
             if (!HasComp<ActiveNPCComponent>(member)
-                || _ai.Hurt(member) >= settings.WithdrawHurt
+                || _ai.Hurt(member) >= body.WithdrawHurt
                 || TryComp<MobDormantComponent>(member, out var dormant) && !dormant.Awake)
                 continue;
 
@@ -285,7 +322,7 @@ public sealed partial class MobHiveSystem : EntitySystem
         foreach (var member in hive.Members)
         {
             var body = Comp<MobHiveComponent>(member);
-            if (spare == 0 || body.Withdrawing || _ai.Hurt(member) < settings.WithdrawHurt)
+            if (spare == 0 || body.Withdrawing || _ai.Hurt(member) < body.WithdrawHurt)
                 continue;
 
             if (CompOrNull<MobSensesComponent>(member)?.Hostile == null && body.SentAt == null)
@@ -314,11 +351,12 @@ public sealed partial class MobHiveSystem : EntitySystem
                 Send(member, hostile, known, now);
             }
 
-            while (have < want && committed < cap && TakeNearest(known.Position) is { } picked)
+            var position = _ai.ToMap(known.Position);
+            while (have < want && committed < cap && TakeNearest(position) is { } picked)
             {
                 Comp<MobHiveComponent>(picked).SentAt = hostile;
                 Send(picked, hostile, known, now);
-                _ai.Log(picked, MobDecisionKind.HiveSend, known.Position);
+                _ai.Log(picked, MobDecisionKind.HiveSend, position);
                 have++;
                 committed++;
             }
@@ -326,20 +364,22 @@ public sealed partial class MobHiveSystem : EntitySystem
 
         if (hive.Known.Count == 0)
         {
-            if (now - hive.LeadAt <= LeadTime && hive.Lead.MapId != MapId.Nullspace && committed < cap
-                && TakeNearest(hive.Lead) is { } scout)
+            var lead = _ai.ToMap(hive.Lead);
+            if (now - hive.LeadAt <= LeadTime && lead.MapId != MapId.Nullspace && committed < cap
+                && TakeNearest(lead) is { } scout)
             {
-                Scout(scout, hive.Lead, now);
-                hive.Lead = MapCoordinates.Nullspace;
+                Scout(scout, lead, now);
+                hive.Lead = EntityCoordinates.Invalid;
                 committed++;
             }
 
-            if (!hive.TrailSent && now < hive.TrailUntil && hive.Trail.MapId != MapId.Nullspace)
+            var trail = _ai.ToMap(hive.Trail);
+            if (!hive.TrailSent && now < hive.TrailUntil && trail.MapId != MapId.Nullspace)
             {
                 hive.TrailSent = true;
-                for (var i = 0; i < settings.Scouts && committed < cap && TakeNearest(hive.Trail) is { } trailScout; i++)
+                for (var i = 0; i < settings.Scouts && committed < cap && TakeNearest(trail) is { } trailScout; i++)
                 {
-                    Scout(trailScout, hive.Trail, now);
+                    Scout(trailScout, trail, now);
                     committed++;
                 }
             }
@@ -387,7 +427,7 @@ public sealed partial class MobHiveSystem : EntitySystem
     private void Send(EntityUid uid, EntityUid hostile, MobHiveHostile known, TimeSpan now)
     {
         if (TryComp<MobSensesComponent>(uid, out var senses))
-            _senses.Tell((uid, senses), known.Position, null, hostile, now);
+            _senses.Tell((uid, senses), _ai.ToMap(known.Position), null, hostile, now);
     }
 
     /// <summary>Sends a body to look at a position.</summary>

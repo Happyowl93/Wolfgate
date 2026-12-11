@@ -1,5 +1,3 @@
-using Content.Shared.Whitelist;
-
 namespace Content.Server._WG.Numob;
 
 /// <summary>Lets a mob find, take, use and throw items.</summary>
@@ -17,16 +15,23 @@ public sealed partial class MobItemUseComponent : Component
     /// <summary>How long the mob skips an item it failed to take or use.</summary>
     [DataField]
     public TimeSpan RejectTime = TimeSpan.FromSeconds(20);
+}
 
-    /// <summary>Item searches that found nothing, with when each may be tried again.</summary>
-    [ViewVariables]
-    public Dictionary<EntityWhitelist, TimeSpan> FailedSearches = new();
+/// <summary>Where an item search looks, checked in this order.</summary>
+[Flags]
+public enum MobItemSources : byte
+{
+    None = 0,
 
-    /// <summary>The item the mob last failed to take or use.</summary>
-    [ViewVariables]
-    public EntityUid? Rejected;
+    /// <summary>The mob's hands.</summary>
+    Held = 1 << 0,
 
-    /// <summary>The mob skips <see cref="Rejected"/> until this time.</summary>
-    [ViewVariables]
-    public TimeSpan RejectedUntil;
+    /// <summary>What the mob wears, and bags in it two levels deep.</summary>
+    Worn = 1 << 1,
+
+    /// <summary>The nearest loose item in sight, within the mob's search range. Needs <see cref="MobItemUseComponent"/>.</summary>
+    Ground = 1 << 2,
+
+    Carried = Held | Worn,
+    All = Held | Worn | Ground,
 }

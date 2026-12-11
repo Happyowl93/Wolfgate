@@ -20,8 +20,8 @@ public sealed class MobSearchState
     public EntityUid Grid;
     /// <summary>The tile the search spreads from.</summary>
     public Vector2i OriginTile;
-    /// <summary>Where the hostile was last seen or heard.</summary>
-    public MapCoordinates Origin;
+    /// <summary>Where the hostile was last seen or heard, on <see cref="Grid"/>.</summary>
+    public EntityCoordinates Origin;
 
     /// <summary>Set by a loud alert, which sends more searchers and makes them run.</summary>
     public bool Loud;
@@ -37,7 +37,7 @@ public sealed class MobSearchState
     /// <summary>Reachable tiles around the origin with their step count, built on first use.</summary>
     public List<(Vector2i Tile, int Step)>? Field;
 
-    /// <summary>Direction the hostile was moving when it was lost, or zero.</summary>
+    /// <summary>Direction the hostile was moving when it was lost, in the grid's frame, or zero.</summary>
     public System.Numerics.Vector2 Heading;
 
     /// <summary>Tiles some member has already looked at.</summary>
@@ -55,16 +55,19 @@ public sealed partial class MobSearchSystem : EntitySystem
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobSquadSystem _squad = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private PathfindingSystem _pathfinding = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly Vector2i[] Directions = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
+    private static readonly TimeSpan EndInterval = TimeSpan.FromSeconds(0.5);
+
     private readonly Dictionary<int, MobSearchState> _searches = new();
     private readonly List<int> _expired = new();
+    private readonly List<Entity<MobSearchComponent>> _ending = new();
     private int _nextId;
+    private TimeSpan _nextEnd;
 
     public override void Initialize()
     {
@@ -73,13 +76,25 @@ public sealed partial class MobSearchSystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
     }
 
-    /// <summary>Moves the origin of every search on a ship that moved.</summary>
-    public void Carry(EntityUid grid, MobCarrySystem carry, GridPose pose)
+    /// <summary>Takes awake mobs whose part in a search is over out of it, so asking about a search changes nothing.</summary>
+    public override void Update(float frameTime)
     {
-        foreach (var state in _searches.Values)
+        var now = _timing.CurTime;
+        if (!_ai.Running || now < _nextEnd)
+            return;
+
+        _nextEnd = now + EndInterval;
+        _ending.Clear();
+        var query = EntityQueryEnumerator<MobSearchComponent, ActiveNPCComponent>();
+        while (query.MoveNext(out var uid, out var search, out _))
         {
-            if (state.Grid == grid)
-                carry.Carry(ref state.Origin, pose);
+            if (search.Search != 0 && (now >= search.Until || !_searches.ContainsKey(search.Search)))
+                _ending.Add((uid, search));
+        }
+
+        foreach (var ent in _ending)
+        {
+            End(ent);
         }
     }
 
@@ -97,8 +112,8 @@ public sealed partial class MobSearchSystem : EntitySystem
         {
             if (now >= other.Until
                 || other.Grid != gridUid
-                || (other.Origin.Position - origin.Position).Length() > ent.Comp.MergeRange
-                || other.Members.Count > 0 && other.Members[0] != ent.Owner && !_faction.IsEntityFriendly(ent.Owner, other.Members[0]))
+                || (_ai.ToMap(other.Origin).Position - origin.Position).Length() > ent.Comp.MergeRange
+                || other.Members.Count > 0 && other.Members[0] != ent.Owner && !_ai.IsAlly(ent.Owner, other.Members[0]))
                 continue;
 
             state = other;
@@ -119,12 +134,12 @@ public sealed partial class MobSearchSystem : EntitySystem
                 Id = ++_nextId,
                 Grid = gridUid,
                 OriginTile = _map.WorldToTile(gridUid, grid, origin.Position),
-                Origin = origin,
+                Origin = _transform.ToCoordinates(gridUid, origin),
                 Until = now + TimeSpan.FromSeconds(_random.NextFloat(ent.Comp.DurationMin, ent.Comp.DurationMax)),
             };
             state.Expires = state.Until;
             if (TryComp<MobSensesComponent>(ent, out var senses) && (now - senses.LostAt).TotalSeconds <= ent.Comp.HeadingMemory)
-                state.Heading = senses.LostHeading;
+                state.Heading = _ai.AnchorDirection(state.Origin, _ai.ToWorldDirection(senses.LostPosition, senses.LostHeading));
 
             _searches[state.Id] = state;
             _bark.TryBark(ent, MobBarkKind.Search);
@@ -164,18 +179,13 @@ public sealed partial class MobSearchSystem : EntitySystem
         _ai.Log(ent, ent.Comp.Role == MobSearchRole.Search ? MobDecisionKind.SearchJoin : MobDecisionKind.HoldJoin, origin, state.Id);
     }
 
-    /// <summary>Gets the mob's current search, ending its part in it once its time is up.</summary>
+    /// <summary>Gets the mob's current search while its part in it lasts. The update ends a part that is over.</summary>
     public bool TryGetSearch(Entity<MobSearchComponent> ent, [NotNullWhen(true)] out MobSearchState? state)
     {
         state = null;
-        if (ent.Comp.Search == 0)
-            return false;
-
-        if (_timing.CurTime < ent.Comp.Until && _searches.TryGetValue(ent.Comp.Search, out state))
-            return true;
-
-        End(ent);
-        return false;
+        return ent.Comp.Search != 0
+            && _timing.CurTime < ent.Comp.Until
+            && _searches.TryGetValue(ent.Comp.Search, out state);
     }
 
     /// <summary>Takes the mob out of its search.</summary>

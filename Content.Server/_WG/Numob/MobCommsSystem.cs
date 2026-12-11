@@ -9,14 +9,17 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Sends a mob's report of a hostile to a few allies out of earshot and braces the rest.</summary>
+/// <summary>
+/// Sends a mob's report of a hostile to a few allies out of earshot and braces the rest. The net is the caller's group
+/// (<see cref="MobGroupKey"/>): only its members hear the report, and the net cap counts only them.
+/// </summary>
 public sealed partial class MobCommsSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private AudioSystem _audio = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private SharedJammerSystem _jammer = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -61,7 +64,7 @@ public sealed partial class MobCommsSystem : EntitySystem
         var report = new MobCommsReport
         {
             At = now + comms.Delay,
-            Position = position,
+            Position = _ai.Anchor(position),
             Spotted = spotted,
             Aggro = aggro,
         };
@@ -87,7 +90,9 @@ public sealed partial class MobCommsSystem : EntitySystem
     private void Send(Entity<MobCommsComponent> ent, MobSensesComponent senses, MobCommsReport report, TimeSpan now)
     {
         var hostile = report.Spotted ?? report.Aggro;
-        if (hostile == null || ent.Comp.Jammable && Jammed(ent))
+        var position = _ai.ToMap(report.Position);
+        if (hostile == null || position.MapId == MapId.Nullspace || ent.Comp.Jammable && Jammed(ent)
+            || !_groups.TryGetKey(ent, out var net))
             return;
 
         var own = _transform.GetMapCoordinates(ent);
@@ -103,7 +108,8 @@ public sealed partial class MobCommsSystem : EntitySystem
                 || comms.Kind != ent.Comp.Kind
                 || xform.MapID != own.MapId
                 || grid != null && xform.GridUid != grid
-                || !_faction.IsEntityFriendly(ent.Owner, uid))
+                || !_groups.TryGetKey(uid, out var key) || key != net
+                || !_ai.IsAlly(ent.Owner, uid))
                 continue;
 
             if (comms.RespondingTo == hostile && IsResponding(comms, allySenses, now))
@@ -128,15 +134,15 @@ public sealed partial class MobCommsSystem : EntitySystem
                 slots--;
                 comms.RespondingTo = hostile;
                 comms.RespondUntil = now + allySenses.AlertMemory;
-                _senses.Tell((uid, allySenses), report.Position, report.Aggro, report.Spotted, now);
-                _ai.Log(uid, MobDecisionKind.Responding, report.Position);
+                _senses.Tell((uid, allySenses), position, report.Aggro, report.Spotted, now);
+                _ai.Log(uid, MobDecisionKind.Responding, position);
                 continue;
             }
 
             _senses.Brace(allySenses, now + ent.Comp.BraceTime);
         }
 
-        _ai.Log(ent, MobDecisionKind.Report, report.Position);
+        _ai.Log(ent, MobDecisionKind.Report, position);
     }
 
     /// <summary>Whether the ally is free to be sent: awake, not fighting, alerted, fleeing or surrendered.</summary>

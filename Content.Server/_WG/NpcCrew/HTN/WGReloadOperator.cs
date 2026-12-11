@@ -1,4 +1,6 @@
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -6,6 +8,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>Reloads an empty crew weapon before selecting ranged combat, with a finite-ammunition fallback.</summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGReloadOperator : HTNOperator
 {
     private WGCrewWeaponSystem _weapons = default!;

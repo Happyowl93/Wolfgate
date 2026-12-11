@@ -1,0 +1,203 @@
+using System.Linq;
+using Content.Shared.GameTicking;
+using Content.Shared.NPC.Components;
+using Robust.Shared.Timing;
+
+namespace Content.Server._WG.Numob;
+
+/// <summary>The side a mob fights for and the grid it serves. Squads, hives, grenade cooldowns and comms nets group by it.</summary>
+/// <param name="Grid">The mob's home grid, or <see cref="EntityUid.Invalid"/> off any grid.</param>
+/// <param name="Name">The side: the mob's lowest faction ID, unless its family names another.</param>
+public readonly record struct MobGroupKey(EntityUid Grid, string Name);
+
+/// <summary>
+/// Raised on a mob to resolve its <see cref="MobGroupKey"/>, filled with the defaults: its leash home grid (else the
+/// grid it stands on) and its lowest faction ID. A family may replace either; an empty name puts it in no group.
+/// </summary>
+[ByRefEvent]
+public record struct MobGroupKeyEvent(EntityUid Grid, string Name);
+
+/// <summary>Raised on a tracked mob when its group key changes, so the systems that grouped it move it.</summary>
+[ByRefEvent]
+public readonly record struct MobGroupChangedEvent(MobGroupKey? Old, MobGroupKey? New);
+
+/// <summary>
+/// The one group registry. Resolves each mob's <see cref="MobGroupKey"/> through <see cref="MobGroupKeyEvent"/> and
+/// keeps the tracked mobs (squad members and hive bodies) indexed by it. Keys are re-derived every second, as no event
+/// tells of a faction change, and at once on <see cref="Refresh"/>; a mob whose key changed gets <see cref="MobGroupChangedEvent"/>.
+/// </summary>
+public sealed class MobGroupSystem : EntitySystem
+{
+    [Dependency] private IGameTiming _timing = default!;
+
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
+
+    private readonly Dictionary<EntityUid, TrackedMob> _tracked = new();
+    private readonly Dictionary<MobGroupKey, List<EntityUid>> _members = new();
+    private readonly List<(EntityUid Uid, MobGroupKey? Old, MobGroupKey? New)> _changed = new();
+    private TimeSpan _nextRefresh;
+
+    /// <summary>A tracked mob's last key, and how many systems track it.</summary>
+    private sealed class TrackedMob
+    {
+        public MobGroupKey? Key;
+        public int Refs;
+    }
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+    }
+
+    /// <summary>The mob's group key: its tracked key, else resolved now. False for a mob in no group.</summary>
+    public bool TryGetKey(EntityUid uid, out MobGroupKey key)
+    {
+        if (_tracked.TryGetValue(uid, out var tracked))
+        {
+            key = tracked.Key ?? default;
+            return tracked.Key != null;
+        }
+
+        return TryResolve(uid, out key);
+    }
+
+    /// <summary>Whether both mobs resolve to the same group.</summary>
+    public bool SameGroup(EntityUid a, EntityUid b)
+    {
+        return TryGetKey(a, out var first) && TryGetKey(b, out var second) && first == second;
+    }
+
+    /// <summary>The tracked mobs of a group.</summary>
+    public IReadOnlyList<EntityUid> Members(MobGroupKey key)
+    {
+        return _members.TryGetValue(key, out var members) ? members : Array.Empty<EntityUid>();
+    }
+
+    /// <summary>Starts tracking the mob, or counts one more system tracking it.</summary>
+    public void Track(EntityUid uid)
+    {
+        if (_tracked.TryGetValue(uid, out var tracked))
+        {
+            tracked.Refs++;
+            return;
+        }
+
+        tracked = new TrackedMob { Refs = 1 };
+        if (TryResolve(uid, out var key))
+            tracked.Key = key;
+
+        _tracked[uid] = tracked;
+        Index(uid, tracked.Key);
+    }
+
+    /// <summary>Stops one system's tracking of the mob, dropping it from its group once none track it.</summary>
+    public void Untrack(EntityUid uid)
+    {
+        if (!_tracked.TryGetValue(uid, out var tracked) || --tracked.Refs > 0)
+            return;
+
+        _tracked.Remove(uid);
+        Unindex(uid, tracked.Key);
+    }
+
+    public override void Update(float frameTime)
+    {
+        var now = _timing.CurTime;
+        if (now < _nextRefresh)
+            return;
+
+        _nextRefresh = now + RefreshInterval;
+        _changed.Clear();
+        foreach (var (uid, tracked) in _tracked)
+        {
+            Rederive(uid, tracked);
+        }
+
+        RaiseChanged();
+    }
+
+    /// <summary>Re-derives a tracked mob's key now, for a module that has just changed what its key is made of.</summary>
+    public void Refresh(EntityUid uid)
+    {
+        if (!_tracked.TryGetValue(uid, out var tracked))
+            return;
+
+        _changed.Clear();
+        Rederive(uid, tracked);
+        RaiseChanged();
+    }
+
+    private void Rederive(EntityUid uid, TrackedMob tracked)
+    {
+        MobGroupKey? key = TryResolve(uid, out var resolved) ? resolved : null;
+        if (key == tracked.Key)
+            return;
+
+        _changed.Add((uid, tracked.Key, key));
+        Unindex(uid, tracked.Key);
+        tracked.Key = key;
+        Index(uid, key);
+    }
+
+    /// <summary>Raised after the keys are moved: a handler may track or untrack mobs.</summary>
+    private void RaiseChanged()
+    {
+        foreach (var (uid, old, key) in _changed)
+        {
+            var ev = new MobGroupChangedEvent(old, key);
+            RaiseLocalEvent(uid, ref ev);
+        }
+
+        _changed.Clear();
+    }
+
+    private bool TryResolve(EntityUid uid, out MobGroupKey key)
+    {
+        key = default;
+        if (TerminatingOrDeleted(uid))
+            return false;
+
+        var name = TryComp<NpcFactionMemberComponent>(uid, out var member) && member.Factions.Count > 0
+            ? member.Factions.Select(faction => faction.Id).Min()!
+            : string.Empty;
+        var grid = CompOrNull<MobLeashComponent>(uid)?.HomeGrid ?? Transform(uid).GridUid ?? EntityUid.Invalid;
+        var ev = new MobGroupKeyEvent(grid, name);
+        RaiseLocalEvent(uid, ref ev);
+        if (string.IsNullOrEmpty(ev.Name))
+            return false;
+
+        key = new MobGroupKey(ev.Grid, ev.Name);
+        return true;
+    }
+
+    private void Index(EntityUid uid, MobGroupKey? key)
+    {
+        if (key is not { } found)
+            return;
+
+        if (!_members.TryGetValue(found, out var members))
+        {
+            members = new List<EntityUid>();
+            _members[found] = members;
+        }
+
+        members.Add(uid);
+    }
+
+    private void Unindex(EntityUid uid, MobGroupKey? key)
+    {
+        if (key is not { } found || !_members.TryGetValue(found, out var members))
+            return;
+
+        members.Remove(uid);
+        if (members.Count == 0)
+            _members.Remove(found);
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _tracked.Clear();
+        _members.Clear();
+    }
+}

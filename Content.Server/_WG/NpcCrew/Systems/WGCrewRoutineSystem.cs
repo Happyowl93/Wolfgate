@@ -62,7 +62,7 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
             crew.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(45, 91));
             if (NextPatrolPoint(uid, grid, xform) is not { } point)
                 continue;
-            _crew.SetPost(uid, crew, htn, point);
+            _crew.SetPatrolPoint(uid, crew, htn, point);
             EntityManager.System<WGCrewSpeechSystem>().Say(uid, "patrol");
             EntityManager.System<HTNSystem>().Replan(htn);
         }

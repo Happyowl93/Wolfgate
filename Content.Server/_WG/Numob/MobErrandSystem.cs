@@ -3,9 +3,9 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Keeps mobs off each other's errands. A thing one mob's plan is going for is claimed, and a thing a mob could not
-/// take or use is left alone for a while by every mob. The find, pick up and use nodes under
-/// <c>HTN/PrimitiveTasks/Operators/Errands</c> read and write it.
+/// The one claim, reject and retry store for mobs. A thing one mob's plan is going for is claimed; a thing a mob could
+/// not take or use is left alone for a while, by that mob or by every mob; and a search or node that found nothing is
+/// held back for a while per mob. Errand nodes, item searches, <c>MobOperator</c> retries and crew chores (seats, puddles, outfits) read and write it.
 /// </summary>
 public sealed class MobErrandSystem : EntitySystem
 {
@@ -15,29 +15,35 @@ public sealed class MobErrandSystem : EntitySystem
 
     private readonly Dictionary<EntityUid, (EntityUid Mob, TimeSpan Until)> _claims = new();
     private readonly Dictionary<EntityUid, TimeSpan> _rejected = new();
-    private readonly Dictionary<(EntityUid Mob, string Search), TimeSpan> _searches = new();
+    private readonly Dictionary<(EntityUid Mob, EntityUid Target, string Kind), TimeSpan> _rejectedFor = new();
+    private readonly Dictionary<(EntityUid Mob, object Key), TimeSpan> _holds = new();
     private readonly List<EntityUid> _stale = new();
-    private readonly List<(EntityUid, string)> _staleSearches = new();
+    private readonly List<(EntityUid, EntityUid, string)> _staleFor = new();
+    private readonly List<(EntityUid, object)> _staleHolds = new();
     private TimeSpan _nextPrune;
 
-    /// <summary>Whether the mob may go for the target: nobody else has claimed it and it is not being left alone.</summary>
+    /// <summary>
+    /// Whether the mob may go for the target: nobody else has claimed it and neither every mob nor this one is
+    /// leaving it alone.
+    /// </summary>
     public bool Free(EntityUid mob, EntityUid target)
     {
-        var now = _timing.CurTime;
-        if (_rejected.TryGetValue(target, out var until) && now < until)
-            return false;
+        return !Rejected(mob, target) && !ClaimedByOther(mob, target);
+    }
 
-        return !_claims.TryGetValue(target, out var claim) || claim.Mob == mob || now >= claim.Until;
+    /// <summary>Whether another mob's claim on the target still stands.</summary>
+    public bool ClaimedByOther(EntityUid mob, EntityUid target)
+    {
+        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && _timing.CurTime < claim.Until;
     }
 
     /// <summary>Claims the target for the mob, unless another mob's claim on it still stands.</summary>
     public void Claim(EntityUid mob, EntityUid target, TimeSpan time)
     {
-        var now = _timing.CurTime;
-        if (_claims.TryGetValue(target, out var claim) && claim.Mob != mob && now < claim.Until)
+        if (ClaimedByOther(mob, target))
             return;
 
-        _claims[target] = (mob, now + time);
+        _claims[target] = (mob, _timing.CurTime + time);
     }
 
     /// <summary>Drops the mob's claim on the target.</summary>
@@ -54,17 +60,49 @@ public sealed class MobErrandSystem : EntitySystem
             _rejected[target] = _timing.CurTime + time;
     }
 
-    /// <summary>Whether the mob may run the named search again, after one that found nothing.</summary>
-    public bool MaySearch(EntityUid mob, string search)
+    /// <summary>
+    /// Has one mob leave the target alone for a while. A <paramref name="kind"/> keeps a separate list that only
+    /// callers naming it read; <see cref="Free"/> reads the default one.
+    /// </summary>
+    public void Reject(EntityUid mob, EntityUid target, TimeSpan time, string kind = "")
     {
-        return !_searches.TryGetValue((mob, search), out var until) || _timing.CurTime >= until;
+        if (time > TimeSpan.Zero)
+            _rejectedFor[(mob, target, kind)] = _timing.CurTime + time;
     }
 
-    /// <summary>Holds the mob's named search back for a while, after it found nothing.</summary>
-    public void SearchFailed(EntityUid mob, string search, TimeSpan wait)
+    /// <summary>Whether every mob, or this one in the default list, is leaving the target alone.</summary>
+    public bool Rejected(EntityUid mob, EntityUid target)
+    {
+        var now = _timing.CurTime;
+        return _rejected.TryGetValue(target, out var until) && now < until || RejectedFor(mob, target);
+    }
+
+    /// <summary>Whether this mob is leaving the target alone, in the default list or the named one.</summary>
+    public bool RejectedFor(EntityUid mob, EntityUid target, string kind = "")
+    {
+        return _rejectedFor.TryGetValue((mob, target, kind), out var until) && _timing.CurTime < until;
+    }
+
+    /// <summary>
+    /// Whether the mob may try the keyed search or node again. The key is compared as a dictionary key: a node passes
+    /// an object of its own, an item search its whitelist.
+    /// </summary>
+    public bool MayRetry(EntityUid mob, object key)
+    {
+        return _holds.Count == 0 || !_holds.TryGetValue((mob, key), out var until) || _timing.CurTime >= until;
+    }
+
+    /// <summary>Holds the mob's keyed search or node back for a while, after it found nothing or its plan failed.</summary>
+    public void HoldRetry(EntityUid mob, object key, TimeSpan wait)
     {
         if (wait > TimeSpan.Zero)
-            _searches[(mob, search)] = _timing.CurTime + wait;
+            _holds[(mob, key)] = _timing.CurTime + wait;
+    }
+
+    /// <summary>Lets the mob try the keyed search or node again at once.</summary>
+    public void ClearRetry(EntityUid mob, object key)
+    {
+        _holds.Remove((mob, key));
     }
 
     public override void Update(float frameTime)
@@ -99,16 +137,28 @@ public sealed class MobErrandSystem : EntitySystem
             _rejected.Remove(target);
         }
 
-        _staleSearches.Clear();
-        foreach (var (search, until) in _searches)
+        _staleFor.Clear();
+        foreach (var (key, until) in _rejectedFor)
         {
-            if (now >= until)
-                _staleSearches.Add(search);
+            if (now >= until || TerminatingOrDeleted(key.Mob) || TerminatingOrDeleted(key.Target))
+                _staleFor.Add(key);
         }
 
-        foreach (var search in _staleSearches)
+        foreach (var key in _staleFor)
         {
-            _searches.Remove(search);
+            _rejectedFor.Remove(key);
+        }
+
+        _staleHolds.Clear();
+        foreach (var (key, until) in _holds)
+        {
+            if (now >= until || TerminatingOrDeleted(key.Mob))
+                _staleHolds.Add(key);
+        }
+
+        foreach (var key in _staleHolds)
+        {
+            _holds.Remove(key);
         }
     }
 }

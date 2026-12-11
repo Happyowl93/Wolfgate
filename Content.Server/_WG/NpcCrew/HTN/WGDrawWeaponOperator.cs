@@ -1,4 +1,6 @@
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -8,6 +10,7 @@ namespace Content.Server._WG.NpcCrew.HTN;
 /// <summary>
 /// Draws the crewman's best holstered weapon. Always finishes: bare hands are a valid way to start a fight.
 /// </summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGDrawWeaponOperator : HTNOperator
 {
     private WGCrewWeaponSystem _weapons = default!;

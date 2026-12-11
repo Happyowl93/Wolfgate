@@ -320,7 +320,7 @@ public sealed partial class WGRemadeDirectorSystem
 
             if (job.WorkUntil is not { } until)
             {
-                // Stopping to work is its own step once it stands at the site (BeginWork, run by WGRemadeRaiseGrowthOperator).
+                // Stopping to work is its own step once it stands at the site (BeginWork, its Raise step).
                 if (TryComp<WGRemadeBehaviourComponent>(uid, out var behaviour) && behaviour.Known == null)
                     SetKnown(uid, behaviour, job.Site, now);
 

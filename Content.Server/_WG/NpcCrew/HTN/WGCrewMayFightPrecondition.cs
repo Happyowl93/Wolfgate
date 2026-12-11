@@ -1,6 +1,7 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 using Content.Shared._WG.NpcCrew;
@@ -11,6 +12,7 @@ namespace Content.Server._WG.NpcCrew.HTN;
 /// Gates the fight branch by the crewman's engagement rule. On-sight crew may always fight (the combat compounds
 /// still need a target); when-attacked crew only while they remember being attacked. An attack command overrides it.
 /// </summary>
+[NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewMayFightPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;

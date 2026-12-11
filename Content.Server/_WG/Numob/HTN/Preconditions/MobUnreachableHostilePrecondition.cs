@@ -23,6 +23,6 @@ public sealed partial class MobUnreachableHostilePrecondition : HTNPrecondition
         if (_senses.Sense(owner) is not { Hostile: not null } senses)
             return false;
 
-        return senses.NoPath == senses.Hostile || senses.HostileVisible && !_ai.CanReach(owner, senses.HostilePosition);
+        return senses.NoPath == senses.Hostile || senses.HostileVisible && !_ai.CanReach(owner, _ai.ToMap(senses.HostilePosition));
     }
 }

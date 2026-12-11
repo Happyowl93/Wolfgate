@@ -9,7 +9,8 @@ namespace Content.Server._WG.CavernEncounters;
 /// <summary>
 /// Steers an NPC from outside its own tree through two HTN keys (<c>WGCavernWalkerCompound</c>): a spot to walk or run
 /// to, which comes first, and someone to follow. The raider, the surveyor and the trapped miner don't use the keys:
-/// their trees read what their own system has them doing.
+/// their trees read what their own system has them doing. It is for NPCs numob doesn't run: a numob mob is steered by
+/// <see cref="Content.Server._WG.Numob.MobCommandSystem"/>, which is what WGNpcIntentSystem's walk off uses for one.
 /// </summary>
 public sealed partial class WGCavernWalkerSystem : EntitySystem
 {

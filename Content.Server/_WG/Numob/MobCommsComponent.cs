@@ -22,7 +22,7 @@ public sealed partial class MobCommsComponent : Component
     [DataField]
     public int Responders = 2;
 
-    /// <summary>Most allies on the net sent toward one hostile at once, however many reports.</summary>
+    /// <summary>Most allies on the net, the caller's group, sent toward one hostile at once, however many reports.</summary>
     [DataField]
     public int NetCap = 4;
 
@@ -76,7 +76,7 @@ public sealed class MobCommsReport
     public TimeSpan At;
 
     /// <summary>Where the hostile was.</summary>
-    public MapCoordinates Position;
+    public EntityCoordinates Position;
 
     /// <summary>The hostile seen, if any.</summary>
     public EntityUid? Spotted;

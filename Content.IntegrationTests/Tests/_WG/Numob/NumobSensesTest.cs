@@ -2,13 +2,15 @@ using System.Numerics;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Systems;
 using Content.Shared.Doors.Systems;
+using Content.Shared.NPC.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests._WG.Numob;
 
 /// <summary>
-/// Doors opened by a friend stay quiet, and a squad member that strays far from its squad leaves it.
+/// Doors opened by a friend stay quiet, a squad member that strays far from its squad leaves it, and a target that
+/// flickers out of sight for less than the visibility hold doesn't make the mob replan while a longer change does.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(MobSensesSystem))]
@@ -87,6 +89,75 @@ public sealed class NumobSensesTest
             Assert.That(group!.Members, Does.Not.Contain(stray), "the mob that strayed is still in the squad");
             Assert.That(squads.TryGetGroup(stray, out _), Is.True, "the mob that strayed joined no squad where it is");
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task VisibilityHoldGatesRethinkTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid mob = default, hostile = default, wall = default;
+        MobSensesComponent comp = default!;
+
+        // Senses the mob now, as its update would; asleep, nothing else senses it or takes its replan.
+        async Task<bool> Look()
+        {
+            var rethink = false;
+            await server.WaitPost(() =>
+            {
+                entMan.System<MobSensesSystem>().Refresh(mob, comp);
+                rethink = comp.Rethink;
+            });
+            return rethink;
+        }
+
+        async Task Hide(bool hidden)
+        {
+            await server.WaitPost(() =>
+            {
+                if (hidden)
+                    wall = entMan.SpawnEntity("WallSolid", NumobTestKit.Tile(map, 5, 2));
+                else
+                    entMan.DeleteEntity(wall);
+            });
+            await server.WaitRunTicks(1);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 12, 5);
+            mob = NumobTestKit.Mob(entMan, Mob, NumobTestKit.Tile(map, 1, 2));
+            hostile = entMan.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 8, 2));
+            var factions = entMan.System<NpcFactionSystem>();
+            factions.ClearFactions(mob);
+            factions.AddFaction(mob, "Syndicate");
+            factions.ClearFactions(hostile);
+            factions.AddFaction(hostile, "NanoTrasen");
+
+            comp = entMan.GetComponent<MobSensesComponent>(mob);
+            entMan.System<MobSensesSystem>().RecordThreat((mob, comp), hostile);
+        });
+
+        Assert.That(await Look(), Is.True, "a new target did not replan at once");
+        Assert.That(comp.HostileVisible, Is.True, "Precondition: the target is in sight.");
+        MobSensesSystem.MarkPlanned(comp);
+
+        await Hide(true);
+        Assert.That(await Look(), Is.False, "the target going out of sight replanned before the hold");
+        Assert.That(comp.HostileVisible, Is.False, "Precondition: the wall hides the target.");
+        await pair.RunSeconds(0.1f);
+        await Hide(false);
+        Assert.That(await Look(), Is.False, "a flicker shorter than the hold replanned");
+        Assert.That(comp.VisibilityChangedAt, Is.EqualTo(TimeSpan.Zero), "the flicker's start was kept after it ended");
+
+        await Hide(true);
+        Assert.That(await Look(), Is.False);
+        await pair.RunSeconds((float) comp.VisibilityHold.TotalSeconds + 0.2f);
+        Assert.That(await Look(), Is.True, "the target out of sight past the hold did not replan");
 
         await pair.CleanReturnAsync();
     }

@@ -9,6 +9,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
@@ -29,12 +30,22 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew's shared alert gives its members.</summary>
+    public const string AggroOwner = "crew-alert";
+
+    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew holds for whoever breaks its ship up.</summary>
+    public const string BreakingAggro = "crew-breaking";
 
     private const string Vision = "VisionRadius";
     private const string AggroVision = "AggroVisionRadius";
     private static readonly TimeSpan Decay = TimeSpan.FromSeconds(60);
     private readonly Dictionary<(EntityUid Grid, string Group), Alert> _alerts = new();
     private readonly List<EntityUid> _expired = new();
+    private readonly List<EntityUid> _claimed = new();
     private TimeSpan _nextPoll;
     [Dependency] private Robust.Shared.Random.IRobustRandom _random = default!;
 
@@ -112,15 +123,26 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     public IReadOnlyCollection<EntityUid> GetSharedHostiles(EntityUid grid, string group) =>
         _alerts.TryGetValue((grid, group), out var alert) ? alert.Hostiles : (IReadOnlyCollection<EntityUid>) Array.Empty<EntityUid>();
 
-    /// <summary>Whether a shared alert made this crewman hostile to the target.</summary>
-    public bool SharesHostile(EntityUid member, EntityUid target)
+    /// <summary>
+    /// Records where a crewman of the crew aboard the grid saw one of its shared hostiles himself, for the crewmates
+    /// who don't see it.
+    /// </summary>
+    public void ReportSeen(EntityUid grid, string group, EntityUid target, EntityCoordinates at)
     {
-        foreach (var alert in _alerts.Values)
-        {
-            if (alert.Members.TryGetValue(member, out var memory) && memory.AddedHostiles.Contains(target))
-                return true;
-        }
-        return false;
+        if (_alerts.TryGetValue((grid, group), out var alert) && alert.Hostiles.Contains(target))
+            alert.Seen[target] = (at, _timing.CurTime);
+    }
+
+    /// <summary>Where and when the crew aboard the grid last saw a shared hostile itself.</summary>
+    public bool TryGetLastSeen(EntityUid grid, string group, EntityUid target, out EntityCoordinates at, out TimeSpan when)
+    {
+        at = EntityCoordinates.Invalid;
+        when = TimeSpan.Zero;
+        if (!_alerts.TryGetValue((grid, group), out var alert) || !alert.Seen.TryGetValue(target, out var seen))
+            return false;
+
+        (at, when) = seen;
+        return true;
     }
 
     /// <summary>Whether a vessel has fired ship weapons on this ship within the attack window, not merely been reported.</summary>
@@ -345,7 +367,7 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         {
             if ((crew.Post?.EntityId ?? transform.GridUid) is { } home && formation.Contains(home) && uid != mob
                 && _mobState.IsAlive(uid) && !HasComp<ActorComponent>(uid))
-                _factions.AggroEntity(uid, mob);
+                _aggro.Claim(uid, mob, BreakingAggro);
         }
     }
 
@@ -576,6 +598,7 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         foreach (var (key, members) in groups)
         {
             var targets = new HashSet<EntityUid>();
+            var seen = new List<(EntityUid Target, EntityCoordinates At)>();
             foreach (var member in members)
             {
                 if (member.Comp.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager)
@@ -583,8 +606,11 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
                     && !_factions.IsEntityFriendly(member.Owner, target) && !_factions.IsIgnored(member.Owner, target))
                 {
                     targets.Add(target);
-                    if (EntityManager.System<WGCrewWeaponSystem>().CanSee(member, target))
+                    if (Sees(member, target))
+                    {
                         EntityManager.System<WGCrewCommsSystem>().Report(member, target);
+                        seen.Add((target, _numob.Anchor(_transform.GetMapCoordinates(target))));
+                    }
                 }
             }
 
@@ -606,6 +632,19 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             var fresh = targets.Except(alert.Hostiles).ToArray();
             alert.Hostiles.UnionWith(targets);
             alert.Hostiles.RemoveWhere(target => !ValidTarget(target, key.Grid));
+            foreach (var (target, at) in seen)
+            {
+                if (alert.Hostiles.Contains(target))
+                    alert.Seen[target] = (at, now);
+            }
+            _expired.Clear();
+            foreach (var target in alert.Seen.Keys)
+            {
+                if (!alert.Hostiles.Contains(target))
+                    _expired.Add(target);
+            }
+            foreach (var target in _expired)
+                alert.Seen.Remove(target);
             var range = TryComp<MapGridComponent>(key.Grid, out var gridComp) ? gridComp.LocalAABB.Size.Length() : 10f;
             foreach (var member in members)
                 Share(member, alert, range);
@@ -641,33 +680,28 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             changed = true;
         }
 
-        foreach (var target in memory.AddedHostiles.ToArray())
+        _claimed.Clear();
+        _aggro.GetTargets(member.Owner, AggroOwner, _claimed);
+        foreach (var target in _claimed)
         {
             if (alert.Hostiles.Contains(target) && !_factions.IsEntityFriendly(member.Owner, target)
                 && !_factions.IsIgnored(member.Owner, target))
                 continue;
-            RemoveSharedHostile(member.Owner, target);
-            memory.AddedHostiles.Remove(target);
+            _aggro.Release(member.Owner, target, AggroOwner);
         }
 
         foreach (var target in alert.Hostiles)
         {
-            if (!EntityManager.System<WGCrewCommsSystem>().Knows(member, target)
-                && !EntityManager.System<WGCrewWeaponSystem>().CanSee(member, target))
+            if (_aggro.Has(member.Owner, target, AggroOwner))
+                continue;
+            if (!EntityManager.System<WGCrewCommsSystem>().Knows(member, target) && !Sees(member, target))
                 continue;
             if (target == member.Owner || _factions.IsEntityFriendly(member.Owner, target)
                 || _factions.IsIgnored(member.Owner, target))
                 continue;
-            // Hostility a numob alert gave is taken over, so the alert running out doesn't end it.
-            if (_factions.GetHostiles(member.Owner).Contains(target))
-            {
-                if (_senses.TakeAggro(member.Owner, target))
-                    memory.AddedHostiles.Add(target);
-                continue;
-            }
-            _factions.AggroEntity(member.Owner, target);
-            memory.AddedHostiles.Add(target);
-            changed = true;
+            var known = _factions.GetHostiles(member.Owner).Contains(target);
+            _aggro.Claim(member.Owner, target, AggroOwner);
+            changed |= !known;
         }
 
         foreach (var name in new[] { Vision, AggroVision })
@@ -681,18 +715,10 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             _htn.Replan(member.Comp);
     }
 
-    /// <summary>Removes only hostility introduced by sharing, preserving an unexpired personal retaliation.</summary>
-    private void RemoveSharedHostile(EntityUid uid, EntityUid target)
+    /// <summary>Whether a crewman sees a target: numob's last sense pass saw it, else his own line of sight.</summary>
+    private bool Sees(EntityUid member, EntityUid target)
     {
-        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation))
-        {
-            foreach (var (attacker, expiry) in retaliation.AttackMemories)
-            {
-                if (attacker == target && expiry > _timing.CurTime)
-                    return;
-            }
-        }
-        _factions.DeAggroEntity(uid, target);
+        return _senses.Sees(member, target) || EntityManager.System<WGCrewWeaponSystem>().CanSee(member, target);
     }
 
     /// <summary>Restores the member's original local vision overrides and removes shared hostility.</summary>
@@ -700,8 +726,7 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     {
         if (TerminatingOrDeleted(uid))
             return;
-        foreach (var target in memory.AddedHostiles)
-            RemoveSharedHostile(uid, target);
+        _aggro.ReleaseAll(uid, AggroOwner);
         if (!TryComp<HTNComponent>(uid, out var htn))
             return;
         RestoreRange(htn.Blackboard, Vision, memory.Vision);
@@ -743,14 +768,15 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         public readonly Dictionary<EntityUid, TimeSpan> Fired = new();
         public readonly HashSet<EntityUid> DockingVessels = new();
         public readonly HashSet<EntityUid> Hostiles = new();
+        /// <summary>Where and when a member last saw each shared hostile himself.</summary>
+        public readonly Dictionary<EntityUid, (EntityCoordinates At, TimeSpan When)> Seen = new();
         public readonly Dictionary<EntityUid, Awareness> Members = new();
     }
 
-    /// <summary>The awareness and hostility changes owned by this alert.</summary>
+    /// <summary>The vision overrides this alert gave a member, to put back when it ends.</summary>
     private sealed class Awareness
     {
         public float? Vision;
         public float? AggroVision;
-        public readonly HashSet<EntityUid> AddedHostiles = new();
     }
 }

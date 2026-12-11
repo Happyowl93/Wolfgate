@@ -1,59 +1,24 @@
 # Crew work (WGCrewWorkSystem): a repair, cargo to carry (a resupply, salvage, a raid's loot) or the engineer's plant.
-# The system hands the jobs out and gives up one that takes too long or gets nowhere; these trees are the steps of the
+# The system hands the jobs out and gives up one that takes too long or gets nowhere; this tree is the steps of the
 # job a crewman has. With no job none of it plans, and the root goes on to its later branches.
 - type: htnCompound
   id: WGCrewWorkCompound
   branches:
-  # Low on air (WGCrewEvaSystem): to safe air or a spare tank before anything else.
+  # Each step is a walk to where the system says and its work there: low on air (Safety), to safe air or a spare tank
+  # before anything else; a repair (FetchTool, Mend, Rebuild); cargo carried home or fuel fed to a machine (Take,
+  # Unload, Feed).
   - preconditions:
     - !type:MobJobPrecondition
       job: Work
       stages:
       - Safety
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-  # A repair.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
       - FetchTool
       - Mend
       - Rebuild
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewRepairCompound
-  # Cargo to carry home, or fuel to carry to a machine.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
       - Take
       - Unload
       - Feed
     tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewHaulCompound
-
-# A repair: a damaged thing mended with his tool, or a missing piece of the ship rebuilt with the built-in SRD.
-- type: htnCompound
-  id: WGCrewRepairCompound
-  branches:
-  # Tool in hand: worked on the damaged thing until it is whole.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Mend
-    tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobPickJobGoalOperator
         job: Work
@@ -64,99 +29,5 @@
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkMendOperator
-  # The tool is out of his hands: picked back up.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - FetchTool
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
+      operator: !type:MobJobStepOperator
         job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkFetchToolOperator
-  # A tile or structure is missing: the SRD is worked on the spot until it is back.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Rebuild
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkRebuildOperator
-
-# Carrying: the cargo is picked up where it lies and put down at home, or, for the engineer, fed to the machine.
-- type: htnCompound
-  id: WGCrewHaulCompound
-  branches:
-  # The engineer with a machine's fuel, or one that only wants switching on: fed and started.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Feed
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkFeedOperator
-  # Cargo in hand: carried home and put down.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Unload
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkUnloadOperator
-  # Cargo still where it lies: picked up, out of its locker or crate if it is in one.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Take
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkTakeOperator

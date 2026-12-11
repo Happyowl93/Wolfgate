@@ -14,7 +14,7 @@ public sealed partial class MobReloadOperator : MobOperator
     private NumobSystem _ai = default!;
     private MobBarkSystem _bark = default!;
     private MobInventorySystem _inventory = default!;
-    private MobOrderSystem _order = default!;
+    private MobSquadSystem _squad = default!;
 
     /// <summary>Blackboard key of the ammo to load.</summary>
     [DataField]
@@ -26,7 +26,7 @@ public sealed partial class MobReloadOperator : MobOperator
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _bark = sysManager.GetEntitySystem<MobBarkSystem>();
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
-        _order = sysManager.GetEntitySystem<MobOrderSystem>();
+        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -42,8 +42,8 @@ public sealed partial class MobReloadOperator : MobOperator
         comp.ReloadAt = _timing.CurTime + comp.ReloadTime;
         comp.Loaded = false;
         _bark.TryBark(owner, MobBarkKind.Reload);
-        _order.RequestSupport(owner);
-        _order.ReleaseWaiter(owner);
+        _squad.RequestSupport(owner);
+        _squad.ReleaseWaiter(owner);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

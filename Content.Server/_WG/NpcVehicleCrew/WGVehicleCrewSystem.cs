@@ -599,8 +599,7 @@ public sealed partial class WGVehicleCrewSystem : EntitySystem
             crewman.KeepActive = true;
             crewman.Pursues = false;
             crewman.Duty = WGCrewDuties.Guard;
-            crewman.Post = Transform(mob).Coordinates;
-            _crew.Apply((mob, crewman));
+            _crew.SetPost((mob, crewman), Transform(mob).Coordinates);
         }
 
         if (htn != null && !_mobState.IsDead(mob))

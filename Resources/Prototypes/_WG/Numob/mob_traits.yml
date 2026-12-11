@@ -100,28 +100,14 @@
     restMin: 1
     restMax: 2
 
+# Tactics: cover, squad turns, flanking, orders and suppression. Flee, regroup, surrender and rout are SoldierMorale,
+# which every Soldier family but Crew lists.
 - type: mobTrait
   id: Soldier
   layer: Doctrine
   components:
   - type: MobSenses
     alertRange: 18
-  - type: MobMorale
-    base: 0.6
-    allyBonus: 0.1
-    outnumberedPenalty: 0.1
-    damagePenalty: 0.7
-    suppressionPenalty: 0.3
-    allyDeathPenalty: 0.3
-    nearMissGain: 0.1
-    damageGain: 0.2
-    allyDeathGain: 0.5
-    suppressionDecay: 0.25
-    coverAbove: 0.5
-    coverExit: 0.25
-    regroupBelow: 0.4
-    fleeBelow: 0.2
-    canSurrender: true
   - type: MobCover
     radius: 7
     rays: 160
@@ -156,21 +142,51 @@
     attackSlots: 3
     slotMin: 2
     slotMax: 4
-    routeBelow: 0.45
     restMin: 0.5
     restMax: 1.5
-  - type: MobKeepDistance
-    distance: 3
-  - type: MobMeleeFootwork
-  - type: MobOrder
-    range: 8
-    interval: 1.5
+    orders: true
+    orderRange: 8
+    orderInterval: 1.5
     supportTime: 3
     advanceTime: 6
     advancers: 2
-    cooldown: 6
+    orderCooldown: 6
+  - type: MobKeepDistance
+    distance: 3
+  - type: MobMeleeFootwork
+  # Suppression and the pinned-down Cover state are tactics; flee, regroup and surrender come from SoldierMorale.
+  - type: MobMorale
+    base: 0.6
+    allyBonus: 0.1
+    outnumberedPenalty: 0.1
+    damagePenalty: 0.7
+    suppressionPenalty: 0.3
+    allyDeathPenalty: 0.3
+    nearMissGain: 0.1
+    damageGain: 0.2
+    allyDeathGain: 0.5
+    suppressionDecay: 0.25
+    coverAbove: 0.5
+    coverExit: 0.25
+    regroupBelow: 0
+    fleeBelow: 0
 
-# NPC crew (the Crew family). Senses, aim and melee from numob; doors, kit, healing and searches stay the crew's own.
+# The Soldier doctrine's morale: it regroups, flees, surrenders, and its squad routs.
+- type: mobTrait
+  id: SoldierMorale
+  layer: Ability
+  components:
+  - type: MobMorale
+    regroupBelow: 0.4
+    fleeBelow: 0.2
+    canSurrender: true
+  # The squad's retreat and rout. Retreat, recovery and surrender share keep MobSquad's defaults.
+  - type: MobSquad
+    routeBelow: 0.45
+
+# NPC crew (the Crew family). Senses, aim, melee and hazards from numob; doors, kit, healing and searches stay the
+# crew's own. No MobInventory or MobItemUse: crew reload from their slots by WGCrewWeaponSystem on MobInventorySystem's
+# gun primitives, and patch up through WGCrewFallBackSystem, so numob's ammo and medicine searches stay off.
 - type: mobTrait
   id: CrewBody
   layer: Body
@@ -180,6 +196,12 @@
     visionAngle: 200
   - type: MobLeash
     range: 25
+  - type: MobHazard
+  # Crew run Soldier without SoldierMorale: falling back and surrender are the crew's, so the squad never retreats or
+  # routs (MobSquad's defaults would).
+  - type: MobSquad
+    retreatBelow: 0
+    routeBelow: 0
   - type: MobWindowCare
   # No reaction: a crewman's fire delay and miss chances are his skill's (WGCrewSkills), set as each fight's ranged combat starts.
   - type: MobAim
@@ -194,19 +216,6 @@
   - type: MobHeavyAttack
   - type: MobEngageRange
   - type: WGMeleeCombatant
-
-# Crew run the Soldier doctrine, but morale never makes them run or give up: falling back and surrender are the crew's.
-- type: mobTrait
-  id: CrewMorale
-  layer: Tuning
-  components:
-  - type: MobMorale
-    regroupBelow: 0
-    fleeBelow: 0
-    canSurrender: false
-  - type: MobSquad
-    routeBelow: 0
-    retreatBelow: 0
 
 - type: mobTrait
   id: Fanatic
@@ -286,16 +295,16 @@
     slotMax: 4
     restMin: 0.5
     restMax: 1.5
-  - type: MobKeepDistance
-    distance: 2
-  - type: MobMeleeFootwork
-  - type: MobOrder
-    range: 8
-    interval: 1.5
+    orders: true
+    orderRange: 8
+    orderInterval: 1.5
     supportTime: 3
     advanceTime: 6
     advancers: 3
-    cooldown: 6
+    orderCooldown: 6
+  - type: MobKeepDistance
+    distance: 2
+  - type: MobMeleeFootwork
 
 - type: mobTrait
   id: Predator

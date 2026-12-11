@@ -1,21 +1,20 @@
 using Content.Server.NPC;
-using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Takes an attack slot on the hostile the mob sees.</summary>
 [NumobRequires]
-public sealed partial class MobTakeSlotOperator : MobOperator
+public partial class MobTakeSlotOperator : MobOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
-    private MobSensesSystem _senses = default!;
-    private MobSquadSystem _squad = default!;
+    [Dependency] protected IEntityManager EntManager = default!;
+    protected MobSensesSystem Senses = default!;
+    protected MobSquadSystem Squad = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _senses = sysManager.GetEntitySystem<MobSensesSystem>();
-        _squad = sysManager.GetEntitySystem<MobSquadSystem>();
+        Senses = sysManager.GetEntitySystem<MobSensesSystem>();
+        Squad = sysManager.GetEntitySystem<MobSquadSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -23,8 +22,8 @@ public sealed partial class MobTakeSlotOperator : MobOperator
         base.Startup(blackboard);
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_entManager.TryGetComponent<MobSquadComponent>(owner, out var squad)
-            && _senses.Sense(owner) is { Hostile: { } target })
-            _squad.Take((owner, squad), target);
+        if (EntManager.TryGetComponent<MobSquadComponent>(owner, out var squad)
+            && Senses.Sense(owner) is { Hostile: { } target })
+            Squad.Take((owner, squad), target);
     }
 }

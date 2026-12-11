@@ -54,6 +54,29 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
+    {
+        switch (stage)
+        {
+            case nameof(WGCrewChefStage.Fetch):
+                Fetch(mob);
+                break;
+            case nameof(WGCrewChefStage.Load):
+                Load(mob);
+                break;
+            case nameof(WGCrewChefStage.Cook):
+                return MobJobSystem.Until(Cook(mob));
+            case nameof(WGCrewChefStage.Collect):
+                Collect(mob);
+                break;
+            case nameof(WGCrewChefStage.Serve):
+                Serve(mob);
+                break;
+        }
+
+        return HTNOperatorStatus.Finished;
+    }
+
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IRobustRandom _random = default!;

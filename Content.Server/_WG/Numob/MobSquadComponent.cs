@@ -1,6 +1,11 @@
 namespace Content.Server._WG.Numob;
 
-/// <summary>Groups a mob into a squad with nearby allies and shares attack slots on a hostile.</summary>
+/// <summary>
+/// Groups a mob into a squad with nearby allies of its group (<see cref="MobGroupKey"/>), shares attack slots on a
+/// hostile and what the squad knows of hostiles, and with <see cref="Orders"/> has members take turns to advance and
+/// move and order each other to give covering fire. Group-wide choices combine the members' settings; see
+/// <see cref="MobSquadSystem"/>.
+/// </summary>
 [RegisterComponent]
 public sealed partial class MobSquadComponent : Component
 {
@@ -32,7 +37,7 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public bool Melee;
 
-    /// <summary>A mob joins a squad of its faction on its home grid with a member this close.</summary>
+    /// <summary>A mob joins a squad of its group with a member this close.</summary>
     [DataField]
     public float SquadRange = 20f;
 
@@ -104,6 +109,66 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float FleePenalty = 0.15f;
 
+    /// <summary>How long the member recalls a hostile from the squad's shared memory after a member last saw it.</summary>
+    [DataField]
+    public TimeSpan Memory = TimeSpan.FromSeconds(10);
+
+    /// <summary>Takes part in squad orders: advance places, the movers limit, holding back and covering fire.</summary>
+    [DataField]
+    public bool Orders;
+
+    /// <summary>For a member with no squad, allies within this range count for orders.</summary>
+    [DataField]
+    public float OrderRange = 8f;
+
+    /// <summary>Time between advance checks, and between requests for covering fire.</summary>
+    [DataField]
+    public TimeSpan OrderInterval = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>How long an ally gives covering fire.</summary>
+    [DataField]
+    public TimeSpan SupportTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long an advance order lasts.</summary>
+    [DataField]
+    public TimeSpan AdvanceTime = TimeSpan.FromSeconds(6);
+
+    /// <summary>Most allies advancing at once.</summary>
+    [DataField]
+    public int Advancers = 2;
+
+    /// <summary>Time after an order ends before the member takes another.</summary>
+    [DataField]
+    public TimeSpan OrderCooldown = TimeSpan.FromSeconds(6);
+
+    /// <summary>Most allies moving at once.</summary>
+    [DataField]
+    public int Movers = 1;
+
+    /// <summary>Group size, the member included, from which <see cref="LargeMovers"/> applies.</summary>
+    [DataField]
+    public int LargeGroup = 6;
+
+    /// <summary>Most allies moving at once in a large group.</summary>
+    [DataField]
+    public int LargeMovers = 2;
+
+    /// <summary>How long a move counts against the movers limit.</summary>
+    [DataField]
+    public TimeSpan MoveTime = TimeSpan.FromSeconds(4);
+
+    /// <summary>Start of a move that counts even while the member has no speed yet.</summary>
+    [DataField]
+    public TimeSpan MoveGrace = TimeSpan.FromSeconds(0.6);
+
+    /// <summary>Least seconds the member holds back for an ally.</summary>
+    [DataField]
+    public float WaitMin = 5f;
+
+    /// <summary>Most seconds the member holds back for an ally.</summary>
+    [DataField]
+    public float WaitMax = 8f;
+
     /// <summary>ID of the mob's squad, or 0 for none.</summary>
     [ViewVariables]
     public int Squad;
@@ -135,6 +200,46 @@ public sealed partial class MobSquadComponent : Component
     /// <summary>The member rests until this time.</summary>
     [ViewVariables]
     public TimeSpan RestUntil;
+
+    /// <summary>The order the member follows now.</summary>
+    [ViewVariables]
+    public MobSquadOrderKind Order;
+
+    /// <summary>When the current order ends.</summary>
+    [ViewVariables]
+    public TimeSpan OrderUntil;
+
+    /// <summary>When the member next checks whether to advance.</summary>
+    [ViewVariables]
+    public TimeSpan NextAdvanceCheck;
+
+    /// <summary>Earliest time the member takes a new order.</summary>
+    [ViewVariables]
+    public TimeSpan NextOrder;
+
+    /// <summary>Earliest time the member asks for covering fire again.</summary>
+    [ViewVariables]
+    public TimeSpan NextRequest;
+
+    /// <summary>Start of the member's current move.</summary>
+    [ViewVariables]
+    public TimeSpan MovingSince;
+
+    /// <summary>The current move counts against the movers limit until this time.</summary>
+    [ViewVariables]
+    public TimeSpan MovingUntil;
+
+    /// <summary>The member holds back for a moving ally until this time.</summary>
+    [ViewVariables]
+    public TimeSpan WaitingUntil;
+}
+
+/// <summary>A squad order a member follows: give covering fire or advance.</summary>
+public enum MobSquadOrderKind : byte
+{
+    None,
+    Suppress,
+    Advance,
 }
 
 /// <summary>A member's job in its squad.</summary>

@@ -12,7 +12,6 @@ using Content.Shared.Inventory;
 using Content.Shared.Item;
 using Content.Shared.Whitelist;
 using Robust.Shared.Containers;
-using Robust.Shared.Timing;
 using Content.Shared.Damage;
 using Content.Server.Medical.Components;
 using Content.Shared.Weapons.Melee;
@@ -20,14 +19,14 @@ using Content.Shared.Weapons.Ranged.Components;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Finds items a mob carries or sees that pass a whitelist, and tracks rejects and throw cooldowns.</summary>
+/// <summary>Finds items a mob carries or sees that pass a whitelist. Rejects and search holds live in <see cref="MobErrandSystem"/>.</summary>
 public sealed partial class MobItemUseSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
@@ -35,10 +34,6 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly HashSet<Entity<ItemComponent>> _items = new();
-    private readonly List<EntityWhitelist> _expiredSearches = new();
-
-    /// <summary>Set around a search. Above zero, skips any gun and any melee weapon with less total damage.</summary>
-    public float MinMeleeDamage;
 
     public override void Initialize()
     {
@@ -46,20 +41,12 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
-        SubscribeLocalEvent<MeleeWeaponComponent, MobItemCandidateEvent>(OnMeleeCandidate);
-    }
-
-    private void OnMeleeCandidate(Entity<MeleeWeaponComponent> ent, ref MobItemCandidateEvent args)
-    {
-        if (MinMeleeDamage > 0f
-            && (HasComp<GunComponent>(ent) || ent.Comp.Damage.GetTotal().Float() < MinMeleeDamage))
-            args.Cancelled = true;
     }
 
     /// <summary>True when the mob holds or wears an item that passes the whitelist, whether or not it uses items.</summary>
     public bool Carries(EntityUid uid, EntityWhitelist whitelist)
     {
-        return Search((uid, CompOrNull<MobItemUseComponent>(uid)), whitelist, false, out _);
+        return Search((uid, CompOrNull<MobItemUseComponent>(uid)), new MobItemQuery(whitelist, MobItemSources.Carried), out _);
     }
 
     private void OnHealingCandidate(Entity<HealingComponent> ent, ref MobItemCandidateEvent args)
@@ -134,8 +121,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
     }
 
     /// <summary>
-    /// Finds an item that passes the whitelist. A failed search waits out its cooldown, which it starts unless
-    /// <paramref name="remember"/> is false.
+    /// Finds an item that passes the whitelist. A failed search is held back per mob and whitelist for the cooldown,
+    /// which it starts unless <paramref name="remember"/> is false.
     /// </summary>
     public bool TryFindItem(
         Entity<MobItemUseComponent> ent,
@@ -144,65 +131,67 @@ public sealed partial class MobItemUseSystem : EntitySystem
         out EntityUid item,
         bool remember = true)
     {
+        return TryFindItem(ent, new MobItemQuery(whitelist, allowGround ? MobItemSources.All : MobItemSources.Carried), out item, remember);
+    }
+
+    /// <summary>Finds an item for the query, held back per mob and whitelist like the whitelist overload.</summary>
+    public bool TryFindItem(Entity<MobItemUseComponent> ent, MobItemQuery query, out EntityUid item, bool remember)
+    {
         item = default;
-        var now = _timing.CurTime;
-        if (ent.Comp.FailedSearches.TryGetValue(whitelist, out var until) && now < until
-            || !TryComp<HandsComponent>(ent, out var hands)
-            || hands.Count == 0)
+        if (!_errands.MayRetry(ent, query.Whitelist))
             return false;
 
-        if (Search((ent, ent.Comp), whitelist, allowGround, out item))
+        if (TryFindItem(ent.Owner, query, out item))
             return true;
 
-        if (!remember)
-            return false;
+        if (remember)
+            _errands.HoldRetry(ent, query.Whitelist, ent.Comp.Cooldown);
 
-        _expiredSearches.Clear();
-        foreach (var (key, expires) in ent.Comp.FailedSearches)
-        {
-            if (now >= expires)
-                _expiredSearches.Add(key);
-        }
-
-        foreach (var key in _expiredSearches)
-        {
-            ent.Comp.FailedSearches.Remove(key);
-        }
-
-        _expiredSearches.Clear();
-        ent.Comp.FailedSearches[whitelist] = now + ent.Comp.Cooldown;
         return false;
+    }
+
+    /// <summary>Finds an item for the query, with no retry hold. The floor is only searched with the component.</summary>
+    public bool TryFindItem(EntityUid uid, MobItemQuery query, out EntityUid item)
+    {
+        item = default;
+        return TryComp<HandsComponent>(uid, out var hands)
+               && hands.Count > 0
+               && Search((uid, CompOrNull<MobItemUseComponent>(uid)), query, out item);
     }
 
     /// <summary>
     /// Checks held items, then worn items two levels deep, then the nearest visible floor item, which needs the
-    /// component.
+    /// component, each as the query's sources allow.
     /// </summary>
-    private bool Search(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, bool allowGround, out EntityUid item)
+    private bool Search(Entity<MobItemUseComponent?> ent, MobItemQuery query, out EntityUid item)
     {
-        foreach (var held in _hands.EnumerateHeld(ent.Owner))
+        if ((query.Sources & MobItemSources.Held) != 0)
         {
-            if (!IsCandidate(ent, whitelist, held))
-                continue;
+            foreach (var held in _hands.EnumerateHeld(ent.Owner))
+            {
+                if (!IsCandidate(ent, query, held))
+                    continue;
 
-            item = held;
-            return true;
+                item = held;
+                return true;
+            }
         }
 
-        if (_inventory.TryGetContainerSlotEnumerator(ent.Owner, out var slots))
+        if ((query.Sources & MobItemSources.Worn) != 0
+            && _inventory.TryGetContainerSlotEnumerator(ent.Owner, out var slots))
         {
             while (slots.MoveNext(out var slot))
             {
                 foreach (var worn in slot.ContainedEntities)
                 {
-                    if (TryFindInside(ent, whitelist, worn, 2, out item))
+                    if (TryFindInside(ent, query, worn, 2, out item))
                         return true;
                 }
             }
         }
 
         item = default;
-        if (!allowGround || ent.Comp is not { } comp)
+        if ((query.Sources & MobItemSources.Ground) == 0 || ent.Comp is not { } comp)
             return false;
 
         var own = _transform.GetMapCoordinates(ent);
@@ -217,7 +206,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
             var distance = (position.Position - own.Position).Length();
             if (distance > nearest
                 || _container.IsEntityInContainer(candidate)
-                || !IsCandidate(ent, whitelist, candidate)
+                || !_errands.Free(ent, candidate)
+                || !IsCandidate(ent, query, candidate)
                 || !_senses.CanSee(own, position))
                 continue;
 
@@ -230,10 +220,10 @@ public sealed partial class MobItemUseSystem : EntitySystem
     }
 
     /// <summary>Checks the entity, then its containers down to the given depth.</summary>
-    private bool TryFindInside(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, EntityUid uid, int depth, out EntityUid item)
+    private bool TryFindInside(Entity<MobItemUseComponent?> ent, MobItemQuery query, EntityUid uid, int depth, out EntityUid item)
     {
         item = uid;
-        if (IsCandidate(ent, whitelist, uid))
+        if (IsCandidate(ent, query, uid))
             return true;
 
         if (depth <= 0 || !TryComp<ContainerManagerComponent>(uid, out var manager))
@@ -243,7 +233,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
         {
             foreach (var child in container.ContainedEntities)
             {
-                if (TryFindInside(ent, whitelist, child, depth - 1, out item))
+                if (TryFindInside(ent, query, child, depth - 1, out item))
                     return true;
             }
         }
@@ -254,11 +244,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// <summary>Makes the mob skip the item for its reject time.</summary>
     public void Reject(EntityUid uid, EntityUid item)
     {
-        if (!TryComp<MobItemUseComponent>(uid, out var comp))
-            return;
-
-        comp.Rejected = item;
-        comp.RejectedUntil = _timing.CurTime + comp.RejectTime;
+        if (TryComp<MobItemUseComponent>(uid, out var comp))
+            _errands.Reject(uid, item, comp.RejectTime);
     }
 
     /// <summary>True when the item's outermost container belongs to the mob.</summary>
@@ -267,15 +254,38 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return Exists(item) && _container.TryGetOuterContainer(item, Transform(item), out var container) && container.Owner == uid;
     }
 
-    /// <summary>True when the item passes the whitelist, isn't rejected and no handler cancels it.</summary>
-    private bool IsCandidate(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, EntityUid item)
+    /// <summary>
+    /// True when the item passes the whitelist and the mob isn't leaving it alone, and with <see cref="MobItemQuery.CheckUse"/>, is
+    /// strong enough and no handler cancels it.
+    /// </summary>
+    private bool IsCandidate(Entity<MobItemUseComponent?> ent, MobItemQuery query, EntityUid item)
     {
-        if (ent.Comp is { } comp && comp.Rejected == item && _timing.CurTime < comp.RejectedUntil
-            || !_whitelist.IsWhitelistPass(whitelist, item))
+        if (_errands.RejectedFor(ent, item) || !_whitelist.IsWhitelistPass(query.Whitelist, item))
             return false;
 
-        var ev = new MobItemCandidateEvent(ent.Owner);
+        if (!query.CheckUse)
+            return true;
+
+        if (query.MinMeleeDamage > 0f
+            && TryComp<MeleeWeaponComponent>(item, out var melee)
+            && (HasComp<GunComponent>(item) || melee.Damage.GetTotal().Float() < query.MinMeleeDamage))
+            return false;
+
+        var ev = new MobItemCandidateEvent(ent.Owner, query);
         RaiseLocalEvent(item, ref ev);
         return !ev.Cancelled;
     }
 }
+
+/// <summary>What an item search looks for and where.</summary>
+/// <param name="MinMeleeDamage">Above zero, skips any gun and any melee weapon with less total damage.</param>
+/// <param name="CheckUse">Skips items that would not do for their use, such as an empty hypospray or a weak weapon.</param>
+/// <param name="MinRounds">Skips any magazine or ammo box holding this many rounds or fewer.</param>
+/// <param name="AmmoFor">Set when looking for an ammo box: skips any whose rounds don't fit this magazine whitelist.</param>
+public readonly record struct MobItemQuery(
+    EntityWhitelist Whitelist,
+    MobItemSources Sources = MobItemSources.All,
+    float MinMeleeDamage = 0f,
+    bool CheckUse = true,
+    int MinRounds = 0,
+    EntityWhitelist? AmmoFor = null);

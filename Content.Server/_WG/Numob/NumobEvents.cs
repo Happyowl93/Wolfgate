@@ -8,9 +8,9 @@ public readonly record struct MobNearMissEvent(EntityUid Shooter);
 [ByRefEvent]
 public readonly record struct MobFiredEvent;
 
-/// <summary>Raised on an item a mob considers using. A handler sets cancelled to skip it.</summary>
+/// <summary>Raised on an item a mob considers using, with the search that found it. A handler sets cancelled to skip it.</summary>
 [ByRefEvent]
-public record struct MobItemCandidateEvent(EntityUid User, bool Cancelled = false);
+public record struct MobItemCandidateEvent(EntityUid User, MobItemQuery Query, bool Cancelled = false);
 
 /// <summary>
 /// Raised on a mob as it senses, with the hostiles near enough to notice and the ones it already knows. A handler

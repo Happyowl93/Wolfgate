@@ -16,7 +16,6 @@ public sealed partial class MobPackSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private PathfindingSystem _pathfinding = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -69,7 +68,7 @@ public sealed partial class MobPackSystem : EntitySystem
             || !Exists(hostile))
             return false;
 
-        slot = pack.Slot;
+        slot = _ai.ToMap(pack.Slot);
         target = _transform.GetMapCoordinates(hostile);
         return slot.MapId != MapId.Nullspace && slot.MapId == target.MapId;
     }
@@ -109,7 +108,7 @@ public sealed partial class MobPackSystem : EntitySystem
             return false;
 
         var own = _transform.GetMapCoordinates(uid);
-        var centre = senses.HostilePosition;
+        var centre = _ai.ToMap(senses.HostilePosition);
         if (centre.MapId != own.MapId)
             return false;
 
@@ -130,7 +129,7 @@ public sealed partial class MobPackSystem : EntitySystem
             if (other.Owner == uid
                 || other.Comp.Target != target
                 || !_mobState.IsAlive(other)
-                || !_faction.IsEntityFriendly(uid, other.Owner))
+                || !_ai.IsAlly(uid, other.Owner))
                 continue;
 
             if (other.Comp.Committed)
@@ -153,11 +152,15 @@ public sealed partial class MobPackSystem : EntitySystem
             _members.Add(ent);
             _members.Sort(static (a, b) => a.Owner.Id.CompareTo(b.Owner.Id));
             var leader = _members[0];
+            var frame = CompOrNull<MobSensesComponent>(leader.Owner)?.HostilePosition ?? senses.HostilePosition;
             if (!leader.Comp.HasBase)
             {
-                leader.Comp.Base = (_transform.GetMapCoordinates(leader).Position - centre.Position).ToAngle();
+                var bearing = _transform.GetMapCoordinates(leader).Position - centre.Position;
+                leader.Comp.Base = _ai.AnchorDirection(frame, bearing).ToAngle();
                 leader.Comp.HasBase = true;
             }
+
+            var leaderBase = _ai.ToWorldDirection(frame, leader.Comp.Base.ToVec()).ToAngle();
 
             var spread = MathF.Min(pack.Spread, 360f / _members.Count);
             var offset = 0f;
@@ -169,7 +172,7 @@ public sealed partial class MobPackSystem : EntitySystem
                 {
                     var member = _members[i];
                     var memberPos = member.Owner == uid ? own.Position : _transform.GetMapCoordinates(member).Position;
-                    var side = (float) Angle.ShortestDistance(leader.Comp.Base, (memberPos - centre.Position).ToAngle()).Degrees;
+                    var side = (float) Angle.ShortestDistance(leaderBase, (memberPos - centre.Position).ToAngle()).Degrees;
                     _sides.Add((side, member.Owner));
                     _offsets.Add(spread * ((i + 1) / 2) * (i % 2 == 1 ? 1f : -1f));
                 }
@@ -183,11 +186,12 @@ public sealed partial class MobPackSystem : EntitySystem
                 }
             }
 
-            angle = leader.Comp.Base + Angle.FromDegrees(offset);
+            angle = leaderBase + Angle.FromDegrees(offset);
         }
 
-        pack.Slot = FindSlot(centre, angle, pack.ShadowRange);
-        pack.InSlot = (own.Position - pack.Slot.Position).Length() <= pack.SlotTolerance;
+        var slot = FindSlot(centre, angle, pack.ShadowRange);
+        pack.Slot = _ai.Anchor(slot);
+        pack.InSlot = (own.Position - slot.Position).Length() <= pack.SlotTolerance;
 
         if (_members.Count - 1 < pack.MinAllies)
             return true;
