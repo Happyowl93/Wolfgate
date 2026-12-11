@@ -9,18 +9,4 @@ public sealed partial class WGCrewOutfitComponent : Component
 {
     [ViewVariables]
     public Dictionary<string, EntityUid> Worn = new();
-
-    /// <summary>The slot he is fetching for, and when he gives up on it.</summary>
-    [ViewVariables]
-    public string? Fetching;
-
-    [ViewVariables]
-    public TimeSpan Until;
-
-    [ViewVariables]
-    public TimeSpan NextLook;
-
-    /// <summary>Pieces he gave up on, and until when he leaves them.</summary>
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> Skipped = new();
 }

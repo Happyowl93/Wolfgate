@@ -54,9 +54,6 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WoundDamageRoutingSystem _wounds = default!;
 
-    /// <summary>The blackboard key that makes a brain with the hold branch stand and aim.</summary>
-    public const string HoldKey = "WGIntentHold";
-
     /// <summary>How often the engagements are checked.</summary>
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.25);
 
@@ -106,6 +103,57 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
 
         return TryComp(body, out WolfmedConsciousnessComponent? consciousness)
                && consciousness.State != WolfmedConsciousness.Up;
+    }
+
+    /// <summary>Where an NPC is in its engagement, or None with none on.</summary>
+    public WGNpcIntentPhase Phase(EntityUid npc)
+    {
+        return TryComp(npc, out WGNpcIntentComponent? comp) ? comp.Phase : WGNpcIntentPhase.None;
+    }
+
+    /// <summary>
+    /// Where the intent tree walks an NPC for its phase: up to the one it downed, or off once it is done with them,
+    /// until that walk has ended.
+    /// </summary>
+    public bool Goal(EntityUid npc, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (!TryComp(npc, out WGNpcIntentComponent? comp))
+            return false;
+
+        switch (comp.Phase)
+        {
+            case WGNpcIntentPhase.Taking when comp.Target is { } victim && !TerminatingOrDeleted(victim):
+                coordinates = new EntityCoordinates(victim, Vector2.Zero);
+                return true;
+            case WGNpcIntentPhase.Leaving when comp.LeaveTo is { } to && !comp.WalkedOff:
+                coordinates = to;
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Marks an NPC's walk off as over, there or not, so the tree does not start it again.</summary>
+    public void WalkedOff(EntityUid npc)
+    {
+        if (TryComp(npc, out WGNpcIntentComponent? comp))
+            comp.WalkedOff = true;
+    }
+
+    /// <summary>Whether the intent tree is doing an NPC's walking and taking: its brain has the tree and is awake.</summary>
+    private bool TreeRuns(Entity<WGNpcIntentComponent> ent)
+    {
+        return ent.Comp.Holds && TryComp(ent, out HTNComponent? htn) && htn.Enabled && _npc.IsAwake(ent, htn);
+    }
+
+    /// <summary>Starts an NPC walking for its phase: the intent tree walks a brain that has it, the cavern walker any other.</summary>
+    private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to)
+    {
+        if (!ent.Comp.Holds)
+            _walker.WalkTo(ent, to);
+        else if (TryComp(ent, out HTNComponent? htn))
+            _htn.Replan(htn);
     }
 
     /// <summary>Whether an NPC is currently leaving a target alone.</summary>
@@ -504,7 +552,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
             case WGNpcIntentKind.Mug or WGNpcIntentKind.Harvest when !comp.Follower:
                 comp.Phase = WGNpcIntentPhase.Taking;
                 comp.PhaseEnd = now + TimeSpan.FromSeconds(comp.TakeSeconds);
-                _walker.WalkTo(ent, new EntityCoordinates(target, Vector2.Zero));
+                Walk(ent, new EntityCoordinates(target, Vector2.Zero));
                 break;
             case WGNpcIntentKind.BeatDown:
                 if (!comp.Follower)
@@ -544,28 +592,23 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
         _htn.Replan(htn);
     }
 
-    /// <summary>Has the NPC aim at a target and stand still, on a brain with the hold branch.</summary>
+    /// <summary>
+    /// Has the NPC stop fighting a target and aim at them. A brain with the intent tree stands still for it
+    /// (<c>WGIntentCoverOperator</c>, by the phase the caller sets); StopFighting replans it.
+    /// </summary>
     private void Hold(Entity<WGNpcIntentComponent> ent, EntityUid target)
     {
         _factions.IgnoreEntity(ent.Owner, target);
         _factions.DeAggroEntity(ent.Owner, target);
         StopFighting(ent);
-
-        if (ent.Comp.Holds && TryComp(ent, out HTNComponent? htn))
-        {
-            _npc.SetBlackboard(ent, HoldKey, true, htn);
-            _htn.Replan(htn);
-        }
-
         _combat.SetInCombatMode(ent, true);
     }
 
+    /// <summary>Has a brain that was standing for a hold-up or a warning plan again at once.</summary>
     private void ReleaseHold(EntityUid npc)
     {
-        if (!TryComp(npc, out HTNComponent? htn) || !htn.Blackboard.Remove<bool>(HoldKey))
-            return;
-
-        _htn.Replan(htn);
+        if (TryComp(npc, out HTNComponent? htn))
+            _htn.Replan(htn);
     }
 
     /// <summary>The hold-up or warning failed: the target fights, and the NPC answers with its refusal endpoint.</summary>
@@ -628,7 +671,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
             away = Vector2.UnitX;
 
         comp.LeaveTo = xform.Coordinates.Offset(Vector2.Normalize(away) * comp.LeaveDistance);
-        _walker.WalkTo(ent, comp.LeaveTo.Value);
+        comp.WalkedOff = false;
+        Walk(ent, comp.LeaveTo.Value);
     }
 
     /// <summary>Ends an engagement and lets the brain go back to what it was doing.</summary>
@@ -646,6 +690,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem
             _walker.Stop(ent);
 
         comp.LeaveTo = null;
+        comp.WalkedOff = false;
         comp.Phase = WGNpcIntentPhase.None;
         comp.Active = null;
         comp.Target = null;

@@ -93,6 +93,32 @@ public sealed partial class WGCavernRaiderSystem : EntitySystem
         }
     }
 
+    /// <summary>What a raider is doing other than fighting.</summary>
+    public WGCavernRaiderStage Stage(EntityUid uid)
+    {
+        return TryComp<WGCavernRaiderComponent>(uid, out var raider) && raider.Fleeing && raider.RunTo != null
+            ? WGCavernRaiderStage.Flee
+            : WGCavernRaiderStage.None;
+    }
+
+    /// <summary>Where a fleeing raider runs to.</summary>
+    public bool Goal(EntityUid uid, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (!TryComp<WGCavernRaiderComponent>(uid, out var raider) || !raider.Fleeing || raider.RunTo is not { } spot)
+            return false;
+
+        coordinates = spot;
+        return true;
+    }
+
+    /// <summary>Ends a raider's run, reached or not: he fights again until he next looks over his shoulder.</summary>
+    public void EndRun(EntityUid uid)
+    {
+        if (TryComp<WGCavernRaiderComponent>(uid, out var raider))
+            raider.RunTo = null;
+    }
+
     /// <summary>Sends a raider running directly away from whoever last hurt him, or anywhere if nobody did.</summary>
     public void Run(Entity<WGCavernRaiderComponent> ent)
     {
@@ -108,6 +134,17 @@ public sealed partial class WGCavernRaiderSystem : EntitySystem
         if (away.LengthSquared() < 0.01f)
             away = Vector2.UnitX;
 
-        _walker.WalkTo(ent, xform.Coordinates.Offset(Vector2.Normalize(away) * ent.Comp.FleeDistance));
+        ent.Comp.RunTo = xform.Coordinates.Offset(Vector2.Normalize(away) * ent.Comp.FleeDistance);
+        _walker.Replan(ent);
     }
+}
+
+/// <summary>What a tunnel raider is doing other than fighting.</summary>
+public enum WGCavernRaiderStage : byte
+{
+    /// <summary>Nothing: he fights.</summary>
+    None,
+
+    /// <summary>Running from whoever hurt him.</summary>
+    Flee,
 }

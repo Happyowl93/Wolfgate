@@ -23,7 +23,10 @@ public sealed partial class WGNpcIntentComponent : Component
     [DataField(required: true)]
     public ProtoId<WGNpcIntentSetPrototype> Set;
 
-    /// <summary>Whether its brain has the hold branch (<c>WGIntentHold</c>), so it can hold someone up.</summary>
+    /// <summary>
+    /// Whether its brain runs the intent tree (<c>WGIntentCompound</c>): it can hold someone up, and the tree walks it
+    /// to a downed victim and off afterwards.
+    /// </summary>
     [DataField]
     public bool Holds;
 
@@ -91,6 +94,10 @@ public sealed partial class WGNpcIntentComponent : Component
     /// <summary>Where it walks off to, so only its own walk is cancelled.</summary>
     [ViewVariables]
     public EntityCoordinates? LeaveTo;
+
+    /// <summary>Whether the intent tree's walk off has ended, there or not.</summary>
+    [ViewVariables]
+    public bool WalkedOff;
 
     /// <summary>When it last saw its target; a fight it can no longer find ends.</summary>
     [ViewVariables]

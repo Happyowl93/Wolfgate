@@ -162,7 +162,7 @@ public sealed class WGCrewChefSystem : EntitySystem
         {
             _jobs[chef.Owner] = new Job(grid, stray.Recipe, stray.Appliance, new List<EntityUid>())
             {
-                Stage = Stage.Collect,
+                Stage = WGCrewChefStage.Collect,
                 Meal = stray.Dish,
                 Deadline = _timing.CurTime + StepTime,
             };
@@ -470,8 +470,14 @@ public sealed class WGCrewChefSystem : EntitySystem
         return _containers.TryGetContainingContainer(item, out var container) ? container.Owner : null;
     }
 
+    /// <summary>The step the chef's dish is at, or None with no dish under way.</summary>
+    public WGCrewChefStage Stage(EntityUid chef)
+    {
+        return _jobs.TryGetValue(chef, out var job) ? job.Stage : WGCrewChefStage.None;
+    }
+
     /// <summary>Where the chef walks for the step his dish is at, aborting a dish that can no longer be made.</summary>
-    public bool Destination(EntityUid mob, out EntityCoordinates coordinates)
+    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
         coordinates = default;
         if (!_jobs.TryGetValue(mob, out var job))
@@ -484,7 +490,7 @@ public sealed class WGCrewChefSystem : EntitySystem
         }
 
         coordinates = Transform(target).Coordinates;
-        if (job.Stage == Stage.Serve)
+        if (job.Stage == WGCrewChefStage.Serve)
             coordinates = job.ServeAt;
         return true;
     }
@@ -500,97 +506,73 @@ public sealed class WGCrewChefSystem : EntitySystem
 
         switch (job.Stage)
         {
-            case Stage.Fetch:
+            case WGCrewChefStage.Fetch:
                 var next = job.Fetch[0];
                 if (TerminatingOrDeleted(next) || TerminatingOrDeleted(job.Appliance) || !Loose(next, job))
                     return null;
                 return Holder(next) ?? next;
-            case Stage.Load:
-            case Stage.Cook:
+            case WGCrewChefStage.Load:
+            case WGCrewChefStage.Cook:
                 return TerminatingOrDeleted(job.Appliance) ? null : job.Appliance;
-            case Stage.Collect:
+            case WGCrewChefStage.Collect:
                 return job.Meal is { } meal && !TerminatingOrDeleted(meal) && !_containers.IsEntityInContainer(meal) ? meal : null;
-            case Stage.Serve:
+            case WGCrewChefStage.Serve:
                 return job.Meal is { } held && _hands.IsHolding(mob, held, out _) ? held : null;
         }
 
         return null;
     }
 
-    /// <summary>Does the current step once the chef has walked there; false while he waits on the appliance.</summary>
-    public bool Perform(EntityUid mob)
+    /// <summary>The chef's dish, when it is at this step and he stands where the step is done.</summary>
+    private Job? Ready(EntityUid mob, WGCrewChefStage stage)
     {
-        if (!_jobs.TryGetValue(mob, out var job) || !Destination(mob, out var at))
-            return true;
+        if (!_jobs.TryGetValue(mob, out var job) || job.Stage != stage || !Goal(mob, out var at))
+            return null;
 
-        var target = job.Stage == Stage.Serve ? job.Surface : Target(mob, job);
+        var target = stage == WGCrewChefStage.Serve ? job.Surface : Target(mob, job);
         if (!_transform.InRange(Transform(mob).Coordinates, at, Reach)
             || !(target is { } reach ? _interaction.InRangeUnobstructed(mob, reach, Reach) : _interaction.InRangeUnobstructed(mob, at, Reach)))
-            return true;
+            return null;
 
-        var now = _timing.CurTime;
-        switch (job.Stage)
-        {
-            case Stage.Fetch:
-                return Fetch(mob, job, now);
-            case Stage.Load:
-                return Load(mob, job, now);
-            case Stage.Cook:
-                return Cook(mob, job, now);
-            case Stage.Collect:
-                if (job.Meal is not { } meal || !_hands.TryPickupAnyHand(mob, meal))
-                {
-                    Abort(mob, job, true);
-                    return true;
-                }
-
-                if (!PickSpot(mob, job))
-                {
-                    Abort(mob, job, true);
-                    return true;
-                }
-
-                job.Stage = Stage.Serve;
-                job.Deadline = now + StepTime;
-                return true;
-            case Stage.Serve:
-                Serve(mob, job);
-                return true;
-        }
-
-        return true;
+        return job;
     }
 
     /// <summary>Takes the next ingredient out of the stores; with his hands full or nothing left to fetch, on to the appliance.</summary>
-    private bool Fetch(EntityUid mob, Job job, TimeSpan now)
+    public void Fetch(EntityUid mob)
     {
+        if (Ready(mob, WGCrewChefStage.Fetch) is not { } job)
+            return;
+
+        var now = _timing.CurTime;
         var item = job.Fetch[0];
         if (_containers.TryGetContainingContainer(item, out var stowed))
             _containers.Remove(item, stowed);
         if (!_hands.TryPickupAnyHand(mob, item))
         {
             Abort(mob, job, true);
-            return true;
+            return;
         }
 
         job.Fetch.RemoveAt(0);
         job.Held.Add(item);
         if (job.Fetch.Count == 0 || !_hands.TryGetEmptyHand(mob, out _))
-            job.Stage = Stage.Load;
+            job.Stage = WGCrewChefStage.Load;
         job.Deadline = now + StepTime;
-        return true;
     }
 
     /// <summary>Puts what he carries in the appliance; with every ingredient in, sets its recipe's time and starts it.</summary>
-    private bool Load(EntityUid mob, Job job, TimeSpan now)
+    public void Load(EntityUid mob)
     {
+        if (Ready(mob, WGCrewChefStage.Load) is not { } job)
+            return;
+
         // Power can go while he fetches: then the dish is given up and what he holds is dropped where he stands, not
         // put into a dead oven.
         if (!TryComp<MicrowaveComponent>(job.Appliance, out var oven) || oven.Broken || HasComp<ActiveMicrowaveComponent>(job.Appliance)
             || !(TryComp<ApcPowerReceiverComponent>(job.Appliance, out var power) && power.Powered))
         {
             Abort(mob, job, true);
-            return true;
+            return;
         }
 
         foreach (var item in job.Held.ToArray())
@@ -598,19 +580,20 @@ public sealed class WGCrewChefSystem : EntitySystem
             if (!_hands.TryDropIntoContainer(mob, item, oven.Storage))
             {
                 Abort(mob, job, true);
-                return true;
+                return;
             }
 
             job.Held.Remove(item);
             job.Loaded = true;
         }
 
+        var now = _timing.CurTime;
         _microwave.UpdateUserInterfaceState(job.Appliance, oven);
         job.Deadline = now + StepTime;
         if (job.Fetch.Count > 0)
         {
-            job.Stage = Stage.Fetch;
-            return true;
+            job.Stage = WGCrewChefStage.Fetch;
+            return;
         }
 
         oven.CurrentCookTimerTime = job.Recipe.CookTime;
@@ -618,20 +601,21 @@ public sealed class WGCrewChefSystem : EntitySystem
         if (!TryComp<ActiveMicrowaveComponent>(job.Appliance, out var active))
         {
             Abort(mob, job, true);
-            return true;
+            return;
         }
 
         if (active.PortionedRecipe.Item1?.ID != job.Recipe.ID)
             Log.Debug($"{ToPrettyString(job.Appliance)} took {job.Recipe.ID}'s ingredients for {active.PortionedRecipe.Item1?.ID ?? "nothing"}");
 
-        job.Stage = Stage.Cook;
+        job.Stage = WGCrewChefStage.Cook;
         job.Deadline = now + TimeSpan.FromSeconds(job.Recipe.CookTime * oven.FinalCookTimeMultiplier) + CookGrace;
-        return false;
     }
 
-    /// <summary>Waits at the appliance until it is done, then takes the dish out.</summary>
-    private bool Cook(EntityUid mob, Job job, TimeSpan now)
+    /// <summary>Stands by the appliance while it cooks, then finds the dish it turned out. False while it is still cooking.</summary>
+    public bool Cook(EntityUid mob)
     {
+        if (Ready(mob, WGCrewChefStage.Cook) is not { } job)
+            return true;
         if (HasComp<ActiveMicrowaveComponent>(job.Appliance))
             return false;
 
@@ -645,9 +629,25 @@ public sealed class WGCrewChefSystem : EntitySystem
         }
 
         job.Meal = meal;
-        job.Stage = Stage.Collect;
-        job.Deadline = now + StepTime;
+        job.Stage = WGCrewChefStage.Collect;
+        job.Deadline = _timing.CurTime + StepTime;
         return true;
+    }
+
+    /// <summary>Picks the dish up where it came out and settles where on the counter it goes.</summary>
+    public void Collect(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewChefStage.Collect) is not { } job)
+            return;
+
+        if (job.Meal is not { } meal || !_hands.TryPickupAnyHand(mob, meal) || !PickSpot(mob, job))
+        {
+            Abort(mob, job, true);
+            return;
+        }
+
+        job.Stage = WGCrewChefStage.Serve;
+        job.Deadline = _timing.CurTime + StepTime;
     }
 
     /// <summary>The dish the appliance turned out, lying where it came out.</summary>
@@ -701,8 +701,11 @@ public sealed class WGCrewChefSystem : EntitySystem
     }
 
     /// <summary>Puts the dish out on the counter and calls it.</summary>
-    private void Serve(EntityUid mob, Job job)
+    public void Serve(EntityUid mob)
     {
+        if (Ready(mob, WGCrewChefStage.Serve) is not { } job)
+            return;
+
         if (job.Meal is { } meal && _hands.TryDrop(mob, meal, job.ServeAt) && TryComp<WGCrewChefComponent>(mob, out var chef)
             && _timing.CurTime >= chef.NextServeBark)
         {
@@ -867,24 +870,6 @@ public sealed class WGCrewChefSystem : EntitySystem
 
     private readonly record struct Spot(EntityCoordinates At, EntityUid? Surface);
 
-    private enum Stage : byte
-    {
-        /// <summary>Taking ingredients from the stores, as many as his hands hold.</summary>
-        Fetch,
-
-        /// <summary>Putting them in the appliance, and starting it once they are all in.</summary>
-        Load,
-
-        /// <summary>Waiting on the appliance.</summary>
-        Cook,
-
-        /// <summary>Picking the dish up where it came out.</summary>
-        Collect,
-
-        /// <summary>Carrying it to the counter.</summary>
-        Serve,
-    }
-
     /// <summary>One dish under way.</summary>
     private sealed class Job(EntityUid grid, FoodRecipePrototype recipe, EntityUid appliance, List<EntityUid> fetch)
     {
@@ -898,7 +883,7 @@ public sealed class WGCrewChefSystem : EntitySystem
         /// <summary>Ingredients in his hands on the way to the appliance.</summary>
         public readonly List<EntityUid> Held = new();
 
-        public Stage Stage = Stage.Fetch;
+        public WGCrewChefStage Stage = WGCrewChefStage.Fetch;
 
         /// <summary>Whether anything of this dish is in the appliance before it started.</summary>
         public bool Loaded;
@@ -910,4 +895,26 @@ public sealed class WGCrewChefSystem : EntitySystem
         /// <summary>When the current step is given up, counted only while he is awake.</summary>
         public TimeSpan Deadline;
     }
+}
+
+/// <summary>The step a chef's dish is at.</summary>
+public enum WGCrewChefStage : byte
+{
+    /// <summary>No dish under way.</summary>
+    None,
+
+    /// <summary>Taking ingredients from the stores, as many as his hands hold.</summary>
+    Fetch,
+
+    /// <summary>Putting them in the appliance, and starting it once they are all in.</summary>
+    Load,
+
+    /// <summary>Waiting on the appliance.</summary>
+    Cook,
+
+    /// <summary>Picking the dish up where it came out.</summary>
+    Collect,
+
+    /// <summary>Carrying it to the counter.</summary>
+    Serve,
 }

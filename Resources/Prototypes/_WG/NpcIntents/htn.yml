@@ -1,0 +1,45 @@
+# What an NPC does while WGNpcIntentSystem has it in an engagement. A brain runs this as a branch ahead of its fighting
+# (WGCavernRaiderCompound does) and its WGNpcIntent says `holds: true`. The system rolls the endpoint, watches the
+# target and the clock and moves the phase on; these branches are what the NPC does in each phase. With no engagement,
+# and in the fight itself, none of it plans and the brain goes on to its later branches.
+- type: htnCompound
+  id: WGIntentCompound
+  branches:
+  # Done with them: it walks off, once, as far as it gets.
+  - preconditions:
+    - !type:WGIntentPrecondition
+      phases:
+      - Leaving
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGIntentPickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGIntentDestination
+    - !type:HTNPrimitiveTask
+      operator: !type:WGIntentWalkedOffOperator
+  # The target is down: up to them, and what the endpoint calls for is taken.
+  - preconditions:
+    - !type:WGIntentPrecondition
+      phases:
+      - Taking
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGIntentPickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGIntentDestination
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:WGIntentTakeOperator
+  # A hold-up or a warning: it stands with its weapon on them until that is answered.
+  - preconditions:
+    - !type:WGIntentPrecondition
+      phases:
+      - Demanding
+      - Warning
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGIntentCoverOperator

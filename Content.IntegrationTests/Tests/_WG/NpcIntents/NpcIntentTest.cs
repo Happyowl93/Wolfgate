@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Pair;
+using Content.IntegrationTests.Tests._WG.NpcCrew;
 using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
@@ -225,7 +226,7 @@ public sealed class NpcIntentTest
             Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Demanding));
             Assert.That(demand, Is.InRange(30, 120), "The demand is outside the set's range.");
             Assert.That(factions.IsIgnored(raider, victim), Is.True, "He would shoot while demanding.");
-            Assert.That(entMan.GetComponent<HTNComponent>(raider).Blackboard.ContainsKey(WGNpcIntentSystem.HoldKey), Is.True, "He isn't holding.");
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.EqualTo(HTNOperatorStatus.Continuing), "He isn't holding.");
         });
 
         await server.WaitRunTicks(pair.SecondsToTicks(5f));
@@ -323,7 +324,7 @@ public sealed class NpcIntentTest
             Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Fighting), "Refusal did not start a fight.");
             Assert.That(comp.Active, Is.EqualTo(WGNpcIntentKind.Mug), "The refusal is not the set's.");
             Assert.That(factions.IsIgnored(raider, victim), Is.False, "He still spares them.");
-            Assert.That(entMan.GetComponent<HTNComponent>(raider).Blackboard.ContainsKey(WGNpcIntentSystem.HoldKey), Is.False, "He is still holding.");
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.Null, "He is still holding.");
         });
 
         // Running.
@@ -368,8 +369,47 @@ public sealed class NpcIntentTest
         comp.Phase = WGNpcIntentPhase.None;
         comp.Active = null;
         comp.Target = null;
-        if (entMan.TryGetComponent(npc, out HTNComponent? htn))
-            htn.Blackboard.Remove<bool>(WGNpcIntentSystem.HoldKey);
+    }
+
+    /// <summary>
+    /// The intent tree by hand: it has no part in the fight, takes from the downed victim it stands over and turns to
+    /// leave, walks off once, and then plans nothing.
+    /// </summary>
+    [Test]
+    public async Task TreeTakesThenWalksOffOnce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var (_, raider, victim) = await Setup(pair, "WGIntentsTunnelRaider");
+        var system = server.System<WGNpcIntentSystem>();
+        var timing = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>();
+
+        await server.WaitAssertion(() =>
+        {
+            GiveCash(server, victim, 150);
+            Begin(server, raider, victim, WGNpcIntentKind.Mug);
+            PutDown(server, victim);
+            var comp = entMan.GetComponent<WGNpcIntentComponent>(raider);
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.Null, "The tree took a hand in the fight.");
+
+            // Where the system puts him when his target goes down.
+            comp.Phase = WGNpcIntentPhase.Taking;
+            comp.PhaseEnd = timing.CurTime + TimeSpan.FromSeconds(comp.TakeSeconds);
+            Assert.That(system.Goal(raider, out var to), Is.True, "Nowhere to walk for the taking.");
+            Assert.That(to.EntityId, Is.EqualTo(victim), "He doesn't walk to the victim.");
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Leaving), "The take step did not finish with the victim.");
+            Assert.That(comp.TookCash, Is.EqualTo(150), "He took the wrong sum.");
+
+            Assert.That(system.Goal(raider, out var off), Is.True, "Nowhere to walk off to.");
+            Assert.That(off, Is.EqualTo(comp.LeaveTo!.Value), "He doesn't walk off to where he was sent.");
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(system.Goal(raider, out _), Is.False, "He would walk off a second time.");
+            Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.Null, "The tree still plans after the walk off.");
+        });
+
+        await pair.CleanReturnAsync();
     }
 
     /// <summary>Reavers cut an organ out of the downed and leave; the victim is alive and short of that organ.</summary>

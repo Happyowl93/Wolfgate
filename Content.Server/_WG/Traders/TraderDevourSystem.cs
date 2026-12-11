@@ -18,9 +18,9 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Traders;
 
 /// <summary>
-/// A trader who eats the people left dead or dying near his post. He walks to the body through his HTN's
-/// <see cref="TraderDevourComponent.TargetKey"/>, swallows it with his devourer's do-after, and gives everyone he has
-/// eaten back up when he dies.
+/// A trader who eats the people left dead or dying near his post. This system picks the body and gives one up that
+/// he can't get to; <c>WGTraderDevourCompound</c> walks him to it and has him swallow it with his devourer's do-after.
+/// He gives everyone he has eaten back up when he dies.
 /// </summary>
 public sealed class TraderDevourSystem : EntitySystem
 {
@@ -71,17 +71,18 @@ public sealed class TraderDevourSystem : EntitySystem
 
         var now = _timing.CurTime;
         var query = EntityQueryEnumerator<TraderDevourComponent, DevourerComponent, HTNComponent>();
-        while (query.MoveNext(out var uid, out var devour, out var devourer, out var htn))
+        while (query.MoveNext(out var uid, out var devour, out _, out var htn))
         {
             if (now < devour.NextThink)
                 continue;
 
             devour.NextThink = now + ThinkInterval;
-            Think((uid, devour), devourer, htn, now);
+            Think((uid, devour), htn, now);
         }
     }
 
-    private void Think(Entity<TraderDevourComponent> ent, DevourerComponent devourer, HTNComponent htn, TimeSpan now)
+    /// <summary>Keeps the body he is going for: drops one that is gone or out of reach too long, and finds the next.</summary>
+    private void Think(Entity<TraderDevourComponent> ent, HTNComponent htn, TimeSpan now)
     {
         // His post is where he first stands awake: a site is laid and turned before its entities unpause.
         ent.Comp.Home ??= _transform.GetMapCoordinates(ent);
@@ -91,14 +92,12 @@ public sealed class TraderDevourSystem : EntitySystem
             || TryComp<TraderFleeComponent>(ent, out var flee) && flee.Threat != null
             || ent.Comp.Home is not { } home)
         {
-            Forget(ent, htn);
+            ent.Comp.Meal = null;
             return;
         }
 
         if (ent.Comp.Meal is { } eating && (!IsMeal(eating, home, ent.Comp.Radius) || now - ent.Comp.MealSince > ent.Comp.GiveUp))
-        {
-            Forget(ent, htn);
-        }
+            ent.Comp.Meal = null;
 
         if (ent.Comp.Meal == null)
         {
@@ -107,47 +106,72 @@ public sealed class TraderDevourSystem : EntitySystem
 
             ent.Comp.Meal = found;
             ent.Comp.MealSince = now;
+            _htn.Replan(htn);
         }
 
-        var target = ent.Comp.Meal!.Value;
-        var here = _transform.GetMapCoordinates(ent);
-        var there = _transform.GetMapCoordinates(target);
-        if ((here.Position - there.Position).Length() > ent.Comp.Reach)
+        // His tree does the rest, so he is kept awake for it with no player near.
+        if (!HasComp<ActiveNPCComponent>(ent))
         {
-            var coords = Transform(target).Coordinates;
-            if (!htn.Blackboard.TryGetValue<EntityCoordinates>(TraderDevourComponent.TargetKey, out var current, EntityManager)
-                || !current.Equals(coords))
-            {
-                if (!HasComp<ActiveNPCComponent>(ent))
-                    _npc.WakeNPC(ent, htn);
-
-                _npc.SetBlackboard(ent, TraderDevourComponent.TargetKey, coords, htn);
-                _htn.Replan(htn);
-            }
-
-            return;
+            _npc.WakeNPC(ent, htn);
+            _htn.Replan(htn);
         }
+    }
+
+    /// <summary>Whether he has a body to go for, and whether he stands over it yet.</summary>
+    public TraderDevourStage Stage(EntityUid mob)
+    {
+        if (!TryComp<TraderDevourComponent>(mob, out var devour) || devour.Meal is not { } meal || devour.Home is not { } home
+            || !_mobState.IsAlive(mob) || !IsMeal(meal, home, devour.Radius)
+            || TryComp<TraderFleeComponent>(mob, out var flee) && flee.Threat != null)
+            return TraderDevourStage.None;
+
+        var here = _transform.GetMapCoordinates(mob);
+        var there = _transform.GetMapCoordinates(meal);
+        return (here.Position - there.Position).Length() > devour.Reach ? TraderDevourStage.Approach : TraderDevourStage.Eat;
+    }
+
+    /// <summary>Where the body he is going for lies.</summary>
+    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (Stage(mob) != TraderDevourStage.Approach || Comp<TraderDevourComponent>(mob).Meal is not { } meal)
+            return false;
+
+        coordinates = Transform(meal).Coordinates;
+        return true;
+    }
+
+    /// <summary>
+    /// Swallows the body he stands over, with his devourer's do-after, trying again each second it is not under way.
+    /// False while the body is still there to eat.
+    /// </summary>
+    public bool Eat(EntityUid mob)
+    {
+        if (Stage(mob) != TraderDevourStage.Eat || !TryComp<DevourerComponent>(mob, out var devourer))
+            return true;
+
+        var devour = Comp<TraderDevourComponent>(mob);
+        var now = _timing.CurTime;
+        if (now < devour.NextBite)
+            return false;
+
+        devour.NextBite = now + ThinkInterval;
+        var target = devour.Meal!.Value;
 
         // At the table: whoever he was serving can wait.
-        if (TryComp<TraderComponent>(ent, out var trader) && trader.Customer != null)
-            _trader.EndConversation((ent, trader), false);
+        if (TryComp<TraderComponent>(mob, out var trader) && trader.Customer != null)
+            _trader.EndConversation((mob, trader), false);
 
-        htn.Blackboard.Remove<EntityCoordinates>(TraderDevourComponent.TargetKey);
-        var args = new DoAfterArgs(EntityManager, ent, devourer.DevourTime, new DevourDoAfterEvent(), ent, target: target, used: ent)
+        var args = new DoAfterArgs(EntityManager, mob, devourer.DevourTime, new DevourDoAfterEvent(), mob, target: target, used: mob)
         {
             BreakOnMove = true,
-            // Each look round tries again; the one under way carries on.
+            // Each try starts one only when none is under way.
             CancelDuplicate = false,
         };
 
         if (_doAfter.TryStartDoAfter(args))
-            _popup.PopupEntity(Loc.GetString("trader-devour-start", ("trader", ent.Owner), ("target", target)), ent, PopupType.LargeCaution);
-    }
-
-    private void Forget(Entity<TraderDevourComponent> ent, HTNComponent htn)
-    {
-        ent.Comp.Meal = null;
-        htn.Blackboard.Remove<EntityCoordinates>(TraderDevourComponent.TargetKey);
+            _popup.PopupEntity(Loc.GetString("trader-devour-start", ("trader", mob), ("target", target)), mob, PopupType.LargeCaution);
+        return false;
     }
 
     /// <summary>The nearest person lying dead or dying in his place.</summary>
@@ -187,4 +211,17 @@ public sealed class TraderDevourSystem : EntitySystem
         var at = _transform.GetMapCoordinates(uid);
         return at.MapId == home.MapId && (at.Position - home.Position).Length() <= radius;
     }
+}
+
+/// <summary>Where a trader with a hunger stands with the body he is going for.</summary>
+public enum TraderDevourStage : byte
+{
+    /// <summary>Nobody to eat, or he is in no state to.</summary>
+    None,
+
+    /// <summary>A body lies in his place, out of reach.</summary>
+    Approach,
+
+    /// <summary>He stands over it.</summary>
+    Eat,
 }

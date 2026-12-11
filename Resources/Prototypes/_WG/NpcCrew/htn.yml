@@ -8,16 +8,8 @@
   branches:
   # Sent to take someone alive: that comes before any other fight.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewGrabDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrabOperator
-        perform: true
+    - !type:HTNCompoundTask
+      task: WGCrewGrabCompound
   # Wounded in a fight: duck out of the hostile's sight and patch up (WGCrewFallBackSystem).
   - tasks:
     - !type:HTNPrimitiveTask
@@ -58,46 +50,26 @@
       operator: !type:WGCrewBraceOperator
   # A medic with a patient (WGCrewMedicSystem): walk to them, or with them in tow to a bed, and treat them there.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMedicDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMedicOperator
-        perform: true
+    - !type:HTNCompoundTask
+      task: WGCrewMedicCompound
   # Stripped of his own clothes or kit (surgery, a looter, a death): he fetches each piece back and puts it on
   # (WGCrewOutfitSystem), before any work that may need the suit.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewRedressOperator
+      operator: !type:WGCrewFindKitOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: WGCrewRedressDestination
+        targetKey: WGCrewKitCoordinates
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewRedressOperator
-        perform: true
+      operator: !type:WGCrewWearOperator
+  # A job from WGCrewWorkSystem (a repair, a resupply, salvage, an engineer's round): the steps are WGCrewWorkCompound.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewWorkOperator
-        perform: true
+    - !type:HTNCompoundTask
+      task: WGCrewWorkCompound
   # Battle stations (WGCrewReadinessSystem): general quarters, Code Red or Black. Chores and breaks wait; everyone
   # stands at his post, the on-sight hands with weapons out. The helm and the guns keep their own duty.
   - preconditions:
@@ -105,20 +77,10 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewStationsCompound
-  # A break (WGCrewDowntimeSystem): a snack or a drink from a machine, a seat, and the rubbish in a bin.
+  # A break: a snack or a drink from a machine, a seat, and the rubbish in a bin.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewDowntimeOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewDowntimeDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewDowntimeOperator
-        perform: true
+    - !type:HTNCompoundTask
+      task: WGCrewBreakCompound
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewReturnOperator
@@ -187,6 +149,237 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
+# Taking someone alive (WGCrewGrabberSystem.Order): each branch reads how the target is now, so a pull that breaks or
+# cuffs that are slipped put him back on the right step.
+- type: htnCompound
+  id: WGCrewGrabCompound
+  branches:
+  # In the chair, or a mate has them in tow: nothing left for this one.
+  - preconditions:
+    - !type:WGCrewGrabPrecondition
+      states:
+      - Done
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewGrabStandDownOperator
+  # In tow: to the chair, and strapped in.
+  - preconditions:
+    - !type:WGCrewGrabPrecondition
+      states:
+      - Towing
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickGrabGoalOperator
+        chair: true
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewGrabDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewGrabStrapOperator
+  # Cuffed: taken in tow.
+  - preconditions:
+    - !type:WGCrewGrabPrecondition
+      states:
+      - Cuffed
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickGrabGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewGrabDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewGrabTowOperator
+  # Down, or swung at long enough: the cuffs.
+  - preconditions:
+    - !type:WGCrewGrabPrecondition
+      states:
+      - Subdued
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickGrabGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewGrabDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewGrabCuffOperator
+  # Still on their feet: the baton.
+  - preconditions:
+    - !type:WGCrewGrabPrecondition
+      states:
+      - Standing
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickGrabGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewGrabDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewGrabSwingOperator
+
+# A break. WGCrewDowntimeSystem says when one is due and calls it off when something comes up or it has run five
+# minutes. Each branch reads what he holds, so a break picked up again after a pause goes on from where it was.
+- type: htnCompound
+  id: WGCrewBreakCompound
+  branches:
+  # Holding what he bought: he eats or drinks it in a free seat, then sees to the rubbish.
+  - preconditions:
+    - !type:WGCrewOnBreakPrecondition
+    - !type:MobHoldingPrecondition
+      key: WGCrewBreakItem
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindSeatOperator
+        blacklist:
+          components:
+          - HealOnBuckle
+          - WGMedicalBed
+          - OperatingTable
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: SeatCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobSitOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MobConsumeOperator
+        key: WGCrewBreakItem
+    - !type:HTNCompoundTask
+      task: WGCrewBreakBinCompound
+  # No seat free: standing.
+  - preconditions:
+    - !type:WGCrewOnBreakPrecondition
+    - !type:MobHoldingPrecondition
+      key: WGCrewBreakItem
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobConsumeOperator
+        key: WGCrewBreakItem
+    - !type:HTNCompoundTask
+      task: WGCrewBreakBinCompound
+  # Left with only the wrapper or the empty: to a bin.
+  - preconditions:
+    - !type:WGCrewOnBreakPrecondition
+    - !type:MobHoldingPrecondition
+      whitelist:
+        tags:
+        - Trash
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGCrewBreakBinCompound
+  # A break is due: a snack from a machine aboard,
+  - preconditions:
+    - !type:WGCrewBreakDuePrecondition
+    - !type:MobChancePrecondition
+      chance: 0.35
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Snack
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewStartBreakOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: VendorCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobVendOperator
+        key: WGCrewBreakItem
+  # or a drink,
+  - preconditions:
+    - !type:WGCrewBreakDuePrecondition
+    - !type:MobChancePrecondition
+      chance: 0.54
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Drink
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewStartBreakOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: VendorCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobVendOperator
+        key: WGCrewBreakItem
+  # or just a sit-down.
+  - preconditions:
+    - !type:WGCrewBreakDuePrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindSeatOperator
+        blacklist:
+          components:
+          - HealOnBuckle
+          - WGMedicalBed
+          - OperatingTable
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewStartBreakOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: SeatCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobSitOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 40
+        max: 120
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewEndBreakOperator
+  # On a break with nothing left to do on it: over.
+  - preconditions:
+    - !type:WGCrewOnBreakPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewEndBreakOperator
+
+# The end of a break: the wrapper or the empty goes in the nearest disposal unit.
+- type: htnCompound
+  id: WGCrewBreakBinCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindEntityOperator
+        whitelist:
+          components:
+          - DisposalUnit
+        placement: Anchored
+        key: Bin
+        coordinatesKey: BinCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:UnbuckleOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: BinCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobUseOnOperator
+        key: WGCrewBreakItem
+        anyHeld: true
+        targetKey: Bin
+        optional: true
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewEndBreakOperator
+  # No disposal unit aboard: he is done where he sits.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewEndBreakOperator
+
 # Shoot while the gun in hand has ammo, otherwise close in. Both fail without a target, which fails the fight branch.
 - type: htnCompound
   id: WGCrewFightCompound
@@ -250,8 +443,8 @@
       task: WGCrewIdleCompound
 
 # Janitor: now and then run down a mouse or roach loose aboard (WGCrewPestSystem), mop the nearest puddles on its own
-# ship that no other janitor has taken (WGCrewShipPuddles), bin loose rubbish, then wash footprints, dirt and blood off
-# the floors and walls further out, then back to the post (WGCrewGuardCompound).
+# ship that no other janitor has taken (WGCrewShipPuddles), bin loose rubbish one piece at a time, then wash
+# footprints, dirt and blood off the floors and walls further out, then back to the post (WGCrewGuardCompound).
 - type: htnCompound
   id: WGCrewJanitorCompound
   branches:
@@ -294,18 +487,69 @@
         id: PuddleService
         proto: WGCrewShipPuddles
         key: Target
-  # Loose rubbish, spent medipens included, to a disposal unit (WGCrewTidySystem).
-  - tasks:
+  # Rubbish in hand: into the nearest disposal unit. One the unit won't take is dropped and left a while.
+  - preconditions:
+    - !type:MobHoldingPrecondition
+      whitelist:
+        tags:
+        - Trash
+    tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewTidyOperator
+      operator: !type:MobFindHeldOperator
+        whitelist:
+          tags:
+          - Trash
+        key: Rubbish
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindEntityOperator
+        whitelist:
+          components:
+          - DisposalUnit
+        placement: Anchored
+        range: 200
+        key: Bin
+        coordinatesKey: BinCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        removeKeyOnFinish: false
-        targetKey: WGCrewTidyDestination
+        targetKey: BinCoordinates
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewTidyOperator
-        perform: true
+      operator: !type:MobUseOnOperator
+        key: Rubbish
+        targetKey: Bin
+        reject: 120
+  # Loose rubbish on his ship that no other janitor is after, spent medipens included, with a disposal unit to take
+  # it to: he picks it up. One he doesn't get is left a while.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindEntityOperator
+        whitelist:
+          tags:
+          - Trash
+        placement: Loose
+        range: 60
+        claim: true
+        retry: 5
+        reject: 120
+        key: Rubbish
+        coordinatesKey: RubbishCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindEntityOperator
+        whitelist:
+          components:
+          - DisposalUnit
+        placement: Anchored
+        range: 200
+        nearKey: RubbishCoordinates
+        key: Bin
+        coordinatesKey: BinCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: RubbishCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobPickUpOperator
+        key: Rubbish
   # Footprints, dirt and blood off the floor, and blood splats off the walls, across the ship.
   - tasks:
     - !type:HTNPrimitiveTask

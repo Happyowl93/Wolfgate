@@ -176,7 +176,7 @@ public sealed partial class WGCrewLifeTest
 
         for (var i = 0; i < 60 && medicComp.Last != WGCrewMedicAction.BrutePen; i++)
         {
-            await server.WaitPost(() => medics.Perform(medic));
+            await server.WaitPost(() => WGCrewTree.Step(entMan, medic, "WGCrewMedicCompound"));
             await scene.Pair.RunTicksSync(30);
         }
 
@@ -228,7 +228,7 @@ public sealed partial class WGCrewLifeTest
             Assert.That(buckle.TryUnbuckle(patient, patient, popup: false), Is.True, "Precondition: the patient gets up.");
             entMan.System<SharedTransformSystem>().SetCoordinates(patient, scene.Origin.Offset(new System.Numerics.Vector2(-2, -2)));
             Assert.That(medics.NeedsTakingIn(medic, patient), Is.False, "Someone on their feet isn't hauled back to bed.");
-            medics.Perform(medic);
+            WGCrewTree.Step(entMan, medic, "WGCrewMedicCompound");
             Assert.That(medic.Comp.Patient, Is.Null, "He lets them go.");
         });
 

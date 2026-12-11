@@ -52,21 +52,56 @@
     range: 6
 
 # Bartender: the order under way (a dispenser to pour at, then the counter), else an empty glass on the bar, else his
-# post (WGCrewGuardCompound).
+# post (WGCrewGuardCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; each
+# branch is a step of serving one.
 - type: htnCompound
   id: WGCrewBartenderCompound
   branches:
-  - tasks:
+  # Nothing left to pour: the drink goes on the counter in front of the customer, or into their hands.
+  - preconditions:
+    - !type:WGCrewBartenderPrecondition
+      stages:
+      - Serve
+    tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBartenderOperator
+      operator: !type:WGCrewPickBartenderGoalOperator
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewBartenderDestination
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBartenderOperator
-        perform: true
+      operator: !type:WGCrewBartenderServeOperator
+  # An order under way or waiting: to the next dispenser it needs, a glass from the rack, and a pour.
+  - preconditions:
+    - !type:WGCrewBartenderPrecondition
+      stages:
+      - Mix
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickBartenderGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewBartenderDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewBartenderMixOperator
+  # No order: an empty glass left on the bar goes back on the rack.
+  - preconditions:
+    - !type:WGCrewBartenderPrecondition
+      stages:
+      - Collect
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickBartenderGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewBartenderDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewBartenderCollectOperator
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewGuardCompound

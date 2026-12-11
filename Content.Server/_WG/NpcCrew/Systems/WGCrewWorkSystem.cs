@@ -461,7 +461,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem
         return TerminatingOrDeleted(target) ? null : Transform(Holder(target, worker) ?? target).Coordinates;
     }
 
-    /// <summary>Whether a worker at the end of a leg can act there, as <see cref="Perform"/> requires.</summary>
+    /// <summary>Whether a worker at the end of a leg can act there, as <see cref="Ready"/> requires.</summary>
     private bool CanAct(EntityUid worker, Job job, EntityCoordinates leg)
     {
         if (job.SrdCoordinates != null || job.Returning)
@@ -518,7 +518,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem
     /// Provides the next place to walk to without moving the worker or the cargo: the leg's destination, or on the
     /// way to another grid docked to his, the next step through the docking ports.
     /// </summary>
-    public bool Destination(EntityUid mob, out EntityCoordinates coordinates)
+    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
         if (!LegDestination(mob, out coordinates))
             return false;
@@ -627,78 +627,126 @@ public sealed partial class WGCrewWorkSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Performs a job step only after ordinary navigation reaches its interaction range.</summary>
-    public bool Perform(EntityUid mob)
+    /// <summary>The step the crewman's job is at: a walk to safe air first, None with no job to get on with.</summary>
+    public WGCrewWorkStage Stage(EntityUid mob)
     {
-        // A waypoint on the way is only walked to; the job is done at the leg's own destination.
-        if (!_jobs.TryGetValue(mob, out var job) || !LegDestination(mob, out var destination))
-            return true;
+        if (_eva.TryGetSafetyDestination(mob, out _))
+            return WGCrewWorkStage.Safety;
+        return _jobs.TryGetValue(mob, out var job) && !job.Failed ? StageOf(mob, job) : WGCrewWorkStage.None;
+    }
+
+    private WGCrewWorkStage StageOf(EntityUid mob, Job job)
+    {
+        if (job.Deliver != null && job.Returning)
+            return WGCrewWorkStage.Feed;
+        if (job.SrdCoordinates != null)
+            return WGCrewWorkStage.Rebuild;
+        if (job.Returning)
+            return WGCrewWorkStage.Unload;
+        if (job.Tool is not { } tool)
+            return WGCrewWorkStage.Take;
+        return tool != mob && !_hands.IsHolding(mob, tool, out _) ? WGCrewWorkStage.FetchTool : WGCrewWorkStage.Mend;
+    }
+
+    /// <summary>
+    /// The crewman's job, when it is at this step and he stands at the end of its leg within reach of what the step
+    /// is done to. A waypoint on the way is only walked to.
+    /// </summary>
+    private Job? Ready(EntityUid mob, WGCrewWorkStage stage)
+    {
+        if (Stage(mob) != stage || !_jobs.TryGetValue(mob, out var job) || !LegDestination(mob, out var destination))
+            return null;
         EntityManager.System<WGCrewSpeechSystem>().Say(mob,
             job.SrdCoordinates != null || job.Tool != null ? "repair" : job.Returning ? "return-cargo" : "collect");
-        if (!_transform.InRange(Transform(mob).Coordinates, destination, 1.5f))
-            return true;
+        if (!_transform.InRange(Transform(mob).Coordinates, destination, Reach))
+            return null;
         if (job.SrdCoordinates != null || job.Returning)
+            return _interaction.InRangeUnobstructed(mob, destination, range: Reach) ? job : null;
+
+        var target = stage == WGCrewWorkStage.FetchTool ? job.Tool!.Value : job.Target;
+        return _interaction.InRangeUnobstructed(mob, Holder(target, mob) ?? target, range: Reach) ? job : null;
+    }
+
+    /// <summary>The engineer at the machine: feeds it the fuel he carries and switches it on.</summary>
+    public void Feed(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.Feed) is { Deliver: { } machine } job)
+            Tend(mob, job, machine);
+    }
+
+    /// <summary>
+    /// Works the built-in SRD on the missing tile or structure, every two seconds. False while it is still missing;
+    /// the job ends when <see cref="Goal"/> finds it back.
+    /// </summary>
+    public bool Rebuild(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.Rebuild) is not { SrdCoordinates: { } at } job)
+            return true;
+
+        if (_timing.CurTime >= job.NextUse)
         {
-            if (!_interaction.InRangeUnobstructed(mob, destination, range: 1.5f))
-                return true;
+            RaiseLocalEvent(mob, new AfterInteractEvent(mob, mob, null, at, true));
+            job.NextUse = _timing.CurTime + TimeSpan.FromSeconds(2);
+        }
+        return false;
+    }
+
+    /// <summary>Puts the cargo down at home, which ends the job.</summary>
+    public void Unload(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.Unload) is not { } job)
+            return;
+
+        if (_hands.TryDrop(mob, job.Target))
+            _jobs.Remove(mob);
+        else
+            Fail(job, true);
+    }
+
+    /// <summary>Picks the repair tool back up.</summary>
+    public void FetchTool(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.FetchTool) is { Tool: { } tool } job && !_hands.TryPickupAnyHand(mob, tool))
+            Fail(job, true);
+    }
+
+    /// <summary>Works his tool on the damaged thing, a use at a time. False until it is whole, which ends the job.</summary>
+    public bool Mend(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.Mend) is not { Tool: { } tool } job)
+            return true;
+
+        if (!TryComp<DamageableComponent>(job.Target, out var damage) || damage.TotalDamage <= 0)
+        {
+            if (TryComp<WelderComponent>(tool, out var doneWelder))
+                _tools.TurnOff((tool, doneWelder), mob);
+            _jobs.Remove(mob);
+            return true;
+        }
+        if (_timing.CurTime < job.NextUse)
+            return false;
+        if (TryComp<WelderComponent>(tool, out var welder) && !welder.Enabled)
+            _tools.TurnOn((tool, welder), mob);
+        if (tool == mob)
+        {
+            var use = new InteractUsingEvent(mob, mob, job.Target, Transform(job.Target).Coordinates);
+            RaiseLocalEvent(job.Target, use);
         }
         else
         {
-            var target = job.Tool is { } needed && needed != mob && !_hands.IsHolding(mob, needed, out _) ? needed : job.Target;
-            if (!_interaction.InRangeUnobstructed(mob, Holder(target, mob) ?? target, range: 1.5f))
-                return true;
+            _hands.TrySelect(mob, tool);
+            _interaction.InteractUsing(mob, tool, job.Target, Transform(job.Target).Coordinates);
         }
-        if (job.Deliver is { } machine && job.Returning)
-            return Tend(mob, job, machine);
-        if (job.SrdCoordinates is { } repairCoordinates)
-        {
-            if (_timing.CurTime >= job.NextUse)
-            {
-                RaiseLocalEvent(mob, new AfterInteractEvent(mob, mob, null, repairCoordinates, true));
-                job.NextUse = _timing.CurTime + TimeSpan.FromSeconds(2);
-            }
-            return false;
-        }
-        if (job.Returning)
-        {
-            if (_hands.TryDrop(mob, job.Target))
-                _jobs.Remove(mob);
-            else
-                Fail(job, true);
-            return true;
-        }
-        if (job.Tool is { } tool)
-        {
-            if (tool != mob && !_hands.IsHolding(mob, tool, out _))
-            {
-                if (!_hands.TryPickupAnyHand(mob, tool))
-                    Fail(job, true);
-                return true;
-            }
-            if (!TryComp<DamageableComponent>(job.Target, out var damage) || damage.TotalDamage <= 0)
-            {
-                if (TryComp<WelderComponent>(tool, out var doneWelder))
-                    _tools.TurnOff((tool, doneWelder), mob);
-                _jobs.Remove(mob);
-                return true;
-            }
-            if (_timing.CurTime < job.NextUse)
-                return false;
-            if (TryComp<WelderComponent>(tool, out var welder) && !welder.Enabled)
-                _tools.TurnOn((tool, welder), mob);
-            if (tool == mob)
-            {
-                var use = new InteractUsingEvent(mob, mob, job.Target, Transform(job.Target).Coordinates);
-                RaiseLocalEvent(job.Target, use);
-            }
-            else
-            {
-                _hands.TrySelect(mob, tool);
-                _interaction.InteractUsing(mob, tool, job.Target, Transform(job.Target).Coordinates);
-            }
-            job.NextUse = _timing.CurTime + TimeSpan.FromSeconds(Comp<RepairableComponent>(job.Target).DoAfterDelay + 2);
-            return false;
-        }
+        job.NextUse = _timing.CurTime + TimeSpan.FromSeconds(Comp<RepairableComponent>(job.Target).DoAfterDelay + 2);
+        return false;
+    }
+
+    /// <summary>Picks the cargo up, out of its locker or crate if it is in one, and turns for home or the machine.</summary>
+    public void Take(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewWorkStage.Take) is not { } job)
+            return;
+
         // A looter rifles lockers and crates: the thing is pulled out before it is picked up.
         if ((job.Kind == WGCrewObjectiveKind.Loot || job.Deliver != null) && Holder(job.Target, mob) != null
             && _containers.TryGetContainingContainer(job.Target, out var holding))
@@ -706,14 +754,13 @@ public sealed partial class WGCrewWorkSystem : EntitySystem
         if (!_hands.TryPickupAnyHand(mob, job.Target))
         {
             Fail(job, true);
-            return true;
+            return;
         }
         job.Returning = true;
         // The way home has its own time limit.
         job.Started = _timing.CurTime;
         if (job.Kind == WGCrewObjectiveKind.Loot && _looted.TryGetValue((job.Grid, job.Group), out var raid))
             raid.Taken++;
-        return true;
     }
 
     /// <summary>The locker, crate or other container an item lies in, unless the worker himself holds it.</summary>
@@ -921,4 +968,32 @@ public sealed partial class WGCrewWorkSystem : EntitySystem
         public int Steps = -1;
         public TimeSpan ProgressAt;
     }
+}
+
+/// <summary>The step a crewman's work job is at.</summary>
+public enum WGCrewWorkStage : byte
+{
+    /// <summary>No job to get on with.</summary>
+    None,
+
+    /// <summary>Low on air: walking to safe air or a spare tank before anything else.</summary>
+    Safety,
+
+    /// <summary>Getting the repair tool back in hand.</summary>
+    FetchTool,
+
+    /// <summary>Working the tool on a damaged thing.</summary>
+    Mend,
+
+    /// <summary>Rebuilding a missing tile or structure with the built-in SRD.</summary>
+    Rebuild,
+
+    /// <summary>Picking the cargo up where it lies.</summary>
+    Take,
+
+    /// <summary>Carrying the cargo home to put it down.</summary>
+    Unload,
+
+    /// <summary>The engineer at a machine of the ship's plant, with its fuel or just to switch it on.</summary>
+    Feed,
 }

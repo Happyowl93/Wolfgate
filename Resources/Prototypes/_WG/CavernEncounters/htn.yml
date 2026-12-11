@@ -1,5 +1,9 @@
-# Brains for the cavern people (WGCavernWalkerSystem writes their keys). A spot to walk or run to comes first, then
-# someone to follow, then idling about.
+# Brains for the cavern people. The first branches of the raider's, the surveyor's and the miner's trees are the steps
+# of what their own system has them doing (WGCavernRaiderSystem, WGCavernSurveyorSystem, WGTrappedMinerSystem); below
+# those each does what it always did.
+
+# Anyone steered from outside through WGCavernWalkerSystem's keys: a spot to walk or run to comes first, then someone
+# to follow, then idling about.
 - type: htnCompound
   id: WGCavernWalkerCompound
   branches:
@@ -25,6 +29,20 @@
 - type: htnCompound
   id: WGCavernRaiderCompound
   branches:
+  # Badly hurt, with whoever hurt him near: he runs from them. When the run ends he fights again, until he next looks
+  # over his shoulder.
+  - preconditions:
+    - !type:WGCavernRaiderPrecondition
+      stages:
+      - Flee
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCavernPickRaiderGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGCavernRaiderDestination
+  # Sent to a spot (WGNpcIntentSystem walks him up to whoever he holds up, and off after).
   - preconditions:
     - !type:KeyExistsPrecondition
       key: WGCavernMoveTarget
@@ -33,13 +51,63 @@
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGCavernMoveTarget
-  # Holding someone up (WGNpcIntentSystem): stand and wait for the answer.
-  - preconditions:
-    - !type:KeyExistsPrecondition
-      key: WGIntentHold
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGIntentHoldOperator
+  # An engagement WGNpcIntentSystem is running: a hold-up or warning, taking from the downed, walking off.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGIntentCompound
   - tasks:
     - !type:HTNCompoundTask
       task: SimpleHumanoidHostileCompound
+
+# The lost surveyor. WGCavernSurveyorSystem says who leads him, brings him along when they change level and pays them
+# on the surface.
+- type: htnCompound
+  id: WGCavernSurveyorCompound
+  branches:
+  # Paid up on the surface: he walks off.
+  - preconditions:
+    - !type:WGCavernSurveyorPrecondition
+      stages:
+      - Leave
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCavernPickSurveyorGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGCavernSurveyorDestination
+  # Someone is leading him out: he keeps close behind them.
+  - preconditions:
+    - !type:WGCavernSurveyorPrecondition
+      stages:
+      - Follow
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCavernSurveyorLeaderOperator
+    - !type:HTNCompoundTask
+      task: FollowCompound
+  # Lost and waiting, or gone his way: as any cavern person.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGCavernWalkerCompound
+
+# The trapped miner. WGTrappedMinerSystem frees him when his collapse is dug through, pays, and takes him away later.
+- type: htnCompound
+  id: WGTrappedMinerCompound
+  branches:
+  # Dug out: he walks off.
+  - preconditions:
+    - !type:WGTrappedMinerPrecondition
+      stages:
+      - Leave
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGPickTrappedMinerGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGTrappedMinerDestination
+  # Walled in, or gone his way: as any cavern person.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGCavernWalkerCompound

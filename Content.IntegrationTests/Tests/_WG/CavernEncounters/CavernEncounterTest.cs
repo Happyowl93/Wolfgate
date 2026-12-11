@@ -256,7 +256,7 @@ public sealed class CavernEncounterTest
                 var comp = entMan.GetComponent<WGTrappedMinerComponent>(miner!.Value);
                 Assert.That(comp.Freed, Is.True, "Digging through the collapse didn't free the miner.");
                 Assert.That(CashNear(entMan, miner.Value, 2f), Is.GreaterThanOrEqualTo(comp.Reward), "The miner left no reward.");
-                Assert.That(server.System<WGCavernWalkerSystem>().MoveTarget(miner.Value), Is.Not.Null, "The miner isn't walking off.");
+                Assert.That(server.System<WGTrappedMinerSystem>().Goal(miner.Value, out _), Is.True, "The miner isn't walking off.");
             });
         }
         finally
@@ -314,7 +314,7 @@ public sealed class CavernEncounterTest
             await server.WaitPost(() => server.System<WGCavernSurveyorSystem>().Lead((surveyor, entMan.GetComponent<WGCavernSurveyorComponent>(surveyor)), leader));
             await server.WaitAssertion(() =>
             {
-                Assert.That(server.System<WGCavernWalkerSystem>().Leader(surveyor), Is.EqualTo(leader), "He isn't following his leader.");
+                Assert.That(server.System<WGCavernSurveyorSystem>().Leader(surveyor), Is.EqualTo(leader), "He isn't following his leader.");
                 Assert.That(entMan.GetComponent<WGCavernSurveyorComponent>(surveyor).Paid, Is.False, "He paid in the cavern.");
             });
 
@@ -351,7 +351,7 @@ public sealed class CavernEncounterTest
         var server = pair.Server;
         var entMan = server.EntMan;
         var map = await Rig(pair);
-        var walker = server.System<WGCavernWalkerSystem>();
+        var raiders = server.System<WGCavernRaiderSystem>();
 
         EntityUid raider = default;
         EntityUid attacker = default;
@@ -370,16 +370,16 @@ public sealed class CavernEncounterTest
 
             damage.TryChangeDamage(raider, new DamageSpecifier(blunt, 10), origin: attacker);
             Assert.That(comp.Fleeing, Is.False, "A scratch sent him running.");
-            Assert.That(walker.MoveTarget(raider), Is.Null);
+            Assert.That(raiders.Stage(raider), Is.EqualTo(WGCavernRaiderStage.None));
 
             damage.TryChangeDamage(raider, new DamageSpecifier(blunt, comp.FleeAt), origin: attacker);
             Assert.That(comp.Fleeing, Is.True, "He didn't run once badly hurt.");
             Assert.That(comp.Attacker, Is.EqualTo(attacker));
 
-            var target = walker.MoveTarget(raider);
-            Assert.That(target, Is.Not.Null, "He has nowhere to run to.");
+            Assert.That(raiders.Stage(raider), Is.EqualTo(WGCavernRaiderStage.Flee));
+            Assert.That(raiders.Goal(raider, out var target), Is.True, "He has nowhere to run to.");
             var transform = server.System<SharedTransformSystem>();
-            var away = transform.ToMapCoordinates(target!.Value).Position;
+            var away = transform.ToMapCoordinates(target).Position;
             Assert.That(away.X, Is.GreaterThan(10f), "He isn't running away from his attacker.");
 
             server.System<MobStateSystem>().ChangeMobState(raider, MobState.Dead);

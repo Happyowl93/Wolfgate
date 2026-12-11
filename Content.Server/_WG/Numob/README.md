@@ -14,7 +14,9 @@ out a fire. Their paths go round hazards through the opt-in `PathFlags.AvoidHaza
 Humanoids with `MobWindowCare` don't shoot, grenade or smash a window with air on one side and vacuum on the other,
 unless they are under attack. Suicidal mobs turn it off. Steering asks it through one marked line in
 `NPCSteeringSystem.Obstacles.cs`, so other NPCs smash as before. Developers edit the trees and family roots in the
-local editor `Tools/_WG/Numob/editor/serve.py`.
+local editor `Tools/_WG/Numob/editor/serve.py`, which also opens every other module's HTN trees. The errand nodes
+(`HTN/PrimitiveTasks/Operators/Errands`, `MobErrandSystem`: find a thing, pick it up, use it on something, sit, vend,
+eat, wait) are for any NPC; ship crews build their breaks and tidying from them.
 
 Ported from the `numob` branch of Wayfarer (wayfarer-14) by TheSlapper. The branch was never published, so it has no
 source commit or PR. Code AGPL-3.0, no assets.
@@ -27,6 +29,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 ### Server
 
 - [`Content.Server/_WG/Numob/ActiveMeleeFootworkComponent.cs`](ActiveMeleeFootworkComponent.cs)
+- [`Content.Server/_WG/Numob/HTN/NumobKey.cs`](HTN/NumobKey.cs)
 - [`Content.Server/_WG/Numob/HTN/NumobRequires.cs`](HTN/NumobRequires.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobAdvanceAllowedPrecondition.cs`](HTN/Preconditions/MobAdvanceAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobChancePrecondition.cs`](HTN/Preconditions/MobChancePrecondition.cs)
@@ -38,6 +41,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHasGunPrecondition.cs`](HTN/Preconditions/MobHasGunPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHasSlotPrecondition.cs`](HTN/Preconditions/MobHasSlotPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHauntPrecondition.cs`](HTN/Preconditions/MobHauntPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobHoldingPrecondition.cs`](HTN/Preconditions/MobHoldingPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHostileClosePrecondition.cs`](HTN/Preconditions/MobHostileClosePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHostilePointBlankPrecondition.cs`](HTN/Preconditions/MobHostilePointBlankPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHurtPrecondition.cs`](HTN/Preconditions/MobHurtPrecondition.cs)
@@ -64,6 +68,17 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobWaitingPrecondition.cs`](HTN/Preconditions/MobWaitingPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobWaryPrecondition.cs`](HTN/Preconditions/MobWaryPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/TargetReachablePrecondition.cs`](HTN/Preconditions/TargetReachablePrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobConsumeOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobConsumeOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindEntityOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindEntityOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindHeldOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindHeldOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindSeatOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindSeatOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindVendorOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindVendorOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobPickUpOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobPickUpOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobSitOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobSitOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobUseOnOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobUseOnOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobVendOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobVendOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobWaitOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobWaitOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs`](HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs)
@@ -119,6 +134,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobDormantComponent.cs`](MobDormantComponent.cs)
 - [`Content.Server/_WG/Numob/MobDormantSystem.cs`](MobDormantSystem.cs)
 - [`Content.Server/_WG/Numob/MobEngageRangeComponent.cs`](MobEngageRangeComponent.cs)
+- [`Content.Server/_WG/Numob/MobErrandSystem.cs`](MobErrandSystem.cs)
 - [`Content.Server/_WG/Numob/MobFamilyPrototype.cs`](MobFamilyPrototype.cs)
 - [`Content.Server/_WG/Numob/MobFamilySystem.cs`](MobFamilySystem.cs)
 - [`Content.Server/_WG/Numob/MobFlankComponent.cs`](MobFlankComponent.cs)

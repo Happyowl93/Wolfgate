@@ -70,7 +70,34 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem
             _stack.SpawnMultiple("SpaceCash", miner.Comp.Reward, Transform(miner).Coordinates);
 
         var angle = _random.NextFloat(MathF.Tau);
-        _walker.WalkTo(miner, Transform(miner).Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * miner.Comp.LeaveDistance));
+        miner.Comp.LeaveTo = Transform(miner).Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * miner.Comp.LeaveDistance);
+        _walker.Replan(miner);
+    }
+
+    /// <summary>What the miner is doing: walking off once dug out, or nothing.</summary>
+    public WGTrappedMinerStage Stage(EntityUid uid)
+    {
+        return TryComp<WGTrappedMinerComponent>(uid, out var miner) && miner.Freed && miner.LeaveTo != null
+            ? WGTrappedMinerStage.Leave
+            : WGTrappedMinerStage.None;
+    }
+
+    /// <summary>Where the freed miner walks off to.</summary>
+    public bool Goal(EntityUid uid, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (!TryComp<WGTrappedMinerComponent>(uid, out var miner) || !miner.Freed || miner.LeaveTo is not { } spot)
+            return false;
+
+        coordinates = spot;
+        return true;
+    }
+
+    /// <summary>Ends the miner's walk off, reached or not.</summary>
+    public void EndLeave(EntityUid uid)
+    {
+        if (TryComp<WGTrappedMinerComponent>(uid, out var miner))
+            miner.LeaveTo = null;
     }
 
     /// <inheritdoc/>
@@ -104,4 +131,14 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem
 
         return false;
     }
+}
+
+/// <summary>What a trapped miner is doing.</summary>
+public enum WGTrappedMinerStage : byte
+{
+    /// <summary>Nothing: walled in and waiting, or gone his way.</summary>
+    None,
+
+    /// <summary>Dug out, walking off.</summary>
+    Leave,
 }

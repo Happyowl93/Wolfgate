@@ -388,7 +388,7 @@ function newCompound(prefill) {
   modal("New compound", (close) => {
     const id = h("input", { type: "text", value: prefill?.id || "WGNumob", required: true });
     const file = h("select", null, state.files.map((f) => h("option", { value: f }, f)));
-    file.value = prefill?.file || "numob.yml";
+    file.value = prefill?.file || (ui.view?.kind === "compound" && state.compounds.get(ui.view.id)?.file) || "Numob/numob.yml";
     const comment = h("input", { type: "text", value: prefill?.comment || "", placeholder: "One line on what it does" });
     const create = () => {
       const name = id.value.trim();
@@ -500,7 +500,7 @@ function valueText(spec, node, name, pct) {
   if (value == null || value === "") return "none";
   if (pct && typeof value === "number") return `${Math.round(value * 100)}%`;
   if (Array.isArray(value)) return value.map((v) => (v && typeof v === "object" ? v.type || "…" : v)).join(" or ");
-  if (typeof value === "object") return value.type || "…";
+  if (typeof value === "object") return value.type || [...(value.components || []), ...(value.tags || [])].join(" or ") || "…";
   return String(value);
 }
 
@@ -1011,7 +1011,7 @@ function familyView(id) {
         " ", button("Show the tree", () => { ui.family = id; show("compound", root); }, { title: "Open the root, checked against this family" }),
         " ", button("New root from the default", () => newCompound({
           id: `WGNumob${id}Compound`,
-          file: "family_roots.yml",
+          file: "Numob/family_roots.yml",
           comment: `${id}: the default root's branches its traits can run.`,
           data: m.rootFor(state, id, ""),
           after: (name) => { family.root = name; familiesDirty.add(id); },
@@ -1030,11 +1030,30 @@ function sideList() {
     onclick: (e) => { e.preventDefault(); show(kind, id); },
   }, id, extra ? h("small", null, ` ${extra}`) : null);
   const families = [...state.families.values()].filter((f) => match(f.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const moduleOf = (c) => state.compounds.get(c).file.split("/")[0];
   const compounds = [...state.compounds.keys()].filter(match).sort();
+  const numob = compounds.filter((c) => moduleOf(c) === "Numob");
+
+  // Every other module's trees under its own heading: the ones nothing else runs first, marked as roots.
+  const used = new Set();
+  for (const compound of state.compounds.values()) {
+    for (const branch of compound.data.branches || []) {
+      for (const task of branch.tasks || []) if (task[m.TYPE] === "HTNCompoundTask") used.add(task.task);
+    }
+  }
+  const modules = [...new Set(compounds.map(moduleOf))].filter((name) => name !== "Numob").sort();
   return [
-    h("h3", null, "Root tasks"), compounds.filter((c) => roots.has(c)).map((c) => link("compound", c)),
-    h("h3", null, "Subtrees"), compounds.filter((c) => !roots.has(c)).map((c) => link("compound", c)),
+    h("h3", null, "Root tasks"), numob.filter((c) => roots.has(c)).map((c) => link("compound", c)),
+    h("h3", null, "Subtrees"), numob.filter((c) => !roots.has(c)).map((c) => link("compound", c)),
     h("h3", null, "Families"), families.map((f) => link("family", f.id, f.root ? "own root" : "")),
+    modules.map((name) => {
+      const own = compounds.filter((c) => moduleOf(c) === name);
+      return [
+        h("h3", null, name),
+        own.filter((c) => !used.has(c)).map((c) => link("compound", c, "root")),
+        own.filter((c) => used.has(c)).map((c) => link("compound", c)),
+      ];
+    }),
   ];
 }
 

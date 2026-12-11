@@ -1,4 +1,4 @@
-"""Reads and writes the numob prototype files one top-level prototype at a time.
+"""Reads and writes prototype files one top-level prototype at a time.
 
 A file is split into segments, one per prototype: the comment lines directly above it, its body and the blank lines
 after it. Saving only re-emits the bodies of prototypes that changed, so every other line keeps its exact text.
@@ -40,17 +40,29 @@ def parse(text):
 
 
 _DOC_START = re.compile(r"^- ")
+_KIND = re.compile(r"^(?:- | {2})type:[ \t]*(\w+)[ \t]*$", re.MULTILINE)
 _PLAIN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-/]*$")
 _RESERVED = {"true", "false", "null", "yes", "no", "on", "off", "y", "n", "~"}
 _SPACED = {"branches", "tasks"}
 
 
 class Segment:
-    def __init__(self, comments, body, trailing):
+    def __init__(self, comments, body, trailing, kinds=None):
         self.comments = comments
         self.body = body
         self.trailing = trailing
-        self.data = parse(body)[0] if body else None
+        self.data = self._read(body, kinds)
+
+    @staticmethod
+    def _read(body, kinds):
+        """The prototype's data, or None for one of a kind that isn't wanted and so stays as text."""
+        if not body:
+            return None
+        if kinds is not None:
+            kind = _KIND.search(body)
+            if kind is None or kind.group(1) not in kinds:
+                return None
+        return parse(body)[0]
 
     @property
     def text(self):
@@ -58,9 +70,12 @@ class Segment:
 
 
 class PrototypeFile:
-    """One prototype file, kept as its preamble and a segment per top-level prototype."""
+    """
+    One prototype file, kept as its preamble and a segment per top-level prototype. With kinds, only prototypes of
+    those types are read; the rest are kept as text and never change.
+    """
 
-    def __init__(self, path):
+    def __init__(self, path, kinds=None):
         self.path = Path(path)
         raw = self.path.read_bytes().decode("utf-8")
         self.crlf = "\r\n" in raw
@@ -80,7 +95,8 @@ class PrototypeFile:
             body_end = end
             while body_end > start and lines[body_end - 1].strip() == "":
                 body_end -= 1
-            self.segments.append(Segment(lines[heads[index]:start], "".join(lines[start:body_end]), lines[body_end:end]))
+            self.segments.append(
+                Segment(lines[heads[index]:start], "".join(lines[start:body_end]), lines[body_end:end], kinds))
 
     def find(self, kind, prototype_id):
         for segment in self.segments:
@@ -218,11 +234,11 @@ def _item(value, indent, lines, spaced):
         lines.append(f"{pad}- {scalar(value)}")
 
 
-def check(folder):
-    """Re-emits every prototype in the folder and returns the ones that don't read back the same."""
+def check(paths, kinds=None):
+    """Re-emits every prototype in the files, or only those of the kinds, and returns the ones that don't read back the same."""
     problems = []
-    for path in sorted(Path(folder).rglob("*.yml")):
-        for segment in PrototypeFile(path).segments:
+    for path in paths:
+        for segment in PrototypeFile(path, kinds).segments:
             if segment.data is None:
                 continue
             again = parse(emit(segment.data))[0]

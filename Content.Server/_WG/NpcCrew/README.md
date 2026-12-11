@@ -295,8 +295,8 @@ A puddle another crewman's plan holds is left to him (`WGTargetUnclaimedCon`, `W
 another cleaner is headed for, so several janitors spread out. Every two minutes a janitor may go after a mouse or a
 roach loose on his ship (`WGCrewPestHunterComponent` on the role, `WGCrewPestSystem`, `WGCrewPestOperator`), one
 hunter to a pest, for up to 45 s. He bins loose rubbish (anything tagged Trash, the medics' spent medipens included)
-in the nearest disposal unit, one piece at a time and one janitor to a piece (`WGCrewTidySystem`,
-`WGCrewTidyOperator`), and his wash reaches 60 tiles and takes footprints, blood and dirt off the floor and Wolfmed's
+in the nearest disposal unit, one piece at a time and one janitor to a piece (the tidy branches of
+`WGCrewJanitorCompound`, built from Numob's errand nodes), and his wash reaches 60 tiles and takes footprints, blood and dirt off the floor and Wolfmed's
 blood splats off the walls (`WGPickDirtyTileOperator` and `WGCleanTileOperator` with `stains`).
 
 Revived crew get back to it. A deckhand's built-in repair tool, taken at death so his body is no endless tool, comes
@@ -306,7 +306,7 @@ he is meant to sit in, a vehicle's or a break's, are left alone). Roster crew ar
 (`wgCrewWardrobe` prototypes in `wardrobe.yml`, by role: colours, skirts, caps, glasses, scarves, pride pins), what
 each then wears is remembered (`WGCrewOutfitComponent`), and a crewman stripped of any of it (for surgery, by a looter,
 at his death) fetches each piece back from the floor or an unheld container and puts it on before other work
-(`WGCrewOutfitSystem`, `WGCrewRedressOperator`).
+(`WGCrewOutfitSystem`, `WGCrewFindKitOperator`, `WGCrewWearOperator`).
 
 Vermin are no boarders (`WGCrewSecuritySystem.IsFauna`): an animal that is no person, cyborg or borer and whose faction
 and the crewman's aren't hostile either way is neither warned, reported, pointed at nor shot. A cortical borer is never
@@ -322,7 +322,26 @@ Breaks (`WGCrewDowntimeSystem`, `WGCrewDowntimeComponent`, given to roster crew 
 staffed): every 8 to 16 minutes at Code Green, with no fight, job, patient or pest on, a crewman buys a snack or a
 drink from a vending machine aboard (`TryEjectVendorItem`), picks it up, eats or drinks it in a free chair through the
 normal use-in-hand, puts the wrapper or the empty in a disposal unit, or just sits down a while. A break gives up after
-five minutes, and only one crewman of a role on a ship is away at a time.
+five minutes, and only one crewman of a role on a ship is away at a time. The system only says when a break is due and
+calls one off; what he does on it is `WGCrewBreakCompound`.
+
+Errands are trees, not scripts. Every crew job with steps is an `htnCompound` whose branches are the steps, so it
+opens, reads and reorders in the Numob behaviour editor:
+
+- A break (`WGCrewBreakCompound`), a janitor's tidying (in `WGCrewJanitorCompound`) and getting dressed again are
+  built from find, move and act nodes: Numob's errand nodes
+  (`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands`) and the crew's own in `WGCrewBreakNodes.cs` and
+  `WGCrewRedressNodes.cs`. Each branch is gated by what the crewman holds.
+- A grab (`WGCrewGrabCompound`), the chef's dish (`WGCrewChefCompound`), the bartender's order
+  (`WGCrewBartenderCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, with `WGCrewRepairCompound` and
+  `WGCrewHaulCompound`, in `work.yml`) and a medic's patient (`WGCrewMedicCompound`, in `medics.yml`) keep their job
+  in their system, which says what step it is at (`Stage`), where that step is done (`Goal`) and does each step as its
+  own method. A branch per step is gated by a stage precondition (`WGCrewChefPrecondition` and the like) and runs
+  pick the goal, walk, do the step; the nodes are in `HTN/WGCrew<Job>Nodes.cs`.
+
+The systems still decide what is due (which dish is short, who is the patient, which job a hand gets) and give up a
+job that takes too long. A step that finishes ends the plan and the next plan picks the branch of the new step, so a
+crewman interrupted halfway goes on from where the job stands.
 
 Chefs (`WGCrewChef`, duty Chef, post `WGShipCrewPostChef`, `chef.yml`) keep a small menu (`WGCrewChefComponent.Menu`:
 a recipe and a count each) stocked on the galley's serving counter (`WGCrewChefServeSpot` markers, else tables beside
@@ -373,7 +392,7 @@ for help, is let go with a word (`WalkedOff`). The shock count and the dose cloc
 (`WGCrewPatientCare`), whichever medic gave them, so letting a patient go and taking them again repeats nothing. With
 no free bed or drawer a paramedic does what he can where the patient lies and then leaves them for 30 s, and a body
 waiting so comes after every living patient. A medic who gets no nearer his patient, or their bed, for 30 s gives them
-up and leaves them be for a minute. The HTN branch (`WGCrewMedicOperator`) sits after the fight and before other
+up and leaves them be for a minute. The HTN branch (`WGCrewMedicCompound`) sits after the fight and before other
 work; `WGCrewTreatedEvent` is broadcast after each treatment.
 
 The surgeon also runs the autodoc (`WGCrewMedicSystem.Surgery.cs`). A bed patient who lacks a limb or an organ, or who
@@ -474,25 +493,24 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBartenderOperator.cs`](HTN/WGCrewBartenderOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBartenderNodes.cs`](HTN/WGCrewBartenderNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBraceOperator.cs`](HTN/WGCrewBraceOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewChefOperator.cs`](HTN/WGCrewChefOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewDowntimeOperator.cs`](HTN/WGCrewDowntimeOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBreakNodes.cs`](HTN/WGCrewBreakNodes.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewChefNodes.cs`](HTN/WGCrewChefNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewFallBackOperator.cs`](HTN/WGCrewFallBackOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrabOperator.cs`](HTN/WGCrewGrabOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrabNodes.cs`](HTN/WGCrewGrabNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrenadeOperator.cs`](HTN/WGCrewGrenadeOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewLoadedGunPrecondition.cs`](HTN/WGCrewLoadedGunPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMayFightPrecondition.cs`](HTN/WGCrewMayFightPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewMedicOperator.cs`](HTN/WGCrewMedicOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewMedicNodes.cs`](HTN/WGCrewMedicNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMusterOperator.cs`](HTN/WGCrewMusterOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewPestOperator.cs`](HTN/WGCrewPestOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressOperator.cs`](HTN/WGCrewRedressOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewReturnOperator.cs`](HTN/WGCrewReturnOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewSidestepOperator.cs`](HTN/WGCrewSidestepOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewStationsOperator.cs`](HTN/WGCrewStationsOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewTargetOperator.cs`](HTN/WGCrewTargetOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewTidyOperator.cs`](HTN/WGCrewTidyOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewWorkOperator.cs`](HTN/WGCrewWorkOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewWorkNodes.cs`](HTN/WGCrewWorkNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGDrawWeaponOperator.cs`](HTN/WGDrawWeaponOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGHolsterWeaponOperator.cs`](HTN/WGHolsterWeaponOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickGunneryOperator.cs`](HTN/WGPickGunneryOperator.cs)
@@ -564,7 +582,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSpeechSystem.cs`](Systems/WGCrewSpeechSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewStealthSystem.cs`](Systems/WGCrewStealthSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSystem.cs`](Systems/WGCrewSystem.cs)
-- [`Content.Server/_WG/NpcCrew/Systems/WGCrewTidySystem.cs`](Systems/WGCrewTidySystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewUiDiagnosticsSystem.cs`](Systems/WGCrewUiDiagnosticsSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWeaponSystem.Brace.cs`](Systems/WGCrewWeaponSystem.Brace.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWeaponSystem.cs`](Systems/WGCrewWeaponSystem.cs)
@@ -685,6 +702,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Titles.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Titles.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Work.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Work.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Wreck.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Wreck.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTree.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTree.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGNpcDownedShootingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGNpcDownedShootingTest.cs)
 
 ### Unit tests
@@ -708,6 +726,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Resources/Prototypes/_WG/NpcCrew/roles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/roles.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/stores.yml`](../../../Resources/Prototypes/_WG/NpcCrew/stores.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/wardrobe.yml`](../../../Resources/Prototypes/_WG/NpcCrew/wardrobe.yml)
+- [`Resources/Prototypes/_WG/NpcCrew/work.yml`](../../../Resources/Prototypes/_WG/NpcCrew/work.yml)
 
 ### Localization
 

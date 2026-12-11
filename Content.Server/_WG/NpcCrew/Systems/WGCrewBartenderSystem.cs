@@ -32,8 +32,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// (<c>WGCrewBartenderSystem.Orders.cs</c>) and are served in turn: he takes a glass from his rack, walks to each
 /// dispenser behind the bar that holds what the drink needs, pours it from the real bottles behind a short do-after,
 /// and sets the glass on the counter in front of the customer, or hands it over where there is no counter. Idle, he
-/// collects empty glasses left on the bar back onto his rack. The HTN walks him (<c>WGCrewBartenderOperator</c>);
-/// this system decides where to and does each step.
+/// collects empty glasses left on the bar back onto his rack. <c>WGCrewBartenderCompound</c> walks him and orders the
+/// steps; this system says which step he is at, where it is done, and does it.
 /// </summary>
 public sealed partial class WGCrewBartenderSystem : EntitySystem
 {
@@ -209,8 +209,41 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem
 
     #region HTN
 
-    /// <summary>Where he walks next: a dispenser for the order under way, the counter to serve it at, or an empty glass to collect.</summary>
-    public bool Destination(EntityUid mob, out EntityCoordinates coordinates)
+    /// <summary>The step he is at: mixing the order under way or the next one waiting, serving it, or collecting a glass.</summary>
+    public WGCrewBartenderStage Stage(EntityUid mob)
+    {
+        return TryComp<WGCrewBartenderComponent>(mob, out var comp) && CanWork(mob)
+            ? StageOf((mob, comp))
+            : WGCrewBartenderStage.None;
+    }
+
+    private WGCrewBartenderStage StageOf(Entity<WGCrewBartenderComponent> ent)
+    {
+        var comp = ent.Comp;
+        if (comp.Pouring is { } pouring && _doAfter.IsRunning(pouring))
+            return WGCrewBartenderStage.Mix;
+
+        if (comp.Current is { } order)
+        {
+            return _prototypes.TryIndex(order.Drink, out var drink) && NextSource(ent, drink) != null
+                ? WGCrewBartenderStage.Mix
+                : WGCrewBartenderStage.Serve;
+        }
+
+        // An order waiting its turn is started by the walk to its first dispenser.
+        if (comp.Queue.Count > 0)
+            return WGCrewBartenderStage.Mix;
+
+        return comp.Collect is { } glass && !TerminatingOrDeleted(glass)
+            ? WGCrewBartenderStage.Collect
+            : WGCrewBartenderStage.None;
+    }
+
+    /// <summary>
+    /// Where he walks next: a dispenser for the order under way, the counter to serve it at, or an empty glass to
+    /// collect. Starts the next order waiting when none is under way.
+    /// </summary>
+    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
         coordinates = default;
         if (!TryComp<WGCrewBartenderComponent>(mob, out var comp) || !CanWork(mob))
@@ -240,16 +273,37 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem
         return false;
     }
 
+    /// <summary>The bartender, when he is tending the bar and at this step.</summary>
+    private Entity<WGCrewBartenderComponent>? Ready(EntityUid mob, WGCrewBartenderStage stage)
+    {
+        if (!TryComp<WGCrewBartenderComponent>(mob, out var comp) || !CanWork(mob))
+            return null;
+
+        Entity<WGCrewBartenderComponent> ent = (mob, comp);
+        return StageOf(ent) == stage ? ent : null;
+    }
+
+    /// <summary>The glass of the order was taken from him, or dropped when he went down: the drink is gone.</summary>
+    private bool GlassLost(Entity<WGCrewBartenderComponent> ent)
+    {
+        if (ent.Comp.Glass is not { } held || !TerminatingOrDeleted(held) && _hands.IsHolding(ent.Owner, held, out _))
+            return false;
+
+        ent.Comp.Glass = null;
+        Abort(ent, "wg-bartender-spilled");
+        return true;
+    }
+
     /// <summary>
-    /// One step from where he stands: start pouring at a dispenser, serve the drink, or collect a glass. True when he
-    /// must walk again before he can do more; false while he is pouring.
+    /// At a dispenser: takes a glass from the rack for a new order and pours what this dispenser has for it. False
+    /// while he is pouring.
     /// </summary>
-    public bool Perform(EntityUid mob)
+    public bool Mix(EntityUid mob)
     {
         if (!TryComp<WGCrewBartenderComponent>(mob, out var comp) || !CanWork(mob))
             return true;
 
-        var ent = (mob, comp);
+        Entity<WGCrewBartenderComponent> ent = (mob, comp);
         if (comp.Pouring is { } pouring)
         {
             if (_doAfter.IsRunning(pouring))
@@ -259,61 +313,62 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem
         }
 
         EnsureCurrent(ent);
-        if (comp.Current is { } order)
+        if (comp.Current is not { } order || !_prototypes.TryIndex(order.Drink, out var drink) || GlassLost(ent))
+            return true;
+
+        if (NextSource(ent, drink) is not { } source || !_interaction.InRangeUnobstructed(mob, source, Reach + 0.5f))
+            return true;
+
+        if (comp.Glass == null && !TakeGlass(ent, drink))
         {
-            if (!_prototypes.TryIndex(order.Drink, out var drink))
-            {
-                Abort(ent, "wg-bartender-give-up");
-                return true;
-            }
-
-            // Taken from him, or dropped when he went down: the drink is gone.
-            if (comp.Glass is { } held && (TerminatingOrDeleted(held) || !_hands.IsHolding(mob, held, out _)))
-            {
-                comp.Glass = null;
-                Abort(ent, "wg-bartender-spilled");
-                return true;
-            }
-
-            if (NextSource(ent, drink) is { } source)
-            {
-                if (!_interaction.InRangeUnobstructed(mob, source, Reach + 0.5f))
-                    return true;
-
-                if (comp.Glass == null && !TakeGlass(ent, drink))
-                {
-                    Abort(ent, "wg-bartender-no-glass", restock: false);
-                    return true;
-                }
-
-                return !StartPour(ent, source);
-            }
-
-            if (Unpoured(comp, drink).Any())
-            {
-                Abort(ent, "wg-bartender-ran-out");
-                return true;
-            }
-
-            Serve(ent, order, drink);
+            Abort(ent, "wg-bartender-no-glass", restock: false);
             return true;
         }
 
-        if (comp.Collect is { } glass)
+        return !StartPour(ent, source);
+    }
+
+    /// <summary>
+    /// With nothing left to pour: sets the drink on the counter or hands it over, or gives the order up with a word
+    /// when the bottles ran out before it was whole.
+    /// </summary>
+    public void Serve(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewBartenderStage.Serve) is not { } ent || ent.Comp.Current is not { } order)
+            return;
+
+        if (!_prototypes.TryIndex(order.Drink, out var drink))
         {
-            if (!Collectable(ent, glass))
-            {
-                comp.Collect = null;
-                return true;
-            }
-
-            if (!_interaction.InRangeUnobstructed(mob, glass, Reach))
-                return true;
-
-            CollectGlass(ent, glass);
+            Abort(ent, "wg-bartender-give-up");
+            return;
         }
 
-        return true;
+        if (GlassLost(ent))
+            return;
+
+        if (Unpoured(ent.Comp, drink).Any())
+        {
+            Abort(ent, "wg-bartender-ran-out");
+            return;
+        }
+
+        Serve(ent, order, drink);
+    }
+
+    /// <summary>Takes the empty glass he walked to off the bar and puts it on his rack.</summary>
+    public void Collect(EntityUid mob)
+    {
+        if (Ready(mob, WGCrewBartenderStage.Collect) is not { } ent || ent.Comp.Collect is not { } glass)
+            return;
+
+        if (!Collectable(ent, glass))
+        {
+            ent.Comp.Collect = null;
+            return;
+        }
+
+        if (_interaction.InRangeUnobstructed(mob, glass, Reach))
+            CollectGlass(ent, glass);
     }
 
     #endregion
@@ -736,4 +791,20 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem
     }
 
     #endregion
+}
+
+/// <summary>The step a bartender is at.</summary>
+public enum WGCrewBartenderStage : byte
+{
+    /// <summary>No order and no glass to collect.</summary>
+    None,
+
+    /// <summary>At the dispensers, pouring what the order under way still lacks.</summary>
+    Mix,
+
+    /// <summary>Nothing left to pour: the drink goes to the counter or the customer.</summary>
+    Serve,
+
+    /// <summary>Taking an empty glass off the bar.</summary>
+    Collect,
 }

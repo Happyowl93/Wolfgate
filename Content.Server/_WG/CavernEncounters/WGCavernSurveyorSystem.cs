@@ -60,6 +60,44 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem
         Lead(ent, args.User);
     }
 
+    /// <summary>What the surveyor is doing: following whoever leads him, walking off once paid, or nothing.</summary>
+    public WGCavernSurveyorStage Stage(EntityUid uid)
+    {
+        if (!TryComp<WGCavernSurveyorComponent>(uid, out var surveyor))
+            return WGCavernSurveyorStage.None;
+
+        if (surveyor.Paid)
+            return surveyor.LeaveTo != null ? WGCavernSurveyorStage.Leave : WGCavernSurveyorStage.None;
+
+        return surveyor.Leader is { } leader && !TerminatingOrDeleted(leader)
+            ? WGCavernSurveyorStage.Follow
+            : WGCavernSurveyorStage.None;
+    }
+
+    /// <summary>Whom the surveyor is following out, if anyone.</summary>
+    public EntityUid? Leader(EntityUid uid)
+    {
+        return Stage(uid) == WGCavernSurveyorStage.Follow ? Comp<WGCavernSurveyorComponent>(uid).Leader : null;
+    }
+
+    /// <summary>Where the paid-up surveyor walks off to.</summary>
+    public bool Goal(EntityUid uid, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (Stage(uid) != WGCavernSurveyorStage.Leave)
+            return false;
+
+        coordinates = Comp<WGCavernSurveyorComponent>(uid).LeaveTo!.Value;
+        return true;
+    }
+
+    /// <summary>Ends the surveyor's walk off, reached or not.</summary>
+    public void EndLeave(EntityUid uid)
+    {
+        if (TryComp<WGCavernSurveyorComponent>(uid, out var surveyor))
+            surveyor.LeaveTo = null;
+    }
+
     /// <summary>Has the surveyor follow someone out.</summary>
     public void Lead(Entity<WGCavernSurveyorComponent> ent, EntityUid leader)
     {
@@ -67,7 +105,7 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem
             return;
 
         ent.Comp.Leader = leader;
-        _walker.Follow(ent, leader);
+        _walker.Replan(ent);
         _popup.PopupEntity(Loc.GetString("wg-cavern-surveyor-follows", ("surveyor", ent.Owner)), ent, leader);
         _chat.TrySendInGameICMessage(ent, Loc.GetString("wg-cavern-surveyor-led"), InGameICChatType.Speak,
             hideChat: false, hideLog: true, ignoreActionBlocker: true);
@@ -127,7 +165,7 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem
             return;
 
         _transform.SetMapCoordinates(ent, new MapCoordinates(leaderPosition, leaderXform.MapID));
-        _walker.Follow(ent, leader);
+        _walker.Replan(ent);
     }
 
     /// <summary>Pays his leader, or the nearest player if the leader isn't by him, once he is on the surface.</summary>
@@ -169,8 +207,21 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem
         if (ent.Comp.Reward > 0)
             _stack.SpawnMultiple("SpaceCash", ent.Comp.Reward, who);
 
-        _walker.Stop(ent);
         var angle = _random.NextFloat(MathF.Tau);
-        _walker.WalkTo(ent, xform.Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 15f));
+        ent.Comp.LeaveTo = xform.Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 15f);
+        _walker.Replan(ent);
     }
+}
+
+/// <summary>What the lost surveyor is doing.</summary>
+public enum WGCavernSurveyorStage : byte
+{
+    /// <summary>Nothing: lost and waiting, or paid up and gone his way.</summary>
+    None,
+
+    /// <summary>Following whoever leads him out.</summary>
+    Follow,
+
+    /// <summary>Paid up, walking off.</summary>
+    Leave,
 }

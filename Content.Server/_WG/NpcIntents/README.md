@@ -7,8 +7,10 @@ anything without the component keeps fighting to the death (monsters, xenos, cav
 - **HoldUp**: aims, says a sum (Fluent), and waits `demandSeconds`. The player pays by handing a stack of thalers or
   something worth the sum to the NPC, dropping the cash beside it, or with the "Pay" verb on the NPC (bank). Paid, the
   gang walks off; refusing, running past `runRange`, drawing a gun, hitting it or letting the time run out starts the
-  fight, as the set's `refusal` endpoint. Needs a brain with the hold branch (`WGIntentHold`, see
-  `WGCavernRaiderCompound`), so set `holds: true`; on any other brain it is never rolled.
+  fight, as the set's `refusal` endpoint. Needs a brain that runs the intent tree (`WGIntentCompound`, see
+  `WGCavernRaiderCompound`), so set `holds: true`; on any other brain it is never rolled. On such a brain the
+  hold-up, the taking and the walk off are that tree's branches, one per phase (`WGNpcIntentSystem.Phase`,
+  `HTN/WGIntentNodes.cs`); the system still rolls the endpoint and judges the answer.
 - **Mug**: fights until the target is down (not alive, or not `Up` in Wolfmed terms), then stops, walks to them, takes
   their thalers and one valuable (their weapon some of the time), and leaves.
 - **BeatDown**: fights until the target is down, says its line and leaves.
@@ -37,7 +39,7 @@ profile), `WGIntentsCultist` (blood cultists), `WGIntentsMugger` (strangers' mug
 
 ### Server
 
-- [`Content.Server/_WG/NpcIntents/WGIntentHoldOperator.cs`](WGIntentHoldOperator.cs)
+- [`Content.Server/_WG/NpcIntents/HTN/WGIntentNodes.cs`](HTN/WGIntentNodes.cs)
 - [`Content.Server/_WG/NpcIntents/WGNpcIntentComponent.cs`](WGNpcIntentComponent.cs)
 - [`Content.Server/_WG/NpcIntents/WGNpcIntentSystem.cs`](WGNpcIntentSystem.cs)
 - [`Content.Server/_WG/NpcIntents/WGNpcIntentSystem.Hold.cs`](WGNpcIntentSystem.Hold.cs)
@@ -54,6 +56,7 @@ profile), `WGIntentsCultist` (blood cultists), `WGIntentsMugger` (strangers' mug
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/NpcIntents/htn.yml`](../../../Resources/Prototypes/_WG/NpcIntents/htn.yml)
 - [`Resources/Prototypes/_WG/NpcIntents/sets.yml`](../../../Resources/Prototypes/_WG/NpcIntents/sets.yml)
 
 ### Localization

@@ -589,20 +589,124 @@
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
+  # What the Director has it doing, when it has no one to fight (WGRemadeOrdersCompound).
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGRemadeOrdersCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+# The Director's orders (WGRemadeDirectorSystem.Order), a branch each. The Director picks the order and the place and
+# keeps the clocks; a branch walks there and does what belongs to arriving. The place stays on the blackboard when a
+# walk ends: the Director owns it and clears it, and a move that dropped it left a Remade that took a single step
+# towards what it heard and then wandered.
+- type: htnCompound
+  id: WGRemadeOrdersCompound
+  branches:
+  # An Infector sent to raise a growth: to the site, where it stops and works until the growth stands.
   - preconditions:
-    - !type:KeyExistsPrecondition
-      key: WGRemadeHunt
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Raise
     tasks:
     - !type:HTNPrimitiveTask
-      # The Director owns this key and clears it when the Remade gets there. Letting the move drop it when the plan ended,
-      # which a one-task plan does at once, left a Remade that took a single step towards what it heard and then wandered.
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadeRaiseGrowthOperator
+  # Sent for a corpse nobody is watching: to the body, and a hold on it.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Fetch
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadeTakeCorpseOperator
+  # With the corpse in tow: to the vent, and into the ducts with it.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Drag
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadeStashCorpseOperator
+  # Hurt and unseen: to the nearest vent, and in once nobody is looking.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Retreat
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadeEnterVentOperator
+  # Stalking: to where the Director keeps it, out of sight of the crewman it follows.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Stalk
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGRemadeHunt
         removeKeyOnFinish: false
-  - tasks:
-    - !type:HTNCompoundTask
-      task: IdleCompound
+  # A guard of the stone: to the next spot on its round.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Guard
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        removeKeyOnFinish: false
+  # Hunting: to where it last heard or sensed the crew.
+  - preconditions:
+    - !type:WGRemadeOrderPrecondition
+      orders:
+      - Hunt
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGRemadePickGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: WGRemadeHunt
+        removeKeyOnFinish: false
 
 - type: htnCompound
   id: WGRemadeInfectorCompound

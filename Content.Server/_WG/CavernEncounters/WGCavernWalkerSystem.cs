@@ -7,8 +7,9 @@ using Robust.Shared.Map;
 namespace Content.Server._WG.CavernEncounters;
 
 /// <summary>
-/// Steers the cavern people through their HTN's keys (<c>WGCavernWalkerCompound</c>): a spot to walk or run to, which
-/// comes first, and someone to follow.
+/// Steers an NPC from outside its own tree through two HTN keys (<c>WGCavernWalkerCompound</c>): a spot to walk or run
+/// to, which comes first, and someone to follow. The raider, the surveyor and the trapped miner don't use the keys:
+/// their trees read what their own system has them doing.
 /// </summary>
 public sealed partial class WGCavernWalkerSystem : EntitySystem
 {
@@ -17,6 +18,13 @@ public sealed partial class WGCavernWalkerSystem : EntitySystem
 
     /// <summary>The spot an NPC walks or runs to, ahead of anything else it would do.</summary>
     public const string MoveKey = "WGCavernMoveTarget";
+
+    /// <summary>Has an NPC plan again now, when what its system has it doing changed.</summary>
+    public void Replan(EntityUid uid)
+    {
+        if (TryComp<HTNComponent>(uid, out var htn))
+            _htn.Replan(htn);
+    }
 
     /// <summary>Sends an NPC to a spot, dropping whatever it was doing.</summary>
     public void WalkTo(EntityUid uid, EntityCoordinates target)

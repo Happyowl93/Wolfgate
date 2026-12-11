@@ -587,6 +587,26 @@ Nodes for any mob:
 - The upstream `KeyBoolEqualsPrecondition`, `KeyFloatGreaterPrecondition` and `KeyFloatLessPrecondition` compare
   blackboard values. Don't use `KeyFloatEqualsPrecondition`: it compares the value with itself.
 
+Errand nodes, under `HTN/PrimitiveTasks/Operators/Errands`, are for work that is not a fight: fetch a thing, carry
+it somewhere, use it. Any NPC may use them, ship crews included. An errand is a compound whose branches are its
+phases, each gated by what the mob holds (`MobHoldingPrecondition`), so a mob interrupted halfway picks up where the
+world says it is, not where a script remembers it was:
+
+- `MobFindEntityOperator` - the nearest entity matching `whitelist` (and not `blacklist`), `Loose` or `Anchored`,
+  within `range`, stored under `key` with its coordinates under `coordinatesKey`. `nearKey` measures from another
+  stored point. `claim` keeps other mobs off it while the plan runs, and `reject` leaves a thing that is still loose
+  when the plan ends alone for that long.
+- `MobFindSeatOperator` - a free chair. `MobFindVendorOperator` - a powered vending machine selling a snack or a drink,
+  and which item to buy. `MobFindHeldOperator` - what the mob holds that matches `whitelist`.
+- `MobPickUpOperator`, `MobUseOnOperator` (use the held thing on the target, such as rubbish on a bin),
+  `MobVendOperator`, `MobSitOperator`, `MobConsumeOperator` (eat or drink the held thing), `MobWaitOperator`.
+- Put the upstream `MoveToOperator` between a find and an act, with `removeKeyOnFinish: false` when a later step
+  reads the same coordinates.
+
+A find fails to plan when nothing fits, so its branch is skipped, and it does not look again for `retry` seconds.
+Claims, rejects and that throttle are kept by `MobErrandSystem`. A data field that names a blackboard key is drawn by
+the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
+
 The operators that pick a point to move to or an angle to face are one class each, under
 `HTN/PrimitiveTasks/Operators/Points`: `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator`,
 `MobFaceGuardOperator` and the rest. Their scoring is in `MobTacticsSystem`.
@@ -594,7 +614,9 @@ The operators that pick a point to move to or an angle to face are one class eac
 ## The behaviour editor
 
 `python Tools/_WG/Numob/editor/serve.py` opens a local page that edits the root tasks, the subtrees and each family's
-`root`:
+`root`, and every other Wolfgate module's HTN trees: any file under `Resources/Prototypes/_WG` that holds an
+`htnCompound` is listed under its module's name (`NpcCrew/htn.yml`), with the compounds nothing else runs marked
+`root`. Its schema covers every HTN operator and precondition, so crew nodes get cards and inspectors too:
 
 - A compound draws as a tree read left to right: the selector, its branches top to bottom in the order they are tried,
   each with its guard conditions, then the branch's steps. A subtree step opens in place, so one view follows a
@@ -621,8 +643,8 @@ The operators that pick a point to move to or an angle to face are one class eac
 
 The page reads `Tools/_WG/Numob/numob_nodes.json`, built from the C# nodes by `NumobSchemaTest`. That test fails when
 a node or field changes until the file is regenerated: set `WG_NUMOB_SCHEMA=write` and run
-`Tools/_WG/Testing/test.ps1 -Test NumobSchemaTest`. `serve.py --check` re-emits every numob prototype and reports any
-that would change.
+`Tools/_WG/Testing/test.ps1 -Test NumobSchemaTest`. `serve.py --check` re-emits every tree the editor opens and
+reports any that would change.
 
 ## Rules for changing the root task
 

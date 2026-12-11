@@ -1,3 +1,4 @@
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.CavernEncounters;
@@ -25,6 +26,10 @@ public sealed partial class WGCavernRaiderComponent : Component
     /// <summary>Whoever last hurt him.</summary>
     [ViewVariables]
     public EntityUid? Attacker;
+
+    /// <summary>The spot he is running to, until that run ends.</summary>
+    [ViewVariables]
+    public EntityCoordinates? RunTo;
 
     /// <summary>When he next looks over his shoulder and picks a new spot to run to.</summary>
     [ViewVariables]

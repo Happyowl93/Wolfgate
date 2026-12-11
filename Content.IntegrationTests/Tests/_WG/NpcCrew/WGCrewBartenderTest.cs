@@ -20,8 +20,8 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 /// <summary>
 /// NPC bartender: an order is poured from the dispensers' real bottles into a glass and handed to the customer, a
 /// sentence is read for the drinks it names, and a drink with nothing behind the bar to pour it from is refused. His
-/// HTN is put to sleep and his steps are driven by hand, so nobody walks: bartender, dispensers and customer share a
-/// few adjacent tiles.
+/// HTN is put to sleep and his tree is stepped by hand (<see cref="WGCrewTree"/>), so nobody walks: bartender,
+/// dispensers and customer share a few adjacent tiles.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(WGCrewBartenderSystem))]
@@ -90,7 +90,7 @@ public sealed class WGCrewBartenderTest
         return total;
     }
 
-    /// <summary>Lets the bartender work: one step a second until <paramref name="done"/> holds or time runs out.</summary>
+    /// <summary>Lets the bartender work: one step of his tree a second until <paramref name="done"/> holds or time runs out.</summary>
     private static async Task Work(Scene scene, Func<bool> done, int seconds = 30)
     {
         var server = scene.Pair.Server;
@@ -101,8 +101,8 @@ public sealed class WGCrewBartenderTest
             await server.WaitPost(() =>
             {
                 finished = done();
-                if (!finished)
-                    bartenders.Perform(scene.Bartender);
+                if (!finished && bartenders.Stage(scene.Bartender) != WGCrewBartenderStage.None)
+                    WGCrewTree.Step(server.EntMan, scene.Bartender, "WGCrewBartenderCompound");
             });
             if (finished)
                 return;

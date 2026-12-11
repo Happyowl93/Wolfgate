@@ -17,12 +17,13 @@ namespace Content.Server._WG.Traders;
 
 /// <summary>
 /// A killable trader has no weapon and never fights. Hurt, he stops trading with whoever did it and runs to the
-/// far end of his own ship, then keeps away from them for as long as they stay near.
+/// far end of his own ship, then keeps away from them for as long as they stay near. This system says who he runs
+/// from, which tile is safest and when he has calmed down; the run itself is <c>WGTraderFleeCompound</c>.
 /// </summary>
 public sealed partial class TraderFleeSystem : EntitySystem
 {
     /// <summary>
-    /// Blackboard key the trader's HTN reads its destination from.
+    /// Blackboard key the trader's HTN walks to.
     /// </summary>
     public const string TargetKey = "WGTraderFleeTarget";
 
@@ -134,28 +135,28 @@ public sealed partial class TraderFleeSystem : EntitySystem
     {
         if (flee.Threat is not { } threat || _mobState.IsDead(uid))
         {
-            Calm(flee, htn);
+            Calm(flee);
             return;
         }
 
         // Down, he cannot run: drop the route and take it up again on his feet.
         if (!_mobState.IsAlive(uid))
         {
-            ClearTarget(flee, htn);
+            ClearTarget(flee);
             return;
         }
 
         var xform = Transform(uid);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
         {
-            ClearTarget(flee, htn);
+            ClearTarget(flee);
             return;
         }
 
         // Dead, gone or downed, the attacker is no threat.
         if (TerminatingOrDeleted(threat) || HasComp<MobStateComponent>(threat) && !_mobState.IsAlive(threat))
         {
-            Calm(flee, htn);
+            Calm(flee);
             return;
         }
 
@@ -174,7 +175,7 @@ public sealed partial class TraderFleeSystem : EntitySystem
         {
             flee.CalmAt ??= now + CalmDelay;
             if (now >= flee.CalmAt)
-                Calm(flee, htn);
+                Calm(flee);
 
             return;
         }
@@ -187,18 +188,18 @@ public sealed partial class TraderFleeSystem : EntitySystem
         {
             if (xform.Coordinates.TryDistance(EntityManager, target, out var left) && left <= ArriveRange)
             {
-                ClearTarget(flee, htn);
+                ClearTarget(flee);
             }
-            else if (!htn.Blackboard.ContainsKey(TargetKey))
+            else if (flee.RunOver)
             {
-                // The route fell through: that tile is not coming back.
+                // The run ended short of it: that tile is not coming back.
                 flee.Rejected.Add(flee.TargetTile);
-                ClearTarget(flee, htn);
+                ClearTarget(flee);
             }
             else if ((_map.GridTileToWorldPos(grid, gridComp, flee.TargetTile) - threatWorld).Length() < distance)
             {
                 // They have got between him and where he was going.
-                ClearTarget(flee, htn);
+                ClearTarget(flee);
             }
             else if ((xform.LocalPosition - flee.TargetFrom).Length() >= 1f)
             {
@@ -208,7 +209,7 @@ public sealed partial class TraderFleeSystem : EntitySystem
             else if (now - flee.TargetSince > StuckTime)
             {
                 flee.Rejected.Add(flee.TargetTile);
-                ClearTarget(flee, htn);
+                ClearTarget(flee);
             }
         }
 
@@ -262,7 +263,7 @@ public sealed partial class TraderFleeSystem : EntitySystem
             flee.TargetTile = indices;
             flee.TargetSince = now;
             flee.TargetFrom = Transform(uid).LocalPosition;
-            _npc.SetBlackboard(uid, TargetKey, coordinates, htn);
+            flee.RunOver = false;
 
             // A run already under way carries on to the new tile; an idle trader starts one on the next plan.
             if (TryComp<NPCSteeringComponent>(uid, out var steering))
@@ -273,20 +274,66 @@ public sealed partial class TraderFleeSystem : EntitySystem
         }
     }
 
-    private static void ClearTarget(TraderFleeComponent flee, HTNComponent htn)
+    private static void ClearTarget(TraderFleeComponent flee)
     {
         flee.Target = null;
-        htn.Blackboard.Remove<EntityCoordinates>(TargetKey);
+        flee.RunOver = false;
+    }
+
+    /// <summary>Whether he has a tile to run to that his tree has not yet run for.</summary>
+    public TraderFleeStage Stage(EntityUid mob)
+    {
+        return TryComp<TraderFleeComponent>(mob, out var flee) && flee.Threat != null && flee.Target != null && !flee.RunOver
+            ? TraderFleeStage.Run
+            : TraderFleeStage.None;
+    }
+
+    /// <summary>The tile he is running to, while he has one.</summary>
+    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
+    {
+        coordinates = default;
+        if (Stage(mob) != TraderFleeStage.Run || Comp<TraderFleeComponent>(mob).Target is not { } target)
+            return false;
+
+        coordinates = target;
+        return true;
+    }
+
+    /// <summary>His tree has set off for the tile.</summary>
+    public void BeginRun(EntityUid mob)
+    {
+        if (TryComp<TraderFleeComponent>(mob, out var flee))
+            flee.RunOver = false;
+    }
+
+    /// <summary>
+    /// His tree's run is over, there or not. The next look round ends it if he arrived and gives the tile up if he
+    /// did not.
+    /// </summary>
+    public void EndRun(EntityUid mob)
+    {
+        if (TryComp<TraderFleeComponent>(mob, out var flee) && flee.Target != null)
+            flee.RunOver = true;
     }
 
     /// <summary>
     /// Stops the run and forgets the threat. Who hurt him is remembered.
     /// </summary>
-    private static void Calm(TraderFleeComponent flee, HTNComponent htn)
+    private static void Calm(TraderFleeComponent flee)
     {
-        ClearTarget(flee, htn);
+        ClearTarget(flee);
         flee.Threat = null;
         flee.CalmAt = null;
         flee.Rejected.Clear();
     }
+}
+
+/// <summary>What a trader who has been hurt is doing about it.</summary>
+public enum TraderFleeStage : byte
+{
+    /// <summary>Calm, or wary with nowhere better to stand.</summary>
+    None,
+
+    /// <summary>Running to a tile away from whoever hurt him.</summary>
+    Run,
 }

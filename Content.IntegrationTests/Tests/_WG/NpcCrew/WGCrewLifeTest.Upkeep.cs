@@ -1,5 +1,13 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Shared._Mono.ShipRepair.Components;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -10,12 +18,15 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Tag;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 /// <summary>
 /// Crew upkeep: a revived deckhand gets his repair tool back and climbs out of the bed he was left in, a stripped
-/// crewman puts his own clothes back on, and a janitor bins a spent medipen.
+/// crewman puts his own clothes back on, a janitor bins a spent medipen and leaves another janitor's alone, and a
+/// crewman with nothing on sits down for his break.
 /// </summary>
 public sealed partial class WGCrewLifeTest
 {
@@ -73,8 +84,10 @@ public sealed partial class WGCrewLifeTest
             Assert.That(inventory.TryUnequip(janitor, "shoes", silent: true, force: true), Is.True, "Precondition: they come off.");
             Assert.That(inventory.TryGetSlotEntity(janitor, "shoes", out _), Is.False);
 
-            Assert.That(outfits.Destination(janitor, out _), Is.True, "He goes for his own shoes.");
-            outfits.Perform(janitor);
+            Assert.That(outfits.TryFindPiece(janitor, out var piece, out var slot, out _), Is.True, "He goes for his own shoes.");
+            Assert.That(piece, Is.EqualTo(shoes.Value));
+            Assert.That(slot, Is.EqualTo("shoes"));
+            Assert.That(outfits.Wear(janitor, piece, slot), Is.True, "He takes them from where they lie.");
             Assert.That(inventory.TryGetSlotEntity(janitor, "shoes", out var worn) && worn == shoes, Is.True, "And puts them back on.");
         });
 
@@ -88,7 +101,6 @@ public sealed partial class WGCrewLifeTest
         var entMan = scene.Pair.Server.EntMan;
         await scene.Pair.Server.WaitAssertion(() =>
         {
-            var tidy = entMan.System<WGCrewTidySystem>();
             var janitor = Crewman(entMan, scene, "WGCrewJanitor");
             var bin = entMan.SpawnEntity("DisposalUnit", scene.Origin.Offset(new System.Numerics.Vector2(0, 1)));
             if (!entMan.GetComponent<TransformComponent>(bin).Anchored)
@@ -96,13 +108,70 @@ public sealed partial class WGCrewLifeTest
             var pen = entMan.SpawnEntity("BruteAutoInjector", scene.Origin.Offset(new System.Numerics.Vector2(1, 0)));
             entMan.System<TagSystem>().AddTag(pen, "Trash");
 
-            Assert.That(tidy.Destination(janitor, out _), Is.True, "The janitor goes for the spent pen.");
-            tidy.Perform(janitor);
+            Assert.That(WGCrewTree.RunBranch<MobPickUpOperator>(entMan, janitor, "WGCrewJanitorCompound"), Is.EqualTo(HTNOperatorStatus.Finished),
+                "The janitor goes for the spent pen.");
             Assert.That(entMan.System<SharedHandsSystem>().IsHolding(janitor, pen, out _), Is.True, "He picks it up.");
-            tidy.Perform(janitor);
+            Assert.That(WGCrewTree.RunBranch<MobUseOnOperator>(entMan, janitor, "WGCrewJanitorCompound"), Is.EqualTo(HTNOperatorStatus.Finished),
+                "With it in hand he goes for the bin.");
             Assert.That(entMan.System<SharedHandsSystem>().IsHolding(janitor, pen, out _), Is.False, "He lets go of it at the bin.");
             Assert.That(entMan.System<SharedContainerSystem>().TryGetContainingContainer(pen, out var container) && container.Owner == bin,
                 Is.True, "It is in the bin.");
+        });
+
+        await scene.Pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task JanitorsLeaveEachOthersRubbish()
+    {
+        var scene = await Setup();
+        var entMan = scene.Pair.Server.EntMan;
+        await scene.Pair.Server.WaitAssertion(() =>
+        {
+            var first = Crewman(entMan, scene, "WGCrewJanitor");
+            var second = Crewman(entMan, scene, "WGCrewJanitor", 0, -1);
+            var bin = entMan.SpawnEntity("DisposalUnit", scene.Origin.Offset(new System.Numerics.Vector2(0, 1)));
+            if (!entMan.GetComponent<TransformComponent>(bin).Anchored)
+                entMan.System<SharedTransformSystem>().AnchorEntity(bin);
+            var pen = entMan.SpawnEntity("BruteAutoInjector", scene.Origin.Offset(new System.Numerics.Vector2(1, 0)));
+            entMan.System<TagSystem>().AddTag(pen, "Trash");
+
+            var errands = entMan.System<MobErrandSystem>();
+            errands.Claim(first, pen, System.TimeSpan.FromMinutes(1));
+            Assert.That(WGCrewTree.RunBranch<MobPickUpOperator>(entMan, second, "WGCrewJanitorCompound"), Is.Null,
+                "The pen another janitor is after is left to him.");
+            errands.Release(first, pen);
+            errands.Reject(pen, System.TimeSpan.FromMinutes(1));
+            Assert.That(errands.Free(first, pen), Is.False, "A piece nobody could get is left alone a while.");
+        });
+
+        await scene.Pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task CrewSitDownOnABreak()
+    {
+        var scene = await Setup();
+        var entMan = scene.Pair.Server.EntMan;
+        await scene.Pair.Server.WaitAssertion(() =>
+        {
+            var downtime = entMan.System<WGCrewDowntimeSystem>();
+            var deckhand = Crewman(entMan, scene, "WGCrewDeckhand");
+            var chair = entMan.SpawnEntity("Chair", scene.Origin.Offset(new System.Numerics.Vector2(1, 0)));
+            if (!entMan.GetComponent<TransformComponent>(chair).Anchored)
+                entMan.System<SharedTransformSystem>().AnchorEntity(chair);
+            var comp = entMan.EnsureComponent<WGCrewDowntimeComponent>(deckhand);
+            comp.NextBreak = System.TimeSpan.Zero;
+            Assert.That(downtime.Due(deckhand), Is.True, "Precondition: with nothing on, his break is due.");
+
+            // No machine aboard, so the snack and the drink are out: he sits down a while. The sit-down waits.
+            Assert.That(WGCrewTree.RunBranch<MobWaitOperator>(entMan, deckhand, "WGCrewBreakCompound"), Is.EqualTo(HTNOperatorStatus.Continuing));
+            Assert.That(downtime.OnBreak(deckhand), Is.True, "He is on his break.");
+            Assert.That(entMan.GetComponent<BuckleComponent>(deckhand).BuckledTo, Is.EqualTo(chair), "In the free chair.");
+            Assert.That(downtime.Due(deckhand), Is.False, "One break at a time.");
+
+            downtime.EndBreak(deckhand);
+            Assert.That(downtime.OnBreak(deckhand), Is.False, "Called off, the break is over.");
         });
 
         await scene.Pair.CleanReturnAsync();

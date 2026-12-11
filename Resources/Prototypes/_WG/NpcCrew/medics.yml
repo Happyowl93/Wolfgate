@@ -94,3 +94,147 @@
   components:
   - type: WGCrewMedic
     rank: Surgeon
+
+# A medic with a patient. WGCrewMedicSystem picks the patient and lets them go; each branch is what they need of him
+# now, read from how things stand (WGCrewMedicSystem.Stage), so a treatment someone else gave or a patient moved by
+# another hand puts him on the right step. No patient, no branch. Carrying comes first so nothing else cuts a carry
+# short.
+- type: htnCompound
+  id: WGCrewMedicCompound
+  branches:
+  # The patient is in his arms or in tow: to the bed, drawer, pod or table, and into it.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - Carry
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicPutDownOperator
+  # The patient is in the autodoc: he stands by it, stocks it, starts its runs and takes them out after.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - Pod
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicAttendPodOperator
+  # The patient is on his operating table: the surgery a step at a time, then back to a bed.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - Table
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicOperateOperator
+  # Taking them somewhere but they slipped his hold: to them, and hold of them again.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - Hold
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicTakeHoldOperator
+  # Paramedic, a downed patient and a free bed (a drawer for the dead): to them, and up into his arms.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - TakeIn
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicTakeInOperator
+  # Surgeon, a bed patient the autodoc could help and a free pod: off the bed with them.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - ToPod
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicToPodOperator
+  # Surgeon, the same patient with no pod free but a free operating table: off the bed with them.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - ToTable
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicToTableOperator
+  # Anything else: to them, and what can be done where they lie, the most urgent first.
+  - preconditions:
+    - !type:WGCrewMedicPrecondition
+      stages:
+      - Treat
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewPickMedicGoalOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: WGCrewMedicDestination
+        rangeKey: InteractRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewMedicTreatOperator

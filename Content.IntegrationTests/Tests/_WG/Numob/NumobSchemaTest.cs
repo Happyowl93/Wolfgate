@@ -144,11 +144,15 @@ public sealed class NumobSchemaTest
             if (Get(member, instance) is string value && value.Length > 0)
                 known.Add(value);
 
+            // A node says so itself where its name doesn't: a find that also reads a key, an action that sets one.
+            var writes = member.GetCustomAttribute<NumobKeyAttribute>() is { } declared
+                ? declared.Writes
+                : writer && name != "rangeKey";
             keys.Add(new JsonObject
             {
                 ["field"] = name,
                 // A path key is filled by whichever node pathfinds while planning and read by the move after it.
-                ["role"] = name == "pathfindKey" ? "both" : writer && name != "rangeKey" ? "write" : "read",
+                ["role"] = name == "pathfindKey" ? "both" : writes ? "write" : "read",
             });
         }
 

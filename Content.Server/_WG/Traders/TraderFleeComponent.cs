@@ -52,6 +52,12 @@ public sealed partial class TraderFleeComponent : Component
     public Vector2 TargetFrom;
 
     /// <summary>
+    /// Whether the run his tree made for <see cref="Target"/> has ended, there or not.
+    /// </summary>
+    [ViewVariables]
+    public bool RunOver;
+
+    /// <summary>
     /// Tiles he could not reach or got stuck on, so they are not picked again.
     /// </summary>
     [ViewVariables]

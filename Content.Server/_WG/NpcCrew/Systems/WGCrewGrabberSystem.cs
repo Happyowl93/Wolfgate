@@ -23,9 +23,31 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
+/// <summary>Where a crewman's job of taking someone alive stands.</summary>
+public enum WGCrewGrabState : byte
+{
+    /// <summary>No job, or it can't go on.</summary>
+    None,
+
+    /// <summary>The target is on their feet.</summary>
+    Standing,
+
+    /// <summary>The target is down, or has been swung at long enough.</summary>
+    Subdued,
+
+    /// <summary>The target is cuffed and nobody has them in tow.</summary>
+    Cuffed,
+
+    /// <summary>He has the target in tow.</summary>
+    Towing,
+
+    /// <summary>The target is in the chair, or a mate has them in tow.</summary>
+    Done,
+}
+
 /// <summary>
-/// Crew who take someone alive. Each step reads the target's state, not a saved stage, so a pull that breaks or cuffs
-/// slipped mid-drag put the crewman back on the right step by themselves.
+/// Crew who take someone alive. The <c>WGCrewGrabCompound</c> tree picks each step from the target's state, not a
+/// saved stage, so a pull that breaks or cuffs slipped mid-drag put the crewman back on the right step by themselves.
 /// </summary>
 public sealed partial class WGCrewGrabberSystem : EntitySystem
 {
@@ -104,52 +126,44 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem
         return TryComp<CuffableComponent>(target, out var cuffs) && cuffs.CuffedHandCount > 0;
     }
 
-    /// <summary>The next place to walk to: the target, or with the target in tow the chair.</summary>
-    public bool Destination(EntityUid mob, out EntityCoordinates coordinates)
+    /// <summary>Where a grab job stands, read off the target as it is now.</summary>
+    public WGCrewGrabState State(EntityUid mob)
+    {
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
+            return WGCrewGrabState.None;
+
+        var target = grabber.Target;
+        if (CompOrNull<BuckleComponent>(target)?.BuckledTo == grabber.Chair
+            || CompOrNull<PullableComponent>(target)?.Puller is { } puller && puller != mob)
+            return WGCrewGrabState.Done;
+        if (Drags(mob, grabber))
+            return WGCrewGrabState.Towing;
+        if (IsCuffed(target))
+            return WGCrewGrabState.Cuffed;
+        return IsDown(target) || grabber.Swings >= SwingsBeforeCuffing ? WGCrewGrabState.Subdued : WGCrewGrabState.Standing;
+    }
+
+    /// <summary>Where he walks for the job: the chair, or else the target, through the docking ports if need be.</summary>
+    public bool Goal(EntityUid mob, bool chair, out EntityCoordinates coordinates)
     {
         coordinates = default;
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
             return false;
 
-        var goal = Drags(mob, grabber) ? grabber.Chair : grabber.Target;
-        coordinates = _work.Waypoint(mob, Transform(goal).Coordinates, GrabRange);
+        coordinates = _work.Waypoint(mob, Transform(chair ? grabber.Chair : grabber.Target).Coordinates, GrabRange);
         return true;
     }
 
-    /// <summary>One look at the job from where he stands. True when he must walk again before he can do more.</summary>
-    public bool Perform(EntityUid mob)
+    /// <summary>Whether he stands close enough to the target, or with <paramref name="chair"/> to the chair, to act.</summary>
+    public bool InReach(EntityUid mob, bool chair)
     {
-        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
-            return true;
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
+            return false;
+        if (!chair)
+            return _interaction.InRangeUnobstructed(mob, grabber.Target, GrabRange);
 
-        // Done, or a mate has it in hand: nothing left for this one.
-        var target = grabber.Target;
-        if (CompOrNull<BuckleComponent>(target)?.BuckledTo == grabber.Chair
-            || CompOrNull<PullableComponent>(target)?.Puller is { } puller && puller != mob)
-        {
-            StandDown(mob);
-            return true;
-        }
-
-        if (Drags(mob, grabber))
-            return Haul(mob, grabber);
-
-        if (!_interaction.InRangeUnobstructed(mob, target, GrabRange))
-            return true;
-
-        if (IsCuffed(target))
-        {
-            _weapons.TryHolster(mob);
-            _pulling.TryStartPull(mob, target);
-            return true;
-        }
-
-        if (IsDown(target) || grabber.Swings >= SwingsBeforeCuffing)
-            Cuff(mob, grabber);
-        else
-            Swing(mob, grabber);
-
-        return false;
+        return _transform.InRange(Transform(mob).Coordinates, Transform(grabber.Chair).Coordinates, GrabRange)
+            && _interaction.InRangeUnobstructed(mob, grabber.Chair, GrabRange);
     }
 
     private bool Valid(EntityUid mob, WGCrewGrabberComponent grabber)
@@ -168,13 +182,23 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem
         return HasComp<StunnedComponent>(target) || CompOrNull<StaminaComponent>(target)?.Critical == true || _mobs.IsCritical(target);
     }
 
-    /// <summary>At the chair: lets go and straps the prisoner in.</summary>
-    private bool Haul(EntityUid mob, WGCrewGrabberComponent grabber)
+    /// <summary>Puts his weapon away and takes the cuffed target in tow.</summary>
+    public void Tow(EntityUid mob)
     {
-        if (!_transform.InRange(Transform(mob).Coordinates, Transform(grabber.Chair).Coordinates, GrabRange)
-            || !_interaction.InRangeUnobstructed(mob, grabber.Chair, GrabRange))
-            return true;
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
+            return;
 
+        _weapons.TryHolster(mob);
+        _pulling.TryStartPull(mob, grabber.Target);
+    }
+
+    /// <summary>
+    /// At the chair: lets go and straps the prisoner in, then stands down. False while he waits to try again.
+    /// </summary>
+    public bool Strap(EntityUid mob)
+    {
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
+            return true;
         if (_timing.CurTime < grabber.NextTry)
             return false;
 
@@ -191,9 +215,11 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem
         return true;
     }
 
-    private void Swing(EntityUid mob, WGCrewGrabberComponent grabber)
+    /// <summary>One baton swing at the target, weapon drawn.</summary>
+    public void Swing(EntityUid mob)
     {
-        if (!_weapons.TryDraw(mob) || _hands.GetActiveItem(mob) is not { } held || !TryComp<MeleeWeaponComponent>(held, out var melee))
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !_weapons.TryDraw(mob)
+            || _hands.GetActiveItem(mob) is not { } held || !TryComp<MeleeWeaponComponent>(held, out var melee))
             return;
 
         _combat.SetInCombatMode(mob, true);
@@ -202,9 +228,10 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem
             grabber.Swings++;
     }
 
-    private void Cuff(EntityUid mob, WGCrewGrabberComponent grabber)
+    /// <summary>Starts cuffing the target, unless a try is still running.</summary>
+    public void Cuff(EntityUid mob)
     {
-        if (_timing.CurTime < grabber.NextTry)
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || _timing.CurTime < grabber.NextTry)
             return;
 
         grabber.NextTry = _timing.CurTime + CuffRetry;

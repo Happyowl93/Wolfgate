@@ -79,8 +79,8 @@ public sealed partial class WGCrewTest
             });
             await WaitUntil(() =>
             {
-                work.Perform(crew);
-                return !work.Destination(crew, out _);
+                WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
+                return !work.Goal(crew, out _);
             }, 900, () => "The built-in SRD should restore the missing part of the ship.");
             await Server.WaitAssertion(() => Assert.That(work.Advance(deck, "rebuild", WGCrewObjectiveKind.Repair, default), Is.EqualTo("complete")));
             await RunTicks(90);
@@ -122,12 +122,12 @@ public sealed partial class WGCrewTest
                 () => $"The crew should walk over and repair the wall. {Describe(crew)}");
             await Server.WaitAssertion(() =>
             {
-                work.Perform(crew);
+                WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
                 Assert.That(work.Advance(deck, "repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("complete"));
                 Server.System<MobStateSystem>().ChangeMobState(crew, MobState.Dead);
                 Assert.That(SEntMan.HasComponent<ShipRepairToolComponent>(crew), Is.False);
                 Assert.That(SEntMan.HasComponent<ToolComponent>(crew), Is.False);
-                Assert.That(work.Destination(crew, out _), Is.False);
+                Assert.That(work.Goal(crew, out _), Is.False);
             });
             await RunTicks(90);
         }
@@ -154,15 +154,15 @@ public sealed partial class WGCrewTest
             var work = Server.System<WGCrewWorkSystem>();
             var hands = Server.System<SharedHandsSystem>();
             Assert.That(work.Advance(deck, "cargo", kind, source), Is.EqualTo("working"));
-            work.Perform(crew);
+            WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
             Assert.That(hands.IsHolding(crew, item, out _), Is.False, "A job must not remotely collect cargo.");
             Server.System<SharedTransformSystem>().SetCoordinates(crew, pickup);
-            Assert.That(work.Perform(crew), Is.True);
+            Assert.That(WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound"), Is.EqualTo(HTNOperatorStatus.Finished));
             Assert.That(hands.IsHolding(crew, item, out _), Is.True);
-            Assert.That(work.Destination(crew, out var destination), Is.True);
+            Assert.That(work.Goal(crew, out var destination), Is.True);
             Assert.That(destination.EntityId, Is.EqualTo(deck));
             Server.System<SharedTransformSystem>().SetCoordinates(crew, home);
-            work.Perform(crew);
+            WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
             Assert.That(hands.IsHolding(crew, item, out _), Is.False);
             Assert.That(SEntMan.GetComponent<TransformComponent>(item).GridUid, Is.EqualTo(deck));
             Assert.That(work.Advance(deck, "cargo", kind, source), Is.EqualTo("complete"));

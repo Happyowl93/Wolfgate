@@ -39,4 +39,8 @@ public sealed partial class TraderDevourComponent : Component
     /// <summary>When he next looks round.</summary>
     [ViewVariables]
     public TimeSpan NextThink;
+
+    /// <summary>When he next tries to swallow the body he stands over.</summary>
+    [ViewVariables]
+    public TimeSpan NextBite;
 }

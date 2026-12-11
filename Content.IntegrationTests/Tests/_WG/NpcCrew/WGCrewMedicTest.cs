@@ -61,7 +61,6 @@ public sealed class WGCrewMedicTest
     private static async Task Work(Scene scene, Func<bool> done, int seconds = 60)
     {
         var server = scene.Pair.Server;
-        var medics = server.EntMan.System<WGCrewMedicSystem>();
         for (var i = 0; i < seconds; i++)
         {
             var finished = false;
@@ -69,7 +68,7 @@ public sealed class WGCrewMedicTest
             {
                 finished = done();
                 if (!finished)
-                    medics.Perform(scene.Medic);
+                    WGCrewTree.Step(server.EntMan, scene.Medic, "WGCrewMedicCompound");
             });
             if (finished)
                 return;
@@ -128,7 +127,7 @@ public sealed class WGCrewMedicTest
             Assert.That(medics.NextAction(scene.Medic, scene.Patient, out _), Is.EqualTo(WGCrewMedicAction.Stimulant),
                 "An unconscious patient with nothing bleeding gets a stimulant first.");
             medics.Assign(scene.Medic, scene.Patient);
-            Assert.That(medics.Perform(scene.Medic), Is.False, "The treatment is under way.");
+            Assert.That(WGCrewTree.Step(entMan, scene.Medic, "WGCrewMedicCompound"), Is.EqualTo(HTNOperatorStatus.Continuing), "The treatment is under way.");
             Assert.That(scene.Medic.Comp.Busy, Is.True);
         });
 
@@ -162,7 +161,7 @@ public sealed class WGCrewMedicTest
             mobs.ChangeMobState(patient, MobState.Critical);
             Assert.That(medics.NeedsTakingIn(scene.Medic, patient), Is.True, "Precondition: a downed patient goes to Medical.");
             medics.Assign(scene.Medic, patient);
-            Assert.That(medics.Perform(scene.Medic), Is.False, "With no bed aboard he gives the stimulant where they lie.");
+            Assert.That(WGCrewTree.Step(entMan, scene.Medic, "WGCrewMedicCompound"), Is.EqualTo(HTNOperatorStatus.Continuing), "With no bed aboard he gives the stimulant where they lie.");
         });
 
         await scene.Pair.RunTicksSync(120);
@@ -186,7 +185,7 @@ public sealed class WGCrewMedicTest
             entMan.EnsureComponent<UnrevivableComponent>(body);
             mobs.ChangeMobState(body, MobState.Dead);
             medics.Assign(scene.Medic, body);
-            Assert.That(medics.Perform(scene.Medic), Is.True, "No drawer aboard: nothing to do for the body.");
+            Assert.That(WGCrewTree.Step(entMan, scene.Medic, "WGCrewMedicCompound"), Is.EqualTo(HTNOperatorStatus.Finished), "No drawer aboard: nothing to do for the body.");
             Assert.That(scene.Medic.Comp.Patient, Is.Null, "He lets the body be.");
         });
 
@@ -216,7 +215,7 @@ public sealed class WGCrewMedicTest
             mobs.ChangeMobState(body, MobState.Dead);
             Assert.That(medics.NeedsTakingIn(scene.Medic, body), Is.True, "Precondition: the body is for the morgue.");
             medics.Assign(scene.Medic, body);
-            Assert.That(medics.Perform(scene.Medic), Is.True, "No drawer aboard: nothing to do for the body.");
+            Assert.That(WGCrewTree.Step(entMan, scene.Medic, "WGCrewMedicCompound"), Is.EqualTo(HTNOperatorStatus.Finished), "No drawer aboard: nothing to do for the body.");
             Assert.That(scene.Medic.Comp.Patient, Is.Null, "He lets the body be.");
             // Downed by real damage: a state set by hand goes back to Alive at the mob's next check.
             var torso = Part(entMan, scene.Patient, BodyPartType.Torso);

@@ -94,6 +94,9 @@
   parent: WGCavernPersonBase
   id: WGMobLostSurveyor
   components:
+  - type: HTN
+    rootTask:
+      task: WGCavernSurveyorCompound
   - type: WGCavernSurveyor
   - type: Loadout
     prototypes: [ WGCavernGearSurveyor ]
@@ -111,6 +114,9 @@
   parent: WGCavernPersonBase
   id: WGMobTrappedMiner
   components:
+  - type: HTN
+    rootTask:
+      task: WGTrappedMinerCompound
   - type: WGTrappedMiner
   - type: Loadout
     prototypes: [ WGCavernGearTrappedMiner ]
