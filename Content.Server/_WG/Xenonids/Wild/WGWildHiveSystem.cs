@@ -1,8 +1,12 @@
 using System.Linq;
 using Content.Server._WG.Contracts;
+using Content.Server.Ghost.Roles;
+using Content.Server.Ghost.Roles.Events;
+using Content.Shared._WG.Xenonids.Wild;
 using Content.Shared._WG.Xenonids.Weeds;
 using Content.Shared.Destructible;
 using Content.Shared.Ghost;
+using Content.Shared.Ghost.Roles.Components;
 using Content.Shared.Maps;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs.Systems;
@@ -16,9 +20,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Xenonids.Wild;
 
-/// <summary>Grows wild hives by age, keeps their brood and pays out their spoils.</summary>
+/// <summary>Grows wild hives by age, keeps their brood, offers it to ghosts and pays out their spoils.</summary>
 public sealed partial class WGWildHiveSystem : EntitySystem
 {
+    [Dependency] private GhostRoleSystem _ghostRole = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ISharedPlayerManager _players = default!;
@@ -36,6 +41,8 @@ public sealed partial class WGWildHiveSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<WGWildHiveComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<WGWildHiveComponent, DestructionEventArgs>(OnDestruction);
+        SubscribeLocalEvent<WGWildHiveComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<WGXenoWildComponent, GhostRoleSpawnerUsedEvent>(OnTaken);
         SubscribeLocalEvent<WGWildHiveComponent, WGContractHuntWorthEvent>(OnHuntWorth);
     }
 
@@ -49,6 +56,8 @@ public sealed partial class WGWildHiveSystem : EntitySystem
         {
             ent.Comp.Stored.Add(brood);
         }
+
+        SyncRole(ent);
     }
 
     private void OnDestruction(Entity<WGWildHiveComponent> ent, ref DestructionEventArgs args)
@@ -58,8 +67,59 @@ public sealed partial class WGWildHiveSystem : EntitySystem
         SpawnSpoils(ent.Comp.Jelly, 2 + level, coords);
         SpawnSpoils(ent.Comp.Chitin, 1 + level, coords);
 
-        if (ent.Comp.Marker is { } marker && !TerminatingOrDeleted(marker))
+        Unmark(ent.Comp);
+    }
+
+    /// <summary>A core deleted any other way takes its marks with it too.</summary>
+    private void OnShutdown(Entity<WGWildHiveComponent> ent, ref ComponentShutdown args)
+    {
+        Unmark(ent.Comp);
+    }
+
+    private void Unmark(WGWildHiveComponent hive)
+    {
+        if (hive.Marker is { } marker && !TerminatingOrDeleted(marker))
             QueueDel(marker);
+        if (hive.Signal is { } signal && !TerminatingOrDeleted(signal))
+            QueueDel(signal);
+
+        hive.Marker = null;
+        hive.Signal = null;
+    }
+
+    /// <summary>A ghost took a xeno from the brood: it comes out of the core and stays out, as one a player took does.</summary>
+    private void OnTaken(Entity<WGXenoWildComponent> xeno, ref GhostRoleSpawnerUsedEvent args)
+    {
+        if (!TryComp<WGWildHiveComponent>(args.Spawner, out var hive))
+            return;
+
+        if (MetaData(xeno).EntityPrototype is { } proto)
+            hive.Stored.Remove(proto.ID);
+        hive.Residents.Add(xeno);
+
+        var coreXform = Transform(args.Spawner);
+        if (coreXform.GridUid is { } gridUid && TryComp<MapGridComponent>(gridUid, out var grid))
+        {
+            var centre = _map.TileIndicesFor(gridUid, grid, coreXform.Coordinates);
+            if (FreeTileNear((gridUid, grid), centre, 1, 3, anchored: false) is { } tile)
+                _transform.SetCoordinates(xeno, _map.GridTileToLocal(gridUid, grid, tile));
+        }
+
+        // The spawner takes the next one from the brood, even before the counts are set again.
+        if (TryComp<GhostRoleMobSpawnerComponent>(args.Spawner, out var spawner) && hive.Stored.Count > 0)
+            spawner.Prototype = hive.Stored[^1];
+    }
+
+    /// <summary>Offers ghosts one slot for each xeno kept inside, each the next to come out.</summary>
+    private void SyncRole(Entity<WGWildHiveComponent> ent)
+    {
+        if (!TryComp<GhostRoleMobSpawnerComponent>(ent, out var spawner))
+            return;
+
+        if (ent.Comp.Stored.Count > 0)
+            spawner.Prototype = ent.Comp.Stored[^1];
+        _ghostRole.SetCurrent((ent, spawner), 0);
+        _ghostRole.SetAvailable((ent, spawner), ent.Comp.Stored.Count);
     }
 
     private void OnHuntWorth(Entity<WGWildHiveComponent> ent, ref WGContractHuntWorthEvent args)
@@ -84,12 +144,14 @@ public sealed partial class WGWildHiveSystem : EntitySystem
         ent.Comp.LastWatched = _timing.CurTime;
         Grow(ent, (gridUid, grid), xform);
         Release(ent, (gridUid, grid), xform);
+        SyncRole(ent);
     }
 
     /// <summary>Takes a hive's brood back inside as if nobody had been near for a while, for admins and tests.</summary>
     public void Sleep(Entity<WGWildHiveComponent> ent)
     {
         Withdraw(ent.Comp);
+        SyncRole(ent);
     }
 
     /// <summary>How many xenos a hive keeps at its level.</summary>
@@ -127,6 +189,8 @@ public sealed partial class WGWildHiveSystem : EntitySystem
             }
             else if (now - hive.LastWatched >= hive.SleepAfter)
                 Withdraw(hive);
+
+            SyncRole((uid, hive));
         }
     }
 
@@ -232,6 +296,14 @@ public sealed partial class WGWildHiveSystem : EntitySystem
     /// <summary>Spawns something on a free floor tile between two distances of a tile, or nothing if none is found.</summary>
     private EntityUid? SpawnNear(EntProtoId proto, Entity<MapGridComponent> grid, Vector2i centre, int min, int max, bool anchored = true)
     {
+        return FreeTileNear(grid, centre, min, max, anchored) is { } tile
+            ? Spawn(proto, _map.GridTileToLocal(grid, grid.Comp, tile))
+            : null;
+    }
+
+    /// <summary>A random free floor tile between two distances of a tile, or null if a few tries find none.</summary>
+    private Vector2i? FreeTileNear(Entity<MapGridComponent> grid, Vector2i centre, int min, int max, bool anchored)
+    {
         for (var attempt = 0; attempt < 12; attempt++)
         {
             var offset = new Vector2i(_random.Next(-max, max + 1), _random.Next(-max, max + 1));
@@ -240,10 +312,8 @@ public sealed partial class WGWildHiveSystem : EntitySystem
                 continue;
 
             var tile = centre + offset;
-            if (!FreeTile(grid, tile, anchored))
-                continue;
-
-            return Spawn(proto, _map.GridTileToLocal(grid, grid.Comp, tile));
+            if (FreeTile(grid, tile, anchored))
+                return tile;
         }
 
         return null;

@@ -20,3 +20,7 @@ ent-WGHivePylonXenoWild = hive pylon
 
 ent-WGHiveMarkerPylon = resin spire
     .desc = A spike of resin pushed up through the ground. Something below is feeding it.
+
+wg-wild-hive-site-name = Xenonid hive
+wg-wild-xeno-role-name = Wild xenonid
+wg-wild-xeno-role-description = Guard a wild hive in Aerumna's caverns. You answer to no queen: keep intruders off your home turf.

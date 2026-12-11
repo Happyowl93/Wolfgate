@@ -1,25 +1,36 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Numerics;
 using System.Linq;
 using Content.IntegrationTests.Tests._WG.Caverns;
 using Content.IntegrationTests.Tests._WG.Contracts;
+using Content.IntegrationTests.Tests._WG.Planets;
 using Content.Server._WG.Caverns;
 using Content.Server._WG.Contracts;
+using Content.Server._WG.PlanetMap;
+using Content.Server._WG.PlanetPois;
+using Content.Server._WG.Planets;
 using Content.Server._WG.Xenonids.EggStasis;
 using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Ghost.Roles;
+using Content.Server.Ghost.Roles.Components;
 using Content.Server.Mind;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Shared._WG.PlanetMap;
+using Content.Shared._WG.Planets;
 using Content.Shared._WG.Xenonids.Construction.Nest;
 using Content.Shared._WG.Xenonids.EggStasis;
 using Content.Shared._WG.Xenonids.Hive;
 using Content.Shared._WG.Xenonids.HiveHeart;
 using Content.Shared._WG.Xenonids.Weeds;
+using Content.Shared._WG.Xenonids.Wild;
 using Content.Shared.Atmos;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
+using Content.Shared.Ghost.Roles.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Maps;
@@ -40,7 +51,8 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 /// Xenos at home on Aerumna: they grip grids without gravity but die in vacuum, heal faster near a core, heal on wild
 /// weeds whatever their hive, and the wild hive guards itself, leaves spoils and gives up eggs to a stasis case. A wild
 /// hive in the cavern grows by level, keeps a bounded brood, pays out by level and is a hunt contract's quarry; a dead
-/// xeno is butchered for chitin or dissected for its heart. Played xenos raise what their hive is worth to a hunt.
+/// xeno is butchered for chitin or dissected for its heart. Played xenos raise what their hive is worth to a hunt. Ghosts
+/// take wild xenos from the brood, and a hive shows on the planet map.
 /// </summary>
 [TestFixture]
 public sealed class XenoHomeworldTest
@@ -533,12 +545,126 @@ public sealed class XenoHomeworldTest
             var marker = hive.Marker!.Value;
             Assert.That(entMan.GetComponent<TransformComponent>(marker).MapUid, Is.EqualTo(world.Ground), "The marker is on the surface.");
 
+            // On the planet map it is an unknown signal over the spire until someone identifies it, then a hive.
+            Assert.That(hive.Signal, Is.Not.Null, "The hive has a site signal.");
+            var signal = hive.Signal!.Value;
+            Assert.That(entMan.GetComponent<TransformComponent>(signal).MapUid, Is.EqualTo(world.Layers[^1]), "The signal is on the orbit layer.");
+            var signalComp = entMan.GetComponent<WGPoiSignalComponent>(signal);
+            var groundGrid = entMan.GetComponent<MapGridComponent>(world.Ground);
+            var markerTile = server.System<SharedMapSystem>().TileIndicesFor(world.Ground, groundGrid, entMan.GetComponent<TransformComponent>(marker).Coordinates);
+            Assert.That(signalComp.Origin, Is.EqualTo(markerTile), "The signal is over the spire.");
+
+            var planetMap = server.System<WGPlanetMapSystem>();
+            var record = entMan.TryGetComponent<WGPlanetPoiComponent>(world.Ground, out var poi) ? poi : new WGPlanetPoiComponent();
+            Assert.That(planetMap.Sites(world.Ground, record).Last(site => site.Position == markerTile).Kind,
+                Is.EqualTo(WGPlanetMapSiteKind.Unknown), "An unvisited hive is an unknown signal.");
+            server.System<WGPlanetPoiSystem>().Reveal((signal, signalComp), null);
+            var site = planetMap.Sites(world.Ground, record).Last(site => site.Position == markerTile);
+            Assert.That(site.Kind, Is.EqualTo(WGPlanetMapSiteKind.Hive), "An identified hive shows as one.");
+            Assert.That(site.Name, Is.EqualTo("wg-wild-hive-site-name"));
+
             var damage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1300 } };
             server.System<DamageableSystem>().TryChangeDamage(core, damage, true);
             Assert.That(entMan.Deleted(marker) || entMan.IsQueuedForDeletion(marker), "The marker goes with its hive.");
+            Assert.That(entMan.Deleted(signal) || entMan.IsQueuedForDeletion(signal), "The signal goes with its hive.");
         });
 
         await CavernFixture.Teardown(pair, world);
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task WildHiveOffersItsBroodToGhosts()
+    {
+        // Dirty: the player keeps a xeno body.
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid core = default;
+        EntityUid taken = default;
+
+        await server.WaitAssertion(() =>
+        {
+            Floor(server, map.Grid, 8);
+            core = entMan.SpawnEntity("WGHiveCoreXenoWild", map.GridCoords);
+            var hive = entMan.GetComponent<WGWildHiveComponent>(core);
+            var role = entMan.GetComponent<GhostRoleComponent>(core);
+            Assert.That(entMan.GetComponent<GhostRoleMobSpawnerComponent>(core).AvailableTakeovers, Is.EqualTo(2),
+                "A dormant level 1 hive offers a slot for each of its two xenos.");
+            Assert.That(role.Taken, Is.False);
+
+            var ghost = entMan.SpawnEntity("MobObserver", map.GridCoords.Offset(new Vector2(6f, 6f)));
+            server.PlayerMan.SetAttachedEntity(pair.Player!, ghost);
+            Assert.That(server.System<GhostRoleSystem>().Takeover(pair.Player!, role.Identifier), Is.True, "Taking a xeno from the hive failed.");
+            taken = pair.Player!.AttachedEntity!.Value;
+            Assert.That(entMan.HasComponent<WGXenoWildComponent>(taken), "The ghost became a wild xeno.");
+            Assert.That(hive.Residents, Does.Contain(taken), "It joined the brood outside.");
+            Assert.That(hive.Stored, Has.Count.EqualTo(1), "It came out of the brood inside.");
+        });
+
+        // Its player is a living body by the hive, so the hive wakes and lets the rest out.
+        await pair.RunSeconds(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var hive = entMan.GetComponent<WGWildHiveComponent>(core);
+            Assert.That(hive.Stored, Is.Empty);
+            Assert.That(entMan.GetComponent<GhostRoleComponent>(core).Taken, Is.True, "A hive with nobody inside offers nothing.");
+            var other = hive.Residents.Single(resident => resident != taken);
+            Assert.That(entMan.GetComponent<GhostRoleComponent>(other).Taken, Is.False, "A xeno out of the hive is offered to ghosts.");
+            Assert.That(entMan.GetComponent<GhostRoleComponent>(taken).Taken, Is.True, "A played one is not.");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HiveGroundWildlifeIsWildCastesGhostsCanTake()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        await PlanetFixture.EnableFeature(pair);
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var layers = new List<EntityUid>();
+
+        await server.WaitAssertion(() =>
+        {
+            var surface = server.ProtoMan.Index<WGPlanetSurfacePrototype>("WGSurfaceAerumna");
+            var network = server.System<WGPlanetNetworkSystem>().BuildNetwork(surface, Vector2.Zero, "test", null)!.Value;
+            layers.AddRange(entMan.GetComponent<WGPlanetNetworkComponent>(network).Layers);
+            var ground = layers[0];
+            var grid = entMan.GetComponent<MapGridComponent>(ground);
+            var hiveFloor = server.ResolveDependency<ITileDefinitionManager>()["WGFloorAerumnaHive"].TileId;
+            foreach (var x in new[] { 0, 8, 16 })
+            {
+                server.System<SharedMapSystem>().SetTile(ground, grid, new Vector2i(x, 0), new Tile(hiveFloor));
+                entMan.SpawnEntity("WGFaunaAerumnaHive", new EntityCoordinates(ground, new Vector2(x + 0.5f, 0.5f)));
+            }
+
+            // Far enough that the sites spawn, near enough that they may.
+            var viewer = new[] { new EntityCoordinates(ground, new Vector2(8f, 40f)) };
+            var fauna = server.System<WGPlanetFaunaSystem>();
+            for (var i = 0; i < 4; i++)
+                fauna.RefreshPopulation(viewer);
+
+            var xenos = 0;
+            var query = entMan.EntityQueryEnumerator<WGPlanetWildlifeComponent>();
+            while (query.MoveNext(out var uid, out var wildlife))
+            {
+                if (wildlife.Ground != ground)
+                    continue;
+
+                xenos++;
+                Assert.That(entMan.HasComponent<WGXenoWildComponent>(uid), $"{entMan.ToPrettyString(uid)} is not a wild caste.");
+                Assert.That(entMan.HasComponent<GhostRoleComponent>(uid), $"{entMan.ToPrettyString(uid)} lost its ghost role.");
+                Assert.That(entMan.HasComponent<GhostTakeoverAvailableComponent>(uid), $"{entMan.ToPrettyString(uid)} can't be taken over.");
+            }
+
+            Assert.That(xenos, Is.GreaterThan(0), "Precondition: the hive ground spawned no wildlife.");
+        });
+
+        await PlanetFixture.Teardown(pair, layers);
         await pair.CleanReturnAsync();
     }
 

@@ -74,6 +74,16 @@
     level: 3
     blockOtherWeeds: true
     spreadsOnSemiWeedable: true
+  # Ghosts take a xeno from the brood kept inside: WGWildHiveSystem keeps one slot per xeno and sets which comes out.
+  - type: GhostRole
+    name: wg-wild-xeno-role-name
+    description: wg-wild-xeno-role-description
+    rules: cm-xeno-rules
+    mindRoles: [ MindRoleGhostRoleTeamAntagonist ]
+  - type: GhostRoleMobSpawner
+    availableTakeovers: 0
+    deleteOnSpawn: false
+    prototype: WGXenoRunnerWild
   - type: WGWildHive
     walls: [ WallXenoResin, WallXenoResin, WallXenoResinThick ]
     pylon: WGHivePylonXenoWild

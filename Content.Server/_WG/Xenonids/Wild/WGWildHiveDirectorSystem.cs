@@ -1,9 +1,15 @@
 using System.Linq;
+using System.Numerics;
 using Content.Server._WG.Caverns;
+using Content.Server._WG.PlanetMap;
+using Content.Server._WG.PlanetPois;
+using Content.Server._WG.Planets;
 using Content.Server.Parallax;
+using Content.Shared._WG.PlanetMap;
 using Content.Shared.Maps;
 using Content.Shared.Parallax.Biomes;
 using Content.Shared.Physics;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -12,13 +18,15 @@ namespace Content.Server._WG.Xenonids.Wild;
 
 /// <summary>
 /// Grows wild hives in a cavern (<see cref="WGWildHiveRangeComponent"/>), each a short walk from one of its mouths, with
-/// a marker pylon on the surface lip above, and grows another a while after one is destroyed.
+/// a marker pylon on the surface lip above and a site signal over it on the planet map, and grows another a while after
+/// one is destroyed.
 /// </summary>
 public sealed partial class WGWildHiveDirectorSystem : EntitySystem
 {
     [Dependency] private BiomeSystem _biome = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
 
@@ -31,6 +39,8 @@ public sealed partial class WGWildHiveDirectorSystem : EntitySystem
     private const int BiomeChunk = 8;
 
     private static readonly Vector2i[] Steps = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
+    private static readonly LocId SiteName = "wg-wild-hive-site-name";
 
     private TimeSpan _nextTick;
 
@@ -116,6 +126,7 @@ public sealed partial class WGWildHiveDirectorSystem : EntitySystem
             var hive = EnsureComp<WGWildHiveComponent>(core);
             hive.Mouth = mouth.Origin;
             hive.Marker = marker;
+            hive.Signal = SpawnSignal(ground, marker);
             range.Comp.Hives.Add(core);
             Log.Info($"Grew a wild hive {ToPrettyString(core)} by the cavern mouth at {mouth.Origin} under {ToPrettyString(ground)}.");
             return core;
@@ -171,6 +182,32 @@ public sealed partial class WGWildHiveDirectorSystem : EntitySystem
         {
             _biome.WgReleaseChunks(ground, held);
         }
+    }
+
+    /// <summary>Puts a site signal on the world's orbit layer over a marker, unidentified until someone reaches it.</summary>
+    private EntityUid? SpawnSignal(EntityUid ground, EntityUid marker)
+    {
+        var orbit = EntityUid.Invalid;
+        var networks = EntityQueryEnumerator<WGPlanetNetworkComponent>();
+        while (networks.MoveNext(out var network))
+        {
+            if (network.GroundMap == ground)
+                orbit = network.OrbitMap;
+        }
+
+        if (TerminatingOrDeleted(orbit) || !TryComp<MapGridComponent>(ground, out var grid))
+            return null;
+
+        var tile = _map.TileIndicesFor(ground, grid, Transform(marker).Coordinates);
+        var signal = Spawn(WGPlanetPoiSystem.SignalProto, new EntityCoordinates(orbit, new Vector2(tile.X + 0.5f, tile.Y + 0.5f)));
+        _meta.SetEntityName(signal, Loc.GetString("wg-poi-unknown-signal"));
+
+        var comp = EnsureComp<WGPoiSignalComponent>(signal);
+        comp.Ground = ground;
+        comp.Origin = tile;
+        comp.Name = SiteName;
+        EnsureComp<WGPlanetMapMarkerComponent>(signal).Kind = WGPlanetMapSiteKind.Hive;
+        return signal;
     }
 
     /// <summary>Loads and holds an area's chunks; returns those it held that nothing else did, for releasing after.</summary>

@@ -68,11 +68,11 @@
   id: WGFaunaAerumnaHive
   table: !type:GroupSelector
     children:
-    - id: MobXenoRunner
+    - id: WGXenoRunnerWild
       weight: 5
-    - id: MobXenoDrone
+    - id: WGXenoDroneWild
       weight: 4
-    - id: MobXenoSpitter
+    - id: WGXenoSpitterWild
       weight: 1
 
 - type: entity

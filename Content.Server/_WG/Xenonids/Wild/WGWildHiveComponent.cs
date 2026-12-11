@@ -97,6 +97,10 @@ public sealed partial class WGWildHiveComponent : Component
     [ViewVariables]
     public EntityUid? Marker;
 
+    /// <summary>The site signal over the marker on the orbit layer, which puts the hive on the planet map.</summary>
+    [ViewVariables]
+    public EntityUid? Signal;
+
     /// <summary>The cavern mouth it grew by, as a tile index on both maps.</summary>
     [ViewVariables]
     public Vector2i? Mouth;
