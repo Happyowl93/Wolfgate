@@ -52,6 +52,7 @@ Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map
 - `Resources/Prototypes/_WG/Numob/numob.yml` - the default root task `WGNumobCompound` and the subtrees the roots
   share. Content developers do not edit it.
 - `Resources/Prototypes/_WG/Numob/family_roots.yml` - root tasks for families that run only some of the branches.
+- `Tools/_WG/Numob/editor/` - the behaviour editor, and `Tools/_WG/Numob/numob_nodes.json` the node schema it reads.
 - `Resources/Prototypes/_WG/Numob/mob_kits.yml` - the kits.
 - `Resources/Locale/en-US/_WG/Numob/barks/` - the bark sets, one `.ftl` per set.
 - `Resources/Prototypes/_WG/Numob/mob_spawners.yml` - one spawner marker per mob, used by the arena.
@@ -556,6 +557,27 @@ Nodes for any mob:
 The operators that pick a point to move to or an angle to face are one class each, under
 `HTN/PrimitiveTasks/Operators/Points`: `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator`,
 `MobFaceGuardOperator` and the rest. Their scoring is in `MobTacticsSystem`.
+
+## The behaviour editor
+
+`python Tools/_WG/Numob/editor/serve.py` opens a local page that edits the root tasks, the subtrees and each family's
+`root`:
+
+- **Check against family** marks the branches that family can never run and the components it lacks.
+- Branches, conditions and actions are added, moved and removed with the buttons on each; fields get typed inputs,
+  with the summary from the node's C# doc comment.
+- A family's page sets its root, or makes a new one from the default root's branches it can run.
+- The problems list shows unknown nodes and fields, missing required fields, subtrees that don't exist, family roots
+  with branches the family can't run, and keys a node reads that nothing sets.
+- **Save** rewrites only the prototypes that changed and keeps every other line, comments included. Comments inside a
+  changed prototype are lost.
+- **Upload YAML** downloads the changes for `loadprototype` on a running dev server. Every HTN mob replans at once, and
+  the live mobs of a family whose root changed move onto it.
+
+The page reads `Tools/_WG/Numob/numob_nodes.json`, built from the C# nodes by `NumobSchemaTest`. That test fails when
+a node or field changes until the file is regenerated: set `WG_NUMOB_SCHEMA=write` and run
+`Tools/_WG/Testing/test.ps1 -Test NumobSchemaTest`. `serve.py --check` re-emits every numob prototype and reports any
+that would change.
 
 ## Rules for changing the root task
 

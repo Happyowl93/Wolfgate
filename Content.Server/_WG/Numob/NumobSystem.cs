@@ -103,6 +103,35 @@ public sealed partial class NumobSystem : EntitySystem
     {
         _plans.Clear();
         _gunClasses.Clear();
+
+        if (args.WasModified<MobFamilyPrototype>())
+            Reroot();
+    }
+
+    /// <summary>Moves live mobs onto their family's root after the family was changed, such as by an upload.</summary>
+    private void Reroot()
+    {
+        var query = EntityQueryEnumerator<NumobComponent, HTNComponent>();
+        while (query.MoveNext(out var uid, out var numob, out var htn))
+        {
+            if (numob.ActiveRoot is not { } active)
+                continue;
+
+            var root = ResolveRoot(numob);
+            if (root == active)
+                continue;
+
+            numob.ActiveRoot = root;
+            SetRoot((uid, htn), root);
+        }
+    }
+
+    /// <summary>The root the mob should run: its own, else its family's, else the default.</summary>
+    private ProtoId<HTNCompoundPrototype> ResolveRoot(NumobComponent numob)
+    {
+        return numob.Root
+            ?? (_proto.TryIndex(numob.ActiveFamily, out var family) ? family.Root : null)
+            ?? DefaultRoot;
     }
 
     private void OnMapInit(Entity<NumobComponent> ent, ref MapInitEvent args)
@@ -252,9 +281,7 @@ public sealed partial class NumobSystem : EntitySystem
             htn.Blackboard.SetValue(AggroVisionKey, senses.VisionRange);
         }
 
-        var root = ent.Comp.Root
-            ?? (_proto.TryIndex(ent.Comp.ActiveFamily, out var family) ? family.Root : null)
-            ?? DefaultRoot;
+        var root = ResolveRoot(ent.Comp);
         ent.Comp.ActiveRoot = root;
         ent.Comp.OriginalRoot = htn.RootTask.Task;
 

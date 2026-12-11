@@ -1,0 +1,5679 @@
+{
+  "generatedBy": "NumobSchemaTest; set WG_NUMOB_SCHEMA=write and run it to regenerate",
+  "defaultRoot": "WGNumobCompound",
+  "primitiveTask": [
+    {
+      "name": "maximumTasks",
+      "member": "MaximumTasks",
+      "type": "int",
+      "default": 1000
+    },
+    {
+      "name": "applyEffectsOnStartup",
+      "member": "ApplyEffectsOnStartup",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "services",
+      "member": "Services",
+      "type": "other",
+      "clr": "List\u003CUtilityService\u003E"
+    }
+  ],
+  "compoundTask": [
+    {
+      "name": "maximumTasks",
+      "member": "MaximumTasks",
+      "type": "int",
+      "default": 1000
+    }
+  ],
+  "knownKeys": [
+    "Access",
+    "ActiveHand",
+    "ActiveHandFree",
+    "AggroVisionRadius",
+    "BufferRange",
+    "CanMove",
+    "ChaseRange",
+    "Count",
+    "CurrentOrderedTarget",
+    "CurrentOrders",
+    "DirectMoveTarget",
+    "FireMoveTimer",
+    "FollowCloseRange",
+    "FollowRange",
+    "FollowTarget",
+    "FreeHands",
+    "GlanceFollow",
+    "GlancePoint",
+    "IdleRange",
+    "IdleTime",
+    "InteractRange",
+    "Inventory",
+    "Item",
+    "ItemCoordinates",
+    "ItemDoAfter",
+    "ItemUseTimer",
+    "KiteApproachRange",
+    "KiteRange",
+    "MaximumIdleTime",
+    "MedibotInjectRange",
+    "MeleeMissChance",
+    "MeleeRange",
+    "MinimumIdleTime",
+    "MovementPathfind",
+    "MovementRange",
+    "MovementRangeClose",
+    "MovementTarget",
+    "NavClimb",
+    "NavInteract",
+    "NavPry",
+    "NavSmash",
+    "Owner",
+    "OwnerCoordinates",
+    "RangeKey",
+    "RangedRange",
+    "RefillTimer",
+    "RotateSpeed",
+    "RotateTarget",
+    "ShadowTime",
+    "ShipTargetAngle",
+    "ShipTargetCoordinates",
+    "SlotWaitTime",
+    "SoundTargetInLOS",
+    "StandFireTimer",
+    "TacticalCoordinates",
+    "Target",
+    "TargetCoordinates",
+    "UtilityTarget",
+    "VisionRadius",
+    "WGVerdaFleeRange",
+    "WGVerdaMinFleeRange",
+    "WGVerdaStartleRange",
+    "WanderHeading"
+  ],
+  "compounds": [
+    "ApproacherShuttleCompound",
+    "ApproacherShuttleCompoundDodger",
+    "AttackerShuttleBroadsideCompound",
+    "AttackerShuttleCompound",
+    "AttackerShuttleSmartCompound",
+    "AttackerShuttleSmartStaticCompound",
+    "AutopilotMoveCompound",
+    "AutopilotShuttleCompound",
+    "BeforeChimeraMeleeAttackTargetCompound",
+    "BeforeMeleeAttackTargetCompound",
+    "BufferNearbyPuddlesCompound",
+    "CMXenoCompound",
+    "CMXenoMeleeCombatCompound",
+    "CP14MonsterAttackTargetCompound",
+    "CP14MonsterCompound",
+    "CP14MonsterMeleeCombatPrecondition",
+    "ChimeraHostileCompound",
+    "ChimeraMeleeAttackTargetCompound",
+    "ChimeraMeleeCombatCompound",
+    "CitadelRPGoldgrubCompound",
+    "CleanbotCompound",
+    "ClearActiveHandCompound",
+    "DebugCounterCompound",
+    "DebugRandomCounterCompound",
+    "DebugRandomLessCompound",
+    "DouseFireTargetCompound",
+    "DragonCarpCompound",
+    "DroneAttackCompound",
+    "DroneCompound",
+    "DroneCompoundAssembly",
+    "DroneCompoundDander",
+    "DroneCompoundGust",
+    "DroneCompoundLance",
+    "DroneCompoundMPulsar",
+    "DroneCompoundMedusa",
+    "DroneCompoundQuake",
+    "DroneMoveCompound",
+    "ElderCompound",
+    "EnergyTurretCompound",
+    "EscapeCompound",
+    "FaunaAdjacentMeleeCompound",
+    "FaunaCorpseEaterCompound",
+    "FaunaDownedCorpseEaterCompound",
+    "FaunaEatCorpseCompound",
+    "FaunaEatDownedCompound",
+    "FaunaEatFoodCompound",
+    "FaunaEatItemCompound",
+    "FaunaFleeCompound",
+    "FaunaGourmongerCompound",
+    "FaunaHostileFleeAnnounceCompound",
+    "FaunaHostileFleeDyingCompound",
+    "FaunaHostileFleeWhenHurtCompound",
+    "FaunaInnateRangedCombatCompound",
+    "FaunaItemEaterCompound",
+    "FaunaKiteCompound",
+    "FaunaLurkCompound",
+    "FaunaLurkCorpseEaterCompound",
+    "FaunaMaulCompound",
+    "FaunaRangedCorpseEaterCompound",
+    "FaunaRangedFleeWhenHurtCompound",
+    "FaunaRangedKiteCompound",
+    "FaunaTimidFleeCompound",
+    "FaunaXrayHostileCompound",
+    "FirebotCompound",
+    "FollowCompound",
+    "FoodCompound",
+    "GlockroachCompound",
+    "GoliathAttackTargetCompound",
+    "GoliathCompound",
+    "GoliathMeleeCombatPrecondition",
+    "GunCombatCompound",
+    "HonkbotCompound",
+    "IdleCompound",
+    "IdleSpinCompound",
+    "InjectNearbyCompound",
+    "InnateRangedCombatCompound",
+    "KillerTomatoCompound",
+    "LaserTurretCompound",
+    "LatchCompound",
+    "MedibotCompound",
+    "MeleeAttackOrderedTargetCompound",
+    "MeleeAttackTargetCompound",
+    "MeleeCombatCompound",
+    "MeleeFollowerCompound",
+    "MoproachCompound",
+    "MouseCompound",
+    "MoveToPathfindPointCompound",
+    "N14GunCombatCompound",
+    "N14MeleeAttackTargetCompound",
+    "N14MeleeCombatCompound",
+    "N14RangedCombatCompound",
+    "N14RangedHostileCompound",
+    "NiceCarpCompound",
+    "PickupAmmoCompound",
+    "PickupGunCompound",
+    "PickupMeleeCompound",
+    "PolarisGrafadrekaCompound",
+    "PolarisHooliganCrabCompound",
+    "PolarisKururakCompound",
+    "RammerShuttleCompound",
+    "RammerShuttleSmartCompound",
+    "RammerShuttleSmartDodgingCompound",
+    "RammerShuttleStraightCompound",
+    "RangedCombatCompound",
+    "RangedFollowerCompound",
+    "RatServantCombatCompound",
+    "RatServantCompound",
+    "RatServantTargetAttackCompound",
+    "RuminantCompound",
+    "RuminantHostileCompound",
+    "ShiptestFuguCompound",
+    "ShiptestWatcherCompound",
+    "ShooterShuttleCompound",
+    "ShuttleApproachCompound",
+    "ShuttleApproachCompoundDodger",
+    "ShuttleAttackBroadsideCompound",
+    "ShuttleAttackCompound",
+    "ShuttleAttackDroneCompoundAssembly",
+    "ShuttleAttackDroneCompoundGust",
+    "ShuttleAttackDroneCompoundLance",
+    "ShuttleAttackDroneCompoundMPulsar",
+    "ShuttleAttackDroneCompoundMedusa",
+    "ShuttleAttackDroneCompoundQuake",
+    "ShuttleAttackSmartCompound",
+    "ShuttleAttackSmartStaticCompound",
+    "ShuttleBackOffCompound",
+    "ShuttleOrbitDroneCompoundDander",
+    "ShuttleRamCompound",
+    "ShuttleRamSmartCompound",
+    "ShuttleRamSmartDodgingCompound",
+    "ShuttleRamStraightCompound",
+    "SimpleHostileCompound",
+    "SimpleHumanoidHostileCompound",
+    "SimpleRangedHostileCompound",
+    "StunTurretCompound",
+    "TurretCompound",
+    "VGGingerbroodmotherCompound",
+    "VGSpiderQueenCompound",
+    "WGCavernRaiderCompound",
+    "WGCavernWalkerCompound",
+    "WGCleanNearbyDecalsCompound",
+    "WGCrewBartenderCompound",
+    "WGCrewChefCompound",
+    "WGCrewCompound",
+    "WGCrewFightCompound",
+    "WGCrewGuardCompound",
+    "WGCrewGunneryCompound",
+    "WGCrewIdleCompound",
+    "WGCrewJanitorCompound",
+    "WGCrewMeleeCompound",
+    "WGCrewPilotCompound",
+    "WGCrewRangedCompound",
+    "WGCrewStationsCompound",
+    "WGNumobApproachCompound",
+    "WGNumobBeforeMeleeCompound",
+    "WGNumobBoltCompound",
+    "WGNumobCompound",
+    "WGNumobCoverCompound",
+    "WGNumobDormantRestCompound",
+    "WGNumobDormantWatchCompound",
+    "WGNumobEscapeHazardCompound",
+    "WGNumobFallBackCompound",
+    "WGNumobFindGunCompound",
+    "WGNumobFindMeleeCompound",
+    "WGNumobFleeCompound",
+    "WGNumobGlanceCompound",
+    "WGNumobGoHomeCompound",
+    "WGNumobGrenadeCompound",
+    "WGNumobGuardCompound",
+    "WGNumobHealCompound",
+    "WGNumobHideCompound",
+    "WGNumobHoldCompound",
+    "WGNumobIdleCompound",
+    "WGNumobInjectCompound",
+    "WGNumobInvestigateCompound",
+    "WGNumobKeepDistanceCompound",
+    "WGNumobLivestockCompound",
+    "WGNumobLurkCompound",
+    "WGNumobMeleeAttackCompound",
+    "WGNumobMeleeCombatCompound",
+    "WGNumobPointBlankCompound",
+    "WGNumobRangedCombatCompound",
+    "WGNumobRefillCompound",
+    "WGNumobRegroupCompound",
+    "WGNumobReloadCompound",
+    "WGNumobReturnCompound",
+    "WGNumobSearchCompound",
+    "WGNumobShadowCompound",
+    "WGNumobShootCompound",
+    "WGNumobSurrenderCompound",
+    "WGNumobWaitCompound",
+    "WGNumobWaryWatchCompound",
+    "WGParasiteHunterCompound",
+    "WGParasiteInfectLeapCompound",
+    "WGParasiteInfectorCompound",
+    "WGParasiteLeapCompound",
+    "WGRemadeHeadCompound",
+    "WGRemadeHideCompound",
+    "WGRemadeHopperCompound",
+    "WGRemadeHuntCompound",
+    "WGRemadeInfectorCompound",
+    "WGRemadeLeaperCompound",
+    "WGRemadeSkirmishCompound",
+    "WGRemadeSkirmishHuntCompound",
+    "WGRemadeWallCompound",
+    "WGTraderCompound",
+    "WGTraderDevourCompound",
+    "WGVerdaSkittishCompound",
+    "WGWildSlimeCompound",
+    "WGWildSlimeHomeCompound",
+    "XenoCompound",
+    "XenoSlimeCompound",
+    "XenoSlimeFoodCompound"
+  ],
+  "nodes": {
+    "ActiveHandComponentPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.ActiveHandComponentPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "components",
+          "member": "Components",
+          "type": "other",
+          "clr": "ComponentRegistry",
+          "required": true
+        }
+      ],
+      "keys": []
+    },
+    "ActiveHandEntityPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.ActiveHandEntityPrecondition",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "ActiveHandFreePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.ActiveHandFreePrecondition",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "AddFloatOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Math.AddFloatOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "amount",
+          "member": "Amount",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        }
+      ]
+    },
+    "AltInteractOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions.AltInteractOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "Key",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "idleKey",
+          "member": "IdleKey",
+          "type": "string",
+          "default": "IdleTime"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "idleKey",
+          "role": "read"
+        }
+      ]
+    },
+    "BuckledPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.BuckledPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "isBuckled",
+          "member": "IsBuckled",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": []
+    },
+    "ContainerOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.ContainerOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "CoordinatesInRangePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.CoordinatesInRangePrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "CoordinatesNotInRangePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.CoordinatesNotInRangePrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "DropOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions.DropOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "EquipOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions.EquipOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "target",
+          "member": "Target",
+          "type": "string",
+          "default": "Target"
+        }
+      ],
+      "keys": []
+    },
+    "EscapeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee.EscapeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "FaunaEatCorpseOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Fauna.FaunaEatCorpseOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "FaunaEmoteOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Fauna.FaunaEmoteOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "emote",
+          "member": "Emote",
+          "type": "other",
+          "clr": "LocId",
+          "required": true
+        }
+      ],
+      "keys": []
+    },
+    "FaunaGunOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Fauna.FaunaGunOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "gun",
+          "member": "Gun",
+          "type": "other",
+          "clr": "HTNOperator",
+          "required": true
+        }
+      ],
+      "keys": []
+    },
+    "FaunaHealthBelowPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Fauna.FaunaHealthBelowPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "fraction",
+          "member": "Fraction",
+          "type": "float",
+          "required": true,
+          "default": 0
+        }
+      ],
+      "keys": []
+    },
+    "FaunaInflatedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Fauna.FaunaInflatedPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "inflated",
+          "member": "Inflated",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": []
+    },
+    "GunAmmoPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.GunAmmoPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "minPercent",
+          "member": "MinPercent",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "maxPercent",
+          "member": "MaxPercent",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "keys": []
+    },
+    "GunOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Ranged.GunOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "targetState",
+          "member": "TargetState",
+          "type": "enum",
+          "values": [
+            "Invalid",
+            "Alive",
+            "Critical",
+            "Dead"
+          ],
+          "default": "Alive"
+        },
+        {
+          "name": "requireLOS",
+          "member": "RequireLOS",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "opaqueKey",
+          "member": "UseOpaqueForLOSChecks",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "HandcuffedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.HandcuffedPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "reactOnlyWhenFullyCuffed",
+          "member": "ReactOnlyWhenFullyCuffed",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": []
+    },
+    "HasOrdersPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.HasOrdersPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "orders",
+          "member": "Orders",
+          "type": "other",
+          "clr": "Enum",
+          "required": true
+        }
+      ],
+      "keys": []
+    },
+    "HungryPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.HungryPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "minHungerState",
+          "member": "MinHungerState",
+          "type": "enum",
+          "values": [
+            "Dead",
+            "Starving",
+            "Peckish",
+            "Okay",
+            "Overfed"
+          ],
+          "required": true,
+          "default": "Starving"
+        }
+      ],
+      "keys": []
+    },
+    "InContainerPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.InContainerPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "isInContainer",
+          "member": "IsInContainer",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": []
+    },
+    "InteractWithOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions.InteractWithOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "expectDoAfter",
+          "member": "ExpectDoAfter",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "JukeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.JukeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "jukeType",
+          "member": "JukeType",
+          "type": "enum",
+          "values": [
+            "Away",
+            "AdjacentTile"
+          ],
+          "default": "AdjacentTile"
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "PlanFinished"
+        }
+      ],
+      "keys": []
+    },
+    "KeyBoolEqualsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.Math.KeyBoolEqualsPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "bool",
+          "required": true,
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyEqualsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._Mono.NPC.HTN.Preconditions.KeyEqualsPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyExistsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.KeyExistsPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyFloatEqualsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.Math.KeyFloatEqualsPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "float",
+          "required": true,
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyFloatGreaterPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.Math.KeyFloatGreaterPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "float",
+          "required": true,
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyFloatLessPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.Math.KeyFloatLessPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "float",
+          "required": true,
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "KeyNotExistsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.KeyNotExistsPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "MedibotInjectOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Specific.MedibotInjectOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "MeleeFootworkOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MeleeFootworkOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "PlanFinished"
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobMeleeFootwork"
+      ]
+    },
+    "MeleeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee.MeleeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "targetState",
+          "member": "TargetState",
+          "type": "enum",
+          "values": [
+            "Invalid",
+            "Alive",
+            "Critical",
+            "Dead"
+          ],
+          "default": "Alive"
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "MobAdvanceAllowedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobAdvanceAllowedPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobChancePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobChancePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "chance",
+          "member": "Chance",
+          "type": "float",
+          "required": true,
+          "default": 0
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
+    "MobClaimAdvanceOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobClaimAdvanceOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobCooldownPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobCooldownPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobDormantPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobDormantPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "returning",
+          "member": "Returning",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobDormant"
+      ]
+    },
+    "MobFaceAlertOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceAlertOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobFaceGlanceOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceGlanceOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        },
+        {
+          "name": "glanceKey",
+          "member": "GlanceKey",
+          "type": "string",
+          "default": "GlancePoint"
+        },
+        {
+          "name": "glanceFollowKey",
+          "member": "GlanceFollowKey",
+          "type": "string",
+          "default": "GlanceFollow"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        },
+        {
+          "field": "glanceKey",
+          "role": "write"
+        },
+        {
+          "field": "glanceFollowKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobFaceGuardOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceGuardOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobFaceSafeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceSafeOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        },
+        {
+          "name": "cornered",
+          "member": "Cornered",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobMorale"
+      ]
+    },
+    "MobFaceSearchOriginOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceSearchOriginOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSearch"
+      ]
+    },
+    "MobFaceWaryOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceWaryOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobWary"
+      ]
+    },
+    "MobFindAmmoOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindAmmoOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
+    },
+    "MobFindItemOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindItemOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "whitelist",
+          "member": "Whitelist",
+          "type": "other",
+          "clr": "EntityWhitelist",
+          "required": true
+        },
+        {
+          "name": "allowGround",
+          "member": "AllowGround",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "minMeleeDamage",
+          "member": "MinMeleeDamage",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "bark",
+          "member": "Bark",
+          "nullable": true,
+          "type": "enum",
+          "values": [
+            "Contact",
+            "Lost",
+            "Rushed",
+            "Gun",
+            "ManDown",
+            "LastStanding",
+            "FallBack",
+            "Flee",
+            "Hit",
+            "Grenade",
+            "Flank",
+            "NoCover",
+            "Reload",
+            "Search",
+            "Clear",
+            "LeaderDown",
+            "Rally",
+            "Dry",
+            "Surrender",
+            "GroupSurrender",
+            "Rout",
+            "LastStand",
+            "Surrendered"
+          ],
+          "default": null
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobItemUse"
+      ]
+    },
+    "MobFindRefillOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindRefillOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
+    },
+    "MobFireBlockedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobFireBlockedPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobAim"
+      ]
+    },
+    "MobFireMoveOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFireMoveOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "MovementRange"
+        },
+        {
+          "name": "timerKey",
+          "member": "TimerKey",
+          "type": "string",
+          "default": "FireMoveTimer"
+        },
+        {
+          "name": "directMoveKey",
+          "member": "DirectMoveKey",
+          "type": "string",
+          "default": "DirectMoveTarget"
+        },
+        {
+          "name": "stopOnLineOfSight",
+          "member": "StopOnLineOfSight",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "removeKeyOnFinish",
+          "member": "RemoveKeyOnFinish",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "timeout",
+          "member": "Timeout",
+          "type": "float",
+          "default": 12
+        },
+        {
+          "name": "decision",
+          "member": "Decision",
+          "type": "enum",
+          "values": [
+            "None",
+            "CoverPick",
+            "FlankPick",
+            "ApproachPick",
+            "FirePick",
+            "ClearPick",
+            "WaitPick",
+            "CoverFail",
+            "FlankFail",
+            "ApproachFail",
+            "FireFail",
+            "ClearFail",
+            "WaitFail",
+            "AdvanceGranted",
+            "AdvanceRefused",
+            "NoPath",
+            "Lost",
+            "SearchJoin",
+            "HoldJoin",
+            "SearchEnd",
+            "OrderSuppress",
+            "Reload",
+            "StandFire",
+            "Backoff",
+            "Retreat",
+            "Morale",
+            "Patrol",
+            "Wary",
+            "Pack",
+            "Lurk",
+            "Dormant",
+            "Haunt",
+            "FriendlyHit",
+            "Escape",
+            "EscapeFail",
+            "ResistFire"
+          ],
+          "default": "None"
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "timerKey",
+          "role": "read"
+        },
+        {
+          "field": "directMoveKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobGunReadyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobGunReadyPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
+    "MobHasComponentPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHasComponentPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "components",
+          "member": "Components",
+          "type": "other",
+          "clr": "ComponentRegistry",
+          "required": true
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "invert": false
+          },
+          "requires": [],
+          "listed": "components"
+        },
+        {
+          "when": {
+            "invert": true
+          },
+          "requires": []
+        }
+      ]
+    },
+    "MobHasGunPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHasGunPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
+    "MobHasSlotPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHasSlotPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "invert": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "invert": true
+          },
+          "requires": [
+            "MobSenses",
+            "MobSquad"
+          ]
+        }
+      ]
+    },
+    "MobHauntPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHauntPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobHaunt"
+      ]
+    },
+    "MobHostileClosePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHostileClosePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobKeepDistance",
+        "MobSenses"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "invert": false
+          },
+          "requires": [
+            "MobKeepDistance",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "invert": true
+          },
+          "requires": []
+        }
+      ]
+    },
+    "MobHostilePointBlankPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHostilePointBlankPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobKeepDistance",
+        "MobSenses"
+      ]
+    },
+    "MobHurtPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobHurtPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "above",
+          "member": "Above",
+          "type": "float",
+          "required": true,
+          "default": 0
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
+    "MobInContactPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobInContactPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "sensedOnly",
+          "member": "SensedOnly",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "sensedOnly": false,
+            "invert": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "sensedOnly": true,
+            "invert": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "sensedOnly": false,
+            "invert": true
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "sensedOnly": true,
+            "invert": true
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        }
+      ]
+    },
+    "MobInHazardPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobInHazardPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "burningOnSafe",
+          "member": "BurningOnSafe",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobHazard"
+      ]
+    },
+    "MobInjectSelfOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobInjectSelfOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobJoinSearchOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobJoinSearchOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobSearch",
+        "MobSenses"
+      ]
+    },
+    "MobLurkPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobLurkPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobLurk"
+      ]
+    },
+    "MobMeleeAllowedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMeleeAllowedPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobMoralePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMoralePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "state",
+          "member": "State",
+          "type": "enum",
+          "values": [
+            "Steady",
+            "Cover",
+            "Regroup",
+            "Flee",
+            "Surrender"
+          ],
+          "required": true,
+          "default": "Steady"
+        },
+        {
+          "name": "orWorse",
+          "member": "OrWorse",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "state": "Steady",
+            "orWorse": false,
+            "invert": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Cover",
+            "orWorse": false,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Regroup",
+            "orWorse": false,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Flee",
+            "orWorse": false,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Surrender",
+            "orWorse": false,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Steady",
+            "orWorse": true,
+            "invert": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Cover",
+            "orWorse": true,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Regroup",
+            "orWorse": true,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Flee",
+            "orWorse": true,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Surrender",
+            "orWorse": true,
+            "invert": false
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Steady",
+            "orWorse": false,
+            "invert": true
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Cover",
+            "orWorse": false,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Regroup",
+            "orWorse": false,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Flee",
+            "orWorse": false,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Surrender",
+            "orWorse": false,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Steady",
+            "orWorse": true,
+            "invert": true
+          },
+          "requires": [
+            "MobMorale"
+          ]
+        },
+        {
+          "when": {
+            "state": "Cover",
+            "orWorse": true,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Regroup",
+            "orWorse": true,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Flee",
+            "orWorse": true,
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "state": "Surrender",
+            "orWorse": true,
+            "invert": true
+          },
+          "requires": []
+        }
+      ]
+    },
+    "MobNeedsCoverPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobNeedsCoverPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobCover"
+      ]
+    },
+    "MobOnGuardPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobOnGuardPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobOrderPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobOrderPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "kind",
+          "member": "Kind",
+          "type": "enum",
+          "values": [
+            "None",
+            "Suppress",
+            "Advance"
+          ],
+          "required": true,
+          "default": "None"
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "kind": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "kind": "Suppress"
+          },
+          "requires": [
+            "MobOrder"
+          ]
+        },
+        {
+          "when": {
+            "kind": "Advance"
+          },
+          "requires": [
+            "MobOrder"
+          ]
+        }
+      ]
+    },
+    "MobPackPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobPackPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobPack"
+      ]
+    },
+    "MobPickAdvanceOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickAdvanceOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "directMoveKey",
+          "member": "DirectMoveKey",
+          "type": "string",
+          "default": "DirectMoveTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "directMoveKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobPickApproachOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickApproachOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobCover",
+        "MobFlank",
+        "MobSenses"
+      ]
+    },
+    "MobPickBoltOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickBoltOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "angles",
+          "member": "Angles",
+          "type": "list",
+          "item": "float",
+          "default": []
+        },
+        {
+          "name": "failCooldown",
+          "member": "FailCooldown",
+          "type": "timespan",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobPickClearPointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickClearPointOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobAim",
+        "MobCover",
+        "MobSenses"
+      ]
+    },
+    "MobPickCoverOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCoverOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobCover",
+        "MobSenses"
+      ]
+    },
+    "MobPickEscapeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickEscapeOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "samples",
+          "member": "Samples",
+          "type": "int",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobHazard"
+      ]
+    },
+    "MobPickFirePointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickFirePointOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        },
+        {
+          "name": "laneWeight",
+          "member": "LaneWeightScore",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobCover",
+        "MobSenses"
+      ]
+    },
+    "MobPickFlankOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickFlankOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        },
+        {
+          "name": "sideBonus",
+          "member": "SideBonusScore",
+          "type": "float",
+          "default": 6
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobCover",
+        "MobFlank",
+        "MobSenses"
+      ]
+    },
+    "MobPickHauntOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickHauntOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "samples",
+          "member": "Samples",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "spacing",
+          "member": "Spacing",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobHaunt"
+      ]
+    },
+    "MobPickHomeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickHomeOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobLeash"
+      ]
+    },
+    "MobPickInvestigateOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickInvestigateOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobPickLurkOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickLurkOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "angles",
+          "member": "Angles",
+          "type": "list",
+          "item": "float",
+          "default": []
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobLurk"
+      ]
+    },
+    "MobPickPatrolOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickPatrolOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "samples",
+          "member": "Samples",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "member": "Limit",
+          "type": "int",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobPatrol"
+      ]
+    },
+    "MobPickRegroupOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickRegroupOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "minGain",
+          "member": "MinGain",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobPickReturnOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickReturnOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobDormant"
+      ]
+    },
+    "MobPickSearchOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickSearchOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobSearch"
+      ]
+    },
+    "MobPickShadowOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickShadowOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobPack"
+      ]
+    },
+    "MobPickTargetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobPickTargetOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "keyCoordinates",
+          "member": "KeyCoordinates",
+          "type": "string",
+          "default": "TargetCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobPickWaitPointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickWaitPointOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "sharedPathWeight",
+          "member": "SharedPathWeight",
+          "type": "float",
+          "default": 0.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobCover",
+        "MobSenses"
+      ]
+    },
+    "MobPickWanderOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickWanderOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "samples",
+          "member": "Samples",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "member": "Limit",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "roamLimit",
+          "member": "RoamLimit",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "roamChance",
+          "member": "RoamChance",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "headingWeight",
+          "member": "HeadingWeight",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "headingKey",
+          "member": "HeadingKey",
+          "type": "string",
+          "default": "WanderHeading"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "headingKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
+    },
+    "MobRefillOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobRefillOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "timerKey",
+          "member": "TimerKey",
+          "type": "string",
+          "default": "RefillTimer"
+        },
+        {
+          "name": "delay",
+          "member": "Delay",
+          "type": "float",
+          "default": 0.2
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "timerKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobInventory"
+      ]
+    },
+    "MobRefillPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobRefillPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobReloadOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobReloadOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobInventory"
+      ]
+    },
+    "MobReloadPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobReloadPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "dry",
+          "member": "Dry",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "stow",
+          "member": "Stow",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "dry": false,
+            "stow": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "dry": true,
+            "stow": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "dry": false,
+            "stow": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "dry": true,
+            "stow": true
+          },
+          "requires": [
+            "MobInventory"
+          ]
+        }
+      ]
+    },
+    "MobResistFireOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobResistFireOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobSearchPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobSearchPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "role",
+          "member": "Role",
+          "nullable": true,
+          "type": "enum",
+          "values": [
+            "None",
+            "Search",
+            "Hold"
+          ],
+          "default": null
+        },
+        {
+          "name": "pending",
+          "member": "Pending",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobSearch"
+      ]
+    },
+    "MobShadowOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobShadowOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "time",
+          "member": "Time",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "faceWithin",
+          "member": "FaceWithin",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "ShadowTime"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobPack"
+      ]
+    },
+    "MobSquadRolePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobSquadRolePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "role",
+          "member": "Role",
+          "type": "enum",
+          "values": [
+            "None",
+            "Line",
+            "Flank",
+            "Suppress",
+            "Rest",
+            "FallBack",
+            "Cover"
+          ],
+          "required": true,
+          "default": "None"
+        }
+      ],
+      "keys": [],
+      "requires": [],
+      "requiresWhen": [
+        {
+          "when": {
+            "role": "None"
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "role": "Line"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        },
+        {
+          "when": {
+            "role": "Flank"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        },
+        {
+          "when": {
+            "role": "Suppress"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        },
+        {
+          "when": {
+            "role": "Rest"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        },
+        {
+          "when": {
+            "role": "FallBack"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        },
+        {
+          "when": {
+            "role": "Cover"
+          },
+          "requires": [
+            "MobSquad"
+          ]
+        }
+      ]
+    },
+    "MobStandFireOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStandFireOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "timerKey",
+          "member": "TimerKey",
+          "type": "string",
+          "default": "StandFireTimer"
+        },
+        {
+          "name": "timeout",
+          "member": "Timeout",
+          "type": "float",
+          "default": 6
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "timerKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobKeepDistance"
+      ]
+    },
+    "MobStartCooldownOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStartCooldownOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "min",
+          "member": "Min",
+          "type": "timespan",
+          "default": 0
+        },
+        {
+          "name": "max",
+          "member": "Max",
+          "type": "timespan",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        }
+      ],
+      "requires": []
+    },
+    "MobStowGunOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStowGunOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobSuppressOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobSuppressOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "visible",
+          "member": "Visible",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "order",
+          "member": "Order",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "blocked",
+          "member": "Blocked",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobAim",
+        "MobSenses"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "visible": false,
+            "order": false,
+            "blocked": false
+          },
+          "requires": [
+            "MobAim",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": true,
+            "order": false,
+            "blocked": false
+          },
+          "requires": [
+            "MobAim",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": false,
+            "order": true,
+            "blocked": false
+          },
+          "requires": [
+            "MobAim",
+            "MobOrder",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": true,
+            "order": true,
+            "blocked": false
+          },
+          "requires": [
+            "MobAim",
+            "MobOrder",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": false,
+            "order": false,
+            "blocked": true
+          },
+          "requires": [
+            "MobAim",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": true,
+            "order": false,
+            "blocked": true
+          },
+          "requires": [
+            "MobAim",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": false,
+            "order": true,
+            "blocked": true
+          },
+          "requires": [
+            "MobAim",
+            "MobOrder",
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "visible": true,
+            "order": true,
+            "blocked": true
+          },
+          "requires": [
+            "MobAim",
+            "MobOrder",
+            "MobSenses"
+          ]
+        }
+      ]
+    },
+    "MobTakeItemOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobTakeItemOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobTakeSlotOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobTakeSlotOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobTargetHiddenPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetHiddenPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "minHidden",
+          "member": "MinHidden",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "maxHidden",
+          "member": "MaxHidden",
+          "nullable": true,
+          "type": "float",
+          "default": null
+        },
+        {
+          "name": "minDistance",
+          "member": "MinDistance",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobTargetVisiblePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetVisiblePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "clearShot",
+          "member": "ClearShot",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "invert": false,
+            "clearShot": false
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "invert": true,
+            "clearShot": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "invert": false,
+            "clearShot": true
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "invert": true,
+            "clearShot": true
+          },
+          "requires": []
+        }
+      ]
+    },
+    "MobThreatWeaponPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobThreatWeaponPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "weapon",
+          "member": "Weapon",
+          "type": "enum",
+          "values": [
+            "None",
+            "Melee",
+            "Gun"
+          ],
+          "required": true,
+          "default": "None"
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "weapon": "None",
+            "invert": false
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "weapon": "Melee",
+            "invert": false
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "weapon": "Gun",
+            "invert": false
+          },
+          "requires": [
+            "MobSenses"
+          ]
+        },
+        {
+          "when": {
+            "weapon": "None",
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "weapon": "Melee",
+            "invert": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "weapon": "Gun",
+            "invert": true
+          },
+          "requires": []
+        }
+      ]
+    },
+    "MobThrowItemOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobThrowItemOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "prime",
+          "member": "Prime",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "minClear",
+          "member": "MinClear",
+          "type": "float",
+          "default": 5
+        },
+        {
+          "name": "blastRadius",
+          "member": "BlastRadius",
+          "type": "float",
+          "default": 4
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobThrowReadyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobThrowReadyPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobUnarmedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnarmedPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "gun",
+          "member": "Gun",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobInventory"
+      ]
+    },
+    "MobUnderFirePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnderFirePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "suppression",
+          "member": "Suppression",
+          "type": "float",
+          "default": 0.05
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
+    "MobUnreachableHostilePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnreachableHostilePrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ]
+    },
+    "MobUseInHandOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobUseInHandOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "doAfterKey",
+          "member": "DoAfterKey",
+          "type": "string",
+          "default": "ItemDoAfter"
+        },
+        {
+          "name": "timerKey",
+          "member": "TimerKey",
+          "type": "string",
+          "default": "ItemUseTimer"
+        },
+        {
+          "name": "timeout",
+          "member": "Timeout",
+          "type": "float",
+          "default": 10
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "doAfterKey",
+          "role": "read"
+        },
+        {
+          "field": "timerKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobWaitSlotOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobWaitSlotOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "time",
+          "member": "Time",
+          "type": "float",
+          "default": 0.75
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "SlotWaitTime"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobSenses",
+        "MobSquad"
+      ]
+    },
+    "MobWaitingPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobWaitingPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobOrder"
+      ]
+    },
+    "MobWaryPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobWaryPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "states",
+          "member": "States",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Calm",
+            "Uneasy",
+            "Hold",
+            "Flee",
+            "Fight"
+          ],
+          "required": true,
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobWary"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "states": []
+          },
+          "requires": [
+            "MobWary"
+          ]
+        },
+        {
+          "when": {
+            "states": [
+              "Calm"
+            ]
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "states": [
+              "Uneasy"
+            ]
+          },
+          "requires": [
+            "MobWary"
+          ]
+        },
+        {
+          "when": {
+            "states": [
+              "Hold"
+            ]
+          },
+          "requires": [
+            "MobWary"
+          ]
+        },
+        {
+          "when": {
+            "states": [
+              "Flee"
+            ]
+          },
+          "requires": [
+            "MobWary"
+          ]
+        },
+        {
+          "when": {
+            "states": [
+              "Fight"
+            ]
+          },
+          "requires": [
+            "MobWary"
+          ]
+        }
+      ]
+    },
+    "MoveToOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.MoveToOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "pathfindInPlanning",
+          "member": "PathfindInPlanning",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "removeKeyOnFinish",
+          "member": "RemoveKeyOnFinish",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "MovementRange"
+        },
+        {
+          "name": "stopOnLineOfSight",
+          "member": "StopOnLineOfSight",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "brakeMaxVelocity",
+          "member": "BrakeMaxVelocity",
+          "nullable": true,
+          "type": "float",
+          "default": 0.03
+        },
+        {
+          "name": "directMoveTargetKey",
+          "member": "DirectMoveTargetKey",
+          "type": "string",
+          "default": "DirectMoveTarget"
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "directMoveTargetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "NoOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.NoOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "PickAccessibleComponentOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.PickAccessibleComponentOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "target",
+          "member": "TargetEntity",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "component",
+          "member": "Component",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ]
+    },
+    "PickAccessibleOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.PickAccessibleOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "targetCoordinates",
+          "member": "TargetCoordinates",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ]
+    },
+    "PickFleePointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Fauna.PickFleePointOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "targetCoordinates",
+          "member": "TargetCoordinates",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "distance",
+          "member": "Distance",
+          "type": "float",
+          "default": 8
+        },
+        {
+          "name": "distanceKey",
+          "member": "DistanceKey",
+          "type": "string",
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "distanceKey",
+          "role": "write"
+        }
+      ]
+    },
+    "PickNearbyInjectableOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Specific.PickNearbyInjectableOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "MedibotInjectRange"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "targetMoveKey",
+          "member": "TargetMoveKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "targetMoveKey",
+          "role": "write"
+        }
+      ]
+    },
+    "PickPathfindPointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Test.PickPathfindPointOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "PickRandomRotationOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.PickRandomRotationOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        }
+      ]
+    },
+    "PickSlimeLatchTargetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Xenobiology.NPC.PickSlimeLatchTargetOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "latchKey",
+          "member": "LatchKey",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "peckish",
+          "member": "Peckish",
+          "type": "float",
+          "default": 25
+        }
+      ],
+      "keys": [
+        {
+          "field": "rangeKey",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "latchKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ]
+    },
+    "PlaySoundOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.PlaySoundOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "sound",
+          "member": "Sound",
+          "type": "other",
+          "clr": "SoundSpecifier",
+          "required": true
+        }
+      ],
+      "keys": []
+    },
+    "PulledPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.PulledPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "isPulled",
+          "member": "IsPulled",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": []
+    },
+    "RandomOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.RandomOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "minKey",
+          "member": "MinKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "maxKey",
+          "member": "MaxKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "minKey",
+          "role": "write"
+        },
+        {
+          "field": "maxKey",
+          "role": "write"
+        }
+      ]
+    },
+    "RotateToTargetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.RotateToTargetOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "RotateTarget"
+        },
+        {
+          "name": "rotateSpeedKey",
+          "member": "RotationSpeedKey",
+          "type": "string",
+          "default": "RotateSpeed"
+        },
+        {
+          "name": "tolerance",
+          "member": "Tolerance",
+          "type": "other",
+          "clr": "Angle"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rotateSpeedKey",
+          "role": "read"
+        }
+      ]
+    },
+    "SayKeyOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.SayKeyOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "hidden",
+          "member": "Hidden",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "SetBoolOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Math.SetBoolOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "value",
+          "member": "Value",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        }
+      ]
+    },
+    "SetFloatOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Math.SetFloatOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "amount",
+          "member": "Amount",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        }
+      ]
+    },
+    "SetRandomFloatOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Math.SetRandomFloatOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "maxAmount",
+          "member": "MaxAmount",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "minAmount",
+          "member": "MinAmount",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        }
+      ]
+    },
+    "ShipFireGunsOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._Mono.NPC.HTN.Operators.ShipFireGunsOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "removeKeyOnFinish",
+          "member": "RemoveKeyOnFinish",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "ShipTargetCoordinates"
+        },
+        {
+          "name": "leadingAccuracy",
+          "member": "LeadingAccuracy",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "requireAnchored",
+          "member": "RequireAnchored",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "requirePowered",
+          "member": "RequirePowered",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "ShipMoveToOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._Mono.NPC.HTN.Operators.ShipMoveToOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "removeKeyOnFinish",
+          "member": "RemoveKeyOnFinish",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "ShipTargetCoordinates"
+        },
+        {
+          "name": "angleKey",
+          "member": "AngleKey",
+          "type": "string",
+          "default": "ShipTargetAngle"
+        },
+        {
+          "name": "alwaysFaceTarget",
+          "member": "AlwaysFaceTarget",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "avoidCollisions",
+          "member": "AvoidCollisions",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "avoidProjectiles",
+          "member": "AvoidProjectiles",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "brakeThreshold",
+          "member": "BrakeThreshold",
+          "type": "float",
+          "default": 0.3
+        },
+        {
+          "name": "evasionSectorCount",
+          "member": "EvasionSectorCount",
+          "type": "int",
+          "default": 24
+        },
+        {
+          "name": "evasionSectorDepth",
+          "member": "EvasionSectorDepth",
+          "type": "int",
+          "default": 2
+        },
+        {
+          "name": "projectileSearchBounds",
+          "member": "ProjectileSearchBounds",
+          "type": "float",
+          "default": 896
+        },
+        {
+          "name": "finishOnCollide",
+          "member": "FinishOnCollide",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "inRangeMaxSpeed",
+          "member": "InRangeMaxSpeed",
+          "nullable": true,
+          "type": "float",
+          "default": 0.1
+        },
+        {
+          "name": "leadingEnabled",
+          "member": "LeadingEnabled",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "maxRotateRate",
+          "member": "MaxRotateRate",
+          "nullable": true,
+          "type": "float",
+          "default": null
+        },
+        {
+          "name": "mode",
+          "member": "Mode",
+          "type": "enum",
+          "values": [
+            "GoToRange",
+            "Orbit",
+            "OrbitCW"
+          ],
+          "default": "GoToRange"
+        },
+        {
+          "name": "orbitOffset",
+          "member": "OrbitOffset",
+          "type": "float",
+          "default": 30
+        },
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 5
+        },
+        {
+          "name": "rangeTolerance",
+          "member": "RangeTolerance",
+          "nullable": true,
+          "type": "float",
+          "default": null
+        },
+        {
+          "name": "requireAnchored",
+          "member": "RequireAnchored",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "requirePowered",
+          "member": "RequirePowered",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "requireSolo",
+          "member": "RequireSolo",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "targetRotation",
+          "member": "TargetRotation",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "angleKey",
+          "role": "read"
+        }
+      ]
+    },
+    "SlimeLatchOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Xenobiology.NPC.SlimeLatchOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "latchKey",
+          "member": "LatchKey",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "latchKey",
+          "role": "read"
+        }
+      ]
+    },
+    "SpeakOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.SpeakOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "speech",
+          "member": "Speech",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "hidden",
+          "member": "Hidden",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "SwapToFreeHandOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions.SwapToFreeHandOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "TargetInLOSPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.TargetInLOSPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "RangeKey"
+        },
+        {
+          "name": "opaqueKey",
+          "member": "UseOpaqueForLOSChecksKey",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "TargetInRangePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.TargetInRangePrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "TargetReachablePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.TargetReachablePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "allowLineOfSight",
+          "member": "AllowLineOfSight",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "ThirstyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server.NPC.HTN.Preconditions.ThirstyPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "minThirstState",
+          "member": "MinThirstState",
+          "type": "enum",
+          "values": [
+            "Dead",
+            "Parched",
+            "Thirsty",
+            "Okay",
+            "OverHydrated"
+          ],
+          "required": true,
+          "default": "Parched"
+        }
+      ],
+      "keys": []
+    },
+    "UnPullOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.UnPullOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": []
+    },
+    "UnbuckleOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.UnbuckleOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": []
+    },
+    "UtilityOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.UtilityOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "keyCoordinates",
+          "member": "KeyCoordinates",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "proto",
+          "member": "Prototype",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    },
+    "WGCleanTileOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Cleaning.WGCleanTileOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "budget",
+          "member": "Budget",
+          "type": "float",
+          "default": 10
+        },
+        {
+          "name": "stains",
+          "member": "Stains",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGCrewAtStationsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewAtStationsPrecondition",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewBartenderOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewBartenderOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewBraceOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewBraceOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewChefOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewChefOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewDowntimeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewDowntimeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewFallBackOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewFallBackOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewGrabOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrabOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewGrenadeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrenadeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "blastRadius",
+          "member": "BlastRadius",
+          "type": "float",
+          "default": 4.5
+        },
+        {
+          "name": "maxRange",
+          "member": "MaxRange",
+          "type": "float",
+          "default": 9
+        },
+        {
+          "name": "throwRange",
+          "member": "ThrowRange",
+          "type": "float",
+          "default": 8
+        },
+        {
+          "name": "landNear",
+          "member": "LandNear",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "minUnseen",
+          "member": "MinUnseen",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "crewCooldown",
+          "member": "CrewCooldown",
+          "type": "float",
+          "default": 20
+        },
+        {
+          "name": "minFuse",
+          "member": "MinFuse",
+          "type": "float",
+          "default": 1.5
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewLoadedGunPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewLoadedGunPrecondition",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewMayFightPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMayFightPrecondition",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewMedicOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMedicOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewMusterOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMusterOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewPatchOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPatchOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewPestOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPestOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewRedressOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewRedressOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewReturnOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewReturnOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewSidestepOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewSidestepOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "jukeDuration",
+          "member": "JukeDuration",
+          "type": "float",
+          "default": 1.5
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewStationsOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewStationsOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewTargetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewTargetOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGCrewTidyOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewTidyOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGCrewWorkOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewWorkOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "perform",
+          "member": "Perform",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGDrawWeaponOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGDrawWeaponOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGHideOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.Critters.WGHideOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGHoldOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.Critters.WGHoldOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGHolsterWeaponOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGHolsterWeaponOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGIntentHoldOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcIntents.WGIntentHoldOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGLeapOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Xenonids.Parasite.AI.WGLeapOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "shutdownState",
+          "member": "ShutdownState",
+          "type": "enum",
+          "values": [
+            "TaskFinished",
+            "PlanFinished"
+          ],
+          "default": "TaskFinished"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGPickCorpseOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.AI.WGPickCorpseOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 24
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGPickCoverOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.Critters.WGPickCoverOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGPickDirtyTileOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Cleaning.WGPickDirtyTileOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 10
+        },
+        {
+          "name": "choices",
+          "member": "Choices",
+          "type": "int",
+          "default": 4
+        },
+        {
+          "name": "targetCoordinates",
+          "member": "TargetCoordinates",
+          "type": "string",
+          "default": "TargetCoordinates"
+        },
+        {
+          "name": "stains",
+          "member": "Stains",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGPickGunneryOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGPickGunneryOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "seat",
+          "member": "Seat",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGPickHelmOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGPickHelmOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "anyHelm",
+          "member": "AnyHelm",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "seat",
+          "member": "Seat",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
+    },
+    "WGPickWallOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.Critters.WGPickWallOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "coordinatesKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGReanimateOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.AI.WGReanimateOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "sound",
+          "member": "Sound",
+          "type": "other",
+          "clr": "SoundSpecifier"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGReloadOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGReloadOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGSkirmishOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Remade.Roster.WGSkirmishOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "holdRange",
+          "member": "HoldRange",
+          "type": "float",
+          "default": 9
+        },
+        {
+          "name": "backOffRange",
+          "member": "BackOffRange",
+          "type": "float",
+          "default": 4
+        },
+        {
+          "name": "retreatStep",
+          "member": "RetreatStep",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "interval",
+          "member": "Interval",
+          "type": "float",
+          "default": 0.4
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WGTakeGunneryOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGTakeGunneryOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGTakeHelmOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGTakeHelmOperator",
+      "numob": false,
+      "fields": [],
+      "keys": []
+    },
+    "WGWildSlimeHomeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.WildSlimes.WGWildSlimeHomeOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TargetCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ]
+    },
+    "WaitOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.WaitOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ]
+    }
+  }
+}

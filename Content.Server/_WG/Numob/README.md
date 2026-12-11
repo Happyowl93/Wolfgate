@@ -13,7 +13,8 @@ prototype, harmful air, and tiles where a mob was just hurt by its surroundings)
 out a fire. Their paths go round hazards through the opt-in `PathFlags.AvoidHazards`, which no other NPC sets.
 Humanoids with `MobWindowCare` don't shoot, grenade or smash a window with air on one side and vacuum on the other,
 unless they are under attack. Suicidal mobs turn it off. Steering asks it through one marked line in
-`NPCSteeringSystem.Obstacles.cs`, so other NPCs smash as before.
+`NPCSteeringSystem.Obstacles.cs`, so other NPCs smash as before. Developers edit the trees and family roots in the
+local editor `Tools/_WG/Numob/editor/serve.py`.
 
 Ported from the `numob` branch of Wayfarer (wayfarer-14) by TheSlapper. The branch was never published, so it has no
 source commit or PR. Code AGPL-3.0, no assets.
@@ -189,6 +190,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobWindowCareTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobWindowCareTest.cs)
@@ -220,6 +223,16 @@ source commit or PR. Code AGPL-3.0, no assets.
 ### Maps
 
 - [`Resources/Maps/_WG/Numob/numob_arena.yml`](../../../Resources/Maps/_WG/Numob/numob_arena.yml)
+
+### Tools
+
+- [`Tools/_WG/Numob/editor/app.js`](../../../Tools/_WG/Numob/editor/app.js)
+- [`Tools/_WG/Numob/editor/editor.css`](../../../Tools/_WG/Numob/editor/editor.css)
+- [`Tools/_WG/Numob/editor/index.html`](../../../Tools/_WG/Numob/editor/index.html)
+- [`Tools/_WG/Numob/editor/model.js`](../../../Tools/_WG/Numob/editor/model.js)
+- [`Tools/_WG/Numob/editor/numob_yaml.py`](../../../Tools/_WG/Numob/editor/numob_yaml.py)
+- [`Tools/_WG/Numob/editor/serve.py`](../../../Tools/_WG/Numob/editor/serve.py)
+- [`Tools/_WG/Numob/numob_nodes.json`](../../../Tools/_WG/Numob/numob_nodes.json)
 
 ### Docs
 

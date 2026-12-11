@@ -1,0 +1,220 @@
+"""Serves the numob behaviour editor on localhost and reads and writes the numob prototypes for it.
+
+    python Tools/_WG/Numob/editor/serve.py          # then open the printed address
+    python Tools/_WG/Numob/editor/serve.py --check  # re-emits every numob prototype and reports any that change
+"""
+
+import argparse
+import json
+import re
+import sys
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numob_yaml  # noqa: E402
+
+EDITOR = Path(__file__).resolve().parent
+REPO = EDITOR.parents[3]
+PROTOTYPES = REPO / "Resources" / "Prototypes" / "_WG" / "Numob"
+SCHEMA = REPO / "Tools" / "_WG" / "Numob" / "numob_nodes.json"
+SOURCES = [REPO / "Content.Server"]
+KINDS = {"htnCompound", "mobFamily", "mobTrait"}
+STATIC = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
+
+_CLASS = re.compile(r"((?:[ \t]*///[^\n]*\n)+)(?:[ \t]*\[[^\n]*\n)*[ \t]*public[^\n{]*\bclass\s+(\w+)")
+_MEMBER = re.compile(r"((?:[ \t]*///[^\n]*\n)+)((?:[ \t]*\[[^\n]*\n)*)[ \t]*public\s+[^\n;=({]*?\b(\w+)\s*(?:=|;|\{)")
+
+
+def _clean(doc):
+    text = " ".join(line.strip().lstrip("/").strip() for line in doc.strip().splitlines())
+    text = re.sub(r'<see(?:also)? cref="(?:[A-Z]:)?([^"]+)"\s*/>', lambda m: m.group(1).split(".")[-1], text)
+    text = re.sub(r'<paramref name="([^"]+)"\s*/>', r"\1", text)
+    text = re.sub(r"</?(?:summary|c|para|remarks|b|i)>", " ", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def read_docs(schema):
+    """Class and data field summaries of every schema node, read from the C# sources."""
+    wanted = set(schema["nodes"])
+    docs = {}
+    for root in SOURCES:
+        for path in root.rglob("*.cs"):
+            if "obj" in path.parts or "bin" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if not any(name in text for name in ("HTNOperator", "HTNPrecondition", "Operator", "Precondition")):
+                continue
+            for match in _CLASS.finditer(text):
+                name = match.group(2)
+                if name in wanted:
+                    docs.setdefault(name, {"summary": "", "fields": {}})["summary"] = _clean(match.group(1))
+            for match in _MEMBER.finditer(text):
+                if "DataField" not in match.group(2):
+                    continue
+                owner = _owner(text, match.start())
+                if owner:
+                    docs.setdefault(owner, {"summary": "", "fields": {}})["fields"][match.group(3)] = _clean(match.group(1))
+    return docs
+
+
+def _owner(text, position):
+    classes = list(re.finditer(r"\bclass\s+(\w+)", text[:position]))
+    return classes[-1].group(1) if classes else None
+
+
+def load_files():
+    return {path.relative_to(PROTOTYPES).as_posix(): numob_yaml.PrototypeFile(path)
+            for path in sorted(PROTOTYPES.rglob("*.yml"))}
+
+
+def snapshot(files):
+    result = []
+    for name, file in files.items():
+        prototypes = [s.data for s in file.segments if s.data and s.data.get("type") in KINDS]
+        comments = {s.data["id"]: "".join(s.comments).strip() for s in file.segments
+                    if s.data and s.data.get("type") == "htnCompound" and s.comments}
+        result.append({"path": name, "prototypes": prototypes, "comments": comments})
+    return result
+
+
+def apply(files, changes):
+    """Applies an editor save: compounds written, added or removed, and family roots set."""
+    for change in changes.get("compounds", []):
+        file = files.get(change["file"])
+        if file is None:
+            raise KeyError(f"no prototype file {change['file']}")
+        if change.get("remove"):
+            file.remove("htnCompound", change["id"])
+        elif file.find("htnCompound", change["id"]) is not None:
+            file.replace("htnCompound", change["id"], change["data"])
+        else:
+            file.add(change["data"], change.get("comment"))
+
+    for change in changes.get("families", []):
+        for file in files.values():
+            segment = file.find("mobFamily", change["id"])
+            if segment is None:
+                continue
+            segment.body = _set_root(segment.body, change.get("root"))
+            segment.data = numob_yaml.parse(segment.body)[0]
+            break
+        else:
+            raise KeyError(f"no mobFamily {change['id']}")
+
+
+def _set_root(body, root):
+    """The family's text with its root line set, added or removed; every other line is kept."""
+    lines = [line for line in body.splitlines(keepends=True) if not line.startswith("  root:")]
+    if root:
+        lines.append(f"  root: {root}\n")
+    return "".join(lines)
+
+
+def upload_yaml(changes, files):
+    """The YAML an admin uploads with loadprototype to push the changes to a running dev server."""
+    parts = []
+    for change in changes.get("compounds", []):
+        if not change.get("remove"):
+            parts.append(numob_yaml.emit(change["data"]))
+    for change in changes.get("families", []):
+        for file in files.values():
+            segment = file.find("mobFamily", change["id"])
+            if segment is not None:
+                data = dict(segment.data)
+                data.pop("root", None)
+                if change.get("root"):
+                    data["root"] = change["root"]
+                parts.append(numob_yaml.emit(data))
+    return "\n".join(parts)
+
+
+class Handler(BaseHTTPRequestHandler):
+    schema = None
+    docs = None
+
+    def log_message(self, format, *args):
+        pass
+
+    def _send(self, status, body, kind="application/json"):
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        self.send_response(status)
+        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json(self, status, value):
+        self._send(status, json.dumps(value))
+
+    def do_GET(self):
+        if self.path == "/api/data":
+            self._json(200, {"schema": Handler.schema, "docs": Handler.docs, "files": snapshot(load_files())})
+            return
+
+        name = "index.html" if self.path in ("/", "") else self.path.lstrip("/").split("?")[0]
+        path = (EDITOR / name).resolve()
+        if path.parent != EDITOR or path.suffix not in STATIC or not path.exists():
+            self._send(404, "not found", "text/plain")
+            return
+        self._send(200, path.read_bytes(), STATIC[path.suffix])
+
+    def do_POST(self):
+        if self.headers.get("Origin") not in (None, f"http://{self.headers.get('Host')}"):
+            self._send(403, "cross-origin request refused", "text/plain")
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            changes = json.loads(self.rfile.read(length) or b"{}")
+            files = load_files()
+            if self.path == "/api/save":
+                apply(files, changes)
+                for file in files.values():
+                    file.save()
+                self._json(200, {"files": snapshot(load_files())})
+            elif self.path == "/api/upload":
+                self._send(200, upload_yaml(changes, files), "text/plain")
+            else:
+                self._send(404, "not found", "text/plain")
+        except Exception as error:  # Reported to the page, which shows it.
+            self._json(400, {"error": f"{type(error).__name__}: {error}"})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", type=int, default=8417)
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--check", action="store_true", help="check that every numob prototype re-emits unchanged")
+    parser.add_argument("--prototypes", type=Path, help="edit another copy of the numob prototype folder")
+    args = parser.parse_args()
+
+    global PROTOTYPES
+    if args.prototypes:
+        PROTOTYPES = args.prototypes.resolve()
+
+    if args.check:
+        problems = numob_yaml.check(PROTOTYPES)
+        for problem in problems:
+            print(f"changes when re-emitted: {problem}")
+        print("numob_yaml: OK." if not problems else f"numob_yaml: {len(problems)} prototype(s) change.")
+        return 1 if problems else 0
+
+    Handler.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    Handler.docs = read_docs(Handler.schema)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    address = f"http://127.0.0.1:{args.port}/"
+    print(f"Numob editor on {address} (Ctrl+C to stop). Files: {PROTOTYPES}")
+    if not args.no_browser:
+        webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
