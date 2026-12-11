@@ -5,12 +5,14 @@ using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.NpcDialogue.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Administration.Logs;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Hailing;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.CombatMode.Pacification;
 using Content.Shared.Database;
+using Content.Shared.NPC.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcDialogue.Systems;
@@ -26,6 +28,8 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
     [Dependency] private IAdminLogManager _adminLog = default!;
     [Dependency] private HailingSystem _hailing = default!;
     [Dependency] private HTNSystem _htn = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
+    [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewObjectiveSystem _objectives = default!;
     [Dependency] private WGCrewSystem _crew = default!;
@@ -111,6 +115,7 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
         ship.Mood = WGShipMood.Broken;
         ship.SpokenMood = WGShipMood.Broken;
         RemComp<WGCrewSurrenderedComponent>(ship.Grid);
+        ClearStandDown(ship);
         var crew = EntityQueryEnumerator<WGSurrenderedCrewComponent, WGCrewComponent>();
         while (crew.MoveNext(out var uid, out var held, out var member))
         {
@@ -134,13 +139,26 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
             $"Encounter ship {ToPrettyString(ship.Grid):entity} took back its surrender and fights {ToPrettyString(attacker):entity}");
     }
 
-    /// <summary>Every living crewman of the ship stops fighting and puts his guns away; gunners leave the guns.</summary>
+    /// <summary>Who a ship's stand-down orders are issued as, so only its own are taken back.</summary>
+    private string Issuer(WGEncounterShipState ship) => $"surrender {ship.Grid}";
+
+    /// <summary>
+    /// Every living crewman of the ship stops fighting and puts his guns away; gunners leave the guns. The crew and any
+    /// other mob aboard on their side are ordered to stand down.
+    /// </summary>
     private void StandDownCrew(WGEncounterShipState ship)
     {
+        var order = MobCommand.StandDown(issuer: Issuer(ship));
+        EntityUid? anyone = null;
         var crew = EntityQueryEnumerator<WGCrewComponent>();
         while (crew.MoveNext(out var uid, out var member))
         {
-            if (member.Group != ship.Group || _crew.HomeGrid(uid, member) != ship.Grid || HasComp<WGSurrenderedCrewComponent>(uid))
+            if (member.Group != ship.Group || _crew.HomeGrid(uid, member) != ship.Grid)
+                continue;
+
+            anyone ??= uid;
+            _commands.Command(uid, order);
+            if (HasComp<WGSurrenderedCrewComponent>(uid))
                 continue;
 
             var held = EnsureComp<WGSurrenderedCrewComponent>(uid);
@@ -155,6 +173,27 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
                 pilot.FleeAttackers = false;
             if (TryComp<HTNComponent>(uid, out var htn))
                 _htn.Replan(htn);
+        }
+
+        if (anyone is not { } side)
+            return;
+
+        var mobs = EntityQueryEnumerator<NumobComponent, TransformComponent>();
+        while (mobs.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.GridUid == ship.Grid && !HasComp<WGCrewComponent>(uid) && _factions.IsEntityFriendly(side, uid))
+                _commands.Command(uid, order);
+        }
+    }
+
+    /// <summary>Takes back the ship's stand-down orders, from crew and other mobs alike.</summary>
+    private void ClearStandDown(WGEncounterShipState ship)
+    {
+        var issuer = Issuer(ship);
+        var ordered = EntityQueryEnumerator<MobCommandComponent>();
+        while (ordered.MoveNext(out var uid, out _))
+        {
+            _commands.Clear(uid, issuer);
         }
     }
 

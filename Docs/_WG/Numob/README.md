@@ -595,9 +595,23 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
 A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
 `WGNumobCommandMoveCompound` (`MobPickCommandPointOperator`, then `MoveToOperator`) or stays with
 `WGNumobCommandStayCompound`. Put a stand down, and a move or retreat with `fight: false`, near the top, above the
-fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobCompound`,
-`WGNumobLivestockCompound` and the crew's `WGCrewCompound` all do this. A family root without these branches ignores
-commands.
+fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobCompound` and
+`WGNumobLivestockCompound` do this. A family root without these branches ignores commands.
+
+A root may read a stand down its own way. The crew's `WGCrewCompound` keeps a stood-down crewman at work and gates
+only its grenade and fight branches, with `MobCommandPrecondition` and `fight: true` but no `kinds`, which is met
+unless a command holds the fight.
+
+Who commands mobs now:
+
+- Ship surrender (`WGShipSurrenderSystem`, NpcDialogue) stands down the ship's crew and every Numob mob aboard that
+  is friendly to them. It issues the order as `surrender <grid>` and clears it when the ship takes its surrender
+  back.
+- A JudgeLine responder (`WGJudgeLineSystem`) sends each guard it posts after the threat nearest him, as
+  `judgeline`, and clears the order when the guards stand down.
+
+Encounter directors still move crew by their posts (`WGCrewSystem.SetPost`), not by commands. A crewman's post says
+which ship is his to hold, which decides whom he fights.
 
 ## Building a root task
 

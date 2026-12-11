@@ -1176,7 +1176,6 @@
             "Attack",
             "StandDown"
           ],
-          "required": true,
           "default": []
         },
         {

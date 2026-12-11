@@ -6,14 +6,8 @@
 - type: htnCompound
   id: WGCrewCompound
   branches:
-  # A command from MobCommandSystem (a director): stood down, or sent somewhere without a fight, comes before all else.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      kinds:
-      - StandDown
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobCommandStayCompound
+  # A command from MobCommandSystem (a director): sent somewhere without a fight comes before all else. A crewman
+  # stood down keeps working; he only throws nothing and fights nobody.
   - preconditions:
     - !type:MobCommandPrecondition
       kinds:
@@ -39,10 +33,15 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewPatchOperator
   # A known hostile holding a corner out of sight: a grenade round it (WGCrewGrenadeSystem).
-  - tasks:
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewGrenadeOperator
   - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
     - !type:WGCrewMayFightPrecondition
     tasks:
     - !type:HTNPrimitiveTask

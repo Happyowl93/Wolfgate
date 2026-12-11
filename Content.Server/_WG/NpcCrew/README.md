@@ -348,9 +348,12 @@ Every crewman is a Numob mob of the `Crew` family (`WGCrewNumobSystem` adds `Num
 crew's own marks, shared hostiles and radio sightings. Once his weapon is drawn, he fights them with Numob's combat
 (`WGNumobCombatCompound`: cover, flanking, keeping distance, fire in turns, squad suppress and advance). The crew's
 own fight (`WGCrewFightCompound`) is the fallback, and it still hunts a hostile nobody aboard can see. Directors
-command crew as they do any Numob mob, through `MobCommandSystem`. A stand down, or a move or retreat without a
-fight, comes before everything. An attack sends him after a target his own rules would leave alone. Other moves and
-holds come after the fight.
+command crew as they do any Numob mob, through `MobCommandSystem`. A move or retreat without a fight comes before
+everything. A stand down keeps him at work but throws no grenade and starts no fight. An attack sends him after a
+target his own rules would leave alone. Other moves and holds come after the fight. Ship surrender
+(`WGShipSurrenderSystem`) stands down the crew and every Numob mob aboard on their side, and takes it back when the
+ship fights again. A JudgeLine responder sends its guards after the nearest threat with attack orders, taken back
+when they stand down.
 
 Chefs (`WGCrewChef`, duty Chef, post `WGShipCrewPostChef`, `chef.yml`) keep a small menu (`WGCrewChefComponent.Menu`:
 a recipe and a count each) stocked on the galley's serving counter (`WGCrewChefServeSpot` markers, else tables beside
