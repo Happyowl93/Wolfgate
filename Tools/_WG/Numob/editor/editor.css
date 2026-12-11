@@ -343,3 +343,7 @@ main.keyfocus .card.hot, main.keyfocus .guard.hot { box-shadow: 0 0 0 2px hsl(va
   letter-spacing: 0;
 }
 .card .kind .needs b { color: var(--text); font-weight: 600; }
+
+.card .kind .title { color: var(--text); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.card.branch.compact .kind .needs, .card.branch.compact .kind .needs b { color: var(--bad); }
+.card .kind .fold, .card .kind .idx { flex-shrink: 0; white-space: nowrap; }

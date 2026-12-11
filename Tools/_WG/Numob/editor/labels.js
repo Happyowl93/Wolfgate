@@ -1,0 +1,202 @@
+// How the editor words each HTN node on its cards. A condition is a clause read after "if", an action an order.
+//
+// {field} puts the field's value in (a key as its chip), {field%} a share as a percent, and {field?yes|no} picks a
+// wording by whether the field is set (true, non-zero, non-empty); both sides may hold more fields. A condition with
+// an invert field gives [met, inverted]. Fields a wording uses leave the card's field list. A node not listed here
+// shows its type name.
+export const LABELS = {
+  // ---------- conditions ----------
+  ActiveHandComponentPrecondition: ["it holds {components}", "it doesn't hold {components}"],
+  ActiveHandFreePrecondition: "it has a free hand",
+  BuckledPrecondition: "{isBuckled?it is buckled|it isn't buckled}",
+  CoordinatesNotInRangePrecondition: "{targetKey} is farther than {rangeKey}",
+  InContainerPrecondition: "{isInContainer?it is in a container|it isn't in a container}",
+  KeyEqualsPrecondition: "{key} is {value}",
+  KeyExistsPrecondition: "{key} is set",
+  MobAdvanceAllowedPrecondition: "it may advance",
+  MobChancePrecondition: "a {chance%} roll passes",
+  MobCooldownPrecondition: "cooldown {key} is over",
+  MobDormantPrecondition: "{returning?it is heading home to go dormant|it is dormant}",
+  MobFireBlockedPrecondition: "its shot has been blocked too long",
+  MobGunReadyPrecondition: ["it holds a gun with rounds", "it holds no gun with rounds"],
+  MobHasComponentPrecondition: ["it has {components}", "it lacks {components}"],
+  MobHasGunPrecondition: ["it has a gun", "it has no gun"],
+  MobHasSlotPrecondition: ["it isn't held back for an attack slot", "it is held back for an attack slot"],
+  MobHauntPrecondition: "it has seen no hostile for its calm time",
+  MobHostileClosePrecondition: ["a hostile is inside its keep distance", "no hostile is inside its keep distance"],
+  MobHostilePointBlankPrecondition: "a seen hostile is inside its stand distance and its gun has rounds",
+  MobHurtPrecondition: ["it is hurt past {above%} of down", "it is hurt less than {above%} of down"],
+  MobInContactPrecondition: ["{sensedOnly?it senses a hostile|it has a hostile or a recent threat}", "{sensedOnly?it senses no hostile|it has no hostile or recent threat}"],
+  MobInHazardPrecondition: "{burningOnSafe?it is burning on a safe tile|it is in a hazard or was just hurt by one}",
+  MobLurkPrecondition: "it is lurking out of its hostile's sight",
+  MobMeleeAllowedPrecondition: "it may melee",
+  MobMoralePrecondition: ["morale is {state}{orWorse? or worse}", "morale isn't {state}{orWorse? or worse}"],
+  MobNeedsCoverPrecondition: "it should take cover",
+  MobOnGuardPrecondition: "it is still on guard",
+  MobOrderPrecondition: "its order is {kind}",
+  MobPackPrecondition: "its pack is shadowing the hostile",
+  MobRefillPrecondition: "its gun is empty with no spare, and an ammo box fits",
+  MobReloadPrecondition: "{dry?its gun is dry|it can reload or ready its gun}{stow? and a bag takes the gun}",
+  MobSearchPrecondition: "{role?it holds the {role} role in a search|it has a search{pending? or a pending alert}}",
+  MobSquadRolePrecondition: "its squad role is {role}",
+  MobTargetHiddenPrecondition: "the hostile {maxHidden?has been hidden {minHidden}–{maxHidden} s|{minHidden?has been hidden over {minHidden} s|is hidden}}{minDistance?, {minDistance}+ tiles from where it was seen}",
+  MobTargetVisiblePrecondition: ["it sees a hostile{clearShot? with a clear shot}", "it sees no hostile{clearShot? with a clear shot}"],
+  MobThreatWeaponPrecondition: ["the hostile holds a {weapon}", "the hostile holds no {weapon}"],
+  MobThrowReadyPrecondition: "it may throw at its hostile",
+  MobUnarmedPrecondition: "{gun?it has lost its gun|it has no usable weapon}",
+  MobUnderFirePrecondition: ["it is under fire", "it isn't under fire"],
+  MobUnreachableHostilePrecondition: "it can't reach its hostile",
+  MobWaitingPrecondition: "it is holding back for an ally",
+  MobWaryPrecondition: "its wary state is {states}",
+  PulledPrecondition: "{isPulled?it is being pulled|it isn't being pulled}",
+  TargetInRangePrecondition: "{targetKey} is within {rangeKey}",
+  TargetReachablePrecondition: "it can reach {targetKey}{allowLineOfSight? or sees it}",
+  WGCrewAtStationsPrecondition: "its ship is at battle stations",
+  WGCrewLoadedGunPrecondition: "it has a loaded gun",
+  WGCrewMayFightPrecondition: "its engagement rule lets it fight",
+
+  // ---------- actions ----------
+  DropOperator: "Drop what it holds",
+  GunOperator: "Shoot {targetKey}",
+  InteractWithOperator: "Interact with {targetKey}",
+  JukeOperator: "Juke ({jukeType})",
+  MeleeFootworkOperator: "Use melee footwork",
+  MeleeOperator: "Melee {targetKey}",
+  MobClaimAdvanceOperator: "Claim an advance place",
+  MobFaceAlertOperator: "Face the hostile, or else the alert",
+  MobFaceGlanceOperator: "Face the point it glances at",
+  MobFaceGuardOperator: "Face where the hostile was last seen{step?, within {step}°}",
+  MobFaceSafeOperator: "Face the danger it fled{cornered?, cornered}",
+  MobFaceSearchOriginOperator: "Face the search origin",
+  MobFaceWaryOperator: "Face the threat it watches",
+  MobFindAmmoOperator: "Find ammo for its gun",
+  MobFindItemOperator: "Find a matching item{allowGround?| it carries}",
+  MobFindRefillOperator: "Find an ammo box to refill from",
+  MobFireMoveOperator: "Move to {targetKey}, firing on the way",
+  MobInjectSelfOperator: "Inject itself with {key}",
+  MobJoinSearchOperator: "Turn its alert into a search",
+  MobPickAdvanceOperator: "Pick a path to the hostile",
+  MobPickApproachOperator: "Pick a tile closer to the threat",
+  MobPickBoltOperator: "Pick a path away from the threat",
+  MobPickClearPointOperator: "Pick a tile with a clear shot",
+  MobPickCoverOperator: "Pick a tile hidden from the threat",
+  MobPickEscapeOperator: "Pick the nearest safe tile",
+  MobPickFirePointOperator: "Pick a firing tile in its squad's line",
+  MobPickFlankOperator: "Pick a flanking tile",
+  MobPickHauntOperator: "Pick a spot to haunt",
+  MobPickHomeOperator: "Pick the way back inside its leash",
+  MobPickInvestigateOperator: "Pick the alert to investigate",
+  MobPickLurkOperator: "Pick a spot out of the target's sight",
+  MobPickPatrolOperator: "Pick a patrol to the least visited area",
+  MobPickRegroupOperator: "Pick the nearest ally to regroup on",
+  MobPickReturnOperator: "Pick the way home to go dormant",
+  MobPickSearchOperator: "Pick the next tile to search",
+  MobPickShadowOperator: "Pick a path towards its pack slot",
+  MobPickTargetOperator: "Target the hostile it senses, into {key}",
+  MobPickWaitPointOperator: "Pick a hidden tile to wait at",
+  MobPickWanderOperator: "Pick a wander path",
+  MobRefillOperator: "Refill the magazine from {key}",
+  MobReloadOperator: "Reload with {key}",
+  MobResistFireOperator: "Stop, drop and roll",
+  MobShadowOperator: "Shadow the pack's target for {time} s",
+  MobStandFireOperator: "Fire in place at {targetKey}, up to {timeout} s",
+  MobStartCooldownOperator: "Start cooldown {key}: {min}–{max} s",
+  MobStowGunOperator: "Stow its gun in a bag",
+  MobSuppressOperator: "{blocked?Fire through the grille or glass at the hostile|{visible?Suppress the hostile, or where it was last seen|Suppress where the hostile was last seen}}{order?, while ordered| for {key}}",
+  MobTakeItemOperator: "Take {key} in hand",
+  MobTakeSlotOperator: "Take an attack slot",
+  MobThrowItemOperator: "Throw {key} at the hostile{prime?, primed}",
+  MobUseInHandOperator: "Use {key} in hand",
+  MobWaitSlotOperator: "Wait up to {time} s for an attack slot",
+  MoveToOperator: "Move to {targetKey} within {rangeKey}",
+  NoOperator: "Do nothing",
+  RandomOperator: "Set {targetKey} to a random {minKey}–{maxKey}",
+  RotateToTargetOperator: "Turn to {targetKey}",
+  SetRandomFloatOperator: "Set {targetKey} to a random {minAmount}–{maxAmount}",
+  UnPullOperator: "Break free of a pull",
+  UnbuckleOperator: "Unbuckle",
+  UtilityOperator: "Pick the best {proto} into {key}",
+  WaitOperator: "Wait for {key}",
+  WGCleanTileOperator: "Clean the tile at {targetKey}",
+  WGCrewBartenderOperator: "Bartend: {perform?do the next step|pick where to go}",
+  WGCrewBraceOperator: "Brace, covering the hostile's approach",
+  WGCrewChefOperator: "Cook: {perform?do the next step|pick where to go}",
+  WGCrewDowntimeOperator: "Take a break: {perform?do the next step|pick where to go}",
+  WGCrewFallBackOperator: "Pick cover to fall back to",
+  WGCrewGrabOperator: "Take someone alive: {perform?do the next step|pick where to go}",
+  WGCrewGrenadeOperator: "Throw a grenade round the hostile's corner",
+  WGCrewMedicOperator: "Treat a patient: {perform?do the next step|pick where to go}",
+  WGCrewMusterOperator: "Muster in the hold",
+  WGCrewPatchOperator: "Patch itself up in cover",
+  WGCrewPestOperator: "Pick a pest to hunt",
+  WGCrewRedressOperator: "Put its own kit back on: {perform?dress|pick where to go}",
+  WGCrewReturnOperator: "Return to its ship",
+  WGCrewSidestepOperator: "Sidestep while shooting",
+  WGCrewStationsOperator: "Go to battle stations",
+  WGCrewTargetOperator: "Pick a hostile aboard",
+  WGCrewTidyOperator: "Tidy: {perform?pick up or bin|pick where to go}",
+  WGCrewWorkOperator: "Work: {perform?do the next step|pick where to go}",
+  WGDrawWeaponOperator: "Draw its best weapon",
+  WGHolsterWeaponOperator: "Holster its weapon",
+  WGPickDirtyTileOperator: "Pick a dirty tile within {range}",
+  WGPickGunneryOperator: "Pick a gun console{seat?, seated}",
+  WGPickHelmOperator: "Pick {anyHelm?any helm|its helm}{seat?, seated}",
+  WGReloadOperator: "Reload its weapon",
+  WGTakeGunneryOperator: "Man the gun console",
+  WGTakeHelmOperator: "Take the helm",
+};
+
+/** Parses a wording into text and { field, pct, yes, no } parts. */
+export function parse(text) {
+  let i = 0;
+  const read = (stops) => {
+    const out = [];
+    let plain = "";
+    while (i < text.length && !stops.includes(text[i])) {
+      if (text[i] !== "{") {
+        plain += text[i++];
+        continue;
+      }
+      if (plain) out.push(plain);
+      plain = "";
+      i++;
+      const name = /^\w+/.exec(text.slice(i))[0];
+      i += name.length;
+      const part = { field: name, pct: text[i] === "%" };
+      if (part.pct) i++;
+      if (text[i] === "?") {
+        i++;
+        part.yes = read("|}");
+        part.no = [];
+        if (text[i] === "|") {
+          i++;
+          part.no = read("}");
+        }
+      }
+      i++; // the closing brace
+      out.push(part);
+    }
+    if (plain) out.push(plain);
+    return out;
+  };
+  return read("");
+}
+
+/** Wordings that name a node or field the schema doesn't have, as messages. */
+export function checkLabels(schema) {
+  const problems = [];
+  const fields = (parts) => parts.flatMap((p) => (typeof p === "string" ? [] : [p.field, ...fields(p.yes || []), ...fields(p.no || [])]));
+  for (const [type, label] of Object.entries(LABELS)) {
+    const spec = schema.nodes[type];
+    if (!spec) {
+      problems.push(`labels.js words ${type}, which no longer exists`);
+      continue;
+    }
+    for (const text of [label].flat()) {
+      for (const field of fields(parse(text))) {
+        if (!spec.fields.some((f) => f.name === field)) problems.push(`labels.js: ${type} has no field ${field}`);
+      }
+    }
+  }
+  return problems;
+}

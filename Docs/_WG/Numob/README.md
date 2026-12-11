@@ -568,6 +568,10 @@ The operators that pick a point to move to or an angle to face are one class eac
   behaviour down through every subtree; **Open all subtrees**, zoom and folding keep large roots readable.
 - **Check against family** shrinks the branches that family can never run to one line naming the component it lacks;
   opened, they show the traits that give it. **Hide what … never runs** leaves them out.
+- Cards word each node as a sentence ("if it is hurt past 35% of down", "Move to Target within MeleeRange"), from the
+  templates in `Tools/_WG/Numob/editor/labels.js`, and name each branch after the subtree or last action it runs. A
+  new node shows its type name until it gets a wording there; the problems list flags a wording that names a field the
+  node no longer has.
 - Cards list only the fields set away from their defaults. Blackboard keys show as coloured chips, filled where a node
   sets the key and outlined where it reads it; pointing at one lights up every use of the key in view, and its
   tooltip lists the compounds that set it.

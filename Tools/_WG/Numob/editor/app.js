@@ -3,6 +3,7 @@
 // A compound is drawn as a card whose branches hang off it in priority order; a branch card shows its conditions and
 // its steps hang off it in run order; a subtree step opens in place to show the subtree's own branches.
 import * as m from "./model.js";
+import { LABELS, parse, checkLabels } from "./labels.js";
 
 const T = m.TYPE;
 const $ = (id) => document.getElementById(id);
@@ -484,9 +485,60 @@ function keyChip(key) {
   }, key.value);
 }
 
-/** The keys a node names itself, as chips; keys left at their defaults only light up on hover. */
-function keyChips(node) {
-  return m.nodeKeys(state.schema, node).filter((k) => k.named).map(keyChip);
+/** The keys a node names itself that its wording leaves out, as chips; keys left at their defaults only light up on hover. */
+function keyChips(node, used) {
+  return m.nodeKeys(state.schema, node).filter((k) => k.named && !used?.has(k.field)).map(keyChip);
+}
+
+const parsed = new Map();
+
+/** A field's value as a card words it; a key becomes its chip. */
+function valueText(spec, node, name, pct) {
+  const value = m.valueOf(spec, node, name);
+  const key = m.nodeKeys(state.schema, node).find((k) => k.field === name);
+  if (key) return keyChip(key);
+  if (value == null || value === "") return "none";
+  if (pct && typeof value === "number") return `${Math.round(value * 100)}%`;
+  if (Array.isArray(value)) return value.map((v) => (v && typeof v === "object" ? v.type || "…" : v)).join(" or ");
+  if (typeof value === "object") return value.type || "…";
+  return String(value);
+}
+
+/**
+ * A node in words from labels.js: { parts, used, negated }, where used holds the fields the wording shows and negated
+ * says it already reads the node's invert; null for a node with no wording.
+ */
+function wording(node) {
+  const spec = state.schema.nodes[node[T]];
+  const label = LABELS[node[T]];
+  if (!spec || !label) return null;
+  const negated = Array.isArray(label) && !!node.invert;
+  const text = Array.isArray(label) ? label[negated ? 1 : 0] : label;
+  if (!parsed.has(text)) parsed.set(text, parse(text));
+  const used = new Set(Array.isArray(label) ? ["invert"] : []);
+  const draw = (parts) => parts.flatMap((part) => {
+    if (typeof part === "string") return [part];
+    used.add(part.field);
+    if (!part.yes) return [valueText(spec, node, part.field, part.pct)];
+    const value = m.valueOf(spec, node, part.field);
+    return draw(value && !(Array.isArray(value) && !value.length) ? part.yes : part.no);
+  });
+  return { parts: draw(parsed.get(text)), used, negated };
+}
+
+/** What a compound is called on a card: its ID without the WG prefix and the Compound suffix. */
+function compoundName(id) {
+  const name = id.replace(/^WG(Numob|Crew)?/, "").replace(/Compound$/, "");
+  return name ? name.replace(/([a-z0-9])([A-Z])/g, "$1 $2") : id;
+}
+
+/** A branch named for what it runs: its first subtree, else its last action. */
+function branchTitle(branch) {
+  const tasks = branch.tasks || [];
+  const sub = tasks.find((t) => t[T] === "HTNCompoundTask");
+  if (sub) return compoundName(sub.task || "?");
+  const last = [...tasks].reverse().find((t) => t.operator);
+  return last ? short(last.operator[T]) : "empty";
 }
 
 function keysOf(node) {
@@ -512,13 +564,13 @@ function show(kind, id) {
   $("main").scrollTo(0, 0);
 }
 
-/** The fields a node sets away from their defaults, as short text; its keys show as chips instead. */
-function fieldText(node) {
+/** The fields a node sets away from their defaults that its wording leaves out, as short text; keys show as chips. */
+function fieldText(node, used) {
   const spec = state.schema.nodes[node[T]];
   const keyFields = new Set((spec?.keys || []).map((k) => k.field));
   const parts = [];
   for (const [name, value] of Object.entries(node)) {
-    if (name === T || name === "invert" || keyFields.has(name) || spec && m.isDefault(spec, node, name)) continue;
+    if (name === T || name === "invert" || used?.has(name) || keyFields.has(name) || spec && m.isDefault(spec, node, name)) continue;
     if (value === true) parts.push(name);
     else if (value === false) parts.push(`no ${name}`);
     else if (value === null) parts.push(`${name} none`);
@@ -535,14 +587,17 @@ function guardRow(loc, condition, components) {
   const needs = m.nodeNeeds(state.schema, condition) || [];
   const lacks = components && m.missing(needs, components);
   const known = !!state.schema.nodes[condition[T]];
+  const words = wording(condition);
+  const extra = fieldText(condition, words?.used);
   return h("div", {
     class: `guard${samePick(loc) ? " picked" : ""}${lacks ? " lacks" : ""}${known ? "" : " unknown"}`,
     title: `${condition[T]}\n${summary(condition[T])}${lacks ? `\n${lackText(lacks)}` : ""}`,
     "data-keys": keysOf(condition),
     onclick: (e) => choose(loc, e),
     ...dragProps(loc),
-  }, h("span", { class: "if" }, condition.invert ? "if not" : "if"), " ", h("span", { class: "label" }, short(condition[T])),
-  keyChips(condition), fieldText(condition) ? h("small", null, ` ${fieldText(condition)}`) : null);
+  }, h("span", { class: "if" }, condition.invert && !words?.negated ? "if not" : "if"), " ",
+  h("span", { class: "label" }, words ? words.parts : short(condition[T])),
+  keyChips(condition, words?.used), extra ? h("small", null, ` ${extra}`) : null);
 }
 
 function compoundCard(id, path) {
@@ -590,9 +645,9 @@ function branchNode(id, b, path, branch, ancestors, components, live) {
     ...dragProps(loc),
   },
   compact
-    ? h("div", { class: "kind" }, h("span", { class: "idx" }, b), h("span", { class: "why" }, " never runs"), h("span", { class: "needs" }, needLine(reason, false)), fold)
+    ? h("div", { class: "kind" }, h("span", { class: "idx" }, b), h("span", { class: "title" }, branchTitle(branch)), h("span", { class: "needs" }, needLine(reason, false)), fold)
     : [
-      h("div", { class: "kind" }, h("span", { class: "idx" }, b), " sequence", reason ? h("span", { class: "why" }, " · never runs") : null, fold),
+      h("div", { class: "kind" }, h("span", { class: "idx" }, b), h("span", { class: "title" }, branchTitle(branch)), reason ? h("span", { class: "why" }, "· never runs") : null, fold),
       (branch.preconditions || []).length
         ? branch.preconditions.map((c, i) => guardRow({ kind: "cond", compound: id, b, t: null, c: i, path }, c, components))
         : h("div", { class: "guard always" }, "always"),
@@ -630,6 +685,8 @@ function taskNode(id, b, t, path, task, ancestors, components) {
   const needs = m.nodeNeeds(state.schema, operator) || [];
   const lacks = components && m.missing(needs, components);
   const known = !!state.schema.nodes[operator[T]];
+  const words = task.operator ? wording(operator) : null;
+  const extra = fieldText(operator, words?.used);
   return h("div", { class: "tnode" }, h("div", {
     class: `card action${picked}${lacks ? " lacks" : ""}${known ? "" : " unknown"}`,
     onclick: (e) => choose(loc, e),
@@ -639,8 +696,8 @@ function taskNode(id, b, t, path, task, ancestors, components) {
     ...dragProps(loc),
   },
   h("div", { class: "kind" }, h("span", { class: "idx" }, t + 1), " action"),
-  h("div", { class: "name" }, short(operator[T]), " ", keyChips(operator)),
-  fieldText(operator) ? h("div", { class: "fieldtext" }, fieldText(operator)) : null,
+  h("div", { class: "name" }, words ? words.parts : short(operator[T]), " ", keyChips(operator, words?.used)),
+  extra ? h("div", { class: "fieldtext" }, extra) : null,
   (task.preconditions || []).map((c, i) => guardRow({ kind: "cond", compound: id, b, t, c: i, path }, c, components)),
   needs.length ? h("div", { class: "chips" }, needs.map((c) => chip([c, components && !components.has(c)]))) : null));
 }
@@ -903,13 +960,18 @@ function inspector() {
   ];
 }
 
+/** The tree's problems, then any wording in labels.js that names a node or field that is gone. */
+function allProblems() {
+  return [...m.validate(state), ...checkLabels(state.schema).map((message) => ({ level: "warn", compound: null, branch: null, message }))];
+}
+
 function problemsView() {
-  const problems = m.validate(state);
+  const problems = allProblems();
   return problems.length
     ? problems.map((p) => h("button", {
       class: `problem ${p.level}`,
       onclick: () => {
-        if (!p.compound) return show("family", p.family);
+        if (!p.compound) return p.family ? show("family", p.family) : null;
         ui.view = { kind: "compound", id: p.compound };
         ui.pick = p.branch != null ? { kind: "branch", compound: p.compound, b: p.branch, path: `${p.compound}/${p.branch}` } : null;
         ui.tab = "inspect";
@@ -993,7 +1055,7 @@ function render() {
   main.scrollTop = top;
   if (hotKey) highlight(hotKey);
 
-  const problems = m.validate(state);
+  const problems = allProblems();
   const errors = problems.filter((p) => p.level === "error").length;
   $("tab-inspect").classList.toggle("on", ui.tab === "inspect");
   $("tab-problems").classList.toggle("on", ui.tab === "problems");

@@ -45,7 +45,8 @@ export function fieldOf(spec, name) {
   return spec && spec.fields.find((f) => f.name === name);
 }
 
-function valueOf(spec, node, name) {
+/** A field's value on the node, or its default when the node leaves it out. */
+export function valueOf(spec, node, name) {
   if (name in node) return node[name];
   const field = fieldOf(spec, name);
   return field ? field.default : undefined;
