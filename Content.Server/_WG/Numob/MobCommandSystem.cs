@@ -1,4 +1,5 @@
 using Content.Server.NPC.HTN;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
@@ -230,7 +231,9 @@ public sealed class MobCommandSystem : EntitySystem
                     End(ent, MobCommandEnd.Failed);
                 break;
             case MobCommandKind.Follow:
-                if (ent.Comp.Target is not { } followed || TerminatingOrDeleted(followed) || !_mobState.IsAlive(followed))
+                // A drone, cart or vehicle may be followed too: only a mob's death ends it.
+                if (ent.Comp.Target is not { } followed || TerminatingOrDeleted(followed)
+                    || HasComp<MobStateComponent>(followed) && !_mobState.IsAlive(followed))
                     End(ent, MobCommandEnd.Failed);
                 break;
             case MobCommandKind.Attack:
@@ -284,8 +287,14 @@ public sealed class MobCommandSystem : EntitySystem
         var kind = ent.Comp.Kind;
         var issuer = ent.Comp.Issuer;
         if (kind == MobCommandKind.Attack && ent.Comp.Aggro && ent.Comp.Target is { } target
-            && TryComp<MobSensesComponent>(ent, out var senses) && senses.AlertAggro.Remove(target))
-            _faction.DeAggroEntity(ent.Owner, target);
+            && TryComp<MobSensesComponent>(ent, out var senses) && senses.AlertAggro.ContainsKey(target))
+        {
+            // A target that hit the mob keeps the aggro as long as the hit is remembered, as any attacker would.
+            if (senses.Threat == target && _timing.CurTime < senses.ThreatUntil)
+                senses.AlertAggro[target] = senses.ThreatUntil;
+            else if (senses.AlertAggro.Remove(target))
+                _faction.DeAggroEntity(ent.Owner, target);
+        }
 
         ent.Comp.Kind = MobCommandKind.None;
         ent.Comp.Target = null;

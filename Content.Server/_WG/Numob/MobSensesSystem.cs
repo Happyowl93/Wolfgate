@@ -324,6 +324,15 @@ public sealed partial class MobSensesSystem : EntitySystem
             && !(TryComp<MobMoraleComponent>(uid, out var morale) && morale.State == MobMoraleState.Surrender);
     }
 
+    /// <summary>
+    /// Hands aggro an ally's alert gave the mob to another owner, so its expiry no longer drops it. Returns whether the
+    /// alert held it.
+    /// </summary>
+    public bool TakeAggro(EntityUid uid, EntityUid attacker)
+    {
+        return TryComp<MobSensesComponent>(uid, out var senses) && senses.AlertAggro.Remove(attacker);
+    }
+
     /// <summary>Drops every aggro an ally's alert gave the mob.</summary>
     public void ClearAggro(EntityUid uid)
     {

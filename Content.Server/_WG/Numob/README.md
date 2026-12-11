@@ -224,6 +224,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs)
@@ -281,6 +282,7 @@ source commit or PR. Code AGPL-3.0, no assets.
   - anchored hazards such as lava
   - a hazard tile keeps its flag on every point, for opt-in routes
 - [`Content.Server/NPC/Pathfinding/PathFlags.cs`](../../NPC/Pathfinding/PathFlags.cs): opt-in, hazard tiles such as lava cost more so the path goes round them.
+- [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs): numob mobs, crew included, miss by MobAim.
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.cs`](../../NPC/Systems/NPCSteeringSystem.cs): mobs on a quiet search walk
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)
   - attack with the weapon the component is on, a held one failed the owner check

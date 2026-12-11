@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server._Mono.FireControl;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server._WG.ShipShields;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
@@ -27,6 +28,7 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     private const string Vision = "VisionRadius";
     private const string AggroVision = "AggroVisionRadius";
@@ -654,8 +656,15 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
                 && !EntityManager.System<WGCrewWeaponSystem>().CanSee(member, target))
                 continue;
             if (target == member.Owner || _factions.IsEntityFriendly(member.Owner, target)
-                || _factions.IsIgnored(member.Owner, target) || _factions.GetHostiles(member.Owner).Contains(target))
+                || _factions.IsIgnored(member.Owner, target))
                 continue;
+            // Hostility a numob alert gave is taken over, so the alert running out doesn't end it.
+            if (_factions.GetHostiles(member.Owner).Contains(target))
+            {
+                if (_senses.TakeAggro(member.Owner, target))
+                    memory.AddedHostiles.Add(target);
+                continue;
+            }
             _factions.AggroEntity(member.Owner, target);
             memory.AddedHostiles.Add(target);
             changed = true;

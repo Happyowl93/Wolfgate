@@ -252,13 +252,16 @@ company or the ship forgives him, and `WGCrewShipTamperedEvent` tells the campai
 Skill (`WGCrewSkills`) sets how crew fight as well as how well. The crew's skill is the baseline; a profile's
 `skillOffsets` raise or lower it per loadout (reaver hands a tier below, officers a tier above), clamped to
 Green..Elite. Every level fires the moment its gun is up: the shoot and re-acquire delays are zero, the skill alone
-sets the delay (the `CrewBody` trait's `MobAim` adds no reaction), and a hit drops
+sets the delay (the `CrewBody` trait's `MobAim` adds no reaction). Misses are numob's `MobAim` (focus building over a
+fight, penalties for a moving target, moving himself and suppression); the skill sets its miss chances unfocused and
+at full focus as each fight starts, from 0.8/0.45 for Green to 0.2/0 for Elite. A hit drops
 the crewman's cached threat check and replans him on the spot (`WGCrewSystem.OnBeforeCrewDamage`). From Regular up, a crewman who knows of
 a hostile aboard but may not hunt it braces: weapon drawn and loaded, facing its way, for up to 90 s without sight of
 it (`WGCrewWeaponSystem.Brace.cs`). Regulars and up also throw a grenade they carry (any slot item with a use timer;
 reaver riflemen carry one `ExGrenade`) at a known hostile out of sight for three seconds within nine tiles: shouted
 first, cooked by skill but always with 1.5 s of fuse left on landing, never with a crewmate on his feet or a bystander
-in the blast (a crewman already down, conscious or not, holds no throw back), once per crew every 20 s, and nobody hunts into it until it has gone off (`WGCrewGrenadeSystem`). The cooldown
+in the blast (a crewman already down, conscious or not, holds no throw back), never where the throw or blast would
+break a window open to space (numob's `MobWindowCareSystem`), once per crew every 20 s, and nobody hunts into it until it has gone off (`WGCrewGrenadeSystem`). The cooldown
 is checked again as he arms it, and the blast and flight path (anything a thrown item hits, loose crates included)
 again as it leaves his hand: with someone or something now in the way he picks
 another spot, or holds on while the fuse allows. Veterans and
@@ -800,7 +803,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs)
   - no shooting while Downed, crit, stunned or asleep
   - crew fire sooner on a target they saw moments ago or braced for
-  - Crew miss by their skill level.
   - crew pull a semi-automatic's trigger at a person's pace
 - [`Content.Server/NPC/Systems/NPCRetaliationSystem.cs`](../../NPC/Systems/NPCRetaliationSystem.cs): a crewman's ship may let an attacker off, such as its Boss
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs)

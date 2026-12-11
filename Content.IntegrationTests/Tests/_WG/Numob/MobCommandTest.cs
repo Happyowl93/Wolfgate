@@ -149,6 +149,53 @@ public sealed class MobCommandTest
     }
 
     [Test]
+    public async Task FollowAnythingAndKeepAggroFromAHitTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        EntityUid follower = default;
+        EntityUid crate = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var commands = entMan.System<MobCommandSystem>();
+            var factions = entMan.System<NpcFactionSystem>();
+
+            // Something to follow that isn't a mob.
+            follower = entMan.SpawnEntity(Mob, map.GridCoords);
+            entMan.EnsureComponent<NumobComponent>(follower);
+            crate = entMan.SpawnEntity("CrateGenericSteel", map.GridCoords.Offset(new Vector2(2f, 0f)));
+            Assert.That(commands.Command(follower, MobCommand.Follow(crate)));
+
+            // An attack target that hits back keeps its aggro once the order is called off.
+            var mob = entMan.SpawnEntity(Mob, map.GridCoords);
+            var target = entMan.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(4f, 0f)));
+            entMan.EnsureComponent<NumobComponent>(mob);
+            Assert.That(commands.Command(mob, MobCommand.Attack(target)));
+            var senses = entMan.System<MobSensesSystem>();
+            senses.RecordThreat((mob, entMan.GetComponent<MobSensesComponent>(mob)), target, 5f);
+            commands.Clear(mob);
+            Assert.That(factions.GetHostiles(mob).ToList(), Does.Contain(target), "a target that hit the mob lost its aggro with the order");
+
+            // One that never hit it doesn't.
+            var other = entMan.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(-4f, 0f)));
+            Assert.That(commands.Command(mob, MobCommand.Attack(other)));
+            commands.Clear(mob);
+            Assert.That(factions.GetHostiles(mob).ToList(), Does.Not.Contain(other), "the order's aggro outlived it");
+        });
+
+        await server.WaitRunTicks(60);
+
+        await server.WaitAssertion(() =>
+            Assert.That(server.EntMan.System<MobCommandSystem>().Kind(follower), Is.EqualTo(MobCommandKind.Follow),
+                "following a crate failed because it isn't alive"));
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task StandDownAndRefusalsTest()
     {
         await using var pair = await PoolManager.GetServerClient();

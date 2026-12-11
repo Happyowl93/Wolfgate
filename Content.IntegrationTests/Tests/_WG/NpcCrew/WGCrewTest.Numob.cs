@@ -3,17 +3,21 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob;
 using Content.Server.Damage.Systems;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.Zombies;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.NPC;
+using Content.Shared.NPC.Systems;
 using Content.Shared.Whitelist;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
@@ -343,6 +347,76 @@ public sealed partial class WGCrewTest
             var magazine = SEntMan.SpawnAtPosition("Magazine45_ACPPistolFMJ", new EntityCoordinates(deck, new Vector2(1.5f)));
             Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(hand, magazine), Is.True);
             Assert.That(items.Carries(hand, magazines), Is.True, "a held magazine doesn't count for a crewman");
+        });
+    }
+
+    /// <summary>A zombified crewman leaves his crew and every crew role, and numob stops running him as Crew.</summary>
+    [Test]
+    public async Task ZombifiedCrewmanLeavesHisCrew()
+    {
+        var deck = await CreateDeck(new Vector2(320, -40), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "zombies", new Vector2(1.5f));
+            SEntMan.EnsureComponent<WGCrewSecurityComponent>(hand);
+            Assert.That(SEntMan.GetComponent<NumobComponent>(hand).ActiveFamily?.Id, Is.EqualTo("Crew"), "Precondition");
+
+            Server.System<ZombieSystem>().ZombifyEntity(hand);
+
+            Assert.That(SEntMan.HasComponent<WGCrewComponent>(hand), Is.False, "a zombie is still crew");
+            Assert.That(SEntMan.HasComponent<WGCrewSecurityComponent>(hand), Is.False, "a zombie keeps a crew role");
+            var numob = SEntMan.GetComponent<NumobComponent>(hand);
+            Assert.That(numob.ActiveFamily?.Id, Is.Not.EqualTo("Crew"), "a zombie keeps the Crew family");
+            Assert.That(SEntMan.GetComponent<HTNComponent>(hand).RootTask.Task, Is.Not.EqualTo("WGCrewCompound"),
+                "a zombie runs the crew's tree");
+            Assert.That(numob.Live, Is.EqualTo(numob.ActiveFamily != null), "numob counts a zombie it doesn't run");
+        });
+    }
+
+    /// <summary>
+    /// A hostile a numob alert made the crewman fight, which his own security then answers, is his security's: the
+    /// alert running out doesn't end it.
+    /// </summary>
+    [Test]
+    public async Task SecurityTakesOverAlertHostility()
+    {
+        var deck = await CreateDeck(new Vector2(340, -40), 7, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var hand = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                new EntityCoordinates(deck, new Vector2(1.5f, 3.5f)), "alert-owner")!.Value;
+            SEntMan.GetComponent<HTNComponent>(hand).Enabled = false;
+            SEntMan.EnsureComponent<WGCrewSecurityComponent>(hand).Boarding = WGCrewSecurityResponse.Hostile;
+            var visitor = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(3.5f, 3.5f)));
+
+            var senses = Server.System<MobSensesSystem>();
+            var comp = SEntMan.GetComponent<MobSensesComponent>(hand);
+            var now = Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
+            Assert.That(senses.MarkHostile((hand, comp), Server.System<SharedTransformSystem>().GetMapCoordinates(visitor),
+                visitor, null, now), Is.True, "Precondition: the alert gave aggro.");
+
+            var security = Server.System<WGCrewSecuritySystem>();
+            security.ReceiveSighting(hand, visitor);
+            Assert.That(security.IsHostileVisitor(hand, visitor), Is.True, "security left an alert's hostile unowned");
+            Assert.That(comp.AlertAggro.ContainsKey(visitor), Is.False, "the alert's expiry would still drop the hostility");
+            Assert.That(Server.System<NpcFactionSystem>().GetHostiles(hand), Does.Contain(visitor));
+        });
+    }
+
+    /// <summary>A crewman's misses are numob's MobAim, with the miss chances of his skill.</summary>
+    [Test]
+    public async Task CrewMissByMobAimAtTheirSkill()
+    {
+        var deck = await CreateDeck(new Vector2(360, -40), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "aim", new Vector2(1.5f));
+            SEntMan.GetComponent<WGCrewComponent>(hand).Skill = WGCrewSkill.Green;
+            SEntMan.EnsureComponent<NPCRangedCombatComponent>(hand);
+            var aim = SEntMan.GetComponent<MobAimComponent>(hand);
+            var green = WGCrewSkills.Of(WGCrewSkill.Green);
+            Assert.That(aim.MissStart, Is.EqualTo(green.MissStart));
+            Assert.That(aim.MissEnd, Is.EqualTo(green.MissEnd));
         });
     }
 }

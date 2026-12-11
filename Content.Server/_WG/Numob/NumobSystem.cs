@@ -69,6 +69,12 @@ public sealed partial class NumobSystem : EntitySystem
     private readonly Dictionary<(string Gun, string Round), MobGunClass> _gunClasses = new();
     private readonly List<EntityUid> _died = new();
 
+    /// <summary>The most grids a reach check walks through docks, so a long chain of docked ships stays cheap.</summary>
+    private const int MaxReachGrids = 8;
+
+    private readonly Queue<EntityUid> _reachQueue = new();
+    private readonly HashSet<EntityUid> _reached = new();
+
     /// <summary>How many living mobs run numob.</summary>
     public int Count { get; private set; }
 
@@ -184,6 +190,9 @@ public sealed partial class NumobSystem : EntitySystem
         ent.Comp.OriginalRoot = null;
         if (ShouldRun(ent))
             Activate(ent);
+        // Rising alive reactivated it in its old family; a zombie family numob doesn't run keeps the zombie root.
+        else
+            Deactivate(ent);
     }
 
     private void SetLive(Entity<NumobComponent> ent, bool live)
@@ -737,7 +746,10 @@ public sealed partial class NumobSystem : EntitySystem
         return HasComp<MobStateComponent>(uid) ? uid : origin;
     }
 
-    /// <summary>Whether the target is on the mob's grid or a grid docked to it, or the mob can move in space.</summary>
+    /// <summary>
+    /// Whether the target is on the mob's grid or one joined to it through docks, such as ship, station and the ship
+    /// docked beyond it, or the mob can move in space.
+    /// </summary>
     public bool CanReach(EntityUid uid, MapCoordinates target)
     {
         if (CanMoveInSpace(uid))
@@ -749,10 +761,22 @@ public sealed partial class NumobSystem : EntitySystem
         if (targetGrid == ownGrid)
             return true;
 
-        foreach (var dock in _docking.GetDocks(ownGrid))
+        _reachQueue.Clear();
+        _reached.Clear();
+        _reachQueue.Enqueue(ownGrid);
+        _reached.Add(ownGrid);
+        while (_reached.Count < MaxReachGrids && _reachQueue.TryDequeue(out var grid))
         {
-            if (dock.Comp.DockedWith is { } other && Transform(other).GridUid == targetGrid)
-                return true;
+            foreach (var dock in _docking.GetDocks(grid))
+            {
+                if (dock.Comp.DockedWith is not { } other || Transform(other).GridUid is not { } next || !_reached.Add(next))
+                    continue;
+
+                if (next == targetGrid)
+                    return true;
+
+                _reachQueue.Enqueue(next);
+            }
         }
 
         return false;

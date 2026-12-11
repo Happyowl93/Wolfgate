@@ -59,6 +59,23 @@ public sealed partial class MobHiveSystem : EntitySystem
         return TryComp<MobHiveComponent>(uid, out var body) && body.Hive != 0 && _hives.TryGetValue(body.Hive, out hive);
     }
 
+    /// <summary>Moves the places the hives on a moving grid remember along with it.</summary>
+    public void Carry(EntityUid grid, MobCarrySystem carry, GridPose pose)
+    {
+        foreach (var hive in _hives.Values)
+        {
+            if (hive.Grid != grid)
+                continue;
+
+            carry.Carry(ref hive.Lead, pose);
+            carry.Carry(ref hive.Trail, pose);
+            foreach (var hostile in hive.Known.Values)
+            {
+                carry.Carry(ref hostile.Position, pose);
+            }
+        }
+    }
+
     /// <summary>Whether the hive wants this body pulled back, to spare it or because the whole hive retreats.</summary>
     public bool WantsWithdraw(EntityUid uid)
     {

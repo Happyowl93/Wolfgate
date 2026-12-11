@@ -19,7 +19,8 @@ public sealed partial class WGCrewTest
         var levels = Enum.GetValues<WGCrewSkill>().Select(WGCrewSkills.Of).ToArray();
         for (var i = 1; i < levels.Length; i++)
         {
-            Assert.That(levels[i].AimError, Is.LessThanOrEqualTo(levels[i - 1].AimError));
+            Assert.That(levels[i].MissStart, Is.LessThanOrEqualTo(levels[i - 1].MissStart));
+            Assert.That(levels[i].MissEnd, Is.LessThanOrEqualTo(levels[i - 1].MissEnd));
             Assert.That(levels[i].ShootDelay, Is.LessThanOrEqualTo(levels[i - 1].ShootDelay));
             Assert.That(levels[i].GunneryError, Is.LessThanOrEqualTo(levels[i - 1].GunneryError));
             Assert.That(levels[i].Leading, Is.GreaterThanOrEqualTo(levels[i - 1].Leading));
@@ -30,7 +31,7 @@ public sealed partial class WGCrewTest
         }
 
         Assert.That(WGCrewSkills.Of(WGCrewSkill.Green).DodgesFire, Is.False);
-        Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).AimError, Is.Zero);
+        Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).MissEnd, Is.Zero);
 
         var deck = await CreateDeck(new Vector2(6, 0), 5, gravity: true);
         await Server.WaitAssertion(() =>

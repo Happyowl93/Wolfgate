@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Humanoid.Systems;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Components;
@@ -18,6 +19,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared.SSDIndicator;
+using Content.Shared.Zombies;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -98,6 +100,8 @@ public sealed partial class WGCrewSystem : EntitySystem
         SubscribeLocalEvent<WGCrewSpawnPointComponent, MapInitEvent>(OnSpawnPointMapInit, after: [typeof(RandomHumanoidAppearanceSystem)]);
         SubscribeLocalEvent<WGCrewComponent, MobStateChangedEvent>(OnMobStateChanged);
         SubscribeLocalEvent<WGCrewComponent, WGStripAttemptEvent>(OnGettingStripped);
+        // Before numob picks the zombie's family, which a crewman would otherwise keep.
+        SubscribeLocalEvent<WGCrewComponent, EntityZombifiedEvent>(OnZombified, before: [typeof(NumobSystem)]);
         SubscribeLocalEvent<NPCRetaliationComponent, BeforeDamageChangedEvent>(OnBeforeCrewDamage,
             before: [typeof(Content.Shared._Onyx.Wounds.WoundDamageRoutingSystem)]);
         // Upstream de-aggroes expired memories without removing them; prune right after it runs, on the same tick.
@@ -409,6 +413,29 @@ public sealed partial class WGCrewSystem : EntitySystem
 
         var ev = new WGCrewMemberDownEvent(uid, component.Group, component.Role, args.NewMobState == MobState.Dead, args.Origin);
         RaiseLocalEvent(uid, ref ev, true);
+    }
+
+    /// <summary>A zombie is no crewman: he leaves his crew and every crew role, and his work is cancelled.</summary>
+    private void OnZombified(Entity<WGCrewComponent> ent, ref EntityZombifiedEvent args)
+    {
+        EntityManager.System<WGCrewWorkSystem>().CancelWorker(ent);
+        // Rising alive gave back the repair tool his death took.
+        if (HasComp<WGCrewRepairComponent>(ent))
+        {
+            RemComp<Content.Shared._Mono.ShipRepair.Components.ShipRepairToolComponent>(ent);
+            RemComp<Content.Shared.Tools.Components.ToolComponent>(ent);
+        }
+
+        var crewComponents = new List<IComponent>();
+        foreach (var comp in EntityManager.GetComponents(ent))
+        {
+            if (comp.GetType().Namespace is { } ns
+                && (ns.StartsWith("Content.Server._WG.NpcCrew") || ns.StartsWith("Content.Shared._WG.NpcCrew")))
+                crewComponents.Add(comp);
+        }
+
+        foreach (var comp in crewComponents)
+            RemComp(ent, comp);
     }
 
     /// <summary>

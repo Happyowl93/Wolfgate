@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
@@ -40,11 +41,22 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
         });
     }
 
-    /// <summary>A new ranged component starts with the crewman's skill delay, so the first shot waits for it too.</summary>
+    /// <summary>
+    /// A new ranged component starts with the crewman's skill delay, so the first shot waits for it too, and his aim
+    /// misses by his skill.
+    /// </summary>
     private void OnRangedInit(EntityUid uid, NPCRangedCombatComponent component, ComponentInit args)
     {
-        if (TryComp<WGCrewComponent>(uid, out var crew))
-            component.ShootDelay = WGCrewSkills.Of(crew).ShootDelay;
+        if (!TryComp<WGCrewComponent>(uid, out var crew))
+            return;
+
+        var skill = WGCrewSkills.Of(crew);
+        component.ShootDelay = skill.ShootDelay;
+        if (TryComp<MobAimComponent>(uid, out var aim))
+        {
+            aim.MissStart = skill.MissStart;
+            aim.MissEnd = skill.MissEnd;
+        }
     }
 
     /// <summary>Whether the drawn weapon is still in hand.</summary>

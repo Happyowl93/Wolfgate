@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Shuttles.Events;
 using Content.Shared._Mono.Company;
 using Content.Shared._Mono.CorticalBorer;
@@ -29,6 +30,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
     [Dependency] private WGCrewSystem _crews = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private WGCrewCommsSystem _comms = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
     private float _timer;
 
     // Scratch collections for the 1 Hz sweep, cleared at the start of each pass.
@@ -121,7 +123,9 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         var boarding = BoardingResponse(uid, visitor, rules);
         if (boarding == WGCrewSecurityResponse.Hostile)
         {
-            if (!TryComp<FactionExceptionComponent>(uid, out var exceptions) || !exceptions.Hostiles.Any(target => target == visitor))
+            // Hostility a numob alert gave is taken over, so the alert running out doesn't end it.
+            if (!TryComp<FactionExceptionComponent>(uid, out var exceptions) || !exceptions.Hostiles.Any(target => target == visitor)
+                || _senses.TakeAggro(uid, visitor))
                 _ownedHostiles.Add((uid, visitor));
             _factions.AggroEntity(uid, visitor);
             var answered = new WGCrewAttackAnsweredEvent(crew.Group, visitor, Sighting: true);

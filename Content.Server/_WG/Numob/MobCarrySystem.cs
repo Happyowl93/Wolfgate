@@ -9,6 +9,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobCarrySystem : EntitySystem
 {
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobHiveSystem _hive = default!;
     [Dependency] private MobSearchSystem _search = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -41,7 +42,10 @@ public sealed partial class MobCarrySystem : EntitySystem
                 pose = Read(grid);
                 _next[grid] = pose;
                 if (pose.Moved)
+                {
                     _search.Carry(grid, this, pose);
+                    _hive.Carry(grid, this, pose);
+                }
             }
 
             if (pose.Moved)
@@ -91,6 +95,12 @@ public sealed partial class MobCarrySystem : EntitySystem
 
         if (TryComp<MobWaryComponent>(uid, out var wary))
             Carry(ref wary.ThreatPosition, pose);
+
+        if (TryComp<MobMoraleComponent>(uid, out var morale))
+            Carry(ref morale.FleeFrom, pose);
+
+        if (TryComp<MobCommsComponent>(uid, out var comms) && comms.Pending is { } report)
+            Carry(ref report.Position, pose);
 
         if (TryComp<MobLurkComponent>(uid, out var lurk))
             Carry(ref lurk.Target, pose);

@@ -578,9 +578,15 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
   `MobSenseHostilesEvent`, and each is marked where it stands, seen or not, so a crewman takes it up as soon as the
   crew's rules do and hunts one only marks, shared hostiles or radio sightings tell of. The family has `always: true`. Their morale never makes them run or
   surrender, as the crew have their own falling back and ship surrender. Doors, kit, healing and searches stay the
-  crew's.
+  crew's. They miss through `MobAim` like any gun mob, with the miss chances of their skill.
+- A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
+  his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.
+- Aggro a numob alert gave a crewman (`MobSensesComponent.AlertAggro`) passes to the crew's own alert or boarding
+  security when they act on the same hostile (`MobSensesSystem.TakeAggro`), so the numob alert running out doesn't
+  end it.
 - A mob remembers where it saw, heard or lost a hostile as a world position. `MobCarrySystem` moves those positions
-  with the ship each tick the ship moves or turns, for points that lie on that ship.
+  with the ship each tick the ship moves or turns, for points that lie on that ship: the senses, wary, lurk, pack,
+  morale flee and pending radio report points of each mob, and the search and hive points of each group.
 - Gunfire is only heard from a shooter with a body, so ship cannons and turrets alert nobody.
 - A mob with no grid under it cannot path unless it flies. A mob with `MobLeash` counts every tile of another ship as
   outside its leash.
@@ -599,9 +605,9 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
   walking back. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails. Follow ends
-  when the target is gone. An attack makes the target
-  known and hostile to the mob until it is down, then takes back aggro it added. Stand down drops the mob's aggro
-  and holds its fight.
+  when the target is gone, or dies if it is a mob, so a drone or vehicle can be followed too. An attack makes the
+  target known and hostile to the mob until it is down, then takes back aggro it added, unless the target hit the
+  mob: that aggro then lasts as long as any attacker's. Stand down drops the mob's aggro and holds its fight.
 - `MobCommandEndedEvent` is raised on the mob with the kind, issuer and why it ended (`Done`, `Expired`,
   `Replaced`, `Cleared` or `Failed`).
 - A command wakes a dormant mob and keeps it awake until it ends.

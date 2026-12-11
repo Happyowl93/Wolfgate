@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Chat.Systems;
 using Content.Server.Explosion.EntitySystems;
 using Content.Server.NPC.Systems;
@@ -50,6 +51,7 @@ public sealed partial class WGCrewGrenadeSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private MobWindowCareSystem _windowCare = default!;
     [Dependency] private NPCCombatSystem _npcCombat = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -183,7 +185,7 @@ public sealed partial class WGCrewGrenadeSystem : EntitySystem
                     || fuseLeft - distance / speed < rules.MinFuse
                     || !_maps.TryGetTileRef(grid, gridComp, tile, out var tileRef) || tileRef.Tile.IsEmpty
                     || _turf.IsTileBlocked(tileRef, CollisionGroup.Impassable)
-                    || !ClearThrow(uid, from, spot) || !Clear(uid, spot, there)
+                    || !ClearThrow(uid, from, spot) || !Clear(uid, spot, there) || BreaksWindow(uid, from, spot)
                     || !SparesEveryone(from.Position, spot.Position, rules.BlastRadius))
                     continue;
 
@@ -200,6 +202,12 @@ public sealed partial class WGCrewGrenadeSystem : EntitySystem
     }
 
     /// <summary>Whether a thrown grenade flies clear between two points: nothing it would hit, loose crates included.</summary>
+    /// <summary>Whether a throw from here to there, or its blast, would break a window open to space.</summary>
+    private bool BreaksWindow(EntityUid uid, MapCoordinates from, MapCoordinates to)
+    {
+        return _windowCare.Cares(uid) && _windowCare.VentingWindowNearThrow(uid, from, to);
+    }
+
     private bool ClearThrow(EntityUid uid, MapCoordinates a, MapCoordinates b)
     {
         // Mobs are left to Spared: the hostile may be struck, and crewmates are checked there.
@@ -398,6 +406,7 @@ public sealed partial class WGCrewGrenadeSystem : EntitySystem
         Spared(uid, armed.Target, from, rules);
         if (Vector2.Distance(from.Position, aimed.Position) > rules.BlastRadius
             && ClearThrow(uid, from, aimed)
+            && !BreaksWindow(uid, from, aimed)
             && SparesEveryone(from.Position, aimed.Position, rules.BlastRadius))
         {
             Throw(ent);

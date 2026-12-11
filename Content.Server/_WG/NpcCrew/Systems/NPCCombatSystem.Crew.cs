@@ -5,8 +5,6 @@ using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Server.NPC.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Weapons.Ranged.Components;
-using Robust.Shared.Map;
-using Robust.Shared.Random;
 
 namespace Content.Server.NPC.Systems;
 
@@ -50,24 +48,5 @@ public sealed partial class NPCCombatSystem
     {
         if (gun.SelectedMode == SelectiveFire.SemiAuto && HasComp<WGCrewComponent>(uid))
             combat.ShootAccumulator = combat.ShootDelay - CrewSemiAutoInterval;
-    }
-
-    /// <summary>
-    /// Where an NPC's shot actually goes: for a crewman, the aim point swung off by up to his skill's error, and for
-    /// any other NPC, numob's <c>MobAim</c> miss.
-    /// </summary>
-    private EntityCoordinates CrewAim(EntityUid uid, EntityCoordinates target)
-    {
-        if (!TryComp<WGCrewComponent>(uid, out var crew))
-            return MobAim(uid, target);
-
-        var error = WGCrewSkills.Of(crew).AimError;
-        if (error <= 0f)
-            return target;
-
-        var from = _transform.GetMapCoordinates(uid).Position;
-        var aim = _transform.ToMapCoordinates(target).Position;
-        var missed = from + Angle.FromDegrees(_random.NextFloat(-error, error)).RotateVec(aim - from);
-        return _transform.ToCoordinates(target.EntityId, new MapCoordinates(missed, Transform(uid).MapID));
     }
 }
