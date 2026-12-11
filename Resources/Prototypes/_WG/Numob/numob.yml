@@ -15,6 +15,24 @@
           task: WGNumobEscapeHazardCompound
 
     - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - StandDown
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandStayCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Move
+          - Retreat
+          fight: false
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandMoveCompound
+
+    - preconditions:
         - !type:MobDormantPrecondition
       tasks:
         - !type:HTNCompoundTask
@@ -93,6 +111,83 @@
         - !type:HTNCompoundTask
           task: WGNumobFindMeleeCompound
 
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCombatCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Move
+          - Hold
+          - Follow
+          - Attack
+          atGoal: false
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandMoveCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Hold
+          - Follow
+          atGoal: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandStayCompound
+
+    - preconditions:
+        - !type:MobInContactPrecondition
+          sensedOnly: true
+          invert: true
+        - !type:MobMoralePrecondition
+          state: Flee
+          orWorse: true
+          invert: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobInvestigateCompound
+
+    - preconditions:
+        - !type:MobInContactPrecondition
+          sensedOnly: true
+          invert: true
+        - !type:MobMoralePrecondition
+          state: Flee
+          orWorse: true
+          invert: true
+        - !type:MobSearchPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSearchCompound
+
+    - preconditions:
+        - !type:MobDormantPrecondition
+          returning: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobReturnCompound
+
+    - preconditions:
+        - !type:MobOnGuardPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobGuardCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobGlanceCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobIdleCompound
+
+# The fight: falling back, keeping distance, cover, healing, grenades, reloads, squad orders, the approach, shooting
+# and melee. Shared by numob's root and the crew's, so it plans nothing a mob lacks the components for.
+- type: htnCompound
+  id: WGNumobCombatCompound
+  branches:
     - preconditions:
         - !type:MobSquadRolePrecondition
           role: FallBack
@@ -255,51 +350,37 @@
         - !type:HTNCompoundTask
           task: WGNumobHoldCompound
 
-    - preconditions:
-        - !type:MobInContactPrecondition
-          sensedOnly: true
-          invert: true
-        - !type:MobMoralePrecondition
-          state: Flee
-          orWorse: true
-          invert: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobInvestigateCompound
+# A command from MobCommandSystem: the place it sends the mob, or the one it follows or attacks, and the walk there.
+- type: htnCompound
+  id: WGNumobCommandMoveCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickCommandPointOperator
 
-    - preconditions:
-        - !type:MobInContactPrecondition
-          sensedOnly: true
-          invert: true
-        - !type:MobMoralePrecondition
-          state: Flee
-          orWorse: true
-          invert: true
-        - !type:MobSearchPrecondition
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobSearchCompound
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            targetKey: CommandCoordinates
+            rangeKey: CommandRange
 
-    - preconditions:
-        - !type:MobDormantPrecondition
-          returning: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobReturnCompound
-
-    - preconditions:
-        - !type:MobOnGuardPrecondition
-      tasks:
+# Held or stood down by a command: watches where the hostile was last seen, else waits where it stands.
+- type: htnCompound
+  id: WGNumobCommandStayCompound
+  branches:
+    - tasks:
         - !type:HTNCompoundTask
           task: WGNumobGuardCompound
 
     - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobGlanceCompound
+        - !type:HTNPrimitiveTask
+          operator: !type:SetRandomFloatOperator
+            targetKey: CommandWait
+            minAmount: 1
+            maxAmount: 3
 
-    - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobIdleCompound
+        - !type:HTNPrimitiveTask
+          operator: !type:WaitOperator
+            key: CommandWait
 
 # Walks out of fire, vacuum or another hazard to the nearest safe tile.
 - type: htnCompound

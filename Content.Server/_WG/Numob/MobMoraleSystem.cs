@@ -114,7 +114,10 @@ public sealed partial class MobMoraleSystem : EntitySystem
         EntityUid? witness = null;
         EntityUid? rallier = null;
         _nearby.Clear();
-        _lookup.GetEntitiesInRange(fallen, MathF.Max(_deathRange, leader?.Range ?? 0f), _nearby);
+        // Zero until a mob with morale has started: nobody can witness the death.
+        var range = MathF.Max(_deathRange, leader?.Range ?? 0f);
+        if (range > 0f)
+            _lookup.GetEntitiesInRange(fallen, range, _nearby);
         foreach (var (uid, morale) in _nearby)
         {
             if (uid == args.Target)

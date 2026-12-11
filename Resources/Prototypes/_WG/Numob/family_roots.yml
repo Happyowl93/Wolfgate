@@ -20,6 +20,24 @@
           task: WGNumobEscapeHazardCompound
 
     - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - StandDown
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandStayCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Move
+          - Retreat
+          fight: false
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandMoveCompound
+
+    - preconditions:
         - !type:MobWaryPrecondition
           states:
           - Flee
@@ -50,6 +68,28 @@
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobMeleeCombatCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Move
+          - Hold
+          - Follow
+          - Attack
+          atGoal: false
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandMoveCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Hold
+          - Follow
+          atGoal: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandStayCompound
 
     - preconditions:
         - !type:MobInContactPrecondition

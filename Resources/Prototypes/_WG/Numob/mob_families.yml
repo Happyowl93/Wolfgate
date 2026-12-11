@@ -14,6 +14,18 @@
   - MouseCompound
 
 - type: mobFamily
+  id: Crew
+  desc: NPC crew. Numob senses, aim, tactics and commands on the crew's own tree and rules of engagement.
+  priority: 200
+  whitelist:
+    components:
+    - WGCrew
+  root: WGCrewCompound
+  traits:
+  - CrewBody
+  - Crewman
+
+- type: mobFamily
   id: Bosses
   desc: Never backs off. Left on its original root task until bosses get their own doctrine.
   priority: 100

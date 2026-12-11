@@ -343,6 +343,15 @@ The systems still decide what is due (which dish is short, who is the patient, w
 job that takes too long. A step that finishes ends the plan and the next plan picks the branch of the new step, so a
 crewman interrupted halfway goes on from where the job stands.
 
+Every crewman is a Numob mob of the `Crew` family (`WGCrewNumobSystem` adds `Numob` with `WGCrew`). His root stays
+`WGCrewCompound`. Numob's senses track only the hostiles `WGCrewWeaponSystem.Assess` says he fights, added from the
+crew's own marks, shared hostiles and radio sightings. Once his weapon is drawn, he fights them with Numob's combat
+(`WGNumobCombatCompound`: cover, flanking, keeping distance, fire in turns, squad suppress and advance). The crew's
+own fight (`WGCrewFightCompound`) is the fallback, and it still hunts a hostile nobody aboard can see. Directors
+command crew as they do any Numob mob, through `MobCommandSystem`. A stand down, or a move or retreat without a
+fight, comes before everything. An attack sends him after a target his own rules would leave alone. Other moves and
+holds come after the fight.
+
 Chefs (`WGCrewChef`, duty Chef, post `WGShipCrewPostChef`, `chef.yml`) keep a small menu (`WGCrewChefComponent.Menu`:
 a recipe and a count each) stocked on the galley's serving counter (`WGCrewChefServeSpot` markers, else tables beside
 the post) (`WGCrewChefSystem`). A dish that runs short is cooked for real: the recipe's solid ingredients come from the
@@ -561,6 +570,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewMedicSystem.Surgery.cs`](Systems/WGCrewMedicSystem.Surgery.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewMedicSystem.Table.cs`](Systems/WGCrewMedicSystem.Table.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewMusterSystem.cs`](Systems/WGCrewMusterSystem.cs)
+- [`Content.Server/_WG/NpcCrew/Systems/WGCrewNumobSystem.cs`](Systems/WGCrewNumobSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewObjectiveSystem.cs`](Systems/WGCrewObjectiveSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewObjectiveSystem.Virtual.cs`](Systems/WGCrewObjectiveSystem.Virtual.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewOutfitSystem.cs`](Systems/WGCrewOutfitSystem.cs)
@@ -671,6 +681,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Navigation.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.NavigationSettings.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Numob.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Numob.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs)

@@ -8,6 +8,7 @@ public sealed partial class MobDormantSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -72,6 +73,17 @@ public sealed partial class MobDormantSystem : EntitySystem
     private bool Evaluate(Entity<MobDormantComponent> ent, MobSensesComponent? senses, TimeSpan now)
     {
         var dormant = ent.Comp;
+
+        // A command wakes the mob at once and keeps it from going back to sleep while it lasts.
+        if (_commands.Kind(ent) is not (MobCommandKind.None or MobCommandKind.StandDown))
+        {
+            dormant.Awake = true;
+            dormant.QuietSince = now;
+            dormant.Returning = false;
+            dormant.ReturnFailed = false;
+            return false;
+        }
+
         if (dormant.Awake)
         {
             if (senses is { Hostile: not null }

@@ -37,6 +37,8 @@
     "BufferRange",
     "CanMove",
     "ChaseRange",
+    "CommandCoordinates",
+    "CommandRange",
     "Count",
     "CurrentOrderedTarget",
     "CurrentOrders",
@@ -262,6 +264,7 @@
     "WGCrewBreakBinCompound",
     "WGCrewBreakCompound",
     "WGCrewChefCompound",
+    "WGCrewCombatCompound",
     "WGCrewCompound",
     "WGCrewFightCompound",
     "WGCrewGrabCompound",
@@ -281,6 +284,9 @@
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
     "WGNumobBoltCompound",
+    "WGNumobCombatCompound",
+    "WGNumobCommandMoveCompound",
+    "WGNumobCommandStayCompound",
     "WGNumobCompound",
     "WGNumobCoverCompound",
     "WGNumobDormantRestCompound",
@@ -1148,6 +1154,46 @@
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobClaimAdvanceOperator",
       "numob": true,
       "fields": [],
+      "keys": [],
+      "requires": []
+    },
+    "MobCommandPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobCommandPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "kinds",
+          "member": "Kinds",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "None",
+            "Move",
+            "Retreat",
+            "Hold",
+            "Follow",
+            "Attack",
+            "StandDown"
+          ],
+          "required": true,
+          "default": []
+        },
+        {
+          "name": "fight",
+          "member": "Fight",
+          "nullable": true,
+          "type": "bool",
+          "default": null
+        },
+        {
+          "name": "atGoal",
+          "member": "AtGoal",
+          "nullable": true,
+          "type": "bool",
+          "default": null
+        }
+      ],
       "keys": [],
       "requires": []
     },
@@ -2764,6 +2810,46 @@
         "MobCover",
         "MobSenses"
       ]
+    },
+    "MobPickCommandPointOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCommandPointOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "CommandCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "CommandRange"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rangeKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
     },
     "MobPickCoverOperator": {
       "kind": "operator",

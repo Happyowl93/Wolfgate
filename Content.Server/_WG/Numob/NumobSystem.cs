@@ -1,4 +1,3 @@
-using Content.Server._WG.NpcCrew.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Shuttles.Systems;
@@ -249,7 +248,7 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>Applies traits, sets the leash home, rearms the mob and switches its HTN root and vision.</summary>
     private void Activate(Entity<NumobComponent> ent)
     {
-        if (HasComp<WGCrewComponent>(ent) || _mobState.IsDead(ent))
+        if (_mobState.IsDead(ent))
             return;
 
         if (!ent.Comp.TraitsApplied)

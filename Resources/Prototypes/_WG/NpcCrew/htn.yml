@@ -6,6 +6,23 @@
 - type: htnCompound
   id: WGCrewCompound
   branches:
+  # A command from MobCommandSystem (a director): stood down, or sent somewhere without a fight, comes before all else.
+  - preconditions:
+    - !type:MobCommandPrecondition
+      kinds:
+      - StandDown
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandStayCompound
+  - preconditions:
+    - !type:MobCommandPrecondition
+      kinds:
+      - Move
+      - Retreat
+      fight: false
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandMoveCompound
   # Sent to take someone alive: that comes before any other fight.
   - tasks:
     - !type:HTNCompoundTask
@@ -33,7 +50,40 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGReloadOperator
     - !type:HTNCompoundTask
-      task: WGCrewFightCompound
+      task: WGCrewCombatCompound
+  # Sent after someone by a command, whom his own rules would leave alone.
+  - preconditions:
+    - !type:MobCommandPrecondition
+      kinds:
+      - Attack
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGDrawWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:WGReloadOperator
+    - !type:HTNCompoundTask
+      task: WGNumobCombatCompound
+  # A command to go somewhere or hold a place, between fights.
+  - preconditions:
+    - !type:MobCommandPrecondition
+      kinds:
+      - Move
+      - Hold
+      - Follow
+      - Attack
+      atGoal: false
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandMoveCompound
+  - preconditions:
+    - !type:MobCommandPrecondition
+      kinds:
+      - Hold
+      - Follow
+      atGoal: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandStayCompound
   # Mustered: to his place at the rally point, then weapon up with the rest of the crew (WGCrewMusterSystem).
   - tasks:
     - !type:HTNPrimitiveTask
@@ -379,6 +429,18 @@
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewEndBreakOperator
+
+# The fight: numob's combat on the hostile the crew's senses track (WGCrewNumobSystem), else the crew's own fight,
+# which also hunts a hostile nobody aboard can see.
+- type: htnCompound
+  id: WGCrewCombatCompound
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGCrewFightCompound
 
 # Shoot while the gun in hand has ammo, otherwise close in. Both fail without a target, which fails the fight branch.
 - type: htnCompound

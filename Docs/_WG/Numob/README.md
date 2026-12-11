@@ -87,6 +87,7 @@ Each family in `mob_families.yml` has a one-sentence `desc`.
 
 | Family | Body | Doctrine | Kit | Converted |
 |---|---|---|---|---|
+| Crew | CrewBody | Crewman | crew's own | no, NpcCrew adds `Numob` |
 | Mercenaries | Humanoid | Soldier | yes | yes |
 | Explorers | Humanoid | Soldier | yes | yes |
 | Syndicate | Humanoid | Soldier | yes | yes |
@@ -499,7 +500,8 @@ for longer).
   their grid or their map.
 - `wg.npc.numob_convert` (default false, server only) - on, mobs of a family with `convert: true` are converted as
   they spawn. Only simple mobs are converted. Mobs on `Fauna*`, `WGRemade*` or crew root tasks keep theirs. A mob
-  with `WGCrew` is never converted, whatever its family or root task.
+  with `WGCrew` matches the `Crew` family, which never converts: crew get `Numob` from NpcCrew whatever this cvar
+  says.
 - `wg.npc.numob_overlay` (default false, client only, needs the Debug admin flag) - on, every mob with `Numob` within
   20 tiles of you gets a box above its head. Line 1 is its family and traits. Line 2 is its state: Asleep, Wary,
   Morale with its value and suppression, and Dormant, Awake or Returning home, each only when the mob has it. Then
@@ -561,13 +563,41 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 
 ## Ships
 
-- Ship crews (`WGCrew`, root task `WGCrewCompound`) are never converted. Numob takes the simple mobs that stand on a
-  hull with no crew job.
+- Ship crews (`WGCrew`) are numob mobs of the `Crew` family (traits `CrewBody` and `Crewman`), added by
+  `WGCrewNumobSystem` in NpcCrew. Their root stays `WGCrewCompound`, which fights through `WGNumobCombatCompound`
+  and falls back to the crew's own fight for a hostile nobody sees. Their senses notice only the hostiles
+  `WGCrewWeaponSystem.Assess` says to fight, through `MobSenseHostilesEvent`. Their morale never makes them run or
+  surrender, as the crew have their own falling back and ship surrender. Doors, kit, healing and searches stay the
+  crew's.
 - A mob remembers where it saw, heard or lost a hostile as a world position. `MobCarrySystem` moves those positions
   with the ship each tick the ship moves or turns, for points that lie on that ship.
 - Gunfire is only heard from a shooter with a body, so ship cannons and turrets alert nobody.
 - A mob with no grid under it cannot path unless it flies. A mob with `MobLeash` counts every tile of another ship as
   outside its leash.
+
+## Commanding mobs
+
+A director, an event or an admin tool commands a numob mob through `MobCommandSystem`. This is separate from
+`MobOrderSystem`, which is the squad's own suppress and advance calls.
+
+- `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
+  and `CommandAll` takes a group. A command replaces the one before it. False when the mob can't take it: no
+  `Numob`, no HTN, dead, or a point or target that is not valid.
+- `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
+  and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
+- A move or retreat ends once the mob is there. Follow ends when the target is gone. An attack makes the target
+  known and hostile to the mob until it is down, then takes back aggro it added. Stand down drops the mob's aggro
+  and holds its fight.
+- `MobCommandEndedEvent` is raised on the mob with the kind, issuer and why it ended (`Done`, `Expired`,
+  `Replaced`, `Cleared` or `Failed`).
+- A command wakes a dormant mob and keeps it awake until it ends.
+
+A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
+`WGNumobCommandMoveCompound` (`MobPickCommandPointOperator`, then `MoveToOperator`) or stays with
+`WGNumobCommandStayCompound`. Put a stand down, and a move or retreat with `fight: false`, near the top, above the
+fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobCompound`,
+`WGNumobLivestockCompound` and the crew's `WGCrewCompound` all do this. A family root without these branches ignores
+commands.
 
 ## Building a root task
 

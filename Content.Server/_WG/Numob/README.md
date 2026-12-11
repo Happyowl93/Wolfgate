@@ -16,7 +16,10 @@ unless they are under attack. Suicidal mobs turn it off. Steering asks it throug
 `NPCSteeringSystem.Obstacles.cs`, so other NPCs smash as before. Developers edit the trees and family roots in the
 local editor `Tools/_WG/Numob/editor/serve.py`, which also opens every other module's HTN trees. The errand nodes
 (`HTN/PrimitiveTasks/Operators/Errands`, `MobErrandSystem`: find a thing, pick it up, use it on something, sit, vend,
-eat, wait) are for any NPC; ship crews build their breaks and tidying from them.
+eat, wait) are for any NPC; ship crews build their breaks and tidying from them. Directors and other systems command
+a numob mob through `MobCommandSystem` (move, retreat, hold, follow, attack, stand down), each command with an issuer
+and an optional time limit; roots read it with `MobCommandPrecondition`. Ship crews are numob mobs of the `Crew`
+family on their own root, fighting through the shared `WGNumobCombatCompound`.
 
 Ported from the `numob` branch of Wayfarer (wayfarer-14) by TheSlapper. The branch was never published, so it has no
 source commit or PR. Code AGPL-3.0, no assets.
@@ -33,6 +36,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/NumobRequires.cs`](HTN/NumobRequires.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobAdvanceAllowedPrecondition.cs`](HTN/Preconditions/MobAdvanceAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobChancePrecondition.cs`](HTN/Preconditions/MobChancePrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobCommandPrecondition.cs`](HTN/Preconditions/MobCommandPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobCooldownPrecondition.cs`](HTN/Preconditions/MobCooldownPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobDormantPrecondition.cs`](HTN/Preconditions/MobDormantPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobFireBlockedPrecondition.cs`](HTN/Preconditions/MobFireBlockedPrecondition.cs)
@@ -106,6 +110,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobFacingOperators.cs`](HTN/PrimitiveTasks/Operators/Points/MobFacingOperators.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickAdvanceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickBoltOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickBoltOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickCommandPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickCommandPointOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickEscapeOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickEscapeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickHauntOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickHauntOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickHomeOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickHomeOperator.cs)
@@ -124,6 +129,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobBarkComponent.cs`](MobBarkComponent.cs)
 - [`Content.Server/_WG/Numob/MobBarkSystem.cs`](MobBarkSystem.cs)
 - [`Content.Server/_WG/Numob/MobCarrySystem.cs`](MobCarrySystem.cs)
+- [`Content.Server/_WG/Numob/MobCommandComponent.cs`](MobCommandComponent.cs)
+- [`Content.Server/_WG/Numob/MobCommandSystem.cs`](MobCommandSystem.cs)
 - [`Content.Server/_WG/Numob/MobCommsComponent.cs`](MobCommsComponent.cs)
 - [`Content.Server/_WG/Numob/MobCommsSystem.cs`](MobCommsSystem.cs)
 - [`Content.Server/_WG/Numob/MobCoverComponent.cs`](MobCoverComponent.cs)
@@ -208,6 +215,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)

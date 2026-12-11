@@ -245,13 +245,22 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
 
         SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+        MarkHostile(ally, position, aggro, spotted, now);
+    }
+
+    /// <summary>
+    /// Makes the hostile seen at the position known to the mob, and gives it aggro on the attacker for its threat
+    /// memory, whatever its temperament. Returns whether the aggro is the mob's own from this call or an earlier mark.
+    /// </summary>
+    public bool MarkHostile(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
+    {
         if (spotted is { } seen)
         {
-            var told = Find(ally.Comp.Known, seen);
+            var told = Find(ent.Comp.Known, seen);
             if (told == null)
             {
                 told = new MobKnownHostile { Uid = seen, Weapon = GetWeapon(seen) };
-                ally.Comp.Known.Add(told);
+                ent.Comp.Known.Add(told);
             }
 
             if (!told.Visible)
@@ -260,25 +269,26 @@ public sealed partial class MobSensesSystem : EntitySystem
                 told.PositionAt = now;
             }
 
-            if (told.KnownUntil < now + ally.Comp.ThreatMemory)
-                told.KnownUntil = now + ally.Comp.ThreatMemory;
+            if (told.KnownUntil < now + ent.Comp.ThreatMemory)
+                told.KnownUntil = now + ent.Comp.ThreatMemory;
         }
 
         if (aggro is not { } attacker)
-            return;
+            return false;
 
-        if (!ally.Comp.AlertAggro.ContainsKey(attacker))
+        if (!ent.Comp.AlertAggro.ContainsKey(attacker))
         {
-            foreach (var hostile in _faction.GetHostiles(ally.Owner))
+            foreach (var hostile in _faction.GetHostiles(ent.Owner))
             {
                 if (hostile == attacker)
-                    return;
+                    return false;
             }
 
-            _faction.AggroEntity(ally.Owner, attacker);
+            _faction.AggroEntity(ent.Owner, attacker);
         }
 
-        ally.Comp.AlertAggro[attacker] = now + ally.Comp.ThreatMemory;
+        ent.Comp.AlertAggro[attacker] = now + ent.Comp.ThreatMemory;
+        return true;
     }
 
     /// <summary>Makes the mob notice hostiles at once and look often until the time runs out.</summary>
@@ -533,6 +543,8 @@ public sealed partial class MobSensesSystem : EntitySystem
 
         _hostiles.Clear();
         _faction.GetNearbyHostiles(uid, vision, _hostiles);
+        var candidates = new MobSenseHostilesEvent(_hostiles, known);
+        RaiseLocalEvent(uid, ref candidates);
         foreach (var hostile in _hostiles)
         {
             if (!IsFighting(hostile))

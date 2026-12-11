@@ -1,4 +1,3 @@
-using Content.Server._WG.NpcCrew.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.CCVar;
 using Content.Shared.NPC.Components;
@@ -138,7 +137,6 @@ public sealed partial class MobFamilySystem : EntitySystem
         {
             if (Deleted(uid)
                 || HasComp<NumobComponent>(uid)
-                || HasComp<WGCrewComponent>(uid)
                 || !TryComp<HTNComponent>(uid, out var htn)
                 || Find(uid) is not { Convert: true } family
                 || IsExcluded(uid, family))
