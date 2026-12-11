@@ -38,6 +38,7 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobCommsSystem _comms = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobWarySystem _wary = default!;
@@ -199,24 +200,19 @@ public sealed partial class MobSensesSystem : EntitySystem
         AlertAllies(ent, position, HasComp<MobStateComponent>(threat) ? threat : null, now);
     }
 
-    /// <summary>Alerts allies in range, or on the grid in link mode, and passes on the attacker or hostile.</summary>
+    /// <summary>Alerts allies in range and passes on the attacker or hostile, then reports it over comms.</summary>
     private void AlertAllies(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, TimeSpan now, EntityUid? spotted = null)
     {
         if (ent.Comp.AlertRange <= 0f || now < ent.Comp.NextAlert)
+        {
+            _comms.Report(ent, position, aggro, spotted, now);
             return;
+        }
 
         ent.Comp.NextAlert = now + ent.Comp.AlertCooldown;
         var own = _transform.GetMapCoordinates(ent);
         _listeners.Clear();
-        if (ent.Comp.AlertMode == MobAlertMode.Link && Transform(ent).GridUid is { } grid)
-        {
-            _lookup.GetEntitiesInRange(own, ent.Comp.LinkRange, _listeners);
-            _listeners.RemoveWhere(other => Transform(other).GridUid != grid);
-        }
-        else
-        {
-            _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners);
-        }
+        _lookup.GetEntitiesInRange(own, ent.Comp.AlertRange, _listeners);
 
         foreach (var ally in _listeners)
         {
@@ -228,56 +224,68 @@ public sealed partial class MobSensesSystem : EntitySystem
             if (ent.Comp.AlertMode == MobAlertMode.Witness && !CanSee(_transform.GetMapCoordinates(ally), own))
                 continue;
 
-            if (TryComp<MobWaryComponent>(ally, out var wary))
-            {
-                if (aggro != null)
-                    _wary.Startle((ally, wary), aggro, position, true, false);
-
-                if (wary.Reaction != MobWaryReaction.Flee)
-                    SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
-
-                continue;
-            }
-
-            SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
-            if (spotted is { } seen)
-            {
-                var told = Find(ally.Comp.Known, seen);
-                if (told == null)
-                {
-                    told = new MobKnownHostile { Uid = seen, Weapon = GetWeapon(seen) };
-                    ally.Comp.Known.Add(told);
-                }
-
-                if (!told.Visible)
-                {
-                    told.Position = position;
-                    told.PositionAt = now;
-                }
-
-                if (told.KnownUntil < now + ally.Comp.ThreatMemory)
-                    told.KnownUntil = now + ally.Comp.ThreatMemory;
-            }
-
-            if (aggro is not { } attacker)
-                continue;
-
-            if (!ally.Comp.AlertAggro.ContainsKey(attacker))
-            {
-                var already = false;
-                foreach (var hostile in _faction.GetHostiles(ally.Owner))
-                {
-                    already |= hostile == attacker;
-                }
-
-                if (already)
-                    continue;
-
-                _faction.AggroEntity(ally.Owner, attacker);
-            }
-
-            ally.Comp.AlertAggro[attacker] = now + ally.Comp.ThreatMemory;
+            Tell(ally, position, aggro, spotted, now);
         }
+
+        _comms.Report(ent, position, aggro, spotted, now);
+    }
+
+    /// <summary>Gives an ally a contact alert at the position, the hostile seen there and aggro on the attacker.</summary>
+    public void Tell(Entity<MobSensesComponent> ally, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
+    {
+        if (TryComp<MobWaryComponent>(ally, out var wary))
+        {
+            if (aggro != null)
+                _wary.Startle((ally, wary), aggro, position, true, false);
+
+            if (wary.Reaction != MobWaryReaction.Flee)
+                SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+
+            return;
+        }
+
+        SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+        if (spotted is { } seen)
+        {
+            var told = Find(ally.Comp.Known, seen);
+            if (told == null)
+            {
+                told = new MobKnownHostile { Uid = seen, Weapon = GetWeapon(seen) };
+                ally.Comp.Known.Add(told);
+            }
+
+            if (!told.Visible)
+            {
+                told.Position = position;
+                told.PositionAt = now;
+            }
+
+            if (told.KnownUntil < now + ally.Comp.ThreatMemory)
+                told.KnownUntil = now + ally.Comp.ThreatMemory;
+        }
+
+        if (aggro is not { } attacker)
+            return;
+
+        if (!ally.Comp.AlertAggro.ContainsKey(attacker))
+        {
+            foreach (var hostile in _faction.GetHostiles(ally.Owner))
+            {
+                if (hostile == attacker)
+                    return;
+            }
+
+            _faction.AggroEntity(ally.Owner, attacker);
+        }
+
+        ally.Comp.AlertAggro[attacker] = now + ally.Comp.ThreatMemory;
+    }
+
+    /// <summary>Makes the mob notice hostiles at once and look often until the time runs out.</summary>
+    public void Brace(MobSensesComponent senses, TimeSpan until)
+    {
+        if (until > senses.BracedUntil)
+            senses.BracedUntil = until;
     }
 
     /// <summary>Drops aggro from ally alerts that has run out.</summary>
@@ -345,11 +353,11 @@ public sealed partial class MobSensesSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Gives the mob a loud alert at the position.</summary>
-    public void Alert(EntityUid uid, MapCoordinates position)
+    /// <summary>Gives the mob an alert at the position, loud unless another kind is given.</summary>
+    public void Alert(EntityUid uid, MapCoordinates position, MobAlertKind kind = MobAlertKind.Loud)
     {
         if (TryComp<MobSensesComponent>(uid, out var senses))
-            SetAlert(senses, position, _timing.CurTime, MobAlertKind.Loud);
+            SetAlert(senses, position, _timing.CurTime, kind);
     }
 
     /// <summary>Sets the mob's alert kind to loud.</summary>
@@ -497,7 +505,9 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (now < senses.NextSense)
             return senses;
 
-        var interval = senses.Hostile != null || now < senses.AlertUntil ? senses.ContactSenseInterval : senses.SenseInterval;
+        var interval = senses.Hostile != null || now < senses.AlertUntil || now < senses.BracedUntil
+            ? senses.ContactSenseInterval
+            : senses.SenseInterval;
         senses.NextSense = now + interval * _random.NextFloat(0.9f, 1.1f);
         var wasVisible = senses.HostileVisible;
 

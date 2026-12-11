@@ -30,6 +30,14 @@ public sealed partial class MobPackComponent : Component
     [DataField]
     public float CommitRange = 2f;
 
+    /// <summary>How long the pack holds in its slots, facing the hostile, before it attacks together. Zero attacks at once.</summary>
+    [DataField]
+    public TimeSpan Tell;
+
+    /// <summary>When the tell ends, or zero while there is no tell.</summary>
+    [ViewVariables]
+    public TimeSpan TellUntil;
+
     /// <summary>The hostile the mob shadows.</summary>
     [ViewVariables]
     public EntityUid? Target;

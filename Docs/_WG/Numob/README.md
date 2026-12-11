@@ -130,7 +130,7 @@ What each doctrine does:
 - **Soldier** - holds cover, shoots in turns, flanks.
 - **Raider** - Soldier with brittle morale. Bold in numbers, runs when allies drop, comes back.
 - **Fanatic** - all come when one sees a hostile. Never takes cover or runs.
-- **Hive** - what one knows all know. A lone one ambushes.
+- **Hive** - a lone one ambushes. Xenos also have the Hivemind trait (see `MobHive`).
 - **Pack** - surrounds the target, then all rush together.
 - **Predator** - hunts alone and breaks off when badly hurt.
 - **Territorial** - warns an intruder, then attacks.
@@ -211,7 +211,7 @@ named here are the ones worth tuning. Times are seconds, distances are tiles.
 or out cold is not a target.
 
 - `alertRange`, `alertMode` - who hears of a hostile it sees. Callout: Allies in range. Witness: Allies that can see
-  the caller. Link: Every ally on the grid within `linkRange` (40).
+  the caller. Allies farther off only hear through `MobComms`.
 - `hearingRange` (15, animals 12) - how far it hears a sound of loudness 1. A gunshot is 1.4, an explosion 2, a blow
   landed in melee 0.6, footsteps of a sprinting body 0.6, a reload, a round racked or a door opening 0.5. Each wall
   between, up to 3, multiplies the range by `wallHearing` (0.7). A gunshot carries 21 tiles in the open and about 15
@@ -410,7 +410,39 @@ What a mob with a kit does:
 - A gun that takes one round in an item slot, such as a crossbow, is loaded from the ammunition the mob carries.
 - A gun that recharges is never empty and needs no `ammo`.
 
-**MobBark** - barks on 18 events. `sets` lists the bark sets it speaks from, the first with lines for an event wins.
+**MobHive** - from the Hivemind trait (Xenos, Flesh, Silicons). Every hive body of one faction on one grid is one
+mind. There is no node body, and the hive ends with its last body. A body still has to notice a hostile with its own
+eyes. Once one does, the hive knows it with no delay and no call. The hive never sends every body:
+
+- `bodiesPerHostile` (2), `gunBonus` (1) - bodies sent at one hostile, counting bodies already fighting it.
+- `maxCommitted` (6), `maxShare` (0.4) - most bodies fighting or sent at once, and most share of the live bodies.
+  Sent bodies are the nearest awake ones that are free and not badly hurt. The rest hold, braced.
+- The local shout is off (`alertRange` 0). A held body that hears a sound or half-sees something doesn't go to look.
+  The hive sends one scout there instead. After a fight it sends `scouts` (2) to where it last fought, within
+  `trailTime` (60 s).
+- `withdrawHurt` (0.6) - a fighting body hurt past this is pulled back (it flees) once a fresh body can take its
+  place. No body flees, regroups or surrenders on its own.
+- `withdrawShare` (0.6) - after losing this share of its most bodies the whole hive pulls back for `retreatTime`
+  (20 s), then only ambushes: it sends nobody and bodies fight only what they see.
+- The HiveStrike trait (Xenos, Flesh) adds `MobPack` with `tell` (0.6 s): once the sent bodies are in their slots
+  they hold facing the target for the tell, then rush together.
+
+**MobComms** - reports a hostile to allies out of earshot, from the Radio trait (Syndicate, Mercenaries, Pirates,
+Marines, Explorers) or the HiveCall trait (Constructs). A report sends only the nearest few
+allies and braces the rest, so one mob can't pull a whole base.
+
+- `kind` - Radio: allies on the same map, after `delay` (1.5 s) with a radio bark and click. If the caller stops
+  fighting in that time the report is lost. A radio jammer near the caller or an ally blocks it. Hivemind: allies on
+  the caller's grid only, at once, silent, not jammed.
+- `range` (Radio 80, Hivemind 40), `cooldown` (15, 10 s) - reach and time between two reports from one mob.
+- `responders` (2, 3) - allies one report sends. Only awake allies that aren't fighting, alerted, fleeing or
+  surrendered can go. An ally with no player in its pause range (`npc.player_pause_distance`, 32) is asleep and
+  would not move, so it is only braced.
+- `netCap` (4, 5) - most allies sent toward one hostile at once across every report. A sent ally counts until its
+  alert runs out and while it still fights that hostile, so reports can't chain into a rush.
+- `braceTime` (20 s) - allies that hear but aren't sent stay put and notice hostiles at once.
+
+**MobBark** - barks on 24 events. `sets` lists the bark sets it speaks from, the first with lines for an event wins.
 An ally answers from its own sets. `events` sets `urgent` (skips the mob's own cooldown) and `cooldown` (replaces
 the per-grid cooldown) per event. The Humanoid body sets these but names no set.
 
@@ -425,6 +457,7 @@ the per-grid cooldown) per event. The Humanoid body sets these but names no set.
 
 - `shadowRange`, `spread` - the ring's distance in tiles, and the degrees between members.
 - `minAllies`, `shadowTime` - they rush once this many allies are in place, or after this long.
+- `tell` (0, HiveStrike 0.6 s) - once all are in place they hold for this long, then rush together.
 
 **MobHerd** - wander and flight favour staying near allies. `range` (20), `cohesion` (3).
 
@@ -629,9 +662,9 @@ twitch:
 - Consider "Warn" and "Merciful" behaviours for intelligent mobs, each one switchable. Warn makes intelligent
   humanoids territorial. Merciful lets them spare players who stop attacking or run away, but they don't forgive a
   player who takes advantage of that mercy.
-- Consider a setting for whether a mob has remote communications, such as a radio or a psychic link, to contact
-  others in its group and share what it knows.
 - Consider preventing friendly fire on a mob's own allies.
+- Consider hive adaptation: hive bodies grow resistant to the damage type the hive takes most, until the player
+  switches weapons.
 - Let humanoids use grenades (research gap 9): no kit gives any, there is no throw range, mobs don't throw one to
   flush a target out of cover, and they never move away from a grenade.
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids

@@ -1402,7 +1402,8 @@
             "GroupSurrender",
             "Rout",
             "LastStand",
-            "Surrendered"
+            "Surrendered",
+            "Radio"
           ],
           "default": null
         },
@@ -1567,7 +1568,12 @@
             "FriendlyHit",
             "Escape",
             "EscapeFail",
-            "ResistFire"
+            "ResistFire",
+            "Report",
+            "Responding",
+            "HiveSend",
+            "HiveWithdraw",
+            "HiveScout"
           ],
           "default": "None"
         },

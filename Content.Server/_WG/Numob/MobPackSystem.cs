@@ -102,6 +102,7 @@ public sealed partial class MobPackSystem : EntitySystem
             pack.Committed = false;
             pack.InSlot = false;
             pack.HasBase = false;
+            pack.TellUntil = TimeSpan.Zero;
         }
 
         if (pack.Committed || !senses.HostileVisible)
@@ -194,6 +195,20 @@ public sealed partial class MobPackSystem : EntitySystem
         foreach (var member in _members)
         {
             if (!member.Comp.InSlot)
+                return true;
+        }
+
+        if (pack.Tell > TimeSpan.Zero)
+        {
+            if (pack.TellUntil == TimeSpan.Zero)
+            {
+                foreach (var member in _members)
+                {
+                    member.Comp.TellUntil = now + pack.Tell;
+                }
+            }
+
+            if (now < pack.TellUntil)
                 return true;
         }
 

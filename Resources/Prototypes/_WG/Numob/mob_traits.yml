@@ -281,7 +281,7 @@
   layer: Doctrine
   components:
   - type: MobSenses
-    alertMode: Link
+    alertMode: Callout
   - type: MobMorale
     base: 0.6
     allyBonus: 0
@@ -575,3 +575,44 @@
     sets:
     - punk
     - soldier
+
+- type: mobTrait
+  id: Radio
+  layer: Ability
+  components:
+  - type: MobComms
+    kind: Radio
+
+- type: mobTrait
+  id: Hivemind
+  layer: Ability
+  components:
+  - type: MobHive
+  - type: MobSenses
+    alertRange: 0
+  - type: MobMorale
+    fleeBelow: -10
+    regroupBelow: -10
+    coverAbove: 0
+    canSurrender: false
+    fleeMax: 600
+
+- type: mobTrait
+  id: HiveStrike
+  layer: Ability
+  components:
+  - type: MobPack
+    tell: 0.6
+
+- type: mobTrait
+  id: HiveCall
+  layer: Ability
+  components:
+  - type: MobComms
+    kind: Hivemind
+    range: 40
+    delay: 0
+    responders: 3
+    netCap: 5
+    cooldown: 10
+    jammable: false
