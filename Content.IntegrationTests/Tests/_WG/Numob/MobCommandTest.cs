@@ -5,9 +5,11 @@ using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN.Preconditions;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 using Content.Server.NPC.HTN;
+using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
@@ -223,6 +225,67 @@ public sealed class MobCommandTest
             commands.Clear(mob, "test");
             Assert.That(standDown.IsMet(blackboard), Is.False, "the issuer's clear did not end it");
             Assert.That(commands.MayFight(mob), "a mob with no command may not fight");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task MobNotRunningNumobRefusesTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var cfg = server.ResolveDependency<IConfigurationManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            cfg.SetCVar(NumobCVars.NumobEnabled, false);
+            try
+            {
+                var mob = entMan.SpawnEntity(Mob, map.GridCoords);
+                Assert.That(entMan.EnsureComponent<NumobComponent>(mob).Live, Is.False, "Precondition: numob is off for cows.");
+                Assert.That(entMan.System<MobCommandSystem>().Command(mob, MobCommand.StandDown()), Is.False,
+                    "a mob numob doesn't run took a command its tree can't follow");
+            }
+            finally
+            {
+                cfg.SetCVar(NumobCVars.NumobEnabled, true);
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task HoldMakesThePointHomeTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityCoordinates point = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            mob = entMan.SpawnEntity(Mob, map.GridCoords);
+            entMan.EnsureComponent<NumobComponent>(mob);
+            point = new EntityCoordinates(map.MapUid, new Vector2(6f, 0f));
+            Assert.That(entMan.System<MobCommandSystem>().Command(mob, MobCommand.Hold(point)));
+            Assert.That(entMan.GetComponent<MobLeashComponent>(mob).Home, Is.Not.EqualTo(point), "Precondition: home is elsewhere.");
+            entMan.System<SharedTransformSystem>().SetCoordinates(mob, point);
+        });
+
+        await server.WaitRunTicks(60);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.EntMan.System<MobCommandSystem>().Kind(mob), Is.EqualTo(MobCommandKind.Hold),
+                "a hold with no time ended once there");
+            Assert.That(server.EntMan.GetComponent<MobLeashComponent>(mob).Home, Is.EqualTo(point),
+                "the held point is not the mob's home, so a hard leash blinds it there");
         });
 
         await pair.CleanReturnAsync();

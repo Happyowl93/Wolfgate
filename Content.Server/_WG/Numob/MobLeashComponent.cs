@@ -20,7 +20,7 @@ public sealed partial class MobLeashComponent : Component
 
     /// <summary>
     /// Set on the grid or map the mob first stood on, then moved to the point of each move or retreat command it
-    /// finishes.
+    /// finishes, and of a hold once it gets there.
     /// </summary>
     [ViewVariables]
     public EntityCoordinates Home = EntityCoordinates.Invalid;

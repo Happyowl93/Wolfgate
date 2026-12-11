@@ -31,10 +31,11 @@ public sealed class MobCommandSystem : EntitySystem
     private readonly HashSet<EntityUid> _restart = new();
     private readonly List<EntityUid> _restarting = new();
 
-    /// <summary>Whether the mob takes commands: it runs numob and is alive.</summary>
+    /// <summary>Whether the mob takes commands: numob is running it and it is alive.</summary>
     public bool CanCommand(EntityUid mob)
     {
-        return HasComp<NumobComponent>(mob) && HasComp<HTNComponent>(mob) && _mobState.IsAlive(mob);
+        return TryComp<NumobComponent>(mob, out var numob) && numob.Live && HasComp<HTNComponent>(mob)
+            && _mobState.IsAlive(mob);
     }
 
     /// <summary>Gives the mob a command in place of any it had. False when the mob takes no commands.</summary>
@@ -227,7 +228,10 @@ public sealed class MobCommandSystem : EntitySystem
                     End(ent, MobCommandEnd.Failed);
                 break;
             case MobCommandKind.Hold:
-                if (unreachable && !AtGoal(ent))
+                // Held there, the point is home, so a hard leash doesn't blind the mob to hostiles around it.
+                if (AtGoal(ent))
+                    MoveHome(ent);
+                else if (unreachable)
                     End(ent, MobCommandEnd.Failed);
                 break;
             case MobCommandKind.Follow:
@@ -264,7 +268,8 @@ public sealed class MobCommandSystem : EntitySystem
     /// <summary>Makes the point a mob was sent to its new leash home, so it stays there instead of walking back.</summary>
     private void MoveHome(Entity<MobCommandComponent> ent)
     {
-        if (!TryComp<MobLeashComponent>(ent, out var leash) || !ent.Comp.Point.IsValid(EntityManager))
+        if (!TryComp<MobLeashComponent>(ent, out var leash) || !ent.Comp.Point.IsValid(EntityManager)
+            || leash.Home == ent.Comp.Point)
             return;
 
         leash.Home = ent.Comp.Point;

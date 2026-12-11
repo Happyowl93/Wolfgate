@@ -261,7 +261,9 @@ it (`WGCrewWeaponSystem.Brace.cs`). Regulars and up also throw a grenade they ca
 reaver riflemen carry one `ExGrenade`) at a known hostile out of sight for three seconds within nine tiles: shouted
 first, cooked by skill but always with 1.5 s of fuse left on landing, never with a crewmate on his feet or a bystander
 in the blast (a crewman already down, conscious or not, holds no throw back), never where the throw or blast would
-break a window open to space (numob's `MobWindowCareSystem`), once per crew every 20 s, and nobody hunts into it until it has gone off (`WGCrewGrenadeSystem`). The cooldown
+break a window open to space (numob's `MobWindowCareSystem`), once per crew every 20 s, and nobody hunts into it until it has gone off. The throw is numob's
+(`MobGrenadeSystem`, the `MobGrenadeOperator` task); `WGCrewGrenadeSystem` only answers its events with the crew's
+skill, targets and whom to spare. The cooldown
 is checked again as he arms it, and the blast and flight path (anything a thrown item hits, loose crates included)
 again as it leaves his hand: with someone or something now in the way he picks
 another spot, or holds on while the fuse allows. Veterans and
@@ -477,7 +479,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Commands/WGCrewCommand.Arena.cs`](Commands/WGCrewCommand.Arena.cs)
 - [`Content.Server/_WG/NpcCrew/Commands/WGCrewCommand.cs`](Commands/WGCrewCommand.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCaptainComponent.cs`](Components/WGCaptainComponent.cs)
-- [`Content.Server/_WG/NpcCrew/Components/WGCrewArmedGrenadeComponent.cs`](Components/WGCrewArmedGrenadeComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewBartenderComponent.cs`](Components/WGCrewBartenderComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefComponent.cs`](Components/WGCrewChefComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefPantryComponent.cs`](Components/WGCrewChefPantryComponent.cs)
@@ -519,7 +520,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewChefNodes.cs`](HTN/WGCrewChefNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewFallBackOperator.cs`](HTN/WGCrewFallBackOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrabNodes.cs`](HTN/WGCrewGrabNodes.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewGrenadeOperator.cs`](HTN/WGCrewGrenadeOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMayFightPrecondition.cs`](HTN/WGCrewMayFightPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMedicNodes.cs`](HTN/WGCrewMedicNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMusterOperator.cs`](HTN/WGCrewMusterOperator.cs)

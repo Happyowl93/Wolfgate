@@ -100,6 +100,7 @@
     "WGCrewKit",
     "WGCrewKitCoordinates",
     "WGCrewKitSlot",
+    "WGPlanFailed",
     "WGVerdaFleeRange",
     "WGVerdaMinFleeRange",
     "WGVerdaStartleRange",
@@ -1994,6 +1995,68 @@
         },
         {
           "field": "directMoveKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobGrenadeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobGrenadeOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "itemKey",
+          "member": "ItemKey",
+          "type": "string",
+          "default": null
+        },
+        {
+          "name": "blastRadius",
+          "member": "BlastRadius",
+          "type": "float",
+          "default": 4.5
+        },
+        {
+          "name": "maxRange",
+          "member": "MaxRange",
+          "type": "float",
+          "default": 9
+        },
+        {
+          "name": "throwRange",
+          "member": "ThrowRange",
+          "type": "float",
+          "default": 8
+        },
+        {
+          "name": "landNear",
+          "member": "LandNear",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "minUnseen",
+          "member": "MinUnseen",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "groupCooldown",
+          "member": "GroupCooldown",
+          "type": "float",
+          "default": 20
+        },
+        {
+          "name": "minFuse",
+          "member": "MinFuse",
+          "type": "float",
+          "default": 1.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "itemKey",
           "role": "read"
         }
       ],
@@ -4304,56 +4367,6 @@
         }
       ]
     },
-    "MobThrowItemOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobThrowItemOperator",
-      "numob": true,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "Item"
-        },
-        {
-          "name": "prime",
-          "member": "Prime",
-          "type": "bool",
-          "default": false
-        },
-        {
-          "name": "minClear",
-          "member": "MinClear",
-          "type": "float",
-          "default": 5
-        },
-        {
-          "name": "blastRadius",
-          "member": "BlastRadius",
-          "type": "float",
-          "default": 4
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "read"
-        }
-      ],
-      "requires": [
-        "MobSenses"
-      ]
-    },
-    "MobThrowReadyPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobThrowReadyPrecondition",
-      "numob": true,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "MobSenses"
-      ]
-    },
     "MobUnarmedPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnarmedPrecondition",
@@ -5966,56 +5979,6 @@
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrabTowOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewGrenadeOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrenadeOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "blastRadius",
-          "member": "BlastRadius",
-          "type": "float",
-          "default": 4.5
-        },
-        {
-          "name": "maxRange",
-          "member": "MaxRange",
-          "type": "float",
-          "default": 9
-        },
-        {
-          "name": "throwRange",
-          "member": "ThrowRange",
-          "type": "float",
-          "default": 8
-        },
-        {
-          "name": "landNear",
-          "member": "LandNear",
-          "type": "float",
-          "default": 3
-        },
-        {
-          "name": "minUnseen",
-          "member": "MinUnseen",
-          "type": "float",
-          "default": 3
-        },
-        {
-          "name": "crewCooldown",
-          "member": "CrewCooldown",
-          "type": "float",
-          "default": 20
-        },
-        {
-          "name": "minFuse",
-          "member": "MinFuse",
-          "type": "float",
-          "default": 1.5
-        }
-      ],
       "keys": []
     },
     "WGCrewMayFightPrecondition": {

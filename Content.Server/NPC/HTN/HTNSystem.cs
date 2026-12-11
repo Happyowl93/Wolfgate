@@ -434,7 +434,11 @@ public sealed partial class HTNSystem : EntitySystem
                     break;
                 case HTNOperatorStatus.Failed:
                     ShutdownTask(currentOperator, blackboard, status);
+                    // WOLFGATE(Numob) START: tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
+                    blackboard.SetValue(NPCBlackboard.WGPlanFailed, true);
                     ShutdownPlan(component);
+                    blackboard.Remove<bool>(NPCBlackboard.WGPlanFailed);
+                    // WOLFGATE END
                     break;
                 // Operator completed so go to the next one.
                 case HTNOperatorStatus.Finished:

@@ -2,7 +2,6 @@ using System.Linq;
 using Content.Server.EntityEffects.EffectConditions;
 using Content.Server.EntityEffects.Effects;
 using Content.Shared.EntityEffects;
-using Content.Shared.GameTicking;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
@@ -35,12 +34,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    private const int SweepAt = 64;
-
     private readonly HashSet<Entity<ItemComponent>> _items = new();
-    private readonly Dictionary<EntityUid, TimeSpan> _thrownAt = new();
     private readonly List<EntityWhitelist> _expiredSearches = new();
-    private readonly List<EntityUid> _expired = new();
 
     /// <summary>Set around a search. Above zero, skips any gun and any melee weapon with less total damage.</summary>
     public float MinMeleeDamage;
@@ -48,7 +43,6 @@ public sealed partial class MobItemUseSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
@@ -273,37 +267,6 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return Exists(item) && _container.TryGetOuterContainer(item, Transform(item), out var container) && container.Owner == uid;
     }
 
-    /// <summary>True when no mob's throw cooldown on the target is running.</summary>
-    public bool CanThrowAt(EntityUid target)
-    {
-        return !_thrownAt.TryGetValue(target, out var until) || _timing.CurTime >= until;
-    }
-
-    /// <summary>Starts the mob's throw cooldown on the target, clearing expired ones once the list grows.</summary>
-    public void MarkThrown(EntityUid uid, EntityUid target)
-    {
-        if (!TryComp<MobItemUseComponent>(uid, out var comp))
-            return;
-
-        var now = _timing.CurTime;
-        if (_thrownAt.Count >= SweepAt)
-        {
-            _expired.Clear();
-            foreach (var (key, until) in _thrownAt)
-            {
-                if (now >= until)
-                    _expired.Add(key);
-            }
-
-            foreach (var key in _expired)
-            {
-                _thrownAt.Remove(key);
-            }
-        }
-
-        _thrownAt[target] = now + comp.ThrowCooldown;
-    }
-
     /// <summary>True when the item passes the whitelist, isn't rejected and no handler cancels it.</summary>
     private bool IsCandidate(Entity<MobItemUseComponent?> ent, EntityWhitelist whitelist, EntityUid item)
     {
@@ -314,10 +277,5 @@ public sealed partial class MobItemUseSystem : EntitySystem
         var ev = new MobItemCandidateEvent(ent.Owner);
         RaiseLocalEvent(item, ref ev);
         return !ev.Cancelled;
-    }
-
-    private void OnRoundRestart(RoundRestartCleanupEvent args)
-    {
-        _thrownAt.Clear();
     }
 }

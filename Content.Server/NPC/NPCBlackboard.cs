@@ -295,6 +295,10 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
 
     public const string MeleeMissChance = "MeleeMissChance";
 
+    // WOLFGATE(Numob): errands tell a failed plan from an interrupted one
+    /// <summary>Set while a plan shuts down because one of its own steps failed.</summary>
+    public const string WGPlanFailed = "WGPlanFailed";
+
     public const string Owner = "Owner";
     public const string OwnerCoordinates = "OwnerCoordinates";
     public const string MovementTarget = "MovementTarget";

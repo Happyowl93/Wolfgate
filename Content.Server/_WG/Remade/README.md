@@ -47,7 +47,7 @@ approached or hit. A hurt Remade out of sight retreats to a vent and returns lat
 before committing. Between waves it works on one crewman at a time with flickers, whispers, false voices, scrawls, runes, doors, blown
 lights and a biohazard lockdown, paid from a Will pool that grows with the stage. Each crewman has a stress value: frightened crew are
 left alone, calm crew are pressed harder, and nobody gets a second wave straight after the first below Rapture.
-The gunshot hook also raises `WGGunHeardEvent`, which Numob mobs hear through, so keep it raised on every shot.
+Gunshots come from Numob's `MobGunHeardEvent`, which `MobSensesSystem` raises on every shot.
 
 **Roster.** The common Remade are in `Resources/Prototypes/_WG/Remade/roster.yml`: hopper, leaper (plain and black), spitter, exploder
 (plain and black), puker and lurker. A hopper or leaper leaps across a room (`WGLeapAbility`) and stabs with its tail
@@ -289,7 +289,6 @@ everything pack-level.
 - [`Content.Server/_WG/Remade/Critters/WGCritterOperators.cs`](Critters/WGCritterOperators.cs)
 - [`Content.Server/_WG/Remade/Critters/WGRemadeConversionSystem.Animals.cs`](Critters/WGRemadeConversionSystem.Animals.cs)
 - [`Content.Server/_WG/Remade/Critters/WGWallClingSystem.cs`](Critters/WGWallClingSystem.cs)
-- [`Content.Server/_WG/Remade/Director/WGGunHeardEvent.cs`](Director/WGGunHeardEvent.cs)
 - [`Content.Server/_WG/Remade/Director/WGRemadeBehaviourComponents.cs`](Director/WGRemadeBehaviourComponents.cs)
 - [`Content.Server/_WG/Remade/Director/WGRemadeDirectorComponent.cs`](Director/WGRemadeDirectorComponent.cs)
 - [`Content.Server/_WG/Remade/Director/WGRemadeDirectorSystem.Behaviour.cs`](Director/WGRemadeDirectorSystem.Behaviour.cs)

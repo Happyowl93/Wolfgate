@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
@@ -21,7 +22,7 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
-    private static readonly WGCrewGrenadeRules GrenadeRules = new(4.5f, 9f, 8f, 3f, 3f, 20f, 1.5f);
+    private static readonly MobGrenadeRules GrenadeRules = new(4.5f, 9f, 8f, 3f, 3f, 20f, 1.5f);
 
     /// <summary>The skill table's tiers and tactics, and a crewman's offset clamped to Green..Elite.</summary>
     [Test]
@@ -170,7 +171,7 @@ public sealed partial class WGCrewTest
         var deck = await CreateDeck(new Vector2(6, 0), 13, gravity: true);
         await Server.WaitAssertion(() =>
         {
-            var grenades = Server.System<WGCrewGrenadeSystem>();
+            var grenades = Server.System<MobGrenadeSystem>();
             var weapons = Server.System<WGCrewWeaponSystem>();
             var inventory = Server.System<InventorySystem>();
             var hands = Server.System<SharedHandsSystem>();
@@ -197,39 +198,39 @@ public sealed partial class WGCrewTest
             }
 
             var green = Thrower(WGCrewSkill.Green);
-            Assert.That(grenades.TryPlan(green, hostile, GrenadeRules, out _, out _, out _), Is.False, "Greens never throw.");
+            Assert.That(grenades.TryPlan(green, GrenadeRules, out _, out _, out _, hostile), Is.False, "Greens never throw.");
             SEntMan.DeleteEntity(green);
 
             var careful = Thrower(WGCrewSkill.Regular);
             Assert.That(weapons.CanSee(careful, hostile), Is.False, "Precondition: the wall hides the hostile.");
             var mate = ConvoyCrew(deck, "WGCrewDeckhand", "frag", new Vector2(6.5f, 6.5f));
-            Assert.That(grenades.TryPlan(careful, hostile, GrenadeRules, out _, out _, out _), Is.False,
+            Assert.That(grenades.TryPlan(careful, GrenadeRules, out _, out _, out _, hostile), Is.False,
                 "Never with a crewmate in the blast.");
             SEntMan.DeleteEntity(careful);
 
             // Once that crewmate is down beside the hostile he holds no throw back. A fresh thrower: a refused plan waits to retry.
             Server.System<MobStateSystem>().ChangeMobState(mate, MobState.Critical);
             var steady = Thrower(WGCrewSkill.Regular);
-            Assert.That(grenades.TryPlan(steady, hostile, GrenadeRules, out _, out _, out _), Is.True,
+            Assert.That(grenades.TryPlan(steady, GrenadeRules, out _, out _, out _, hostile), Is.True,
                 $"A fallen crewmate must not shield the hostile from grenades. {Describe(steady)}");
             SEntMan.DeleteEntity(mate);
             SEntMan.DeleteEntity(steady);
 
             var elite = Thrower(WGCrewSkill.Elite);
-            Assert.That(grenades.TryPlan(elite, hostile, GrenadeRules, out var grenade, out var target, out var at), Is.True,
+            Assert.That(grenades.TryPlan(elite, GrenadeRules, out var grenade, out var target, out var at, hostile), Is.True,
                 $"An elite should find somewhere to throw. {Describe(elite)}");
-            Assert.That(target, Is.EqualTo(hostile));
+            Assert.That(target.Uid, Is.EqualTo(hostile));
             var landing = xform.ToMapCoordinates(at).Position;
             var there = xform.GetWorldPosition(hostile);
             Assert.That(Vector2.Distance(landing, there), Is.LessThanOrEqualTo(GrenadeRules.LandNear));
             Assert.That(Vector2.Distance(landing, there), Is.LessThan(GrenadeRules.BlastRadius));
             Assert.That(Vector2.Distance(landing, xform.GetWorldPosition(elite)), Is.GreaterThan(GrenadeRules.BlastRadius));
 
-            Assert.That(grenades.Ready(elite, grenade, target, at, GrenadeRules), Is.True);
-            var armed = SEntMan.GetComponent<WGCrewArmedGrenadeComponent>(elite);
+            Assert.That(grenades.Ready(elite, grenade, target.Uid, at, GrenadeRules, target.Position), Is.True);
+            var armed = SEntMan.GetComponent<MobArmedGrenadeComponent>(elite);
             Assert.That(hands.IsHolding(elite, grenade, out _), Is.True, "The grenade is in his hand.");
             Assert.That(SEntMan.HasComponent<ActiveTimerTriggerComponent>(grenade), Is.True, "It is armed.");
-            Assert.That(weapons.BlastHeld(hostile), Is.True, "Nobody hunts into the blast.");
+            Assert.That(grenades.BlastHeld(hostile), Is.True, "Nobody hunts into the blast.");
             var fuse = SEntMan.GetComponent<OnUseTimerTriggerComponent>(grenade).Delay;
             var cook = (float) (armed.ThrowTime - STiming.CurTime).TotalSeconds;
             var flight = Vector2.Distance(landing, xform.GetWorldPosition(elite)) / 11f;
@@ -238,7 +239,7 @@ public sealed partial class WGCrewTest
                 "The minimum fuse is left when it lands.");
 
             grenades.Release(elite);
-            Assert.That(SEntMan.HasComponent<WGCrewArmedGrenadeComponent>(elite), Is.False);
+            Assert.That(SEntMan.HasComponent<MobArmedGrenadeComponent>(elite), Is.False);
             Assert.That(hands.IsHolding(elite, grenade, out _), Is.False, "An interrupted thrower never keeps an armed grenade.");
 
             // A fresh hostile where the first stood, with no grenade on its way, so only the cooldown can refuse it.
@@ -253,8 +254,8 @@ public sealed partial class WGCrewTest
 
             var next = Thrower(WGCrewSkill.Elite);
             Knows(next);
-            Assert.That(weapons.BlastHeld(fresh), Is.False, "Precondition: nothing is thrown at the fresh hostile.");
-            Assert.That(grenades.TryPlan(next, fresh, GrenadeRules, out _, out _, out _), Is.False,
+            Assert.That(grenades.BlastHeld(fresh), Is.False, "Precondition: nothing is thrown at the fresh hostile.");
+            Assert.That(grenades.TryPlan(next, GrenadeRules, out _, out _, out _, fresh), Is.False,
                 "The crew waits out its cooldown.");
 
             // Another crew, outside that cooldown, can throw at the same hostile from just behind him.
@@ -266,7 +267,7 @@ public sealed partial class WGCrewTest
             inventory.TryUnequip(outsider, "pocket2", silent: true, force: true);
             Assert.That(inventory.TryEquip(outsider, SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, behind)),
                 "pocket2", silent: true, force: true), Is.True);
-            Assert.That(grenades.TryPlan(outsider, fresh, GrenadeRules, out _, out _, out _), Is.True,
+            Assert.That(grenades.TryPlan(outsider, GrenadeRules, out _, out _, out _, fresh), Is.True,
                 $"Control: without the cooldown the throw is on. {Describe(outsider)}");
         });
     }
@@ -281,7 +282,7 @@ public sealed partial class WGCrewTest
         var deck = await CreateDeck(new Vector2(6, 0), 13, gravity: true);
         await Server.WaitAssertion(() =>
         {
-            var grenades = Server.System<WGCrewGrenadeSystem>();
+            var grenades = Server.System<MobGrenadeSystem>();
             var inventory = Server.System<InventorySystem>();
             var hands = Server.System<SharedHandsSystem>();
             var xform = Server.System<SharedTransformSystem>();
@@ -307,12 +308,12 @@ public sealed partial class WGCrewTest
             var first = Thrower(new Vector2(1.5f, 1.5f));
             // Off to one side, so his throw does not pass over the first.
             var second = Thrower(new Vector2(2.5f, 0.5f));
-            Assert.That(grenades.TryPlan(first, hostile, GrenadeRules, out var grenade, out var target, out var at), Is.True,
+            Assert.That(grenades.TryPlan(first, GrenadeRules, out var grenade, out var target, out var at, hostile), Is.True,
                 $"The first should find somewhere to throw. {Describe(first)}");
-            Assert.That(grenades.TryPlan(second, hostile, GrenadeRules, out var other, out var otherTarget, out var otherAt), Is.True,
+            Assert.That(grenades.TryPlan(second, GrenadeRules, out var other, out var otherTarget, out var otherAt, hostile), Is.True,
                 "Planned in the same moment, the second sees no cooldown yet.");
-            Assert.That(grenades.Ready(first, grenade, target, at, GrenadeRules), Is.True);
-            Assert.That(grenades.Ready(second, other, otherTarget, otherAt, GrenadeRules), Is.False,
+            Assert.That(grenades.Ready(first, grenade, target.Uid, at, GrenadeRules, target.Position), Is.True);
+            Assert.That(grenades.Ready(second, other, otherTarget.Uid, otherAt, GrenadeRules, otherTarget.Position), Is.False,
                 "The second must not arm inside the cooldown the first just started.");
             Assert.That(hands.IsHolding(second, other, out _), Is.False);
 
@@ -320,14 +321,14 @@ public sealed partial class WGCrewTest
             // the crewmate's blast, and the fuse has time to spare, so he keeps hold.
             var mate = ConvoyCrew(deck, "WGCrewDeckhand", "twin", new Vector2(9.5f, 6.5f));
             grenades.Release(first);
-            Assert.That(SEntMan.HasComponent<WGCrewArmedGrenadeComponent>(first), Is.True,
+            Assert.That(SEntMan.HasComponent<MobArmedGrenadeComponent>(first), Is.True,
                 "A grenade must not be thrown with a crewmate in its blast while the fuse can wait.");
             Assert.That(hands.IsHolding(first, grenade, out _), Is.True, "Held back, it stays in his hand.");
 
             // The crewmate moves off and the throw goes.
             SEntMan.DeleteEntity(mate);
             grenades.Release(first);
-            Assert.That(SEntMan.HasComponent<WGCrewArmedGrenadeComponent>(first), Is.False);
+            Assert.That(SEntMan.HasComponent<MobArmedGrenadeComponent>(first), Is.False);
             Assert.That(hands.IsHolding(first, grenade, out _), Is.False, "Once the way is clear he throws.");
 
             SEntMan.DeleteEntity(grenade);
@@ -395,12 +396,12 @@ public sealed partial class WGCrewTest
 
             var hostile = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(8.5f, 1.5f)));
             var at = new EntityCoordinates(deck, new Vector2(8.5f, 1.5f));
-            Assert.That(Server.System<WGCrewGrenadeSystem>().Ready(rifleman, grenade!.Value, hostile, at, GrenadeRules), Is.True,
+            Assert.That(Server.System<MobGrenadeSystem>().Ready(rifleman, grenade!.Value, hostile, at, GrenadeRules), Is.True,
                 "Wielding never keeps him from taking the grenade in hand.");
             Assert.That(hands.IsHolding(rifleman, grenade.Value, out _), Is.True);
             Assert.That(hands.IsHolding(rifleman, rifle, out _), Is.True, "He keeps the rifle in his other hand.");
 
-            Server.System<WGCrewGrenadeSystem>().Release(rifleman);
+            Server.System<MobGrenadeSystem>().Release(rifleman);
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "He takes his grip again.");
             SEntMan.DeleteEntity(grenade.Value);
         });

@@ -47,15 +47,19 @@ public abstract partial class MobFindOperator : MobOperator
     [DataField]
     public string CoordinatesKey = "TargetCoordinates";
 
+    /// <summary>This find's name for the search throttle: one per task in the tree, so two finds never hold each other back.</summary>
+    private string _search = string.Empty;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         Errands = sysManager.GetEntitySystem<MobErrandSystem>();
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
+        _search = $"{GetType().Name}:{Key}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this)}";
     }
 
-    /// <summary>Every thing that might do, before distance, grid and claims are checked.</summary>
-    protected abstract IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform);
+    /// <summary>Every thing that might do near the origin, before distance, grid and claims are checked.</summary>
+    protected abstract IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin);
 
     /// <summary>Whether a thing in range that nobody else has claimed will do.</summary>
     protected virtual bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)
@@ -72,7 +76,7 @@ public abstract partial class MobFindOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var search = $"{GetType().Name}:{Key}";
+        var search = _search;
         if (!Errands.MaySearch(owner, search))
             return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
 
@@ -93,7 +97,7 @@ public abstract partial class MobFindOperator : MobOperator
         }
         else
         {
-            foreach (var candidate in Candidates(owner, xform))
+            foreach (var candidate in Candidates(owner, xform, origin))
             {
                 if (!Usable(owner, candidate, xform, origin, distance, out var squared))
                     continue;

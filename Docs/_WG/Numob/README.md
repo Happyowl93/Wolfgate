@@ -87,7 +87,7 @@ Each family in `mob_families.yml` has a one-sentence `desc`.
 
 | Family | Body | Doctrine | Kit | Converted |
 |---|---|---|---|---|
-| Crew | CrewBody | Crewman | crew's own | no, NpcCrew adds `Numob` |
+| Crew | CrewBody | Soldier, tuned by CrewMorale | crew's own | no, NpcCrew adds `Numob` |
 | Mercenaries | Humanoid | Soldier | yes | yes |
 | Explorers | Humanoid | Soldier | yes | yes |
 | Syndicate | Humanoid | Soldier | yes | yes |
@@ -392,7 +392,15 @@ every hostile it knows of, not only the nearest.
 
 **MobDoorUse** - opens doors on its path.
 
-**MobItemUse** - picks up and uses healing items and throws grenades found within `searchRange`.
+**MobItemUse** - picks up and uses healing items, and grenades found within `searchRange`.
+
+**Grenades** (`MobGrenadeSystem`, task `MobGrenadeOperator`) - a mob throws a grenade it carries, or one it picked up,
+at a hostile it lost sight of `minUnseen` seconds ago, to the tile nearest where it last saw it that has a clear line
+to it, so the blast reaches round the corner. It shouts its `grenade` bark (or a plain line) first, keeps the
+landing outside its own blast and clear of anyone it spares, leaves `minFuse` on the fuse when it lands, checks again
+before letting go, and keeps its side from hunting into the blast (`BlastHeld`). One throw per group per grid every
+`groupCooldown` seconds; the group is the mob's faction. Families change who throws, at whom and whom it spares through
+`MobGrenadeAttemptEvent`, `MobGrenadeTargetsEvent` and `MobGrenadeSpareEvent`, as the crew do.
 
 **MobInventory** - replaces the mob's built-in gun with a kit from `mob_kits.yml`.
 
@@ -572,7 +580,7 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 
 ## Ships
 
-- Ship crews (`WGCrew`) are numob mobs of the `Crew` family (traits `CrewBody` and `Crewman`), added by
+- Ship crews (`WGCrew`) are numob mobs of the `Crew` family (traits `CrewBody`, `Soldier` and `CrewMorale`), added by
   `WGCrewNumobSystem` in NpcCrew. Their root stays `WGCrewCompound`, which fights only through
   `WGNumobCombatCompound`. Their senses notice only the hostiles `WGCrewWeaponSystem.Assess` says to fight, through
   `MobSenseHostilesEvent`, and each is marked where it stands, seen or not, so a crewman takes it up as soon as the
@@ -599,12 +607,13 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
 - `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
   and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next
   update: HTN would keep a walk to the old point over a new plan through the same branches. The same command again
-  only renews its duration and issuer. False when the mob can't take it: no `Numob`, no HTN, dead, or a point or
-  target that is not valid.
+  only renews its duration and issuer. False when the mob can't take it: numob not running it (off, or a family
+  numob doesn't run), no HTN, dead, or a point or target that is not valid.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
-  walking back. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails. Follow ends
+  walking back. A hold makes its point home too once the mob gets there, and goes on, so a hard leash doesn't blind
+  it to hostiles round the point. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails. Follow ends
   when the target is gone, or dies if it is a mob, so a drone or vehicle can be followed too. An attack makes the
   target known and hostile to the mob until it is down, then takes back aggro it added, unless the target hit the
   mob: that aggro then lasts as long as any attacker's. Stand down drops the mob's aggro and holds its fight.
@@ -662,7 +671,8 @@ world says it is, not where a script remembers it was:
 - `MobFindEntityOperator` - the nearest entity matching `whitelist` (and not `blacklist`), `Loose` or `Anchored`,
   within `range`, stored under `key` with its coordinates under `coordinatesKey`. `nearKey` measures from another
   stored point. `claim` keeps other mobs off it while the plan runs, and `reject` leaves a thing that is still loose
-  when the plan ends alone for that long.
+  when a step of the plan fails alone for that long. A plan cut off by a better one, such as a fight or a command,
+  rejects nothing (HTN marks a failed plan with `NPCBlackboard.WGPlanFailed` while it shuts down).
 - `MobFindSeatOperator` - a free chair. `MobFindVendorOperator` - a powered vending machine selling a snack or a drink,
   and which item to buy. `MobFindHeldOperator` - what the mob holds that matches `whitelist`.
 - `MobPickUpOperator`, `MobUseOnOperator` (use the held thing on the target, such as rubbish on a bin),
@@ -672,7 +682,8 @@ world says it is, not where a script remembers it was:
 - Put the upstream `MoveToOperator` between a find and an act, with `removeKeyOnFinish: false` when a later step
   reads the same coordinates.
 
-A find fails to plan when nothing fits, so its branch is skipped, and it does not look again for `retry` seconds.
+A find fails to plan when nothing fits, so its branch is skipped, and that find does not look again for `retry`
+seconds; each find in the tree is throttled on its own.
 Claims, rejects and that throttle are kept by `MobErrandSystem`. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
 
@@ -764,8 +775,9 @@ twitch:
   player who takes advantage of that mercy.
 - Consider hive adaptation: hive bodies grow resistant to the damage type the hive takes most, until the player
   switches weapons.
-- Finish grenades (research gap 9): mobs throw one they find at a hidden hostile (`WGNumobGrenadeCompound`), but no
-  kit gives any, and they never move away from a live grenade. NPC crew do both (`WGCrewGrenadeSystem`, `BlastHeld`).
+- Finish grenades (research gap 9): mobs throw one they carry or find at a hidden hostile (`MobGrenadeSystem`), but
+  no kit outside the crew's gives any, nobody moves away from a live grenade, and only the crew's hunt checks
+  `BlastHeld`.
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids
   too, or at least a framework that lets devs add emotes and species sounds as barks.
 - Consider changing barks in vacuum: the Speech module turns them into whispers that carry about 2 tiles, so a fight

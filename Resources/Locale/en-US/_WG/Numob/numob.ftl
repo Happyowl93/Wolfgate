@@ -34,3 +34,10 @@ numob-debug-hive-held = held
 
 numob-emote-name-surrender = Surrender
 numob-emote-msg-surrender = raises {POSS-ADJ($entity)} hands in surrender.
+
+# Shouted before a grenade by a mob with no grenade bark of its own, or whose bark is resting.
+wg-numob-grenade-frag-1 = Frag out!
+wg-numob-grenade-frag-2 = Grenade out!
+wg-numob-grenade-frag-3 = Fire in the hole!
+wg-numob-grenade-1 = Grenade out!
+wg-numob-grenade-2 = Throwing!

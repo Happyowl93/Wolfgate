@@ -32,13 +32,13 @@
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewPatchOperator
-  # A known hostile holding a corner out of sight: a grenade round it (WGCrewGrenadeSystem).
+  # A known hostile holding a corner out of sight: a grenade round it (numob's MobGrenadeSystem, on crew rules).
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewGrenadeOperator
+      operator: !type:MobGrenadeOperator
   # A fight his rules allow, or one an attack command sends him to even where they would not.
   - preconditions:
     - !type:MobCommandPrecondition

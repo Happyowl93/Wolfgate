@@ -25,7 +25,6 @@ using Content.Shared.Stealth;
 using Content.Shared.Stealth.Components;
 using Robust.Shared.Physics.Components;
 
-using Content.Server._WG.Remade.Director;
 
 namespace Content.Server._WG.Numob;
 
@@ -73,7 +72,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
         SubscribeLocalEvent<MobSensesComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<FlyBySoundComponent, StartCollideEvent>(OnFlyBy);
-        SubscribeLocalEvent<WGGunHeardEvent>(OnGunShot);
+        SubscribeLocalEvent<GunComponent, GunShotEvent>(OnGunShot);
         InitializePerception();
     }
 
@@ -138,15 +137,27 @@ public sealed partial class MobSensesSystem : EntitySystem
         RaiseLocalEvent(args.OtherEntity, ref ev);
     }
 
-    private void OnGunShot(ref WGGunHeardEvent args)
+    /// <summary>Shots at or below this sound range count as quiet.</summary>
+    private const float QuietGunRange = 8f;
+
+    private void OnGunShot(Entity<GunComponent> ent, ref GunShotEvent args)
+    {
+        // A suppressor swaps in a short-range sound rather than none.
+        var quiet = ent.Comp.SoundGunshotModified is not { } sound || sound.Params.MaxDistance <= QuietGunRange;
+        var heard = new MobGunHeardEvent(ent, args.User, quiet, args.ToCoordinates);
+        RaiseLocalEvent(ref heard);
+        HearGun(args.User, quiet);
+    }
+
+    private void HearGun(EntityUid user, bool quiet)
     {
         if (!_ai.Running)
             return;
 
-        if (HasComp<NumobComponent>(args.User))
+        if (HasComp<NumobComponent>(user))
         {
             var fired = new MobFiredEvent();
-            RaiseLocalEvent(args.User, ref fired);
+            RaiseLocalEvent(user, ref fired);
         }
 
         var now = _timing.CurTime;
@@ -156,10 +167,10 @@ public sealed partial class MobSensesSystem : EntitySystem
             _heardShootersUntil = now + ShotWindow;
         }
 
-        if (!HasComp<MobStateComponent>(args.User) || !_heardShooters.Add(args.User))
+        if (!HasComp<MobStateComponent>(user) || !_heardShooters.Add(user))
             return;
 
-        Hear(_transform.GetMapCoordinates(args.User), args.User, args.Quiet ? QuietSound : GunshotSound, !args.Quiet);
+        Hear(_transform.GetMapCoordinates(user), user, quiet ? QuietSound : GunshotSound, !quiet);
     }
 
     /// <summary>Records an attacker as a threat, raises a loud alert and alerts allies.</summary>

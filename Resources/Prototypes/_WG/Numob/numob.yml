@@ -255,7 +255,6 @@
           minHidden: 2
           maxHidden: 15
           minDistance: 6
-        - !type:MobThrowReadyPrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobGrenadeCompound
@@ -606,16 +605,31 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobUseInHandOperator
 
-# Picks up a grenade and throws it at a hidden enemy.
+# Throws a grenade round the corner a hidden enemy holds (MobGrenadeSystem): one it carries, else one lying near
+# that it picks up first. The throw is planned before it sets off, from where it stands, and planned again once the
+# grenade is in hand.
 - type: htnCompound
   id: WGNumobGrenadeCompound
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
+          operator: !type:MobGrenadeOperator
+            minUnseen: 2
+            groupCooldown: 10
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobWaitOperator
+            min: 4
+            max: 5
+
+    - tasks:
+        - !type:HTNPrimitiveTask
           operator: !type:MobFindItemOperator
             whitelist:
+              requireAll: true
               components:
               - ExplodeOnTrigger
+              - OnUseTimerTrigger
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -627,8 +641,10 @@
           operator: !type:MobTakeItemOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:MobThrowItemOperator
-            prime: true
+          operator: !type:MobGrenadeOperator
+            itemKey: Item
+            minUnseen: 2
+            groupCooldown: 10
 
         - !type:HTNPrimitiveTask
           operator: !type:MobWaitOperator

@@ -195,7 +195,7 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>Whether the listener is hostile to the source: aggro on it, or hostile to one of its factions.</summary>
-    private bool IsHostileTo(EntityUid listener, EntityUid source)
+    public bool IsHostileTo(EntityUid listener, EntityUid source)
     {
         if (_faction.IsEntityFriendly(listener, source) || _faction.IsIgnored(listener, source))
             return false;

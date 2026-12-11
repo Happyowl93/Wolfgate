@@ -270,11 +270,6 @@ wg-crew-coward-cry-2 = Don't shoot! Please, don't shoot!
 wg-crew-coward-cry-3 = I'm just a deckhand!
 wg-crew-coward-cry-4 = Take what you want, just leave me be!
 
-wg-crew-grenade-frag-1 = Frag out!
-wg-crew-grenade-frag-2 = Grenade out!
-wg-crew-grenade-frag-3 = Fire in the hole!
-wg-crew-grenade-1 = Grenade out!
-wg-crew-grenade-2 = Throwing!
 wg-crew-muster-1 = Fall back! Hold together!
 wg-crew-muster-2 = Stop chasing! Group up and hold!
 wg-crew-muster-3 = Pull back! Guns on the door!

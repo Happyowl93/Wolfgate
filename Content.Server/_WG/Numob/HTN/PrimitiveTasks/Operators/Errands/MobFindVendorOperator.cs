@@ -2,6 +2,7 @@ using Content.Server.Nutrition.Components;
 using Content.Server.VendingMachines;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.VendingMachines;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
@@ -45,7 +46,7 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
         _vending = sysManager.GetEntitySystem<VendingMachineSystem>();
     }
 
-    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform)
+    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
         var machines = EntManager.EntityQueryEnumerator<VendingMachineComponent>();
         while (machines.MoveNext(out var uid, out _))

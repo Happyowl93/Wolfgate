@@ -1,6 +1,7 @@
 using Content.Server.NPC;
 using Content.Shared.Whitelist;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
@@ -36,8 +37,9 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
     public MobFindPlacement Placement = MobFindPlacement.Any;
 
     /// <summary>
-    /// How long every mob leaves the thing alone when the plan ends with it still lying where it was, so one that
-    /// can't be reached or taken isn't gone for again at once.
+    /// How long every mob leaves the thing alone when a step of the plan fails with it still lying where it was, so
+    /// one that can't be reached or taken isn't gone for again at once. A plan cut off by a fight or a command
+    /// rejects nothing.
     /// </summary>
     [DataField]
     public TimeSpan Reject;
@@ -50,10 +52,11 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
         _whitelist = sysManager.GetEntitySystem<EntityWhitelistSystem>();
     }
 
-    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform)
+    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        // A whitelist that names a component: only the things that have it are looked at.
-        if (Whitelist.Components is { Length: > 0 } names && _factory.TryGetRegistration(names[0], out var registration))
+        // A whitelist every match of which has one component: only the things that have it are looked at.
+        if (Whitelist.Components is { Length: > 0 } names && OnlyComponent(names)
+            && _factory.TryGetRegistration(names[0], out var registration))
         {
             foreach (var (uid, _) in EntManager.GetAllComponents(registration.Type))
             {
@@ -75,10 +78,24 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
             yield break;
         }
 
-        foreach (var uid in _lookup.GetEntitiesInRange(owner, Range))
+        foreach (var uid in _lookup.GetEntitiesInRange(origin, Range))
         {
             yield return uid;
         }
+    }
+
+    /// <summary>
+    /// Whether everything the whitelist passes has its first component: it names all it needs, or names one
+    /// component and nothing else it would match on.
+    /// </summary>
+    private bool OnlyComponent(string[] names)
+    {
+        // Sizes match on their own, whatever RequireAll says.
+        if (Whitelist.Sizes is { Count: > 0 })
+            return false;
+
+        return Whitelist.RequireAll
+            || names.Length == 1 && Whitelist.Tags is not { Count: > 0 } && Whitelist.MindRoles is not { Length: > 0 };
     }
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)
@@ -97,7 +114,8 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         // Before the base drops the key.
-        if (Reject > TimeSpan.Zero && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager)
+        if (Reject > TimeSpan.Zero && blackboard.ContainsKey(NPCBlackboard.WGPlanFailed)
+            && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager)
             && EntManager.TryGetComponent<TransformComponent>(target, out var xform)
             && !xform.Anchored && !_containers.IsEntityInContainer(target))
             Errands.Reject(target, Reject);

@@ -25,7 +25,8 @@
   always: true
   traits:
   - CrewBody
-  - Crewman
+  - Soldier
+  - CrewMorale
 
 - type: mobFamily
   id: Bosses

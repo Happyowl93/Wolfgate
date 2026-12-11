@@ -18,10 +18,6 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public TimeSpan RejectTime = TimeSpan.FromSeconds(20);
 
-    /// <summary>How long after a throw no mob throws at the same target.</summary>
-    [DataField]
-    public TimeSpan ThrowCooldown = TimeSpan.FromSeconds(10);
-
     /// <summary>Item searches that found nothing, with when each may be tried again.</summary>
     [ViewVariables]
     public Dictionary<EntityWhitelist, TimeSpan> FailedSearches = new();

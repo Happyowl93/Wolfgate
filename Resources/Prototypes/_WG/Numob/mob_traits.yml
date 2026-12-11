@@ -195,77 +195,18 @@
   - type: MobEngageRange
   - type: WGMeleeCombatant
 
-# The soldier's tactics for crew, whose morale never makes them run or give up: falling back and surrender are the crew's.
+# Crew run the Soldier doctrine, but morale never makes them run or give up: falling back and surrender are the crew's.
 - type: mobTrait
-  id: Crewman
-  layer: Doctrine
+  id: CrewMorale
+  layer: Tuning
   components:
-  - type: MobSenses
-    alertRange: 18
   - type: MobMorale
-    base: 0.6
-    allyBonus: 0.1
-    outnumberedPenalty: 0.1
-    damagePenalty: 0.7
-    suppressionPenalty: 0.3
-    allyDeathPenalty: 0.3
-    nearMissGain: 0.1
-    damageGain: 0.2
-    allyDeathGain: 0.5
-    suppressionDecay: 0.25
-    coverAbove: 0.5
-    coverExit: 0.25
     regroupBelow: 0
     fleeBelow: 0
     canSurrender: false
-  - type: MobCover
-    radius: 7
-    rays: 160
-    margin: 0.35
-    whenThreatHasGun: true
-    duckMin: 0.75
-    duckMax: 1.5
-    duckChance: 0.5
-    maxThreats: 2
-    pushRatio: 3
-    pushDuckScale: 0.5
-    fireRays: 64
-    fireStride: 2
-    fireBand: 6
-    fireCooldown: 0.5
-    spreadRadius: 2
-    spreadWeight: 2
-    fallbackScale: 1.5
-    dangerMemory: 60
-    dangerWeight: 3
-  - type: MobFlank
-    radius: 10
-    minAngle: 20
-    maxAngle: 150
-    idealAngle: 80
-    angleFalloff: 60
-    cooldownMin: 6
-    cooldownMax: 10
-    approachGain: 2
-    rushCommit: 6
   - type: MobSquad
-    attackSlots: 3
-    slotMin: 2
-    slotMax: 4
     routeBelow: 0
     retreatBelow: 0
-    restMin: 0.5
-    restMax: 1.5
-  - type: MobKeepDistance
-    distance: 3
-  - type: MobMeleeFootwork
-  - type: MobOrder
-    range: 8
-    interval: 1.5
-    supportTime: 3
-    advanceTime: 6
-    advancers: 2
-    cooldown: 6
 
 - type: mobTrait
   id: Fanatic

@@ -1,5 +1,6 @@
 using Content.Shared.Buckle.Components;
 using Content.Shared.Whitelist;
+using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
@@ -26,7 +27,7 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
         _whitelist = sysManager.GetEntitySystem<EntityWhitelistSystem>();
     }
 
-    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform)
+    protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
         var seats = EntManager.EntityQueryEnumerator<StrapComponent>();
         while (seats.MoveNext(out var uid, out _))

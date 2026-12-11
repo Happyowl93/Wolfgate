@@ -40,6 +40,7 @@ public sealed partial class WGCrewWeaponSystem
     [Dependency] private Robust.Shared.Random.IRobustRandom _random = default!;
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobGrenadeSystem _grenades = default!;
 
     private const string MagazineSlot = "gun_magazine";
     private const float LookupRange = 10f;
@@ -135,7 +136,7 @@ public sealed partial class WGCrewWeaponSystem
                 weapon.Claimed = null;
             Track((uid, weapon), plan, now);
             // Mid-throw both hands are spoken for; the grenade system gives the gun back.
-            if (HasComp<WGCrewArmedGrenadeComponent>(uid))
+            if (HasComp<MobArmedGrenadeComponent>(uid))
                 continue;
             if (ordered != null || HasLiveThreat(uid) || IsBracing((uid, weapon)))
                 TryReloadOrSwitch(uid);
@@ -279,7 +280,7 @@ public sealed partial class WGCrewWeaponSystem
         var muster = _muster.Posture(uid);
         if (muster != WGCrewMusterPosture.None)
             hold = WGCrewEngage.Brace;
-        if (crew is { Pursues: false } || HasAir(uid) && !HasAir(target) || BlastHeld(target))
+        if (crew is { Pursues: false } || HasAir(uid) && !HasAir(target) || _grenades.BlastHeld(target))
             return hold;
         if (muster != WGCrewMusterPosture.None)
             return muster == WGCrewMusterPosture.Push ? WGCrewEngage.Engage : hold;
@@ -340,7 +341,6 @@ public sealed partial class WGCrewWeaponSystem
     private readonly Dictionary<EntityUid, HuntParty> _advancing = new();
 
     /// <summary>Hostiles a grenade is about to go off beside: nobody goes after them until it has.</summary>
-    private readonly Dictionary<EntityUid, TimeSpan> _blastHolds = new();
 
     private sealed class HuntParty
     {
@@ -446,26 +446,13 @@ public sealed partial class WGCrewWeaponSystem
             SetHunt(uid, target, now);
     }
 
-    /// <summary>Keeps everyone off a hostile until a grenade thrown at it has gone off.</summary>
-    public void HoldHunt(EntityUid target, TimeSpan until)
-    {
-        if (!_blastHolds.TryGetValue(target, out var held) || held < until)
-            _blastHolds[target] = until;
-    }
-
-    /// <summary>Whether a grenade is about to go off beside the hostile.</summary>
-    public bool BlastHeld(EntityUid target)
-    {
-        return _blastHolds.TryGetValue(target, out var until) && _timing.CurTime < until;
-    }
-
     private bool Unreachable(EntityUid uid)
     {
         return TryComp<NPCRangedCombatComponent>(uid, out var ranged) && ranged.Status == CombatStatus.TargetUnreachable
             || TryComp<NPCMeleeCombatComponent>(uid, out var melee) && melee.Status == CombatStatus.TargetUnreachable;
     }
 
-    /// <summary>Drops leases that ran out and those whose crewman or hostile is gone, and spent blast holds.</summary>
+    /// <summary>Drops leases that ran out and those whose crewman or hostile is gone.</summary>
     private void PruneAdvance()
     {
         var now = _timing.CurTime;
@@ -474,12 +461,6 @@ public sealed partial class WGCrewWeaponSystem
             party.Members.RemoveAll(member => !Live(member, now));
             if (party.Members.Count == 0 || TerminatingOrDeleted(target) || !_mobs.IsAlive(target))
                 _advancing.Remove(target);
-        }
-
-        foreach (var (target, until) in _blastHolds)
-        {
-            if (now >= until || TerminatingOrDeleted(target))
-                _blastHolds.Remove(target);
         }
     }
 

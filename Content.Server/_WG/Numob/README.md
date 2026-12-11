@@ -5,8 +5,8 @@ Numob replaces simple mob behaviour with a modular system. A mob with `Numob` ru
 flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
 `wg.npc.numob_convert` (off by default) converts simple mobs of a family marked `convert` as they spawn. Admins read
 a mob with `numob <uid>` and the `wg.npc.numob_overlay` client cvar. The guide and glossary are in
-`Docs/_WG/Numob/README.md`. Mobs hear gunshots through `WGGunHeardEvent`, which the Remade director raises
-(`Content.Server/_WG/Remade/Director`), because only one system may subscribe to `GunShotEvent` on guns. Fauna
+`Docs/_WG/Numob/README.md`. `MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises
+`MobGunHeardEvent` broadcast, which the Remade director listens to, since only one system may subscribe to it. Fauna
 projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent` (`Content.Server/_WG/Fauna`),
 which numob cancels when an ally is in the line. Animals and humanoids stay off hazard tiles (the `mobHazardSet`
 prototype, harmful air, and tiles where a mob was just hurt by its surroundings), walk off one they stand in and roll
@@ -66,7 +66,6 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobTargetHiddenPrecondition.cs`](HTN/Preconditions/MobTargetHiddenPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobTargetVisiblePrecondition.cs`](HTN/Preconditions/MobTargetVisiblePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobThreatWeaponPrecondition.cs`](HTN/Preconditions/MobThreatWeaponPrecondition.cs)
-- [`Content.Server/_WG/Numob/HTN/Preconditions/MobThrowReadyPrecondition.cs`](HTN/Preconditions/MobThrowReadyPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnarmedPrecondition.cs`](HTN/Preconditions/MobUnarmedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnderFirePrecondition.cs`](HTN/Preconditions/MobUnderFirePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnreachableHostilePrecondition.cs`](HTN/Preconditions/MobUnreachableHostilePrecondition.cs)
@@ -90,6 +89,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindRefillOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindRefillOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs`](HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobInjectSelfOperator.cs`](HTN/PrimitiveTasks/Operators/MobInjectSelfOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs`](HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobOperator.cs`](HTN/PrimitiveTasks/Operators/MobOperator.cs)
@@ -104,7 +104,6 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobSuppressOperator.cs`](HTN/PrimitiveTasks/Operators/MobSuppressOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTakeSlotOperator.cs`](HTN/PrimitiveTasks/Operators/MobTakeSlotOperator.cs)
-- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobThrowItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobThrowItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs`](HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobWaitSlotOperator.cs`](HTN/PrimitiveTasks/Operators/MobWaitSlotOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobCoverPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobCoverPointOperator.cs)
@@ -128,6 +127,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MeleeFootworkSystem.cs`](MeleeFootworkSystem.cs)
 - [`Content.Server/_WG/Numob/MobAimComponent.cs`](MobAimComponent.cs)
 - [`Content.Server/_WG/Numob/MobAimSystem.cs`](MobAimSystem.cs)
+- [`Content.Server/_WG/Numob/MobArmedGrenadeComponent.cs`](MobArmedGrenadeComponent.cs)
 - [`Content.Server/_WG/Numob/MobBarkComponent.cs`](MobBarkComponent.cs)
 - [`Content.Server/_WG/Numob/MobBarkSystem.cs`](MobBarkSystem.cs)
 - [`Content.Server/_WG/Numob/MobCarrySystem.cs`](MobCarrySystem.cs)
@@ -147,6 +147,9 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobFamilyPrototype.cs`](MobFamilyPrototype.cs)
 - [`Content.Server/_WG/Numob/MobFamilySystem.cs`](MobFamilySystem.cs)
 - [`Content.Server/_WG/Numob/MobFlankComponent.cs`](MobFlankComponent.cs)
+- [`Content.Server/_WG/Numob/MobGrenadeEvents.cs`](MobGrenadeEvents.cs)
+- [`Content.Server/_WG/Numob/MobGrenadeSystem.cs`](MobGrenadeSystem.cs)
+- [`Content.Server/_WG/Numob/MobGunHeardEvent.cs`](MobGunHeardEvent.cs)
 - [`Content.Server/_WG/Numob/MobHauntComponent.cs`](MobHauntComponent.cs)
 - [`Content.Server/_WG/Numob/MobHazardComponent.cs`](MobHazardComponent.cs)
 - [`Content.Server/_WG/Numob/MobHazardSetPrototype.cs`](MobHazardSetPrototype.cs)
@@ -220,6 +223,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)
@@ -276,6 +281,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 ## Non-modular edits
 
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
+- [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs): tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
+- [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs): errands tell a failed plan from an interrupted one
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs): opt-in paths pay extra to cross a hazard such as lava
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.cs`](../../NPC/Pathfinding/PathfindingSystem.cs): opt-in NPCs route round hazards such as lava.
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Grid.cs`](../../NPC/Pathfinding/PathfindingSystem.Grid.cs)
