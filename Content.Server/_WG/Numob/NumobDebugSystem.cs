@@ -20,6 +20,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
     [Dependency] private IAdminManager _admin = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private MobCommsSystem _comms = default!;
+    [Dependency] private MobHiveSystem _hive = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobAimSystem _aim = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
@@ -148,6 +150,32 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 AppendLine(Loc.GetString(seen,
                     ("name", Name(hostile)),
                     ("distance", senses.HostileDistance.ToString("F1"))));
+            }
+
+            if (TryComp<MobHiveComponent>(mob, out var body) && _hive.TryGetHive(mob, out var hive))
+            {
+                var task = body.Withdrawing ? "numob-debug-hive-withdrawing"
+                    : body.SentAt != null ? "numob-debug-hive-sent"
+                    : now < body.ScoutUntil ? "numob-debug-hive-scout"
+                    : senses.Hostile != null ? "numob-debug-hive-fighting"
+                    : "numob-debug-hive-held";
+                AppendLine(Loc.GetString("numob-debug-hive",
+                    ("id", hive.Id),
+                    ("bodies", hive.Members.Count),
+                    ("committed", hive.Committed),
+                    ("known", hive.Known.Count),
+                    ("mode", hive.Mode.ToString()),
+                    ("task", Loc.GetString(task))));
+            }
+
+            if (TryComp<MobCommsComponent>(mob, out var comms))
+            {
+                if (comms.Pending != null || now - comms.LastReport < TimeSpan.FromSeconds(3) && comms.LastReport > TimeSpan.Zero)
+                    AppendLine(Loc.GetString("numob-debug-comms-report"));
+                else if (_comms.IsResponding(comms, senses, now))
+                    AppendLine(Loc.GetString("numob-debug-comms-responding"));
+                else if (now < senses.BracedUntil)
+                    AppendLine(Loc.GetString("numob-debug-comms-braced"));
             }
 
             if (now < senses.AlertUntil)

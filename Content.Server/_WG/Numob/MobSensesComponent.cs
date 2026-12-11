@@ -27,10 +27,6 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public MobAlertMode AlertMode;
 
-    /// <summary>In link mode, how far the alert reaches allies on the mob's grid, so a planet-wide hive isn't one mind.</summary>
-    [DataField]
-    public float LinkRange = 40f;
-
     /// <summary>Range for counting allies and passing glances on.</summary>
     [DataField]
     public float AllyRange = 8f;
@@ -350,6 +346,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>The nearest of those allies.</summary>
     [ViewVariables]
     public EntityUid? NearestAlly;
+
+    /// <summary>Until when the mob notices hostiles at once, after a report it wasn't sent on.</summary>
+    [ViewVariables]
+    public TimeSpan BracedUntil;
 }
 
 /// <summary>What a mob knows of one hostile.</summary>
@@ -409,9 +409,6 @@ public enum MobAlertMode : byte
 
     /// <summary>Allies within alert range that can see the mob.</summary>
     Witness,
-
-    /// <summary>Every ally on the same grid.</summary>
-    Link,
 }
 
 /// <summary>How strong an alert is, weakest first.</summary>

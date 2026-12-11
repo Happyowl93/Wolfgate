@@ -243,6 +243,12 @@ public sealed partial class MobSensesSystem
         if (score <= 0f)
             return false;
 
+        if (now < senses.BracedUntil)
+        {
+            senses.Awareness.Remove(hostile);
+            return true;
+        }
+
         var time = MathHelper.Lerp(senses.NoticeNear, senses.NoticeFar, vision > 0f ? Math.Clamp(distance / vision, 0f, 1f) : 0f);
         var before = senses.Awareness.GetValueOrDefault(hostile);
         var value = time > 0f ? before + score * step / time : 1f;

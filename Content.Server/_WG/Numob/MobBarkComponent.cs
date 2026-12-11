@@ -82,4 +82,5 @@ public enum MobBarkKind : byte
     Rout,
     LastStand,
     Surrendered,
+    Radio,
 }

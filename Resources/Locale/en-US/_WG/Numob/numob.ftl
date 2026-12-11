@@ -22,6 +22,15 @@ numob-debug-surrendered = surrendered
 numob-debug-last-stand = last stand
 numob-debug-slot = Attack slot {$seconds}s
 numob-debug-order = Order: {$kind}
+numob-debug-comms-report = Comms: reporting
+numob-debug-comms-responding = Comms: responding
+numob-debug-comms-braced = Comms: braced
+numob-debug-hive = Hive {$id} ({$bodies}) {$mode}, {$committed} committed, {$known} known, this: {$task}
+numob-debug-hive-withdrawing = withdrawing
+numob-debug-hive-sent = sent
+numob-debug-hive-scout = scouting
+numob-debug-hive-fighting = fighting
+numob-debug-hive-held = held
 
 numob-emote-name-surrender = Surrender
 numob-emote-msg-surrender = raises {POSS-ADJ($entity)} hands in surrender.

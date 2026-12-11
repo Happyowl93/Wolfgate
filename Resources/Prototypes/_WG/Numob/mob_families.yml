@@ -90,6 +90,7 @@
   convert: true
   traits:
   - Construct
+  - HiveCall
   - Suicidal
 
 - type: mobFamily
@@ -138,6 +139,7 @@
   - Humanoid
   - Soldier
   - RealWeapons
+  - Radio
   - SoldierBarks
 
 - type: mobFamily
@@ -151,6 +153,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsExplorer
+  - Radio
   - SoldierBarks
 
 - type: mobFamily
@@ -164,6 +167,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsSyndicate
+  - Radio
   - SoldierBarks
 
 - type: mobFamily
@@ -177,6 +181,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsNoBundle
+  - Radio
   - SoldierBarks
 
 - type: mobFamily
@@ -190,6 +195,7 @@
   - Humanoid
   - Soldier
   - RealWeaponsNoBundle
+  - Radio
   - SoldierBarks
 
 - type: mobFamily
@@ -252,6 +258,7 @@
   traits:
   - Construct
   - Suicidal
+  - Hivemind
 
 - type: mobFamily
   id: Zombies
@@ -267,7 +274,7 @@
 
 - type: mobFamily
   id: Xenos
-  desc: A hive. What one sees all know, a lone one waits in ambush, and a hurt one pulls back and returns.
+  desc: A hive. One that sees a hostile calls a few others, a lone one waits in ambush, and a hurt one pulls back and returns.
   priority: 50
   parents:
   - MobXeno
@@ -278,6 +285,8 @@
   traits:
   - Animal
   - Hive
+  - Hivemind
+  - HiveStrike
 
 - type: mobFamily
   id: Flesh
@@ -289,6 +298,8 @@
   traits:
   - Animal
   - Predator
+  - Hivemind
+  - HiveStrike
 
 - type: mobFamily
   id: Dinosaurs

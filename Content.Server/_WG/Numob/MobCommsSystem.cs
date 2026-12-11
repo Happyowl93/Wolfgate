@@ -1,0 +1,168 @@
+using Content.Shared.NPC;
+using Content.Shared.NPC.Systems;
+using Content.Shared.Radio.Components;
+using Content.Shared.Radio.EntitySystems;
+using Robust.Server.Audio;
+using Robust.Shared.Audio;
+using Robust.Shared.Map;
+using Robust.Shared.Timing;
+
+namespace Content.Server._WG.Numob;
+
+/// <summary>Sends a mob's report of a hostile to a few allies out of earshot and braces the rest.</summary>
+public sealed partial class MobCommsSystem : EntitySystem
+{
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private AudioSystem _audio = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private SharedJammerSystem _jammer = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private static readonly SoundSpecifier RadioSound = new SoundPathSpecifier("/Audio/_Crescent/Radio/radio_shortband.ogg",
+        AudioParams.Default.WithVolume(-6f).WithMaxDistance(8f));
+
+    private readonly List<(EntityUid Uid, MobSensesComponent Senses, MobCommsComponent Comms, float Distance)> _candidates = new();
+
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobCommsComponent, MobSensesComponent>();
+        while (query.MoveNext(out var uid, out var comms, out var senses))
+        {
+            if (comms.Pending is not { } report || now < report.At)
+                continue;
+
+            comms.Pending = null;
+            if (!_senses.IsFighting(uid))
+                continue;
+
+            Send((uid, comms), senses, report, now);
+        }
+    }
+
+    /// <summary>Starts a report of the hostile at the position, unless the mob is cooling down or already calling.</summary>
+    public void Report(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
+    {
+        if (!TryComp<MobCommsComponent>(ent, out var comms) || comms.Pending != null || now < comms.NextReport)
+            return;
+
+        var hostile = spotted ?? aggro;
+        if (hostile == null)
+            return;
+
+        comms.NextReport = now + comms.Cooldown;
+        comms.LastReport = now;
+        var report = new MobCommsReport
+        {
+            At = now + comms.Delay,
+            Position = position,
+            Spotted = spotted,
+            Aggro = aggro,
+        };
+
+        if (comms.Kind == MobCommsKind.Radio)
+        {
+            _bark.TryBark(ent, MobBarkKind.Radio);
+            _audio.PlayPvs(RadioSound, ent);
+        }
+
+        if (comms.Delay <= TimeSpan.Zero)
+            Send((ent, comms), ent.Comp, report, now);
+        else
+            comms.Pending = report;
+    }
+
+    /// <summary>Whether the mob was sent by a report and is still on its way or fighting that hostile.</summary>
+    public bool IsResponding(MobCommsComponent comms, MobSensesComponent senses, TimeSpan now)
+    {
+        return comms.RespondingTo is { } target && (now < comms.RespondUntil || senses.Hostile == target);
+    }
+
+    private void Send(Entity<MobCommsComponent> ent, MobSensesComponent senses, MobCommsReport report, TimeSpan now)
+    {
+        var hostile = report.Spotted ?? report.Aggro;
+        if (hostile == null || ent.Comp.Jammable && Jammed(ent))
+            return;
+
+        var own = _transform.GetMapCoordinates(ent);
+        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? Transform(ent).GridUid : null;
+        var range = ent.Comp.Range;
+        var sent = 0;
+        _candidates.Clear();
+
+        var query = EntityQueryEnumerator<MobCommsComponent, MobSensesComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var comms, out var allySenses, out var xform))
+        {
+            if (uid == ent.Owner
+                || comms.Kind != ent.Comp.Kind
+                || xform.MapID != own.MapId
+                || grid != null && xform.GridUid != grid
+                || !_faction.IsEntityFriendly(ent.Owner, uid))
+                continue;
+
+            if (comms.RespondingTo == hostile && IsResponding(comms, allySenses, now))
+            {
+                sent++;
+                continue;
+            }
+
+            var distance = (_transform.GetWorldPosition(xform) - own.Position).Length();
+            if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
+                continue;
+
+            _candidates.Add((uid, allySenses, comms, distance));
+        }
+
+        _candidates.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+        var slots = Math.Min(ent.Comp.Responders, ent.Comp.NetCap - sent);
+        foreach (var (uid, allySenses, comms, _) in _candidates)
+        {
+            if (slots > 0 && Available(uid, allySenses, now))
+            {
+                slots--;
+                comms.RespondingTo = hostile;
+                comms.RespondUntil = now + allySenses.AlertMemory;
+                _senses.Tell((uid, allySenses), report.Position, report.Aggro, report.Spotted, now);
+                _ai.Log(uid, MobDecisionKind.Responding, report.Position);
+                continue;
+            }
+
+            _senses.Brace(allySenses, now + ent.Comp.BraceTime);
+        }
+
+        _ai.Log(ent, MobDecisionKind.Report, report.Position);
+    }
+
+    /// <summary>Whether the ally is free to be sent: awake, not fighting, alerted, fleeing or surrendered.</summary>
+    /// <remarks>An NPC with no player in its pause range is asleep and would not move, so it is only braced.</remarks>
+    private bool Available(EntityUid uid, MobSensesComponent senses, TimeSpan now)
+    {
+        if (!HasComp<ActiveNPCComponent>(uid)
+            || senses.Hostile != null
+            || now < senses.AlertUntil && senses.AlertKind == MobAlertKind.Contact)
+            return false;
+
+        return !TryComp<MobMoraleComponent>(uid, out var morale)
+            || morale.State is not (MobMoraleState.Flee or MobMoraleState.Surrender);
+    }
+
+    /// <summary>Whether an active radio jammer covers the entity.</summary>
+    private bool Jammed(EntityUid uid)
+    {
+        var coords = Transform(uid).Coordinates;
+        var query = EntityQueryEnumerator<ActiveRadioJammerComponent, RadioJammerComponent, TransformComponent>();
+        while (query.MoveNext(out var jammerUid, out _, out var jammer, out var xform))
+        {
+            if (_transform.InRange(coords, xform.Coordinates, _jammer.GetCurrentRange((jammerUid, jammer))))
+                return true;
+        }
+
+        return false;
+    }
+}

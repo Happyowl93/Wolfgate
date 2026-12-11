@@ -152,6 +152,7 @@ public sealed partial class MobBarkSystem : EntitySystem
             MobBarkKind.Clear => "clear",
             MobBarkKind.LeaderDown => "leader-down",
             MobBarkKind.Rally => "rally",
+            MobBarkKind.Radio => "radio",
             MobBarkKind.Dry => "dry",
             MobBarkKind.Surrender => "surrender",
             MobBarkKind.GroupSurrender => "group-surrender",

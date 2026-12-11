@@ -9,6 +9,10 @@ numob-bark-soldier-contact-reply-2 = On it!
 numob-bark-soldier-contact-reply-3 = Moving!
 numob-bark-soldier-contact-reply-4 = Copy, engaging!
 
+numob-bark-soldier-radio-1 = Need backup here!
+numob-bark-soldier-radio-2 = Contact, send some guys my way!
+numob-bark-soldier-radio-3 = Hostile at my position, over!
+
 numob-bark-soldier-lost-1 = Lost sight!
 numob-bark-soldier-lost-2 = Where'd they go?
 numob-bark-soldier-lost-3 = No visual!

@@ -22,6 +22,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
+    [Dependency] private MobHiveSystem _hive = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobOrderSystem _order = default!;
     [Dependency] private MobStateSystem _mobState = default!;
@@ -322,7 +323,9 @@ public sealed partial class MobMoraleSystem : EntitySystem
                 || fleeing && now - morale.StateSince >= morale.MinHold && IsCaught(morale, senses)))
             desired = MobMoraleState.Surrender;
         else if (now >= morale.RallyUntil
-            && (morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f) || _squad.IsRouting(uid)))
+            && (morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
+                || _squad.IsRouting(uid)
+                || _hive.WantsWithdraw(uid)))
             desired = MobMoraleState.Flee;
         else if (allies > 0 && morale.Morale < morale.RegroupBelow + (previous == MobMoraleState.Regroup ? morale.RecoverMargin : 0f))
             desired = MobMoraleState.Regroup;

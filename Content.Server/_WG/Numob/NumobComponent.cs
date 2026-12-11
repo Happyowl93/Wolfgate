@@ -125,4 +125,9 @@ public enum MobDecisionKind : byte
     Escape,
     EscapeFail,
     ResistFire,
+    Report,
+    Responding,
+    HiveSend,
+    HiveWithdraw,
+    HiveScout,
 }
