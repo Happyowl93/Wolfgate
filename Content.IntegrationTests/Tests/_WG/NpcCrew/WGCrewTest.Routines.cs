@@ -52,9 +52,9 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>Unarmed crew fight aboard without scavenging a loose empty gun or chasing another grid.</summary>
+    /// <summary>Unarmed crew fight aboard without taking a loose empty gun or chasing another grid.</summary>
     [Test]
-    public async Task EmptyCrewDoesNotScavengeOrChaseOffShip()
+    public async Task EmptyCrewLeaveEmptyGunsAndStayAboard()
     {
         var deck = await CreateDeck(new Vector2(20, 20), 11, gravity: true);
         var other = await CreateDeck(new Vector2(33, 20), 5, gravity: true);

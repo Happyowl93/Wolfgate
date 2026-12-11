@@ -107,7 +107,8 @@ A pilot leaves the controls to a player the crew authorize who works a helm of t
 and waypoints included, wait until 3 s after they stop; a boarder at the helm only shares the input with him.
 Injury and casualty reports require a witness or working headset reception on the same ship.
 
-Crew use their equipped ammunition and weapons, then unarmed combat, without scavenging empty loose guns.
+Crew use their equipped ammunition and weapons, then ammunition and weapons they find nearby (an empty loose gun
+is left lying), then unarmed combat.
 They stop pursuing hostiles that leave their ship. Assigned supply/salvage trips remain allowed, and displaced
 crew return home when work ends. Departure waits for living autonomous crew to return aboard, then releases
 the docks and backs clear before resuming the next flight order. Long docking approaches face the flight path;
@@ -246,9 +247,13 @@ when drawn and after a reload, for their wielded spread.
 Which slots, when and whose gun are the crew's (`WGCrewWeaponSystem`); the gun mechanics are numob's
 `MobInventorySystem` primitives: `GetAmmo` counts rounds (spent pump shells and a bolt-action's spent chambered case
 don't count), `Rack` cycles a pump gun or works the bolt, `ClearSpent` empties spent shells before an `InfiniteAmmo`
-top-up, and `Wield`/`Unwield` take the second hand and free it on the same tick. Crew have no `MobInventory` or
-`MobItemUse`: numob's ammo searches find nothing in their slot rules, and its mid-fight medicine and floor pickups would
-cut across the medic, the fall back and the grenade rules, so `WGReloadOperator` stays in the fight branch.
+top-up, and `Wield`/`Unwield` take the second hand and free it on the same tick. Crew carry numob's `MobInventory`
+and `MobItemUse` (the `CrewBody` trait; no marker slots, so no numob weapon kit arms them). `WGReloadOperator` still
+swaps in a magazine from a slot first; when none fits, ammunition held, worn or lying near (loose rounds, a magazine
+on the floor) keeps the gun drawn for numob's reload and refill. Mid-fight they inject and patch themselves with
+carried or nearby medicine, and pick a grenade up to throw. A crewman with no weapon in hand or slot
+(`WGCrewArmedPrecondition`) picks up a loaded gun, else a melee weapon; a weapon he picked up is drawn where it is held
+and holstered in the first slot that takes it, else a bag, else the floor.
 
 `WGCrewRallySystem` turns a whole crew on whoever downs one of them, and on the hostiles its alert knows aboard: every
 crewman who may fight, pilot and gunners included, leaves his station for it. A stranger aboard who damages, cuts into
@@ -526,6 +531,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGHoldFireComponent.cs`](Components/WGHoldFireComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewArmedPrecondition.cs`](HTN/WGCrewArmedPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBraceOperator.cs`](HTN/WGCrewBraceOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBreakNodes.cs`](HTN/WGCrewBreakNodes.cs)
@@ -690,6 +696,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HoldFacing.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HoldFacing.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HullSwaps.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HullSwaps.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HunterSpeed.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.HunterSpeed.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.ItemUse.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.ItemUse.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Lapse.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Lapse.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LineOfFire.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.LineOfFire.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Muster.cs)

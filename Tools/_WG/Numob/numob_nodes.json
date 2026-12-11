@@ -6124,6 +6124,23 @@
       ],
       "requires": []
     },
+    "WGCrewArmedPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewArmedPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "WGCrew"
+      ]
+    },
     "WGCrewAtStationsPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewAtStationsPrecondition",

@@ -630,6 +630,10 @@ public sealed partial class WGCrewWeaponSystem
             return _mobInventory.GetAmmo(gun) > 0;
         }
 
+        // Loose rounds, ammo held in hand or lying near: he keeps the gun out for numob's reload to fetch and load.
+        if (_mobInventory.TryFindAmmo(uid, gun, out _, remember: false))
+            return false;
+
         _mobInventory.Unwield(uid, gun);
         RemCompDeferred<NPCRangedCombatComponent>(uid);
         if (TryComp<HTNComponent>(uid, out var htn))

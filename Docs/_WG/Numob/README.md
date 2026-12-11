@@ -644,11 +644,12 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
   Their allies (`MobAllyCheckEvent`) are those their own weapons spare (`WGCrewFriendlyFireSystem.IsCrewAlly`), so
   they hold fire for an authorized visitor and shoot a hostile one whatever his faction. The family has `always: true`. They have no
   `SoldierMorale`, and `CrewBody` zeroes the squad's retreat and rout, so numob never makes them run or surrender, as
-  the crew have their own falling back and ship surrender. They still take cover when suppressed. `CrewBody` gives them `MobHazard`, so they get out of fire and bad air. Doors, kit, healing and
+  the crew have their own falling back and ship surrender. They still take cover when suppressed. `CrewBody` gives them `MobHazard`, so they get out of fire and bad air. Doors, kit, the medic and
   searches stay the crew's. They miss through `MobAim` like any gun mob, with the miss chances of their skill.
-  They have no `MobInventory` or `MobItemUse`: numob's reload, refill and ammo-search branches, its mid-fight
-  medicine and its floor pickups stay off for them, and `WGCrewWeaponSystem` reloads from their slots on
-  `MobInventorySystem`'s gun primitives. A wounded crewman falls back to a tile from numob's cover search
+  `CrewBody` gives them `MobInventory` (no marker slots, so no weapon kit) and `MobItemUse`. `WGCrewWeaponSystem`
+  swaps in a magazine from a slot first; numob's reload and refill take what it can't, such as loose rounds or ammo
+  lying near, and its mid-fight medicine and grenade pickups run for them as for any mob. A crewman with no weapon
+  in hand or slot picks up a gun, else a melee weapon (`WGNumobFindGunCompound`, `WGNumobFindMeleeCompound`). A wounded crewman falls back to a tile from numob's cover search
   (`PickFallBackPoint`), when and for as long as `WGCrewFallBackSystem` says.
 - A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
   his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.

@@ -335,17 +335,18 @@ public sealed partial class WGCrewTest
     }
 
     /// <summary>
-    /// Carried ammo counts for a mob that can't go looking for items, such as a crewman, so his gun running empty
-    /// doesn't make the squad rest him while he reloads.
+    /// A crewman's carried ammo counts as his, so his gun running empty doesn't make the squad rest him while he
+    /// reloads.
     /// </summary>
     [Test]
-    public async Task CarriedAmmoCountsWithoutItemUse()
+    public async Task CrewCountCarriedAmmo()
     {
         var deck = await CreateDeck(new Vector2(260, 0), 5, gravity: true);
         await Server.WaitAssertion(() =>
         {
             var hand = ConvoyCrew(deck, "WGCrewDeckhand", "reavers", new Vector2(1.5f));
-            Assert.That(SEntMan.HasComponent<MobItemUseComponent>(hand), Is.False, "Precondition: crew don't search for items.");
+            Assert.That(SEntMan.HasComponent<MobItemUseComponent>(hand), Is.True, "crew don't use items");
+            Assert.That(SEntMan.HasComponent<MobInventoryComponent>(hand), Is.True, "crew have no numob inventory");
             var magazines = new EntityWhitelist { Components = new[] { "BallisticAmmoProvider" } };
             var items = Server.System<MobItemUseSystem>();
             foreach (var held in Server.System<SharedHandsSystem>().EnumerateHeld(hand).ToArray())

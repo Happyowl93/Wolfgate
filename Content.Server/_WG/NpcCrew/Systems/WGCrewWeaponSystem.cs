@@ -13,7 +13,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Draws a crewman's best weapon from its equipment slots into its active hand and holsters it again. Weapons live
-/// in slots, never in bags, so a draw is one container move. Spare magazines may also ride in webbing worn in one.
+/// in slots, never in bags, so a draw is one container move. Spare magazines may also ride in webbing worn in one. A
+/// weapon he picked up (numob's item use) is drawn where it is held and holstered in the first slot that takes it.
 /// </summary>
 public sealed partial class WGCrewWeaponSystem : EntitySystem
 {
@@ -77,7 +78,18 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
         weapon.Drawn = null;
         weapon.HolsterSlot = null;
 
-        if (!FindBest(uid, out var item, out var slot))
+        var found = FindBest(uid, out var item, out var slot);
+        // A weapon already in hand, such as one he picked up, unless a slot holds a better one (a work tool swings too).
+        if (FindHeld(uid) is { } held && (!found || Score(held, string.Empty) >= Score(item!.Value, slot!)))
+        {
+            _hands.TrySelect(uid, held);
+            _mobInventory.Wield(uid, held);
+            weapon.Drawn = held;
+            EntityManager.System<WGCrewSpeechSystem>().Say(uid, "engage");
+            return true;
+        }
+
+        if (!found || item == null || slot == null)
             return false;
 
         // Straight out of the slot into any free hand when the containers allow it; otherwise unequip first.
@@ -100,6 +112,12 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
         weapon.HolsterSlot = slot;
         EntityManager.System<WGCrewSpeechSystem>().Say(uid, "engage");
         return true;
+    }
+
+    /// <summary>Whether the crewman has a weapon in hand or one in a slot to draw.</summary>
+    public bool HasWeapon(EntityUid uid)
+    {
+        return IsDrawn(uid) || FindHeld(uid) != null || FindBest(uid, out _, out _);
     }
 
     /// <summary>Whether the crewman has in hand, or would draw, a gun he can fire.</summary>
@@ -127,11 +145,46 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
             return;
         }
 
-        if (weapon.HolsterSlot is not { } slot || !_inventory.TryEquip(uid, drawn, slot, silent: true, force: true))
+        if (weapon.HolsterSlot is { } slot)
+        {
+            if (!_inventory.TryEquip(uid, drawn, slot, silent: true, force: true))
+                return;
+        }
+        // A weapon he picked up has no slot of its own: the first weapon slot that takes it, else a bag, else the floor.
+        else if (!EquipAnySlot(uid, drawn) && !_mobInventory.StowHeld(uid, drawn))
             return;
 
         weapon.Drawn = null;
         weapon.HolsterSlot = null;
+    }
+
+    private bool EquipAnySlot(EntityUid uid, EntityUid item)
+    {
+        foreach (var name in WeaponSlots)
+        {
+            if (!_inventory.TryGetSlotEntity(uid, name, out _) && _inventory.TryEquip(uid, item, name, silent: true))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The best weapon already in his hands, such as one he picked up.</summary>
+    private EntityUid? FindHeld(EntityUid uid)
+    {
+        EntityUid? item = null;
+        var best = 0;
+        foreach (var held in _hands.EnumerateHeld(uid))
+        {
+            var score = Score(held, string.Empty);
+            if (score <= best)
+                continue;
+
+            best = score;
+            item = held;
+        }
+
+        return item;
     }
 
     private bool FindBest(EntityUid uid, [NotNullWhen(true)] out EntityUid? item, [NotNullWhen(true)] out string? slot)

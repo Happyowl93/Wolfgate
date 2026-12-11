@@ -16,6 +16,7 @@ using Content.Shared.Damage;
 using Content.Server.Medical.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Atmos.Components;
 
 namespace Content.Server._WG.Numob;
 
@@ -41,6 +42,15 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
+        SubscribeLocalEvent<GasTankComponent, MobItemCandidateEvent>(OnGasTankCandidate);
+    }
+
+    /// <summary>A tank the mob breathes from or wears in a slot is its air, never a club.</summary>
+    private void OnGasTankCandidate(Entity<GasTankComponent> ent, ref MobItemCandidateEvent args)
+    {
+        if (ent.Comp.IsConnected
+            || Transform(ent).ParentUid == args.User && _inventory.TryGetContainingSlot(ent.Owner, out _))
+            args.Cancelled = true;
     }
 
     /// <summary>True when the mob holds or wears an item that passes the whitelist, whether or not it uses items.</summary>

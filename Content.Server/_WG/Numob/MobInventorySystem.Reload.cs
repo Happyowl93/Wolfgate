@@ -151,7 +151,7 @@ public sealed partial class MobInventorySystem
         if (!TryGetHeldGun(uid, out var gun) || !NeedsAmmo(gun) || Recharges(gun))
             return false;
 
-        // Carried ammo counts for a mob that can't go looking for more too, such as crew, who reload themselves.
+        // Carried ammo counts for a mob that can't go looking for more too.
         if (TryGetAmmoWhitelist(gun, out var whitelist, out _) && _items.Carries(uid, whitelist))
             return false;
 

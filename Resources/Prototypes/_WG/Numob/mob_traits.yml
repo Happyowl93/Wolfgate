@@ -184,9 +184,9 @@
   - type: MobSquad
     routeBelow: 0.45
 
-# NPC crew (the Crew family). Senses, aim, melee and hazards from numob; doors, kit, healing and searches stay the
-# crew's own. No MobInventory or MobItemUse: crew reload from their slots by WGCrewWeaponSystem on MobInventorySystem's
-# gun primitives, and patch up through WGCrewFallBackSystem, so numob's ammo and medicine searches stay off.
+# NPC crew (the Crew family). Senses, aim, melee, hazards and item use from numob; doors, kit and searches stay the
+# crew's own. A magazine in a slot is swapped in by WGCrewWeaponSystem; numob's reload takes what that can't, such as
+# loose rounds or ammo lying near, and its item use the mid-fight medicine, grenades and weapons picked up.
 - type: mobTrait
   id: CrewBody
   layer: Body
@@ -216,6 +216,11 @@
   - type: MobHeavyAttack
   - type: MobEngageRange
   - type: WGMeleeCombatant
+  # No marker slots: a crewman is never armed from a numob weapon kit; his loadout is his kit.
+  - type: MobInventory
+    markerSlots: []
+  - type: MobItemUse
+    searchRange: 6
 
 - type: mobTrait
   id: Fanatic

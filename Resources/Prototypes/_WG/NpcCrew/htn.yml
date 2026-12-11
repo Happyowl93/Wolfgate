@@ -38,8 +38,27 @@
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewPatchOperator
+  # Nothing in hand or slot to fight with: a loaded gun from nearby, else something that swings (numob's item use).
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    - !type:WGCrewMayFightPrecondition
+    - !type:WGCrewArmedPrecondition
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobFindGunCompound
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    - !type:WGCrewMayFightPrecondition
+    - !type:WGCrewArmedPrecondition
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobFindMeleeCompound
   # A fight his rules allow, or one an attack command sends him to even where they would not. Grenades round a held
-  # corner are WGNumobCombatCompound's.
+  # corner, reloads from loose or found ammo, and medicine are WGNumobCombatCompound's.
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
