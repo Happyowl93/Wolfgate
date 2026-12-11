@@ -114,10 +114,22 @@ public sealed partial class WGCrewWeaponSystem
                     plan.Blackboard.Remove<EntityUid>("Target");
                     RemCompDeferred<NPCRangedCombatComponent>(uid);
                     RemCompDeferred<NPCMeleeCombatComponent>(uid);
+                    weapon.Claimed = null;
                 }
                 else
+                {
+                    // Setting out after a new target takes the hunt for it once; holding it is HoldAdvance's.
+                    if (weapon.Claimed != target)
+                    {
+                        weapon.Claimed = target;
+                        ClaimAdvance(uid, target);
+                    }
+
                     HoldAdvance(uid, target);
+                }
             }
+            else
+                weapon.Claimed = null;
             Track((uid, weapon), plan, now);
             // Mid-throw both hands are spoken for; the grenade system gives the gun back.
             if (HasComp<WGCrewArmedGrenadeComponent>(uid))
@@ -394,7 +406,7 @@ public sealed partial class WGCrewWeaponSystem
     }
 
     /// <summary>
-    /// Takes a place in the hunt for a hostile nobody can see. Only a plan that commits to the target calls this; an
+    /// Takes a place in the hunt for a hostile nobody can see. Only setting out after a new target calls this; an
     /// existing lease is never extended here, so a holder who gets nowhere lets go after the lease.
     /// </summary>
     public void ClaimAdvance(EntityUid uid, EntityUid target)

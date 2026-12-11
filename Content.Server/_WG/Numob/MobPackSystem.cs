@@ -38,7 +38,7 @@ public sealed partial class MobPackSystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobPackComponent> ent, ref DamageChangedEvent args)
     {
-        if (_ai.Enabled && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
+        if (_ai.Running && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
             ent.Comp.HurtUntil = _timing.CurTime + ent.Comp.ShadowTime;
     }
 

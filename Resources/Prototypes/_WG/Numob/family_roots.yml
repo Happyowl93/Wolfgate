@@ -1,41 +1,14 @@
 # Roots for families that don't use the full WGNumobCompound. Each lists the shared subtrees its family can run, in
 # the same priority order as WGNumobCompound; NumobRequirementsSystem logs any branch the family's traits can't run.
 
-# Livestock: hazards, the herd's wary states, a fight when cornered, then idling. The gun, squad, cover, item and
-# dormant branches are left out.
+# Livestock: the shared opening (hazards, commands), the herd's wary states, a fight when cornered, then the shared
+# closing. The gun, squad, cover, item, morale and dormant branches are left out.
 - type: htnCompound
   id: WGNumobLivestockCompound
   branches:
-    - preconditions:
-        - !type:MobInHazardPrecondition
-          burningOnSafe: true
-      tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobResistFireOperator
-
-    - preconditions:
-        - !type:MobInHazardPrecondition
-      tasks:
+    - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobEscapeHazardCompound
-
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - StandDown
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandStayCompound
-
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - Move
-          - Retreat
-          fight: false
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandMoveCompound
+          task: WGNumobOpeningCompound
 
     - preconditions:
         - !type:MobWaryPrecondition
@@ -69,46 +42,6 @@
         - !type:HTNCompoundTask
           task: WGNumobMeleeCombatCompound
 
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - Move
-          - Hold
-          - Follow
-          - Attack
-          atGoal: false
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandMoveCompound
-
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - Hold
-          - Follow
-          atGoal: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandStayCompound
-
-    - preconditions:
-        - !type:MobInContactPrecondition
-          sensedOnly: true
-          invert: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobInvestigateCompound
-
-    - preconditions:
-        - !type:MobOnGuardPrecondition
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobGuardCompound
-
     - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobGlanceCompound
-
-    - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobIdleCompound
+          task: WGNumobClosingCompound

@@ -7,12 +7,15 @@
   branches:
   # Done with them: it walks off, once, as far as it gets.
   - preconditions:
-    - !type:WGIntentPrecondition
-      phases:
+    - !type:MobJobPrecondition
+      job: Intent
+      stages:
       - Leaving
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGIntentPickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Intent
+        targetKey: WGIntentDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -21,12 +24,15 @@
       operator: !type:WGIntentWalkedOffOperator
   # The target is down: up to them, and what the endpoint calls for is taken.
   - preconditions:
-    - !type:WGIntentPrecondition
-      phases:
+    - !type:MobJobPrecondition
+      job: Intent
+      stages:
       - Taking
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGIntentPickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Intent
+        targetKey: WGIntentDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -36,8 +42,9 @@
       operator: !type:WGIntentTakeOperator
   # A hold-up or a warning: it stands with its weapon on them until that is answered.
   - preconditions:
-    - !type:WGIntentPrecondition
-      phases:
+    - !type:MobJobPrecondition
+      job: Intent
+      stages:
       - Demanding
       - Warning
     tasks:

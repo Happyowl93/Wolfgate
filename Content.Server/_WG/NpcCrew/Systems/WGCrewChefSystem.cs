@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
@@ -39,8 +40,20 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// timer, takes out what comes of it and puts it on the counter. Nothing is made from nothing: without ingredients he
 /// waits, and the only new ones are a pantry's slow restock while he is alive and at work.
 /// </summary>
-public sealed class WGCrewChefSystem : EntitySystem
+public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewChefStage>();
+
+    string IMobJob.JobName => "Chef";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IRobustRandom _random = default!;

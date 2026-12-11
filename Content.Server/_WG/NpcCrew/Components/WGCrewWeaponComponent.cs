@@ -49,4 +49,8 @@ public sealed partial class WGCrewWeaponComponent : Component
     /// <summary>When he next treats himself behind cover.</summary>
     [ViewVariables]
     public TimeSpan NextPatch;
+
+    /// <summary>The fight target he last tried to take a place in the hunt for, so a lease that ran out is not renewed.</summary>
+    [ViewVariables]
+    public EntityUid? Claimed;
 }

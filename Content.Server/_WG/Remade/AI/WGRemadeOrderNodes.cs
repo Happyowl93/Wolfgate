@@ -1,29 +1,10 @@
-using System.Threading;
-using System.Threading.Tasks;
-using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Remade.Director;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.HTN.Preconditions;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Remade.AI;
-
-/// <summary>Met when what the Director has this Remade doing is one of the listed orders.</summary>
-public sealed partial class WGRemadeOrderPrecondition : HTNPrecondition
-{
-    [Dependency] private IEntityManager _entManager = default!;
-
-    [DataField(required: true)]
-    public List<WGRemadeOrder> Orders = new();
-
-    public override bool IsMet(NPCBlackboard blackboard)
-    {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return Orders.Contains(_entManager.System<WGRemadeDirectorSystem>().Order(owner));
-    }
-}
 
 /// <summary>A step of one of the Director's orders.</summary>
 public abstract partial class WGRemadeOrderOperator : HTNOperator
@@ -46,33 +27,6 @@ public abstract partial class WGRemadeOrderOperator : HTNOperator
         return EntManager.TryGetComponent<HTNComponent>(owner, out var htn) && htn.Plan != null
             ? HTNOperatorStatus.Finished
             : HTNOperatorStatus.Continuing;
-    }
-}
-
-/// <summary>
-/// Picks the place the Director has pointed this Remade at: a noise, its prey, a vent, a building site, a corpse. For an
-/// order with something to do on arrival it also says how near the walk has to bring it.
-/// </summary>
-public sealed partial class WGRemadePickGoalOperator : WGRemadeOrderOperator
-{
-    /// <summary>Blackboard key the place goes in.</summary>
-    [DataField, NumobKey(true)]
-    public string Key = WGRemadeDirectorSystem.HuntKey;
-
-    /// <summary>Blackboard key the reach goes in, when the order has one.</summary>
-    [DataField, NumobKey(true)]
-    public string RangeKey = "WGRemadeReach";
-
-    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
-    {
-        if (!Director.Goal(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var coordinates, out var reach))
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-
-        var effects = new Dictionary<string, object> { { Key, coordinates } };
-        if (reach is { } range)
-            effects[RangeKey] = range;
-
-        return Task.FromResult<(bool, Dictionary<string, object>?)>((true, effects));
     }
 }
 

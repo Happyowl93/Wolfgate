@@ -58,6 +58,7 @@
     "ItemCoordinates",
     "ItemDoAfter",
     "ItemUseTimer",
+    "JobDestination",
     "KiteApproachRange",
     "KiteRange",
     "MaximumIdleTime",
@@ -96,22 +97,9 @@
     "Vendor",
     "VendorCoordinates",
     "VisionRadius",
-    "WGCavernRaiderDestination",
-    "WGCavernSurveyorDestination",
-    "WGCrewBartenderDestination",
-    "WGCrewChefDestination",
-    "WGCrewGrabDestination",
     "WGCrewKit",
     "WGCrewKitCoordinates",
     "WGCrewKitSlot",
-    "WGCrewMedicDestination",
-    "WGCrewWorkDestination",
-    "WGIntentDestination",
-    "WGRemadeHunt",
-    "WGRemadeReach",
-    "WGTraderFleeTarget",
-    "WGTraderMealTarget",
-    "WGTrappedMinerDestination",
     "WGVerdaFleeRange",
     "WGVerdaMinFleeRange",
     "WGVerdaStartleRange",
@@ -264,19 +252,14 @@
     "WGCrewBreakBinCompound",
     "WGCrewBreakCompound",
     "WGCrewChefCompound",
-    "WGCrewCombatCompound",
     "WGCrewCompound",
-    "WGCrewFightCompound",
     "WGCrewGrabCompound",
-    "WGCrewGuardCompound",
     "WGCrewGunneryCompound",
     "WGCrewHaulCompound",
     "WGCrewIdleCompound",
     "WGCrewJanitorCompound",
     "WGCrewMedicCompound",
-    "WGCrewMeleeCompound",
     "WGCrewPilotCompound",
-    "WGCrewRangedCompound",
     "WGCrewRepairCompound",
     "WGCrewStationsCompound",
     "WGCrewWorkCompound",
@@ -284,6 +267,7 @@
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
     "WGNumobBoltCompound",
+    "WGNumobClosingCompound",
     "WGNumobCombatCompound",
     "WGNumobCommandMoveCompound",
     "WGNumobCommandStayCompound",
@@ -311,6 +295,7 @@
     "WGNumobLurkCompound",
     "WGNumobMeleeAttackCompound",
     "WGNumobMeleeCombatCompound",
+    "WGNumobOpeningCompound",
     "WGNumobPointBlankCompound",
     "WGNumobRangedCombatCompound",
     "WGNumobRefillCompound",
@@ -338,7 +323,6 @@
     "WGRemadeSkirmishHuntCompound",
     "WGRemadeWallCompound",
     "WGTraderCompound",
-    "WGTraderDevourCompound",
     "WGTraderFleeCompound",
     "WGTrappedMinerCompound",
     "WGVerdaSkittishCompound",
@@ -2316,6 +2300,30 @@
       ],
       "requires": []
     },
+    "MobJobPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobJobPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "job",
+          "member": "Job",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "stages",
+          "member": "Stages",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
     "MobJoinSearchOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobJoinSearchOperator",
@@ -3141,6 +3149,43 @@
       "requires": [
         "MobSenses"
       ]
+    },
+    "MobPickJobGoalOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickJobGoalOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "job",
+          "member": "Job",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "JobDestination"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": null
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "rangeKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
     },
     "MobPickLurkOperator": {
       "kind": "operator",
@@ -4531,9 +4576,30 @@
           "member": "Max",
           "type": "timespan",
           "default": 0
+        },
+        {
+          "name": "minKey",
+          "member": "MinKey",
+          "type": "string",
+          "default": null
+        },
+        {
+          "name": "maxKey",
+          "member": "MaxKey",
+          "type": "string",
+          "default": null
         }
       ],
-      "keys": [],
+      "keys": [
+        {
+          "field": "minKey",
+          "role": "read"
+        },
+        {
+          "field": "maxKey",
+          "role": "read"
+        }
+      ],
       "requires": []
     },
     "MobWaitSlotOperator": {
@@ -5619,85 +5685,6 @@
       "fields": [],
       "keys": []
     },
-    "TraderDevourPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.Traders.HTN.TraderDevourPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Approach",
-            "Eat"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
-    "TraderFleePrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.Traders.HTN.TraderFleePrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Run"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
-    "TraderPickFleeGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.Traders.HTN.TraderPickFleeGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGTraderFleeTarget"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "TraderPickMealGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.Traders.HTN.TraderPickMealGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGTraderMealTarget"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
     "UnPullOperator": {
       "kind": "operator",
       "fullName": "Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.UnPullOperator",
@@ -5766,64 +5753,6 @@
         }
       ]
     },
-    "WGCavernPickRaiderGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernPickRaiderGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCavernRaiderDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCavernPickSurveyorGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernPickSurveyorGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCavernSurveyorDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCavernRaiderPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernRaiderPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Flee"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
     "WGCavernSurveyorLeaderOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernSurveyorLeaderOperator",
@@ -5842,27 +5771,6 @@
           "role": "write"
         }
       ]
-    },
-    "WGCavernSurveyorPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernSurveyorPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Follow",
-            "Leave"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
     },
     "WGCleanTileOperator": {
       "kind": "operator",
@@ -5916,28 +5824,6 @@
       "fields": [],
       "keys": []
     },
-    "WGCrewBartenderPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewBartenderPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Mix",
-            "Serve",
-            "Collect"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
     "WGCrewBartenderServeOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewBartenderServeOperator",
@@ -5985,30 +5871,6 @@
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewChefLoadOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewChefPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewChefPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Fetch",
-            "Load",
-            "Cook",
-            "Collect",
-            "Serve"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
       "keys": []
     },
     "WGCrewChefServeOperator": {
@@ -6076,30 +5938,6 @@
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrabCuffOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewGrabPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewGrabPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "states",
-          "member": "States",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Standing",
-            "Subdued",
-            "Cuffed",
-            "Towing",
-            "Done"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
       "keys": []
     },
     "WGCrewGrabStandDownOperator": {
@@ -6180,13 +6018,6 @@
       ],
       "keys": []
     },
-    "WGCrewLoadedGunPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewLoadedGunPrecondition",
-      "numob": false,
-      "fields": [],
-      "keys": []
-    },
     "WGCrewMayFightPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMayFightPrecondition",
@@ -6206,33 +6037,6 @@
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMedicOperateOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewMedicPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMedicPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Carry",
-            "Pod",
-            "Table",
-            "Hold",
-            "TakeIn",
-            "ToPod",
-            "ToTable",
-            "Treat"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
       "keys": []
     },
     "WGCrewMedicPutDownOperator": {
@@ -6305,126 +6109,11 @@
       "fields": [],
       "keys": []
     },
-    "WGCrewPickBartenderGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPickBartenderGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCrewBartenderDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCrewPickChefGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPickChefGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCrewChefDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCrewPickGrabGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPickGrabGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "chair",
-          "member": "Chair",
-          "type": "bool",
-          "default": false
-        },
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCrewGrabDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCrewPickMedicGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPickMedicGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCrewMedicDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGCrewPickWorkGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPickWorkGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGCrewWorkDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
     "WGCrewReturnOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewReturnOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewSidestepOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewSidestepOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "jukeDuration",
-          "member": "JukeDuration",
-          "type": "float",
-          "default": 1.5
-        }
-      ],
       "keys": []
     },
     "WGCrewStartBreakOperator": {
@@ -6437,13 +6126,6 @@
     "WGCrewStationsOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewStationsOperator",
-      "numob": false,
-      "fields": [],
-      "keys": []
-    },
-    "WGCrewTargetOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewTargetOperator",
       "numob": false,
       "fields": [],
       "keys": []
@@ -6496,32 +6178,6 @@
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewWorkMendOperator",
       "numob": false,
       "fields": [],
-      "keys": []
-    },
-    "WGCrewWorkPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewWorkPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Safety",
-            "FetchTool",
-            "Mend",
-            "Rebuild",
-            "Take",
-            "Unload",
-            "Feed"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
       "keys": []
     },
     "WGCrewWorkRebuildOperator": {
@@ -6593,49 +6249,6 @@
       "fields": [],
       "keys": []
     },
-    "WGIntentPickGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcIntents.HTN.WGIntentPickGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGIntentDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
-    "WGIntentPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcIntents.HTN.WGIntentPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "phases",
-          "member": "Phases",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Demanding",
-            "Warning",
-            "Fighting",
-            "Taking",
-            "Leaving"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
     "WGIntentTakeOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcIntents.HTN.WGIntentTakeOperator",
@@ -6679,6 +6292,37 @@
           "role": "read"
         }
       ]
+    },
+    "WGPickConsoleOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGPickConsoleOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "console",
+          "member": "Console",
+          "type": "enum",
+          "values": [
+            "Helm",
+            "Gunnery"
+          ],
+          "required": true,
+          "default": "Helm"
+        },
+        {
+          "name": "any",
+          "member": "Any",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "seat",
+          "member": "Seat",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": []
     },
     "WGPickCorpseOperator": {
       "kind": "operator",
@@ -6791,59 +6435,6 @@
       ],
       "keys": []
     },
-    "WGPickGunneryOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGPickGunneryOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "seat",
-          "member": "Seat",
-          "type": "bool",
-          "default": false
-        }
-      ],
-      "keys": []
-    },
-    "WGPickHelmOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGPickHelmOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "anyHelm",
-          "member": "AnyHelm",
-          "type": "bool",
-          "default": false
-        },
-        {
-          "name": "seat",
-          "member": "Seat",
-          "type": "bool",
-          "default": false
-        }
-      ],
-      "keys": []
-    },
-    "WGPickTrappedMinerGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGPickTrappedMinerGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGTrappedMinerDestination"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ]
-    },
     "WGPickWallOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Remade.Critters.WGPickWallOperator",
@@ -6922,61 +6513,6 @@
       ],
       "keys": []
     },
-    "WGRemadeOrderPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.Remade.AI.WGRemadeOrderPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "orders",
-          "member": "Orders",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "None",
-            "Hunt",
-            "Stalk",
-            "Retreat",
-            "Raise",
-            "Fetch",
-            "Drag",
-            "Guard"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": []
-    },
-    "WGRemadePickGoalOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.Remade.AI.WGRemadePickGoalOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "WGRemadeHunt"
-        },
-        {
-          "name": "rangeKey",
-          "member": "RangeKey",
-          "type": "string",
-          "default": "WGRemadeReach"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        },
-        {
-          "field": "rangeKey",
-          "role": "write"
-        }
-      ]
-    },
     "WGRemadeRaiseGrowthOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Remade.AI.WGRemadeRaiseGrowthOperator",
@@ -7041,36 +6577,21 @@
         }
       ]
     },
-    "WGTakeGunneryOperator": {
+    "WGTakeConsoleOperator": {
       "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGTakeGunneryOperator",
-      "numob": false,
-      "fields": [],
-      "keys": []
-    },
-    "WGTakeHelmOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGTakeHelmOperator",
-      "numob": false,
-      "fields": [],
-      "keys": []
-    },
-    "WGTrappedMinerPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGTrappedMinerPrecondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGTakeConsoleOperator",
       "numob": false,
       "fields": [
         {
-          "name": "stages",
-          "member": "Stages",
-          "type": "list",
-          "item": "enum",
+          "name": "console",
+          "member": "Console",
+          "type": "enum",
           "values": [
-            "None",
-            "Leave"
+            "Helm",
+            "Gunnery"
           ],
           "required": true,
-          "default": []
+          "default": "Helm"
         }
       ],
       "keys": []

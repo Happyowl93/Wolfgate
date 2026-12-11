@@ -102,7 +102,7 @@ simplest possible job, and to be the thing boarders fight. Variants are only loa
 `Marine`).
 
 **What happens when a crewman dies.** The engine side: his HTN goes to sleep, so he stops planning; if he held the helm
-`WGTakeHelmOperator`'s shutdown lets go of it and stops the steering, so the ship drifts; the alert system stops
+`WGTakeConsoleOperator`'s shutdown lets go of it and stops the steering, so the ship drifts; the alert system stops
 counting him. The body stays where it fell with its full loadout, holstered or in hand, and that kit is the loot (Mono's
 mob cleanup only removes mobs far from any grid and player, so bodies aboard are never tidied away).
 `WGCrewMemberDownEvent` goes out with his role: the radio operator turns a captain's or pilot's death into a line,
@@ -152,18 +152,19 @@ mob's grid), `Orders` and their parameters:
 | `Dock` | Fly to the target grid and dock by hand (below). | three phases, then `DockingSystem.Dock` |
 | `Undock` | Undock and back off to a standoff point. | `DockingSystem.Undock`, then `GoToRange` |
 
-`WGCrewPilotCompound`: pick the helm (`WGPickHelmOperator`, writes `WGCrewHelm` and `WGCrewHelmCoords`, and fails at
-planning when there is none), `MoveToOperator` to it, then `WGTakeHelmOperator`: `EnsureComp<PilotComponent>`,
-`AddPilot`, `ShipSteeringSystem.Steer` to the current target, and stay in the operator while the pilot is attached. No
-helm: `IdleCompound`. If the helm attachment is lost (crit, power, destroyed console) the operator fails and the
+`WGCrewPilotCompound`: pick the helm (`WGPickConsoleOperator` with `console: Helm`, writes `WGCrewHelm` and
+`WGCrewHelmCoords`, and fails at planning when there is none), `MoveToOperator` to it, then `WGTakeConsoleOperator`:
+`EnsureComp<PilotComponent>`, `AddPilot`, `ShipSteeringSystem.Steer` to the current target, and stay in the operator
+while the pilot is attached. Gunnery uses the same pair with `console: Gunnery`; each console's system implements
+`IWGCrewConsoleDuty`. No helm: `IdleCompound`. If the helm attachment is lost (crit, power, destroyed console) the operator fails and the
 planner restarts the compound: Jeff gets up, finds a helm, takes it again when he can.
 
-Letting go: `WGTakeHelmOperator`'s shutdown calls `Stop` and `RemovePilot` for every reason but one. A plain `Failed`
+Letting go: `WGTakeConsoleOperator`'s shutdown calls `Stop` and `RemovePilot` for every reason but one. A plain `Failed`
 is also how `NPCSystem` puts an NPC to sleep when no player is within 32 tiles (`npc.pause_when_no_players_in_range`,
 on by default), and releasing then would park every ship nobody is near, so on `Failed` the helm is kept while
 `CanHoldHelm` holds: attached to an anchored, powered console on his grid, not crit or dead, not player-controlled.
 `WGPilotDutySystem.Update` releases the helm the moment any of that stops holding, and also when the HTN is running a
-plan without `WGTakeHelmOperator` in it (an NPC that wakes straight into a fight has no old plan to shut down). A duty
+plan without `WGTakeConsoleOperator` in it (an NPC that wakes straight into a fight has no old plan to shut down). A duty
 change isn't a better branch, so the planner would keep the helm plan forever; the operator itself lets go when
 `WGCrewDuty` is no longer `Pilot`.
 
@@ -181,7 +182,7 @@ What "can't pilot" means, and who enforces it:
 
 - dead or down: the operator's shutdown releases the helm (upstream also drops a pilot the tick he can't interact);
 - fighting: Jeff is `WhenAttacked`, so only being shot gets him off the helm; then the fight branch wins the replan,
-  `WGTakeHelmOperator` shuts down and the helm is released. Boarders who leave him alone get a ship that keeps flying,
+  `WGTakeConsoleOperator` shuts down and the helm is released. Boarders who leave him alone get a ship that keeps flying,
   which is the correct trade: shoot the pilot and you stop the ship, at the price of a pilot shooting back;
 - walking: impossible while attached, movement is blocked;
 - no console, no power, console gone: `WGPilotDutySystem` (power) or upstream (destroyed console) drops him, the

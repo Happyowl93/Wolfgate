@@ -79,7 +79,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobSensesComponent> ent, ref DamageChangedEvent args)
     {
-        if (!_ai.Enabled || !args.DamageIncreased)
+        if (!_ai.Running || !args.DamageIncreased)
             return;
 
         if (args.Origin is not { } hit)

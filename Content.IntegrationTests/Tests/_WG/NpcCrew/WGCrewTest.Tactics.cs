@@ -35,13 +35,13 @@ public sealed partial class WGCrewTest
             Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).DamageTaken, Is.EqualTo(1f));
 
             var green = WGCrewSkills.Of(WGCrewSkill.Green);
-            Assert.That(green.Braces || green.Throws || green.Sidesteps || green.FallsBack, Is.False, "Greens fight as before.");
+            Assert.That(green.Braces || green.Throws || green.FallsBack, Is.False, "Greens fight as before.");
             var regular = WGCrewSkills.Of(WGCrewSkill.Regular);
             Assert.That(regular.Braces && regular.Throws, Is.True);
             Assert.That(regular.CookTime, Is.Zero);
             Assert.That(regular.HuntParty, Is.EqualTo(1));
             var veteran = WGCrewSkills.Of(WGCrewSkill.Veteran);
-            Assert.That(veteran.Sidesteps && veteran.FallsBack, Is.True);
+            Assert.That(veteran.FallsBack, Is.True);
             Assert.That(veteran.HuntParty, Is.EqualTo(2));
             Assert.That(green.Musters, Is.False);
             Assert.That(regular.Musters && veteran.Musters && WGCrewSkills.Of(WGCrewSkill.Elite).Musters, Is.True);

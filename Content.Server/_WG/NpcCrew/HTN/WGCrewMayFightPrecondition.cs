@@ -1,5 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 using Content.Shared._WG.NpcCrew;
@@ -8,7 +9,7 @@ namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>
 /// Gates the fight branch by the crewman's engagement rule. On-sight crew may always fight (the combat compounds
-/// still need a target); when-attacked crew only while they remember being attacked.
+/// still need a target); when-attacked crew only while they remember being attacked. An attack command overrides it.
 /// </summary>
 public sealed partial class WGCrewMayFightPrecondition : HTNPrecondition
 {
@@ -17,6 +18,9 @@ public sealed partial class WGCrewMayFightPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (_entManager.System<MobCommandSystem>().AttackTarget(owner) != null)
+            return true;
+
         if (_entManager.TryGetComponent<WGCrewComponent>(owner, out var crew) && crew.Engagement == WGCrewEngagement.Never)
             return false;
 

@@ -34,7 +34,7 @@ public sealed partial class MobSquadSystem : EntitySystem
         // A gun shot asks with no target. Only melee swings take a slot.
         if (args.Target == null
             || !squad.Melee
-            || !_ai.Enabled
+            || !_ai.Running
             || HasComp<ActorComponent>(uid)
             || _senses.Sense(uid) is not { Allies: > 0, Hostile: { } target }
             || args.Target is { } attacked && attacked != target

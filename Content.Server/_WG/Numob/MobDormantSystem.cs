@@ -23,7 +23,7 @@ public sealed partial class MobDormantSystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobDormantComponent> ent, ref DamageChangedEvent args)
     {
-        if (_ai.Enabled && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
+        if (_ai.Running && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
             StartWake(ent, MobDormantWake.Hurt);
     }
 

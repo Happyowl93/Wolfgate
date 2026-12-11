@@ -60,7 +60,9 @@ public sealed partial class WGCrewTest
                     Server.System<WGPilotDutySystem>().GoTo(member, new() { destination });
             });
 
-            bool AtStation()
+            // Once he has reached his post he only walks back from beyond his leave range, so after a fight that range
+            // is where he counts as at his station.
+            bool AtStation(bool reached = false)
             {
                 var position = SEntMan.GetComponent<TransformComponent>(member).Coordinates;
                 if (pilotRole)
@@ -69,10 +71,11 @@ public sealed partial class WGCrewTest
                 if (gunnerRole)
                     return SEntMan.GetComponent<WGGunnerDutyComponent>(member).AtConsole
                         && SEntMan.System<SharedTransformSystem>().InRange(position, SEntMan.GetComponent<TransformComponent>(console).Coordinates, 2f);
-                return SEntMan.System<SharedTransformSystem>().InRange(position, post, 1.6f);
+                var range = reached ? SEntMan.GetComponent<WGCrewComponent>(member).PostLeaveRange : 1.6f;
+                return SEntMan.System<SharedTransformSystem>().InRange(position, post, range);
             }
 
-            await WaitUntil(AtStation, 600, () => Describe(member));
+            await WaitUntil(() => AtStation(), 600, () => Describe(member));
             await RunTicks(100);
             await Server.WaitAssertion(() =>
             {
@@ -86,7 +89,7 @@ public sealed partial class WGCrewTest
                     new EntityCoordinates(deck, new Vector2(10.5f, 4.5f)));
                 Assert.That(AtStation(), Is.False);
             });
-            await WaitUntil(AtStation, 900, () => $"Displaced {role} did not walk back: {Describe(member)}");
+            await WaitUntil(() => AtStation(), 900, () => $"Displaced {role} did not walk back: {Describe(member)}");
             await Server.WaitAssertion(() =>
             {
                 if (pilotRole)
@@ -108,7 +111,7 @@ public sealed partial class WGCrewTest
                 else
                     SEntMan.DeleteEntity(attacker);
             });
-            await WaitUntil(() => AtStation()
+            await WaitUntil(() => AtStation(reached: true)
                                   && !SEntMan.HasComponent<NPCRangedCombatComponent>(member)
                                   && !SEntMan.HasComponent<NPCMeleeCombatComponent>(member)
                                   && !Server.System<SharedHandsSystem>().TryGetActiveItem(member, out _),

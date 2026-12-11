@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server.Power.EntitySystems;
@@ -49,8 +50,20 @@ public enum WGCrewGrabState : byte
 /// Crew who take someone alive. The <c>WGCrewGrabCompound</c> tree picks each step from the target's state, not a
 /// saved stage, so a pull that breaks or cuffs slipped mid-drag put the crewman back on the right step by themselves.
 /// </summary>
-public sealed partial class WGCrewGrabberSystem : EntitySystem
+public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewGrabState>();
+
+    string IMobJob.JobName => "Grab";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => State(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, State(mob) == WGCrewGrabState.Towing, out goal);
+    }
+
     [Dependency] private BatterySystem _battery = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private InventorySystem _inventory = default!;

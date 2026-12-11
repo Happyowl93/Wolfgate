@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.Stack;
@@ -12,8 +13,22 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.CavernEncounters;
 
 /// <summary>Tunnel raiders run once badly hurt, away from whoever hurt them, and drop their scrap and cash when they die.</summary>
-public sealed partial class WGCavernRaiderSystem : EntitySystem
+public sealed partial class WGCavernRaiderSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCavernRaiderStage>();
+
+    string IMobJob.JobName => "CavernRaider";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
+    void IMobJob.GoalEnded(EntityUid mob) => EndRun(mob);
+
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobStateSystem _mobState = default!;

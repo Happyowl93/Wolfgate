@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
@@ -35,8 +36,20 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// collects empty glasses left on the bar back onto his rack. <c>WGCrewBartenderCompound</c> walks him and orders the
 /// steps; this system says which step he is at, where it is done, and does it.
 /// </summary>
-public sealed partial class WGCrewBartenderSystem : EntitySystem
+public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewBartenderStage>();
+
+    string IMobJob.JobName => "Bartender";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private ExamineSystemShared _examine = default!;

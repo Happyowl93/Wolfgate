@@ -39,22 +39,11 @@
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewGrenadeOperator
+  # A fight his rules allow, or one an attack command sends him to even where they would not.
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
     - !type:WGCrewMayFightPrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGDrawWeaponOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:WGReloadOperator
-    - !type:HTNCompoundTask
-      task: WGCrewCombatCompound
-  # Sent after someone by a command, whom his own rules would leave alone.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      kinds:
-      - Attack
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGDrawWeaponOperator
@@ -99,6 +88,8 @@
       operator: !type:WGCrewBraceOperator
   # A medic with a patient (WGCrewMedicSystem): walk to them, or with them in tow to a bed, and treat them there.
   - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewMedicCompound
   # Stripped of his own clothes or kit (surgery, a looter, a death): he fetches each piece back and puts it on
@@ -117,6 +108,8 @@
       operator: !type:WGCrewWearOperator
   # A job from WGCrewWorkSystem (a repair, a resupply, salvage, an engineer's round): the steps are WGCrewWorkCompound.
   - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewWorkCompound
   # Battle stations (WGCrewReadinessSystem): general quarters, Code Red or Black. Chores and breaks wait; everyone
@@ -183,15 +176,7 @@
       operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewChefCompound
-  - preconditions:
-    - !type:KeyEqualsPrecondition
-      key: WGCrewDuty
-      value: Guard
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
-    - !type:HTNCompoundTask
-      task: WGCrewGuardCompound
+  # Guard, and any duty with nothing to do: stand at the post.
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGHolsterWeaponOperator
@@ -205,21 +190,24 @@
   branches:
   # In the chair, or a mate has them in tow: nothing left for this one.
   - preconditions:
-    - !type:WGCrewGrabPrecondition
-      states:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages:
       - Done
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewGrabStandDownOperator
   # In tow: to the chair, and strapped in.
   - preconditions:
-    - !type:WGCrewGrabPrecondition
-      states:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages:
       - Towing
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickGrabGoalOperator
-        chair: true
+      operator: !type:MobPickJobGoalOperator
+        job: Grab
+        targetKey: WGCrewGrabDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGrabDestination
@@ -229,12 +217,15 @@
       operator: !type:WGCrewGrabStrapOperator
   # Cuffed: taken in tow.
   - preconditions:
-    - !type:WGCrewGrabPrecondition
-      states:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages:
       - Cuffed
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickGrabGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Grab
+        targetKey: WGCrewGrabDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGrabDestination
@@ -244,12 +235,15 @@
       operator: !type:WGCrewGrabTowOperator
   # Down, or swung at long enough: the cuffs.
   - preconditions:
-    - !type:WGCrewGrabPrecondition
-      states:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages:
       - Subdued
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickGrabGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Grab
+        targetKey: WGCrewGrabDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGrabDestination
@@ -259,12 +253,15 @@
       operator: !type:WGCrewGrabCuffOperator
   # Still on their feet: the baton.
   - preconditions:
-    - !type:WGCrewGrabPrecondition
-      states:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages:
       - Standing
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickGrabGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Grab
+        targetKey: WGCrewGrabDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGrabDestination
@@ -429,29 +426,6 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewEndBreakOperator
 
-# The fight: numob's combat on the hostile the crew's senses track (WGCrewNumobSystem), else the crew's own fight,
-# which also hunts a hostile nobody aboard can see.
-- type: htnCompound
-  id: WGCrewCombatCompound
-  branches:
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobCombatCompound
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewFightCompound
-
-# Shoot while the gun in hand has ammo, otherwise close in. Both fail without a target, which fails the fight branch.
-- type: htnCompound
-  id: WGCrewFightCompound
-  branches:
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewRangedCompound
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewMeleeCompound
-
 # Gunnery: walk to an available console and operate it until interrupted, from a chair at it when there is one free
 # (WGCrewSeatSystem), so a ram or a hit doesn't knock him over. A chair he can't reach is passed over for a while and
 # he walks straight to the console.
@@ -460,7 +434,8 @@
   branches:
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickGunneryOperator
+      operator: !type:WGPickConsoleOperator
+        console: Gunnery
         seat: true
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
@@ -468,44 +443,27 @@
         rangeKey: MeleeRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGTakeGunneryOperator
+      operator: !type:WGTakeConsoleOperator
+        console: Gunnery
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickGunneryOperator
+      operator: !type:WGPickConsoleOperator
+        console: Gunnery
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGunneryCoordinates
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGTakeGunneryOperator
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewIdleCompound
-
-# Guard: return to the assigned post, then idle nearby.
-- type: htnCompound
-  id: WGCrewGuardCompound
-  branches:
-  - preconditions:
-    - !type:KeyExistsPrecondition
-      key: WGCrewPost
-    - !type:CoordinatesNotInRangePrecondition
-      targetKey: WGCrewPost
-      rangeKey: WGCrewPostLeaveRange
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewPost
-        rangeKey: WGCrewPostRange
-        removeKeyOnFinish: false
+      operator: !type:WGTakeConsoleOperator
+        console: Gunnery
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
 # Janitor: now and then run down a mouse or roach loose aboard (WGCrewPestSystem), mop the nearest puddles on its own
 # ship that no other janitor has taken (WGCrewShipPuddles), bin loose rubbish one piece at a time, then wash
-# footprints, dirt and blood off the floors and walls further out, then back to the post (WGCrewGuardCompound).
+# footprints, dirt and blood off the floors and walls further out, then back to the post (WGCrewIdleCompound).
 - type: htnCompound
   id: WGCrewJanitorCompound
   branches:
@@ -629,7 +587,7 @@
         stains: true
   - tasks:
     - !type:HTNCompoundTask
-      task: WGCrewGuardCompound
+      task: WGCrewIdleCompound
 
 # Pilot: walk to the helm and take it; WGPilotDutySystem flies the orders from there. A free chair at the helm is walked
 # to first and sat in (WGCrewSeatSystem); one he can't reach is passed over for a while. No usable helm: idle, and take
@@ -639,7 +597,8 @@
   branches:
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickHelmOperator
+      operator: !type:WGPickConsoleOperator
+        console: Helm
         seat: true
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
@@ -647,29 +606,34 @@
         rangeKey: MeleeRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGTakeHelmOperator
+      operator: !type:WGTakeConsoleOperator
+        console: Helm
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickHelmOperator
+      operator: !type:WGPickConsoleOperator
+        console: Helm
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewHelmCoords
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGTakeHelmOperator
+      operator: !type:WGTakeConsoleOperator
+        console: Helm
   # No way to the square helm (a sealed cabin, a blocked passage): fly from the nearest one rather than not at all.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickHelmOperator
-        anyHelm: true
+      operator: !type:WGPickConsoleOperator
+        console: Helm
+        any: true
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewHelmCoords
         rangeKey: InteractRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
-      operator: !type:WGTakeHelmOperator
+      operator: !type:WGTakeConsoleOperator
+        console: Helm
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
@@ -696,13 +660,9 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStationsOperator
     - !type:HTNPrimitiveTask
-      operator: !type:RandomOperator
-        targetKey: IdleTime
+      operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
-    - !type:HTNPrimitiveTask
-      operator: !type:WaitOperator
-        key: IdleTime
 
 # Idle at the assigned station instead of wandering across connected docks.
 - type: htnCompound
@@ -722,59 +682,9 @@
         removeKeyOnFinish: false
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:RandomOperator
-        targetKey: IdleTime
+      operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
-    - !type:HTNPrimitiveTask
-      operator: !type:WaitOperator
-        key: IdleTime
-
-# Inventory reload/fallback is handled by WGCrewWeaponSystem; no loose weapon scavenging.
-- type: htnCompound
-  id: WGCrewRangedCompound
-  branches:
-  - preconditions:
-    - !type:WGCrewLoadedGunPrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewTargetOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        shutdownState: PlanFinished
-        pathfindInPlanning: true
-        removeKeyOnFinish: false
-        targetKey: TargetCoordinates
-        pathfindKey: TargetPathfind
-        stopOnLineOfSight: true
-        rangeKey: MeleeRange
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewSidestepOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:GunOperator
-        targetKey: Target
-
-- type: htnCompound
-  id: WGCrewMeleeCompound
-  branches:
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewTargetOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        shutdownState: PlanFinished
-        pathfindInPlanning: true
-        removeKeyOnFinish: false
-        targetKey: TargetCoordinates
-        pathfindKey: TargetPathfind
-        rangeKey: MeleeRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MeleeOperator
-        targetKey: Target
-      preconditions:
-      - !type:TargetInRangePrecondition
-        targetKey: Target
-        rangeKey: MeleeRange
 
 # The puddles a crew janitor mops: the cleanbot's NearbyPuddles, kept to the ship it serves.
 - type: utilityQuery

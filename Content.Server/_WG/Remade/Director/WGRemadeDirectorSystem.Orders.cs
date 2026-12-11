@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using Content.Server._WG.Remade.Conversion;
 using Content.Server._WG.Remade.Structures;
 using Content.Server._WG.Remade.Vents;
@@ -11,8 +12,17 @@ namespace Content.Server._WG.Remade.Director;
 /// What a Remade's behaviour tree asks the Director (WGRemadeOrdersCompound): what it is on, where that is, and the
 /// steps it does once it stands there. The Director still picks the orders and the places and keeps the clocks.
 /// </summary>
-public sealed partial class WGRemadeDirectorSystem
+public sealed partial class WGRemadeDirectorSystem : IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGRemadeOrder>();
+
+    string IMobJob.JobName => "Remade";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Order(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+        => Goal(mob, out goal, out range);
+
     private const float RetreatReach = 2.2f;
 
     /// <summary>The walk stops this far inside a step's reach, so the step finds itself there.</summary>

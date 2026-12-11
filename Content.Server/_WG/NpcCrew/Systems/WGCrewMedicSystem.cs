@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Linq;
 using Content.Server.Bed.Components;
 using Content.Server.Body.Systems;
@@ -58,8 +59,20 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// the autodoc (<c>WGCrewMedicSystem.Surgery.cs</c>), operates by hand when no pod is free
 /// (<c>WGCrewMedicSystem.Table.cs</c>) and clones the consenting dead (<c>WGCrewMedicSystem.Cloning.cs</c>).
 /// </summary>
-public sealed partial class WGCrewMedicSystem : EntitySystem
+public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewMedicStage>();
+
+    string IMobJob.JobName => "Medic";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IRobustRandom _random = default!;

@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
@@ -19,11 +20,24 @@ namespace Content.Server._WG.Traders;
 
 /// <summary>
 /// A trader who eats the people left dead or dying near his post. This system picks the body and gives one up that
-/// he can't get to; <c>WGTraderDevourCompound</c> walks him to it and has him swallow it with his devourer's do-after.
+/// he can't get to; the devour branches of <c>WGTraderCompound</c> walk him to it and have him swallow it with his
+/// devourer's do-after.
 /// He gives everyone he has eaten back up when he dies.
 /// </summary>
-public sealed class TraderDevourSystem : EntitySystem
+public sealed class TraderDevourSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<TraderDevourStage>();
+
+    string IMobJob.JobName => "TraderDevour";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     private static readonly TimeSpan ThinkInterval = TimeSpan.FromSeconds(1);
 
     [Dependency] private EntityLookupSystem _lookup = default!;

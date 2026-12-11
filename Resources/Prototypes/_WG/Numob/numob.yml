@@ -1,36 +1,9 @@
 - type: htnCompound
   id: WGNumobCompound
   branches:
-    - preconditions:
-        - !type:MobInHazardPrecondition
-          burningOnSafe: true
-      tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobResistFireOperator
-
-    - preconditions:
-        - !type:MobInHazardPrecondition
-      tasks:
+    - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobEscapeHazardCompound
-
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - StandDown
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandStayCompound
-
-    - preconditions:
-        - !type:MobCommandPrecondition
-          kinds:
-          - Move
-          - Retreat
-          fight: false
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCommandMoveCompound
+          task: WGNumobOpeningCompound
 
     - preconditions:
         - !type:MobDormantPrecondition
@@ -115,6 +88,50 @@
         - !type:HTNCompoundTask
           task: WGNumobCombatCompound
 
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobClosingCompound
+
+# The first branches of every numob family root: hazards, then a command that stops the fight or forbids it.
+- type: htnCompound
+  id: WGNumobOpeningCompound
+  branches:
+    - preconditions:
+        - !type:MobInHazardPrecondition
+          burningOnSafe: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobResistFireOperator
+
+    - preconditions:
+        - !type:MobInHazardPrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobEscapeHazardCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - StandDown
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandStayCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          kinds:
+          - Move
+          - Retreat
+          fight: false
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCommandMoveCompound
+
+# The last branches of every numob family root, once nothing is to be fought: a command's move or hold, then what a
+# mob does between fights, down to idling. Each branch plans only for a mob with the components it needs.
+- type: htnCompound
+  id: WGNumobClosingCompound
+  branches:
     - preconditions:
         - !type:MobCommandPrecondition
           kinds:
@@ -273,6 +290,7 @@
           kind: Advance
         - !type:MobTargetVisiblePrecondition
           invert: true
+          clearShot: true
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobApproachCompound
@@ -373,14 +391,9 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: CommandWait
-            minAmount: 1
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: CommandWait
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 3
 
 # Walks out of fire, vacuum or another hazard to the nearest safe tile.
 - type: htnCompound
@@ -408,17 +421,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: DormantTime
-            minAmount: 1
-            maxAmount: 1
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: DormantTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: DormantTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 1
 
 # A dormant mob stays still.
 - type: htnCompound
@@ -426,17 +431,9 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: DormantTime
-            minAmount: 1
-            maxAmount: 1
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: DormantTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: DormantTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 1
 
 # A spooked animal bolts away from the threat.
 - type: htnCompound
@@ -479,17 +476,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: WaryTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: WaryTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: WaryTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
 # Picks up a gun from nearby.
 - type: htnCompound
@@ -638,17 +627,9 @@
             prime: true
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: ThrowWait
-            minAmount: 4
-            maxAmount: 5
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: ThrowWait
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: ThrowWait
+          operator: !type:MobWaitOperator
+            min: 4
+            max: 5
 
 # Finds ammunition and reloads.
 - type: htnCompound
@@ -698,6 +679,22 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
+    # No hidden tile is closer, as against the wall or glass of the room the hostile is in: goes in after it, doors
+    # and all.
+    - preconditions:
+        - !type:MobTargetVisiblePrecondition
+          invert: true
+          clearShot: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickAdvanceOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+            rangeKey: MovementRangeClose
+
 # Stalks the target from out of its sight.
 - type: htnCompound
   id: WGNumobLurkCompound
@@ -716,17 +713,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: LurkTime
-            minAmount: 1
-            maxAmount: 1
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: LurkTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: LurkTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 1
 
 # Follows the pack leader.
 - type: htnCompound
@@ -784,17 +773,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: GuardTime
-            minAmount: 2
-            maxAmount: 4
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: GuardTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: GuardTime
+          operator: !type:MobWaitOperator
+            min: 2
+            max: 4
 
 # Glances around while nothing happens.
 - type: htnCompound
@@ -808,17 +789,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: GlanceTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: GlanceTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: GlanceTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobFleeCompound
@@ -856,17 +829,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: FleeTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: FleeTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: FleeTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -889,17 +854,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: FleeTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: FleeTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: FleeTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobSurrenderCompound
@@ -918,17 +875,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 3
-            maxAmount: 6
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitOperator
+            min: 3
+            max: 6
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -938,17 +887,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -964,17 +905,9 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobRegroupCompound
@@ -1001,17 +934,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: CoverTime
-            minAmount: 1
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: CoverTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: CoverTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 3
 
 - type: htnCompound
   id: WGNumobWaitCompound
@@ -1035,17 +960,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobHoldCompound
@@ -1060,17 +977,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -1113,17 +1022,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -1139,17 +1040,9 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 0.5
-            maxAmount: 1.5
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitOperator
+            min: 0.5
+            max: 1.5
 
 - type: htnCompound
   id: WGNumobKeepDistanceCompound
@@ -1180,17 +1073,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 3
-            maxAmount: 6
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitOperator
+            min: 3
+            max: 6
 
 - type: htnCompound
   id: WGNumobInvestigateCompound
@@ -1226,17 +1111,9 @@
             targetKey: TacticalCoordinates
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: SearchTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: SearchTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: SearchTime
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -1246,17 +1123,9 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: SearchTime
-            minAmount: 2
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: SearchTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: SearchTime
+          operator: !type:MobWaitOperator
+            min: 2
+            max: 3
 
 - type: htnCompound
   id: WGNumobIdleCompound
@@ -1570,8 +1439,9 @@
                     Blunt: 0
             invert: true
       tasks:
+        # Numob's own search: upstream's PickupMeleeCompound takes a gun to club with, which then counts as armed.
         - !type:HTNCompoundTask
-          task: PickupMeleeCompound
+          task: WGNumobFindMeleeCompound
 
     - tasks:
         - !type:HTNCompoundTask

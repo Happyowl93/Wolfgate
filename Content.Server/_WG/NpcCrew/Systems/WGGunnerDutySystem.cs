@@ -26,8 +26,17 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>Runs ship targeting only while a living gunner operates an available console.</summary>
-public sealed partial class WGGunnerDutySystem : EntitySystem
+public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDuty
 {
+    string IWGCrewConsoleDuty.Duty => WGCrewDuties.Gunnery;
+    string IWGCrewConsoleDuty.ConsoleKey => ConsoleKey;
+    string IWGCrewConsoleDuty.CoordinatesKey => CoordinatesKey;
+    bool IWGCrewConsoleDuty.TryFindConsole(EntityUid mob, bool any, out EntityUid console) => TryFindConsole(mob, out console);
+    void IWGCrewConsoleDuty.TakeConsole(EntityUid mob, EntityUid console) => TryTakeConsole(mob, console);
+    bool IWGCrewConsoleDuty.AtConsole(EntityUid mob) => TryComp<WGGunnerDutyComponent>(mob, out var duty) && duty.AtConsole;
+    bool IWGCrewConsoleDuty.KeepsOnFailure(EntityUid mob) => true;
+    void IWGCrewConsoleDuty.ReleaseConsole(EntityUid mob) => Release(mob);
+
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGHackHarpoonSystem _hack = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
@@ -276,7 +285,7 @@ public sealed partial class WGGunnerDutySystem : EntitySystem
     {
         duty.NextPostCheck = now + SelectionInterval;
         return _npcCombat.CanNpcShoot(uid) && Usable(console, grid, uid) && _interaction.InRangeUnobstructed(uid, console)
-               && (htn.Plan is not { } plan || plan.Tasks.Any(task => task.Operator is WGTakeGunneryOperator));
+               && (htn.Plan is not { } plan || plan.Tasks.Any(task => task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery }));
     }
 
     /// <summary>Where the guns are laid on a ship, in its own frame: off it by the gunner's error, and well clear for a warning shot.</summary>

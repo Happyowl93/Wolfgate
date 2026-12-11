@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.NpcCrew.Components;
@@ -35,8 +36,20 @@ namespace Content.Server._WG.NpcIntents;
 /// stops the NPC attacking a downed target (by putting them on its ignore list), takes what the endpoint calls for and
 /// walks off. Whoever it has finished with is left alone for the set's cooldown, unless they hit it.
 /// </summary>
-public sealed partial class WGNpcIntentSystem : EntitySystem
+public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGNpcIntentPhase>();
+
+    string IMobJob.JobName => "Intent";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Phase(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private HTNSystem _htn = default!;

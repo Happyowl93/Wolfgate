@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server.Chat.Systems;
 using Content.Server.Stack;
@@ -11,8 +12,22 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.CavernEncounters;
 
 /// <summary>Frees a trapped miner when a rock of his collapse is dug out: he thanks his rescuers, leaves them spesos and walks off.</summary>
-public sealed partial class WGTrappedMinerSystem : EntitySystem
+public sealed partial class WGTrappedMinerSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGTrappedMinerStage>();
+
+    string IMobJob.JobName => "TrappedMiner";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
+    void IMobJob.GoalEnded(EntityUid mob) => EndLeave(mob);
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;

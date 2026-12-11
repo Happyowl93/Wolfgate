@@ -36,7 +36,7 @@ public sealed partial class MobBarkSystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobBarkComponent> ent, ref DamageChangedEvent args)
     {
-        if (_ai.Enabled
+        if (_ai.Running
             && args.DamageIncreased
             && _ai.Hurt(ent) is var hurt
             && hurt >= ent.Comp.HurtAbove

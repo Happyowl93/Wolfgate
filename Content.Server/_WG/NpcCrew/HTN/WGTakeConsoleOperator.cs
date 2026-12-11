@@ -2,39 +2,41 @@ using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
-using Content.Shared._WG.NpcCrew;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>
-/// Takes the helm picked into the blackboard and holds it for as long as the pilot stays attached. Orders are flown
-/// by <see cref="WGPilotDutySystem"/>; this operator only owns the attachment.
+/// Takes the console picked into the blackboard, from the chair at it when there is one, and mans it for as long as
+/// he stays on it. The duty's system does the work there; this operator only owns the post.
 /// </summary>
-public sealed partial class WGTakeHelmOperator : HTNOperator
+public sealed partial class WGTakeConsoleOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
 
-    private WGPilotDutySystem _pilot = default!;
+    private IWGCrewConsoleDuty _duty = default!;
     private WGCrewSeatSystem _seats = default!;
+
+    /// <summary>The console to man.</summary>
+    [DataField(required: true)]
+    public WGCrewConsole Console;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _pilot = sysManager.GetEntitySystem<WGPilotDutySystem>();
+        _duty = WGCrewConsoles.Duty(sysManager, Console);
         _seats = sysManager.GetEntitySystem<WGCrewSeatSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-
-        if (!blackboard.TryGetValue<EntityUid>(WGPilotDutySystem.HelmKey, out var helm, _entManager))
+        if (!blackboard.TryGetValue<EntityUid>(_duty.ConsoleKey, out var console, _entManager))
             return;
 
-        // Into the chair first: buckling moves him onto it, and the helm is checked for reach from there.
+        // Into the chair first: buckling moves him onto it, and the console is checked for reach from there.
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        _seats.TrySeat(owner, helm);
-        _pilot.TryTakeHelm(owner, helm);
+        _seats.TrySeat(owner, console);
+        _duty.TakeConsole(owner, console);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -42,26 +44,24 @@ public sealed partial class WGTakeHelmOperator : HTNOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
 
         // A new duty isn't a better branch, so the planner would keep this plan forever; let go here.
-        if (blackboard.TryGetValue<string>(WGCrewSystem.DutyKey, out var duty, _entManager) && duty != WGCrewDuties.Pilot)
+        if (blackboard.TryGetValue<string>(WGCrewSystem.DutyKey, out var duty, _entManager) && duty != _duty.Duty)
         {
-            _pilot.ReleaseHelm(owner);
+            _duty.ReleaseConsole(owner);
             return HTNOperatorStatus.Failed;
         }
 
-        return _pilot.IsAtHelm(owner) ? HTNOperatorStatus.Continuing : HTNOperatorStatus.Failed;
+        return _duty.AtConsole(owner) ? HTNOperatorStatus.Continuing : HTNOperatorStatus.Failed;
     }
 
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         base.TaskShutdown(blackboard, status);
 
+        // A plain failure is also how an NPC is put to sleep when no player is near; the duty's system then decides.
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-
-        // A plain failure is also how an NPC is put to sleep when no player is near. The ship keeps flying then;
-        // WGPilotDutySystem lets go of the helm itself once the pilot can't hold it.
-        if (status == HTNOperatorStatus.Failed && _pilot.CanHoldHelm(owner))
+        if (status == HTNOperatorStatus.Failed && _duty.KeepsOnFailure(owner))
             return;
 
-        _pilot.ReleaseHelm(owner);
+        _duty.ReleaseConsole(owner);
     }
 }

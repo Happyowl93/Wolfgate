@@ -28,8 +28,17 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// helm and holds it; orders advance here, so a ship keeps flying while its pilot's HTN sleeps. Docking by hand is in
 /// <c>WGPilotDutySystem.Docking.cs</c>.
 /// </summary>
-public sealed partial class WGPilotDutySystem : EntitySystem
+public sealed partial class WGPilotDutySystem : EntitySystem, IWGCrewConsoleDuty
 {
+    string IWGCrewConsoleDuty.Duty => WGCrewDuties.Pilot;
+    string IWGCrewConsoleDuty.ConsoleKey => HelmKey;
+    string IWGCrewConsoleDuty.CoordinatesKey => HelmCoordinatesKey;
+    bool IWGCrewConsoleDuty.TryFindConsole(EntityUid mob, bool any, out EntityUid console) => TryFindHelm(mob, out console, !any);
+    void IWGCrewConsoleDuty.TakeConsole(EntityUid mob, EntityUid console) => TryTakeHelm(mob, console);
+    bool IWGCrewConsoleDuty.AtConsole(EntityUid mob) => IsAtHelm(mob);
+    bool IWGCrewConsoleDuty.KeepsOnFailure(EntityUid mob) => CanHoldHelm(mob);
+    void IWGCrewConsoleDuty.ReleaseConsole(EntityUid mob) => ReleaseHelm(mob);
+
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -530,7 +539,7 @@ public sealed partial class WGPilotDutySystem : EntitySystem
             return true;
         foreach (var task in plan.Tasks)
         {
-            if (task.Operator is WGTakeHelmOperator)
+            if (task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Helm })
                 return true;
         }
         return false;

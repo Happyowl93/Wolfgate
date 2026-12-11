@@ -52,19 +52,22 @@
     range: 6
 
 # Bartender: the order under way (a dispenser to pour at, then the counter), else an empty glass on the bar, else his
-# post (WGCrewGuardCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; each
+# post (WGCrewIdleCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; each
 # branch is a step of serving one.
 - type: htnCompound
   id: WGCrewBartenderCompound
   branches:
   # Nothing left to pour: the drink goes on the counter in front of the customer, or into their hands.
   - preconditions:
-    - !type:WGCrewBartenderPrecondition
+    - !type:MobJobPrecondition
+      job: Bartender
       stages:
       - Serve
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickBartenderGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Bartender
+        targetKey: WGCrewBartenderDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewBartenderDestination
@@ -74,12 +77,15 @@
       operator: !type:WGCrewBartenderServeOperator
   # An order under way or waiting: to the next dispenser it needs, a glass from the rack, and a pour.
   - preconditions:
-    - !type:WGCrewBartenderPrecondition
+    - !type:MobJobPrecondition
+      job: Bartender
       stages:
       - Mix
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickBartenderGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Bartender
+        targetKey: WGCrewBartenderDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewBartenderDestination
@@ -89,12 +95,15 @@
       operator: !type:WGCrewBartenderMixOperator
   # No order: an empty glass left on the bar goes back on the rack.
   - preconditions:
-    - !type:WGCrewBartenderPrecondition
+    - !type:MobJobPrecondition
+      job: Bartender
       stages:
       - Collect
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickBartenderGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Bartender
+        targetKey: WGCrewBartenderDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewBartenderDestination
@@ -104,7 +113,7 @@
       operator: !type:WGCrewBartenderCollectOperator
   - tasks:
     - !type:HTNCompoundTask
-      task: WGCrewGuardCompound
+      task: WGCrewIdleCompound
 
 # The menu. A mix is poured as its ingredients and reacts in the glass; each comes from the booze and soda dispensers'
 # stock bottles (BoozeDispenserInventory, SodaDispenserInventory).

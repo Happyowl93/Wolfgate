@@ -72,8 +72,11 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>How many living mobs run numob.</summary>
     public int Count { get; private set; }
 
-    /// <summary>Whether any numob work is needed: the system is on and at least one living mob runs it.</summary>
-    public bool Running => Enabled && Count > 0;
+    /// <summary>
+    /// Whether any numob work is needed: at least one living mob runs it, with the cvar on or in a family that
+    /// always does. Only active mobs carry the trait components the other numob systems act on.
+    /// </summary>
+    public bool Running => Count > 0;
 
     public override void Initialize()
     {
@@ -135,8 +138,20 @@ public sealed partial class NumobSystem : EntitySystem
 
     private void OnMapInit(Entity<NumobComponent> ent, ref MapInitEvent args)
     {
-        if (Enabled)
+        if (ShouldRun(ent))
             Activate(ent);
+    }
+
+    /// <summary>Whether the mob runs numob: with the cvar on, or always for a family that needs it.</summary>
+    private bool ShouldRun(Entity<NumobComponent> ent)
+    {
+        if (Enabled)
+            return true;
+
+        if (ent.Comp.Family == null || !_proto.TryIndex(ent.Comp.Family, out var family))
+            family = _family.Find(ent);
+
+        return family?.Always == true;
     }
 
     private void OnMobStateChanged(Entity<NumobComponent> ent, ref MobStateChangedEvent args)
@@ -150,7 +165,7 @@ public sealed partial class NumobSystem : EntitySystem
             SetLive(ent, false);
             _died.Add(ent);
         }
-        else if (args.OldMobState == MobState.Dead && Enabled)
+        else if (args.OldMobState == MobState.Dead && ShouldRun(ent))
         {
             _died.Remove(ent);
             Activate(ent);
@@ -167,7 +182,7 @@ public sealed partial class NumobSystem : EntitySystem
         }
 
         ent.Comp.OriginalRoot = null;
-        if (Enabled)
+        if (ShouldRun(ent))
             Activate(ent);
     }
 
@@ -240,7 +255,7 @@ public sealed partial class NumobSystem : EntitySystem
 
             if (enabled)
                 Activate((uid, ai));
-            else
+            else if (!ShouldRun((uid, ai)))
                 Deactivate((uid, ai));
         }
     }

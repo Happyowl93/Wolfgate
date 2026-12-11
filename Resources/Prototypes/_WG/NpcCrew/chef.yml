@@ -40,19 +40,22 @@
     - recipe: RecipeLoadedBakedPotato
       stock: 2
 
-# Chef: cook what has run short on the counter, else stand at the post (WGCrewGuardCompound). WGCrewChefSystem says
+# Chef: cook what has run short on the counter, else stand at the post (WGCrewIdleCompound). WGCrewChefSystem says
 # which dish is due and gives one up that takes too long; each branch is a step of the dish under way.
 - type: htnCompound
   id: WGCrewChefCompound
   branches:
   # The dish is in his hands: out to the counter with it.
   - preconditions:
-    - !type:WGCrewChefPrecondition
+    - !type:MobJobPrecondition
+      job: Chef
       stages:
       - Serve
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickChefGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Chef
+        targetKey: WGCrewChefDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination
@@ -62,12 +65,15 @@
       operator: !type:WGCrewChefServeOperator
   # The dish lies where the appliance left it: picked up.
   - preconditions:
-    - !type:WGCrewChefPrecondition
+    - !type:MobJobPrecondition
+      job: Chef
       stages:
       - Collect
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickChefGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Chef
+        targetKey: WGCrewChefDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination
@@ -77,12 +83,15 @@
       operator: !type:WGCrewChefCollectOperator
   # The appliance is running: he stands by it.
   - preconditions:
-    - !type:WGCrewChefPrecondition
+    - !type:MobJobPrecondition
+      job: Chef
       stages:
       - Cook
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickChefGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Chef
+        targetKey: WGCrewChefDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination
@@ -92,12 +101,15 @@
       operator: !type:WGCrewChefCookOperator
   # Ingredients in hand: into the appliance, which starts once they are all in.
   - preconditions:
-    - !type:WGCrewChefPrecondition
+    - !type:MobJobPrecondition
+      job: Chef
       stages:
       - Load
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickChefGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Chef
+        targetKey: WGCrewChefDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination
@@ -107,12 +119,15 @@
       operator: !type:WGCrewChefLoadOperator
   # Ingredients still in the stores: the next one is taken out.
   - preconditions:
-    - !type:WGCrewChefPrecondition
+    - !type:MobJobPrecondition
+      job: Chef
       stages:
       - Fetch
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPickChefGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Chef
+        targetKey: WGCrewChefDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination
@@ -122,7 +137,7 @@
       operator: !type:WGCrewChefFetchOperator
   - tasks:
     - !type:HTNCompoundTask
-      task: WGCrewGuardCompound
+      task: WGCrewIdleCompound
 
 # A galley's pantry: a freezer the chef cooks from, slowly restocked with his menu's ingredients while he works.
 - type: entity

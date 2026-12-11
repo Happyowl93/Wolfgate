@@ -188,9 +188,15 @@ lines get `{ $count }`, the allies left. `PunkBarks` is the example: punks use t
 ```
 
 **A family that only does some things.** Give it a `root` in `family_roots.yml` that lists only the branches it uses,
-copied from `WGNumobCompound` in the same order. `WGNumobLivestockCompound` is the example. Each branch keeps its
-preconditions and runs a subtree. At startup `NumobRequirementsSystem` logs an error for each branch the family's
-traits can't run, naming the node and the missing component.
+copied from `WGNumobCompound` in the same order. `WGNumobLivestockCompound` is the example. It starts with
+`WGNumobOpeningCompound` (hazards, then a stand down or a command that forbids the fight) and ends with
+`WGNumobClosingCompound` (command moves and holds, investigate, search, return, guard, glance, idle), as every numob
+root does. A closing branch the family can't run just never plans. Each branch keeps its preconditions and runs a
+subtree. At startup `NumobRequirementsSystem` logs an error for each branch the family's traits can't run, naming the
+node and the missing component.
+
+**A family with no other brain.** `always: true` keeps its members on numob with `wg.npc.numob` off. The Crew family
+has it, since crew fight only through numob's combat.
 
 **One mob that differs from its family.** Put `Numob` on its prototype with `traits:` (added on top of the family's)
 or `family:` (forces a family). Or write the component value on the prototype, which wins over traits.
@@ -338,7 +344,9 @@ right of its head (`MobMoraleSignal`, the only part of numob the client sees).
 
 - `range` - how far orders reach.
 - `supportTime` - one ally gives covering fire this long when a mob flanks, approaches or reloads.
-- `advancers` - how many mobs walk to a hidden target. The rest hold.
+- `advancers` - how many mobs walk to a hidden target. The rest hold. An advancer moves from tile to tile hidden
+  from the target. Once none is closer, as against the wall of the room it is in, it paths straight at the target,
+  through doors. A target seen only through glass counts as hidden.
 - `waitMin`, `waitMax` (5 to 8) - a mob that finds no tile to fire from waits in cover this long while another goes
   first.
 
@@ -493,7 +501,8 @@ for longer).
 
 ## Cvars and commands
 
-- `wg.npc.numob` (default true, server only) - off, every mob with `Numob` goes back to its original root task. A
+- `wg.npc.numob` (default true, server only) - off, every mob with `Numob` goes back to its original root task,
+  except the members of a family with `always: true` (the crew). A
   mob with a kit puts the kit gun away and gets its built-in gun back, and draws the kit gun again when the cvar goes
   back on.
 - `wg.npc.numob_difficulty` (WIP, default 1, server only) - the difficulty of mobs with no `MobDifficulty` on them,
@@ -564,9 +573,10 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 ## Ships
 
 - Ship crews (`WGCrew`) are numob mobs of the `Crew` family (traits `CrewBody` and `Crewman`), added by
-  `WGCrewNumobSystem` in NpcCrew. Their root stays `WGCrewCompound`, which fights through `WGNumobCombatCompound`
-  and falls back to the crew's own fight for a hostile nobody sees. Their senses notice only the hostiles
-  `WGCrewWeaponSystem.Assess` says to fight, through `MobSenseHostilesEvent`. Their morale never makes them run or
+  `WGCrewNumobSystem` in NpcCrew. Their root stays `WGCrewCompound`, which fights only through
+  `WGNumobCombatCompound`. Their senses notice only the hostiles `WGCrewWeaponSystem.Assess` says to fight, through
+  `MobSenseHostilesEvent`, and each is marked where it stands, seen or not, so a crewman takes it up as soon as the
+  crew's rules do and hunts one only marks, shared hostiles or radio sightings tell of. The family has `always: true`. Their morale never makes them run or
   surrender, as the crew have their own falling back and ship surrender. Doors, kit, healing and searches stay the
   crew's.
 - A mob remembers where it saw, heard or lost a hostile as a world position. `MobCarrySystem` moves those positions
@@ -595,12 +605,14 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
 A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
 `WGNumobCommandMoveCompound` (`MobPickCommandPointOperator`, then `MoveToOperator`) or stays with
 `WGNumobCommandStayCompound`. Put a stand down, and a move or retreat with `fight: false`, near the top, above the
-fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobCompound` and
-`WGNumobLivestockCompound` do this. A family root without these branches ignores commands.
+fight. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobOpeningCompound` and
+`WGNumobClosingCompound` hold these branches, so every root that uses them takes commands. A family root without them
+ignores commands.
 
 A root may read a stand down its own way. The crew's `WGCrewCompound` keeps a stood-down crewman at work and gates
 only its grenade and fight branches, with `MobCommandPrecondition` and `fight: true` but no `kinds`, which is met
-unless a command holds the fight.
+unless a command holds the fight. Its fight branch also takes an attack command, which `WGCrewMayFightPrecondition`
+lets through whatever the crewman's own rules say.
 
 Who commands mobs now:
 
@@ -643,13 +655,21 @@ world says it is, not where a script remembers it was:
 - `MobFindSeatOperator` - a free chair. `MobFindVendorOperator` - a powered vending machine selling a snack or a drink,
   and which item to buy. `MobFindHeldOperator` - what the mob holds that matches `whitelist`.
 - `MobPickUpOperator`, `MobUseOnOperator` (use the held thing on the target, such as rubbish on a bin),
-  `MobVendOperator`, `MobSitOperator`, `MobConsumeOperator` (eat or drink the held thing), `MobWaitOperator`.
+  `MobVendOperator`, `MobSitOperator`, `MobConsumeOperator` (eat or drink the held thing).
+- `MobWaitOperator` - stays put `min` to `max`, or for the seconds under `minKey` and `maxKey` (such as
+  `MinimumIdleTime` and `MaximumIdleTime`). Use it instead of a random float and a `WaitOperator`.
 - Put the upstream `MoveToOperator` between a find and an act, with `removeKeyOnFinish: false` when a later step
   reads the same coordinates.
 
 A find fails to plan when nothing fits, so its branch is skipped, and it does not look again for `retry` seconds.
 Claims, rejects and that throttle are kept by `MobErrandSystem`. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
+
+**Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's flight, a Remade's order)
+implements `IMobJob`: a name, its steps, the step a mob is at, and where that step is done. `MobJobSystem` finds every
+system that implements it. A tree has one branch per step, gated by `MobJobPrecondition` (`job`, `stages`), and walks
+there with `MobPickJobGoalOperator` (`job`, `targetKey`, and `rangeKey` for a job that says how close to stop), then
+runs the step's own node. `MobJobTest` fails a tree that names a job or step no system has.
 
 The operators that pick a point to move to or an angle to face are one class each, under
 `HTN/PrimitiveTasks/Operators/Points`: `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator`,
@@ -696,7 +716,10 @@ Only needed when a behaviour cannot be made from the existing components. Break 
 twitch:
 
 - Branch order in a root task is priority. A branch that must interrupt others sits directly in the root task, not
-  nested in a subtree. Its preconditions stay in the root task too.
+  nested in a subtree. Its preconditions stay in the root task too. The shared opening and closing subtrees are the
+  exception, kept for one copy of their branches. `HTNSystem` takes a new plan when any step of the old plan's
+  branch record is higher than the new one's at the same depth, not only the first difference. So a nested plan
+  whose precondition has turned false can be cut short by a lower branch with a smaller index below it.
 - A precondition must not change anything. It runs many times a second for plans that are thrown away. Claim or
   reserve things in an operator's `Startup`. An operator's `Plan` only picks; it changes things in `Startup`.
 - A new plan replaces a running one only when its branch is higher up, so a running plan finishes even after its

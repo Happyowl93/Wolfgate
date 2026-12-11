@@ -6,6 +6,7 @@ using Content.Server._WG.Encounters.Components;
 using Content.Server._WG.Encounters.Systems;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.Encounters;
 using Content.Shared.Damage;
@@ -57,8 +58,10 @@ public sealed partial class WGEncounterTest
                 var group = Ship(encounter).Group;
                 foreach (var member in SEntMan.EntityQuery<WGCrewComponent>(true).Where(member => member.Group == group))
                 {
+                    // Crew fight through numob, whose senses take up only the hostiles the crew's rules allow.
                     var htn = SEntMan.GetComponent<HTNComponent>(member.Uid());
-                    if (htn.Blackboard.TryGetValue<EntityUid>("Target", out var target, SEntMan) && target == boarder)
+                    if (htn.Blackboard.TryGetValue<EntityUid>("Target", out var target, SEntMan) && target == boarder
+                        || SEntMan.GetComponentOrNull<MobSensesComponent>(member.Uid())?.Hostile == boarder)
                     {
                         targeted = true;
                         TestContext.Out.WriteLine($"Second {second}: {SEntMan.ToPrettyString(member.Uid())} targets the boarder; unseen {Server.System<WGCrewStealthSystem>().Unseen(boarder)}.");

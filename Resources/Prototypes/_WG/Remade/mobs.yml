@@ -606,12 +606,16 @@
   branches:
   # An Infector sent to raise a growth: to the site, where it stops and works until the growth stands.
   - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
+    - !type:MobJobPrecondition
+      job: Remade
+      stages:
       - Raise
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Remade
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -622,12 +626,16 @@
       operator: !type:WGRemadeRaiseGrowthOperator
   # Sent for a corpse nobody is watching: to the body, and a hold on it.
   - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
+    - !type:MobJobPrecondition
+      job: Remade
+      stages:
       - Fetch
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Remade
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -638,12 +646,16 @@
       operator: !type:WGRemadeTakeCorpseOperator
   # With the corpse in tow: to the vent, and into the ducts with it.
   - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
+    - !type:MobJobPrecondition
+      job: Remade
+      stages:
       - Drag
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Remade
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -654,12 +666,16 @@
       operator: !type:WGRemadeStashCorpseOperator
   # Hurt and unseen: to the nearest vent, and in once nobody is looking.
   - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
+    - !type:MobJobPrecondition
+      job: Remade
+      stages:
       - Retreat
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Remade
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -668,40 +684,21 @@
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
       operator: !type:WGRemadeEnterVentOperator
-  # Stalking: to where the Director keeps it, out of sight of the crewman it follows.
+  # Stalking, guarding or hunting: to where the Director keeps it out of sight of the crewman it follows, the next
+  # spot on its round of the stone, or where it last heard or sensed the crew.
   - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
+    - !type:MobJobPrecondition
+      job: Remade
+      stages:
       - Stalk
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        removeKeyOnFinish: false
-  # A guard of the stone: to the next spot on its round.
-  - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
       - Guard
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGRemadeHunt
-        removeKeyOnFinish: false
-  # Hunting: to where it last heard or sensed the crew.
-  - preconditions:
-    - !type:WGRemadeOrderPrecondition
-      orders:
       - Hunt
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGRemadePickGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: Remade
+        targetKey: WGRemadeHunt
+        rangeKey: WGRemadeReach
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false

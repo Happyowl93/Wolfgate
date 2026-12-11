@@ -54,6 +54,10 @@ public sealed partial class MobFamilyPrototype : IPrototype
     /// </summary>
     [DataField]
     public ProtoId<HTNCompoundPrototype>? Root;
+
+    /// <summary>Members run numob even with <c>wg.npc.numob</c> off, as their root has nothing else to fight with.</summary>
+    [DataField]
+    public bool Always;
 }
 
 /// <summary>A list of root tasks that any converting family may replace.</summary>

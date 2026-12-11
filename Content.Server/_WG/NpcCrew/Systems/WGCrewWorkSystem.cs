@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
@@ -32,8 +33,20 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>Assigns physical repair and cargo jobs to deck crew using normal hands, tools and walking.</summary>
-public sealed partial class WGCrewWorkSystem : EntitySystem
+public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewWorkStage>();
+
+    string IMobJob.JobName => "Work";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private MobStateSystem _mobs = default!;

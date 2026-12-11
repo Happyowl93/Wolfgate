@@ -1,28 +1,9 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Systems;
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.HTN.Preconditions;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
-
-/// <summary>Met when what the medic's patient needs of him now is one of the listed stages.</summary>
-public sealed partial class WGCrewMedicPrecondition : HTNPrecondition
-{
-    [Dependency] private IEntityManager _entManager = default!;
-
-    [DataField(required: true)]
-    public List<WGCrewMedicStage> Stages = new();
-
-    public override bool IsMet(NPCBlackboard blackboard)
-    {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return Stages.Contains(_entManager.System<WGCrewMedicSystem>().Stage(owner));
-    }
-}
 
 /// <summary>A step of a medic's care for his patient.</summary>
 public abstract partial class WGCrewMedicStepOperator : HTNOperator
@@ -39,23 +20,6 @@ public abstract partial class WGCrewMedicStepOperator : HTNOperator
     protected static HTNOperatorStatus Status(bool done)
     {
         return done ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
-    }
-}
-
-/// <summary>Picks where the medic walks: to his patient, or with them in his arms to the bed, drawer, pod or table.</summary>
-public sealed partial class WGCrewPickMedicGoalOperator : WGCrewMedicStepOperator
-{
-    /// <summary>Blackboard key the place goes in.</summary>
-    [DataField, NumobKey(true)]
-    public string Key = "WGCrewMedicDestination";
-
-    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
-    {
-        if (!Medics.Goal(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var coordinates))
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-
-        return Task.FromResult<(bool, Dictionary<string, object>?)>((true,
-            new Dictionary<string, object> { { Key, coordinates } }));
     }
 }
 

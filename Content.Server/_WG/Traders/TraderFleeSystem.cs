@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.NPC.Components;
@@ -20,8 +21,24 @@ namespace Content.Server._WG.Traders;
 /// far end of his own ship, then keeps away from them for as long as they stay near. This system says who he runs
 /// from, which tile is safest and when he has calmed down; the run itself is <c>WGTraderFleeCompound</c>.
 /// </summary>
-public sealed partial class TraderFleeSystem : EntitySystem
+public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<TraderFleeStage>();
+
+    string IMobJob.JobName => "TraderFlee";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
+    void IMobJob.GoalStarted(EntityUid mob) => BeginRun(mob);
+
+    void IMobJob.GoalEnded(EntityUid mob) => EndRun(mob);
+
     /// <summary>
     /// Blackboard key the trader's HTN walks to.
     /// </summary>

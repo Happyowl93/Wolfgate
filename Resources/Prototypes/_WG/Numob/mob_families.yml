@@ -21,6 +21,8 @@
     components:
     - WGCrew
   root: WGCrewCompound
+  # The crew fight only through numob's combat, so they keep it with the cvar off.
+  always: true
   traits:
   - CrewBody
   - Crewman

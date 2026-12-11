@@ -51,6 +51,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobHurtPrecondition.cs`](HTN/Preconditions/MobHurtPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobInContactPrecondition.cs`](HTN/Preconditions/MobInContactPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobInHazardPrecondition.cs`](HTN/Preconditions/MobInHazardPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobJobPrecondition.cs`](HTN/Preconditions/MobJobPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobLurkPrecondition.cs`](HTN/Preconditions/MobLurkPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMeleeAllowedPrecondition.cs`](HTN/Preconditions/MobMeleeAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMoralePrecondition.cs`](HTN/Preconditions/MobMoralePrecondition.cs)
@@ -115,6 +116,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickHauntOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickHauntOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickHomeOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickHomeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickInvestigateOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickInvestigateOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickJobGoalOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickJobGoalOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickLurkOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickLurkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickPatrolOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickPatrolOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs)
@@ -158,6 +160,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobInventorySystem.cs`](MobInventorySystem.cs)
 - [`Content.Server/_WG/Numob/MobItemUseComponent.cs`](MobItemUseComponent.cs)
 - [`Content.Server/_WG/Numob/MobItemUseSystem.cs`](MobItemUseSystem.cs)
+- [`Content.Server/_WG/Numob/MobJobSystem.cs`](MobJobSystem.cs)
 - [`Content.Server/_WG/Numob/MobKeepDistanceComponent.cs`](MobKeepDistanceComponent.cs)
 - [`Content.Server/_WG/Numob/MobLeaderComponent.cs`](MobLeaderComponent.cs)
 - [`Content.Server/_WG/Numob/MobLeashComponent.cs`](MobLeashComponent.cs)
@@ -216,6 +219,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobItemsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLifecycleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)

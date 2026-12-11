@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server.Chat.Systems;
 using Content.Server.Stack;
@@ -21,8 +22,22 @@ namespace Content.Server._WG.CavernEncounters;
 /// The lost surveyor follows whoever offers to lead him (activate him), comes along when they climb or drop a level,
 /// and pays whoever brought him once he stands alive on the ground above his cavern.
 /// </summary>
-public sealed partial class WGCavernSurveyorSystem : EntitySystem
+public sealed partial class WGCavernSurveyorSystem : EntitySystem, IMobJob
 {
+    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCavernSurveyorStage>();
+
+    string IMobJob.JobName => "CavernSurveyor";
+    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
+    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+
+    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
+    {
+        range = null;
+        return Goal(mob, out goal);
+    }
+
+    void IMobJob.GoalEnded(EntityUid mob) => EndLeave(mob);
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private IGameTiming _timing = default!;

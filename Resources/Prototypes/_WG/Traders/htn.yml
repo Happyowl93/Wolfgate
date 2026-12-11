@@ -1,32 +1,16 @@
 # A killable trader's brain. It has no weapon and never fights: it runs while somebody who hurt it is near
-# (WGTraderFleeCompound), and otherwise stands about.
+# (WGTraderFleeCompound), and otherwise stands about. A trader with a hunger (TraderDevour) also walks to a body left
+# in his place and eats it, unless he is running; TraderDevourSystem picks the body and gives up one he can't get to.
 - type: htnCompound
   id: WGTraderCompound
   branches:
   - tasks:
     - !type:HTNCompoundTask
       task: WGTraderFleeCompound
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:RandomOperator
-        targetKey: IdleTime
-        minKey: MinimumIdleTime
-        maxKey: MaximumIdleTime
-    - !type:HTNPrimitiveTask
-      operator: !type:WaitOperator
-        key: IdleTime
-
-# The same, with a hunger: unless he is running, he walks to a body left in his place and eats it. TraderDevourSystem
-# picks the body and gives up one he can't get to.
-- type: htnCompound
-  id: WGTraderDevourCompound
-  branches:
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGTraderFleeCompound
   # Standing over the body: he swallows it.
   - preconditions:
-    - !type:TraderDevourPrecondition
+    - !type:MobJobPrecondition
+      job: TraderDevour
       stages:
       - Eat
     tasks:
@@ -34,25 +18,24 @@
       operator: !type:TraderDevourEatOperator
   # A body lies in his place: he walks to it.
   - preconditions:
-    - !type:TraderDevourPrecondition
+    - !type:MobJobPrecondition
+      job: TraderDevour
       stages:
       - Approach
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:TraderPickMealGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: TraderDevour
+        targetKey: WGTraderMealTarget
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGTraderMealTarget
         rangeKey: MovementRange
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:RandomOperator
-        targetKey: IdleTime
+      operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
-    - !type:HTNPrimitiveTask
-      operator: !type:WaitOperator
-        key: IdleTime
 
 # Running from whoever hurt him. TraderFleeSystem says who that is, which tile of his ship is safest and when he has
 # calmed down; with nobody to run from none of this plans.
@@ -61,12 +44,15 @@
   branches:
   # A tile to run to: he runs there. A tile he doesn't reach is not picked again.
   - preconditions:
-    - !type:TraderFleePrecondition
+    - !type:MobJobPrecondition
+      job: TraderFlee
       stages:
       - Run
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:TraderPickFleeGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: TraderFlee
+        targetKey: WGTraderFleeTarget
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGTraderFleeTarget

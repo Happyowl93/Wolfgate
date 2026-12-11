@@ -1,28 +1,9 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Systems;
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.HTN.Preconditions;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
-
-/// <summary>Met when the crewman's work job (a repair, cargo to carry, a machine to tend) stands at one of the listed steps.</summary>
-public sealed partial class WGCrewWorkPrecondition : HTNPrecondition
-{
-    [Dependency] private IEntityManager _entManager = default!;
-
-    [DataField(required: true)]
-    public List<WGCrewWorkStage> Stages = new();
-
-    public override bool IsMet(NPCBlackboard blackboard)
-    {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return Stages.Contains(_entManager.System<WGCrewWorkSystem>().Stage(owner));
-    }
-}
 
 /// <summary>A step of a work job.</summary>
 public abstract partial class WGCrewWorkStepOperator : HTNOperator
@@ -33,27 +14,6 @@ public abstract partial class WGCrewWorkStepOperator : HTNOperator
     {
         base.Initialize(sysManager);
         Work = sysManager.GetEntitySystem<WGCrewWorkSystem>();
-    }
-}
-
-/// <summary>
-/// Picks where the crewman walks for the step his job is at: safe air, the thing to mend or take, home with the
-/// cargo or the machine to feed; on the way to a docked ship, the next port. Gives the job up when its time or his
-/// air has run out.
-/// </summary>
-public sealed partial class WGCrewPickWorkGoalOperator : WGCrewWorkStepOperator
-{
-    /// <summary>Blackboard key the place goes in.</summary>
-    [DataField, NumobKey(true)]
-    public string Key = "WGCrewWorkDestination";
-
-    public override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
-    {
-        if (!Work.Goal(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var coordinates))
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-
-        return Task.FromResult<(bool, Dictionary<string, object>?)>((true,
-            new Dictionary<string, object> { { Key, coordinates } }));
     }
 }
 

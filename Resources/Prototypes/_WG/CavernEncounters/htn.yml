@@ -32,12 +32,15 @@
   # Badly hurt, with whoever hurt him near: he runs from them. When the run ends he fights again, until he next looks
   # over his shoulder.
   - preconditions:
-    - !type:WGCavernRaiderPrecondition
+    - !type:MobJobPrecondition
+      job: CavernRaider
       stages:
       - Flee
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCavernPickRaiderGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: CavernRaider
+        targetKey: WGCavernRaiderDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -66,19 +69,23 @@
   branches:
   # Paid up on the surface: he walks off.
   - preconditions:
-    - !type:WGCavernSurveyorPrecondition
+    - !type:MobJobPrecondition
+      job: CavernSurveyor
       stages:
       - Leave
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCavernPickSurveyorGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: CavernSurveyor
+        targetKey: WGCavernSurveyorDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGCavernSurveyorDestination
   # Someone is leading him out: he keeps close behind them.
   - preconditions:
-    - !type:WGCavernSurveyorPrecondition
+    - !type:MobJobPrecondition
+      job: CavernSurveyor
       stages:
       - Follow
     tasks:
@@ -97,12 +104,15 @@
   branches:
   # Dug out: he walks off.
   - preconditions:
-    - !type:WGTrappedMinerPrecondition
+    - !type:MobJobPrecondition
+      job: TrappedMiner
       stages:
       - Leave
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGPickTrappedMinerGoalOperator
+      operator: !type:MobPickJobGoalOperator
+        job: TrappedMiner
+        targetKey: WGTrappedMinerDestination
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false

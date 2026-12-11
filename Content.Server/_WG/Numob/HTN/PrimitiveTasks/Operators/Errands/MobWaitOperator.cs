@@ -5,7 +5,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Waits where it is for a random time from <see cref="Min"/> to <see cref="Max"/>.</summary>
+/// <summary>
+/// Waits where it is for a random time from <see cref="Min"/> to <see cref="Max"/>, or from the seconds the blackboard
+/// holds under <see cref="MinKey"/> and <see cref="MaxKey"/>.
+/// </summary>
 [NumobRequires]
 public sealed partial class MobWaitOperator : MobOperator
 {
@@ -23,12 +26,27 @@ public sealed partial class MobWaitOperator : MobOperator
     [DataField]
     public TimeSpan Max;
 
+    /// <summary>Blackboard key whose seconds replace <see cref="Min"/> when it is set.</summary>
+    [DataField, NumobKey(false)]
+    public string? MinKey;
+
+    /// <summary>Blackboard key whose seconds replace <see cref="Max"/> when it is set.</summary>
+    [DataField, NumobKey(false)]
+    public string? MaxKey;
+
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        var min = (float) Min.TotalSeconds;
-        var seconds = _random.NextFloat(min, MathF.Max(min, (float) Max.TotalSeconds));
+        var min = Seconds(blackboard, MinKey, Min);
+        var seconds = _random.NextFloat(min, MathF.Max(min, Seconds(blackboard, MaxKey, Max)));
         blackboard.SetValue(UntilKey, _timing.CurTime + TimeSpan.FromSeconds(seconds));
+    }
+
+    private float Seconds(NPCBlackboard blackboard, string? key, TimeSpan fallback)
+    {
+        return key != null && blackboard.TryGetValue<float>(key, out var seconds, _entManager)
+            ? seconds
+            : (float) fallback.TotalSeconds;
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

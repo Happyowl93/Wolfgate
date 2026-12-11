@@ -44,7 +44,7 @@ public sealed partial class MobAimSystem : EntitySystem
     /// <summary>Holds a projectile ability, such as a puker's long shot, when an ally is in the line.</summary>
     private void OnAbilityShot(Entity<NumobComponent> ent, ref FaunaShotAttemptEvent args)
     {
-        if (!_ai.Enabled || !ent.Comp.Live)
+        if (!_ai.Running || !ent.Comp.Live)
             return;
 
         args.Cancelled |= _senses.AllyInFireLine(ent,
@@ -57,7 +57,7 @@ public sealed partial class MobAimSystem : EntitySystem
     /// <summary>Holds the fire of a mob with no aim settings, such as a spitter, when an ally is in the line.</summary>
     private void OnBuiltInShot(Entity<NumobComponent> ent, ref ShotAttemptedEvent args)
     {
-        if (!_ai.Enabled || !ent.Comp.Live || HasComp<MobAimComponent>(ent) || !HasComp<ActiveNPCComponent>(ent))
+        if (!_ai.Running || !ent.Comp.Live || HasComp<MobAimComponent>(ent) || !HasComp<ActiveNPCComponent>(ent))
             return;
 
         var gun = args.Used.Comp;
@@ -79,7 +79,7 @@ public sealed partial class MobAimSystem : EntitySystem
     /// <summary>Cancels a shot in a burst pause, in explosive range, or with an ally or venting window ahead.</summary>
     private void OnShotAttempted(Entity<MobAimComponent> ent, ref ShotAttemptedEvent args)
     {
-        if (!_ai.Enabled || !HasComp<ActiveNPCComponent>(ent))
+        if (!_ai.Running || !HasComp<ActiveNPCComponent>(ent))
             return;
 
         var aim = ent.Comp;

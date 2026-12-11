@@ -28,7 +28,7 @@ public sealed partial class MobDoorSystem : EntitySystem
 
     private void OnSteering(Entity<MobDoorUseComponent> ent, ref NPCSteeringEvent args)
     {
-        if (!_ai.Enabled
+        if (!_ai.Running
             || !args.Steering.CurrentPath.TryPeek(out var node)
             || (node.Data.Flags & PathfindingBreadcrumbFlag.Door) == 0x0)
             return;

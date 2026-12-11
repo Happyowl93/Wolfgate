@@ -810,6 +810,10 @@ public sealed partial class WGCrewTest : InteractionTest
         var sb = new StringBuilder();
         sb.Append($"awake={npc.IsAwake(crew, htn)} ");
         sb.Append($"plan={(htn.Plan == null ? "none" : htn.Plan.CurrentOperator.GetType().Name)} ");
+        sb.Append($"branch={string.Join(",", htn.Plan?.BranchTraversalRecord ?? new List<int>())} ");
+        sb.Append($"pos={SEntMan.GetComponent<TransformComponent>(crew).LocalPosition} ");
+        if (SEntMan.TryGetComponent<Content.Server._WG.Numob.MobSensesComponent>(crew, out var senses))
+            sb.Append($"sensed={senses.Hostile} seen={senses.HostileVisible} ");
         sb.Append($"target={(htn.Blackboard.TryGetValue<EntityUid>("Target", out var target, SEntMan) ? target.ToString() : "none")} ");
         sb.Append($"hostiles={factions.GetNearbyHostiles(crew, 10f).Count()} ");
         sb.Append($"held={(hands.TryGetActiveItem(crew, out var held) ? SEntMan.ToPrettyString(held.Value).ToString() : "nothing")} ");

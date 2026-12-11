@@ -297,7 +297,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
 
         foreach (var task in plan.Tasks)
         {
-            if (task.Operator is WGPickGunneryOperator { Seat: true } or WGPickHelmOperator { Seat: true })
+            if (task.Operator is WGPickConsoleOperator { Seat: true })
                 return true;
         }
 
