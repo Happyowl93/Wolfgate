@@ -563,9 +563,13 @@ The operators that pick a point to move to or an angle to face are one class eac
 `python Tools/_WG/Numob/editor/serve.py` opens a local page that edits the root tasks, the subtrees and each family's
 `root`:
 
+- A compound draws as a tree read left to right: the selector, its branches top to bottom in the order they are tried,
+  each with its guard conditions, then the branch's steps. A subtree step opens in place, so one view follows a
+  behaviour down through every subtree; **Open all subtrees**, zoom and folding keep large roots readable.
 - **Check against family** marks the branches that family can never run and the components it lacks.
-- Branches, conditions and actions are added, moved and removed with the buttons on each; fields get typed inputs,
-  with the summary from the node's C# doc comment.
+- Clicking a card opens it in the inspector on the right, with typed inputs and the summary from the node's C# doc
+  comment. Cards are dragged to reorder them, a condition onto a branch or step to make it guard that; Delete,
+  Alt+↑/↓, Ctrl+D, Ctrl+Z and Ctrl+S work on the selected card. Editing a subtree warns when other compounds use it.
 - A family's page sets its root, or makes a new one from the default root's branches it can run.
 - The problems list shows unknown nodes and fields, missing required fields, subtrees that don't exist, family roots
   with branches the family can't run, and keys a node reads that nothing sets.

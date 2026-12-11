@@ -25,7 +25,13 @@
     <button id="new">New compound</button>
   </aside>
   <main id="main"><p class="empty">Loading…</p></main>
-  <aside id="problems" aria-label="Problems"></aside>
+  <aside id="right">
+    <div class="tabs" role="tablist">
+      <button id="tab-inspect" role="tab">Inspector</button>
+      <button id="tab-problems" role="tab">Problems</button>
+    </div>
+    <div id="panel"></div>
+  </aside>
   <datalist id="keys"></datalist>
   <script type="module" src="app.js"></script>
 </body>

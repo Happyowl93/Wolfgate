@@ -7,6 +7,7 @@
 import argparse
 import json
 import re
+import socket
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -183,6 +184,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": f"{type(error).__name__}: {error}"})
 
 
+class Server(ThreadingHTTPServer):
+    """Refuses a port another editor holds; Windows would otherwise let both listen and split the requests."""
+
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8417)
@@ -204,7 +216,11 @@ def main():
 
     Handler.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     Handler.docs = read_docs(Handler.schema)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    try:
+        server = Server(("127.0.0.1", args.port), Handler)
+    except OSError:
+        print(f"Port {args.port} is in use, likely by another editor. Close it or pass --port.", file=sys.stderr)
+        return 1
     address = f"http://127.0.0.1:{args.port}/"
     print(f"Numob editor on {address} (Ctrl+C to stop). Files: {PROTOTYPES}")
     if not args.no_browser:
