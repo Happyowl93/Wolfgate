@@ -566,8 +566,8 @@ The operators that pick a point to move to or an angle to face are one class eac
 - A compound draws as a tree read left to right: the selector, its branches top to bottom in the order they are tried,
   each with its guard conditions, then the branch's steps. A subtree step opens in place, so one view follows a
   behaviour down through every subtree; **Open all subtrees**, zoom and folding keep large roots readable.
-- **Check against family** marks the branches that family can never run, the components it lacks and the traits
-  that give them.
+- **Check against family** shrinks the branches that family can never run to one line naming the component it lacks;
+  opened, they show the traits that give it. **Hide what … never runs** leaves them out.
 - Cards list only the fields set away from their defaults. Blackboard keys show as coloured chips, filled where a node
   sets the key and outlined where it reads it; pointing at one lights up every use of the key in view, and its
   tooltip lists the compounds that set it.

@@ -22,6 +22,8 @@ const ui = {
   tab: "inspect",
   open: new Set(), // view paths of open subtree steps
   folded: new Set(), // view paths of branches and compounds whose children are hidden
+  expanded: new Set(), // view paths of branches the checked family never runs that are shown in full
+  hideDead: false, // leave out the branches the checked family never runs
   zoom: 1,
 };
 
@@ -424,24 +426,32 @@ function chip(entry) {
   return h("span", { class: `chip${lacking ? " missing" : ""}`, title: lacking ? lackText(name) : "needs this component" }, name);
 }
 
-/** Where a component the checked family lacks would come from. */
-function giver(component) {
+function lackText(component) {
+  const traits = m.traitsGiving(state, component);
+  return `${ui.family} lacks ${component}: ${traits.length ? `traits ${traits.join(", ")} give it` : "no trait gives it"}.`;
+}
+
+/** The traits that give a component, cut short for a card. */
+function traitList(component) {
   const traits = m.traitsGiving(state, component);
   if (!traits.length) return "no trait gives it";
-  return `trait ${traits.slice(0, 3).join(" or ")}${traits.length > 3 ? ` or ${traits.length - 3} more` : ""}`;
+  return `${traits.slice(0, 3).join(", ")}${traits.length > 3 ? ` +${traits.length - 3}` : ""}`;
 }
 
-function lackText(component) {
-  return `${ui.family} lacks ${component}: ${giver(component)}.`;
+/** What a branch the checked family never runs is missing, with the traits that give it when withTraits. */
+function needLine(reason, withTraits) {
+  if (!reason.lacks.length) return [`no branch of ${reason.subtree} can run`];
+  const joiner = reason.subtree ? " or " : " and ";
+  return ["needs ", reason.lacks.flatMap((c, i) => [i ? joiner : null, h("b", null, c), withTraits ? ` (${traitList(c)})` : null])];
 }
 
-/** What would let the checked family run a branch it never runs. */
-function fixLines(reason) {
-  const head = reason.subtree
-    ? reason.lacks.length ? `No branch of ${reason.subtree} can run; each needs one of:` : `No branch of ${reason.subtree} can run.`
-    : `${ui.family} lacks:`;
-  return h("div", { class: "fix" }, h("div", null, head),
-    reason.lacks.map((c) => h("div", null, h("b", null, c), ` · ${giver(c)}`)));
+function fixLine(reason) {
+  return h("div", { class: "fix" }, needLine(reason, true), reason.subtree && reason.lacks.length ? ` in ${reason.subtree}` : null);
+}
+
+function fixTitle(reason) {
+  const lines = [`${ui.family} never runs this: ${m.reasonText(reason)}.`, ...reason.lacks.map(lackText)];
+  return lines.join("\n");
 }
 
 let keyIndex = new Map();
@@ -562,22 +572,32 @@ function branchKids(id, path, ancestors, components) {
 function branchNode(id, b, path, branch, ancestors, components, live) {
   const loc = { kind: "branch", compound: id, b, path };
   const reason = components ? m.deadReason(state, branch, components, live) : null;
-  const why = m.reasonText(reason);
-  const folded = ui.folded.has(path);
+  if (reason && ui.hideDead) return null;
+  // A branch the checked family never runs shrinks to one line until it is opened.
+  const compact = reason && !ui.expanded.has(path);
+  const folded = reason ? compact : ui.folded.has(path);
   const tasks = branch.tasks || [];
+  const fold = h("button", {
+    class: "fold",
+    title: compact ? "Show its conditions and steps" : folded ? "Show the steps" : "Hide the steps",
+    onclick: (e) => { e.stopPropagation(); toggle(reason ? ui.expanded : ui.folded, path); },
+  }, folded ? `▸ ${tasks.length}` : "▾");
   const card = h("div", {
-    class: `card branch${samePick(loc) ? " picked" : ""}${components ? (why ? " dead" : " live") : ""}`,
+    class: `card branch${samePick(loc) ? " picked" : ""}${components ? (reason ? " dead" : " live") : ""}${compact ? " compact" : ""}`,
     onclick: (e) => choose(loc, e),
     "data-path": path,
-    title: why ? `${ui.family} never runs this: ${why}` : null,
+    title: reason ? fixTitle(reason) : null,
     ...dragProps(loc),
   },
-  h("div", { class: "kind" }, h("span", { class: "idx" }, b), " sequence", why ? h("span", { class: "why" }, " · never runs") : null,
-    h("button", { class: "fold", title: folded ? "Show the steps" : "Hide the steps", onclick: (e) => { e.stopPropagation(); toggle(ui.folded, path); } }, folded ? `▸ ${tasks.length}` : "▾")),
-  (branch.preconditions || []).length
-    ? branch.preconditions.map((c, i) => guardRow({ kind: "cond", compound: id, b, t: null, c: i, path }, c, components))
-    : h("div", { class: "guard always" }, "always"),
-  reason ? fixLines(reason) : null);
+  compact
+    ? h("div", { class: "kind" }, h("span", { class: "idx" }, b), h("span", { class: "why" }, " never runs"), h("span", { class: "needs" }, needLine(reason, false)), fold)
+    : [
+      h("div", { class: "kind" }, h("span", { class: "idx" }, b), " sequence", reason ? h("span", { class: "why" }, " · never runs") : null, fold),
+      (branch.preconditions || []).length
+        ? branch.preconditions.map((c, i) => guardRow({ kind: "cond", compound: id, b, t: null, c: i, path }, c, components))
+        : h("div", { class: "guard always" }, "always"),
+      reason ? fixLine(reason) : null,
+    ]);
 
   if (folded) return h("div", { class: "tnode" }, card);
   // The add button shows on the selected branch and on an empty one; the inspector has it for every branch.
@@ -642,8 +662,9 @@ function treeView(id) {
       h("b", null, id), ` · ${state.compounds.get(id).file}`,
       components ? h("span", { class: "fit" }, ` · ${ui.family} can run ${runnable} of ${branches.length} branches`) : null,
       h("span", { class: "spacer" }),
+      components ? button(ui.hideDead ? "Show every branch" : `Hide what ${ui.family} never runs`, () => { ui.hideDead = !ui.hideDead; render(); }) : null,
       button("Open all subtrees", () => { openAll(id, id, [id], 0); render(); }),
-      button("Close all", () => { ui.open.clear(); ui.folded.clear(); render(); }),
+      button("Close all", () => { ui.open.clear(); ui.folded.clear(); ui.expanded.clear(); render(); }),
       button("−", () => zoom(-0.1), { title: "Zoom out" }),
       h("span", { class: "zoom" }, `${Math.round(ui.zoom * 100)}%`),
       button("+", () => zoom(0.1), { title: "Zoom in" })),
@@ -836,7 +857,7 @@ function inspector() {
       sharedNote(loc),
       h("p", { class: "doc" }, "Runs its steps in order when every condition passes and no branch above it can run."),
       components ? h("p", { class: why ? "why" : "ok" }, why ? `${ui.family} never runs this: ${why}.` : `${ui.family} can run this.`) : null,
-      reason ? fixLines(reason) : null,
+      reason ? fixLine(reason) : null,
       h("div", { class: "row" },
         button("+ condition", () => addCondition(loc, item)),
         button("+ action", () => pickNode("operator", (type) => edit(loc.compound, () => (item.tasks ||= []).push({ [T]: "HTNPrimitiveTask", operator: m.newNode(state.schema, type) })))),

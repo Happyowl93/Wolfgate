@@ -330,3 +330,16 @@ main.keyfocus .card.hot, main.keyfocus .guard.hot { box-shadow: 0 0 0 2px hsl(va
 }
 
 .fix b { color: var(--text); font-weight: 600; }
+
+.card.branch.compact { padding-top: 4px; padding-bottom: 4px; }
+.card .kind .needs {
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.card .kind .needs b { color: var(--text); font-weight: 600; }
