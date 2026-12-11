@@ -597,7 +597,9 @@ A director, an event or an admin tool commands a numob mob through `MobCommandSy
   target that is not valid.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
-- A move or retreat ends once the mob is there. Follow ends when the target is gone. An attack makes the target
+- A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
+  walking back. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails. Follow ends
+  when the target is gone. An attack makes the target
   known and hostile to the mob until it is down, then takes back aggro it added. Stand down drops the mob's aggro
   and holds its fight.
 - `MobCommandEndedEvent` is raised on the mob with the kind, issuer and why it ended (`Done`, `Expired`,
@@ -754,11 +756,10 @@ twitch:
 - Consider "Warn" and "Merciful" behaviours for intelligent mobs, each one switchable. Warn makes intelligent
   humanoids territorial. Merciful lets them spare players who stop attacking or run away, but they don't forgive a
   player who takes advantage of that mercy.
-- Consider preventing friendly fire on a mob's own allies.
 - Consider hive adaptation: hive bodies grow resistant to the damage type the hive takes most, until the player
   switches weapons.
-- Let humanoids use grenades (research gap 9): no kit gives any, there is no throw range, mobs don't throw one to
-  flush a target out of cover, and they never move away from a grenade.
+- Finish grenades (research gap 9): mobs throw one they find at a hidden hostile (`WGNumobGrenadeCompound`), but no
+  kit gives any, and they never move away from a live grenade. NPC crew do both (`WGCrewGrenadeSystem`, `BlastHeld`).
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids
   too, or at least a framework that lets devs add emotes and species sounds as barks.
 - Consider changing barks in vacuum: the Speech module turns them into whispers that carry about 2 tiles, so a fight

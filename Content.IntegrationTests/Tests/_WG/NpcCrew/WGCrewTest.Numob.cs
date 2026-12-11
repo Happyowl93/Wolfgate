@@ -37,6 +37,8 @@ public sealed partial class WGCrewTest
             Assert.That(SEntMan.HasComponent<MobSensesComponent>(hand), Is.True, "the Crew traits were not applied");
             Assert.That(SEntMan.GetComponent<MobMoraleComponent>(hand).CanSurrender, Is.False, "crew morale may surrender");
             Assert.That(Server.System<MobCommandSystem>().CanCommand(hand), Is.True, "a crewman can't be commanded");
+            var aim = SEntMan.GetComponent<MobAimComponent>(hand);
+            Assert.That(aim.ReactionMax + aim.ReactionSpread, Is.Zero, "numob's aim adds a reaction to the crew skill's fire delay");
         });
     }
 
@@ -202,6 +204,44 @@ public sealed partial class WGCrewTest
                 Assert.That(Server.System<MobCommandSystem>().Command(cow, MobCommand.MoveTo(west, 1f)), Is.True));
             await WaitUntil(() => Heading(west), 40, () => "the cow kept walking to the old point");
             await Server.WaitPost(() => SEntMan.GetComponent<HTNComponent>(cow).Enabled = false);
+        });
+    }
+
+    /// <summary>A move to a point walled off from the mob fails instead of lasting forever.</summary>
+    [Test]
+    public async Task MoveToAWalledOffPointFails()
+    {
+        var deck = await CreateDeck(new Vector2(300, 0), 11, gravity: true);
+        EntityUid cow = default;
+        var shut = new EntityCoordinates(deck, new Vector2(8.5f, 8.5f));
+        await StayAwake(async () =>
+        {
+            await Server.WaitAssertion(() =>
+            {
+                FillCrewTestAir(deck);
+                for (var x = 7; x <= 9; x++)
+                {
+                    for (var y = 7; y <= 9; y++)
+                    {
+                        if (x != 8 || y != 8)
+                            SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(x + 0.5f, y + 0.5f)));
+                    }
+                }
+
+                cow = SEntMan.SpawnAtPosition("MobCow", new EntityCoordinates(deck, new Vector2(1.5f)));
+                SEntMan.EnsureComponent<NumobComponent>(cow);
+                Assert.That(Server.System<MobCommandSystem>().Command(cow, MobCommand.MoveTo(shut, 1f)), Is.True);
+            });
+
+            await WaitUntil(() => Server.System<MobCommandSystem>().Kind(cow) == MobCommandKind.None, 300,
+                () => "the move to a walled-off point never ended");
+            await Server.WaitAssertion(() =>
+            {
+                var xforms = Server.System<SharedTransformSystem>();
+                var distance = (xforms.GetMapCoordinates(cow).Position - xforms.ToMapCoordinates(shut).Position).Length();
+                Assert.That(distance, Is.GreaterThan(1.5f), "the cow got into the walled-off tile");
+                SEntMan.GetComponent<HTNComponent>(cow).Enabled = false;
+            });
         });
     }
 

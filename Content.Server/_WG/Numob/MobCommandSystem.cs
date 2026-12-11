@@ -21,6 +21,9 @@ public sealed class MobCommandSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>How long a move, retreat or hold may have no path to its point before it fails.</summary>
+    public static readonly TimeSpan UnreachableTime = TimeSpan.FromSeconds(3);
     private TimeSpan _nextCheck;
 
     /// <summary>Mobs whose command changed, which drop their plan on the next update.</summary>
@@ -203,15 +206,28 @@ public sealed class MobCommandSystem : EntitySystem
         }
     }
 
-    /// <summary>Ends a move or retreat once there, an attack once the target is down and a follow once it is gone.</summary>
+    /// <summary>
+    /// Ends a move or retreat once there, a point the mob has long had no path to, an attack once the target is down
+    /// and a follow once it is gone.
+    /// </summary>
     private void Check(Entity<MobCommandComponent> ent)
     {
+        var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime;
         switch (ent.Comp.Kind)
         {
             case MobCommandKind.Move:
             case MobCommandKind.Retreat:
                 if (AtGoal(ent))
+                {
+                    MoveHome(ent);
                     End(ent, MobCommandEnd.Done);
+                }
+                else if (unreachable)
+                    End(ent, MobCommandEnd.Failed);
+                break;
+            case MobCommandKind.Hold:
+                if (unreachable && !AtGoal(ent))
+                    End(ent, MobCommandEnd.Failed);
                 break;
             case MobCommandKind.Follow:
                 if (ent.Comp.Target is not { } followed || TerminatingOrDeleted(followed) || !_mobState.IsAlive(followed))
@@ -224,6 +240,32 @@ public sealed class MobCommandSystem : EntitySystem
                     Mark(ent);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Notes whether the point of a move, retreat or hold has a path from the mob, from its command move's planning.
+    /// One without a path for <see cref="UnreachableTime"/> fails the command.
+    /// </summary>
+    public void SetReachable(EntityUid mob, bool reachable)
+    {
+        if (!TryComp<MobCommandComponent>(mob, out var comp)
+            || comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold))
+            return;
+
+        if (reachable)
+            comp.Unreachable = TimeSpan.Zero;
+        else if (comp.Unreachable == TimeSpan.Zero)
+            comp.Unreachable = _timing.CurTime;
+    }
+
+    /// <summary>Makes the point a mob was sent to its new leash home, so it stays there instead of walking back.</summary>
+    private void MoveHome(Entity<MobCommandComponent> ent)
+    {
+        if (!TryComp<MobLeashComponent>(ent, out var leash) || !ent.Comp.Point.IsValid(EntityManager))
+            return;
+
+        leash.Home = ent.Comp.Point;
+        leash.HomeGrid = _transform.GetGrid(ent.Comp.Point);
     }
 
     /// <summary>Makes the attack target known to the mob and hostile to it, even for a mob that would rather flee.</summary>
@@ -251,6 +293,7 @@ public sealed class MobCommandSystem : EntitySystem
         ent.Comp.Issuer = null;
         ent.Comp.Aggro = false;
         ent.Comp.Until = TimeSpan.Zero;
+        ent.Comp.Unreachable = TimeSpan.Zero;
 
         var ev = new MobCommandEndedEvent(kind, issuer, reason);
         RaiseLocalEvent(ent, ref ev);

@@ -2,7 +2,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Keeps a mob within a range of the spot it first stood on.</summary>
+/// <summary>Keeps a mob within a range of its home: where it first stood, or where a command last sent it.</summary>
 [RegisterComponent]
 public sealed partial class MobLeashComponent : Component
 {
@@ -14,11 +14,14 @@ public sealed partial class MobLeashComponent : Component
     [DataField]
     public bool Hard;
 
-    /// <summary>The grid the mob first stood on. Tiles of any other grid are outside the leash.</summary>
+    /// <summary>The grid of <see cref="Home"/>. Tiles of any other grid are outside the leash.</summary>
     [ViewVariables]
     public EntityUid? HomeGrid;
 
-    /// <summary>Set once, on the grid or map the mob first stood on.</summary>
+    /// <summary>
+    /// Set on the grid or map the mob first stood on, then moved to the point of each move or retreat command it
+    /// finishes.
+    /// </summary>
     [ViewVariables]
     public EntityCoordinates Home = EntityCoordinates.Invalid;
 }

@@ -104,9 +104,7 @@ public sealed partial class WGCrewWeaponSystem
             weapon.NextCheck = now + TimeSpan.FromSeconds(0.5 * (1 + 0.5 * _random.NextFloat()));
             if (HasComp<ActorComponent>(uid) || !_mobs.IsAlive(uid))
                 continue;
-            // Components made before the skill changed keep up; new ones start with it (OnRangedInit).
-            if (TryComp<Content.Server.NPC.Components.NPCRangedCombatComponent>(uid, out var ranged) && TryComp<WGCrewComponent>(uid, out var shooter))
-                ranged.ShootDelay = WGCrewSkills.Of(shooter).ShootDelay;
+            // The fire delay is the skill's, set as each fight's ranged component starts (OnRangedInit).
             // An attack command sends him after its target whatever his rules say.
             var ordered = _commands.AttackTarget(uid);
             if (TryComp<HTNComponent>(uid, out var plan)

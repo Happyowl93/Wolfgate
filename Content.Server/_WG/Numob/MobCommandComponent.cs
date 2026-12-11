@@ -39,6 +39,10 @@ public sealed partial class MobCommandComponent : Component
     /// <summary>Whether the attack target was given the mob as aggro, to take back when the command ends.</summary>
     [ViewVariables]
     public bool Aggro;
+
+    /// <summary>Since when the point has had no path from the mob. Zero while it has one.</summary>
+    [ViewVariables]
+    public TimeSpan Unreachable;
 }
 
 /// <summary>What a commanded mob is told to do.</summary>
@@ -80,7 +84,7 @@ public enum MobCommandEnd : byte
     /// <summary>Its issuer or another system cleared it.</summary>
     Cleared,
 
-    /// <summary>The mob died or the follow target is gone.</summary>
+    /// <summary>The mob died, the follow target is gone or the point can't be reached.</summary>
     Failed,
 }
 

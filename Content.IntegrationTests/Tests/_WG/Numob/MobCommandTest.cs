@@ -40,7 +40,8 @@ public sealed class MobCommandTest
             var commands = entMan.System<MobCommandSystem>();
             mob = entMan.SpawnEntity(Mob, map.GridCoords);
             entMan.EnsureComponent<NumobComponent>(mob);
-            point = map.GridCoords.Offset(new Vector2(6f, 0f));
+            // Off the grid, so the point operator walks there directly instead of waiting on a path.
+            point = new EntityCoordinates(map.MapUid, new Vector2(6f, 0f));
 
             Assert.That(commands.Command(mob, MobCommand.MoveTo(point, 1f, issuer: "test")), "a numob mob refused a move");
             Assert.That(commands.TryGetCommand(mob, out var kind, out var issuer));
@@ -70,6 +71,8 @@ public sealed class MobCommandTest
         {
             var commands = server.EntMan.System<MobCommandSystem>();
             Assert.That(commands.TryGetCommand(mob, out _, out _), Is.False, "the move did not end once there");
+            Assert.That(server.EntMan.GetComponent<MobLeashComponent>(mob).Home, Is.EqualTo(point),
+                "the point the move ended at is not the mob's new home");
         });
 
         await pair.CleanReturnAsync();

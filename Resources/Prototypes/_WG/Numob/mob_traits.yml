@@ -181,10 +181,11 @@
   - type: MobLeash
     range: 25
   - type: MobWindowCare
+  # No reaction: a crewman's fire delay is his skill's (WGCrewSkills), set as each fight's ranged combat starts.
   - type: MobAim
-    reactionMin: 0.2
-    reactionMax: 0.3
-    reactionSpread: 0.15
+    reactionMin: 0
+    reactionMax: 0
+    reactionSpread: 0
     missStart: 0.5
     missEnd: 0.1
     rampTime: 2
