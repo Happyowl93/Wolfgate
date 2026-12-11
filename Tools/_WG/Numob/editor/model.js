@@ -96,27 +96,90 @@ export function missing(needs, components) {
   return (needs || []).find((c) => !components.has(c)) || null;
 }
 
-/** Why a branch can never run for a mob with only these components, or null when it can. */
-export function whyDead(state, branch, components, live = new Map()) {
+/** Whether the node leaves the field at its default. */
+export function isDefault(spec, node, name) {
+  const field = fieldOf(spec, name);
+  return !!field && (!(name in node) || same(node[name], field.default));
+}
+
+/** The blackboard keys a node uses: { field, role, value, named }, named when the node sets the field itself. */
+export function nodeKeys(schema, node) {
+  const spec = schema.nodes[node[TYPE]];
+  return ((spec && spec.keys) || [])
+    .map((key) => ({ ...key, value: valueOf(spec, node, key.field), named: key.field in node }))
+    .filter((key) => key.value);
+}
+
+/** Every use of each key in the files: key → { writes, reads }, each a list of { compound, type }. */
+export function keyUses(state) {
+  const uses = new Map();
+  for (const compound of state.compounds.values()) {
+    for (const branch of compound.data.branches || []) {
+      for (const { node } of branchNodes(branch)) {
+        for (const key of nodeKeys(state.schema, node)) {
+          if (!uses.has(key.value)) uses.set(key.value, { writes: [], reads: [] });
+          const entry = { compound: compound.id, type: node[TYPE] };
+          if (key.role !== "read") uses.get(key.value).writes.push(entry);
+          if (key.role !== "write") uses.get(key.value).reads.push(entry);
+        }
+      }
+    }
+  }
+  return uses;
+}
+
+/** The traits whose components include the component. */
+export function traitsGiving(state, component) {
+  return [...state.traits.values()].filter((t) => (t.components || []).some((c) => c && c.type === component)).map((t) => t.id).sort();
+}
+
+/**
+ * Why a branch can never run for a mob with only these components, or null when it can: { node, lacks } for a node
+ * that needs components the mob lacks, or { subtree, lacks } for a subtree with no branch it can run, where lacks
+ * holds every component whose absence stops one of the subtree's branches.
+ */
+export function deadReason(state, branch, components, live = new Map(), seen = new Set()) {
+  const lacking = (node) => {
+    const lacks = (nodeNeeds(state.schema, node) || []).filter((c) => !components.has(c));
+    return lacks.length ? { node: node[TYPE], lacks } : null;
+  };
   for (const condition of branch.preconditions || []) {
-    const lack = missing(nodeNeeds(state.schema, condition), components);
-    if (lack) return `${condition[TYPE]} needs ${lack}`;
+    const reason = lacking(condition);
+    if (reason) return reason;
   }
   for (const task of branch.tasks || []) {
     if (task[TYPE] === "HTNCompoundTask") {
-      if (!isLive(state, task.task, components, live)) return `no branch of ${task.task} can run`;
-      continue;
+      if (isLive(state, task.task, components, live)) continue;
+      const lacks = new Set();
+      if (!seen.has(task.task)) {
+        const inner = new Set([...seen, task.task]);
+        for (const sub of state.compounds.get(task.task)?.data.branches || []) {
+          for (const c of deadReason(state, sub, components, live, inner)?.lacks || []) lacks.add(c);
+        }
+      }
+      return { subtree: task.task, lacks: [...lacks].sort() };
     }
     for (const condition of task.preconditions || []) {
-      const lack = missing(nodeNeeds(state.schema, condition), components);
-      if (lack) return `${condition[TYPE]} needs ${lack}`;
+      const reason = lacking(condition);
+      if (reason) return reason;
     }
     if (task.operator) {
-      const lack = missing(nodeNeeds(state.schema, task.operator), components);
-      if (lack) return `${task.operator[TYPE]} needs ${lack}`;
+      const reason = lacking(task.operator);
+      if (reason) return reason;
     }
   }
   return null;
+}
+
+/** Why a branch can never run for a mob with only these components, as text, or null when it can. */
+export function whyDead(state, branch, components, live = new Map()) {
+  return reasonText(deadReason(state, branch, components, live));
+}
+
+/** A deadReason as text, or null. */
+export function reasonText(reason) {
+  if (!reason) return null;
+  return reason.subtree ? `no branch of ${reason.subtree} can run` : `${reason.node} needs ${reason.lacks[0]}`;
 }
 
 /** Whether any branch of the compound can run for a mob with only these components. */
@@ -157,18 +220,8 @@ export function* branchNodes(branch) {
 /** Blackboard keys some node in the tree fills, plus the keys the game sets itself. */
 export function knownKeys(state) {
   const keys = new Set(state.schema.knownKeys);
-  for (const compound of state.compounds.values()) {
-    for (const branch of compound.data.branches || []) {
-      for (const { node } of branchNodes(branch)) {
-        const spec = state.schema.nodes[node[TYPE]];
-        for (const key of (spec && spec.keys) || []) {
-          if (key.role !== "read") {
-            const value = valueOf(spec, node, key.field);
-            if (value) keys.add(value);
-          }
-        }
-      }
-    }
+  for (const [key, uses] of keyUses(state)) {
+    if (uses.writes.length) keys.add(key);
   }
   return keys;
 }

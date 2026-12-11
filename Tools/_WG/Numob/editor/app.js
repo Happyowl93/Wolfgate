@@ -421,7 +421,78 @@ function plainComment(id) {
 
 function chip(entry) {
   const [name, lacking] = Array.isArray(entry) ? entry : [entry, false];
-  return h("span", { class: `chip${lacking ? " missing" : ""}`, title: lacking ? `${ui.family} lacks ${name}` : "needs this component" }, name);
+  return h("span", { class: `chip${lacking ? " missing" : ""}`, title: lacking ? lackText(name) : "needs this component" }, name);
+}
+
+/** Where a component the checked family lacks would come from. */
+function giver(component) {
+  const traits = m.traitsGiving(state, component);
+  if (!traits.length) return "no trait gives it";
+  return `trait ${traits.slice(0, 3).join(" or ")}${traits.length > 3 ? ` or ${traits.length - 3} more` : ""}`;
+}
+
+function lackText(component) {
+  return `${ui.family} lacks ${component}: ${giver(component)}.`;
+}
+
+/** What would let the checked family run a branch it never runs. */
+function fixLines(reason) {
+  const head = reason.subtree
+    ? reason.lacks.length ? `No branch of ${reason.subtree} can run; each needs one of:` : `No branch of ${reason.subtree} can run.`
+    : `${ui.family} lacks:`;
+  return h("div", { class: "fix" }, h("div", null, head),
+    reason.lacks.map((c) => h("div", null, h("b", null, c), ` · ${giver(c)}`)));
+}
+
+let keyIndex = new Map();
+let hotKey = null;
+
+function hue(text) {
+  let n = 0;
+  for (const ch of text) n = (n * 31 + ch.charCodeAt(0)) % 360;
+  return n;
+}
+
+/** Where a key gets its value, for a key chip's tooltip. */
+function keySources(key) {
+  const writers = [...new Set((keyIndex.get(key)?.writes || []).map((w) => `${w.compound} (${short(w.type)})`))];
+  const lines = [];
+  if (state.schema.knownKeys.includes(key)) lines.push("The game sets it.");
+  if (writers.length) lines.push("Set in:", ...writers.slice(0, 10).map((w) => `  ${w}`), ...(writers.length > 10 ? [`  and ${writers.length - 10} more`] : []));
+  if (!lines.length) lines.push("Nothing sets it.");
+  return lines.join("\n");
+}
+
+/** A chip for a blackboard key: filled when the node sets it, outlined when it reads it. */
+function keyChip(key) {
+  const verb = key.role === "read" ? "reads" : key.role === "write" ? "sets" : "reads and sets";
+  return h("span", {
+    class: `key ${key.role}`,
+    "data-key": key.value,
+    style: `--hue:${hue(key.value)}`,
+    title: `${key.field} ${verb} ${key.value}\n${keySources(key.value)}`,
+  }, key.value);
+}
+
+/** The keys a node names itself, as chips; keys left at their defaults only light up on hover. */
+function keyChips(node) {
+  return m.nodeKeys(state.schema, node).filter((k) => k.named).map(keyChip);
+}
+
+function keysOf(node) {
+  return m.nodeKeys(state.schema, node).map((k) => k.value).join(" ");
+}
+
+/** Marks every chip, card and condition that uses the key. */
+function highlight(key) {
+  hotKey = key;
+  const main = $("main");
+  main.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
+  main.classList.toggle("keyfocus", !!key);
+  if (!key) return;
+  main.style.setProperty("--hot", hue(key));
+  const k = CSS.escape(key);
+  main.querySelectorAll(`.key[data-key="${k}"], [data-keys~="${k}"]`).forEach((el) => el.classList.add("hot"));
 }
 
 function show(kind, id) {
@@ -431,13 +502,16 @@ function show(kind, id) {
   $("main").scrollTo(0, 0);
 }
 
-/** The few set fields that tell nodes of one type apart, as short text. */
+/** The fields a node sets away from their defaults, as short text; its keys show as chips instead. */
 function fieldText(node) {
+  const spec = state.schema.nodes[node[T]];
+  const keyFields = new Set((spec?.keys || []).map((k) => k.field));
   const parts = [];
   for (const [name, value] of Object.entries(node)) {
-    if (name === T || name === "invert") continue;
+    if (name === T || name === "invert" || keyFields.has(name) || spec && m.isDefault(spec, node, name)) continue;
     if (value === true) parts.push(name);
     else if (value === false) parts.push(`no ${name}`);
+    else if (value === null) parts.push(`${name} none`);
     else if (Array.isArray(value)) parts.push(`${name} ${value.map((v) => (typeof v === "object" ? v.type || "…" : v)).join(", ")}`);
     else if (value && typeof value === "object") parts.push(`${name} …`);
     else parts.push(`${name} ${value}`);
@@ -453,11 +527,12 @@ function guardRow(loc, condition, components) {
   const known = !!state.schema.nodes[condition[T]];
   return h("div", {
     class: `guard${samePick(loc) ? " picked" : ""}${lacks ? " lacks" : ""}${known ? "" : " unknown"}`,
-    title: `${condition[T]}\n${summary(condition[T])}${lacks ? `\n${ui.family} lacks ${lacks}` : ""}`,
+    title: `${condition[T]}\n${summary(condition[T])}${lacks ? `\n${lackText(lacks)}` : ""}`,
+    "data-keys": keysOf(condition),
     onclick: (e) => choose(loc, e),
     ...dragProps(loc),
-  }, h("span", { class: "if" }, condition.invert ? "if not" : "if"), " ", short(condition[T]),
-  fieldText(condition) ? h("small", null, ` ${fieldText(condition)}`) : null);
+  }, h("span", { class: "if" }, condition.invert ? "if not" : "if"), " ", h("span", { class: "label" }, short(condition[T])),
+  keyChips(condition), fieldText(condition) ? h("small", null, ` ${fieldText(condition)}`) : null);
 }
 
 function compoundCard(id, path) {
@@ -486,7 +561,8 @@ function branchKids(id, path, ancestors, components) {
 
 function branchNode(id, b, path, branch, ancestors, components, live) {
   const loc = { kind: "branch", compound: id, b, path };
-  const why = components ? m.whyDead(state, branch, components, live) : null;
+  const reason = components ? m.deadReason(state, branch, components, live) : null;
+  const why = m.reasonText(reason);
   const folded = ui.folded.has(path);
   const tasks = branch.tasks || [];
   const card = h("div", {
@@ -500,7 +576,8 @@ function branchNode(id, b, path, branch, ancestors, components, live) {
     h("button", { class: "fold", title: folded ? "Show the steps" : "Hide the steps", onclick: (e) => { e.stopPropagation(); toggle(ui.folded, path); } }, folded ? `▸ ${tasks.length}` : "▾")),
   (branch.preconditions || []).length
     ? branch.preconditions.map((c, i) => guardRow({ kind: "cond", compound: id, b, t: null, c: i, path }, c, components))
-    : h("div", { class: "guard always" }, "always"));
+    : h("div", { class: "guard always" }, "always"),
+  reason ? fixLines(reason) : null);
 
   if (folded) return h("div", { class: "tnode" }, card);
   // The add button shows on the selected branch and on an empty one; the inspector has it for every branch.
@@ -538,10 +615,11 @@ function taskNode(id, b, t, path, task, ancestors, components) {
     onclick: (e) => choose(loc, e),
     "data-path": path,
     title: `${operator[T] || "no action"}\n${summary(operator[T])}`,
+    "data-keys": keysOf(operator),
     ...dragProps(loc),
   },
   h("div", { class: "kind" }, h("span", { class: "idx" }, t + 1), " action"),
-  h("div", { class: "name" }, short(operator[T])),
+  h("div", { class: "name" }, short(operator[T]), " ", keyChips(operator)),
   fieldText(operator) ? h("div", { class: "fieldtext" }, fieldText(operator)) : null,
   (task.preconditions || []).map((c, i) => guardRow({ kind: "cond", compound: id, b, t, c: i, path }, c, components)),
   needs.length ? h("div", { class: "chips" }, needs.map((c) => chip([c, components && !components.has(c)]))) : null));
@@ -717,6 +795,7 @@ function inspector() {
     return [
       h("h3", null, "Inspector"),
       h("p", { class: "doc" }, "Click a card to edit it. Drag cards to reorder them: drop a step on a branch to move it there, or a condition on a branch or step to make it guard that."),
+      h("p", { class: "doc" }, "Blackboard keys show as coloured chips: filled where a node sets the key, outlined where it reads it. Point at one to light up every use of that key in view; its tooltip lists where the key is set."),
       h("p", { class: "doc" }, "Keys: Delete removes, Alt+↑/↓ moves, Ctrl+D duplicates, Ctrl+Z undoes, Ctrl+S saves, Esc clears the selection."),
     ];
   }
@@ -750,12 +829,14 @@ function inspector() {
   }
 
   if (loc.kind === "branch") {
-    const why = components ? m.whyDead(state, item, components) : null;
+    const reason = components ? m.deadReason(state, item, components) : null;
+    const why = m.reasonText(reason);
     return [
       h("h3", null, `Branch ${loc.b}`),
       sharedNote(loc),
       h("p", { class: "doc" }, "Runs its steps in order when every condition passes and no branch above it can run."),
       components ? h("p", { class: why ? "why" : "ok" }, why ? `${ui.family} never runs this: ${why}.` : `${ui.family} can run this.`) : null,
+      reason ? fixLines(reason) : null,
       h("div", { class: "row" },
         button("+ condition", () => addCondition(loc, item)),
         button("+ action", () => pickNode("operator", (type) => edit(loc.compound, () => (item.tasks ||= []).push({ [T]: "HTNPrimitiveTask", operator: m.newNode(state.schema, type) })))),
@@ -880,6 +961,7 @@ function render() {
   if (ui.pick && !itemOf(ui.pick)) ui.pick = null;
   const main = $("main");
   const [left, top] = [main.scrollLeft, main.scrollTop];
+  keyIndex = m.keyUses(state);
 
   $("family").replaceChildren(h("option", { value: "" }, "(none)"),
     ...[...state.families.keys()].sort().map((f) => h("option", { value: f, selected: f === ui.family }, f)));
@@ -888,6 +970,7 @@ function render() {
   main.replaceChildren(...[ui.view.kind === "family" ? familyView(ui.view.id) : treeView(ui.view.id)].flat(Infinity).filter(Boolean));
   main.scrollLeft = left;
   main.scrollTop = top;
+  if (hotKey) highlight(hotKey);
 
   const problems = m.validate(state);
   const errors = problems.filter((p) => p.level === "error").length;
@@ -919,6 +1002,11 @@ $("main").addEventListener("click", (e) => {
   ui.pick = null;
   render();
 });
+$("main").addEventListener("mouseover", (e) => {
+  const key = e.target.closest(".key")?.dataset.key || null;
+  if (key !== hotKey) highlight(key);
+});
+$("main").addEventListener("mouseleave", () => highlight(null));
 $("main").addEventListener("wheel", (e) => {
   if (!e.ctrlKey) return;
   e.preventDefault();

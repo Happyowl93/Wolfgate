@@ -294,3 +294,39 @@ dialog .item.lacks { opacity: .55; }
 dialog form { display: grid; grid-template-columns: max-content 1fr; gap: 8px; align-items: center; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 dialog pre { white-space: pre-wrap; background: var(--chip); padding: 8px; border-radius: 5px; max-height: 50vh; overflow: auto; }
+
+/* ---------- blackboard keys ---------- */
+
+:root { --key-text: 38%; --key-fill: 86%; }
+@media (prefers-color-scheme: dark) { :root { --key-text: 74%; --key-fill: 30%; } }
+
+.key {
+  display: inline-block;
+  margin: 1px 2px 0 0;
+  padding: 0 6px;
+  border: 1px solid hsl(var(--hue) 55% var(--key-text));
+  border-radius: 4px;
+  color: hsl(var(--hue) 60% var(--key-text));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.key.write { background: hsl(var(--hue) 45% var(--key-fill)); color: var(--text); }
+.key.both { border-style: dashed; }
+.guard .label { margin-right: 3px; }
+
+main.keyfocus .key:not(.hot) { opacity: .3; }
+.key.hot { outline: 2px solid hsl(var(--hue) 70% var(--key-text)); outline-offset: 1px; }
+main.keyfocus .card.hot, main.keyfocus .guard.hot { box-shadow: 0 0 0 2px hsl(var(--hot) 60% var(--key-text)); }
+
+.fix {
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-left: 2px solid var(--bad);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fix b { color: var(--text); font-weight: 600; }
