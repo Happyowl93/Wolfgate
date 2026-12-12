@@ -210,7 +210,7 @@ public sealed class WGCrewMedicTest
         var medics = em.System<WGCrewMedicSystem>();
         await server.WaitAssertion(() =>
         {
-            var blocked = em.SpawnEntity("MobHuman", scene.Corner);
+            var blocked = em.SpawnAttachedTo("MobHuman", scene.Corner);
             foreach (var patient in new[] { blocked, scene.Patient })
             {
                 var torso = Part(em, patient, BodyPartType.Torso);

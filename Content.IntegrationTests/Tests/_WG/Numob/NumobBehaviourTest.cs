@@ -72,7 +72,7 @@ public sealed class NumobBehaviourTest
         {
             NumobTestKit.Floor(pair, map, 8, 8);
             var mob = NumobTestKit.Mob(em, "SojournMobTahca", NumobTestKit.Tile(map, 2, 2), awake: true);
-            var visitor = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 3, 2));
+            var visitor = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 3, 2));
             var senses = em.GetComponent<MobSensesComponent>(mob);
             var wary = em.GetComponent<MobWaryComponent>(mob);
             var system = em.System<MobWarySystem>();
@@ -98,7 +98,7 @@ public sealed class NumobBehaviourTest
             wary.StateSince = intruder.LastSeen;
             senses.Known.Add(new MobKnownHostile
             {
-                Uid = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 4, 2)),
+                Uid = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 4, 2)),
                 Visible = true,
                 Position = NumobTestKit.Tile(map, 4, 2),
                 LastSeen = now,

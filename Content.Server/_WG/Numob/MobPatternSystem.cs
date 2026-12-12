@@ -159,7 +159,7 @@ public sealed class MobPatternSystem : EntitySystem
                 return HTNOperatorStatus.Continuing;
 
             if (current.Telegraph is { } cue)
-                Spawn(cue, Transform(owner).Coordinates);
+                EntityManager.SpawnAttachedTo(cue, Transform(owner).Coordinates);
             if (current.Sound is { } sound)
                 _audio.PlayPvs(sound, owner);
             if (current.Windup > TimeSpan.Zero)
@@ -173,7 +173,7 @@ public sealed class MobPatternSystem : EntitySystem
         if (selected != null && !_abilities.TryAbility(owner, target, selected))
             return HTNOperatorStatus.Failed;
         if (current.Effect is { } effect)
-            Spawn(effect, Transform(owner).Coordinates);
+            EntityManager.SpawnAttachedTo(effect, Transform(owner).Coordinates);
 
         var hold = CompOrNull<FaunaAbilitiesComponent>(owner)?.HoldUntil ?? TimeSpan.Zero;
         state.Ready = (hold > now ? hold : now) + current.Recovery;

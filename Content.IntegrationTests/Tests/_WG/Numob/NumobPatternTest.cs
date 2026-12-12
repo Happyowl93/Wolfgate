@@ -287,7 +287,7 @@ public sealed class NumobPatternTest
         {
             NumobTestKit.Floor(pair, map, 16, 16);
             king = NumobTestKit.Mob(em, "WGPatternKing", NumobTestKit.Tile(map, 8, 8));
-            var target = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 10, 8));
+            var target = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 10, 8));
             NumobTestKit.Freeze(em, timing, king, target);
             var state = em.GetComponent<MobPatternComponent>(king);
             var system = em.System<MobPatternSystem>();
