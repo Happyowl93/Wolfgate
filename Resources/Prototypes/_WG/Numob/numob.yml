@@ -438,7 +438,7 @@
             min: 1
             max: 2
 
-# Treat wounds outside combat. Only carried supplies are eligible before the fallback.
+# Treat wounds outside combat using carried supplies, then nearby loose supplies, then the fallback.
 - type: htnCompound
   id: WGNumobCalmTreatCompound
   branches:
@@ -450,7 +450,7 @@
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobFindItemOperator
-            sources: Carried
+            sources: All
             whitelist:
               components:
               - Healing

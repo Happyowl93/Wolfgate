@@ -598,9 +598,9 @@ It is not `MobSensesSystem.Brace`, which only sharpens a mob's senses after a re
 **MobItemUse** - picks up and uses healing items, and grenades found within `searchRange`.
 
 - `treats`, `treatGap` - whether and how often it treats its own wounds in a fight.
-- `treatsCalm`, `calmTreatGap` (8) - out of a fight it treats its own wounds with medicine it carries
-  (`WGNumobCalmTreatCompound`). `conjureTreatment` lists medicine it is treated with from supplies off the map when
-  it carries none that helps (CrewBody).
+- `treatsCalm`, `calmTreatGap` (8) - outside combat, `WGNumobCalmTreatCompound` checks carried medicine first,
+  then looks for a useful loose item in sight within `searchRange` (6 tiles by default). Crew use the supplies
+  listed in `conjureTreatment` as a fallback. Self-treatment selects a compatible wound independently of combat aim.
 
 **Grenades** (`MobGrenadeSystem`, task `MobGrenadeOperator`) - a mob throws a grenade it carries, or one it picked up,
 at a hostile it lost sight of `minUnseen` seconds ago, to the tile nearest where it last saw it that has a clear line

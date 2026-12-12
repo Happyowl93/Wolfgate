@@ -71,7 +71,7 @@
     markerSlots: []
     drawSlots: [ back, suitstorage, belt, pocket1, pocket2 ]
     prefersGuns: true
-  # Out of a fight he patches up his own wounds every 8 seconds, with medicine from nowhere when he carries none.
+  # Out of combat, use carried or loose medicine before the free fallback.
   - type: MobItemUse
     treatsCalm: true
     conjureTreatment: [ Gauze, Brutepack, MedicatedSuture, RegenerativeMesh ]

@@ -1,13 +1,19 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob;
 using Content.Server.Damage.Systems;
 using Content.Server.NPC.HTN;
+using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
 using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
+using Content.Shared.Stacks;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
@@ -15,6 +21,39 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>A wounded Reaver uses real gauze off the deck before the free treatment fallback.</summary>
+    [TestCase(BodyPartType.Torso)]
+    [TestCase(BodyPartType.Arm)]
+    public async Task ReaverUsesLooseGauze(BodyPartType site)
+    {
+        var deck = await CreateDeck(new Vector2(60, 40), 11, gravity: true);
+        EntityUid crew = default, gauze = default, part = default;
+        var count = 0;
+        await Server.WaitAssertion(() =>
+        {
+            FillCrewTestAir(deck);
+            crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                new EntityCoordinates(deck, new Vector2(2.5f)), "reavers", "WGCrewPirateHand",
+                "WGMobCrewBodyHuman", profile: "WGCrewProfilePirate")!.Value;
+            SEntMan.GetComponent<HTNComponent>(crew).SleepPlayerCheckRangeOverride = 1000f;
+            gauze = SEntMan.SpawnAtPosition("Gauze", new EntityCoordinates(deck, new Vector2(5.5f, 2.5f)));
+            count = SEntMan.GetComponent<StackComponent>(gauze).Count;
+            part = Server.System<SharedBodySystem>().GetBodyChildrenOfType(crew, site).First().Id;
+        });
+        // Let the deck's navigation mesh settle before the injury.
+        await RunTicks(Ticks(1));
+        await Server.WaitAssertion(() =>
+        {
+            var wound = new DamageSpecifier { DamageDict = { ["Slash"] = 12 } };
+            Assert.That(Server.System<WoundDamageRoutingSystem>().TryApplyPartDamage(crew, part, wound,
+                ignoreResistances: true), Is.True);
+            Assert.That(Server.System<WoundBleedingSystem>().GetPartRate(part), Is.GreaterThan(0f));
+        });
+
+        await WaitUntil(() => SEntMan.GetComponent<StackComponent>(gauze).Count < count
+            && Server.System<WoundBleedingSystem>().GetPartRate(part) == 0f, Ticks(14), () => Describe(crew));
+    }
+
     /// <summary>A crewman with nothing in hand or slot to fight with picks up a loaded gun lying near.</summary>
     [Test]
     public async Task UnarmedCrewPickUpLoadedGun()

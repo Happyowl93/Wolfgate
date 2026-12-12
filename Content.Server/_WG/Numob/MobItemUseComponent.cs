@@ -30,7 +30,7 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public TimeSpan TreatGap;
 
-    /// <summary>Whether the mob treats its own wounds out of a fight, with medicine it carries.</summary>
+    /// <summary>Whether the mob treats its own wounds out of a fight with carried or nearby medicine.</summary>
     [DataField]
     public bool TreatsCalm;
 
@@ -39,8 +39,7 @@ public sealed partial class MobItemUseComponent : Component
     public TimeSpan CalmTreatGap = TimeSpan.FromSeconds(8);
 
     /// <summary>
-    /// A cheat for mobs whose balance counts on healing for free: out of a fight, with no medicine of its own that
-    /// helps, the mob is treated with the first of these that heals its wounds, from supplies kept off the map.
+    /// When no carried or nearby medicine helps outside combat, use the first suitable supply from this list off the map.
     /// </summary>
     [DataField]
     public List<EntProtoId> ConjureTreatment = new();

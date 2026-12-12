@@ -415,6 +415,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`.github/workflows/wg-modules.yml`](../../../.github/workflows/wg-modules.yml): fails on any problem the behaviour editor's Problems tab would list
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
+- [`Content.Server/_Onyx/Wounds/WoundHealingSystem.cs`](../../_Onyx/Wounds/WoundHealingSystem.cs): Let automatic self-treatment resolve a wound independently of the NPC's combat aim.
 - [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
   - retain diagnostics and path failures on the planning attempt
   - allocate diagnostics only when requested
