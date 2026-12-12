@@ -259,6 +259,8 @@ public sealed partial class NumobSystem : EntitySystem
         if (!ent.Comp.TraitsApplied)
             return;
 
+        // Shut operators down while their dependencies still exist, even if the new family uses this root.
+        EntityManager.System<MobJobSystem>().DropPlan(ent);
         var removed = new MobTraitsRemovedEvent();
         RaiseLocalEvent(ent, ref removed);
 
@@ -413,6 +415,10 @@ public sealed partial class NumobSystem : EntitySystem
 
         RemoveTraits(ent);
         ApplyTraits(ent);
+        if (TryComp<HTNComponent>(ent, out var htn))
+            SyncVision(ent, htn);
+        if (TryComp<MobLeashComponent>(ent, out var leash))
+            TrySetHome(ent, leash);
     }
 
     /// <summary>
@@ -443,6 +449,16 @@ public sealed partial class NumobSystem : EntitySystem
         {
             if (!added.Contains(name) && !HasComp(ent, _factory.GetRegistration(name).Type))
                 return false;
+        }
+
+        // Slot ownership can change even when both sets use exactly the same components.
+        foreach (var old in ent.Comp.ActiveTraits)
+        {
+            if (!plan.Traits.Contains(old) && _proto.TryIndex(old, out var trait) && trait.Slots.Count > 0)
+            {
+                EntityManager.System<MobJobSystem>().DropPlan(ent);
+                break;
+            }
         }
 
         // As when the traits went on, a component the mob had from elsewhere keeps its values, and so does its

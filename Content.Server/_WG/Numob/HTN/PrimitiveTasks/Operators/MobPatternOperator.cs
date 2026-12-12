@@ -20,5 +20,12 @@ public sealed partial class MobPatternOperator : MobOperator
         CancellationToken cancelToken) =>
         Task.FromResult<(bool, Dictionary<string, object>?)>((Tick(blackboard, true) != HTNOperatorStatus.Failed, null));
 
+    public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
+    {
+        if (status != HTNOperatorStatus.Finished)
+            _entities.System<MobPatternSystem>().Interrupt(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        base.TaskShutdown(blackboard, status);
+    }
+
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime) => Tick(blackboard, false);
 }

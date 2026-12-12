@@ -15,9 +15,11 @@ public sealed class HTNPlanJob : Job<HTNPlan>
     private readonly HTNTask _rootTask;
     private NPCBlackboard _blackboard;
 
-    // WOLFGATE(Numob) START: capture actual planner rejections only for watched actors
+    // WOLFGATE(Numob) START: retain diagnostics and path failures on the planning attempt
     internal Dictionary<(string Compound, int Branch), string>? WgRejections;
     private string? _wgFailedCondition;
+    internal List<Content.Server._WG.Numob.MobPathFailure>? WgPathFailures;
+    internal Content.Server._WG.Numob.MobCommandFailure? WgCommandFailure;
     // WOLFGATE END
 
     private IPrototypeManager _protoManager;

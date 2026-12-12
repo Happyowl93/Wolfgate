@@ -88,6 +88,10 @@ public sealed partial class WGCrewLifeTest
             Assert.That(outfits.TryFindPiece(janitor, out var piece, out var slot, out _), Is.True, "He goes for his own shoes.");
             Assert.That(piece, Is.EqualTo(shoes.Value));
             Assert.That(slot, Is.EqualTo("shoes"));
+            Assert.That(entMan.System<WGCrewSleepSystem>().StaysAwake(janitor), Is.True);
+            Assert.That(inventory.TryEquip(janitor, piece, slot, silent: true, force: true));
+            Assert.That(outfits.Wear(janitor, piece, slot), Is.False, "A stale walk cannot take an equipped item.");
+            Assert.That(inventory.TryUnequip(janitor, slot, silent: true, force: true));
             Assert.That(outfits.Wear(janitor, piece, slot), Is.True, "He takes them from where they lie.");
             Assert.That(inventory.TryGetSlotEntity(janitor, "shoes", out var worn) && worn == shoes, Is.True, "And puts them back on.");
         });
@@ -138,7 +142,7 @@ public sealed partial class WGCrewLifeTest
             entMan.System<TagSystem>().AddTag(pen, "Trash");
 
             var errands = entMan.System<MobErrandSystem>();
-            errands.Claim(first, pen, System.TimeSpan.FromMinutes(1));
+            Assert.That(errands.TryClaim(first, pen, System.TimeSpan.FromMinutes(1)), Is.True);
             Assert.That(WGCrewTree.RunBranch<MobTakeItemOperator>(entMan, second, "WGCrewJanitorCompound"), Is.Null,
                 "The pen another janitor is after is left to him.");
             errands.Release(first, pen);

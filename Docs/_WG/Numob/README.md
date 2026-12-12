@@ -304,7 +304,7 @@ or `family:` (forces a family). Or write the component value on the prototype, w
 Check the result in game with `numob <uid>`. Before writing a family, read a live mob's faction and root task:
 Faction `Xeno` also holds spiders and Fervidus life, which is why the Xenos family matches by parent only.
 
-## Trying the three examples
+## Trying the examples
 
 Spawn the entity ID in the admin entity menu on a pressurized floor with gravity. Inspect it with
 `numob <uid> why` to record subsequent branch choices. A watch stores the failed conditions during planning,
@@ -314,10 +314,13 @@ including chance rolls. Reading a trace never evaluates the conditions again.
 |---|---|
 | `WGTimidGoat` | Leave it alone, approach within seven tiles, then withdraw. The `Animal` and `Prey` traits on the default root handle the flight and return to idle. |
 | `WGPatternDragon` | Place a hostile in sight six tiles away. The dragon telegraphs its first action for two seconds and recovers for two seconds. At half health the next choice uses the second phase. |
+| `WGPatternKing` | The King signals a smoke cloud with sparks and a cry. It pursues during recovery, speeds up after 30 seconds, and calls its court at 66% and 33% health. |
 | `WGRouteCleaner` | Leave four tiles free to the east and three north. Spill a little blood near the second stop. Cleaning takes priority and the bot returns to that stop. Pure water can evaporate and the stock query skips it. |
 
 The examples live in [patterns.yml](../../../Resources/Prototypes/_WG/Numob/patterns.yml).
-A scripted combatant needs `WGScriptedAbilities`, `MobPattern` and the matching entries in `FaunaAbilities`.
+Give a scripted combatant `WGScriptedAbilities` and `MobPattern`. List each weighted action in `FaunaAbilities`.
+A step can also spawn an `effect` at the creature, with an optional `sound` and `telegraph` entity at the start of
+its `windup`. The action is chosen once. Losing the target or interrupting the step cancels the pending cast.
 The pattern owns action selection. Fauna still owns range, visibility, cooldowns, action events and telegraphs.
 Fauna keeps the mob busy for the longer of its configured `hold` and the active charge, slam, line or burst
 telegraph. The step adds `recovery` after that window.
@@ -328,7 +331,10 @@ The cursor advances on a successful action, survives a replan and starts at step
 Set `loop: false` to finish once per target. Phase zero is the default. The last matching later phase wins.
 Healing never resets a phase. Combine `healthAtMost`, `after` (seconds from first activation), `inHazard` and
 `signal` to require all specified conditions. An encounter owner can raise `MobPatternSignalEvent` on the mob.
-Recovery finishes before the transition commits. The Remade Director keeps its encounter policy.
+Recovery finishes before the transition commits. A phase can multiply movement by `speed` and set
+`moveDuringRecovery: true` to let ordinary pursuit and melee run between casts. After `resetAfter` seconds
+without a visible hostile (default 20), the pattern clears its target, timer, phase and signal. Fauna keeps
+the creature's health, spent summons and action cooldowns. The Remade Director keeps its encounter policy.
 
 ## Components
 
@@ -693,6 +699,7 @@ wary mob holds every known entity its faction is not hostile to, so it fights on
 
 - `reaction` - Flee or Fight.
 - `fears` - the factions it reacts to, though its faction is not hostile to them.
+- `warningTime` gives territorial fighters a grace period before attacking. A hit provokes them immediately.
 - `noticeRange`, `reactRange`, `panicRange`, `runDistance`, `holdTime` - the distances and the wait.
 - `patience` - for Fight, how long an intruder may stay.
 
@@ -731,7 +738,7 @@ it to the member it elects.
 Use `Ordered` to stop at the end, `Loop` to wrap, `Random` to pick another stop or `PingPong` to reverse at each end.
 A stop has an `offset` and a `wait` in seconds. A failed movement skips the stop after a short backoff.
 A higher-priority service call keeps the index and the original departure time. With no configured route, the
-guard's round still uses `MobPatrolPointsEvent` and `MobPatrolPickedEvent`.
+guard's round reserves a tile and advances the route only at execution. It uses `MobPatrolPointsEvent` and `MobPatrolPickedEvent`.
 
 A single mob can take more traits than its family's, listed under `traits` on its `Numob`.
 
@@ -1047,8 +1054,10 @@ never acts on the first, and its `GoalEnded` is skipped. `MobJobFilterOperator` 
 read, so a root lists one shared job compound behind a filter instead of a copy per job. `WGNumobJobCompound` runs the
 mob's jobs a category at a time, highest priority first within each. When the plan ends, the job's `GoalEnded` hears
 whether it finished, failed or was interrupted by a better plan. `MobJobTest` fails a tree that names a job or step no
-system has. `MobPickJobGoalOperator` paths to the goal while planning (`checkPath`, on by default); a goal with no
-path fails to plan, tells the job (`GoalUnreachable`, blocked or no path) and isn't tried again for `retry` (2 s).
+system has. With `checkPath` enabled (the default), a failed route lets the planner try the next job in the same
+category. Accepting the plan commits `GoalUnreachable` and starts `retry` (2 seconds) only if the assignment,
+stage and destination still match. A discarded plan leaves work and orders alone. When the higher-priority job
+is reachable again it can interrupt a lower-priority walk through the same branch.
 Use `pathfindInPlanning: false` on the following `MoveToOperator` to reuse that path. The destination stays
 with the job. A dock crossing can take several plans, and the step only acts on the final leg. The active job
 list is cached per mob and tick. Call `Invalidate` on assignment changes. An in-place step must explicitly

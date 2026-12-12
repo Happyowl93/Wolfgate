@@ -30,9 +30,6 @@ public enum MobClaimPurpose : byte
     /// <summary>A thing a mob stands at or occupies, such as a console.</summary>
     Occupancy,
 
-    /// <summary>A patrol point a guard stands at.</summary>
-    Patrol,
-
     /// <summary>A pest or target a hunter goes after.</summary>
     Hunt,
 }
@@ -216,15 +213,6 @@ public sealed class MobErrandSystem : EntitySystem
         var ev = new MobClaimBumpedEvent(target, old.Purpose, mob);
         RaiseLocalEvent(old.Mob, ref ev);
         return true;
-    }
-
-    /// <summary>Reserve an available target for a fixed time.</summary>
-    public void Claim(EntityUid mob, EntityUid target, TimeSpan time) => TryClaim(mob, target, time);
-
-    /// <summary>Claims the target for the mob until it is released, unless another mob's claim on it still stands.</summary>
-    public void ClaimUntilReleased(EntityUid mob, EntityUid target)
-    {
-        TryClaim(mob, target);
     }
 
     /// <summary>The mob whose claim on the target still stands, if any.</summary>

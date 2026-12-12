@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.HTN;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
@@ -26,6 +27,12 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         _commands = sysManager.GetEntitySystem<MobCommandSystem>();
     }
 
+    public override void Startup(NPCBlackboard blackboard)
+    {
+        base.Startup(blackboard);
+        _commands.SetReachable(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), true);
+    }
+
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
@@ -45,6 +52,13 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
 
         // A point on a grid docked to the mob's is walked to leg by leg through the ports, each leg pathed below.
         var destination = goal;
+        void Reject()
+        {
+            if (EntManager.TryGetComponent<HTNComponent>(owner, out var htn)
+                && htn.PlanningJob is { } plan && htn.PlanningToken?.Token == cancelToken)
+                plan.WgCommandFailure = new MobCommandFailure(kind, destination);
+        }
+
         var waypoint = Navigation.PlanLeg(owner, goal, WaypointReach, out var route);
         if (route is { } crossing)
         {
@@ -57,7 +71,7 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         }
         else if (Disconnected(owner, goal))
         {
-            _commands.SetReachable(owner, false);
+            Reject();
             return (false, null);
         }
 
@@ -65,7 +79,6 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         if (fixedPoint && (xform.GridUid is not { } here || TransformSystem.GetGrid(goal) != here))
         {
             effects[DockDirectKey] = true;
-            _commands.SetReachable(owner, true);
         }
 
         // A follow or attack chases a target that moves.
@@ -84,10 +97,11 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
             || route is { } leg && !Navigation.Connected(leg))
             return (false, null);
 
-        var reachable = path.Result == PathResult.Path;
-        _commands.SetReachable(owner, reachable);
-        if (!reachable)
+        if (path.Result != PathResult.Path)
+        {
+            Reject();
             return (false, null);
+        }
 
         // The walk after takes this path rather than finding it again.
         effects[PathfindKey] = path;

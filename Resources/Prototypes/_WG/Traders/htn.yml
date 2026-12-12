@@ -25,6 +25,7 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobJobStepOperator
         job: TraderDevour
+        inPlace: true
   # A body lies in his place: he walks to it.
   - preconditions:
     - !type:MobJobPrecondition

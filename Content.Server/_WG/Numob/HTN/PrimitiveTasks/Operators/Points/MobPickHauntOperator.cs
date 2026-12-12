@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
@@ -105,11 +106,22 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
         base.Startup(blackboard);
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager))
-            _errands.Claim(owner, spot, ClaimTime);
+        if (!blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager)
+            || !_errands.TryClaim(owner, spot, MobClaimPurpose.Occupancy, time: ClaimTime))
+        {
+            blackboard.Remove<EntityUid>(SpotKey);
+            return;
+        }
 
         if (blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var point, EntManager))
             Ai.Log(owner, MobDecisionKind.Haunt, TransformSystem.ToMapCoordinates(point));
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        return blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager)
+            && _errands.Owns(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), spot, MobClaimPurpose.Occupancy, 0)
+            ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 
     public override void PlanShutdown(NPCBlackboard blackboard)

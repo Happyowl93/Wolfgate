@@ -51,3 +51,4 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobJobStepOperator
         job: Intent
+        inPlace: true

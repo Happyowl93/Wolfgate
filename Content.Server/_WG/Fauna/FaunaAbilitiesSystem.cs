@@ -142,6 +142,24 @@ public sealed partial class FaunaAbilitiesSystem : EntitySystem
         return false;
     }
 
+    /// <summary>Interrupt pending scripted effects. Already launched effects and cooldowns keep running.</summary>
+    public void InterruptPattern(EntityUid uid)
+    {
+        if (TryComp<FaunaProjectileBurstComponent>(uid, out var burst))
+            EntityManager.System<FaunaProjectileBurstSystem>().Cancel((uid, burst));
+        if (TryComp<FaunaLineAttackComponent>(uid, out var line))
+            EntityManager.System<FaunaLineAttackSystem>().Cancel((uid, line));
+        if (TryComp<FaunaChargeComponent>(uid, out var charge) && charge.PendingTarget != null)
+            EntityManager.System<FaunaChargeSystem>().CancelWindup((uid, charge));
+        if (TryComp<FaunaSlamComponent>(uid, out var slam))
+            slam.SlamAt = null;
+        if (TryComp<FaunaAbilitiesComponent>(uid, out var abilities) && abilities.HoldUntil != TimeSpan.Zero)
+        {
+            abilities.HoldUntil = TimeSpan.Zero;
+            _speed.RefreshMovementSpeedModifiers(uid);
+        }
+    }
+
     /// <summary>A scripted step cannot finish before its own telegraph, even with a shorter configured hold.</summary>
     private TimeSpan ScriptedHoldUntil(EntityUid uid, TimeSpan until)
     {

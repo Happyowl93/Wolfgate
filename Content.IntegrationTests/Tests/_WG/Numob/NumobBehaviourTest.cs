@@ -1,6 +1,10 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
+using Content.Server.NPC.HTN;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Damage;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.GameObjects;
@@ -21,6 +25,91 @@ public sealed class NumobBehaviourTest
 
     // A hive xeno: no wound host, so a hit reaches the numob handlers as dealt.
     private const string Body = "MobXeno";
+
+    [Test]
+    public async Task WitnessInvestigatesWithoutLosingNewerContact()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 8, 8);
+            var witness = NumobTestKit.Mob(em, NumobTestKit.Merc, NumobTestKit.Tile(map, 2, 2), awake: true);
+            var ally = NumobTestKit.Mob(em, NumobTestKit.Merc, NumobTestKit.Tile(map, 3, 2));
+            var senses = em.System<MobSensesSystem>();
+            em.System<MobStateSystem>().ChangeMobState(ally, MobState.Dead);
+            Assert.That(senses.TryGetAlert(witness, out var at, out var kind));
+            Assert.That(kind, Is.EqualTo(MobAlertKind.Quiet));
+            senses.Alert(witness, at, MobAlertKind.Contact);
+            var board = em.GetComponent<HTNComponent>(witness).Blackboard;
+            var pick = new MobPickInvestigateOperator();
+            pick.Initialize(em.EntitySysManager);
+            var (valid, effects) = pick.Plan(board, default).GetAwaiter().GetResult();
+            Assert.That(valid);
+            foreach (var (key, value) in effects!)
+                board.SetValue(key, value);
+
+            var newer = em.System<SharedTransformSystem>().ToMapCoordinates(NumobTestKit.Tile(map, 6, 2));
+            senses.Alert(witness, newer, MobAlertKind.Contact);
+            pick.Startup(board);
+            Assert.That(senses.TryGetAlert(witness, out var current, out var strength));
+            Assert.That(current, Is.EqualTo(newer));
+            Assert.That(strength, Is.EqualTo(MobAlertKind.Contact));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task TerritorialWarningExpiresAndTheOriginalIntruderCanEscape()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 8, 8);
+            var mob = NumobTestKit.Mob(em, "SojournMobTahca", NumobTestKit.Tile(map, 2, 2), awake: true);
+            var visitor = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 3, 2));
+            var senses = em.GetComponent<MobSensesComponent>(mob);
+            var wary = em.GetComponent<MobWaryComponent>(mob);
+            var system = em.System<MobWarySystem>();
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            var intruder = new MobKnownHostile
+            {
+                Uid = visitor,
+                Visible = true,
+                Position = NumobTestKit.Tile(map, 3, 2),
+                LastSeen = now,
+                Distance = 1f,
+            };
+            senses.Known.Add(intruder);
+            wary.NextCheck = TimeSpan.Zero;
+            system.Update(0);
+            Assert.That(wary.State, Is.EqualTo(MobWaryState.Uneasy));
+            wary.StateSince -= wary.WarningTime;
+            wary.NextCheck = TimeSpan.Zero;
+            system.Update(0);
+            Assert.That(wary.State, Is.EqualTo(MobWaryState.Fight));
+            intruder.Visible = false;
+            intruder.LastSeen -= wary.HoldTime + TimeSpan.FromSeconds(1);
+            wary.StateSince = intruder.LastSeen;
+            senses.Known.Add(new MobKnownHostile
+            {
+                Uid = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 4, 2)),
+                Visible = true,
+                Position = NumobTestKit.Tile(map, 4, 2),
+                LastSeen = now,
+                Distance = 2,
+            });
+            wary.NextCheck = TimeSpan.Zero;
+            system.Update(0);
+            Assert.That(wary.State, Is.EqualTo(MobWaryState.Hold));
+        });
+        await pair.CleanReturnAsync();
+    }
 
     /// <summary>A startled wary mob flees, holds once far from its threat, then calms and drops the threat.</summary>
     [Test]

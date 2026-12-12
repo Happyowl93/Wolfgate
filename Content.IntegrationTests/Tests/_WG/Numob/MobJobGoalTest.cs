@@ -106,6 +106,56 @@ public sealed class MobJobGoalTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A temporarily unavailable higher job yields, then takes over the same walk branch when ready.</summary>
+    [Test]
+    public async Task BlockedJobYieldsAndResumes()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var probe = server.System<NumobJobProbeSystem>();
+        var jobs = server.System<MobJobSystem>();
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                NumobTestKit.Floor(pair, map, 8, 3, gravity: true);
+                var mob = NumobTestKit.Mob(em, "WGMobCivilian", NumobTestKit.Tile(map, 1, 1));
+                var desk = em.SpawnAttachedTo("WGCivilianDesk", NumobTestKit.Tile(map, 6, 1));
+                var worker = em.GetComponent<MobWorkerComponent>(mob);
+                worker.Post = desk;
+                worker.Revision++;
+                probe.Goals[mob] = map.GridCoords;
+                var htn = em.GetComponent<HTNComponent>(mob);
+                var board = htn.Blackboard.ShallowClone();
+                var pick = new MobPickJobGoalOperator();
+                pick.Initialize(em.EntitySysManager);
+                var step = new MobJobStepOperator();
+                step.Initialize(em.EntitySysManager);
+                var lower = pick.Plan(board, default).GetAwaiter().GetResult().Effects!;
+                Assert.That(lower[NumobBlackboard.JobGoal], Is.EqualTo(NumobJobProbeSystem.Name));
+                Apply(board, lower);
+                Assert.That(step.Plan(board, default).GetAwaiter().GetResult().Valid);
+                pick.Startup(board);
+                Assert.That(server.System<MobErrandSystem>().TryClaim(mob, desk, MobClaimPurpose.Workplace,
+                    revision: worker.Revision));
+                var higher = pick.Plan(htn.Blackboard, default).GetAwaiter().GetResult().Effects!;
+                Assert.That(higher[NumobBlackboard.JobGoal], Is.EqualTo("Rounds"));
+                HTNPlan Plan(Dictionary<string, object> effects) => new(new List<HTNPrimitiveTask> { new() { Operator = pick } },
+                    new List<int> { 2, 0 }, new List<Dictionary<string, object>?> { effects });
+                Assert.That(jobs.Outranks(mob, Plan(lower), Plan(higher)));
+                Assert.That(jobs.Outranks(mob, Plan(lower), Plan(lower)), Is.False);
+                pick.PlanShutdown(board);
+            });
+        }
+        finally
+        {
+            probe.Clear();
+        }
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CancellationAndLateShutdownRespectWalkIdentity()
     {
@@ -275,9 +325,19 @@ public sealed class MobJobGoalTest
                 Assert.That(jobs.IsWalking(mob, probe), Is.False);
                 Assert.That(probe.Ended, Is.Empty, "A crossing completed the entire assignment.");
                 Assert.That(pick.Plan(board, default).GetAwaiter().GetResult().Valid, Is.False);
-                Assert.That(probe.Failures, Is.EqualTo(1));
-                Assert.That(pick.Plan(board, default).GetAwaiter().GetResult().Valid, Is.False);
+                Assert.That(probe.Failures, Is.Zero, "A discarded search must leave its assignment alone.");
+                using var token = new CancellationTokenSource();
+                htn.PlanningToken = token;
+                htn.PlanningJob = new HTNPlanJob(0.003, server.ProtoMan, htn.RootTask, board.ShallowClone(), null, token.Token);
+                Assert.That(pick.Plan(board, token.Token).GetAwaiter().GetResult().Valid, Is.False);
+                var failures = htn.PlanningJob.WgPathFailures!;
+                Assert.That(failures, Has.Count.EqualTo(1));
+                Assert.That(probe.Failures, Is.Zero);
+                jobs.CommitFailures(mob, failures);
+                jobs.CommitFailures(mob, failures);
                 Assert.That(probe.Failures, Is.EqualTo(1), "The blocked goal did not back off.");
+                htn.PlanningJob = null;
+                htn.PlanningToken = null;
                 probe.Revision++;
                 probe.Goals[mob] = em.GetComponent<TransformComponent>(mob).Coordinates;
                 Assert.That(pick.Plan(board, default).GetAwaiter().GetResult().Valid, "Retry leaked to the new assignment.");

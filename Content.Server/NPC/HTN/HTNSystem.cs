@@ -258,6 +258,12 @@ public sealed partial class HTNSystem : EntitySystem
                     }
                 }
 
+                // WOLFGATE(Numob) START: higher priority jobs may share an identical branch
+                if (!newPlanBetter && comp.Plan != null && comp.PlanningJob.Result is { } proposed
+                    && comp.Blackboard.ContainsKey(NumobBlackboard.JobGoal))
+                    newPlanBetter = EntityManager.System<Content.Server._WG.Numob.MobJobSystem>().Outranks(uid, comp.Plan, proposed);
+                // WOLFGATE END
+
                 if (comp.Plan == null || newPlanBetter)
                 {
                     comp.CheckServices = false;
@@ -269,7 +275,11 @@ public sealed partial class HTNSystem : EntitySystem
                     }
 
                     comp.Plan = comp.PlanningJob.Result;
-                    // WOLFGATE(Numob) START: publish only the diagnostics of the plan that was accepted
+                    // WOLFGATE(Numob) START: publish only accepted diagnostics and assignment failures
+                    if (comp.PlanningJob.WgCommandFailure is { } failedOrder)
+                        EntityManager.System<Content.Server._WG.Numob.MobCommandSystem>().CommitFailure(uid, failedOrder);
+                    if (comp.PlanningJob.WgPathFailures is { } failures)
+                        EntityManager.System<Content.Server._WG.Numob.MobJobSystem>().CommitFailures(uid, failures);
                     if (comp.PlanningJob.WgRejections is { } rejected)
                         EntityManager.System<Content.Server._WG.Numob.NumobDebugSystem>().Planned(uid, rejected);
                     // WOLFGATE END

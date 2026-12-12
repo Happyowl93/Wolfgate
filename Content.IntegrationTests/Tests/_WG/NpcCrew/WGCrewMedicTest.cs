@@ -5,6 +5,7 @@ using Content.IntegrationTests.Pair;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
@@ -200,6 +201,37 @@ public sealed class WGCrewMedicTest
     }
 
     /// <summary>A body with no free drawer to go to no longer holds the medic: a living patient comes first.</summary>
+    [Test]
+    public async Task UnreachablePatientReleasesClaimAndMedicFindsAnother()
+    {
+        var scene = await Setup();
+        var server = scene.Pair.Server;
+        var em = server.EntMan;
+        var medics = em.System<WGCrewMedicSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var blocked = em.SpawnEntity("MobHuman", scene.Corner);
+            foreach (var patient in new[] { blocked, scene.Patient })
+            {
+                var torso = Part(em, patient, BodyPartType.Torso);
+                Assert.That(em.System<WoundDamageRoutingSystem>().TryApplyPartDamage(patient, torso, Blunt(110)));
+            }
+
+            medics.Assign(scene.Medic, blocked);
+            Assert.That(em.System<WGCrewSleepSystem>().StaysAwake(scene.Medic));
+            var claims = em.System<MobErrandSystem>();
+            Assert.That(claims.Claimant(blocked, MobClaimPurpose.Treatment), Is.EqualTo(scene.Medic.Owner));
+            ((IMobJob) medics).GoalEnded(scene.Medic, MobJobEnd.Interrupted);
+            Assert.That(scene.Medic.Comp.Patient, Is.EqualTo(blocked));
+            ((IMobJob) medics).GoalEnded(scene.Medic, MobJobEnd.Failed);
+            Assert.That(claims.Claimant(blocked, MobClaimPurpose.Treatment), Is.Null);
+            Assert.That(claims.RejectedFor(scene.Medic, blocked));
+        });
+        await scene.Pair.RunTicksSync(60);
+        await server.WaitAssertion(() => Assert.That(scene.Medic.Comp.Patient, Is.EqualTo(scene.Patient)));
+        await scene.Pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task TheLivingComeBeforeABodyWithNowhereToGo()
     {

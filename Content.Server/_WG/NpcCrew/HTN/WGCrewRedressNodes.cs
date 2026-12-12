@@ -52,12 +52,14 @@ public sealed partial class WGCrewFindKitOperator : HTNOperator
     {
         base.PlanShutdown(blackboard);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (blackboard.TryGetValue<EntityUid>(Key, out var piece, _entManager)
+        if (blackboard.ContainsKey(NumobBlackboard.PlanFailed)
+            && blackboard.TryGetValue<EntityUid>(Key, out var piece, _entManager)
             && blackboard.TryGetValue<string>(SlotKey, out var slot, _entManager)
             && !_entManager.Deleted(piece) && !_outfits.Wears(owner, piece, slot))
-            _outfits.GiveUp(piece);
+            _outfits.GiveUp(owner, piece);
 
         blackboard.Remove<EntityUid>(Key);
+        blackboard.Remove<string>(SlotKey);
     }
 }
 

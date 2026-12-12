@@ -324,6 +324,7 @@
   components:
   - type: MobWary
     reaction: Fight
+    warningTime: 2
     noticeRange: 12
     holdTime: 8
   - type: MobLeash

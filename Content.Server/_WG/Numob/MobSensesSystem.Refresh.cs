@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC.HTN;
@@ -278,7 +279,7 @@ public sealed partial class MobSensesSystem
         _held.Clear();
         _faction.GetNearbyHostiles(uid, vision, _hostiles);
         var relations = _family.Relations(uid);
-        if (relations != null)
+        if (relations != null && relations.Values.Contains(MobFamilyRelation.Hostile))
             AddFamilyHostiles(uid, own, vision, relations);
 
         var candidates = new MobSenseHostilesEvent(_hostiles, known, _held);
@@ -421,10 +422,10 @@ public sealed partial class MobSensesSystem
         }
 
         senses.Allies = 0;
-        var nearest = senses.AllyRange;
+        var nearest = senses.AllyRange * senses.AllyRange;
         _crowd.Clear();
         _nearby.Clear();
-        _lookup.GetEntitiesInRange(own, senses.AllyRange, _nearby);
+        _faction.WgGetNearbyMembers(uid, senses.AllyRange, _nearby);
         foreach (var ally in _nearby)
         {
             if (ally.Owner == uid || !_mobState.IsAlive(ally) || !IsAllyCached(uid, ally.Owner))
@@ -434,7 +435,7 @@ public sealed partial class MobSensesSystem
             if (TryComp<MobSensesComponent>(ally, out var allySenses) && allySenses.Hostile is { } theirs)
                 _crowd[theirs] = _crowd.GetValueOrDefault(theirs) + 1;
 
-            var distance = (_transform.GetMapCoordinates(ally).Position - own.Position).Length();
+            var distance = (_transform.GetMapCoordinates(ally).Position - own.Position).LengthSquared();
             if (distance > nearest)
                 continue;
 
@@ -558,6 +559,12 @@ public sealed partial class MobSensesSystem
     {
         if (best.Uid != previous || best.Visible && _firstSeen.Contains(best.Uid))
         {
+            // A running combat task takes the new target below. Keep its scheduled replan for like-for-like switches.
+            if (previous != null && best.Visible && senses.HostileVisible && best.Weapon == senses.HostileWeapon
+                && TryComp<HTNComponent>(uid, out var htn) && htn.PlanningJob == null
+                && htn.Blackboard.ContainsKey(TargetKey) && RetargetsFight(htn))
+                return;
+
             Rethink(uid, senses);
             return;
         }
@@ -613,6 +620,9 @@ public sealed partial class MobSensesSystem
                         aim.FireLineMelee);
                 }
 
+                // Only penalties remain in this descending list. No later candidate can beat a clear one.
+                if (!blocked && senses.BlockedWeight >= 0f)
+                    break;
                 if (!blocked)
                     continue;
 
@@ -691,7 +701,6 @@ public sealed partial class MobSensesSystem
     private void ComputeSight(EntityUid uid, MobSensesComponent senses, MapCoordinates own, float vision, EntityUid? previous,
         TimeSpan now)
     {
-        _passSight.Clear();
         _sightOrder.Clear();
         foreach (var hostile in _hostiles)
         {
@@ -702,10 +711,11 @@ public sealed partial class MobSensesSystem
             if (position.MapId != own.MapId)
                 continue;
 
-            var distance = (position.Position - own.Position).Length();
-            if (distance > vision)
+            var squared = (position.Position - own.Position).LengthSquared();
+            if (squared > vision * vision)
                 continue;
 
+            var distance = MathF.Sqrt(squared);
             _passSight[hostile] = new PassSight(position, distance, false, false);
             _sightOrder.Add((hostile, hostile == previous ? -1f : distance));
         }

@@ -70,6 +70,8 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     /// <summary>How long a sight ray between two entities is trusted.</summary>
     private static readonly TimeSpan SightMemory = TimeSpan.FromSeconds(0.1);
+    private TimeSpan _nextSightSweep;
+    private TimeSpan _nextRevealSweep;
     private const int SightSweepAt = 1024;
 
     /// <summary>Most sight rays one sense pass casts at its candidates, nearest first.</summary>
@@ -235,8 +237,11 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (!fresh && _sight.TryGetValue(key, out var cached) && now < cached.Until)
             return cached.Seen;
 
-        if (_sight.Count >= SightSweepAt)
+        if (_sight.Count >= SightSweepAt && now >= _nextSightSweep)
+        {
+            _nextSightSweep = now + SightMemory;
             SweepSight(now);
+        }
 
         var seen = CanSee(from, to);
         _sight[key] = (seen, now + SightMemory);
@@ -267,8 +272,11 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (_revealed.TryGetValue(target, out var old) && old >= until)
             return;
 
-        if (_revealed.Count >= SweepAt)
+        if (_revealed.Count >= SweepAt && _timing.CurTime >= _nextRevealSweep)
+        {
+            _nextRevealSweep = _timing.CurTime + SightMemory;
             SweepReveals(_timing.CurTime);
+        }
 
         _revealed[target] = until;
     }

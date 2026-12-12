@@ -1,6 +1,7 @@
 using Content.Shared.Damage;
 using Content.Shared.Interaction.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Popups;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Systems;
@@ -18,13 +19,13 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobWarySystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -100,7 +101,7 @@ public sealed partial class MobWarySystem : EntitySystem
         if (ent.Comp.Fears.Count > 0)
         {
             _nearby.Clear();
-            _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(ent), ent.Comp.NoticeRange, _nearby);
+            _faction.WgGetNearbyMembers(ent, ent.Comp.NoticeRange, _nearby);
             foreach (var other in _nearby)
             {
                 if (other.Owner != ent.Owner && _faction.IsMemberOfAny(other.AsNullable(), ent.Comp.Fears))
@@ -226,7 +227,9 @@ public sealed partial class MobWarySystem : EntitySystem
                     && wary.State == MobWaryState.Uneasy
                     && now - wary.StateSince >= wary.Patience;
 
-                if (pressed && CanReact(ent, seen.Uid, seenPosition, now))
+                var warning = wary.Reaction == MobWaryReaction.Fight && wary.WarningTime > TimeSpan.Zero
+                    && (wary.State == MobWaryState.Calm || now - wary.StateSince < wary.WarningTime);
+                if (pressed && !warning && CanReact(ent, seen.Uid, seenPosition, now))
                     React(ent, now, true);
                 else if (wary.State == MobWaryState.Calm)
                     Set(ent, MobWaryState.Uneasy, now, true);
@@ -260,7 +263,8 @@ public sealed partial class MobWarySystem : EntitySystem
                     break;
                 }
 
-                if (seen == null && now - LastSeen(uid, wary, senses) > wary.HoldTime
+                var last = _senses.GetKnown(uid, target)?.LastSeen ?? TimeSpan.Zero;
+                if (now - (last > wary.StateSince ? last : wary.StateSince) > wary.HoldTime
                     || !TryComp(target, out TransformComponent? targetXform)
                     || !CanReact(ent, target, _transform.GetMapCoordinates(target, targetXform), now))
                     Set(ent, MobWaryState.Hold, now, false);
@@ -390,6 +394,9 @@ public sealed partial class MobWarySystem : EntitySystem
             case MobWaryState.Hold:
                 return;
             case MobWaryState.Uneasy:
+                if (spread && wary.WarningTime > TimeSpan.Zero && wary.Reaction == MobWaryReaction.Fight)
+                    _popup.PopupEntity(Loc.GetString("numob-territorial-warning", ("mob", ent.Owner)), ent, PopupType.MediumCaution);
+
                 if (spread && (wary.NoticeSound ?? CompOrNull<InteractionPopupComponent>(ent)?.InteractSuccessSound) is { } sound)
                     _audio.PlayPvs(sound, ent);
 

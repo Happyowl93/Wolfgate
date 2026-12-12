@@ -219,6 +219,9 @@ public sealed partial class MobMoraleSystem : EntitySystem
             if (!_senses.CanSee(new(position, xform.MapID), fallen))
                 continue;
 
+            // Witnesses can investigate the scene without learning the unseen attacker's position.
+            if (_senses.Sense(uid) is { Hostile: null } && !HasComp<MobWaryComponent>(uid))
+                _senses.Alert(uid, fallen, MobAlertKind.Quiet);
             var residual = GetDeathPenalty(morale, now);
             morale.NextLeaderCheck = now;
             morale.DeathPenaltyAt = now;

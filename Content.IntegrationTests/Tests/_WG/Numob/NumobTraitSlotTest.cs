@@ -1,5 +1,7 @@
 #nullable enable
 using System.Linq;
+using System.Collections.Generic;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server._WG.Numob;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -81,10 +83,17 @@ public sealed class NumobTraitSlotTest
                 ai.Traits.Add(trait);
                 system.ReapplyTraits(mob);
                 Assert.That(gate.IsMet(board), Is.True);
+                var htn = server.EntMan.GetComponent<HTNComponent>(mob);
+                var wait = (HTNPrimitiveTask) proto.Index<HTNCompoundPrototype>(Subtree).Branches[0].Tasks[0];
+                htn.Plan = new HTNPlan(new List<HTNPrimitiveTask> { wait }, new List<int>(),
+                    new List<Dictionary<string, object>?> { null });
+                wait.Operator.Startup(htn.Blackboard);
                 ai.Traits.Remove(trait);
                 system.ReapplyTraits(mob);
                 Assert.That(gate.IsMet(board), Is.False);
 
+                Assert.That(htn.Plan, Is.Null, "Removed behavior was still running.");
+                Assert.That(htn.Blackboard.ContainsKey("MobWaitUntil"), Is.False);
                 ai.Family = "WGTestNumobSlotFamily";
                 system.ReapplyTraits(mob);
                 Assert.That(gate.IsMet(board), Is.True);

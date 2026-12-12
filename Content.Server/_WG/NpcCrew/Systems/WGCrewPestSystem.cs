@@ -54,10 +54,15 @@ public sealed class WGCrewPestSystem : EntitySystem
                 || !_random.Prob(hunter.Chance))
                 continue;
             if (FindPest(uid, hunter, xform) is not { } pest
-                || !_commands.Command(uid, MobCommand.Attack(pest, hunter.HuntTime, Issuer)))
+                || !_errands.TryClaim(uid, pest, MobClaimPurpose.Hunt, time: hunter.HuntTime))
                 continue;
 
-            _errands.Claim(uid, pest, hunter.HuntTime);
+            if (!_commands.Command(uid, MobCommand.Attack(pest, hunter.HuntTime, Issuer)))
+            {
+                _errands.Release(uid, pest);
+                continue;
+            }
+
             hunter.Target = pest;
             hunter.Until = now + hunter.HuntTime;
         }

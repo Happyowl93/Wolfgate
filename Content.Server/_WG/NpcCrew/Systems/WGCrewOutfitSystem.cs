@@ -137,14 +137,16 @@ public sealed class WGCrewOutfitSystem : EntitySystem
     /// </summary>
     public bool Wear(EntityUid mob, EntityUid piece, string slot)
     {
-        if (TerminatingOrDeleted(piece) || !_interaction.InRangeUnobstructed(mob, Holder(piece) ?? piece, Reach))
+        if (!TryComp<WGCrewOutfitComponent>(mob, out var outfit) || !Free(mob)
+            || !Missing(mob, outfit, slot, out var current) || current != piece
+            || !_interaction.InRangeUnobstructed(mob, Holder(piece) ?? piece, Reach))
             return false;
 
         if (_containers.IsEntityInContainer(piece))
             _containers.TryRemoveFromContainer(piece, true);
         if (!_inventory.TryEquip(mob, piece, slot, silent: true, force: true))
         {
-            _errands.Reject(piece, SkipTime);
+            _errands.Reject(mob, piece, SkipTime);
             return false;
         }
 
@@ -160,9 +162,10 @@ public sealed class WGCrewOutfitSystem : EntitySystem
     }
 
     /// <summary>Leaves a piece he could not get to alone for a while.</summary>
-    public void GiveUp(EntityUid piece)
+    public void GiveUp(EntityUid mob, EntityUid piece)
     {
-        _errands.Reject(piece, GiveUpTime);
+        if (!_errands.RejectedFor(mob, piece))
+            _errands.Reject(mob, piece, GiveUpTime);
     }
 
     /// <summary>

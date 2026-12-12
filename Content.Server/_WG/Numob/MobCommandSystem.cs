@@ -13,6 +13,9 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
+/// <summary>A speculative failed route. Only an accepted planning attempt may start the order timeout.</summary>
+internal readonly record struct MobCommandFailure(MobCommandKind Kind, EntityCoordinates Destination);
+
 /// <summary>
 /// Lets outside systems, such as encounter directors, command mobs: move, retreat, hold, follow, attack or stand down.
 /// Any HTN mob whose root task carries the command branches (<c>MobCommandPrecondition</c>) takes them, numob or not;
@@ -520,6 +523,13 @@ public sealed class MobCommandSystem : EntitySystem
                     Mark(ent);
                 break;
         }
+    }
+
+    /// <summary>Discard a stale route result if a different order has taken over.</summary>
+    internal void CommitFailure(EntityUid mob, MobCommandFailure failed)
+    {
+        if (Kind(mob) == failed.Kind && TryGetGoal(mob, out var current, out _) && current.Equals(failed.Destination))
+            SetReachable(mob, false);
     }
 
     /// <summary>

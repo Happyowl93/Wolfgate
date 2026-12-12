@@ -12,4 +12,4 @@ public record struct MobPatrolPointsEvent(List<EntityCoordinates> Points, bool H
 
 /// <summary>Raised on a mob that set out for a patrol point.</summary>
 [ByRefEvent]
-public readonly record struct MobPatrolPickedEvent(EntityCoordinates Point);
+public record struct MobPatrolPickedEvent(EntityCoordinates Point, bool Cancelled = false);

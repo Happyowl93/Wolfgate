@@ -35,7 +35,27 @@
   priority: 140
   parents: [ WGTimidGoat ]
   always: true
-  traits: [ Animal, Prey ]
+  alliedWith: [ Livestock ]
+  traits: [ Animal, Prey, WGGraze ]
+
+- type: mobTrait
+  id: WGGraze
+  layer: Ability
+  slots:
+    WGNumobSlotIdle: [ WGGrazeCompound ]
+
+- type: htnCompound
+  id: WGGrazeCompound
+  branches:
+  - preconditions:
+    - !type:MobChancePrecondition
+      chance: 0.06
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 4
+        max: 8
+        emote: numob-graze
 
 - type: entity
   id: WGTimidGoat
@@ -51,7 +71,7 @@
   id: WGPatternBosses
   desc: Creatures that use a scripted sequence of Fauna abilities.
   priority: 140
-  parents: [ WGPatternDragon ]
+  parents: [ WGPatternDragon, WGPatternKing ]
   always: true
   traits: [ Animal, Suicidal, WGScriptedAbilities ]
 
@@ -94,6 +114,35 @@
           VirgoActionDragonBreath: 1
           VirgoActionDragonTailSpin: 1
         recovery: 1
+
+# Inherits the King's two one-shot court summons. Retreating does not replenish them.
+- type: entity
+  id: WGPatternKing
+  parent: SojournMobDreamingKing
+  components:
+  - type: HTN
+    rootTask:
+      task: WGNumobCompound
+  - type: Numob
+    family: WGPatternBosses
+  - type: MobPattern
+    phases:
+    - moveDuringRecovery: true
+      steps:
+      - telegraph: EffectSparks
+        sound:
+          path: /Audio/_WG/Fauna/Sojourn/hell_screech.ogg
+        windup: 1.5
+        effect: AdminInstantEffectSmoke3
+        recovery: 12
+    - after: 30
+      speed: 1.2
+      moveDuringRecovery: true
+      steps:
+      - telegraph: EffectSparks
+        windup: 1
+        effect: AdminInstantEffectSmoke3
+        recovery: 8
 
 - type: htnCompound
   id: WGRouteCleanerCompound

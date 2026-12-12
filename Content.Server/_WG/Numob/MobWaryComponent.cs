@@ -39,6 +39,10 @@ public sealed partial class MobWaryComponent : Component
     [DataField]
     public TimeSpan HoldTime = TimeSpan.FromSeconds(12);
 
+    /// <summary>Minimum warning before attacking an intruder. Direct harm still provokes immediately.</summary>
+    [DataField]
+    public TimeSpan WarningTime;
+
     /// <summary>How long an uneasy fighter waits before it attacks a threat outside react range.</summary>
     [DataField]
     public TimeSpan Patience = TimeSpan.FromSeconds(6);

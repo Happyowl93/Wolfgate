@@ -56,28 +56,39 @@ public sealed partial class MobJobStepOperator : MobOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var invalid = Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
         var filter = MobJobFilterOperator.Resolve(blackboard, Jobs, Categories, _entManager);
-        if (!_jobs.TryResolve(owner, Job, filter, out var job, out var stage))
-            return invalid;
-
-        var revision = job.Revision(owner);
+        IMobJob job;
+        string stage;
         if (InPlace)
         {
-            if (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _))
-                return invalid;
+            if (Job.Length > 0)
+            {
+                if (!_jobs.TryResolve(owner, Job, filter, out job, out stage)
+                    || !job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _))
+                    return invalid;
+            }
+            else
+            {
+                var index = 0;
+                do
+                {
+                    if (!_jobs.NextCandidate(owner, filter, ref index, out job, out stage))
+                        return invalid;
+                } while (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _));
+            }
         }
-        else if (blackboard.TryGetValue<string>(MobPickJobGoalOperator.JobKey, out var name, _entManager))
+        else
         {
-            // After a walk: only the job, step and assignment it was planned for.
-            if (name != job.JobName
-                || !blackboard.TryGetValue<string>(MobPickJobGoalOperator.StageKey, out var planned, _entManager)
-                || planned != stage
-                || blackboard.TryGetValue<int>(MobPickJobGoalOperator.RevisionKey, out var walked, _entManager)
-                && walked != revision)
+            // A higher-priority candidate may have failed to path. Bind to the walk that actually succeeded.
+            if (!blackboard.TryGetValue<string>(MobPickJobGoalOperator.JobKey, out var name, _entManager)
+                || Job.Length > 0 && name != Job || !_jobs.TryGet(name, out job) || !filter.Matches(job)
+                || !blackboard.TryGetValue<string>(MobPickJobGoalOperator.StageKey, out stage!, _entManager)
+                || job.Stage(owner) != stage
+                || !blackboard.TryGetValue<int>(MobPickJobGoalOperator.RevisionKey, out var walked, _entManager)
+                || walked != job.Revision(owner))
                 return invalid;
         }
-        else if (Job.Length == 0)
-            return invalid;
 
+        var revision = job.Revision(owner);
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true,
             new Dictionary<string, object> { { StageKey, stage }, { JobKey, job.JobName }, { RevisionKey, revision } }));
     }

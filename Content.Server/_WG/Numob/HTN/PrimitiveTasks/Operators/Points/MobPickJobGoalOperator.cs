@@ -71,8 +71,30 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var filter = MobJobFilterOperator.Resolve(blackboard, Jobs, Categories, EntManager);
-        if (cancelToken.IsCancellationRequested || !_jobs.TryResolve(owner, Job, filter, out var job, out var stage)
-            || !job.Goal(owner, out var goal, out var range) || !goal.IsValid(EntManager))
+        if (Job.Length > 0)
+            return _jobs.TryGet(Job, out var named)
+                ? await PlanGoal(owner, named, named.Stage(owner), blackboard, cancelToken)
+                : (false, null);
+
+        var index = 0;
+        while (!cancelToken.IsCancellationRequested && _jobs.NextCandidate(owner, filter, ref index, out var job, out var stage))
+        {
+            // Let the stationary branch take a higher-priority step before trying a lower walk.
+            if (job.CanActInPlace(owner, stage) && !job.Goal(owner, out _, out _))
+                break;
+
+            var result = await PlanGoal(owner, job, stage, blackboard, cancelToken);
+            if (result.Valid || EntManager.Deleted(owner))
+                return result;
+        }
+
+        return (false, null);
+    }
+
+    private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanGoal(EntityUid owner, IMobJob job,
+        string stage, NPCBlackboard blackboard, CancellationToken cancelToken)
+    {
+        if (cancelToken.IsCancellationRequested || !job.Goal(owner, out var goal, out var range) || !goal.IsValid(EntManager))
             return (false, null);
 
         var reach = range ?? blackboard.GetValueOrDefault<float>(DefaultRangeKey, EntManager);
@@ -82,6 +104,13 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
             return (false, null);
 
         var destination = goal;
+        void Reject(MobJobFailure failure)
+        {
+            if (EntManager.TryGetComponent<HTNComponent>(owner, out var htn)
+                && htn.PlanningJob is { } plan && htn.PlanningToken?.Token == cancelToken)
+                (plan.WgPathFailures ??= new()).Add(new MobPathFailure(job, revision, stage, destination, failure, retry, Retry));
+        }
+
         goal = Navigation.PlanLeg(owner, goal, WaypointReach, out var route);
 
         var effects = new Dictionary<string, object>
@@ -99,9 +128,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         }
         else if (Disconnected(owner, goal))
         {
-            _errands.HoldRetry(owner, retry, Retry);
-            job.GoalUnreachable(owner, MobJobFailure.Blocked);
-            _jobs.Invalidate(owner);
+            Reject(MobJobFailure.Blocked);
             return (false, null);
         }
 
@@ -138,11 +165,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
 
         if (path.Result != PathResult.Path)
         {
-            _errands.HoldRetry(owner, retry, Retry);
-
-            // A failure report, not a pick: the job may release the target so the next plan finds another.
-            job.GoalUnreachable(owner, MobJobSystem.FailureOf(path.Result));
-            _jobs.Invalidate(owner);
+            Reject(MobJobSystem.FailureOf(path.Result));
             return (false, null);
         }
 

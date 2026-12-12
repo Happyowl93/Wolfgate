@@ -189,7 +189,10 @@ An explicit hostile-docking response overrides faction friendship for that visit
 automatic departure preserve the intended next order and its destination beyond the temporary undocking maneuver.
 
 Crew AI stays awake away from player bodies (`KeepActive`, default true; opt out in VV for intentionally dormant
-crew), answering numob's `NPCStayAwakeEvent` (`WGCrewSleepSystem`). With `wg.crew.sleep_idle` an idle crewman
+crew), answering numob's `NPCStayAwakeEvent` (`WGCrewSleepSystem`). A patient, active cooking job,
+air errand or recoverable outfit keeps a crewman awake. A failed repair route leaves a short cooldown on that
+worker so another qualified hand can take over. Interrupting a repair pauses its progress timer.
+With `wg.crew.sleep_idle` an idle crewman
 sleeps; pest hunts and new dishes start only for awake crew (`WGCrewSystem.IsAwake`), since an asleep one would hold
 the claim unworked. Boarding detection, conduct, alerts, objectives and medic care keep running for sleepers:
 they wake the crew, act without the HTN, or keep long-lived state. Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.

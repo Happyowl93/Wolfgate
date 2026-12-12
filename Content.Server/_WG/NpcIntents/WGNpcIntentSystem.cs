@@ -51,6 +51,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    bool IMobJob.CanActInPlace(EntityUid mob, string stage) => stage is nameof(WGNpcIntentPhase.Warning) or nameof(WGNpcIntentPhase.Demanding);
+
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {
         switch (stage)

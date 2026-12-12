@@ -66,8 +66,8 @@ public sealed partial class WGPickConsoleOperator : HTNOperator, IMobPlanPurpose
         if (!TryPick(owner, out var console, out var seat, out var walkTo))
             return HTNOperatorStatus.Failed;
 
-        if (seat is { } chair)
-            _seats.StartWalk(owner, chair);
+        if (seat is { } chair && !_seats.StartWalk(owner, chair))
+            return HTNOperatorStatus.Failed;
 
         blackboard.SetValue(_duty.ConsoleKey, console);
         blackboard.SetValue(_duty.CoordinatesKey, walkTo);

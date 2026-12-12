@@ -4,8 +4,10 @@ Numob runs the behaviour trees for mobs, ship crews and civilian workers. For a 
 `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. `MobWorkBoardSystem` assigns desk visits through
 the shared job tree. Use `numob <uid>` to inspect the worker's orders, assignment and break status.
 
-The admin spawn menu includes `WGTimidGoat`, `WGPatternDragon` and `WGRouteCleaner`. The [guide](../../../Docs/_WG/Numob/README.md#trying-the-three-examples)
-covers their traits, phases, action timing and patrol routes. Domain-specific families live in each module's prototype folder.
+The admin spawn menu includes `WGTimidGoat`, `WGPatternDragon`, `WGPatternKing` and `WGRouteCleaner`. The [guide](../../../Docs/_WG/Numob/README.md#trying-the-examples)
+covers their traits, phases, action timing and patrol routes. Use `numob <uid> why` to inspect the planner, failed routes
+and encounter timing. Plans only commit job failures and command timeouts once accepted. A blocked job yields to
+another available job in its category. Stationary stages opt in with `CanActInPlace`. Domain-specific families live in each module's prototype folder.
 
 A mob with `Numob` runs its family's root task, by default
 `WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
@@ -414,7 +416,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`.github/workflows/wg-modules.yml`](../../../.github/workflows/wg-modules.yml): fails on any problem the behaviour editor's Problems tab would list
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
 - [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
-  - capture actual planner rejections only for watched actors
+  - retain diagnostics and path failures on the planning attempt
   - allocate diagnostics only when requested
   - retain the rejected primitive before rolling back its branch
   - reset the diagnostic for this primitive
@@ -423,7 +425,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
   - log once and back off instead of rethrowing, which ended the loop for every NPC.
   - sibling branches in different subtrees have unrelated priorities
-  - publish only the diagnostics of the plan that was accepted
+  - higher priority jobs may share an identical branch
+  - publish only accepted diagnostics and assignment failures
   - tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
 - [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs): allocate once per planner snapshot
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)

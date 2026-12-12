@@ -1,3 +1,4 @@
+using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
@@ -10,6 +11,10 @@ public sealed partial class MobPatternComponent : Component
     [DataField(required: true)]
     public List<MobPatternPhase> Phases = new();
 
+    [DataField] public TimeSpan ResetAfter = TimeSpan.FromSeconds(20);
+    [AutoPausedField] public TimeSpan LastContact;
+    [AutoPausedField] public TimeSpan? ExecuteAt;
+    [ViewVariables] public EntProtoId? Pending;
     [ViewVariables] public int Phase;
     [ViewVariables] public int Step;
     [ViewVariables] public EntityUid? Target;
@@ -26,6 +31,8 @@ public sealed partial class MobPatternPhase
     [DataField] public TimeSpan After;
     [DataField] public bool? InHazard;
     [DataField] public string? Signal;
+    [DataField] public float Speed = 1f;
+    [DataField] public bool MoveDuringRecovery;
     [DataField] public bool Loop = true;
     [DataField(required: true)] public List<MobPatternStep> Steps = new();
 }
@@ -35,6 +42,10 @@ public sealed partial class MobPatternPhase
 public sealed partial class MobPatternStep
 {
     [DataField] public Dictionary<EntProtoId, int> Actions = new();
+    [DataField] public TimeSpan Windup;
+    [DataField] public EntProtoId? Telegraph;
+    [DataField] public SoundSpecifier? Sound;
+    [DataField] public EntProtoId? Effect;
     [DataField] public TimeSpan Recovery;
 }
 

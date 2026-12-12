@@ -40,6 +40,8 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
         return Goal(mob, out goal);
     }
 
+    bool IMobJob.CanActInPlace(EntityUid mob, string stage) => stage is nameof(TraderDevourStage.Eat);
+
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {
         return stage == nameof(TraderDevourStage.Eat) ? MobJobSystem.Until(Eat(mob)) : HTNOperatorStatus.Finished;

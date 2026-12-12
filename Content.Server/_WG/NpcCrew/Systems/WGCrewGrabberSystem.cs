@@ -66,11 +66,13 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     {
         range = GrabRange;
         goal = default;
-        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber) || State(mob) == WGCrewGrabState.Done)
             return false;
         goal = Transform(State(mob) == WGCrewGrabState.Towing ? grabber.Chair : grabber.Target).Coordinates;
         return true;
     }
+
+    bool IMobJob.CanActInPlace(EntityUid mob, string stage) => stage is nameof(WGCrewGrabState.Done);
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {

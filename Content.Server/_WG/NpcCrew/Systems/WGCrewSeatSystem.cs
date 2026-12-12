@@ -154,7 +154,8 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
 
         // Only a gunner or a crewman on a break can still sit there now (SeatFree): the claim tells a break sitter's
         // plan it is over, and either gets up; a gunner works his guns standing.
-        _errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid));
+        if (!_errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid)))
+            return false;
         if (TryComp<StrapComponent>(seat, out var strap))
         {
             foreach (var other in strap.BuckledEntities.ToArray())
@@ -200,10 +201,13 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
     }
 
     /// <summary>Records and claims the chair a crewman sets out for; one he never reaches is passed over for a while.</summary>
-    public void StartWalk(EntityUid uid, EntityUid seat)
+    public bool StartWalk(EntityUid uid, EntityUid seat)
     {
+        if (!_errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid), AvoidTime))
+            return false;
+
         EnsureComp<WGCrewSeatComponent>(uid).Walking = seat;
-        _errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid), AvoidTime);
+        return true;
     }
 
     /// <summary>

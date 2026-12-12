@@ -275,6 +275,54 @@ public sealed class NumobPatternTest
     }
 
     [Test]
+    public async Task KingCancelsWindupAndResetsWithoutRestockingSummons()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var timing = server.ResolveDependency<IGameTiming>();
+        EntityUid king = default;
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 16, 16);
+            king = NumobTestKit.Mob(em, "WGPatternKing", NumobTestKit.Tile(map, 8, 8));
+            var target = em.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 10, 8));
+            NumobTestKit.Freeze(em, timing, king, target);
+            var state = em.GetComponent<MobPatternComponent>(king);
+            var system = em.System<MobPatternSystem>();
+            Assert.That(system.Tick(king, target, true), Is.EqualTo(HTNOperatorStatus.Continuing));
+            Assert.That(state.ExecuteAt, Is.Null);
+            system.Tick(king, target, false);
+            Assert.That(state.ExecuteAt, Is.GreaterThan(timing.CurTime));
+            system.Interrupt(king);
+            Assert.That(state.ExecuteAt, Is.Null);
+            Assert.That(state.Ready, Is.EqualTo(TimeSpan.Zero));
+            state.Started -= TimeSpan.FromSeconds(31);
+            system.Tick(king, target, false);
+            Assert.That(state.Phase, Is.EqualTo(1));
+            state.ExecuteAt = timing.CurTime;
+            Assert.That(system.Tick(king, target, false), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(system.Tick(king, target, true), Is.EqualTo(HTNOperatorStatus.Failed));
+            Assert.That(state.Ready, Is.GreaterThan(timing.CurTime));
+            var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 600 } };
+            em.System<DamageableSystem>().TryChangeDamage(king, hit, ignoreResistances: true);
+            em.GetComponent<MobSensesComponent>(king).HostileVisible = false;
+            state.LastContact -= state.ResetAfter;
+        });
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            var state = em.GetComponent<MobPatternComponent>(king);
+            Assert.That(state.Target, Is.Null);
+            Assert.That(state.Phase, Is.Zero);
+            Assert.That(state.Ready, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(em.GetComponent<FaunaPhaseSummonComponent>(king).NextPhase, Is.EqualTo(1));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task PatternStateAndPhaseOrder()
     {
         await using var pair = await PoolManager.GetServerClient();

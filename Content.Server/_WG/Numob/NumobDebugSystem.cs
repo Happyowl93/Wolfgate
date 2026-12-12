@@ -187,6 +187,14 @@ public sealed partial class NumobDebugSystem : EntitySystem
         }
 
         AppendJob(mob);
+        if (TryComp<HTNComponent>(mob, out var tree) && tree.PlanningJob is { } planning)
+            AppendLine(Loc.GetString("numob-debug-planning", ("status", planning.Status.ToString()),
+                ("failures", planning.WgPathFailures?.Count ?? 0)));
+
+        if (TryComp<MobPatternComponent>(mob, out var pattern) && pattern.Target != null)
+            AppendLine(Loc.GetString("numob-debug-pattern", ("phase", pattern.Phase + 1), ("step", pattern.Step + 1),
+                ("windup", Math.Max(0, ((pattern.ExecuteAt ?? now) - now).TotalSeconds).ToString("F1")),
+                ("recovery", Math.Max(0, (pattern.Ready - now).TotalSeconds).ToString("F1"))));
 
         if (_board.OnBreak(mob))
             AppendLine(Loc.GetString("numob-debug-break"));

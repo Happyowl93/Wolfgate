@@ -144,9 +144,9 @@ public sealed class NumobErrandTest
             errands.AddOtherTileClaims(first, grid, new System.Numerics.Vector2(0.5f, 0.5f), 5f, avoid);
             Assert.That(avoid, Is.Empty, "a mob spaced itself from its own tile");
 
-            errands.ClaimUntilReleased(first, patient);
+            Assert.That(errands.TryClaim(first, patient), Is.True);
             Assert.That(errands.Claimant(patient), Is.EqualTo(first));
-            errands.ClaimUntilReleased(second, patient);
+            Assert.That(errands.TryClaim(second, patient), Is.False);
             Assert.That(errands.Claimant(patient), Is.EqualTo(first), "a held claim was taken without a release");
             errands.Release(first, patient);
             Assert.That(errands.Claimant(patient), Is.Null, "a released claim still stood");

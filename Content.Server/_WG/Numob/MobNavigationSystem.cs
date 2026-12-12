@@ -17,7 +17,7 @@ public sealed class MobNavigationSystem : EntitySystem
     [Dependency] private MobJobSystem _jobs = default!;
 
     /// <summary>The destination stays relative to its owner, even while steering walks to a port.</summary>
-    internal readonly record struct DockRoute(EntityCoordinates Destination, EntityUid Port, EntityUid Mate);
+    internal readonly record struct DockRoute(EntityCoordinates Destination, EntityUid Port, EntityUid Mate, EntityCoordinates Waypoint);
 
     private readonly Dictionary<EntityUid, DockRoute> _crossings = new();
     private readonly List<EntityUid> _stale = new();
@@ -102,7 +102,12 @@ public sealed class MobNavigationSystem : EntitySystem
     /// destination itself.
     /// </summary>
     public EntityCoordinates Waypoint(EntityUid mob, EntityCoordinates destination, float reach)
-        => PlanLeg(mob, destination, reach, out _);
+    {
+        if (_crossings.TryGetValue(mob, out var route) && route.Destination.Equals(destination) && Connected(route))
+            return route.Waypoint;
+
+        return PlanLeg(mob, destination, reach, out _);
+    }
 
     internal EntityCoordinates PlanLeg(EntityUid mob, EntityCoordinates destination, float reach, out DockRoute? route)
     {
@@ -137,8 +142,13 @@ public sealed class MobNavigationSystem : EntitySystem
         if (ours is not { } port || theirs is not { } other)
             return destination;
 
-        route = new DockRoute(destination, port, other);
+        var waypoint = Crossing(port, other, next, best, reach);
+        route = new DockRoute(destination, port, other, waypoint);
+        return waypoint;
+    }
 
+    private EntityCoordinates Crossing(EntityUid port, EntityUid other, EntityUid next, float best, float reach)
+    {
         // This side's port first.
         if (best > (reach + 0.5f) * (reach + 0.5f))
             return Transform(port).Coordinates;

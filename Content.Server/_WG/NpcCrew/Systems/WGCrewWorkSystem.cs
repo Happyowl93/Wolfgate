@@ -5,7 +5,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Cargo.Systems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
-using Content.Server.Shuttles.Components;
+using Content.Server._WG.Performance;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
@@ -56,11 +56,29 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             Fail(job, false);
     }
 
-    /// <summary>No way to the leg's end: the job is given up and its target skipped for the order.</summary>
+    /// <summary>A path failure belongs to this worker, not the whole order.</summary>
     void IMobJob.GoalUnreachable(EntityUid mob, MobJobFailure failure)
     {
         if (_jobs.TryGetValue(mob, out var job))
-            Fail(job, true);
+            Defer(mob, job, failure);
+    }
+
+    /// <summary>A failed move can also follow a plan without a path, for example to a wall.</summary>
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end)
+    {
+        if (!_jobs.TryGetValue(mob, out var job))
+            return;
+
+        if (end != MobJobEnd.Failed)
+        {
+            job.FirstFailedMove = null;
+            return;
+        }
+
+        // A newly spawned wall can precede its navigation mesh. Allow short retries.
+        job.FirstFailedMove ??= _timing.CurTime;
+        if (_timing.CurTime - job.FirstFailedMove.Value >= NoProgress)
+            Defer(mob, job, MobJobFailure.Blocked);
     }
 
     private const string JobName = "Work";
@@ -109,7 +127,6 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobEvaSystem _mobEva = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private Robust.Shared.Containers.SharedContainerSystem _containers = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
     [Dependency] private PricingSystem _pricing = default!;
@@ -117,13 +134,13 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private WGDockIndexSystem _dockIndex = default!;
     [Dependency] private MobNavigationSystem _navigation = default!;
     [Dependency] private MobJobSystem _mobJobs = default!;
     [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobCapabilitiesSystem _capabilities = default!;
     private readonly Dictionary<EntityUid, Job> _jobs = new();
     private readonly Dictionary<(EntityUid Grid, string Group), Skipped> _skipped = new();
-    private readonly HashSet<Entity<DockingComponent>> _docks = new();
     private readonly List<EntityUid> _workers = new();
     private readonly List<(EntityUid Item, EntityUid Place)> _lootCandidates = new();
     private float _timer;
@@ -161,7 +178,6 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             _looted.Clear();
             _workers.Clear();
             _lootCandidates.Clear();
-            _docks.Clear();
             _timer = 0;
             _phased = false;
         });
@@ -293,22 +309,29 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         if (raid != null)
             raid.IdleSince = null;
 
-        // Looters go through a docked port in whatever they are wearing; other work needs a hand ready for EVA.
-        EntityUid? ready = null;
-        if (kind == WGCrewObjectiveKind.Loot)
-            ready = _workers[0];
-        else
+        // A missing tool or a personal path cooldown must not hide a second qualified worker.
+        string? pending = null;
+        foreach (var worker in _workers)
         {
-            foreach (var worker in _workers)
-            {
-                if (!_mobEva.Prepare(worker, ensure: true))
-                    continue;
-                ready = worker;
-                break;
-            }
-        }
-        var mob = ready ?? _workers[0];
+            var ready = kind == WGCrewObjectiveKind.Loot || _mobEva.Prepare(worker, ensure: true);
+            var result = TryAssignWork(worker, grid, group, kind, source, raid, ready);
+            if (result == "working")
+                return result;
 
+            if (result != "complete")
+                pending = result;
+        }
+
+        if (working > 0)
+            return "working";
+        if (pending == "no-eva")
+            return NoEva(_workers[0]);
+        return pending ?? Complete(grid, group);
+    }
+
+    private string TryAssignWork(EntityUid mob, EntityUid grid, string group, WGCrewObjectiveKind kind,
+        EntityUid source, LootState? raid, bool ready)
+    {
         var home = Comp<WGCrewComponent>(mob).Post ?? Transform(mob).Coordinates;
         var skipped = SkippedFor(grid, group, kind);
         var blocked = false;
@@ -318,13 +341,13 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             {
                 if (missing is not { } at || Rebuilding(at))
                     continue;
-                if (skipped.Coordinates.Contains(at))
+                if (skipped.Coordinates.Contains(at) || !_errands.MayRetry(mob, (JobName, at)))
                 {
                     blocked = true;
                     continue;
                 }
-                if (ready == null)
-                    return working > 0 ? "working" : NoEva(mob);
+                if (!ready)
+                    return "no-eva";
                 return Assign(mob, new Job(grid, group, kind, grid, home, null, _timing.CurTime) { SrdCoordinates = at }) ? "working" : "work-blocked";
             }
             var noTool = false;
@@ -333,7 +356,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             {
                 if (xform.GridUid != grid || damage.TotalDamage <= 0 || HasComp<MobStateComponent>(target) || Claimed(target))
                     continue;
-                if (skipped.Entities.Contains(target))
+                if (skipped.Entities.Contains(target) || _mobJobs.Avoids(mob, target))
                 {
                     blocked = true;
                     continue;
@@ -344,22 +367,20 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                     noTool = true;
                     continue;
                 }
-                if (ready == null)
-                    return working > 0 ? "working" : NoEva(mob);
+                if (!ready)
+                    return "no-eva";
                 return Assign(mob, new Job(grid, group, kind, target, home, tool, _timing.CurTime)) ? "working" : "work-blocked";
             }
-            if (working > 0)
-                return "working";
-            return noTool ? "no-tool" : blocked ? "work-blocked" : Complete(grid, group);
+            return noTool ? "no-tool" : blocked ? "work-blocked" : "complete";
         }
 
         if (TerminatingOrDeleted(source))
-            return Complete(grid, group);
+            return "complete";
         // A raid takes a few things worth having and goes; it does not wait on what it gave up on.
         if (raid != null)
         {
             if (FindLoot(source, mob, skipped) is not { } loot)
-                return working > 0 ? "working" : Complete(grid, group);
+                return "complete";
 
             raid.Stash ??= Stash(grid);
             if (raid.Stash.Count > 0)
@@ -377,24 +398,21 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             var wanted = kind switch
             {
                 WGCrewObjectiveKind.Salvage => HasComp<StackComponent>(item),
-                WGCrewObjectiveKind.Loot => HasComp<Content.Shared.Item.ItemComponent>(item),
                 _ => HasComp<BallisticAmmoProviderComponent>(item) && !HasComp<GunComponent>(item) && _mobInventory.GetAmmo(item) > 0
                      || TryComp<Content.Shared.Atmos.Components.GasTankComponent>(item, out var tank) && _mobEva.IsUsableSpare(item, tank, breather: mob),
             };
             if (!wanted || Claimed(item) || !HasStandingRoom(item))
                 continue;
-            if (skipped.Entities.Contains(item))
+            if (skipped.Entities.Contains(item) || _mobJobs.Avoids(mob, item))
             {
                 blocked = true;
                 continue;
             }
-            if (ready == null)
-                return working > 0 ? "working" : NoEva(mob);
+            if (!ready)
+                return "no-eva";
             return Assign(mob, new Job(grid, group, kind, item, home, null, _timing.CurTime)) ? "working" : "work-blocked";
         }
-        if (working > 0)
-            return "working";
-        return blocked ? "work-blocked" : Complete(grid, group);
+        return blocked ? "work-blocked" : "complete";
     }
 
     /// <summary>How many things a looting crew carries off before it has enough.</summary>
@@ -447,6 +465,16 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         return skipped;
     }
 
+    /// <summary>Allow another worker to try the same job while this one waits.</summary>
+    private void Defer(EntityUid worker, Job job, MobJobFailure failure)
+    {
+        if (job.SrdCoordinates is { } at)
+            _errands.HoldRetry(worker, (JobName, at), MobJobSystem.Cooldown(failure));
+        else
+            _mobJobs.Unreachable(worker, job.Deliver ?? job.Target, failure);
+        Fail(job, false);
+    }
+
     /// <summary>Ends a job, blacklisting its target for the order when the job failed through no fault of the worker's kit.</summary>
     private void Release(EntityUid worker, Job job)
     {
@@ -483,7 +511,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     private void CheckStranded(EntityUid worker, Job job)
     {
         var here = Transform(worker).GridUid;
-        if (here == job.Grid || here is { } grid && DockedTo(job.Grid, grid))
+        if (here == job.Grid || here is { } grid && _navigation.TryNextGrid(grid, job.Grid, out _))
         {
             job.StrandedSince = null;
             return;
@@ -499,32 +527,21 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// </summary>
     private void CheckProgress(EntityUid worker, Job job)
     {
-        // Fighting, fetching air or asleep is not being stuck.
-        if (job.Failed || _weapons.HasLiveThreat(worker) || _mobEva.OnErrand(worker)
-            || TryComp<HTNComponent>(worker, out var htn) && !htn.Enabled
-            || LegTarget(worker, job) is not { } leg)
+        var now = _timing.CurTime;
+        var elapsed = now - job.LastCheck;
+        job.LastCheck = now;
+        if (!_mobJobs.IsWalking(worker, this) || !LegDestination(worker, out var leg))
         {
             _mobJobs.ClearProgress(worker, JobName);
             return;
         }
 
+        job.ActiveTime += elapsed;
         var waypoint = _navigation.Waypoint(worker, leg, Reach);
-        // At the leg's end and able to act on it: working, not stuck.
         var working = waypoint.Equals(leg) && _transform.InRange(Transform(worker).Coordinates, leg, Reach + 0.1f)
                       && CanAct(worker, job, leg);
-        if (_mobJobs.Stalled(worker, JobName, waypoint, NoProgress, working))
-            Fail(job, true);
-    }
-
-    /// <summary>Where the job's current leg ends, without failing it; null once its target is gone.</summary>
-    private EntityCoordinates? LegTarget(EntityUid worker, Job job)
-    {
-        if (job.Returning)
-            return job.Home;
-        if (job.SrdCoordinates is { } repair)
-            return repair;
-        var target = job.Tool is { } tool && tool != worker && !_hands.IsHolding(worker, tool, out _) ? tool : job.Target;
-        return TerminatingOrDeleted(target) ? null : Transform(Holder(target, worker) ?? target).Coordinates;
+        if (job.ActiveTime > LegTime || _mobJobs.Stalled(worker, JobName, waypoint, NoProgress, working))
+            Defer(worker, job, MobJobFailure.Stalled);
     }
 
     /// <summary>Whether a worker at the end of a leg can act there, as <see cref="Ready"/> requires.</summary>
@@ -552,18 +569,6 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 return true;
         }
 
-        return false;
-    }
-
-    private bool DockedTo(EntityUid grid, EntityUid other)
-    {
-        _docks.Clear();
-        _lookup.GetChildEntities(grid, _docks);
-        foreach (var dock in _docks)
-        {
-            if (dock.Comp.DockedWith is { } with && Transform(with).GridUid == other)
-                return true;
-        }
         return false;
     }
 
@@ -597,7 +602,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         coordinates = default;
         if (!_jobs.TryGetValue(mob, out var job) || job.Failed || HasComp<ActorComponent>(mob) || !_mobs.IsAlive(mob)
-            || _timing.CurTime - job.Started > LegTime || _mobEva.OnErrand(mob) || !OwnsTarget(mob, job)
+            || _mobEva.OnErrand(mob) || !OwnsTarget(mob, job)
             || LostCargo(mob, job))
             return false;
         if (job.Returning)
@@ -644,7 +649,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         }
 
         // A dropped load cannot plan Unload, so the order must skip it here.
-        if (!job.Failed && (LostCargo(worker, job) || _timing.CurTime - job.Started > LegTime))
+        if (!job.Failed && LostCargo(worker, job))
             Fail(job, true);
         if (!job.Failed)
             return true;
@@ -841,7 +846,9 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         job.Returning = true;
         _mobJobs.Invalidate(mob);
         // The way home has its own time limit.
-        job.Started = _timing.CurTime;
+        job.LastCheck = _timing.CurTime;
+        job.ActiveTime = TimeSpan.Zero;
+        job.FirstFailedMove = null;
         if (job.Kind == WGCrewObjectiveKind.Loot && _looted.TryGetValue((job.Grid, job.Group), out var raid))
             raid.Taken++;
     }
@@ -905,7 +912,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         var worth = new List<(EntityUid Item, EntityUid Place, double Price)>();
         foreach (var (item, place) in _lootCandidates)
         {
-            if (Claimed(item) || skipped.Entities.Contains(item) || inAir && !InSafeAir(place))
+            if (Claimed(item) || _mobJobs.Avoids(looter, item) || skipped.Entities.Contains(item) || inAir && !InSafeAir(place))
                 continue;
             var price = _pricing.GetPrice(item);
             if (IsClutter(item, price))
@@ -948,11 +955,10 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return stash;
 
         var ports = new List<Vector2i>();
-        _docks.Clear();
-        _lookup.GetChildEntities(grid, _docks);
-        foreach (var dock in _docks)
+        if (_dockIndex.DocksOn(grid) is { } docks)
         {
-            ports.Add(_maps.TileIndicesFor(grid, map, Transform(dock).Coordinates));
+            foreach (var dock in docks)
+                ports.Add(_maps.TileIndicesFor(grid, map, Transform(dock).Coordinates));
         }
 
         foreach (var tile in _planner.CargoTiles(grid, LootLimit))
@@ -1034,10 +1040,12 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         public readonly EntityUid Target = target;
         public readonly EntityUid? Tool = tool;
         public readonly EntityCoordinates Home = home;
-        /// <summary>When the current leg began: out to the target, then home with the cargo.</summary>
-        public TimeSpan Started = started;
+        /// <summary>Time actually spent executing this leg, excluding interruptions.</summary>
+        public TimeSpan ActiveTime;
+        public TimeSpan LastCheck = started;
         public TimeSpan NextUse;
         public TimeSpan? StrandedSince;
+        public TimeSpan? FirstFailedMove;
         public EntityCoordinates? SrdCoordinates;
         public bool Returning;
         public bool Failed;

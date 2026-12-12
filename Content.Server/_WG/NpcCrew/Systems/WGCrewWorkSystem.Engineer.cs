@@ -158,7 +158,7 @@ public sealed partial class WGCrewWorkSystem
         var generators = EntityQueryEnumerator<FuelGeneratorComponent, TransformComponent>();
         while (generators.MoveNext(out var uid, out var generator, out var xform))
         {
-            if (xform.GridUid != grid || !xform.Anchored || Tended(uid))
+            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid))
                 continue;
 
             var left = _generators.GetFuel(uid);
@@ -179,7 +179,7 @@ public sealed partial class WGCrewWorkSystem
         var reactors = EntityQueryEnumerator<AmeControllerComponent, TransformComponent>();
         while (reactors.MoveNext(out var uid, out var controller, out var xform))
         {
-            if (xform.GridUid != grid || !xform.Anchored || Tended(uid))
+            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid))
                 continue;
 
             var charge = Antimatter(controller);
@@ -200,7 +200,7 @@ public sealed partial class WGCrewWorkSystem
         var fission = EntityQueryEnumerator<NuclearReactorComponent, TransformComponent>();
         while (fission.MoveNext(out var uid, out var reactor, out var xform))
         {
-            if (xform.GridUid != grid || !xform.Anchored || reactor.Melted || Tended(uid))
+            if (xform.GridUid != grid || !xform.Anchored || reactor.Melted || Tended(uid) || _mobJobs.Avoids(engineer, uid))
                 continue;
 
             if (WantsFuel(reactor, out _) && FindRod(grid, engineer) is { } rod)

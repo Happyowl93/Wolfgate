@@ -272,6 +272,7 @@
     "WGCrewStationPostCompound",
     "WGCrewStationsCompound",
     "WGCrewWorkCompound",
+    "WGGrazeCompound",
     "WGIntentCompound",
     "WGNumobAirErrandCompound",
     "WGNumobApproachCompound",
@@ -1706,7 +1707,6 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Patrol",
             "Hunt"
           ],
           "default": "None"
@@ -2151,7 +2151,6 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Patrol",
             "Hunt"
           ],
           "default": "None"
@@ -2222,7 +2221,6 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Patrol",
             "Hunt"
           ],
           "default": "Sitting"
@@ -2334,7 +2332,6 @@
             "Cooking",
             "Transport",
             "Occupancy",
-            "Patrol",
             "Hunt"
           ],
           "default": "None"
@@ -5508,6 +5505,13 @@
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobWaitOperator",
       "numob": true,
       "fields": [
+        {
+          "name": "emote",
+          "member": "Emote",
+          "nullable": true,
+          "type": "other",
+          "clr": "LocId"
+        },
         {
           "name": "min",
           "member": "Min",

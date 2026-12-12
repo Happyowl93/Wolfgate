@@ -1,5 +1,8 @@
+using Content.Server.Chat.Systems;
+using Content.Shared.Chat;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -14,6 +17,10 @@ public sealed partial class MobWaitOperator : MobOperator
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
+
+    /// <summary>Optional roleplay emote sent once when the wait starts.</summary>
+    [DataField]
+    public LocId? Emote;
 
     /// <summary>Shortest wait.</summary>
     [DataField]
@@ -34,6 +41,10 @@ public sealed partial class MobWaitOperator : MobOperator
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
+        if (Emote is { } emote)
+            _entManager.System<ChatSystem>().TrySendInGameICMessage(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
+                Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal);
+
         var min = Seconds(blackboard, MinKey, Min);
         var seconds = _random.NextFloat(min, MathF.Max(min, Seconds(blackboard, MaxKey, Max)));
         blackboard.SetValue(UntilKey, _timing.CurTime + TimeSpan.FromSeconds(seconds));

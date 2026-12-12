@@ -137,6 +137,10 @@ public interface IMobJob
     }
 }
 
+/// <summary>A failed path belongs to the planning attempt until HTN accepts its result.</summary>
+internal readonly record struct MobPathFailure(IMobJob Job, int Revision, string Stage, EntityCoordinates Destination,
+    MobJobFailure Failure, object RetryKey, TimeSpan Retry);
+
 /// <summary>
 /// The jobs mobs do in steps, by the name trees call them: every entity system that implements <see cref="IMobJob"/>.
 /// Also the shared recovery every job uses: per-worker cooldowns on targets it could not reach, progress tracking that
@@ -284,6 +288,56 @@ public sealed class MobJobSystem : EntitySystem
         _active.Remove(mob);
     }
 
+    /// <summary>Walk candidates in priority order, without holding an enumerator across a path request.</summary>
+    internal bool NextCandidate(EntityUid mob, MobJobFilter filter, ref int index, out IMobJob job, out string stage)
+    {
+        var candidates = Active(mob);
+        while (index < candidates.Count)
+        {
+            (job, stage) = candidates[index++];
+            if (filter.Matches(job))
+                return true;
+        }
+
+        job = default!;
+        stage = Idle;
+        return false;
+    }
+
+    /// <summary>Only jobs competing through the same tree branch use priority to interrupt one another.</summary>
+    internal bool Outranks(EntityUid mob, HTNPlan current, HTNPlan proposed)
+    {
+        if (!_walks.TryGetValue(mob, out var walk)
+            || !current.BranchTraversalRecord.SequenceEqual(proposed.BranchTraversalRecord))
+            return false;
+
+        foreach (var effects in proposed.Effects)
+        {
+            if (effects != null && effects.TryGetValue(NumobBlackboard.JobGoal, out var name)
+                && name is string id && TryGet(id, out var next))
+                return next.Category == walk.Job.Category && next.Priority > walk.Job.Priority;
+        }
+
+        return false;
+    }
+
+    /// <summary>Commit a path rejection only if the worker still has the same assignment and goal.</summary>
+    internal void CommitFailures(EntityUid mob, List<MobPathFailure> failures)
+    {
+        foreach (var failed in failures)
+        {
+            var job = failed.Job;
+            if (TerminatingOrDeleted(mob) || job.Revision(mob) != failed.Revision || job.Stage(mob) != failed.Stage
+                || !job.Goal(mob, out var goal, out _) || !goal.Equals(failed.Destination)
+                || !_errands.MayRetry(mob, failed.RetryKey))
+                continue;
+
+            _errands.HoldRetry(mob, failed.RetryKey, failed.Retry);
+            job.GoalUnreachable(mob, failed.Failure);
+            Invalidate(mob);
+        }
+    }
+
     /// <summary>The mob's jobs under way, highest priority first, asked of each job at most once a tick.</summary>
     private List<(IMobJob Job, string Stage)> Active(EntityUid mob)
     {
@@ -343,7 +397,8 @@ public sealed class MobJobSystem : EntitySystem
     /// <summary>Whether the mob's running plan is a walk for this job.</summary>
     public bool IsWalking(EntityUid mob, IMobJob job)
     {
-        return _walks.TryGetValue(mob, out var walk) && walk.Job == job;
+        return _walks.TryGetValue(mob, out var walk) && walk.Job == job
+            && walk.Revision == job.Revision(mob) && walk.Stage == job.Stage(mob);
     }
 
     /// <summary>The mob's job walk ended.</summary>
@@ -432,6 +487,12 @@ public sealed class MobJobSystem : EntitySystem
     {
         var now = _timing.CurTime;
         var key = (mob, job);
+        if (working)
+        {
+            _progress.Remove(key);
+            return false;
+        }
+
         if (!_progress.TryGetValue(key, out var progress))
             _progress[key] = progress = new Progress { Since = now };
 
@@ -442,11 +503,11 @@ public sealed class MobJobSystem : EntitySystem
             ? steering.CurrentPath.Count
             : -1;
         var newGoal = progress.Goal is not { } last || !SamePlace(last, goal);
-        if (newGoal || working || progress.Best - distance >= ProgressStep
+        if (newGoal || progress.Best - distance >= ProgressStep
             || steps >= 0 && progress.Steps >= 0 && steps < progress.Steps)
         {
             progress.Since = now;
-            progress.Best = newGoal || working ? distance : MathF.Min(progress.Best, distance);
+            progress.Best = newGoal ? distance : MathF.Min(progress.Best, distance);
         }
 
         progress.Goal = goal;

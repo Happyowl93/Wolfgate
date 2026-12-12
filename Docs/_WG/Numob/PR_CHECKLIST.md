@@ -193,7 +193,7 @@ Include spawn instructions and verify each example with the real planner. Record
 
 ### Recorded demonstrations
 
-Spawn instructions are in [Trying the three examples](README.md#trying-the-three-examples).
+Spawn instructions are in [Trying the examples](README.md#trying-the-examples).
 The test sets a known threat so the reaction is deterministic. It shortens the dragon's configured hold
 to verify the telegraph still imposes its own minimum, and extends the cleaner's wait to observe the stop.
 
@@ -277,6 +277,26 @@ awake EVA checks at 0.007 ms per tick. No sleeping EVA check or global morale st
 samples. Add a sleeping population and casualty workload before drawing conclusions about those paths.
 The diagnostic probes were removed for the comparison above. Keep contact rates, visits and off-screen
 duties visible alongside any future timings.
+
+### Crew and encounter follow-up
+
+Local DebugOpt run after the crew and encounter changes, using the command above. Each row covers 300 ticks.
+An NPC can retain a running plan during replanning. The last column counts samples that still had the same
+planning request as the previous sample 30 ticks earlier.
+
+| Scenario | AI ms/tick | Wall ms/tick | Waiting | Waiting with no plan | Repeated request |
+|---|---:|---:|---:|---:|---:|
+| 100 idle | 3.226 | 6.251 | 9.7% | 19/1000 | 0 |
+| 100 fighting | 11.666 | 26.681 | 29.2% | 62/1000 | 25 |
+| 100 civilians | 2.980 | 7.882 | 14.5% | 25/1000 | 0 |
+| 6 crew and 6 boarders on a moving ship | 1.194 | 3.771 | 10.0% | 1/120 | 0 |
+
+All actors survived. Combat had 91% awake and 99.9% hostile contact. The ship had 100% of both. The
+civilians visited 38 of 40 desks. Before the final sensing changes, the fight measured 14.934 ms of AI
+per tick with 50 repeated requests. The final pass reuses the faction index, stops scoring once a candidate
+cannot be beaten and lets an active combat task switch comparable targets without an immediate extra replan.
+These are single runs with variable path demand. Large fights still have planning delays and all three
+100-actor cases still exceed the 2 ms budget.
 
 ## Follow-ups that can ship separately
 

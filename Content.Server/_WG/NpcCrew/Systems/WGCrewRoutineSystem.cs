@@ -60,27 +60,39 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         args.Handled = true;
         var (uid, crew) = ent;
         var now = _timing.CurTime;
-        if (crew.NextPatrol == TimeSpan.Zero)
-            crew.NextPatrol = now + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
-
         var xform = Transform(uid);
-        if (now < crew.NextPatrol || crew.Duty != WGCrewDuties.Guard
+        if (crew.NextPatrol == TimeSpan.Zero || now < crew.NextPatrol || crew.Duty != WGCrewDuties.Guard
             || crew.Role != WGCrewRoles.Deckhand && crew.Role != WGCrewRoles.Marine
             || xform.GridUid is not { } grid || crew.Post is not { } home || home.EntityId != grid
-            || _work.HomeGrid(uid) != null || _weapons.HasLiveThreat(uid)
+            || _work.HasJob(uid) || _weapons.HasLiveThreat(uid)
             || EntityManager.System<WGCrewReadinessSystem>().AtStations(uid)
             || EntityManager.System<WGCrewDowntimeSystem>().OnBreak(uid))
             return;
 
         if (NextPatrolPoint(uid, grid, xform) is { } point)
             args.Points.Add(point);
-        else
-            crew.NextPatrol = now + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
     }
 
     /// <summary>The leg he set out on becomes the point he walks to and stands at until the next.</summary>
     private void OnPatrolPicked(Entity<WGCrewComponent> ent, ref MobPatrolPickedEvent args)
     {
+        if (Transform(ent).GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map)
+            || !args.Point.IsValid(EntityManager) || _transform.GetGrid(args.Point) != grid)
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        var orders = CompOrNull<WGCrewPatrolOrdersComponent>(ent);
+        var index = orders?.Route.IndexOf(args.Point);
+        if (index is -1 || !_errands.TryClaimTile(ent, grid, _map.TileIndicesFor(grid, map, args.Point), PatrolHold))
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        if (orders != null)
+            orders.Next = index!.Value + 1;
         ent.Comp.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
         if (TryComp<HTNComponent>(ent, out var htn))
             _crew.SetPatrolPoint(ent, ent.Comp, htn, args.Point);
@@ -103,6 +115,8 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
                 Face(uid, helm);
             if (TryComp<WGGunnerDutyComponent>(uid, out var gunner) && gunner.AtConsole && gunner.Console is { } console)
                 Face(uid, console);
+            if (crew.NextPatrol == TimeSpan.Zero)
+                crew.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
             _crew.MarkPostReached(uid, crew, htn, xform);
             GetUp(uid);
         }
@@ -120,27 +134,23 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
             if (orders.Route.Count == 0)
                 return null;
 
-            orders.Next %= orders.Route.Count;
-            var start = orders.Next;
+            var start = orders.Next % orders.Route.Count;
             for (var i = 0; i < orders.Route.Count; i++)
             {
                 var index = (start + i) % orders.Route.Count;
                 if (IsTaken(uid, grid, orders.Route[index]))
                     continue;
 
-                orders.Next = index + 1;
-                return ClaimPoint(uid, grid, orders.Route[index]);
+                return orders.Route[index];
             }
 
-            // Every point is held: the round still turns.
-            orders.Next = start + 1;
-            return ClaimPoint(uid, grid, orders.Route[start]);
+            return null;
         }
 
         var posts = _planner.DeckPosts(grid)
             .Where(post => !_transform.InRange(post.Coordinates, xform.Coordinates, 3f) && !IsTaken(uid, grid, post.Coordinates))
             .ToList();
-        return posts.Count == 0 ? null : ClaimPoint(uid, grid, _random.Pick(posts).Coordinates);
+        return posts.Count == 0 ? null : _random.Pick(posts).Coordinates;
     }
 
     /// <summary>How long a guard holds the patrol point he picked, walking there and standing at it.</summary>
@@ -154,14 +164,6 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         _nearClaims.Clear();
         _errands.AddOtherTileClaims(uid, grid, _transform.WithEntityId(point, grid).Position, PatrolSpacing, _nearClaims);
         return _nearClaims.Count > 0;
-    }
-
-    /// <summary>Claims the point's tile for the guard, so other guards pass it over, and returns the point.</summary>
-    private EntityCoordinates ClaimPoint(EntityUid uid, EntityUid grid, EntityCoordinates point)
-    {
-        if (TryComp<MapGridComponent>(grid, out var gridComp))
-            _errands.TryClaimTile(uid, grid, _map.TileIndicesFor(grid, gridComp, point), PatrolHold);
-        return point;
     }
 
     /// <summary>When each crewman found lying in a bed was first seen there.</summary>

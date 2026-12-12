@@ -358,6 +358,7 @@
 
 - type: mobFamily
   id: FaunaTerritorial
+  spares: [ Livestock, WGTimidAnimals ]
   desc: Fauna that only fight back, such as the tahca, the hakhma beetle and the croaker lord, and warn an intruder before they charge.
   priority: 50
   factions:
@@ -406,6 +407,7 @@
 
 - type: mobFamily
   id: Livestock
+  alliedWith: [ WGTimidAnimals ]
   desc: Peaceful animals that ignore people, and run together from a predator or from whoever hurts one of them.
   priority: 50
   parents:

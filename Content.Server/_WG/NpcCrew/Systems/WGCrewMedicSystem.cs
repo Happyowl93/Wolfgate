@@ -84,6 +84,13 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             GiveUp((mob, medic), patient);
     }
 
+    /// <summary>A failed move can also follow a plan without a path, for example to a wall.</summary>
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end)
+    {
+        if (end == MobJobEnd.Failed)
+            ((IMobJob) this).GoalUnreachable(mob, MobJobFailure.Blocked);
+    }
+
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {
         return stage switch
@@ -297,7 +304,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     {
         var comp = medic.Comp;
         var goal = Drags(medic.Owner, patient) && comp.Destination is { } heading && !TerminatingOrDeleted(heading) ? heading : patient;
-        var occupied = comp.Busy || comp.Pod != null || comp.Table != null
+        var occupied = !_mobJobs.IsWalking(medic, this) || comp.Busy || comp.Pod != null || comp.Table != null
             || _interaction.InRangeUnobstructed(medic.Owner, goal, Reach);
         return _mobJobs.Stalled(medic, "Medic", new EntityCoordinates(goal, default), StuckTime, occupied);
     }

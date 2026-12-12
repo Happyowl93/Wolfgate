@@ -25,6 +25,82 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>Off-screen relief can finish repeated repairs without inheriting the first worker's cooldown.</summary>
+    [Test]
+    public async Task EngineerCoversBlockedDeckhand()
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(6, 0), 11, gravity: true);
+        await RunTicks(30);
+        var work = Server.System<WGCrewWorkSystem>();
+        var jobs = Server.System<MobJobSystem>();
+        var claims = Server.System<MobErrandSystem>();
+        EntityUid worker = default, relief = default, wall = default;
+        await Server.WaitAssertion(() =>
+        {
+            FillCrewTestAir(deck);
+            var post = new EntityCoordinates(deck, new Vector2(2.5f, 5.5f));
+            var crew = Server.System<WGCrewSystem>();
+            worker = crew.SpawnCrewman(WGCrewRoles.Deckhand, post, "relief")!.Value;
+            relief = crew.SpawnCrewman(WGCrewRoles.Engineer, post, "relief")!.Value;
+            wall = SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(9.5f, 5.5f)));
+            SEntMan.EnsureComponent<RepairableComponent>(wall);
+        });
+
+        for (var i = 0; i < 3; i++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var damage = new DamageSpecifier();
+                damage.DamageDict.Add("Blunt", 5);
+                Server.System<DamageableSystem>().TryChangeDamage(wall, damage, ignoreResistances: true);
+                jobs.Unreachable(worker, wall, MobJobFailure.Blocked);
+                Assert.That(work.Advance(deck, "relief", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
+                Assert.That(claims.Claimant(wall), Is.EqualTo(relief));
+                Assert.That(Server.System<WGCrewSleepSystem>().StaysAwake(relief));
+            });
+            await WaitUntil(() => SEntMan.GetComponent<DamageableComponent>(wall).TotalDamage == 0
+                && !work.HasJob(relief) && claims.Claimant(wall) == null, 900, () => Describe(relief));
+            await RunTicks(Server.Timing.TickRate * 10);
+        }
+
+        await Server.WaitAssertion(() => Assert.That(jobs.Avoids(worker, wall), Is.False));
+    }
+
+    /// <summary>A hold longer than the stall window pauses a repair without giving up on the wall.</summary>
+    [Test]
+    public async Task HeldDeckhandResumesRepair()
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(6, 0), 11, gravity: true);
+        await RunTicks(30);
+        var work = Server.System<WGCrewWorkSystem>();
+        var commands = Server.System<MobCommandSystem>();
+        EntityUid worker = default, wall = default;
+        await Server.WaitAssertion(() =>
+        {
+            FillCrewTestAir(deck);
+            var post = new EntityCoordinates(deck, new Vector2(1.5f, 5.5f));
+            worker = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand, post, "held")!.Value;
+            wall = SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(9.5f, 5.5f)));
+            SEntMan.EnsureComponent<RepairableComponent>(wall);
+            var damage = new DamageSpecifier();
+            damage.DamageDict.Add("Blunt", 5);
+            Server.System<DamageableSystem>().TryChangeDamage(wall, damage, ignoreResistances: true);
+            Assert.That(work.Advance(deck, "held", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
+            Assert.That(commands.Command(worker, MobCommand.Hold(post, issuer: "test")));
+        });
+        await RunTicks(14 * Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(work.HasJob(worker));
+            Assert.That(SEntMan.GetComponent<DamageableComponent>(wall).TotalDamage > 0);
+            commands.Clear(worker, "test");
+        });
+        await WaitUntil(() => SEntMan.GetComponent<DamageableComponent>(wall).TotalDamage == 0
+            && !work.HasJob(worker), 1200, () => Describe(worker));
+    }
+
     /// <summary>A deckhand walks for a real tank before resuming the repair that needs it.</summary>
     [Test]
     public async Task DeckhandWalksForAirAndReturnsToRepair()

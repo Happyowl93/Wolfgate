@@ -126,7 +126,7 @@ public sealed class NumobGeneralTest
             Assert.That(places.TryFindPlace(mob, "WGPlaceSeat", 0f, out var seat), "no seat was found");
             Assert.That(seat, Is.EqualTo(near));
 
-            errands.ClaimUntilReleased(other, near);
+            Assert.That(errands.TryClaim(other, near), Is.True);
             Assert.That(places.TryFindPlace(mob, "WGPlaceSeat", 0f, out seat), "the free seat was not found");
             Assert.That(seat, Is.EqualTo(far), "a seat another mob claimed was picked");
 

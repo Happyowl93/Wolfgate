@@ -36,6 +36,7 @@ public sealed partial class MobSensesSystem
     private const float QuietSound = 0.5f;
     private const float FootstepSound = 0.6f;
     private const float BlastSound = 2f;
+    private TimeSpan _nextSoundSweep;
     private const int SweepAt = 256;
     private const float OpenerRange = 1.5f;
     private static readonly TimeSpan LitMemory = TimeSpan.FromSeconds(1);
@@ -119,8 +120,11 @@ public sealed partial class MobSensesSystem
         if (_soundAt.TryGetValue(source, out var next) && now < next)
             return;
 
-        if (_soundAt.Count >= SweepAt)
+        if (_soundAt.Count >= SweepAt && now >= _nextSoundSweep)
+        {
+            _nextSoundSweep = now + SoundGap;
             SweepSounds(now);
+        }
 
         _soundAt[source] = now + SoundGap;
         Hear(_transform.GetMapCoordinates(at), source, loudness, loud);
@@ -360,6 +364,7 @@ public sealed partial class MobSensesSystem
     {
         _hearingSample = TimeSpan.MinValue;
         _lit.Clear();
+        _nextSightSweep = _nextSoundSweep = _nextRevealSweep = TimeSpan.Zero;
         _soundAt.Clear();
         _sight.Clear();
         _revealed.Clear();

@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
@@ -23,16 +24,18 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
     }
 
     /// <summary>Tells the module which point the mob set out for.</summary>
-    public override void Startup(NPCBlackboard blackboard)
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        base.Startup(blackboard);
-
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var target, EntManager))
-            return;
+            return HTNOperatorStatus.Failed;
 
         var picked = new MobPatrolPickedEvent(target);
         EntManager.EventBus.RaiseLocalEvent(owner, ref picked);
+        if (picked.Cancelled)
+            return HTNOperatorStatus.Failed;
+
         Ai.Log(owner, MobDecisionKind.Patrol, TransformSystem.ToMapCoordinates(target));
+        return HTNOperatorStatus.Finished;
     }
 }

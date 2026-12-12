@@ -332,6 +332,9 @@ public sealed class NumobLoadProfileTest
 
         // How many mobs wait on a plan and how many see a hostile, sampled through the measurement.
         var planning = 0;
+        var queuedWithoutPlan = 0;
+        var repeated = 0;
+        var attempts = new Dictionary<EntityUid, HTNPlanJob>();
         var engaged = 0;
         var awake = 0;
         var planned = 0;
@@ -342,8 +345,15 @@ public sealed class NumobLoadProfileTest
             samples++;
             foreach (var mob in mobs)
             {
-                if (entMan.TryGetComponent<HTNComponent>(mob, out var htn) && htn.PlanningJob != null)
+                if (entMan.TryGetComponent<HTNComponent>(mob, out var htn) && htn.PlanningJob is { } attempt)
+                {
                     planning++;
+                    if (htn.Plan == null)
+                        queuedWithoutPlan++;
+                    if (attempts.GetValueOrDefault(mob) == attempt)
+                        repeated++;
+                    attempts[mob] = attempt;
+                }
                 if (entMan.TryGetComponent<MobSensesComponent>(mob, out var senses) && senses.Hostile != null)
                     engaged++;
                 if (entMan.HasComponent<ActiveNPCComponent>(mob))
@@ -394,6 +404,7 @@ public sealed class NumobLoadProfileTest
         TestContext.Out.WriteLine($"  NPC systems    {spent.Where(p => Npc(p.Key)).Sum(p => p.Value),8:F3} ms (HTN planning and operators run in NPCSystem)");
         TestContext.Out.WriteLine($"  other AI       {spent.Where(p => OtherAi(p.Key)).Sum(p => p.Value),8:F3} ms ({string.Join(", ", OtherAiNamespaces.Select(n => n.Split('.')[^1]))})");
         TestContext.Out.WriteLine($"  AI total       {spent.Where(p => Ai(p.Key)).Sum(p => p.Value),8:F3} ms");
+        TestContext.Out.WriteLine($"  pending without an active plan {queuedWithoutPlan}/{samples * count}, same attempt after 30 ticks {repeated}");
         TestContext.Out.WriteLine($"  waiting on a plan {(samples > 0 && count > 0 ? planning / (double) samples / count * 100 : 0),5:F1}% of mobs, seeing a hostile {(samples > 0 && count > 0 ? engaged / (double) samples / count * 100 : 0),5:F1}%");
         foreach (var (name, ms) in spent.Where(p => Ai(p.Key)).OrderByDescending(p => p.Value).Take(14))
         {

@@ -78,6 +78,12 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (_alerts.IsAlerted(home, crew.Group) || _security.HasThreat(uid) || _work.HomeGrid(uid) != null)
             return true;
 
+        // A medic can be assigned a patient while asleep at their post.
+        if (CompOrNull<WGCrewMedicComponent>(uid)?.Patient != null || _eva.OnErrand(uid)
+            || EntityManager.System<WGCrewChefSystem>().HasJob(uid)
+            || HasComp<WGCrewOutfitComponent>(uid) && EntityManager.System<WGCrewOutfitSystem>().TryFindPiece(uid, out _, out _, out _))
+            return true;
+
         if (_aggro.HasAnyGrudge(uid))
             return true;
 
