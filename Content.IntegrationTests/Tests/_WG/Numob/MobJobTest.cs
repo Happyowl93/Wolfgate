@@ -1,3 +1,4 @@
+#nullable enable
 using Content.Server._WG.Numob.HTN;
 using System.Collections.Generic;
 using System.Linq;

@@ -86,7 +86,7 @@ public sealed partial class WGCrewLifeTest
             Assert.That(inventory.TryGetSlotEntity(janitor, "shoes", out _), Is.False);
 
             Assert.That(outfits.TryFindPiece(janitor, out var piece, out var slot, out _), Is.True, "He goes for his own shoes.");
-            Assert.That(piece, Is.EqualTo(shoes.Value));
+            Assert.That(piece, Is.EqualTo(shoes));
             Assert.That(slot, Is.EqualTo("shoes"));
             Assert.That(entMan.System<WGCrewSleepSystem>().StaysAwake(janitor), Is.True);
             Assert.That(inventory.TryEquip(janitor, piece, slot, silent: true, force: true));
