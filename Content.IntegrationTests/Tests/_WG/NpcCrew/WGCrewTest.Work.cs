@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Hands.EntitySystems;
@@ -24,6 +25,57 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>A deckhand walks for a real tank before resuming the repair that needs it.</summary>
+    [Test]
+    public async Task DeckhandWalksForAirAndReturnsToRepair()
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(6, 0), 11, gravity: true);
+        await RunTicks(30);
+        var inventory = Server.System<InventorySystem>();
+        var eva = Server.System<MobEvaSystem>();
+        var work = Server.System<WGCrewWorkSystem>();
+        var claims = Server.System<MobErrandSystem>();
+        EntityUid worker = default, wall = default, spare = default;
+        await Server.WaitAssertion(() =>
+        {
+            FillCrewTestAir(deck);
+            worker = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                new EntityCoordinates(deck, new Vector2(3.5f, 5.5f)), "air-repair")!.Value;
+            SEntMan.RemoveComponent<WGCrewVoidKitComponent>(worker);
+            SEntMan.RemoveComponent<WGCrewSuitUpComponent>(worker);
+            Server.System<NumobDebugSystem>().Watch(worker, true);
+            wall = SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(1.5f, 5.5f)));
+            SEntMan.EnsureComponent<RepairableComponent>(wall);
+            var damage = new DamageSpecifier();
+            damage.DamageDict.Add("Blunt", 5);
+            Server.System<DamageableSystem>().TryChangeDamage(wall, damage, ignoreResistances: true);
+            Assert.That(work.Advance(deck, "air-repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
+            Assert.That(inventory.TryGetSlotEntity(worker, "suitstorage", out var worn));
+            var gas = SEntMan.GetComponent<GasTankComponent>(worn!.Value);
+            gas.Air.Clear();
+            gas.Air.SetMoles(Gas.Oxygen, 0.01f);
+            spare = SEntMan.SpawnAtPosition("OxygenTankFilled", new EntityCoordinates(deck, new Vector2(8.5f, 5.5f)));
+            Assert.That(eva.SeekSpare(worker));
+            Assert.That(claims.Claimant(spare), Is.EqualTo(worker));
+            Assert.That(claims.Claimant(wall), Is.EqualTo(worker));
+        });
+
+        await WaitUntil(() => inventory.TryGetSlotEntity(worker, "suitstorage", out var tank) && tank == spare, 900,
+            () => $"The crew root should walk to the spare. stage={eva.Stage(worker)} work={work.Stage(worker)} low={eva.LowTank((worker, SEntMan.GetComponent<MobEvaComponent>(worker)))} {Server.System<NumobDebugSystem>().Explain(worker)} {Describe(worker)}");
+        await Server.WaitAssertion(() =>
+        {
+            Server.System<NumobDebugSystem>().Watch(worker, false);
+            Assert.That(eva.OnErrand(worker), Is.False);
+            Assert.That(claims.Claimant(spare), Is.Null);
+            Assert.That(SEntMan.GetComponent<DamageableComponent>(wall).TotalDamage > 0, Is.True);
+            Assert.That(work.HasJob(worker));
+        });
+        await WaitUntil(() => SEntMan.GetComponent<DamageableComponent>(wall).TotalDamage == 0
+            && !work.HasJob(worker), 1200, () => $"The original repair should resume. {Describe(worker)}");
+        await Server.WaitAssertion(() => Assert.That(claims.Claimant(wall), Is.Null));
+    }
+
     /// <summary>Low-air crew use a real spare and refuse further work when no usable reserve remains.</summary>
     [Test]
     public async Task CrewReplacesLowOxygenTank()
@@ -124,11 +176,22 @@ public sealed partial class WGCrewTest
             {
                 WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");
                 Assert.That(work.Advance(deck, "repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("complete"));
+                Assert.That(Server.System<MobErrandSystem>().Claimant(target), Is.Null);
                 Server.System<MobStateSystem>().ChangeMobState(crew, MobState.Dead);
                 Assert.That(SEntMan.HasComponent<ShipRepairToolComponent>(crew), Is.False);
                 Assert.That(SEntMan.HasComponent<ToolComponent>(crew), Is.False);
                 Assert.That(work.Goal(crew, out _), Is.False);
+                var replacement = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
+                    new EntityCoordinates(deck, new Vector2(5.5f, 2.5f)), "relief")!.Value;
+                var damage = new DamageSpecifier();
+                damage.DamageDict.Add("Blunt", 5);
+                Server.System<DamageableSystem>().TryChangeDamage(target, damage, ignoreResistances: true);
+                Assert.That(work.Advance(deck, "relief", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
+                Assert.That(Server.System<MobErrandSystem>().Claimant(target), Is.EqualTo(replacement));
             });
+            await WaitUntil(() => SEntMan.GetComponent<DamageableComponent>(target).TotalDamage == 0
+                && Server.System<MobErrandSystem>().Claimant(target) == null, 900,
+                () => "The replacement crewman should repair the same wall and release its claim.");
             await RunTicks(90);
         }
         finally
@@ -166,6 +229,13 @@ public sealed partial class WGCrewTest
             Assert.That(hands.IsHolding(crew, item, out _), Is.False);
             Assert.That(SEntMan.GetComponent<TransformComponent>(item).GridUid, Is.EqualTo(deck));
             Assert.That(work.Advance(deck, "cargo", kind, source), Is.EqualTo("complete"));
+            Assert.That(work.HasJob(crew), Is.False);
+            var claims = Server.System<MobErrandSystem>();
+            Assert.That(claims.Claimant(item), Is.Null);
+            var next = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand, home, "relief")!.Value;
+            Assert.That(claims.TryClaim(next, item, MobClaimPurpose.Transport));
+            work.CancelWorker(crew);
+            Assert.That(claims.Claimant(item), Is.EqualTo(next));
         });
     }
 

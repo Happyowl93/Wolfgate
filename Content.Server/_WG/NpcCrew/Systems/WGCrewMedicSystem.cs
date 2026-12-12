@@ -190,6 +190,15 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             (Entity<WGCrewMedicComponent> ent, ref Robust.Shared.Player.PlayerAttachedEvent _) => Release(ent));
         SubscribeLocalEvent<WGCrewMedicComponent, MobTraitsRemovedEvent>(
             (Entity<WGCrewMedicComponent> ent, ref MobTraitsRemovedEvent _) => Release(ent));
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _care.Clear();
+            _operationChecks.Clear();
+            _deadSince.Clear();
+            _cloneTries.Clear();
+            _nextCarePrune = TimeSpan.Zero;
+            _accumulator = 0;
+        });
         InitializeCloning();
         InitializeTable();
     }
@@ -224,7 +233,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         var medics = EntityQueryEnumerator<WGCrewMedicComponent, WGCrewComponent>();
         while (medics.MoveNext(out var uid, out var medic, out var crew))
         {
-            if (!_mobState.IsAlive(uid))
+            if (!_mobState.IsAlive(uid) || HasComp<Robust.Shared.Player.ActorComponent>(uid))
                 continue;
 
             if (medic.Rank == WGCrewMedicRank.Surgeon)
@@ -310,6 +319,9 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Gives a medic a patient, taking them from any other medic. What was done for the patient before stands.</summary>
     public void Assign(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
+        if (!_mobState.IsAlive(medic) || HasComp<Robust.Shared.Player.ActorComponent>(medic) || TerminatingOrDeleted(patient))
+            return;
+
         if (_errands.Claimant(patient, MobClaimPurpose.Treatment) is { } other && other != medic.Owner
             && TryComp<WGCrewMedicComponent>(other, out var otherMedic))
             Release((other, otherMedic));
@@ -362,7 +374,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// </summary>
     public WGCrewMedicStage Stage(EntityUid mob)
     {
-        if (!TryComp<WGCrewMedicComponent>(mob, out var medic) || medic.Patient is not { } patient || TerminatingOrDeleted(patient))
+        if (!TryComp<WGCrewMedicComponent>(mob, out var medic) || medic.Patient is not { } patient || TerminatingOrDeleted(patient)
+            || !_errands.Owns(mob, patient, MobClaimPurpose.Treatment, medic.Revision))
             return WGCrewMedicStage.None;
 
         var onTable = medic.Table is { } table && OnTable(table, patient);
@@ -705,7 +718,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         medic.Comp.Busy = false;
         medic.Comp.Action = WGCrewMedicAction.None;
         medic.Comp.Part = null;
-        if (args.Cancelled || args.Handled || medic.Comp.Patient is not { } patient || args.Target != patient || TerminatingOrDeleted(patient))
+        if (args.Cancelled || args.Handled || medic.Comp.Patient is not { } patient || args.Target != patient || TerminatingOrDeleted(patient)
+            || !_errands.Owns(medic, patient, MobClaimPurpose.Treatment, medic.Comp.Revision))
             return;
 
         args.Handled = true;
@@ -1000,7 +1014,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Whether a medic should still be with this patient: someone to help, and nobody else has them.</summary>
     private bool StillCaring(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        if (TerminatingOrDeleted(patient) || !_mobState.IsAlive(medic))
+        if (TerminatingOrDeleted(patient) || !_mobState.IsAlive(medic)
+            || !_errands.Owns(medic, patient, MobClaimPurpose.Treatment, medic.Comp.Revision))
             return false;
 
         if (medic.Comp.Pod is { } pod && InPod(pod, patient) || medic.Comp.Table is { } table && OnTable(table, patient))

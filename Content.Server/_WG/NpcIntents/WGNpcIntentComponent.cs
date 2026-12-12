@@ -99,6 +99,9 @@ public sealed partial class WGNpcIntentComponent : Component
     [ViewVariables]
     public bool WalkedOff;
 
+    /// <summary>A new engagement can pick the same target as its predecessor.</summary>
+    public int Revision;
+
     /// <summary>The phase the intent tree's walk under way was planned for.</summary>
     [ViewVariables]
     public WGNpcIntentPhase WalkPhase;

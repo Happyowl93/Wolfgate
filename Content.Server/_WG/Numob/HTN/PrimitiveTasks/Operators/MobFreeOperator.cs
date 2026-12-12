@@ -2,10 +2,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Server.Storage.EntitySystems;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Robust.Server.Containers;
@@ -64,9 +64,12 @@ public sealed partial class MobFreeOperator : MobOperator
             _entities.System<SharedBuckleSystem>().TryUnbuckle(owner, owner, popup: false);
         else if (_entities.TryGetComponent<PullableComponent>(owner, out var pull) && pull.BeingPulled)
             _entities.System<PullingSystem>().TryStopPull(owner, pull, owner);
-        else if (_entities.System<ContainerSystem>().TryGetOuterContainer(owner,
-                     _entities.GetComponent<TransformComponent>(owner), out var outer) && outer != null)
-            _entities.System<EntityStorageSystem>().TryOpenStorage(owner, outer.Owner, silent: true);
+        else if (_entities.System<ContainerSystem>().TryGetContainingContainer(owner, out var container))
+        {
+            // Use the same movement request as a player. The immediate container decides whether it opens.
+            var move = new ContainerRelayMovementEntityEvent(owner);
+            _entities.EventBus.RaiseLocalEvent(container.Owner, ref move);
+        }
 
         if (Needed(owner))
             HoldRetry(owner, TimeSpan.FromSeconds(3));

@@ -1,7 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
-using Content.Server.NPC.Components;
 using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
@@ -45,19 +44,29 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         var fixedPoint = kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold;
 
         // A point on a grid docked to the mob's is walked to leg by leg through the ports, each leg pathed below.
-        if (Navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint))
+        var destination = goal;
+        var waypoint = Navigation.PlanLeg(owner, goal, WaypointReach, out var route);
+        if (route is { } crossing)
         {
             goal = waypoint;
+            effects[RouteKey] = crossing;
             effects[TargetKey] = goal;
             range = WaypointRange;
             effects[RangeKey] = range;
             fixedPoint = true;
         }
+        else if (Disconnected(owner, goal))
+        {
+            _commands.SetReachable(owner, false);
+            return (false, null);
+        }
 
-        // A point off the mob's grid, across a dock or with none between, is walked to directly, as MoveToOperator does
-        // when it plans; the command's progress watchdog fails it if the mob stops getting closer.
+        // Off-grid travel and the actual crossing use direct steering.
         if (fixedPoint && (xform.GridUid is not { } here || TransformSystem.GetGrid(goal) != here))
+        {
             effects[DockDirectKey] = true;
+            _commands.SetReachable(owner, true);
+        }
 
         // A follow or attack chases a target that moves.
         if (!fixedPoint
@@ -66,13 +75,13 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
             return (true, effects);
 
         // Already walking a path there.
-        if (EntManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering)
-            && steering is { DirectMove: false, Status: SteeringStatus.Moving, CurrentPath.Count: > 0 }
-            && steering.Coordinates.Equals(goal))
+        if (WalkingTo(owner, goal))
             return (true, effects);
 
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, goal, range, cancelToken, Pathfinding.GetFlags(blackboard));
-        if (cancelToken.IsCancellationRequested)
+        if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner) || _commands.Kind(owner) != kind
+            || !_commands.TryGetGoal(owner, out var current, out _) || !current.Equals(destination)
+            || route is { } leg && !Navigation.Connected(leg))
             return (false, null);
 
         var reachable = path.Result == PathResult.Path;

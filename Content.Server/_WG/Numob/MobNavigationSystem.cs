@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared.GameTicking;
 using Content.Server.Shuttles.Components;
 using Content.Server._WG.Performance;
 using Robust.Shared.Map;
@@ -13,10 +14,54 @@ public sealed class MobNavigationSystem : EntitySystem
 {
     [Dependency] private WGDockIndexSystem _index = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
 
+    /// <summary>The destination stays relative to its owner, even while steering walks to a port.</summary>
+    internal readonly record struct DockRoute(EntityCoordinates Destination, EntityUid Port, EntityUid Mate);
+
+    private readonly Dictionary<EntityUid, DockRoute> _crossings = new();
+    private readonly List<EntityUid> _stale = new();
     private const int MaxReachGrids = 8;
     private readonly Queue<(EntityUid Grid, EntityUid First)> _queue = new();
     private readonly HashSet<EntityUid> _reached = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _crossings.Clear());
+    }
+
+    internal bool Connected(DockRoute route)
+    {
+        return route.Destination.IsValid(EntityManager) && !TerminatingOrDeleted(route.Mate)
+            && CompOrNull<DockingComponent>(route.Port)?.DockedWith == route.Mate;
+    }
+
+    internal void Started(EntityUid mob, DockRoute route) => _crossings[mob] = route;
+
+    internal void Ended(EntityUid mob, DockRoute route)
+    {
+        if (_crossings.TryGetValue(mob, out var current) && current == route)
+            _crossings.Remove(mob);
+    }
+
+    /// <summary>Cancel a port approach or direct crossing when its connection is lost.</summary>
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        _stale.Clear();
+        foreach (var (mob, route) in _crossings)
+        {
+            if (TerminatingOrDeleted(mob) || !Connected(route))
+                _stale.Add(mob);
+        }
+
+        foreach (var mob in _stale)
+        {
+            if (_crossings.Remove(mob))
+                _jobs.DropPlan(mob);
+        }
+    }
 
     /// <summary>Find the first crossing on a shortest chain of currently connected grids.</summary>
     public bool TryNextGrid(EntityUid start, EntityUid destination, out EntityUid first)
@@ -57,7 +102,11 @@ public sealed class MobNavigationSystem : EntitySystem
     /// destination itself.
     /// </summary>
     public EntityCoordinates Waypoint(EntityUid mob, EntityCoordinates destination, float reach)
+        => PlanLeg(mob, destination, reach, out _);
+
+    internal EntityCoordinates PlanLeg(EntityUid mob, EntityCoordinates destination, float reach, out DockRoute? route)
     {
+        route = null;
         if (Transform(mob).GridUid is not { } here || _transform.GetGrid(destination) is not { } there || here == there)
             return destination;
 
@@ -88,6 +137,8 @@ public sealed class MobNavigationSystem : EntitySystem
         if (ours is not { } port || theirs is not { } other)
             return destination;
 
+        route = new DockRoute(destination, port, other);
+
         // This side's port first.
         if (best > (reach + 0.5f) * (reach + 0.5f))
             return Transform(port).Coordinates;
@@ -103,10 +154,4 @@ public sealed class MobNavigationSystem : EntitySystem
         return _transform.ToCoordinates(next, new MapCoordinates(inside, Transform(next).MapID));
     }
 
-    /// <summary>Whether <see cref="Waypoint"/> would send the mob through a port rather than straight to the destination.</summary>
-    public bool CrossesDock(EntityUid mob, EntityCoordinates destination, float reach, out EntityCoordinates waypoint)
-    {
-        waypoint = Waypoint(mob, destination, reach);
-        return !waypoint.Equals(destination);
-    }
 }

@@ -22,23 +22,17 @@ public sealed partial class MobDisposeMealOperator : MobOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var hands = _entities.System<SharedHandsSystem>();
-        var hasMeal = blackboard.TryGetValue<EntityUid>(NumobBlackboard.Meal, out var meal, _entities);
-        var tags = _entities.System<TagSystem>();
-        var solutions = _entities.System<SharedSolutionContainerSystem>();
-        EntityUid? waste = null;
-        foreach (var held in hands.EnumerateHeld(owner))
-        {
-            if (tags.HasTag(held, "Trash") || hasMeal && held == meal
-                && _entities.HasComponent<DrinkComponent>(held)
-                && solutions.TryGetDrainableSolution(held, out _, out var solution) && solution.Volume <= 0)
-            {
-                waste = held;
-                break;
-            }
-        }
+        if (!blackboard.TryGetValue<EntityUid>(NumobBlackboard.Meal, out var item, _entities))
+            return HTNOperatorStatus.Finished;
 
         blackboard.Remove<EntityUid>(NumobBlackboard.Meal);
-        if (waste is not { } item)
+        if (_entities.Deleted(item) || !hands.IsHolding(owner, item, out _))
+            return HTNOperatorStatus.Finished;
+
+        var empty = _entities.HasComponent<DrinkComponent>(item)
+            && _entities.System<SharedSolutionContainerSystem>().TryGetDrainableSolution(item, out _, out var solution)
+            && solution.Volume <= 0;
+        if (!empty && !_entities.System<TagSystem>().HasTag(item, "Trash"))
             return HTNOperatorStatus.Finished;
 
         var interaction = _entities.System<SharedInteractionSystem>();

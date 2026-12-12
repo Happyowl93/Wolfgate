@@ -48,8 +48,8 @@ public sealed partial class MobEvaSystem : IMobJob
         if (!TryGetErrandGoal(mob, out goal))
             return false;
 
-        if (CompOrNull<MobEvaComponent>(mob)?.Errand is MobEvaStage.Spare or MobEvaStage.Refill)
-            range = UseRange;
+        // Safe air starts at the tile boundary. A tank can be reached from the next tile.
+        range = Stage(mob) == MobEvaStage.SafeAir ? 0.4f : UseRange;
         return true;
     }
 
@@ -61,19 +61,24 @@ public sealed partial class MobEvaSystem : IMobJob
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {
-        if (!TryComp<MobEvaComponent>(mob, out var eva))
+        if (!TryComp<MobEvaComponent>(mob, out var eva) || eva.Errand.ToString() != stage
+            || !ErrandGoal((mob, eva), out var goal))
             return HTNOperatorStatus.Failed;
 
         var ent = (mob, eva);
+        if (eva.Errand == MobEvaStage.SafeAir && !_transform.InRange(Transform(mob).Coordinates, goal, 0.5f)
+            || eva.Source is { } source && !Allowed(mob, source, eva.Errand))
+            return HTNOperatorStatus.Failed;
+
         switch (stage)
         {
             case nameof(MobEvaStage.Spare):
-                if (eva.Source is { } tank)
-                    SwapTo(ent, tank);
+                if (eva.Source is not { } tank || !SwapTo(ent, tank))
+                    return HTNOperatorStatus.Failed;
                 break;
             case nameof(MobEvaStage.Refill):
-                if (eva.Source is { } supply)
-                    FillAt(ent, supply);
+                if (eva.Source is not { } supply || !FillAt(ent, supply))
+                    return HTNOperatorStatus.Failed;
                 eva.NextRefillSearch = _timing.CurTime + eva.RefillSearchGap;
                 break;
         }
@@ -106,6 +111,8 @@ public sealed partial class MobEvaSystem : IMobJob
             (Entity<MobEvaComponent> ent, ref Robust.Shared.Player.PlayerAttachedEvent _) => EndErrand(ent));
         SubscribeLocalEvent<MobEvaComponent, MobStandDownEvent>(
             (Entity<MobEvaComponent> ent, ref MobStandDownEvent _) => EndErrand(ent));
+        SubscribeLocalEvent<MobEvaComponent, MobTraitsRemovedEvent>(
+            (Entity<MobEvaComponent> ent, ref MobTraitsRemovedEvent _) => EndErrand(ent));
         SubscribeLocalEvent<MobEvaComponent, ComponentShutdown>((uid, eva, _) => EndErrand((uid, eva)));
     }
 
@@ -119,11 +126,12 @@ public sealed partial class MobEvaSystem : IMobJob
     public bool TryGetErrandGoal(EntityUid mob, out EntityCoordinates goal)
     {
         goal = default;
-        return TryComp<MobEvaComponent>(mob, out var eva) && ErrandGoal(eva, out goal);
+        return TryComp<MobEvaComponent>(mob, out var eva) && ErrandGoal((mob, eva), out goal);
     }
 
-    private bool ErrandGoal(MobEvaComponent eva, out EntityCoordinates goal)
+    private bool ErrandGoal(Entity<MobEvaComponent> ent, out EntityCoordinates goal)
     {
+        var eva = ent.Comp;
         goal = default;
         if (eva.Errand == MobEvaStage.None || _timing.CurTime >= eva.ErrandUntil)
             return false;
@@ -132,14 +140,16 @@ public sealed partial class MobEvaSystem : IMobJob
         {
             // A tank someone picked up, or a supply taken away, is no longer there to walk to.
             if (TerminatingOrDeleted(source) || Transform(source).GridUid == null
-                || eva.Errand == MobEvaStage.Spare && _container.IsEntityInContainer(source))
+                || eva.Errand == MobEvaStage.Spare && (_container.IsEntityInContainer(source)
+                    || !_errands.Owns(ent, source, MobClaimPurpose.None, eva.ErrandRevision))
+                || eva.Errand == MobEvaStage.Refill && !HasComp<GasCanisterComponent>(source))
                 return false;
 
             goal = Transform(source).Coordinates;
             return true;
         }
 
-        if (!eva.Destination.IsValid(EntityManager) || TerminatingOrDeleted(eva.Destination.EntityId))
+        if (eva.Errand != MobEvaStage.SafeAir || !eva.Destination.IsValid(EntityManager) || TerminatingOrDeleted(eva.Destination.EntityId))
             return false;
 
         goal = eva.Destination;
@@ -149,7 +159,7 @@ public sealed partial class MobEvaSystem : IMobJob
     /// <summary>Ends a walk that ran out of time or whose spot has gone, from the air check.</summary>
     private void DropStaleErrand(Entity<MobEvaComponent> ent)
     {
-        if (ent.Comp.Errand != MobEvaStage.None && !ErrandGoal(ent.Comp, out _))
+        if (ent.Comp.Errand != MobEvaStage.None && !ErrandGoal(ent, out _))
             EndErrand(ent);
     }
 
@@ -189,11 +199,11 @@ public sealed partial class MobEvaSystem : IMobJob
             distance = squared;
         }
 
-        if (best is not { } found)
+        if (best is not { } found || !_errands.TryClaim(mob, found, MobClaimPurpose.None,
+                time: eva.ErrandTime, revision: eva.ErrandRevision + 1))
             return false;
 
         StartErrand((mob, eva), MobEvaStage.Spare, default, found);
-        _errands.Claim(mob, found, eva.ErrandTime);
         return true;
     }
 
@@ -213,7 +223,7 @@ public sealed partial class MobEvaSystem : IMobJob
                 continue;
 
             if (eva.Errand == MobEvaStage.Spare && eva.Source is { } claimed)
-                _errands.Release(ent, claimed);
+                _errands.Release(ent, claimed, eva.ErrandRevision);
 
             StartErrand(ent, MobEvaStage.SafeAir, _maps.GridTileToLocal(grid.Owner, grid.Comp, tile), null);
             return;
@@ -289,7 +299,7 @@ public sealed partial class MobEvaSystem : IMobJob
             return;
 
         if (eva.Errand == MobEvaStage.Spare && eva.Source is { } tank)
-            _errands.Release(ent, tank);
+            _errands.Release(ent, tank, eva.ErrandRevision);
 
         eva.ErrandRevision++;
         _jobs.Invalidate(ent);
@@ -310,43 +320,48 @@ public sealed partial class MobEvaSystem : IMobJob
     }
 
     /// <summary>Takes the spare tank off the floor into the suit's tank slot, putting the old one down, once in reach.</summary>
-    private void SwapTo(Entity<MobEvaComponent> ent, EntityUid spare)
+    private bool SwapTo(Entity<MobEvaComponent> ent, EntityUid spare)
     {
         var (mob, eva) = ent;
         if (TerminatingOrDeleted(spare) || _container.IsEntityInContainer(spare)
+            || !TryComp<GasTankComponent>(spare, out var gas) || !IsUsableSpare(spare, gas, eva.ReservePressure, mob)
             || !_interaction.InRangeUnobstructed(mob, spare))
-            return;
+            return false;
 
         if (_inventory.TryGetSlotEntity(mob, eva.TankSlot, out var old))
         {
             if (TryComp<GasTankComponent>(old, out var oldGas) && oldGas.IsConnected)
                 _tanks.DisconnectFromInternals((old.Value, oldGas), mob);
             if (!_inventory.TryUnequip(mob, eva.TankSlot, silent: true))
-                return;
+                return false;
         }
 
-        if (!_inventory.TryEquip(mob, spare, eva.TankSlot, silent: true) && old != null)
+        if (_inventory.TryEquip(mob, spare, eva.TankSlot, silent: true))
+            return true;
+        if (old != null)
             _inventory.TryEquip(mob, old.Value, eva.TankSlot, silent: true);
+        return false;
     }
 
     /// <summary>Fills the tank the mob breathes from at the air supply, once in reach and if its air is still breathable.</summary>
-    private void FillAt(Entity<MobEvaComponent> ent, EntityUid supply)
+    private bool FillAt(Entity<MobEvaComponent> ent, EntityUid supply)
     {
         if (TerminatingOrDeleted(supply) || !TryComp<GasCanisterComponent>(supply, out var canister)
             || BreathingTank(ent) is not { } tank || !_interaction.InRangeUnobstructed(ent.Owner, supply))
-            return;
+            return false;
 
         // Its air may have changed since the walk began, a pipe net merged in: only breathable gas goes in the tank.
         if (!IsRefillSource(Breath(ent), canister.Air, ent.Comp.RefillPressure))
-            return;
+            return false;
 
         var air = tank.Comp.Air;
         var target = ent.Comp.RefillPressure;
         if (air.Volume <= 0f || canister.Air.Temperature <= 0f || air.Pressure >= target)
-            return;
+            return false;
 
         var moles = (target - air.Pressure) * air.Volume / (Atmospherics.R * canister.Air.Temperature);
         _atmos.Merge(air, canister.Air.Remove(moles));
+        return true;
     }
 
     /// <summary>The tank a mob breathes from: the connected one, else the one internals would pick.</summary>

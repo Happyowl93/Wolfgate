@@ -347,10 +347,14 @@ public sealed class MobJobSystem : EntitySystem
     }
 
     /// <summary>The mob's job walk ended.</summary>
-    public void WalkEnded(EntityUid mob)
+    public bool WalkEnded(EntityUid mob, IMobJob job, int revision, string stage)
     {
+        if (!_walks.TryGetValue(mob, out var walk) || walk != (job, revision, stage))
+            return false;
+
         _walks.Remove(mob);
         Invalidate(mob);
+        return true;
     }
 
     /// <summary>Drops the mob's plan and any plan being made, then has it plan again.</summary>
@@ -483,6 +487,7 @@ public sealed class MobJobSystem : EntitySystem
         foreach (var mob in _staleMobs)
         {
             _walks.Remove(mob);
+            Invalidate(mob);
             DropPlan(mob);
         }
 

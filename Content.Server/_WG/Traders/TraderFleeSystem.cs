@@ -32,13 +32,7 @@ public sealed partial class TraderFleeSystem : EntitySystem
     private void OnBeforeDamage(Entity<TraderComponent> ent, ref BeforeDamageChangedEvent args)
     {
         if (!ent.Comp.Killable || args.Cancelled || !args.Damage.AnyPositive()
-            || args.Origin is not { } source || source == ent.Owner
-            || TerminatingOrDeleted(source) || !_mobState.IsAlive(ent))
-            return;
-
-        // A beam names the gun as its origin; the attacker is whoever holds it.
-        var attacker = _numob.Attacker(source);
-        if (attacker == ent.Owner || TerminatingOrDeleted(attacker))
+            || !_mobState.IsAlive(ent) || !_numob.TryAttacker(ent, args.Origin, out var attacker))
             return;
 
         Spook(ent, attacker, true);

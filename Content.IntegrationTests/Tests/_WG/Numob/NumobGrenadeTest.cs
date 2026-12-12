@@ -124,6 +124,8 @@ public sealed class NumobGrenadeTest
             Assert.That(hands.IsHolding(thrower, grenade, out _), "the grenade is not in its hand");
             Assert.That(entMan.HasComponent<ActiveTimerTriggerComponent>(grenade), "the grenade is not armed");
             Assert.That(grenades.BlastHeld(hostile), "the hunt is not held off the blast");
+            Assert.That(entMan.System<MobSensesSystem>().UnsafePursuit(thrower, hostile),
+                "A non-crew mob should also hold outside a pending blast.");
 
             grenades.Release(thrower);
             Assert.That(entMan.HasComponent<MobArmedGrenadeComponent>(thrower), Is.False);

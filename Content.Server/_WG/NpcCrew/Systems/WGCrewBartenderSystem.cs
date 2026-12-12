@@ -13,6 +13,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
+using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs;
@@ -78,6 +79,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
@@ -104,6 +106,16 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         base.Initialize();
         SubscribeLocalEvent<WGCrewBartenderComponent, WGCrewBartenderDoAfterEvent>(OnPoured);
         SubscribeLocalEvent<WGCrewBartenderComponent, MobStateChangedEvent>(OnState);
+        SubscribeLocalEvent<WGCrewBartenderComponent, ComponentShutdown>((uid, comp, _) => Reset((uid, comp)));
+        SubscribeLocalEvent<WGCrewBartenderComponent, PlayerAttachedEvent>(
+            (Entity<WGCrewBartenderComponent> ent, ref PlayerAttachedEvent _) => Reset(ent));
+        SubscribeLocalEvent<WGCrewBartenderComponent, MobTraitsRemovedEvent>(
+            (Entity<WGCrewBartenderComponent> ent, ref MobTraitsRemovedEvent _) => Reset(ent));
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        {
+            _nearby.Clear();
+            _accumulator = 0;
+        });
         InitializeOrders();
     }
 
@@ -159,15 +171,13 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
             }
 
             if (comp.Collect is { } glass && (!Collectable(ent, glass) || now - comp.StepSince > comp.StepTimeout))
-                comp.Collect = null;
+                SetCollection(ent, null);
 
             if (comp.Collect == null && comp.Queue.Count == 0 && now >= comp.NextCollectScan)
             {
                 comp.NextCollectScan = now + CollectScanGap;
-                comp.Collect = FindEmptyGlass(ent);
+                SetCollection(ent, FindEmptyGlass(ent));
                 comp.StepSince = now;
-                if (comp.Collect != null)
-                    comp.Revision++;
             }
 
             // The next order is started here, not in planning, and the dispenser it needs is looked up for the tree.
@@ -207,6 +217,9 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         ent.Comp.Glass = null;
         ent.Comp.Poured.Clear();
         ent.Comp.Collect = null;
+        ent.Comp.Source = null;
+        ent.Comp.Revision++;
+        _jobs.Invalidate(ent);
     }
 
     private void CancelPour(Entity<WGCrewBartenderComponent> ent)
@@ -256,6 +269,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         comp.Source = comp.Current is { } order && _prototypes.TryIndex(order.Drink, out var drink)
             ? NextSource(ent, drink)
             : null;
+        _jobs.Invalidate(ent);
     }
 
     /// <summary>The dispenser looked up for the order under way, if it is still there.</summary>
@@ -416,7 +430,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
         if (!Collectable(ent, glass))
         {
-            ent.Comp.Collect = null;
+            SetCollection(ent, null);
             return;
         }
 
@@ -701,6 +715,9 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         SayVariant(ent, "wg-bartender-serve", ("drink", DrinkName(drink)), ("name", Name(order.Customer)));
         ent.Comp.Current = null;
         ent.Comp.Glass = null;
+        ent.Comp.Source = null;
+        ent.Comp.Revision++;
+        _jobs.Invalidate(ent);
         ent.Comp.Poured.Clear();
         ent.Comp.StepSince = _timing.CurTime;
         EnsureCurrent(ent);
@@ -726,6 +743,9 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
         comp.Current = null;
         comp.Glass = null;
+        comp.Source = null;
+        comp.Revision++;
+        _jobs.Invalidate(ent);
         comp.Poured.Clear();
         comp.StepSince = _timing.CurTime;
     }
@@ -733,6 +753,17 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     #endregion
 
     #region Collecting
+
+    /// <summary>Starting or dropping a glass invalidates the walk for the previous one.</summary>
+    private void SetCollection(Entity<WGCrewBartenderComponent> ent, EntityUid? glass)
+    {
+        if (ent.Comp.Collect == glass)
+            return;
+
+        ent.Comp.Collect = glass;
+        ent.Comp.Revision++;
+        _jobs.Invalidate(ent);
+    }
 
     /// <summary>The glass prototypes his menu serves in: the only empties he takes back.</summary>
     private HashSet<string> GlassKinds(WGCrewBartenderComponent comp)
@@ -814,14 +845,14 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         // Hands full: the glass stays on the bar, and the next scan may try it again.
         if (!_hands.TryPickupAnyHand(ent.Owner, glass, checkActionBlocker: false))
         {
-            ent.Comp.Collect = null;
+            SetCollection(ent, null);
             ent.Comp.NextCollectScan = _timing.CurTime + CollectScanGap;
             return;
         }
 
         QueueDel(glass);
         ent.Comp.Glasses = Math.Min(ent.Comp.MaxGlasses, ent.Comp.Glasses + 1);
-        ent.Comp.Collect = null;
+        SetCollection(ent, null);
         ent.Comp.NextCollectScan = _timing.CurTime + CollectScanGap;
     }
 

@@ -126,9 +126,13 @@ public sealed partial class FaunaAbilitiesSystem : EntitySystem
             if (!TryUse(uid, ability, target))
                 continue;
 
-            if (ability.Hold > TimeSpan.Zero)
+            var holdUntil = now + ability.Hold;
+            if (action != null)
+                holdUntil = ScriptedHoldUntil(uid, holdUntil);
+
+            if (holdUntil > now)
             {
-                comp.HoldUntil = now + ability.Hold;
+                comp.HoldUntil = holdUntil;
                 _speed.RefreshMovementSpeedModifiers(uid);
             }
 
@@ -136,6 +140,21 @@ public sealed partial class FaunaAbilitiesSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>A scripted step cannot finish before its own telegraph, even with a shorter configured hold.</summary>
+    private TimeSpan ScriptedHoldUntil(EntityUid uid, TimeSpan until)
+    {
+        if (TryComp<FaunaProjectileBurstComponent>(uid, out var burst) && burst.FireAt is { } fire && fire > until)
+            until = fire;
+        if (TryComp<FaunaChargeComponent>(uid, out var charge) && charge.PendingTarget != null && charge.ChargeAt > until)
+            until = charge.ChargeAt;
+        if (TryComp<FaunaSlamComponent>(uid, out var slam) && slam.SlamAt is { } hit && hit > until)
+            until = hit;
+        if (TryComp<FaunaLineAttackComponent>(uid, out var line) && line.FireAt is { } strike && strike > until)
+            until = strike;
+
+        return until;
     }
 
     /// <summary>Remaining fraction of the damage threshold used by ability and phase checks.</summary>

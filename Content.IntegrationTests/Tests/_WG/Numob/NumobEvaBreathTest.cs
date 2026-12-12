@@ -1,10 +1,15 @@
 #nullable enable
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.Preconditions;
+using Content.Server.NPC.HTN;
 using Content.Server.Atmos.Components;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._Shitmed.Body.Components;
 using Content.Shared.Atmos;
 using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Damage;
+using Robust.Shared.IoC;
 using Content.Shared.Power.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
@@ -71,6 +76,63 @@ public sealed class NumobEvaBreathTest
             });
         });
 
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task TreatmentThresholdsBelongToEachMob()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var gate = new MobHurtPrecondition();
+            IoCManager.InjectDependencies(gate);
+            gate.Initialize(em.EntitySysManager);
+            foreach (var cautious in new[] { true, false })
+            {
+                var mob = em.SpawnEntity(cautious ? "WGTimidGoat" : "WGPatternDragon", map.GridCoords);
+                var use = em.EnsureComponent<MobItemUseComponent>(mob);
+                var board = em.GetComponent<HTNComponent>(mob).Blackboard;
+                var wound = new DamageSpecifier { DamageDict = { ["Blunt"] = 10 } };
+                em.System<DamageableSystem>().TryChangeDamage(mob, wound, ignoreResistances: true);
+                Assert.That(em.System<NumobSystem>().Hurt(mob), Is.GreaterThan(0f).And.LessThan(1f));
+                use.CombatTreatment = cautious ? 0f : 1f;
+                use.SafeTreatment = 0f;
+                gate.UnderFire = true;
+                Assert.That(gate.IsMet(board), Is.EqualTo(cautious));
+                gate.UnderFire = false;
+                Assert.That(gate.IsMet(board));
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PursuitUsesTravelersLungs()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        await server.WaitPost(() => em.EnsureComponent<GridAtmosphereComponent>(map.Grid));
+        await server.WaitRunTicks(30);
+        await server.WaitAssertion(() =>
+        {
+            var air = server.System<AtmosphereSystem>().GetTileMixture(map.Grid.Owner, null, map.Tile.GridIndices, true)!;
+            air.Clear();
+            air.AdjustMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
+            air.AdjustMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
+            air.Temperature = Atmospherics.T20C;
+            var human = em.SpawnEntity("MobHuman", map.GridCoords);
+            var vox = em.SpawnEntity("MobVox", map.GridCoords);
+            var eva = server.System<MobEvaSystem>();
+            Assert.That(eva.InBreathableAir(human, 1f));
+            Assert.That(eva.InBreathableAir(vox, 1f), Is.False);
+            Assert.That(server.System<MobSensesSystem>().UnsafePursuit(human, vox), Is.False);
+        });
         await pair.CleanReturnAsync();
     }
 

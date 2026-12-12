@@ -110,15 +110,12 @@ public sealed partial class NumobRequirementsSystem
         bool Matches(string name, List<string> names, List<MobJobCategory> categories) =>
             name.Length > 0 ? name == job.JobName : new MobJobFilter(names, categories).Matches(job);
 
+        bool Allows(MobJobPrecondition gate) =>
+            Matches(gate.Job, gate.Jobs, gate.Categories) && (gate.Stages.Count == 0 || gate.Stages.Contains(stage));
+
         foreach (var branch in compound.Branches)
         {
-            var allowed = true;
-            foreach (var condition in branch.Preconditions)
-            {
-                if (condition is MobJobPrecondition gate && (!Matches(gate.Job, gate.Jobs, gate.Categories)
-                    || gate.Stages.Count > 0 && !gate.Stages.Contains(stage)))
-                    allowed = false;
-            }
+            var allowed = branch.Preconditions.OfType<MobJobPrecondition>().All(Allows);
 
             var endpoint = false;
             foreach (var task in branch.Tasks)
@@ -134,6 +131,12 @@ public sealed partial class NumobRequirementsSystem
 
                 if (task is not HTNPrimitiveTask primitive)
                     continue;
+
+                if (!primitive.Preconditions.OfType<MobJobPrecondition>().All(Allows))
+                {
+                    allowed = false;
+                    break;
+                }
 
                 switch (primitive.Operator)
                 {

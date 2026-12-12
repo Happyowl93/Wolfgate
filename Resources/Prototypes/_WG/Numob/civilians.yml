@@ -114,14 +114,6 @@
         key: Meal
     - !type:HTNCompoundTask
       task: WGNumobBinCompound
-  # Left with only the wrapper or the empty: to a bin.
-  - preconditions:
-    - !type:MobHoldingPrecondition
-      whitelist:
-        tags: [ Trash ]
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobBinCompound
   # Hurt, out of a fight, with nothing to treat it: a healing item from the nearest medical store (WGPlaceMedical).
   - preconditions:
     - !type:MobInContactPrecondition

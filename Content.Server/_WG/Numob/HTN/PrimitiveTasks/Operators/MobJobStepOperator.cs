@@ -89,7 +89,14 @@ public sealed partial class MobJobStepOperator : MobOperator
             || !blackboard.TryGetValue<string>(StageKey, out var stage, _entManager))
             return HTNOperatorStatus.Failed;
 
-        if (blackboard.GetValueOrDefault<bool>(MobPickJobGoalOperator.WaypointKey, _entManager))
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (blackboard.TryGetValue<int>(RevisionKey, out var revision, _entManager) && job.Revision(owner) != revision)
+            return HTNOperatorStatus.Failed;
+
+        if (job.Stage(owner) != stage)
+            return blackboard.ContainsKey(ActedKey) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
+
+        if (blackboard.ContainsKey(MobPointOperator.RouteKey))
             return HTNOperatorStatus.Finished;
 
         if (Interval > TimeSpan.Zero)
@@ -101,14 +108,7 @@ public sealed partial class MobJobStepOperator : MobOperator
             blackboard.SetValue(NextKey, now + Interval);
         }
 
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-
-        // The assignment changed since planning, or the step did before the mob got to it: this plan is for one that
-        // is gone. A step that moved on while the mob was at it is over.
-        if (blackboard.TryGetValue<int>(RevisionKey, out var revision, _entManager) && job.Revision(owner) != revision)
-            return HTNOperatorStatus.Failed;
-
-        if (job.Stage(owner) != stage || InPlace && (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _)))
+        if (InPlace && (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _)))
             return blackboard.ContainsKey(ActedKey) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
 
         var htn = _entManager.GetComponentOrNull<HTNComponent>(owner);

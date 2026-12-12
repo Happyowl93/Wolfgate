@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -19,6 +20,49 @@ namespace Content.IntegrationTests.Tests._WG.Numob;
 [TestOf(typeof(MobFindEntityOperator))]
 public sealed class NumobErrandTest
 {
+    [Test]
+    public async Task OnlyOneWorkerStartsFetchingALooseItem()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var map = await pair.CreateTestMap();
+        var em = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var find = new MobFindItemOperator
+            {
+                Whitelist = new EntityWhitelist { Components = new[] { "Stack" } },
+                Sources = MobItemSources.Ground,
+            };
+            IoCManager.InjectDependencies(find);
+            find.Initialize(em.EntitySysManager);
+            var item = em.SpawnEntity("SheetSteel1", map.GridCoords);
+            NPCBlackboard Plan()
+            {
+                var mob = em.SpawnEntity("WGMobCivilian", map.GridCoords);
+                em.EnsureComponent<MobItemUseComponent>(mob);
+                var blackboard = em.GetComponent<HTNComponent>(mob).Blackboard;
+                var (valid, effects) = find.Plan(blackboard, default).GetAwaiter().GetResult();
+                Assert.That(valid);
+                Assert.That(effects![find.Key], Is.EqualTo(item));
+                blackboard.SetValue(find.Key, item);
+                return blackboard;
+            }
+
+            var a = Plan();
+            var b = Plan();
+            find.Startup(a);
+            find.Startup(b);
+            Assert.That(find.Update(a, 0), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(find.Update(b, 0), Is.EqualTo(HTNOperatorStatus.Failed));
+            find.PlanShutdown(b);
+            var errands = em.System<MobErrandSystem>();
+            Assert.That(errands.Claimant(item), Is.EqualTo(a.GetValue<EntityUid>(NPCBlackboard.Owner)));
+            find.PlanShutdown(a);
+            Assert.That(errands.Claimant(item), Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task FindTakesAnyComponentAndRejectsOnlyOnFailureTest()
     {

@@ -397,6 +397,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Tools/_WG/Numob/editor/index.html`](../../../Tools/_WG/Numob/editor/index.html)
 - [`Tools/_WG/Numob/editor/labels.js`](../../../Tools/_WG/Numob/editor/labels.js)
 - [`Tools/_WG/Numob/editor/model.js`](../../../Tools/_WG/Numob/editor/model.js)
+- [`Tools/_WG/Numob/editor/model.test.mjs`](../../../Tools/_WG/Numob/editor/model.test.mjs)
 - [`Tools/_WG/Numob/editor/numob_yaml.py`](../../../Tools/_WG/Numob/editor/numob_yaml.py)
 - [`Tools/_WG/Numob/editor/package.json`](../../../Tools/_WG/Numob/editor/package.json)
 - [`Tools/_WG/Numob/editor/serve.py`](../../../Tools/_WG/Numob/editor/serve.py)

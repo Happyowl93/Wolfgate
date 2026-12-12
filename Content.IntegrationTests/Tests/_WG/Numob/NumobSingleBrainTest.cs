@@ -24,6 +24,7 @@ public sealed class NumobSingleBrainTest
     /// <summary>Files under Content.Server/_WG allowed a rule, with why.</summary>
     private static readonly Dictionary<(string File, string Rule), string> Allowed = new()
     {
+        [("Xenonids/Wild/WGXenoGuardSystem.cs", "combat")] = "the wild guard root drops nested targets outside the conversion roots",
         [("ShipSquatters/WGShipSquatterSystem.cs", "combat")] = "squatters run their own scripted brain; no numob family takes them",
         [("ShipSquatters/WGShipSquatterSystem.cs", "aggro")] = "squatters run their own scripted brain; no numob family takes them",
         [("ShipSquatters/WGShipSquatterSystem.cs", "steering")] = "squatters run their own scripted brain; no numob family takes them",

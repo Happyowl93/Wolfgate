@@ -2,6 +2,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
 
@@ -26,6 +28,7 @@ public abstract partial class MobPointOperator : MobOperator
 
     /// <summary>MoveToOperator's blackboard key for a walk straight at the point, without a path.</summary>
     protected const string DockDirectKey = NumobBlackboard.DirectMoveTarget;
+    internal const string RouteKey = "MobDockRoute";
 
     /// <summary>Blackboard key the picked point goes in.</summary>
     [DataField]
@@ -44,6 +47,44 @@ public abstract partial class MobPointOperator : MobOperator
         Pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
         TransformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
         Navigation = sysManager.GetEntitySystem<MobNavigationSystem>();
+    }
+
+    public override void Startup(NPCBlackboard blackboard)
+    {
+        base.Startup(blackboard);
+        if (blackboard.TryGetValue<MobNavigationSystem.DockRoute>(RouteKey, out var route, EntManager))
+            Navigation.Started(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), route);
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        return blackboard.TryGetValue<MobNavigationSystem.DockRoute>(RouteKey, out var route, EntManager)
+            && !Navigation.Connected(route) ? HTNOperatorStatus.Failed : HTNOperatorStatus.Finished;
+    }
+
+    public override void PlanShutdown(NPCBlackboard blackboard)
+    {
+        base.PlanShutdown(blackboard);
+        if (!blackboard.TryGetValue<MobNavigationSystem.DockRoute>(RouteKey, out var route, EntManager))
+            return;
+
+        Navigation.Ended(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), route);
+        blackboard.Remove<MobNavigationSystem.DockRoute>(RouteKey);
+    }
+
+    /// <summary>A replan to the same point can keep the path already in use.</summary>
+    protected bool WalkingTo(EntityUid owner, EntityCoordinates point)
+    {
+        return EntManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering)
+            && steering is { DirectMove: false, Status: SteeringStatus.Moving, CurrentPath.Count: > 0 }
+            && steering.Coordinates.Equals(point);
+    }
+
+    /// <summary>Ground walkers cannot cross between two disconnected grids.</summary>
+    protected bool Disconnected(EntityUid owner, EntityCoordinates goal)
+    {
+        return EntManager.GetComponent<TransformComponent>(owner).GridUid is { } here
+            && TransformSystem.GetGrid(goal) is { } there && here != there && !Ai.CanMoveInSpace(owner);
     }
 
     /// <summary>The point and the path to it, or no plan when there is no path.</summary>
@@ -74,8 +115,15 @@ public abstract partial class MobPointOperator : MobOperator
         CancellationToken cancelToken)
     {
         var home = EntManager.GetComponent<MobLeashComponent>(owner).Home;
-        if (home.IsValid(EntManager) && Navigation.CrossesDock(owner, home, WaypointReach, out var leg))
-            return await DockLeg(owner, leg, blackboard, cancelToken);
+        if (!home.IsValid(EntManager))
+            return (false, null);
+
+        var leg = Navigation.PlanLeg(owner, home, WaypointReach, out var route);
+        if (route is { } crossing)
+            return await DockLeg(owner, leg, crossing, blackboard, cancelToken);
+
+        if (Disconnected(owner, home))
+            return (false, null);
 
         var path = await Tactics.PathHome(owner, blackboard, cancelToken);
         return path == null ? (false, null) : Result(path, home);
@@ -85,8 +133,8 @@ public abstract partial class MobPointOperator : MobOperator
     /// One leg of a walk through a dock (<see cref="MobNavigationSystem.Waypoint"/>): to this grid's port it is pathed,
     /// across onto the other grid it is walked straight.
     /// </summary>
-    protected async Task<(bool Valid, Dictionary<string, object>? Effects)> DockLeg(EntityUid owner, EntityCoordinates leg,
-        NPCBlackboard blackboard, CancellationToken cancelToken)
+    private protected async Task<(bool Valid, Dictionary<string, object>? Effects)> DockLeg(EntityUid owner,
+        EntityCoordinates leg, MobNavigationSystem.DockRoute route, NPCBlackboard blackboard, CancellationToken cancelToken)
     {
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         if (xform.GridUid is not { } grid || TransformSystem.GetGrid(leg) != grid)
@@ -94,15 +142,22 @@ public abstract partial class MobPointOperator : MobOperator
             return (true, new Dictionary<string, object>
             {
                 { TargetKey, leg },
+                { RouteKey, route },
                 { DockDirectKey, true },
             });
         }
 
+        var effects = new Dictionary<string, object> { { TargetKey, leg }, { RouteKey, route } };
+        if (WalkingTo(owner, leg))
+            return (true, effects);
+
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, leg, WaypointRange, cancelToken,
             Pathfinding.GetFlags(blackboard));
-        if (cancelToken.IsCancellationRequested || path.Result != PathResult.Path)
+        if (cancelToken.IsCancellationRequested || path.Result != PathResult.Path || !Navigation.Connected(route)
+            || EntManager.Deleted(owner) || !Tactics.Safe(owner, path, leg))
             return (false, null);
 
-        return Result(path, leg);
+        effects[PathfindKey] = path;
+        return (true, effects);
     }
 }

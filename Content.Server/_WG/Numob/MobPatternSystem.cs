@@ -1,5 +1,6 @@
 using Content.Server._WG.Fauna;
 using Content.Server.NPC.HTN;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -69,8 +70,8 @@ public sealed class MobPatternSystem : EntitySystem
             return HTNOperatorStatus.Failed;
 
         var current = phase.Steps[step];
-        var total = 0;
-        Robust.Shared.Prototypes.EntProtoId? selected = null;
+        long total = 0;
+        EntProtoId? selected = null;
         foreach (var (action, weight) in current.Actions)
         {
             if (weight <= 0 || !_abilities.TryAbility(owner, target, action, preview: true))
@@ -80,7 +81,7 @@ public sealed class MobPatternSystem : EntitySystem
                 return HTNOperatorStatus.Continuing;
 
             total += weight;
-            if (_random.Next(total) < weight)
+            if (selected == null || _random.NextDouble() * total < weight)
                 selected = action;
         }
 

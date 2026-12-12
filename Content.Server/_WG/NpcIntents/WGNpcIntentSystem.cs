@@ -43,8 +43,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => TreeStage(mob).ToString();
 
-    // A new target is a new errand: a walk planned for the old one is dropped.
-    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGNpcIntentComponent>(mob)?.Target?.Id ?? 0;
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGNpcIntentComponent>(mob)?.Revision ?? 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
@@ -86,6 +85,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
             comp.WalkedOff = true;
 
         comp.WalkPhase = WGNpcIntentPhase.None;
+        _jobs.Invalidate(mob);
     }
 
     [Dependency] private ChatSystem _chat = default!;
@@ -99,6 +99,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobCommandSystem _commands = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
     [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a refused hold-up or warning gives the NPC.</summary>
@@ -249,6 +250,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     /// </summary>
     private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to, float seconds)
     {
+        _jobs.Invalidate(ent);
         if (!ent.Comp.Holds)
         {
             _commands.Command(ent, MobCommand.MoveTo(to, fight: false,
@@ -565,6 +567,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         var set = _proto.Index(comp.Set);
 
         comp.Active = kind;
+        comp.Revision++;
+        _jobs.Invalidate(ent);
         comp.Target = target;
         comp.Started = now;
         comp.LastSeen = now;
@@ -738,6 +742,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         var next = comp.Active == WGNpcIntentKind.WarnOff ? WGNpcIntentKind.BeatDown : set.Refusal;
         comp.Active = next;
         comp.Phase = WGNpcIntentPhase.Fighting;
+        _jobs.Invalidate(ent);
         comp.LastSeen = _timing.CurTime;
 
         if (target is { } enemy)
@@ -759,6 +764,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
             other.Active = next;
             other.Phase = WGNpcIntentPhase.Fighting;
+            _jobs.Invalidate(uid);
             other.LastSeen = _timing.CurTime;
         }
     }
@@ -780,7 +786,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         if (away.LengthSquared() < 0.01f)
             away = Vector2.UnitX;
 
-        comp.LeaveTo = xform.Coordinates.Offset(Vector2.Normalize(away) * comp.LeaveDistance);
+        var destination = _transform.GetWorldPosition(xform) + Vector2.Normalize(away) * comp.LeaveDistance;
+        comp.LeaveTo = _transform.ToCoordinates(xform.ParentUid, new MapCoordinates(destination, xform.MapID));
         comp.WalkedOff = false;
         Walk(ent, comp.LeaveTo.Value, comp.LeaveSeconds);
     }
@@ -800,6 +807,9 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         _commands.Clear(ent, CommandIssuer);
 
         comp.LeaveTo = null;
+        comp.Revision++;
+        _jobs.Invalidate(ent);
+        comp.WalkPhase = WGNpcIntentPhase.None;
         comp.WalkedOff = false;
         comp.Phase = WGNpcIntentPhase.None;
         comp.Active = null;

@@ -65,6 +65,7 @@ public sealed partial class WGCrewTest
     /// <summary>Wolfgate compounds outside numob roots that may call the upstream fight operators, with why.</summary>
     private static readonly Dictionary<string, string> FightsOutsideNumob = new()
     {
+        ["WGXenoGuardAttackCompound"] = "wild xenos keep WGXenoGuardCompound and its nested-host exclusions outside the conversion roots",
         ["FaunaMaulCompound"] = "a fauna mob's own root; fauna are not numob mobs",
         ["FaunaXrayHostileCompound"] = "a fauna mob's own root; fauna are not numob mobs",
         ["PolarisHooliganCrabCompound"] = "a fauna mob's own root; fauna are not numob mobs",

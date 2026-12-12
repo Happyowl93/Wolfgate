@@ -456,7 +456,7 @@ public sealed partial class MobSensesSystem
             var needsAir = !_eva.IsImmune(uid) && _eva.InBreathableAir(uid, tolerance);
             foreach (var target in known)
             {
-                if (!target.Held && target.Uid != ordered && UnsafeTarget(target.Uid, needsAir, tolerance))
+                if (!target.Held && target.Uid != ordered && UnsafeTarget(uid, target.Uid, needsAir, tolerance))
                     target.Held = true;
             }
         }

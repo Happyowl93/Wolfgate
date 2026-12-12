@@ -20,6 +20,12 @@ public sealed class NumobTraitSlotTest
     // The subtree never runs (chance 0), so filling the real slot changes no mob in other tests.
     [TestPrototypes]
     private const string Prototypes = @"
+- type: mobFamily
+  id: WGTestNumobSlotFamily
+  desc: A civilian with one additional slot trait.
+  priority: -1100
+  traits: [ WGCivilianBody, WGTestNumobSlotTrait ]
+
 - type: htnCompound
   id: WGTestNumobSlotSubtree
   branches:
@@ -65,15 +71,25 @@ public sealed class NumobTraitSlotTest
                 b.Tasks.SingleOrDefault() is HTNCompoundTask { Task: Subtree });
             var gate = branch.Preconditions.OfType<MobTraitPrecondition>().Single();
             var board = new NPCBlackboard();
+            var system = server.System<NumobSystem>();
             foreach (var trait in new[] { "WGTestNumobSlotTrait", "WGTestNumobSlotTraitTwin" })
             {
                 var mob = server.EntMan.SpawnEntity("WGMobCivilian", map.GridCoords);
                 board.SetValue(NPCBlackboard.Owner, mob);
                 var ai = server.EntMan.GetComponent<NumobComponent>(mob);
                 Assert.That(gate.IsMet(board), Is.False);
-                ai.ActiveTraits.Add(trait);
+                ai.Traits.Add(trait);
+                system.ReapplyTraits(mob);
                 Assert.That(gate.IsMet(board), Is.True);
-                ai.ActiveTraits.Remove(trait);
+                ai.Traits.Remove(trait);
+                system.ReapplyTraits(mob);
+                Assert.That(gate.IsMet(board), Is.False);
+
+                ai.Family = "WGTestNumobSlotFamily";
+                system.ReapplyTraits(mob);
+                Assert.That(gate.IsMet(board), Is.True);
+                ai.Family = "WGCivilians";
+                system.ReapplyTraits(mob);
                 Assert.That(gate.IsMet(board), Is.False);
             }
         });

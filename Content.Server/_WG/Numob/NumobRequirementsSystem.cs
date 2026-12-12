@@ -26,7 +26,8 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
             after: new[] { typeof(NumobSystem), typeof(MobTraitSlotSystem) });
         // The slots may not be filled yet at startup; filling again is harmless.
         _slots.Fill();
-        Report();
+        // MobJobSystem checks the job filters once its registry is complete.
+        Report(checkJobs: false);
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
@@ -37,16 +38,16 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
             Report();
     }
 
-    private void Report()
+    private void Report(bool checkJobs = true)
     {
-        foreach (var problem in Validate())
+        foreach (var problem in Validate(checkJobs))
         {
             Log.Error(problem);
         }
     }
 
     /// <summary>A message for every branch of a family's own root that the family can never run.</summary>
-    public List<string> Validate()
+    public List<string> Validate(bool checkJobs = true)
     {
         var problems = new List<string>();
         foreach (var family in _proto.EnumeratePrototypes<MobFamilyPrototype>())
@@ -63,7 +64,7 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
             CheckRoot(root, components, problems, $"Mob family {family.ID}");
         }
 
-        if (_jobs.Jobs.Count > 0)
+        if (checkJobs)
             CheckJobs(problems);
         return problems;
     }

@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.Numob;
+using Content.Server.GameTicking;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.Zombies;
@@ -23,6 +24,40 @@ public sealed class NumobLifecycleTest
 {
     // An NF mercenary: its blackboard sets NavInteract, and the Humanoid trait adds MobDoorUse it lacks.
     private const string Mob = "MobMercenarySoldierPistol";
+
+    [Test]
+    public async Task ReservationsEndAcrossTwoRounds()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { InLobby = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var errands = server.System<MobErrandSystem>();
+        var ticker = server.System<GameTicker>();
+        for (var round = 0; round < 2; round++)
+        {
+            var map = await pair.CreateTestMap();
+            EntityUid worker = default, post = default;
+            await server.WaitAssertion(() =>
+            {
+                worker = em.SpawnEntity("WGMobCivilian", map.GridCoords);
+                post = em.SpawnEntity("WGCivilianDesk", map.GridCoords);
+                Assert.That(errands.TryClaim(worker, post, MobClaimPurpose.Workplace));
+                errands.Reject(worker, post, TimeSpan.FromMinutes(1));
+                Assert.That(errands.Rejected(worker, post));
+                Assert.That(errands.Claimant(post), Is.EqualTo(worker));
+            });
+
+            await server.WaitPost(() => ticker.RestartRound());
+            await pair.RunTicksSync(3);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.EntityExists(worker), Is.False);
+                Assert.That(errands.Claimant(post), Is.Null);
+                Assert.That(errands.Rejected(worker, post), Is.False);
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
 
     [Test]
     public async Task SwitchIsReadAtSpawnTest()

@@ -217,18 +217,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         TendPower();
         foreach (var (worker, job) in _jobs.ToArray())
         {
-            if (TerminatingOrDeleted(worker) || TerminatingOrDeleted(job.Grid) || !_mobs.IsAlive(worker)
-                || HasComp<ActorComponent>(worker))
-                EndJob(worker, job);
-            else if (job.Failed)
-                Release(worker, job);
-            else if (_timing.CurTime - job.Started > LegTime)
-            {
-                // Overdue while the worker was kept from it, say by a fight: the order moves on without it.
-                Fail(job, true);
-                Release(worker, job);
-            }
-            else if (Validate(worker, job))
+            if (KeepAssignment(worker, job) && Validate(worker, job))
             {
                 CheckStranded(worker, job);
                 if (_jobs.ContainsKey(worker))
@@ -257,15 +246,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         {
             if (job.Grid != grid || job.Group != group)
                 continue;
-            if (TerminatingOrDeleted(worker) || !_mobs.IsAlive(worker) || HasComp<ActorComponent>(worker))
-            {
-                EndJob(worker, job);
-                continue;
-            }
-            if (!job.Failed)
+            if (KeepAssignment(worker, job))
                 working++;
-            else
-                Release(worker, job);
         }
         // Several hands work one order side by side, each on a target nobody else holds.
         if (working >= ConcurrentJobs)
@@ -615,7 +597,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         coordinates = default;
         if (!_jobs.TryGetValue(mob, out var job) || job.Failed || HasComp<ActorComponent>(mob) || !_mobs.IsAlive(mob)
-            || _timing.CurTime - job.Started > LegTime || _mobEva.OnErrand(mob))
+            || _timing.CurTime - job.Started > LegTime || _mobEva.OnErrand(mob) || !OwnsTarget(mob, job)
+            || LostCargo(mob, job))
             return false;
         if (job.Returning)
         {
@@ -650,10 +633,27 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         return job.Kind != WGCrewObjectiveKind.Loot && job.Deliver == null && !(job.Returning && InSafeAir(mob));
     }
 
-    /// <summary>
-    /// Checks a job once a second, ending it when what it was for is gone or done and failing it when the worker can no
-    /// longer stay ready for EVA. False once it has ended.
-    /// </summary>
+    /// <summary>Close invalid assignments before counting workers or checking their progress.</summary>
+    private bool KeepAssignment(EntityUid worker, Job job)
+    {
+        if (TerminatingOrDeleted(worker) || TerminatingOrDeleted(job.Grid) || !_mobs.IsAlive(worker)
+            || HasComp<ActorComponent>(worker) || !OwnsTarget(worker, job))
+        {
+            EndJob(worker, job);
+            return false;
+        }
+
+        // A dropped load cannot plan Unload, so the order must skip it here.
+        if (!job.Failed && (LostCargo(worker, job) || _timing.CurTime - job.Started > LegTime))
+            Fail(job, true);
+        if (!job.Failed)
+            return true;
+
+        Release(worker, job);
+        return false;
+    }
+
+    /// <summary>Checks completion and EVA readiness during the periodic sweep.</summary>
     private bool Validate(EntityUid worker, Job job)
     {
         var done = job.Returning
@@ -676,6 +676,19 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         }
 
         return true;
+    }
+
+    /// <summary>Rebuilds use coordinates. Other assignments must still own the item or repair target.</summary>
+    private bool OwnsTarget(EntityUid worker, Job job)
+    {
+        return job.Target == job.Grid || !TerminatingOrDeleted(job.Target)
+            && _errands.Owns(worker, job.Target, MobClaimPurpose.Transport, job.Id);
+    }
+
+    /// <summary>Engineers starting a machine without bringing fuel have nothing to carry.</summary>
+    private bool LostCargo(EntityUid worker, Job job)
+    {
+        return job.Returning && job.Deliver != job.Target && !_hands.IsHolding(worker, job.Target, out _);
     }
 
     /// <summary>Gives the worker the job and claims what it carries or works on for him until it ends.</summary>
@@ -826,6 +839,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return;
         }
         job.Returning = true;
+        _mobJobs.Invalidate(mob);
         // The way home has its own time limit.
         job.Started = _timing.CurTime;
         if (job.Kind == WGCrewObjectiveKind.Loot && _looted.TryGetValue((job.Grid, job.Group), out var raid))

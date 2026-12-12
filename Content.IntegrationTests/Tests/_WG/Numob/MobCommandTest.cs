@@ -114,6 +114,34 @@ public sealed class MobCommandTest
     }
 
     [Test]
+    public async Task SuspendedOrderExpiresDuringOverride()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var commands = server.System<MobCommandSystem>();
+        EntityUid mob = default;
+        await server.WaitAssertion(() =>
+        {
+            mob = server.EntMan.SpawnEntity(Mob, map.GridCoords);
+            server.EntMan.EnsureComponent<NumobComponent>(mob);
+            Assert.That(commands.Command(mob, MobCommand.Hold(map.GridCoords,
+                duration: TimeSpan.FromSeconds(0.2), issuer: "patrol")));
+            Assert.That(commands.Command(mob, MobCommand.StandDown(issuer: "override", priority: MobCommand.Surrender)));
+            Assert.That(server.EntMan.GetComponent<MobCommandComponent>(mob).Suspended, Has.Count.EqualTo(1));
+        });
+        await server.WaitRunTicks(90);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(commands.Kind(mob), Is.EqualTo(MobCommandKind.StandDown));
+            Assert.That(server.EntMan.GetComponent<MobCommandComponent>(mob).Suspended, Is.Empty);
+            commands.Clear(mob, "override");
+            Assert.That(commands.Kind(mob), Is.EqualTo(MobCommandKind.None));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task AttackMarksTheTargetUntilDownTest()
     {
         await using var pair = await PoolManager.GetServerClient();

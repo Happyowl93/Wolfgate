@@ -12,6 +12,7 @@ using Content.Server.Storage.Components;
 using Content.Server.Storage.EntitySystems;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Chat;
+using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
@@ -136,6 +137,31 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
     /// <summary>Whether the chef is making a dish.</summary>
     public bool HasJob(EntityUid chef) => _jobs.ContainsKey(chef);
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        {
+            _jobs.Clear();
+            _warned.Clear();
+            _timer = 0;
+        });
+        SubscribeLocalEvent<WGCrewChefComponent, ComponentShutdown>((uid, _, _) => Cancel(uid));
+        SubscribeLocalEvent<WGCrewChefComponent, PlayerAttachedEvent>(
+            (Entity<WGCrewChefComponent> ent, ref PlayerAttachedEvent _) => Cancel(ent));
+        SubscribeLocalEvent<WGCrewChefComponent, MobTraitsRemovedEvent>(
+            (Entity<WGCrewChefComponent> ent, ref MobTraitsRemovedEvent _) => Cancel(ent));
+        SubscribeLocalEvent<WGCrewChefComponent, MobStandDownEvent>(
+            (Entity<WGCrewChefComponent> ent, ref MobStandDownEvent _) => Cancel(ent));
+    }
+
+    /// <summary>Release a dish immediately when the NPC leaves the galley role.</summary>
+    private void Cancel(EntityUid chef)
+    {
+        if (_jobs.TryGetValue(chef, out var job))
+            Abort(chef, job, false);
+    }
 
     public override void Update(float frameTime)
     {
@@ -574,9 +600,13 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// <summary>What the current step is done at, or null when it has fallen through.</summary>
     private EntityUid? Target(EntityUid mob, Job job)
     {
+        if (TerminatingOrDeleted(job.Appliance) || !_errands.Owns(mob, job.Appliance, MobClaimPurpose.Cooking, job.Id)
+            || job.Meal is { } dish && !_errands.Owns(mob, dish, MobClaimPurpose.Cooking, job.Id))
+            return null;
+
         foreach (var item in job.Held)
         {
-            if (!_hands.IsHolding(mob, item, out _))
+            if (!_hands.IsHolding(mob, item, out _) || !_errands.Owns(mob, item, MobClaimPurpose.Cooking, job.Id))
                 return null;
         }
 
@@ -584,12 +614,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         {
             case WGCrewChefStage.Fetch:
                 var next = job.Fetch[0];
-                if (TerminatingOrDeleted(next) || TerminatingOrDeleted(job.Appliance) || !Loose(next, mob))
+                if (TerminatingOrDeleted(next) || !_errands.Owns(mob, next, MobClaimPurpose.Cooking, job.Id) || !Loose(next, mob))
                     return null;
                 return Holder(next) ?? next;
             case WGCrewChefStage.Load:
             case WGCrewChefStage.Cook:
-                return TerminatingOrDeleted(job.Appliance) ? null : job.Appliance;
+                return job.Appliance;
             case WGCrewChefStage.Collect:
                 return job.Meal is { } meal && !TerminatingOrDeleted(meal) && !_containers.IsEntityInContainer(meal) ? meal : null;
             case WGCrewChefStage.Serve:
@@ -666,7 +696,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             }
 
             job.Held.Remove(item);
-            job.Loaded = true;
+            job.Loaded.Add(item);
         }
 
         var now = _timing.CurTime;
@@ -792,7 +822,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         }
 
         // The appliance empties itself when it is done.
-        job.Loaded = false;
+        job.Loaded.Clear();
         if (FindMeal(mob, job) is not { } meal)
         {
             Say(mob, Loc.GetString("wg-crew-chef-ruined"));
@@ -921,11 +951,18 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// </summary>
     private void Abort(EntityUid mob, Job job, bool failed)
     {
+        if (!_jobs.TryGetValue(mob, out var current) || job != current)
+            return;
+
         End(mob, job);
-        if (job.Loaded && !TerminatingOrDeleted(job.Appliance) && !HasComp<ActiveMicrowaveComponent>(job.Appliance)
+        if (job.Loaded.Count > 0 && !TerminatingOrDeleted(job.Appliance) && !HasComp<ActiveMicrowaveComponent>(job.Appliance)
             && TryComp<MicrowaveComponent>(job.Appliance, out var oven))
         {
-            _containers.EmptyContainer(oven.Storage);
+            foreach (var item in job.Loaded)
+            {
+                if (oven.Storage.Contains(item))
+                    _containers.Remove(item, oven.Storage);
+            }
             _microwave.UpdateUserInterfaceState(job.Appliance, oven);
         }
 
@@ -1082,8 +1119,8 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
         public WGCrewChefStage Stage = WGCrewChefStage.Fetch;
 
-        /// <summary>Whether anything of this dish is in the appliance before it started.</summary>
-        public bool Loaded;
+        /// <summary>Only these ingredients may be removed from a microwave on cancellation.</summary>
+        public readonly List<EntityUid> Loaded = new();
 
         public EntityUid? Meal;
         public EntityCoordinates ServeAt;

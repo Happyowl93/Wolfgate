@@ -118,8 +118,9 @@ public sealed class NumobWorkTest
         await pair.CleanReturnAsync();
     }
 
-    [Test]
-    public async Task WorkersSharePostsAndRespectSkills()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task WorkersSharePostsAndRespectSkills(bool frightened)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -157,8 +158,20 @@ public sealed class NumobWorkTest
                 Assert.That(em.System<MobJobSystem>().TryGetActiveJob(worker, out var job, out var stage));
                 Assert.That(job.JobName, Is.EqualTo("Rounds"));
                 Assert.That(job.Act(worker, stage), Is.EqualTo(HTNOperatorStatus.Failed));
-                em.RemoveComponent<MobWorkerComponent>(worker);
-                Assert.That(errands.Claimant(desk), Is.Null);
+                if (frightened)
+                {
+                    var threat = em.SpawnAttachedTo("MobHuman", NumobTestKit.Tile(map, 1, 1));
+                    var at = em.System<SharedTransformSystem>().GetMapCoordinates(threat);
+                    var wary = em.GetComponent<MobWaryComponent>(worker);
+                    em.System<MobWarySystem>().Startle((worker, wary), threat, at, true, false);
+                    Assert.That(wary.State, Is.EqualTo(MobWaryState.Flee));
+                    Assert.That(em.GetComponent<MobWaryComponent>(waiting).State, Is.EqualTo(MobWaryState.Calm));
+                }
+                else
+                {
+                    em.RemoveComponent<MobWorkerComponent>(worker);
+                    Assert.That(errands.Claimant(desk), Is.Null);
+                }
             });
             await server.WaitRunTicks(3 * tickRate);
             await server.WaitAssertion(() =>

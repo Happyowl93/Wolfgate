@@ -39,10 +39,18 @@ export function traitComponents(state, traitId, components = new Set(), seen = n
   return components;
 }
 
+// Keep trait ownership separate from the component names shown by the editor.
+class FamilyComponents extends Set {
+  constructor(traits) {
+    super(["Numob"]);
+    this.traits = traits;
+  }
+}
+
 /** The component names a family's traits give its mobs. */
 export function familyComponents(state, familyId) {
   const family = state.families.get(familyId);
-  const components = new Set();
+  const components = new FamilyComponents(family?.data.traits || []);
   if (!family) return components;
   for (const traitId of family.data.traits || []) traitComponents(state, traitId, components);
   // A family matched by a whitelist of components can count on its members having them.
@@ -198,6 +206,12 @@ export function isLive(state, id, components, live = new Map()) {
   if (live.has(id)) return live.get(id);
   live.set(id, true);
   const compound = state.compounds.get(id);
+  if (components instanceof FamilyComponents && sharedSlots.has(id)) {
+    const owned = components.traits.some((trait) =>
+      (state.traits.get(trait)?.slots?.[id] || []).some((tree) => isLive(state, tree, components, live)));
+    live.set(id, owned);
+    return owned;
+  }
   // A compound outside the numob files is upstream's, whose nodes need no numob components.
   const result = compound
     ? (compound.data.branches || []).some((b) => !whyDead(state, b, components, live))
@@ -263,6 +277,29 @@ function checkNode(state, node, report) {
   }
 }
 
+const sharedSlots = new Set(["WGNumobSlotReflex", "WGNumobSlotCombat", "WGNumobSlotDuty", "WGNumobSlotIdle"]);
+
+// Follow both YAML edges and the branches that the server injects at load time.
+function reachesSlot(state, id, slot, seen = new Set()) {
+  if (id === slot) return true;
+  if (seen.has(id)) return false;
+  seen.add(id);
+  for (const branch of state.compounds.get(id)?.data.branches || []) {
+    for (const task of branch.tasks || []) {
+      if (task[TYPE] === "HTNCompoundTask" && reachesSlot(state, task.task, slot, seen)) return true;
+    }
+  }
+  if (sharedSlots.has(id)) {
+    for (const trait of state.traits.values()) {
+      if (trait.abstract) continue;
+      for (const child of trait.slots?.[id] || []) {
+        if (reachesSlot(state, child, slot, seen)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Every problem in the tree: { level, compound, branch, message }. */
 export function validate(state) {
   const problems = [];
@@ -317,9 +354,11 @@ export function validate(state) {
       const report = (message) => problems.push({ level: "error", compound: slot, branch: null, message });
       const target = state.compounds.get(slot);
       if (!target) report(`trait ${trait.id} fills a slot that doesn't exist`);
+      else if (!sharedSlots.has(slot)) report(`trait ${trait.id} needs a shared Numob slot`);
       else if ((target.data.branches || []).length) report(`trait ${trait.id} fills it, but it is not an empty slot`);
       for (const subtree of subtrees || []) {
         if (!state.compounds.has(subtree)) report(`trait ${trait.id} adds ${subtree}, which doesn't exist`);
+        else if (reachesSlot(state, subtree, slot)) report(`trait ${trait.id} introduces a cycle through ${subtree}`);
       }
     }
   }

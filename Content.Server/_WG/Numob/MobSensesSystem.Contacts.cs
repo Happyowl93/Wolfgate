@@ -25,11 +25,11 @@ public sealed partial class MobSensesSystem
     public bool UnsafePursuit(EntityUid mob, EntityUid target)
     {
         var tolerance = CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? 1f;
-        return UnsafeTarget(target, !_eva.IsImmune(mob) && _eva.InBreathableAir(mob, tolerance), tolerance);
+        return UnsafeTarget(mob, target, !_eva.IsImmune(mob) && _eva.InBreathableAir(mob, tolerance), tolerance);
     }
 
-    private bool UnsafeTarget(EntityUid target, bool needsAir, float tolerance) =>
-        _grenades.BlastHeld(target) || needsAir && !_eva.InBreathableAir(target, tolerance);
+    private bool UnsafeTarget(EntityUid mob, EntityUid target, bool needsAir, float tolerance) =>
+        _grenades.BlastHeld(target) || needsAir && !_eva.CanBreatheAt(mob, Transform(target), tolerance);
 
     /// <summary>Request one group loss event. Repeated reports share the same watch.</summary>
     public void TrackContact(MobGroupKey group, EntityUid hostile) => _trackedContacts.Add((group, hostile));

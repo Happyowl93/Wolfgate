@@ -40,17 +40,7 @@
       task: WGIntentCompound
   - tasks:
     - !type:HTNCompoundTask
-      task: WGNumobRearmCompound
-  # The fight, unless a command holds it.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    - !type:MobMayFightPrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobDrawWeaponOperator
-    - !type:HTNCompoundTask
-      task: WGNumobCombatCompound
+      task: WGNumobFightCompound
   # A command's move or hold once nobody is to be fought, then numob's quiet: search, return, guard and idle.
   - tasks:
     - !type:HTNCompoundTask

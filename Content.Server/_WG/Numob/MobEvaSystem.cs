@@ -76,7 +76,14 @@ public sealed partial class MobEvaSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _breaths.Clear());
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        {
+            _breaths.Clear();
+            _staleBreaths.Clear();
+            _looseTanks.Clear();
+            _spares.Clear();
+            _nextBreathPrune = TimeSpan.Zero;
+        });
         InitializeJob();
     }
 
@@ -239,7 +246,8 @@ public sealed partial class MobEvaSystem : EntitySystem
         _lookup.GetEntitiesInRange(xform.Coordinates, SpareSearchRange, _spares, LookupFlags.Uncontained);
         foreach (var (candidate, gas) in _spares)
         {
-            if (candidate == old || !IsUsableSpare(candidate, gas, eva.ReservePressure, mob))
+            if (candidate == old || !_errands.Free(mob, candidate)
+                || !IsUsableSpare(candidate, gas, eva.ReservePressure, mob) || !Allowed(mob, candidate, MobEvaStage.Spare))
                 continue;
 
             anySpare = true;
@@ -256,12 +264,7 @@ public sealed partial class MobEvaSystem : EntitySystem
             return;
         }
 
-        if (oldGas.IsConnected)
-            _tanks.DisconnectFromInternals((old.Value, oldGas), mob);
-        if (!_inventory.TryUnequip(mob, eva.TankSlot, silent: true))
-            return;
-        if (!_inventory.TryEquip(mob, replacement, eva.TankSlot, silent: true))
-            _inventory.TryEquip(mob, old.Value, eva.TankSlot, silent: true);
+        SwapTo(ent, replacement);
     }
 
     /// <summary>
@@ -293,10 +296,17 @@ public sealed partial class MobEvaSystem : EntitySystem
     /// </summary>
     public bool InBreathableAir(EntityUid mob, float contaminants, TransformComponent? xform = null)
     {
-        if (!Resolve(mob, ref xform) || xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+        return Resolve(mob, ref xform) && CanBreatheAt(mob, xform, contaminants);
+    }
+
+    /// <summary>Judge an intended destination using the traveler's own lungs.</summary>
+    public bool CanBreatheAt(EntityUid mob, TransformComponent destination, float contaminants)
+    {
+        if (destination.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
             return false;
 
-        return BreathableAt(Breath(mob), grid, xform.MapUid, _maps.TileIndicesFor(grid, map, xform.Coordinates), contaminants);
+        var tile = _maps.TileIndicesFor(grid, map, destination.Coordinates);
+        return BreathableAt(Breath(mob), grid, destination.MapUid, tile, contaminants);
     }
 
     /// <summary>Whether the air where something stands is breathable for a human. Prefer the mob overload.</summary>

@@ -26,7 +26,7 @@
 # pass from the hostile, threat, alerts, brace, guard, search, wariness and awareness.
 
 # Slots: empty compounds the shared layers run, filled at load with the subtrees traits list under `slots`
-# (MobTraitSlotSystem). A slot branch runs only for a mob with the components its nodes need, so a trait adds behaviour
+# (MobTraitSlotSystem). Only mobs with a contributing trait can run a slot branch. This lets a trait add behaviour
 # to every root built from these layers without a family writing a root of its own.
 - type: htnCompound
   id: WGNumobSlotReflex
@@ -424,12 +424,20 @@
           operator: !type:MobOverwatchOperator
 
     - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
+
+# Standard pause after a move or a turn.
+- type: htnCompound
+  id: WGNumobShortWaitCompound
+  branches:
+    - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobWaitOperator
             min: 1
             max: 2
 
-# Treat wounds outside combat.
+# Treat wounds outside combat. Only carried supplies are eligible before the fallback.
 - type: htnCompound
   id: WGNumobCalmTreatCompound
   branches:
@@ -852,10 +860,22 @@
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
 
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
+
+# The search picks the item and reserves it. Use the same approach and pickup for either kind.
+- type: htnCompound
+  id: WGNumobTakeFoundCompound
+  branches:
+    - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
 
 # Picks up a gun from nearby.
 - type: htnCompound
@@ -868,14 +888,8 @@
               components:
               - Gun
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
-            targetKey: ItemCoordinates
-            rangeKey: MeleeRange
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MobTakeItemOperator
+        - !type:HTNCompoundTask
+          task: WGNumobTakeFoundCompound
 
 # Picks up a melee weapon from nearby.
 - type: htnCompound
@@ -890,14 +904,8 @@
               components:
               - MeleeWeapon
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
-            targetKey: ItemCoordinates
-            rangeKey: MeleeRange
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MobTakeItemOperator
+        - !type:HTNCompoundTask
+          task: WGNumobTakeFoundCompound
 
 # Falls back from the enemy, firing as it goes.
 - type: htnCompound
@@ -1199,10 +1207,8 @@
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
 # Escape danger, then watch for threats and recover.
 - type: htnCompound
@@ -1252,10 +1258,8 @@
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
 # Find a route away from danger and run.
 - type: htnCompound
@@ -1269,10 +1273,8 @@
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -1313,10 +1315,8 @@
           task: WGNumobBoltCompound
 
     - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
 # Move toward the nearest ally.
 - type: htnCompound
@@ -1371,10 +1371,8 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
 # Defend the current position.
 - type: htnCompound
@@ -1389,10 +1387,8 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -1426,10 +1422,8 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -1518,10 +1512,8 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound
 
     - tasks:
         - !type:HTNPrimitiveTask

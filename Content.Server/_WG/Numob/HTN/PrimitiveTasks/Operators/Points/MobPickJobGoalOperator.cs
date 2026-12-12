@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
-using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
@@ -20,7 +20,6 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
     /// <summary>Blackboard key of the assignment revision the walk was planned for.</summary>
     internal const string RevisionKey = "MobJobGoalRevision";
 
-    internal const string WaypointKey = "MobJobWaypoint";
     private MobErrandSystem _errands = default!;
     private MobJobSystem _jobs = default!;
 
@@ -72,7 +71,8 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var filter = MobJobFilterOperator.Resolve(blackboard, Jobs, Categories, EntManager);
-        if (!_jobs.TryResolve(owner, Job, filter, out var job, out var stage) || !job.Goal(owner, out var goal, out var range))
+        if (cancelToken.IsCancellationRequested || !_jobs.TryResolve(owner, Job, filter, out var job, out var stage)
+            || !job.Goal(owner, out var goal, out var range) || !goal.IsValid(EntManager))
             return (false, null);
 
         var reach = range ?? blackboard.GetValueOrDefault<float>(DefaultRangeKey, EntManager);
@@ -81,21 +81,29 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         if (!_errands.MayRetry(owner, retry))
             return (false, null);
 
-        var intermediate = Navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint);
-        if (intermediate)
-        {
-            goal = waypoint;
-            reach = WaypointRange;
-        }
+        var destination = goal;
+        goal = Navigation.PlanLeg(owner, goal, WaypointReach, out var route);
 
         var effects = new Dictionary<string, object>
         {
             { TargetKey, goal },
-            { WaypointKey, intermediate },
             { JobKey, job.JobName },
             { StageKey, stage },
             { RevisionKey, revision },
         };
+
+        if (route is { } crossing)
+        {
+            effects[RouteKey] = crossing;
+            reach = WaypointRange;
+        }
+        else if (Disconnected(owner, goal))
+        {
+            _errands.HoldRetry(owner, retry, Retry);
+            job.GoalUnreachable(owner, MobJobFailure.Blocked);
+            _jobs.Invalidate(owner);
+            return (false, null);
+        }
 
         // Always written, so a range left by an earlier step never carries over.
         if (RangeKey != null)
@@ -118,14 +126,14 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
             return (true, effects);
 
         // Already walking a path there.
-        if (EntManager.TryGetComponent<NPCSteeringComponent>(owner, out var steering)
-            && steering is { DirectMove: false, Status: SteeringStatus.Moving, CurrentPath.Count: > 0 }
-            && steering.Coordinates.Equals(goal))
+        if (WalkingTo(owner, goal))
             return (true, effects);
 
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, goal, reach, cancelToken, Pathfinding.GetFlags(blackboard));
         if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner)
-            || job.Revision(owner) != revision || job.Stage(owner) != stage)
+            || job.Revision(owner) != revision || job.Stage(owner) != stage
+            || !job.Goal(owner, out var current, out _) || !current.Equals(destination)
+            || route is { } leg && !Navigation.Connected(leg))
             return (false, null);
 
         if (path.Result != PathResult.Path)
@@ -155,30 +163,39 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
 
         // A walk planned for an assignment since replaced is dropped by the watch; it never starts the new one.
         var stage = blackboard.TryGetValue<string>(StageKey, out var step, EntManager) ? step : job.Stage(owner);
-        _jobs.WalkStarted(owner, job, planned, stage);
         if (planned == current && stage == job.Stage(owner))
+        {
+            _jobs.WalkStarted(owner, job, planned, stage);
             job.GoalStarted(owner);
+        }
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!TryGetJob(blackboard, out var job)
+            || !blackboard.TryGetValue<int>(RevisionKey, out var revision, EntManager) || revision != job.Revision(owner)
+            || !blackboard.TryGetValue<string>(StageKey, out var stage, EntManager) || stage != job.Stage(owner))
+            return HTNOperatorStatus.Failed;
+
+        return base.Update(blackboard, frameTime);
     }
 
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
+        var intermediate = blackboard.ContainsKey(RouteKey);
         base.PlanShutdown(blackboard);
         var found = TryGetJob(blackboard, out var job);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var planned = blackboard.TryGetValue<int>(RevisionKey, out var revision, EntManager) ? revision : (int?) null;
-        var intermediate = blackboard.GetValueOrDefault<bool>(WaypointKey, EntManager);
-        var stageChanged = found && blackboard.TryGetValue<string>(StageKey, out var stage, EntManager)
-            && job.Stage(owner) != stage;
-        blackboard.Remove<bool>(WaypointKey);
+        var started = found && planned is { } startedRevision
+            && blackboard.TryGetValue<string>(StageKey, out var step, EntManager)
+            && _jobs.WalkEnded(owner, job, startedRevision, step)
+            && job.Revision(owner) == startedRevision && job.Stage(owner) == step;
         blackboard.Remove<string>(JobKey);
         blackboard.Remove<string>(StageKey);
         blackboard.Remove<int>(RevisionKey);
-        _jobs.WalkEnded(owner);
-        if (!found || stageChanged || intermediate && !PlanFailed(blackboard))
-            return;
-
-        // An old plan's end must not release the assignment that replaced it.
-        if (planned is { } old && old != job.Revision(owner))
+        if (!started || intermediate && !PlanFailed(blackboard))
             return;
 
         job.GoalEnded(owner, _jobs.PlanEnd(owner, blackboard));

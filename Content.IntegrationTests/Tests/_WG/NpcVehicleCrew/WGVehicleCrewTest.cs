@@ -297,10 +297,14 @@ public sealed class WGVehicleCrewTest
             Assert.That(entMan.GetComponent<BallisticAmmoProviderComponent>(rig.Gun).Count, Is.EqualTo(rounds),
                 "The gunner fired with only a friend in sight.");
             entMan.DeleteEntity(friend);
-            entMan.SpawnEntity("MobCarp", new EntityCoordinates(rig.Map.Grid.Owner, VehicleSpot + new Vector2(8f, 0f)));
+            // Test the crew's on-sight policy independently of when a neutral carp chooses to attack.
+            var carp = entMan.SpawnEntity("MobCarp", new EntityCoordinates(rig.Map.Grid.Owner, VehicleSpot + new Vector2(8f, 0f)));
+            var factions = server.System<NpcFactionSystem>();
+            factions.ClearFactions(carp, false);
+            factions.AddFaction(carp, "SimpleHostile");
+            Assert.That(factions.IsFactionHostile("WGCrew", "SimpleHostile"));
         });
 
-        // The crew's faction leaves carp be until one attacks, and a lone carp shadows its prey for numob's pack ShadowTime first.
         await pair.RunTicksSync(pair.SecondsToTicks(30));
 
         await server.WaitAssertion(() =>

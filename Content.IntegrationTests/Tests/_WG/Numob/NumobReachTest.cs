@@ -1,8 +1,15 @@
 using System.Numerics;
+using System.Linq;
 using Content.IntegrationTests.Tests._WG.CargoLoad;
+using Content.Server._WG.NpcIntents;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._WG.Numob;
 
@@ -11,6 +18,72 @@ namespace Content.IntegrationTests.Tests._WG.Numob;
 [TestOf(typeof(NumobSystem))]
 public sealed class NumobReachTest
 {
+    [Test]
+    public async Task OrderPursuitHomeAndIntentUseTheRotatedPort()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var em = server.EntMan;
+            var transforms = em.System<SharedTransformSystem>();
+            var ship = CargoDeck.Create(em, map, new Vector2(100, 0), 4);
+            var station = CargoDeck.Create(em, map, new Vector2(96, 0), 4);
+            transforms.SetLocalRotation(ship, Angle.FromDegrees(90));
+            transforms.SetLocalRotation(station, Angle.FromDegrees(90));
+            CargoDeck.Dock(em, CargoDeck.AddPort(em, ship, new Vector2(1.5f, 3.5f), 180f),
+                CargoDeck.AddPort(em, station, new Vector2(1.5f, 0.5f), 0f));
+            var start = new EntityCoordinates(ship, new Vector2(1.5f, 2.5f));
+            var end = new EntityCoordinates(station, new Vector2(1.5f, 3.5f));
+            var mob = NumobTestKit.Mob(em, "MobCow", start);
+            var target = em.SpawnEntity("MobCow", end);
+
+            void Check(EntityUid owner, MobPointOperator pick)
+            {
+                var board = em.GetComponent<HTNComponent>(owner).Blackboard;
+                var planning = pick.Plan(board, default);
+                Assert.That(planning.IsCompletedSuccessfully, Is.True, pick.GetType().Name);
+                var (valid, effects) = planning.GetAwaiter().GetResult();
+                Assert.That(valid, Is.True, pick.GetType().Name);
+                var leg = (EntityCoordinates) effects![pick.TargetKey];
+                Assert.That(leg.EntityId, Is.EqualTo(station));
+                Assert.That(Vector2.Distance(leg.Position, new Vector2(1.5f, 1.5f)), Is.LessThan(0.01f));
+                Assert.That(effects[NumobBlackboard.DirectMoveTarget], Is.True);
+                if (pick is MobPickJobGoalOperator job)
+                    Assert.That(effects[job.RangeKey!], Is.EqualTo(0.6f));
+            }
+
+            Assert.That(em.System<MobCommandSystem>().Command(mob, MobCommand.MoveTo(end)));
+            var command = new MobPickCommandPointOperator();
+            command.Initialize(em.EntitySysManager);
+            Check(mob, command);
+            var leash = em.EnsureComponent<MobLeashComponent>(mob);
+            leash.Home = end;
+            leash.HomeGrid = station;
+            var home = new MobPickHomeOperator { OffGrid = true };
+            home.Initialize(em.EntitySysManager);
+            Check(mob, home);
+            var senses = em.EnsureComponent<MobSensesComponent>(mob);
+            senses.Hostile = target;
+            senses.HostilePosition = end;
+            var advance = new MobPickAdvanceOperator();
+            advance.Initialize(em.EntitySysManager);
+            Check(mob, advance);
+            var raider = em.SpawnEntity("WGMobTunnelRaider", start);
+            var intent = em.GetComponent<WGNpcIntentComponent>(raider);
+            intent.Holds = true;
+            intent.Phase = WGNpcIntentPhase.Taking;
+            intent.Target = target;
+            var taking = server.ProtoMan.Index<HTNCompoundPrototype>("WGIntentCompound")
+                .Branches.SelectMany(branch => branch.Tasks).OfType<HTNPrimitiveTask>()
+                .Select(task => task.Operator).OfType<MobPickJobGoalOperator>()
+                .Single(op => op.DefaultRangeKey == "InteractRange");
+            Check(raider, taking);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task ReachRunsThroughDockedChainsTest()
     {

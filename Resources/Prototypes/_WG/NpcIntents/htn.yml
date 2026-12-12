@@ -31,11 +31,12 @@
         job: Intent
         targetKey: WGIntentDestination
         defaultRangeKey: InteractRange
+        rangeKey: WGIntentRange
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGIntentDestination
-        rangeKey: InteractRange
+        rangeKey: WGIntentRange
     - !type:HTNPrimitiveTask
       operator: !type:MobJobStepOperator
         job: Intent

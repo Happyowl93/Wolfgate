@@ -2,10 +2,14 @@ using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server.Chat.Systems;
 using Content.Server.NPC.HTN;
+using Content.Server.Nutrition.Components;
 using Content.Shared.Chat;
+using Content.Shared.Hands;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
+using Content.Shared.Nutrition;
+using Content.Shared.Tag;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -49,6 +53,9 @@ public sealed partial class MobWorkerComponent : Component
     /// <summary>When the current break began; zero off break.</summary>
     [ViewVariables]
     public TimeSpan BreakStarted;
+
+    /// <summary>The tick on which the food system replaces this worker's meal with its wrapper.</summary>
+    internal GameTick? ExpectWrapper;
 
     internal TimeSpan ShiftEnd;
     internal TimeSpan Deadline;
@@ -157,6 +164,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     {
         base.Initialize();
         SubscribeLocalEvent<MobWorkerComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<FoodComponent, AfterFullyEatenEvent>(OnMealFinished);
+        SubscribeLocalEvent<MobWorkerComponent, DidEquipHandEvent>(OnHandEquipped);
         SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ => _next = TimeSpan.Zero);
         SubscribeLocalEvent<MobWorkerComponent, MobStandDownEvent>((Entity<MobWorkerComponent> ent, ref MobStandDownEvent _) => Release(ent));
         SubscribeLocalEvent<MobWorkerComponent, MobTraitsRemovedEvent>((Entity<MobWorkerComponent> ent, ref MobTraitsRemovedEvent _) => Release(ent));
@@ -166,6 +175,26 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     private void OnShutdown(Entity<MobWorkerComponent> ent, ref ComponentShutdown args)
     {
         Release(ent);
+    }
+
+    /// <summary>FoodSystem deletes the meal and puts its wrapper into a free hand in the same call.</summary>
+    private void OnMealFinished(Entity<FoodComponent> food, ref AfterFullyEatenEvent args)
+    {
+        if (TryComp<MobWorkerComponent>(args.User, out var worker) && TryComp<HTNComponent>(args.User, out var htn)
+            && htn.Blackboard.TryGetValue<EntityUid>(NumobBlackboard.Meal, out var meal, EntityManager) && meal == food.Owner)
+            worker.ExpectWrapper = _timing.CurTick;
+    }
+
+    /// <summary>Keep the new wrapper's identity across interruptions. Other held trash belongs to the worker.</summary>
+    private void OnHandEquipped(Entity<MobWorkerComponent> worker, ref DidEquipHandEvent args)
+    {
+        if (worker.Comp.ExpectWrapper != _timing.CurTick || !TryComp<HTNComponent>(worker, out var htn)
+            || !htn.Blackboard.TryGetValue<EntityUid>(NumobBlackboard.Meal, out var meal, EntityManager)
+            || !TerminatingOrDeleted(meal) || !EntityManager.System<TagSystem>().HasTag(args.Equipped, "Trash"))
+            return;
+
+        worker.Comp.ExpectWrapper = null;
+        htn.Blackboard.SetValue(NumobBlackboard.Meal, args.Equipped);
     }
 
     #region Shifts and breaks
@@ -347,7 +376,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         _jobs.Unreachable(worker, post, failure);
         grid ??= Transform(worker).GridUid;
         if (grid is { } gridUid && TryComp<MapGridComponent>(gridUid, out var mapGrid) && worker.Comp.Rounds
-            && !OnBreak(worker) && _mobs.IsAlive(worker))
+            && !OnBreak(worker) && _mobs.IsAlive(worker) && HasComp<ActiveNPCComponent>(worker)
+            && !HasComp<ActorComponent>(worker) && !_jobs.Unsettled(worker) && _commands.Kind(worker) == MobCommandKind.None)
             Assign(worker, (gridUid, mapGrid), _timing.CurTime);
     }
 

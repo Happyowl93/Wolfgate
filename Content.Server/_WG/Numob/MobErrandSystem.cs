@@ -74,10 +74,28 @@ public sealed class MobErrandSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
         SubscribeLocalEvent<NumobComponent, MobStandDownEvent>((Entity<NumobComponent> ent, ref MobStandDownEvent _) =>
-            ReleaseAll(ent, MobClaimPurpose.None, true));
+            ReleaseOwner(ent));
         SubscribeLocalEvent<NumobComponent, MobTraitsRemovedEvent>((Entity<NumobComponent> ent, ref MobTraitsRemovedEvent _) =>
-            ReleaseAll(ent, MobClaimPurpose.None, true));
-        SubscribeLocalEvent<NumobComponent, PlayerAttachedEvent>((Entity<NumobComponent> ent, ref PlayerAttachedEvent _) => ReleaseAll(ent, MobClaimPurpose.None, true));
+            ReleaseOwner(ent));
+        SubscribeLocalEvent<NumobComponent, PlayerAttachedEvent>((Entity<NumobComponent> ent, ref PlayerAttachedEvent _) =>
+            ReleaseOwner(ent));
+    }
+
+    /// <summary>Release movement reservations too, even if the owner revives before pruning.</summary>
+    private void ReleaseOwner(EntityUid mob)
+    {
+        ReleaseAll(mob, MobClaimPurpose.None, true);
+        _staleTiles.Clear();
+        foreach (var (key, claim) in _tiles)
+        {
+            if (claim.Mob == mob)
+                _staleTiles.Add(key);
+        }
+
+        foreach (var key in _staleTiles)
+        {
+            _tiles.Remove(key);
+        }
     }
 
     /// <summary>
@@ -155,7 +173,7 @@ public sealed class MobErrandSystem : EntitySystem
     public bool TryClaim(EntityUid mob, EntityUid target, MobClaimPurpose purpose, int priority = 0, TimeSpan? time = null,
         int revision = 0, int capacity = 1)
     {
-        if (TerminatingOrDeleted(target) || capacity < 1)
+        if (TerminatingOrDeleted(target) || capacity < 1 || !OwnerFit(mob))
             return false;
 
         if (!_claims.TryGetValue(target, out var entries))
@@ -328,7 +346,7 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>Claims the grid tile for the mob, unless another mob's claim on it still stands.</summary>
     public bool TryClaimTile(EntityUid mob, EntityUid grid, Vector2i tile, TimeSpan time)
     {
-        if (TileClaimedByOther(mob, grid, tile))
+        if (!OwnerFit(mob) || TerminatingOrDeleted(grid) || TileClaimedByOther(mob, grid, tile))
             return false;
 
         _tiles[(grid, tile)] = (mob, _timing.CurTime + time);
@@ -341,7 +359,7 @@ public sealed class MobErrandSystem : EntitySystem
         var now = _timing.CurTime;
         foreach (var (key, claim) in _tiles)
         {
-            if (key.Grid != grid || claim.Mob == mob || now >= claim.Until)
+            if (key.Grid != grid || claim.Mob == mob || now >= claim.Until || !OwnerFit(claim.Mob))
                 continue;
 
             var centre = new Vector2(key.Tile.X + 0.5f, key.Tile.Y + 0.5f);

@@ -45,6 +45,10 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
             });
         }
 
+        var leg = Navigation.PlanLeg(owner, target, WaypointReach, out var route);
+        if (route is { } crossing)
+            return await DockLeg(owner, leg, crossing, blackboard, cancelToken);
+
         var start = xform.Coordinates;
         var path = await Pathfinding.GetPath(owner, start, target, 1.5f, cancelToken, Pathfinding.GetFlags(blackboard));
         if (cancelToken.IsCancellationRequested)

@@ -4,6 +4,7 @@ using Content.Shared.Nutrition.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Tag;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
@@ -49,7 +50,7 @@ public sealed partial class MobConsumeOperator : MobOperator
             return HTNOperatorStatus.Finished;
 
         var uses = blackboard.GetValueOrDefault<int>(UsesKey, _entManager);
-        if (uses >= MaxUses)
+        if (uses >= MaxUses || _entManager.System<TagSystem>().HasTag(item, "Trash"))
             return HTNOperatorStatus.Finished;
 
         if (_entManager.HasComponent<DrinkComponent>(item)
@@ -62,7 +63,10 @@ public sealed partial class MobConsumeOperator : MobOperator
 
         // A bite or sip that doesn't happen won't on the next try either.
         if (!_interaction.UseInHandInteraction(owner, item, checkCanInteract: false))
-            return HTNOperatorStatus.Failed;
+        {
+            blackboard.Remove<EntityUid>(Key);
+            return HTNOperatorStatus.Finished;
+        }
 
         blackboard.SetValue(NextKey, now + Gap);
         blackboard.SetValue(UsesKey, uses + 1);

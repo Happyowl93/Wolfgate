@@ -124,6 +124,35 @@ public sealed class WGCrewBartenderTest
     }
 
     [Test]
+    public async Task RemovingBartenderCancelsPendingPour()
+    {
+        var scene = await Setup();
+        var em = scene.Pair.Server.EntMan;
+        var system = em.System<WGCrewBartenderSystem>();
+        var gin = FixedPoint2.Zero;
+        var tonic = FixedPoint2.Zero;
+        await scene.Pair.Server.WaitAssertion(() =>
+        {
+            gin = InBottles(em, scene.Booze, "Gin");
+            tonic = InBottles(em, scene.Soda, "TonicWater");
+            Assert.That(system.TryOrder(scene.Bartender, scene.Customer, "WGDrinkGinTonic"));
+            Assert.That(system.Mix(scene.Bartender), Is.False);
+            Assert.That(scene.Bartender.Comp.Pouring, Is.Not.Null);
+            em.RemoveComponent<WGCrewBartenderComponent>(scene.Bartender);
+            Assert.That(scene.Bartender.Comp.Pouring, Is.Null);
+            Assert.That(scene.Bartender.Comp.Current, Is.Null);
+            Assert.That(scene.Bartender.Comp.Source, Is.Null);
+        });
+        await scene.Pair.RunTicksSync(120);
+        await scene.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(InBottles(em, scene.Booze, "Gin"), Is.EqualTo(gin));
+            Assert.That(InBottles(em, scene.Soda, "TonicWater"), Is.EqualTo(tonic));
+        });
+        await scene.Pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task OrderIsPouredFromTheDispensersAndHandedOver()
     {
         var scene = await Setup();

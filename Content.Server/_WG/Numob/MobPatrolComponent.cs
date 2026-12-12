@@ -14,7 +14,8 @@ public sealed partial class MobPatrolComponent : Component
     [ViewVariables] public EntityCoordinates Origin = EntityCoordinates.Invalid;
     [ViewVariables] public int Index;
     [ViewVariables] public int Direction = 1;
-    [AutoPausedField] public TimeSpan LeaveAt;
+    /// <summary>A stop's deadline, or null until arrival. Map pauses only extend an active wait.</summary>
+    [AutoPausedField] public TimeSpan? LeaveAt;
 }
 
 /// <summary>Ordered stops at the end. Loop wraps, ping-pong reverses, random excludes the current point.</summary>
@@ -55,13 +56,12 @@ public sealed class MobPatrolSystem : EntitySystem
 
         if (!blocked)
         {
-            if (route.LeaveAt == TimeSpan.Zero)
-                route.LeaveAt = _timing.CurTime + route.Route[route.Index].Wait;
+            route.LeaveAt ??= _timing.CurTime + route.Route[route.Index].Wait;
             if (_timing.CurTime < route.LeaveAt)
                 return false;
         }
 
-        route.LeaveAt = TimeSpan.Zero;
+        route.LeaveAt = null;
         switch (route.Mode)
         {
             case MobPatrolMode.Ordered:
