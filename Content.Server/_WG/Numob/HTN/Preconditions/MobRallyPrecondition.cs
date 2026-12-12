@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob follows its squad's rally in the given posture (<see cref="MobSquadSystem.GetRally"/>).</summary>
+/// <summary>Checks the squad's rally posture.</summary>
 [NumobRequires(typeof(MobSquadComponent))]
 public sealed partial class MobRallyPrecondition : HTNPrecondition
 {

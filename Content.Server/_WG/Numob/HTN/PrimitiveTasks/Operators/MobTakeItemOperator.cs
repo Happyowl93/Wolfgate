@@ -5,10 +5,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Puts the item under <see cref="Key"/> in the mob's hand, from the floor or, with <see cref="Unstow"/>, its own
-/// storage. One another mob has claimed since planning fails the task; one that can't be taken is rejected.
-/// </summary>
+/// <summary>Pick up an item or take it from storage.</summary>
 [NumobRequires]
 public sealed partial class MobTakeItemOperator : MobOperator
 {

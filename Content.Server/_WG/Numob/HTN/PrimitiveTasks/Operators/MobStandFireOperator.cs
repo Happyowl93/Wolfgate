@@ -11,7 +11,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Fires in place until time runs out, the gun empties or the target is down or stays out of range.</summary>
+/// <summary>Fire from the current position for a limited time.</summary>
 [NumobRequires(typeof(MobKeepDistanceComponent))]
 public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalShutdown
 {

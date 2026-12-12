@@ -7,10 +7,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>
-/// Takes the console picked into the blackboard, from the chair at it when there is one, and mans it for as long as
-/// he stays on it. The duty's system does the work there; this operator only owns the post.
-/// </summary>
+/// <summary>Stay at the selected console until relieved or interrupted.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGTakeConsoleOperator : HTNOperator
 {

@@ -7,10 +7,7 @@ using Robust.Shared.Random;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Stays put when out of the lurk target's sight, else paths to a point it cannot see. With none, a branch after it
-/// with <see cref="MobGiveUpOperator"/> ends the lurk.
-/// </summary>
+/// <summary>Find a position outside the target's sight.</summary>
 [NumobRequires(typeof(MobLurkComponent))]
 public sealed partial class MobPickLurkOperator : MobPointOperator
 {

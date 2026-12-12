@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while a visible hostile is within the mob's stand distance and its gun has rounds.</summary>
+/// <summary>Requires a loaded gun and a visible target at close range.</summary>
 [NumobRequires(typeof(MobKeepDistanceComponent), typeof(MobSensesComponent))]
 public sealed partial class MobHostilePointBlankPrecondition : HTNPrecondition
 {

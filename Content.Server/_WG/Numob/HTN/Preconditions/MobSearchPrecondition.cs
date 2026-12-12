@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob has a search in the given role, or with no role, any search or pending alert.</summary>
+/// <summary>Checks for a search role or pending alert.</summary>
 [NumobRequires(typeof(MobSearchComponent))]
 public sealed partial class MobSearchPrecondition : HTNPrecondition
 {

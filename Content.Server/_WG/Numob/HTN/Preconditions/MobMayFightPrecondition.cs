@@ -4,10 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>
-/// Met while the mob may start a fight: always with an attack command or without <see cref="MobRulesComponent"/>;
-/// otherwise as a module answers <see cref="MobMayFightEvent"/>, else as its engagement says.
-/// </summary>
+/// <summary>Checks engagement rules. An attack order overrides them.</summary>
 [NumobRequires]
 public sealed partial class MobMayFightPrecondition : HTNPrecondition
 {

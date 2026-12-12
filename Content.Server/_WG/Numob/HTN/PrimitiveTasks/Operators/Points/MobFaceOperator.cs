@@ -29,7 +29,7 @@ public enum MobFace : byte
     SearchOrigin,
 }
 
-/// <summary>Picks the angle for the mob to face, from what <see cref="What"/> names.</summary>
+/// <summary>Turn toward the selected direction or target.</summary>
 public sealed partial class MobFaceOperator : MobOperator, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

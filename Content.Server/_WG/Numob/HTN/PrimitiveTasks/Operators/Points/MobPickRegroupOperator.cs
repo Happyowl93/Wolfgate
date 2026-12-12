@@ -4,7 +4,7 @@ using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>The nearest ally, when it is farther than <see cref="MinGain"/>.</summary>
+/// <summary>Find the nearest ally beyond the minimum distance.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickRegroupOperator : MobPointOperator
 {

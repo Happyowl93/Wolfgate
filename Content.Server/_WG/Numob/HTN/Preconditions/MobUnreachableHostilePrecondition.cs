@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob found no path to its hostile, or sees it somewhere it cannot reach.</summary>
+/// <summary>Checks whether the target is unreachable.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobUnreachableHostilePrecondition : HTNPrecondition
 {

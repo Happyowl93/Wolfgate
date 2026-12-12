@@ -1,6 +1,4 @@
-# Crew work (WGCrewWorkSystem): a repair, cargo to carry (a resupply, salvage, a raid's loot) or the engineer's plant.
-# The system hands the jobs out and gives up one that takes too long or gets nowhere; this tree is the steps of the
-# job a crewman has. With no job none of it plans, and the root goes on to its later branches.
+# Carry out the next repair, supply or salvage task.
 - type: htnCompound
   id: WGCrewWorkCompound
   branches:

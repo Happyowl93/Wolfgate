@@ -2,8 +2,7 @@
 # or not: the surveyor's follow and walk off (WGCavernSurveyorSystem) and the trapped miner's walk off
 # (WGTrappedMinerSystem) are commands on WGCavernWalkerCompound. The raider is numob's (the CavernRaiders family).
 
-# Any cavern person: a command that stands him down or sends him off, a command's move, hold or follow, then idling
-# about.
+# Follow orders or idle nearby.
 - type: htnCompound
   id: WGCavernWalkerCompound
   branches:
@@ -20,8 +19,7 @@
     - !type:HTNCompoundTask
       task: IdleCompound
 
-# A tunnel raider fights as numob's armed humanoid, runs on numob morale once badly hurt, and holds people up or robs
-# the downed when WGNpcIntentSystem has him at it.
+# Handle threats, demands and retreats in the tunnels.
 - type: htnCompound
   id: WGCavernRaiderCompound
   branches:
@@ -47,6 +45,7 @@
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
+    - !type:MobMayFightPrecondition
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobDrawWeaponOperator

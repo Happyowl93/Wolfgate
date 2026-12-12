@@ -1,0 +1,160 @@
+# Opt-in settlement workers. Place desks, chairs, bins and vending machines on the same grid.
+- type: entity
+  id: WGMobCivilian
+  parent: BaseMobHuman
+  components:
+  - type: RandomHumanoidAppearance
+  - type: Loadout
+    prototypes: [ WGCivilianGear ]
+  - type: NpcFactionMember
+    factions: [ SimpleNeutral ]
+  - type: InputMover
+  - type: MobMover
+  - type: HTN
+    rootTask:
+      task: WGCivilianCompound
+  - type: Numob
+    family: WGCivilians
+  - type: MobWorker
+    skills: [ Clerk ]
+
+- type: startingGear
+  id: WGCivilianGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorGrey
+    shoes: ClothingShoesColorBlack
+
+- type: entity
+  id: WGCivilianDesk
+  parent: Table
+  components:
+  - type: MobWorkPost
+    skill: Clerk
+
+- type: mobPlaceKind
+  id: WGPlaceWork
+  refresh: 10
+  whitelist:
+    components:
+    - MobWorkPost
+
+- type: mobFamily
+  id: WGCivilians
+  desc: Settlement workers who make rounds, visit vendors and take breaks.
+  priority: 125
+  parents:
+  - WGMobCivilian
+  root: WGCivilianCompound
+  always: true
+  traits:
+  - WGCivilianBody
+
+- type: mobTrait
+  id: WGCivilianBody
+  layer: Body
+  components:
+  - type: MobSenses
+  - type: MobLeash
+    range: 30
+  - type: MobHazard
+  - type: MobRules
+    engagement: Never
+
+# Meet basic needs and make rounds at local workstations.
+- type: htnCompound
+  id: WGCivilianCompound
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobOpeningCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobDutyCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobNeedsCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobJobCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobQuietCompound
+
+# Dispose of litter, buy food or drinks, and rest between shifts.
+- type: htnCompound
+  id: WGNumobNeedsCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindItemOperator
+        sources: Held
+        checkUse: false
+        rejectUntaken: false
+        whitelist:
+          tags: [ Trash ]
+        key: Rubbish
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindPlaceOperator
+        kind: WGPlaceBin
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: PlaceCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobUseOnOperator
+        key: Rubbish
+        targetKey: Place
+        reject: 60
+  - preconditions:
+    - !type:ThirstyPrecondition
+      minThirstState: Thirsty
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Drink
+        claim: true
+    - !type:HTNCompoundTask
+      task: WGNumobBuyMealCompound
+  - preconditions:
+    - !type:HungryPrecondition
+      minHungerState: Peckish
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Snack
+        claim: true
+    - !type:HTNCompoundTask
+      task: WGNumobBuyMealCompound
+  - preconditions:
+    - !type:MobOffDutyPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindSeatOperator
+        blacklist:
+          components: [ HealOnBuckle, WGMedicalBed, OperatingTable ]
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: SeatCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobSitOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 10
+        max: 20
+
+# Walk to the chosen vendor, collect the purchase and consume it.
+- type: htnCompound
+  id: WGNumobBuyMealCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: VendorCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobVendOperator
+        key: Meal
+    - !type:HTNPrimitiveTask
+      operator: !type:MobConsumeOperator
+        key: Meal

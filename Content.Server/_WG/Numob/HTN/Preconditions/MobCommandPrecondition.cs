@@ -3,10 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>
-/// Met while the mob follows a command of one of the kinds from <c>MobCommandSystem</c>. With no kinds it reads only
-/// the other fields, with or without a command: <c>fight: true</c> is met unless a command holds the mob's fight.
-/// </summary>
+/// <summary>Checks the current order, combat permission and arrival status.</summary>
 [NumobRequires]
 public sealed partial class MobCommandPrecondition : HTNPrecondition
 {

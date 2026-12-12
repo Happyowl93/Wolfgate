@@ -36,6 +36,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewWorkStage>();
 
+    int IMobJob.Priority => 60;
     string IMobJob.JobName => "Work";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();

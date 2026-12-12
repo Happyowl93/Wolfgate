@@ -7,10 +7,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Plans with the mob's sensed hostile as the target. A visible hostile is followed; a hidden one is sought where
-/// the mob thinks it is, never tracked through walls.
-/// </summary>
+/// <summary>Track a visible hostile or use its last known position.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickTargetOperator : MobOperator
 {

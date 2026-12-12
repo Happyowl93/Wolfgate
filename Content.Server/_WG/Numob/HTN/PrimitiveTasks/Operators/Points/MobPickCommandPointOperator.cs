@@ -6,12 +6,7 @@ using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Picks where the mob's command sends it: the point to move to, retreat to or hold, or the one it follows or
-/// attacks. No plan once it is there. A point on a docked grid goes leg by leg through the ports
-/// (<see cref="MobNavigationSystem.Waypoint"/>). A point on the mob's grid with no path tells
-/// <see cref="MobCommandSystem"/>, which fails the command if it stays that way.
-/// </summary>
+/// <summary>Find the next waypoint for the current order.</summary>
 [NumobRequires]
 public sealed partial class MobPickCommandPointOperator : MobPointOperator
 {
@@ -61,11 +56,13 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         var fixedPoint = kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold;
 
         // A point on a grid docked to the mob's is walked to leg by leg through the ports, each leg pathed below.
-        if (fixedPoint && _navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint))
+        if (_navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint))
         {
             goal = waypoint;
             effects[TargetKey] = goal;
-            effects[RangeKey] = WaypointRange;
+            range = WaypointRange;
+            effects[RangeKey] = range;
+            fixedPoint = true;
         }
 
         // A point off the mob's grid, across a dock or with none between, is walked to directly, as MoveToOperator does

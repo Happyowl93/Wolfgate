@@ -9,7 +9,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>Returns displaced crew to their assigned ship, through the docking ports when it is docked alongside.</summary>
+/// <summary>Return to the assigned ship through connected docks.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewReturnOperator : HTNOperator
 {

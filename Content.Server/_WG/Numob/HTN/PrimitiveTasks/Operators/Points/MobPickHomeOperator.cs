@@ -4,10 +4,7 @@ using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Paths to the leash home when the mob is outside its leash, or with <see cref="Returning"/> for a mob going dormant
-/// wherever it is. With no path, a branch after it with <see cref="MobGiveUpOperator"/> gives the walk up.
-/// </summary>
+/// <summary>Find a route back home.</summary>
 public sealed partial class MobPickHomeOperator : MobPointOperator, INumobRequirements
 {
     /// <summary>Walks home to go dormant, inside its leash or not.</summary>

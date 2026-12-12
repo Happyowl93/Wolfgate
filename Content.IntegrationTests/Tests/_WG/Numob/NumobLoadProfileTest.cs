@@ -25,7 +25,7 @@ using Robust.Shared.Maths;
 namespace Content.IntegrationTests.Tests._WG.Numob;
 
 /// <summary>
-/// Not a check: spawns armed numob humanoids on an open deck, either idle or as two sides in a gunfight, or a ship crew
+/// Spawns armed numob humanoids on an open deck, either idle or as two sides in a gunfight, or a ship crew
 /// against boarders on a ship that moves every tick, with a player standing by so they stay awake, and prints what the
 /// tick, the numob systems and the NPC systems cost per tick. Run by hand when weighing numob's cost. Its cases run one at a time: the system timings are process-wide.
 /// </summary>
@@ -79,14 +79,14 @@ public sealed class NumobLoadProfileTest
             godmode.EnableGodmode(player);
             server.PlayerMan.SetAttachedEntity(pair.Player!, player);
 
-            // Two blocks 16 tiles apart, in sight of each other when they fight; ten abreast past 100 mobs, so every mob
+            // Two blocks 6 tiles apart, in sight of each other when they fight; ten abreast past 100 mobs, so every mob
             // stays on the deck and within the player's wake range.
             var abreast = count > 100 ? 10 : 5;
             for (var i = 0; i < count; i++)
             {
                 var side = i % 2;
                 var rank = i / 2;
-                var tile = new Vector2(side == 0 ? -8 - rank % abreast : 8 + rank % abreast, rank / abreast * 2 - Height / 2 + 2);
+                var tile = new Vector2(side == 0 ? -3 - rank % abreast : 3 + rank % abreast, rank / abreast * 2 - Height / 2 + 2);
                 var mob = entMan.SpawnEntity(Mob, new EntityCoordinates(map.Grid, tile + new Vector2(0.5f, 0.5f)));
                 entMan.AddComponent<NumobComponent>(mob);
                 if (fight)
@@ -102,7 +102,7 @@ public sealed class NumobLoadProfileTest
         });
 
         await server.WaitRunTicks(WarmTicks);
-        await Measure(pair, mobs, $"{count} mobs, {(fight ? "fighting" : "idle")}", null);
+        await Measure(pair, mobs, $"{count} mobs, {(fight ? "fighting" : "idle")}", null, fight);
 
         await server.WaitPost(() =>
         {
@@ -150,7 +150,7 @@ public sealed class NumobLoadProfileTest
             // Boarders of a faction the crew fights on sight, at the far end of the deck.
             for (var i = 0; i < boarders; i++)
             {
-                var boarder = entMan.SpawnEntity(Mob, new EntityCoordinates(grid, new Vector2(21.5f - i % 3 * 2, 3.5f + i / 3 * 3)));
+                var boarder = entMan.SpawnEntity(Mob, new EntityCoordinates(grid, new Vector2(14.5f - i % 3 * 2, 3.5f + i / 3 * 3)));
                 entMan.AddComponent<NumobComponent>(boarder);
                 factions.ClearFactions(boarder);
                 factions.AddFaction(boarder, "SimpleHostile");
@@ -174,7 +174,7 @@ public sealed class NumobLoadProfileTest
             await server.WaitRunTicks(1);
         }
 
-        await Measure(pair, mobs, $"{crew} crew against {boarders} boarders on a moving ship", Fly);
+        await Measure(pair, mobs, $"{crew} crew against {boarders} boarders on a moving ship", Fly, true);
 
         await server.WaitPost(() =>
         {
@@ -191,7 +191,7 @@ public sealed class NumobLoadProfileTest
     /// Prints what the tick, the numob systems and the NPC systems cost per tick over the measurement, running
     /// <paramref name="everyTick"/> before each tick when given.
     /// </summary>
-    private static async Task Measure(TestPair pair, List<EntityUid> mobs, string title, Action? everyTick)
+    private static async Task Measure(TestPair pair, List<EntityUid> mobs, string title, Action? everyTick, bool expectContact)
     {
         var server = pair.Server;
         var entMan = server.EntMan;
@@ -244,6 +244,9 @@ public sealed class NumobLoadProfileTest
         bool Npc(string name) => types[name].Namespace?.StartsWith("Content.Server.NPC") == true;
         var alive = 0;
         await server.WaitPost(() => alive = mobs.Count(m => entMan.EntityExists(m) && server.System<MobStateSystem>().IsAlive(m)));
+
+        if (expectContact)
+            Assert.That(engaged, Is.Positive, "No hostile contact during measurement. Rejecting idle timings.");
 
         var count = mobs.Count;
         TestContext.Out.WriteLine($"{title}, {MeasureTicks} ticks at {server.Timing.TickRate} tps, {alive} alive");

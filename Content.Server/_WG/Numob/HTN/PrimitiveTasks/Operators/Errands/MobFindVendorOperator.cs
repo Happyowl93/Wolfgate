@@ -17,9 +17,7 @@ public enum MobVendKind : byte
     Drink,
 }
 
-/// <summary>
-/// Finds the nearest working, powered vending machine that sells something of the kind, and one such item at random.
-/// </summary>
+/// <summary>Find a working vending machine and pick an item in stock.</summary>
 [NumobRequires]
 public sealed partial class MobFindVendorOperator : MobFindOperator
 {

@@ -6,7 +6,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Waits for a time without moving the mob, facing the pack's target once near its pack slot.</summary>
+/// <summary>Watch the pack's target from the assigned position.</summary>
 [NumobRequires(typeof(MobPackComponent))]
 public sealed partial class MobShadowOperator : MobOperator
 {

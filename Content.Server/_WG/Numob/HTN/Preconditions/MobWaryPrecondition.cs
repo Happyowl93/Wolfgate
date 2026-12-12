@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob's wary state is one of the listed states.</summary>
+/// <summary>Checks the current alert state.</summary>
 public sealed partial class MobWaryPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobWarySystem _wary = default!;

@@ -27,6 +27,7 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<TraderDevourStage>();
 
+    int IMobJob.Priority => 30;
     string IMobJob.JobName => "TraderDevour";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();

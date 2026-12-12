@@ -9,26 +9,22 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>
-/// Finds the next piece of his own clothes or kit a crewman lacks and can get: lying loose on his ship, or in
-/// something no person holds. Not while he is down, fighting, in a medic's hands, on a break or on a job. A piece he
-/// sets out for and doesn't get is left a while.
-/// </summary>
+/// <summary>Find a missing piece of personal gear aboard the ship.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewFindKitOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private WGCrewOutfitSystem _outfits = default!;
 
-    /// <summary>Blackboard key the piece goes in.</summary>
+    /// <summary>Key for the missing item.</summary>
     [DataField, NumobKey(true)]
     public string Key = "WGCrewKit";
 
-    /// <summary>Blackboard key the slot it is worn in goes in.</summary>
+    /// <summary>Key for the equipment slot.</summary>
     [DataField, NumobKey(true)]
     public string SlotKey = "WGCrewKitSlot";
 
-    /// <summary>Blackboard key the place it lies goes in.</summary>
+    /// <summary>Key for the item location.</summary>
     [DataField, NumobKey(true)]
     public string CoordinatesKey = "WGCrewKitCoordinates";
 
@@ -65,18 +61,18 @@ public sealed partial class WGCrewFindKitOperator : HTNOperator
     }
 }
 
-/// <summary>Takes the piece from where it lies and puts it back on, a suit's helmet with the suit.</summary>
+/// <summary>Recover the selected gear and equip it in its original slot.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewWearOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private WGCrewOutfitSystem _outfits = default!;
 
-    /// <summary>Blackboard key of the piece.</summary>
+    /// <summary>Key for the recovered item.</summary>
     [DataField]
     public string Key = "WGCrewKit";
 
-    /// <summary>Blackboard key of the slot it is worn in.</summary>
+    /// <summary>Key for the equipment slot.</summary>
     [DataField]
     public string SlotKey = "WGCrewKitSlot";
 

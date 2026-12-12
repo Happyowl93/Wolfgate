@@ -8,10 +8,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>
-/// Met when the crewman's next break has come up and he has nothing better to do: Code Green, aboard his own ship, no
-/// fight, job, patient, pest or order on, and nobody else of his role away on a break.
-/// </summary>
+/// <summary>A break is due, the ship is on green alert and the role has cover.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewBreakDuePrecondition : HTNPrecondition
 {
@@ -23,7 +20,7 @@ public sealed partial class WGCrewBreakDuePrecondition : HTNPrecondition
     }
 }
 
-/// <summary>Met while the crewman is on a break.</summary>
+/// <summary>The crew member is taking a break.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewOnBreakPrecondition : HTNPrecondition
 {
@@ -35,7 +32,7 @@ public sealed partial class WGCrewOnBreakPrecondition : HTNPrecondition
     }
 }
 
-/// <summary>Puts the crewman on a break, with a word about it, and sets when his next one comes up.</summary>
+/// <summary>Announce a break and schedule the next one.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewStartBreakOperator : HTNOperator
 {
@@ -59,7 +56,7 @@ public sealed partial class WGCrewStartBreakOperator : HTNOperator
     }
 }
 
-/// <summary>Ends the crewman's break: back to work.</summary>
+/// <summary>End the break and resume duty.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewEndBreakOperator : HTNOperator
 {

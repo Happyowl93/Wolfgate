@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met unless the mob's squad holds it back for lack of an attack slot on its hostile.</summary>
+/// <summary>Checks whether the squad allows another attacker.</summary>
 public sealed partial class MobHasSlotPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

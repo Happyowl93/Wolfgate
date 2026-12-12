@@ -5,10 +5,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>
-/// Uses a thing the mob holds on the target, as a player clicking with it would: rubbish into a bin, a tool on a
-/// machine.
-/// </summary>
+/// <summary>Use a held item on the target.</summary>
 [NumobRequires]
 public sealed partial class MobUseOnOperator : MobOperator
 {

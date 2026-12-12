@@ -5,10 +5,7 @@ using Content.Server.NPC.HTN;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// The conjure cheat: treats the mob's wounds out of a fight with medicine from nowhere
-/// (<see cref="MobItemUseComponent.ConjureTreatment"/>). Plans only for a mob that has some to conjure.
-/// </summary>
+/// <summary>Heal outside combat without using supplies.</summary>
 [NumobRequires(typeof(MobItemUseComponent))]
 public sealed partial class MobConjureTreatOperator : MobOperator
 {

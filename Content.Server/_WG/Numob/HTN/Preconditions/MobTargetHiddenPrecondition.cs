@@ -4,7 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the hostile has been out of sight for a time within a set window.</summary>
+/// <summary>Checks how long the target has been out of sight.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobTargetHiddenPrecondition : HTNPrecondition
 {

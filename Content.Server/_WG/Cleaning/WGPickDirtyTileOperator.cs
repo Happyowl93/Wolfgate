@@ -11,9 +11,7 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Cleaning;
 
-/// <summary>
-/// Picks a nearby tile with cleanable decals on the NPC's grid and puts its centre into the target key.
-/// </summary>
+/// <summary>Choose a nearby dirty tile on this grid.</summary>
 [NumobRequires]
 public sealed partial class WGPickDirtyTileOperator : HTNOperator
 {

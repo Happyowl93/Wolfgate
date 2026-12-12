@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob has no weapon it can use, or with gun set, wants a gun (<see cref="MobInventorySystem.WantsGun"/>).</summary>
+/// <summary>Checks for a missing weapon or a need for a gun.</summary>
 [NumobRequires(typeof(MobInventoryComponent))]
 public sealed partial class MobUnarmedPrecondition : HTNPrecondition
 {

@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the hostile holds the given kind of weapon.</summary>
+/// <summary>Checks the target's weapon type.</summary>
 public sealed partial class MobThreatWeaponPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobSensesSystem _senses = default!;

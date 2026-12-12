@@ -1,16 +1,13 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Does the step the mob's job is at where it stands, through <see cref="IMobJob.Act"/>: one node for every step of
-/// every job. The step is the one the plan was made for, even if the job has moved on since. With no job named, the
-/// job is the mob's one under way with the highest priority when the plan was made.
-/// </summary>
+/// <summary>Run the job step selected during planning.</summary>
 [NumobRequires]
 public sealed partial class MobJobStepOperator : MobOperator
 {
@@ -30,6 +27,10 @@ public sealed partial class MobJobStepOperator : MobOperator
     [DataField]
     public TimeSpan Interval;
 
+    /// <summary>Only run steps that need no destination.</summary>
+    [DataField]
+    public bool InPlace;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -40,11 +41,25 @@ public sealed partial class MobJobStepOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        var invalid = Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
         if (!_jobs.TryResolve(owner, Job, out var job))
-            return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
+            return invalid;
+
+        var stage = job.Stage(owner);
+        if (InPlace)
+        {
+            if (job.Goal(owner, out _, out _))
+                return invalid;
+        }
+        else if (Job.Length == 0
+                 && (!blackboard.TryGetValue<string>(MobPickJobGoalOperator.JobKey, out var name, _entManager)
+                     || name != job.JobName
+                     || !blackboard.TryGetValue<string>(MobPickJobGoalOperator.StageKey, out var planned, _entManager)
+                     || planned != stage))
+            return invalid;
 
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true,
-            new Dictionary<string, object> { { StageKey, job.Stage(owner) }, { JobKey, job.JobName } }));
+            new Dictionary<string, object> { { StageKey, stage }, { JobKey, job.JobName } }));
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -64,6 +79,9 @@ public sealed partial class MobJobStepOperator : MobOperator
         }
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (Job.Length == 0 && (job.Stage(owner) != stage || InPlace && job.Goal(owner, out _, out _)))
+            return HTNOperatorStatus.Failed;
+
         var htn = _entManager.GetComponentOrNull<HTNComponent>(owner);
         var plan = htn?.Plan;
         var status = job.Act(owner, stage);

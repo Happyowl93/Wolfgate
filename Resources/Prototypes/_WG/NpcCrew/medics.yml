@@ -95,9 +95,7 @@
   - type: WGCrewMedic
     rank: Surgeon
 
-# A medic with a patient. WGCrewMedicSystem picks the patient and lets them go; the step is what they need of him
-# now, read from how things stand (WGCrewMedicSystem.Stage), so a treatment someone else gave or a patient moved by
-# another hand puts him on the right step. No patient, no branch.
+# Reach the patient, move them to a bed if needed and provide care.
 - type: htnCompound
   id: WGCrewMedicCompound
   branches:

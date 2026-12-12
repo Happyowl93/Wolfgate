@@ -6,10 +6,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Paths towards the pack slot, circling the target by at most Step degrees at a time. With no path, a branch after it
-/// with <see cref="MobGiveUpOperator"/> makes the mob attack.
-/// </summary>
+/// <summary>Find the next step toward the pack position.</summary>
 [NumobRequires(typeof(MobPackComponent))]
 public sealed partial class MobPickShadowOperator : MobPointOperator
 {

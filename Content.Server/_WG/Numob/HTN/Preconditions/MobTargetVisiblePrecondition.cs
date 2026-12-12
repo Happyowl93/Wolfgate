@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob sees a hostile, or while it doesn't when inverted.</summary>
+/// <summary>Checks visibility and optionally requires a clear shot.</summary>
 public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INumobRequirements
 {
     private NumobSystem _ai = default!;

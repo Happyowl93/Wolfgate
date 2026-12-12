@@ -3,10 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>
-/// Met when the mob treats its own wounds in a fight and its treat gap has passed, or with <see cref="Calm"/>, out of
-/// a fight and its calm gap has passed (<see cref="MobItemUseComponent"/>).
-/// </summary>
+/// <summary>Checks whether self-care is enabled and off cooldown.</summary>
 [NumobRequires(typeof(MobItemUseComponent))]
 public sealed partial class MobMayTreatPrecondition : HTNPrecondition
 {

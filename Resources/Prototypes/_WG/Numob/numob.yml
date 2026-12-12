@@ -11,6 +11,8 @@
 #    WGNumobJobCompound (whatever IMobJob the mob has).
 # 6. Idle: WGNumobQuietCompound (treating its own wounds, investigate, search, return, guard, glance and idle).
 # WGNumobClosingCompound runs 4, the holster, the job and 6, for a root with no work of its own.
+
+# Handle danger and orders first, then work or idle.
 - type: htnCompound
   id: WGNumobCompound
   branches:
@@ -64,6 +66,7 @@
     - preconditions:
         - !type:MobCommandPrecondition
           fight: true
+        - !type:MobMayFightPrecondition
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobDrawWeaponOperator
@@ -74,9 +77,7 @@
         - !type:HTNCompoundTask
           task: WGNumobClosingCompound
 
-# Rearming, shared by numob's root and the crew's: a dry gun goes away (back into its draw slot, the next weapon out),
-# then a mob that lost its gun or prefers guns picks one up, then an unarmed mob picks up something that swings. A
-# weapon in a draw slot counts as armed (MobInventoryComponent.DrawSlots).
+# Stow empty weapons and find replacements.
 - type: htnCompound
   id: WGNumobRearmCompound
   branches:
@@ -101,7 +102,7 @@
         - !type:HTNCompoundTask
           task: WGNumobFindMeleeCompound
 
-# The first branches of every numob family root: hazards, then a command that stops the fight or forbids it.
+# Escape hazards before obeying orders that prevent combat.
 - type: htnCompound
   id: WGNumobOpeningCompound
   branches:
@@ -117,7 +118,7 @@
         - !type:HTNCompoundTask
           task: WGNumobMoveNoFightCompound
 
-# Burning on a safe tile: stop, drop and roll. Standing in a hazard: walk out of it.
+# Leave dangerous ground or put out a fire.
 - type: htnCompound
   id: WGNumobHazardCompound
   branches:
@@ -134,9 +135,7 @@
         - !type:HTNCompoundTask
           task: WGNumobEscapeHazardCompound
 
-# The opening for a root whose work goes on through a stand down, such as a ship crew's: hazards, then a command that
-# forbids the fight on the way. A stand down only holds its fight, as every fighting branch is gated by
-# MobCommandPrecondition fight: true, so the work below still plans.
+# Escape hazards and follow noncombat moves. Stand-down allows work.
 - type: htnCompound
   id: WGNumobWorkOpeningCompound
   branches:
@@ -148,7 +147,7 @@
         - !type:HTNCompoundTask
           task: WGNumobMoveNoFightCompound
 
-# Stood down by a command: holds where it is and fights nobody.
+# Stay put and avoid combat.
 - type: htnCompound
   id: WGNumobStandDownCompound
   branches:
@@ -160,7 +159,7 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandStayCompound
 
-# Sent somewhere by a command that forbids the fight on the way, such as a retreat.
+# Follow a move or retreat order without engaging.
 - type: htnCompound
   id: WGNumobMoveNoFightCompound
   branches:
@@ -174,9 +173,7 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandMoveCompound
 
-# The last branches of every numob family root, once nothing is to be fought: the duty layer, putting a drawn weapon
-# away, the mob's job, then what a mob does between fights, down to idling. A root with work of its own lists
-# WGNumobDutyCompound, WGNumobHolsterCompound and WGNumobJobCompound itself, with its work between them and its idle.
+# Follow orders, holster weapons, work or idle.
 - type: htnCompound
   id: WGNumobClosingCompound
   branches:
@@ -196,7 +193,7 @@
         - !type:HTNCompoundTask
           task: WGNumobQuietCompound
 
-# Layer 4's numob parts: a command's move or hold, a squad's rally and covering a held hostile.
+# Follow orders, rally or keep watch.
 - type: htnCompound
   id: WGNumobDutyCompound
   branches:
@@ -218,9 +215,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobOverwatchOperator
 
-# The mob's job (IMobJob, MobJobSystem): whichever it has under way, highest priority first. A step with somewhere to
-# be is walked to and done there; a step with nowhere to walk is done where the mob stands. A family whose job needs
-# its steps ordered otherwise lists its own branches, naming the job, instead.
+# Run the highest-priority job. Walk first if the step has a destination.
 - type: htnCompound
   id: WGNumobJobCompound
   branches:
@@ -247,9 +242,9 @@
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobJobStepOperator
+            inPlace: true
 
-# A weapon drawn from a draw slot goes back once nothing above wants it out, so no work branch has to start by
-# holstering. A root puts this below every branch that draws on purpose.
+# Put away a drawn weapon before work.
 - type: htnCompound
   id: WGNumobHolsterCompound
   branches:
@@ -259,8 +254,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobHolsterWeaponOperator
 
-# A squad holding a rally (MobSquadComponent.RetreatMode Rally): each follower to its place at the rally point with its
-# weapon drawn, then covering the way in, until the squad pushes and the fight takes it on.
+# Take the assigned rally position and wait for the squad.
 - type: htnCompound
   id: WGNumobRallyCompound
   branches:
@@ -300,8 +294,7 @@
             min: 1
             max: 2
 
-# Hurt out of a fight: the mob treats its own wounds (MobItemUseComponent.TreatsCalm) with medicine it carries, else,
-# for a mob that conjures it, with medicine from nowhere (MobItemUseComponent.ConjureTreatment).
+# Treat wounds outside combat.
 - type: htnCompound
   id: WGNumobCalmTreatCompound
   branches:
@@ -341,7 +334,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobConjureTreatOperator
 
-# A command between fights: walk to its point or target, or once there hold it.
+# Move to the ordered destination or hold position on arrival.
 - type: htnCompound
   id: WGNumobCommandGoalCompound
   branches:
@@ -367,8 +360,7 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandStayCompound
 
-# What a mob does between fights with no command, down to idling. Each branch plans only for a mob with the components
-# it needs.
+# Recover, investigate alerts or return to idle.
 - type: htnCompound
   id: WGNumobQuietCompound
   branches:
@@ -426,8 +418,7 @@
         - !type:HTNCompoundTask
           task: WGNumobIdleCompound
 
-# The fight: falling back, keeping distance, cover, healing, grenades, reloads, squad orders, the approach, shooting
-# and melee. Shared by numob's root and the crew's, so it plans nothing a mob lacks the components for.
+# Choose a response based on range, equipment and morale.
 - type: htnCompound
   id: WGNumobCombatCompound
   branches:
@@ -596,7 +587,7 @@
         - !type:HTNCompoundTask
           task: WGNumobHoldCompound
 
-# A command from MobCommandSystem: the place it sends the mob, or the one it follows or attacks, and the walk there.
+# Walk to the next waypoint of the current order.
 - type: htnCompound
   id: WGNumobCommandMoveCompound
   branches:
@@ -610,7 +601,7 @@
             targetKey: CommandCoordinates
             rangeKey: CommandRange
 
-# Held or stood down by a command: watches where the hostile was last seen, else waits where it stands.
+# Stay in place and watch the last known threat.
 - type: htnCompound
   id: WGNumobCommandStayCompound
   branches:
@@ -624,7 +615,7 @@
             min: 1
             max: 3
 
-# Walks out of fire, vacuum or another hazard to the nearest safe tile.
+# Move to the nearest safe tile.
 - type: htnCompound
   id: WGNumobEscapeHazardCompound
   branches:
@@ -639,7 +630,7 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-# A dormant mob turns to face whatever disturbed it.
+# Face the disturbance without leaving the resting spot.
 - type: htnCompound
   id: WGNumobDormantWatchCompound
   branches:
@@ -656,7 +647,7 @@
             min: 1
             max: 1
 
-# A dormant mob stays still.
+# Remain still while dormant.
 - type: htnCompound
   id: WGNumobDormantRestCompound
   branches:
@@ -666,8 +657,7 @@
             min: 1
             max: 1
 
-# A wary mob (MobWaryComponent): held off, it walks back home; uneasy or held, it turns to watch the threat. Roots
-# that put something between the two, as the trader's meal, list the two subtrees on their own.
+# Watch the threat or withdraw toward home.
 - type: htnCompound
   id: WGNumobWaryCompound
   branches:
@@ -679,7 +669,7 @@
         - !type:HTNCompoundTask
           task: WGNumobWaryWatchCompound
 
-# A wary mob held off walks back to its leash's home.
+# Return home when deterred.
 - type: htnCompound
   id: WGNumobGoHomeCompound
   branches:
@@ -696,7 +686,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
-# An uneasy or held wary mob turns to watch the threat.
+# Turn toward the threat.
 - type: htnCompound
   id: WGNumobWaryWatchCompound
   branches:
@@ -840,9 +830,7 @@
           operator: !type:MobUseInHandOperator
             treat: true
 
-# Throws a grenade round the corner a hidden enemy holds (MobGrenadeSystem): one it carries, else one lying near
-# that it picks up first. The throw is planned before it sets off, from where it stands, and planned again once the
-# grenade is in hand.
+# Respond to a hostile hiding behind cover.
 - type: htnCompound
   id: WGNumobGrenadeCompound
   branches:
@@ -951,7 +939,7 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
-# Stalks the target from out of its sight. With no hiding point to reach it commits.
+# Stay outside the target's sight while following it.
 - type: htnCompound
   id: WGNumobLurkCompound
   branches:
@@ -978,7 +966,7 @@
           operator: !type:MobGiveUpOperator
             what: Lurk
 
-# Follows the pack leader. With no path to its slot it attacks.
+# Follow the pack from the assigned position.
 - type: htnCompound
   id: WGNumobShadowCompound
   branches:
@@ -1013,7 +1001,7 @@
         - !type:HTNCompoundTask
           task: WGNumobRangedCombatCompound
 
-# Walks back to where it went dormant. With no path home it sleeps where it stands.
+# Return to the resting spot before going dormant.
 - type: htnCompound
   id: WGNumobReturnCompound
   branches:
@@ -1067,8 +1055,7 @@
             min: 1
             max: 2
 
-# A fleeing mob heals once safe, watches its danger from afar, or runs from it. A wary mob with no way out is
-# cornered (MobGiveUpOperator Retreat), and fights or holds; anyone else faces where its danger was.
+# Escape danger, then watch for threats and recover.
 - type: htnCompound
   id: WGNumobFleeCompound
   branches:
@@ -1121,8 +1108,7 @@
             min: 1
             max: 2
 
-# Away from its danger, shared by flight and surrender: far enough off it turns to watch the danger, else it runs from
-# it (MobPickBoltOperator).
+# Find a route away from danger and run.
 - type: htnCompound
   id: WGNumobBoltCompound
   branches:
@@ -1150,6 +1136,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+# Stop fighting and yield.
 - type: htnCompound
   id: WGNumobSurrenderCompound
   branches:
@@ -1182,6 +1169,7 @@
             min: 1
             max: 2
 
+# Move toward the nearest ally.
 - type: htnCompound
   id: WGNumobRegroupCompound
   branches:
@@ -1194,6 +1182,7 @@
           operator: !type:MobFireMoveOperator
             targetKey: TacticalCoordinates
 
+# Seek cover from the current threat.
 - type: htnCompound
   id: WGNumobCoverCompound
   branches:
@@ -1211,6 +1200,7 @@
             min: 1
             max: 3
 
+# Wait for an ally from a concealed position.
 - type: htnCompound
   id: WGNumobWaitCompound
   branches:
@@ -1237,6 +1227,7 @@
             min: 1
             max: 2
 
+# Defend the current position.
 - type: htnCompound
   id: WGNumobHoldCompound
   branches:
@@ -1309,6 +1300,7 @@
             min: 0.5
             max: 1.5
 
+# Back away from a nearby threat.
 - type: htnCompound
   id: WGNumobKeepDistanceCompound
   branches:
@@ -1323,6 +1315,7 @@
             targetKey: TacticalCoordinates
             decision: Backoff
 
+# Move out of sight and wait.
 - type: htnCompound
   id: WGNumobHideCompound
   branches:
@@ -1341,6 +1334,7 @@
             min: 3
             max: 6
 
+# Check the source of an alert.
 - type: htnCompound
   id: WGNumobInvestigateCompound
   branches:
@@ -1352,6 +1346,7 @@
           operator: !type:MoveToOperator
             targetKey: TacticalCoordinates
 
+# Check the last known location and search nearby tiles.
 - type: htnCompound
   id: WGNumobSearchCompound
   branches:
@@ -1392,6 +1387,7 @@
             min: 2
             max: 3
 
+# Patrol, visit a landmark, wander or wait.
 - type: htnCompound
   id: WGNumobIdleCompound
   branches:
@@ -1503,6 +1499,7 @@
             - !type:KeyExistsPrecondition
               key: IdleTime
 
+# Choose a ranged action based on visibility and position.
 - type: htnCompound
   id: WGNumobRangedCombatCompound
   branches:
@@ -1622,6 +1619,7 @@
         - !type:HTNCompoundTask
           task: PickupGunCompound
 
+# Approach the target and engage at close range.
 - type: htnCompound
   id: WGNumobMeleeCombatCompound
   branches:
@@ -1646,6 +1644,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+# Prepare for close combat.
 - type: htnCompound
   id: WGNumobBeforeMeleeCompound
   branches:
@@ -1689,6 +1688,7 @@
         - !type:HTNCompoundTask
           task: WGNumobMeleeAttackCompound
 
+# Engage the selected target in melee.
 - type: htnCompound
   id: WGNumobMeleeAttackCompound
   branches:

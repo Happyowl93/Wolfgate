@@ -5,7 +5,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>Picks the best patrol point a module gives (<see cref="MobPatrolPointsEvent"/>); with none, no plan.</summary>
+/// <summary>Select the highest-rated patrol point.</summary>
 [NumobRequires(typeof(MobPatrolComponent))]
 public sealed partial class MobPickPatrolOperator : MobPointOperator
 {

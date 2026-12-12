@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Holsters whatever the mob drew (<see cref="MobInventorySystem.TryHolster"/>). A no-op when nothing is drawn, so any duty can start with it.</summary>
+/// <summary>Put away the drawn weapon.</summary>
 [NumobRequires]
 public sealed partial class MobHolsterWeaponOperator : MobOperator
 {

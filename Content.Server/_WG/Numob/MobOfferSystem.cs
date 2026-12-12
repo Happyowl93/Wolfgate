@@ -47,7 +47,7 @@ public sealed class MobOfferSystem : EntitySystem
 
         args.Handled = true;
         tame.Fed[args.Giver] = _timing.CurTime + tame.Spare;
-        _aggro.ReleaseAll(args.Mob, MobSensesSystem.AlertAggro);
+        _aggro.Release(args.Mob, args.Giver, MobSensesSystem.AlertAggro);
         _senses.Forget(args.Mob, args.Giver);
         _popup.PopupEntity(Loc.GetString("numob-offer-eats",
             ("mob", Identity.Entity(args.Mob, EntityManager)),

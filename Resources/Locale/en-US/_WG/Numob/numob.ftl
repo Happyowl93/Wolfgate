@@ -1,3 +1,14 @@
+ent-WGMobCivilian = settlement clerk
+    .desc = A local clerk making the rounds.
+ent-WGCivilianDesk = clerk's desk
+    .desc = A workstation for settlement staff.
+
+numob-debug-command = Order { $kind } from { $issuer } (priority { $priority })
+numob-debug-held-order = Suspended { $kind } from { $issuer }
+numob-debug-job = Job { $job } / { $stage } (priority { $priority })
+numob-debug-post = Assigned to { $post }
+numob-debug-break = Off duty
+numob-debug-no-path = No path to order destination
 numob-debug-asleep = Asleep
 numob-debug-wary = Wary: {$state}
 numob-debug-morale = Morale: {$state} {$morale} supp {$suppression}

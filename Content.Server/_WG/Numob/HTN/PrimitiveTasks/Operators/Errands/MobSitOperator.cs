@@ -6,7 +6,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Sits the mob down in the seat. It gets up again when the plan ends, however it ends.</summary>
+/// <summary>Sit down until the plan ends.</summary>
 [NumobRequires]
 public sealed partial class MobSitOperator : MobOperator
 {

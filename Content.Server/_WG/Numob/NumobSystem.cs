@@ -1,7 +1,6 @@
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
-using Content.Server.Shuttles.Systems;
 using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -38,7 +37,7 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private ISerializationManager _serialization = default!;
-    [Dependency] private DockingSystem _docking = default!;
+    [Dependency] private MobNavigationSystem _navigation = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
@@ -83,12 +82,6 @@ public sealed partial class NumobSystem : EntitySystem
 
     private readonly Dictionary<(string Gun, string Round), MobGunClass> _gunClasses = new();
     private readonly List<EntityUid> _died = new();
-
-    /// <summary>The most grids a reach check walks through docks, so a long chain of docked ships stays cheap.</summary>
-    private const int MaxReachGrids = 8;
-
-    private readonly Queue<EntityUid> _reachQueue = new();
-    private readonly HashSet<EntityUid> _reached = new();
 
     /// <summary>How many living mobs run numob.</summary>
     public int Count { get; private set; }
@@ -979,28 +972,7 @@ public sealed partial class NumobSystem : EntitySystem
         if (Transform(uid).GridUid is not { } ownGrid || !_map.TryFindGridAt(target, out var targetGrid, out _))
             return false;
 
-        if (targetGrid == ownGrid)
-            return true;
-
-        _reachQueue.Clear();
-        _reached.Clear();
-        _reachQueue.Enqueue(ownGrid);
-        _reached.Add(ownGrid);
-        while (_reached.Count < MaxReachGrids && _reachQueue.TryDequeue(out var grid))
-        {
-            foreach (var dock in _docking.GetDocks(grid))
-            {
-                if (dock.Comp.DockedWith is not { } other || Transform(other).GridUid is not { } next || !_reached.Add(next))
-                    continue;
-
-                if (next == targetGrid)
-                    return true;
-
-                _reachQueue.Enqueue(next);
-            }
-        }
-
-        return false;
+        return targetGrid == ownGrid || _navigation.TryNextGrid(ownGrid, targetGrid, out _);
     }
 
     /// <summary>Sets the leash home to where the mob stands, if it has none yet.</summary>

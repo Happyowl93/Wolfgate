@@ -31,6 +31,66 @@ _CLASS = re.compile(r"((?:[ \t]*///[^\n]*\n)+)(?:[ \t]*\[[^\n]*\n)*[ \t]*public[
 _MEMBER = re.compile(r"((?:[ \t]*///[^\n]*\n)+)((?:[ \t]*\[[^\n]*\n)*)[ \t]*public\s+[^\n;=({]*?\b(\w+)\s*(?:=|;|\{)")
 
 
+# Supply missing or misleading help without editing upstream or ported sources.
+EDITOR_SUMMARIES = {
+    "AddFloatOperator": "Add to the number stored in the key.",
+    "AltInteractOperator": "Use the target's alternate action.",
+    "ContainerOperator": "Save the outermost container as a target.",
+    "EquipOperator": "Pick up the selected item.",
+    "EscapeOperator": "Try to open the container, then break out if trapped.",
+    "FaunaEatCorpseOperator": "Eat or cocoon the selected corpse.",
+    "FaunaEmoteOperator": "Show the selected emote.",
+    "FaunaGunOperator": "Fire until empty, then allow another action.",
+    "FaunaHealthBelowPrecondition": "Health is below the selected fraction.",
+    "FaunaInflatedPrecondition": "Check whether the creature is inflated or deflated.",
+    "GunAmmoPrecondition": "Check the selected gun's ammo fraction, including both limits.",
+    "GunOperator": "Fire at the selected target.",
+    "HandcuffedPrecondition": "Check for full or partial hand restraints.",
+    "HasOrdersPrecondition": "Match the current order.",
+    "HungryPrecondition": "Hunger has reached the selected level or worse.",
+    "InteractWithOperator": "Interact with the selected entity.",
+    "JukeOperator": "Dodge using the selected movement pattern.",
+    "KeyBoolEqualsPrecondition": "Check a true or false value.",
+    "KeyEqualsPrecondition": "Check a stored value for an exact match.",
+    "KeyExistsPrecondition": "Check whether the key has a value.",
+    "KeyFloatEqualsPrecondition": "Check whether the stored number equals the given value.",
+    "KeyFloatGreaterPrecondition": "The stored number exceeds the given value.",
+    "KeyFloatLessPrecondition": "The stored number falls below the given value.",
+    "KeyNotExistsPrecondition": "Check whether the key is unset.",
+    "MedibotInjectOperator": "Inject the selected patient.",
+    "MoveToOperator": "Move within range of the destination.",
+    "NoOperator": "Finish immediately without taking an action.",
+    "PickFleePointOperator": "Choose a reachable spot farther from the threat.",
+    "PickNearbyInjectableOperator": "Find a nearby patient for the medibot.",
+    "PickPathfindPointOperator": "Choose a random pathfinding marker on this grid.",
+    "PickRandomRotationOperator": "Choose a random heading.",
+    "PickSlimeLatchTargetOperator": "Find a nearby non-slime target. Only hungry adult slimes target tamers.",
+    "PlaySoundOperator": "Play the selected sound.",
+    "RandomOperator": "Store a random number between the two limits.",
+    "RotateToTargetOperator": "Turn toward the selected target.",
+    "SayKeyOperator": "Say the message stored in the key.",
+    "SetBoolOperator": "Store true or false in the selected key.",
+    "SetFloatOperator": "Store a number in the selected key.",
+    "SetRandomFloatOperator": "Store a random number between the two limits.",
+    "ShipFireGunsOperator": "Fire the ship's guns at the selected target.",
+    "ShipMoveToOperator": "Steer the ship toward the destination.",
+    "SpeakOperator": "Say the specified line.",
+    "TargetInLOSPrecondition": "Check for a clear line of sight to the target.",
+    "ThirstyPrecondition": "Thirst has reached the selected level or worse.",
+    "UnPullOperator": "Try to break free of a pull.",
+    "UnbuckleOperator": "Try to unbuckle from the current seat.",
+    "UtilityOperator": "Score candidates and store the best match.",
+    "WGHideOperator": "Stay hidden under cover until interrupted.",
+    "WGLeapOperator": "Leap at the selected target.",
+    "WGPickCorpseOperator": "Find the nearest corpse that can still turn.",
+    "WGPickCoverOperator": "Choose a hiding place and the distance to stop at.",
+    "WGPickWallOperator": "Choose a spot against a wall.",
+    "WGReanimateOperator": "Stay with a corpse until it turns.",
+    "WGSkirmishOperator": "Close to firing range and back away if the target gets too close.",
+    "WGWildSlimeHomeOperator": "Return to the slime's home patch.",
+}
+
+
 def _clean(doc):
     text = " ".join(line.strip().lstrip("/").strip() for line in doc.strip().splitlines())
     text = re.sub(r'<see(?:also)? cref="(?:[A-Z]:)?([^"]+)"\s*/>', lambda m: m.group(1).split(".")[-1], text)
@@ -61,6 +121,9 @@ def read_docs(schema):
                 owner = _owner(text, match.start())
                 if owner:
                     docs.setdefault(owner, {"summary": "", "fields": {}})["fields"][match.group(3)] = _clean(match.group(1))
+    for name, summary in EDITOR_SUMMARIES.items():
+        if name in wanted:
+            docs.setdefault(name, {"fields": {}})["summary"] = summary
     return docs
 
 

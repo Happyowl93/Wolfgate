@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob's damage is past a share of its incapacitation threshold.</summary>
+/// <summary>Compares damage to the incapacitation threshold.</summary>
 [NumobRequires]
 public sealed partial class MobHurtPrecondition : HTNPrecondition
 {

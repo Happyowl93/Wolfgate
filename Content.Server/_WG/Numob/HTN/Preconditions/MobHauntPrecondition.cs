@@ -4,7 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when a haunting mob has not seen a hostile for its calm time.</summary>
+/// <summary>Requires a quiet period since the last sighting.</summary>
 [NumobRequires(typeof(MobHauntComponent))]
 public sealed partial class MobHauntPrecondition : HTNPrecondition
 {

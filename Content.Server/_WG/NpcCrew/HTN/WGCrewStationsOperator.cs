@@ -8,7 +8,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>At battle stations: a crewman who fights on sight draws his weapon, anyone else puts his away.</summary>
+/// <summary>Draw or stow a weapon according to combat orders.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewStationsOperator : HTNOperator
 {

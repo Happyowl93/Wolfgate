@@ -5,7 +5,7 @@ using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>The nearest safe tile, by a path that doesn't step back onto a hazard.</summary>
+/// <summary>Find the nearest safe tile without crossing another hazard.</summary>
 [NumobRequires(typeof(MobHazardComponent))]
 public sealed partial class MobPickEscapeOperator : MobPointOperator
 {

@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob holds a weapon it drew (<see cref="MobInventorySystem.IsDrawn"/>).</summary>
+/// <summary>Checks for a weapon drawn from storage.</summary>
 [NumobRequires(typeof(MobInventoryComponent))]
 public sealed partial class MobDrawnPrecondition : HTNPrecondition
 {

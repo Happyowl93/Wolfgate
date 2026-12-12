@@ -43,6 +43,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewChefStage>();
 
+    int IMobJob.Priority => 20;
     string IMobJob.JobName => "Chef";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();

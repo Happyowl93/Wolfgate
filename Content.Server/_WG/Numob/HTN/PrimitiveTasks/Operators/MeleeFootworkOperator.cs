@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Turns on melee footwork for the mob until the operator shuts down.</summary>
+/// <summary>Enable melee footwork for this task.</summary>
 [NumobRequires(typeof(MobMeleeFootworkComponent))]
 public sealed partial class MeleeFootworkOperator : MobOperator, IHtnConditionalShutdown
 {

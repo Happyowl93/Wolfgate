@@ -55,6 +55,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewGrabState>();
 
+    int IMobJob.Priority => 90;
     string IMobJob.JobName => "Grab";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => State(mob).ToString();

@@ -10,7 +10,7 @@ using Robust.Shared.Random;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
-/// <summary>Picks one of the best quarter of random paths inside the leash, by length, heading and herd.</summary>
+/// <summary>Choose a route within the leash, considering direction and herd movement.</summary>
 [NumobRequires]
 public sealed partial class MobPickWanderOperator : MobPointOperator
 {

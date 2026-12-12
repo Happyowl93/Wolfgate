@@ -5,10 +5,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>
-/// Waits where it is for a random time from <see cref="Min"/> to <see cref="Max"/>, or from the seconds the blackboard
-/// holds under <see cref="MinKey"/> and <see cref="MaxKey"/>.
-/// </summary>
+/// <summary>Wait in place for a random duration.</summary>
 [NumobRequires]
 public sealed partial class MobWaitOperator : MobOperator
 {

@@ -4,7 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob should take cover: morale, a blocked shot, a shooter it can't hit, threat or no ammo.</summary>
+/// <summary>Checks whether pressure, low ammo or a blocked shot warrants cover.</summary>
 [NumobRequires(typeof(MobCoverComponent))]
 public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
 {

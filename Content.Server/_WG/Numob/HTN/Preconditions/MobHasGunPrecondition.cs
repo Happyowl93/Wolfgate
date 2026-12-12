@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob has a gun.</summary>
+/// <summary>Checks for a gun.</summary>
 [NumobRequires]
 public sealed partial class MobHasGunPrecondition : HTNPrecondition
 {

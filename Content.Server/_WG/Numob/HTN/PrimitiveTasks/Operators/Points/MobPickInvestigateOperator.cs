@@ -4,7 +4,7 @@ using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>Targets the alert, and drops an alert the mob cannot reach or that lies outside its leash.</summary>
+/// <summary>Pick a reachable alert within the leash.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickInvestigateOperator : MobPointOperator
 {

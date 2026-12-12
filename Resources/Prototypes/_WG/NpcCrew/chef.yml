@@ -40,8 +40,7 @@
     - recipe: RecipeLoadedBakedPotato
       stock: 2
 
-# Chef: cook what has run short on the counter, else stand at the post (WGCrewIdleCompound). WGCrewChefSystem says
-# which dish is due and gives one up that takes too long; the job's step is the step of the dish under way.
+# Restock the counter with freshly cooked meals.
 - type: htnCompound
   id: WGCrewChefCompound
   branches:

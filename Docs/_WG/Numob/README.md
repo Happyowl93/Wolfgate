@@ -841,10 +841,10 @@ calls.
 
 - `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
   and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next
-  update: HTN would keep a walk to the old point over a new plan through the same branches. The same command again
-  only renews its duration and issuer. False when the mob can't take it: no HTN, a root task without the command
-  branches (`TakesCommands`), dead, or a point or target that is not valid. A running command fails once the mob
-  can't take commands any more.
+  update. Repeating an order from the same issuer refreshes its duration and priority. A different issuer
+  goes through the normal priority check, even for an identical order. Commands require a living mob, an HTN
+  root with command branches (`TakesCommands`) and a valid target or destination. Losing any of these ends
+  the command.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
@@ -865,7 +865,9 @@ calls.
   `Encounter`; a player's order (below) is at `Encounter` too.
 - `MobCommandEndedEvent` is raised on the mob with the kind, issuer and why it ended (`Done`, `Expired`,
   `Replaced`, `Cleared` or `Failed`), for a held command too when it is dropped.
-- A command wakes a dormant mob and keeps it awake until it ends.
+- Movement orders wake sleeping NPCs and keep them active while travelling. A guard at its post may sleep.
+  Cross-grid movement and reachability share the same dock search. It examines up to eight grids and chooses
+  the first crossing on a shortest connected route.
 
 A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
 `WGNumobCommandMoveCompound` (`MobPickCommandPointOperator`, then `MoveToOperator`) or stays with
@@ -989,9 +991,23 @@ fails to plan and isn't tried again for `retry` (2 s). Before a `MoveToOperator`
 `checkPath: false` rather than turning the move's planning off: only a move that plans walks a goal on a docked grid
 straight across. With no `job` named, these nodes take the mob's job under way with the highest `IMobJob.Priority`
 (`MobJobSystem.TryGetActiveJob`): `WGNumobJobCompound` is that generic slot, walking to a step's goal and doing it, or
-doing a step with no goal where the mob stands, so a new job needs no branch of its own in the shared root. A job
-reports `None` for its stage while it has nothing to do; a goalless step that finishes at once would replan every
-tick.
+doing a step with no goal where the mob stands. The fallback uses `inPlace: true` and only accepts a step
+without a destination. A failed walk cannot run the step remotely. The walk records the job and stage so a
+different step cannot inherit it. Equal priorities sort by job name. Named branches keep their tree order.
+Jobs report `None` while idle.
+
+**Civilian workers.** Spawn `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. Inspect the
+worker with `numob <uid>`. No maps spawn them automatically. Add chairs, bins and stocked food and drink vendors
+to exercise the needs tree in `civilians.yml`.
+
+- `MobWorker.skills` lists the work a mob can do. The default shift lasts five minutes with a 45-second break.
+- Add `MobWorkPost` to an anchored object. Set `skill` to restrict who can work there. Workers choose higher
+  priority posts first, then the closest free post. The shared claim prevents two workers taking the same post.
+- The `Rounds` job walks to the post and stays for `duration` (eight seconds by default). Completion raises
+  `MobWorkCompletedEvent` on the post. A module can handle it to do the actual work. The next visit is due
+  after `interval` (two minutes by default).
+- Commands, breaks and interrupted plans release the post. A failed visit puts that post on cooldown for the
+  worker so another worker can try.
 
 **Places, offers and taming.** `MobPlacesSystem` keeps, per grid, the places mobs know by kind (`mobPlaceKind` in
 `mob_places.yml`: seats, vending machines, bins, air supplies, and marked-only armories, medical stores and
@@ -1021,7 +1037,7 @@ is still fleeing, heading home, lurking or shadowing, and gives that up as it st
   behaviour down through every subtree; **Open all subtrees**, zoom and folding keep large roots readable.
 - **Check against family** shrinks the branches that family can never run to one line naming the component it lacks;
   opened, they show the traits that give it. **Hide what … never runs** leaves them out.
-- Cards word each node as a sentence ("if it is hurt past 35% of down", "Move to Target within MeleeRange"), from the
+- Cards word each node as a sentence ("if health below 35%", "Move to Target within MeleeRange"), from the
   templates in `Tools/_WG/Numob/editor/labels.js`, and name each branch after the subtree or last action it runs. A
   new node shows its type name until it gets a wording there; the problems list flags a wording that names a field the
   node no longer has.
@@ -1029,7 +1045,7 @@ is still fleeing, heading home, lurking or shadowing, and gives that up as it st
   sets the key and outlined where it reads it; pointing at one lights up every use of the key in view, and its
   tooltip lists the compounds that set it.
 - Clicking a card opens it in the inspector on the right, with typed inputs and the summary from the node's C# doc
-  comment. Cards are dragged to reorder them, a condition onto a branch or step to make it guard that; Delete,
+  comment. The editor supplies missing or inaccurate upstream summaries in `serve.py`. Cards are dragged to reorder them, a condition onto a branch or step to make it guard that; Delete,
   Alt+↑/↓, Ctrl+D, Ctrl+Z and Ctrl+S work on the selected card. Editing a subtree warns when other compounds use it.
 - A family's page sets its root, or makes a new one from the default root's branches it can run.
 - The problems list shows unknown nodes and fields, missing required fields, subtrees that don't exist, family roots
@@ -1046,14 +1062,11 @@ reports any that would change.
 
 ## Rules for changing the root task
 
-Only needed when a behaviour cannot be made from the existing components. Break one of these and mobs freeze or
-twitch:
+Change the root only when the existing components cannot express a behaviour.
 
-- Branch order in a root task is priority. A branch that must interrupt others sits directly in the root task, not
-  nested in a subtree. Its preconditions stay in the root task too. The shared layer subtrees (the opening, the closing
-  and their parts, and `WGCrewDutyCompound`) are the exception, kept for one copy of their branches. `HTNSystem` takes a new plan when any step of the old plan's
-  branch record is higher than the new one's at the same depth, not only the first difference. So a nested plan
-  whose precondition has turned false can be cut short by a lower branch with a smaller index below it.
+- Numob compares branch choices at the first difference. For example, a running plan at [2, 5] outranks
+  [4, 0] because branch 2 wins at the root. A plan at [2, 3] can interrupt it. An operator that needs a target
+  must stop when that target becomes invalid. A lower-priority idle plan cannot interrupt it.
 - A precondition must not change anything. It runs many times a second for plans that are thrown away. Claim or
   reserve things in an operator's `Startup`. An operator's `Plan` only picks; it changes things in `Startup`.
   The one exception is a memo only the same node reads: `HoldRetry` after a search that found nothing, so the next
@@ -1077,25 +1090,26 @@ twitch:
 
 ## Cost
 
-`NumobLoadProfileTest` (explicit, run by hand) measures it. On 2026-12-12, at 30 ticks a second (a 33 ms tick), armed
-mercenaries awake on an open deck cost per tick:
+Run `NumobLoadProfileTest` explicitly to measure AI time. The combat cases fail if no sampled mob has a hostile
+during the measurement. Each run samples 300 ticks at 30 ticks per second after a 150-tick warmup.
 
-| Mobs | numob systems | NPC systems (HTN) | whole tick |
+Two local DebugOpt runs on 2026-12-12 gave these ranges. AI time combines the Numob and NPC systems.
+
+| Scenario | Awake | AI per tick | Whole tick |
 |---|---|---|---|
-| 25 | 0.09 ms | 0.13 ms | 1.3 ms |
-| 50 | 0.19 ms | 0.23 ms | 1.5 ms |
-| 100 | 0.50 ms | 0.45 ms | 2.2 ms |
-| 200 | 1.4 to 1.7 ms | 0.8 ms | 3.7 to 4.2 ms |
+| 100 idle mobs | 100% | 2.62 to 3.68 ms | 5.90 to 8.27 ms |
+| 100 mobs in combat | 91 to 93% | 4.72 to 6.95 ms | 10.96 to 12.72 ms |
+| 6 crew and 6 boarders on a moving ship | 100% | 1.13 to 1.23 ms | 3.29 to 4.17 ms |
 
-Six crew against six boarders on a ship that moves every tick cost 0.06 ms of numob and 0.06 ms of NPC time. The budget
-is 2 ms of numob and NPC time together at 100 awake mobs; past that, look at the top systems the profile prints. Its
-"fighting" cases had no mob seeing a hostile within their 10 seconds, so they price awake mobs, not a gunfight.
+The target is 2 ms of AI time per tick for 100 awake mobs. Both 100-mob cases exceeded it.
+`NPCSystem` and `MobSensesSystem` cost the most during combat. Pathfinding led the idle case.
+These are local measurements. Compare runs on the same machine and check the awake and contact counts.
 
 ## Todo
 
 - Camp life, patrol and wandering are incomplete, and idle life has ideas to explore.
-  Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Mobs
-  know seats (`MobPlacesSystem`) but no tree sits them down yet, and they don't sleep or face each other.
+  Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Civilian
+  workers use seats on breaks. Other idle mobs still lack sleep and social routines.
   `MobPatrol` walks only points a module gives it (the crew's routine).
   Ideas: daily routines, small idle movements between walks, sleeping mobs that wake on noise, and herds that turn
   together.

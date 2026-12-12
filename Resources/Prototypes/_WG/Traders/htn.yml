@@ -1,8 +1,4 @@
-# A killable trader's brain, and the root of the Traders numob family (mob_families.yml). It has no weapon and never
-# fights: numob's opening (hazards, commands that forbid the fight), its morale flee state, which his wary bolt or
-# TraderFleeSystem.Spook sends him to, and his wary states; then, calm, a command's move or hold, and otherwise he
-# stands about. A trader with a hunger (TraderDevour) also walks to a body left in his place and eats it, unless he is
-# running; TraderDevourSystem picks the body and gives up one he can't get to.
+# Flee threats, return to the stall and resume trading.
 - type: htnCompound
   id: WGTraderCompound
   branches:

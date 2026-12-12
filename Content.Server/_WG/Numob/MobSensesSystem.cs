@@ -15,6 +15,9 @@ using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Stealth;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Ranged;
 using Content.Server.NPC.Systems;
 using Content.Shared.NPC;
 
@@ -375,8 +378,15 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     private void ClearHostile(EntityUid uid, MobSensesComponent senses, float vision)
     {
-        if (senses.Hostile != null)
+        if (senses.Hostile is { } previous)
+        {
+            // A lower-priority idle plan cannot interrupt an attack. Invalidate its target instead.
+            if (TryComp<HTNComponent>(uid, out var htn) && htn.Plan?.CurrentOperator is MeleeOperator or GunOperator
+                && htn.Blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntityManager) && target == previous)
+                htn.Blackboard.Remove<EntityUid>(TargetKey);
+
             Rethink(uid, senses);
+        }
 
         senses.Hostile = null;
         senses.HostileVisible = false;

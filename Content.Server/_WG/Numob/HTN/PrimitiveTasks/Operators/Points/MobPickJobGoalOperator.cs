@@ -6,16 +6,13 @@ using Content.Server.NPC.Pathfinding;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Picks where the mob walks for the step its job is at, and the path there. No plan when the job has nowhere to go,
-/// or when a goal on the mob's grid has no path, so the branch falls through; such a goal is not tried again for
-/// <see cref="Retry"/>. With no job named, the job is the mob's one under way with the highest priority.
-/// </summary>
+/// <summary>Find the destination and range for the current job step.</summary>
 [NumobRequires]
 public sealed partial class MobPickJobGoalOperator : MobPointOperator
 {
     /// <summary>Blackboard key of the job this plan walks for, so its start and end reach the same job.</summary>
-    private const string JobKey = "MobJobGoalJob";
+    internal const string JobKey = "MobJobGoalJob";
+    internal const string StageKey = "MobJobGoalStage";
 
     private MobJobSystem _jobs = default!;
 
@@ -62,6 +59,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         {
             { TargetKey, goal },
             { JobKey, job.JobName },
+            { StageKey, job.Stage(owner) },
         };
 
         // Always written, so a range left by an earlier step never carries over.
@@ -111,6 +109,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         base.PlanShutdown(blackboard);
         var found = TryGetJob(blackboard, out var job);
         blackboard.Remove<string>(JobKey);
+        blackboard.Remove<string>(StageKey);
         if (!found)
             return;
 

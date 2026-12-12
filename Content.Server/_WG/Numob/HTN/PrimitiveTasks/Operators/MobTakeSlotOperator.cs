@@ -2,7 +2,7 @@ using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Takes an attack slot on the hostile the mob sees.</summary>
+/// <summary>Reserve an attack slot on the visible target.</summary>
 [NumobRequires]
 public partial class MobTakeSlotOperator : MobOperator
 {

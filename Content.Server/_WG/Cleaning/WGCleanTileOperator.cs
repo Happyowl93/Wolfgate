@@ -9,9 +9,7 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Cleaning;
 
-/// <summary>
-/// Washes the cleanable decals off the tile at the target key, as a cleanbot does once it reaches it.
-/// </summary>
+/// <summary>Wash the selected tile.</summary>
 [NumobRequires]
 public sealed partial class WGCleanTileOperator : HTNOperator
 {

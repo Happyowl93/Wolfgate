@@ -1,23 +1,17 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Shared.Whitelist;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Picks the nearest free place of a kind the mob knows on its grid (<see cref="MobPlacesSystem"/>), such as an
-/// armory or an air supply, and stores it and its coordinates. Claimed while the plan runs. Finds nothing, it doesn't
-/// look again for <see cref="Retry"/> seconds.
-/// </summary>
+/// <summary>Reserve the nearest available place of the requested kind.</summary>
 [NumobRequires]
-public sealed partial class MobFindPlaceOperator : MobOperator
+public sealed partial class MobFindPlaceOperator : MobReservationOperator
 {
-    private MobErrandSystem _errands = default!;
     private MobPlacesSystem _places = default!;
-
-    [Dependency] private IEntityManager _entManager = default!;
 
     /// <summary>The kind of place to find.</summary>
     [DataField(required: true)]
@@ -47,10 +41,12 @@ public sealed partial class MobFindPlaceOperator : MobOperator
     [DataField]
     public float Retry = 10f;
 
+    protected override string TargetKey => Key;
+    protected override bool Reserve => Claim;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _places = sysManager.GetEntitySystem<MobPlacesSystem>();
     }
 
@@ -67,24 +63,14 @@ public sealed partial class MobFindPlaceOperator : MobOperator
         var effects = new Dictionary<string, object>
         {
             { Key, place },
-            { CoordinatesKey, _entManager.GetComponent<TransformComponent>(place).Coordinates },
+            { CoordinatesKey, EntManager.GetComponent<TransformComponent>(place).Coordinates },
         };
         return Task.FromResult<(bool, Dictionary<string, object>?)>((true, effects));
-    }
-
-    public override void Startup(NPCBlackboard blackboard)
-    {
-        base.Startup(blackboard);
-        if (Claim && blackboard.TryGetValue<EntityUid>(Key, out var place, _entManager))
-            _errands.ClaimUntilReleased(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), place);
     }
 
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         base.PlanShutdown(blackboard);
-        if (Claim && blackboard.TryGetValue<EntityUid>(Key, out var place, _entManager))
-            _errands.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), place);
-
         blackboard.Remove<EntityUid>(Key);
     }
 }

@@ -4,7 +4,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob has every listed component.</summary>
+/// <summary>Requires all listed components.</summary>
 public sealed partial class MobHasComponentPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

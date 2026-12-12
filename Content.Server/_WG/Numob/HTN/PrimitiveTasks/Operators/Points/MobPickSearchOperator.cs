@@ -8,7 +8,7 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>Paths to the search origin, then to the best unsearched tile.</summary>
+/// <summary>Visit the search origin, then check unexplored tiles.</summary>
 [NumobRequires(typeof(MobSearchComponent))]
 public sealed partial class MobPickSearchOperator : MobPointOperator
 {

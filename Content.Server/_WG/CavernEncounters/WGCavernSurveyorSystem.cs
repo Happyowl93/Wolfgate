@@ -97,7 +97,9 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem
             return;
 
         // Given first: the follow it replaces ends and lets go of the old leader.
-        _commands.Command(ent, MobCommand.Follow(leader, FollowRange, issuer: CommandIssuer));
+        if (!_commands.Command(ent, MobCommand.Follow(leader, FollowRange, issuer: CommandIssuer)))
+            return;
+
         ent.Comp.Leader = leader;
         _popup.PopupEntity(Loc.GetString("wg-cavern-surveyor-follows", ("surveyor", ent.Owner)), ent, leader);
         _chat.TrySendInGameICMessage(ent, Loc.GetString("wg-cavern-surveyor-led"), InGameICChatType.Speak,

@@ -93,14 +93,14 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
     }
 }
 
-/// <summary>A tile hidden from the threat, or where the mob stands when it already is.</summary>
+/// <summary>Find cover from the target.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent))]
 public sealed partial class MobPickCoverOperator : MobCoverPointOperator
 {
     protected override CoverPointMode Mode => CoverPointMode.Cover;
 }
 
-/// <summary>A tile at an angle to the threat's line to the mob, on the side its squad gave it.</summary>
+/// <summary>Choose a flanking position on the assigned side.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent), typeof(MobFlankComponent))]
 public sealed partial class MobPickFlankOperator : MobCoverPointOperator
 {
@@ -113,14 +113,14 @@ public sealed partial class MobPickFlankOperator : MobCoverPointOperator
     protected override float SideBonus => SideBonusScore;
 }
 
-/// <summary>A tile closer to the threat, for a mob closing in without a gun of its own.</summary>
+/// <summary>Find a tile closer to the threat.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent), typeof(MobFlankComponent))]
 public sealed partial class MobPickApproachOperator : MobCoverPointOperator
 {
     protected override CoverPointMode Mode => CoverPointMode.Approach;
 }
 
-/// <summary>A tile in the gun's band with a clear shot at the threat, near the mob's lane in its squad's line.</summary>
+/// <summary>Choose a firing position near the assigned lane.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent))]
 public sealed partial class MobPickFirePointOperator : MobCoverPointOperator
 {
@@ -133,14 +133,14 @@ public sealed partial class MobPickFirePointOperator : MobCoverPointOperator
     protected override float LaneWeight => LaneWeightScore;
 }
 
-/// <summary>A tile with a shot at the threat that no ally stands in front of.</summary>
+/// <summary>Find a clear shot past allies.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent), typeof(MobAimComponent))]
 public sealed partial class MobPickClearPointOperator : MobCoverPointOperator
 {
     protected override CoverPointMode Mode => CoverPointMode.Clear;
 }
 
-/// <summary>A tile out of the threat's sight no closer to it, for a mob told to wait.</summary>
+/// <summary>Find a concealed waiting spot without moving closer.</summary>
 [NumobRequires(typeof(MobCoverComponent), typeof(MobSensesComponent))]
 public sealed partial class MobPickWaitPointOperator : MobCoverPointOperator
 {

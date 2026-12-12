@@ -51,9 +51,7 @@
   - type: ActiveListener
     range: 6
 
-# Bartender: the order under way (a dispenser to pour at, then the counter), else an empty glass on the bar, else his
-# post (WGCrewIdleCompound). WGCrewBartenderSystem takes the orders and gives one up that takes too long; the
-# job's step is the step of serving one.
+# Serve orders and collect empties.
 - type: htnCompound
   id: WGCrewBartenderCompound
   branches:

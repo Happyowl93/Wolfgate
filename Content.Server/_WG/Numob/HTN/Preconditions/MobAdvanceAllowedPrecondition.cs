@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met unless the mob has a gun, can't see a hostile and may not advance.</summary>
+/// <summary>Checks whether the mob can advance on an unseen target.</summary>
 [NumobRequires]
 public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
 {

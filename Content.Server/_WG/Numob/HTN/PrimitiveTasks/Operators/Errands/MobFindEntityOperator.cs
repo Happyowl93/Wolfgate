@@ -17,7 +17,7 @@ public enum MobFindPlacement : byte
     Anchored,
 }
 
-/// <summary>Finds the nearest thing that passes the whitelist: a loose item to pick up, or a machine to walk to.</summary>
+/// <summary>Find the nearest available object matching the filter.</summary>
 [NumobRequires]
 public sealed partial class MobFindEntityOperator : MobFindOperator
 {
@@ -115,6 +115,7 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
         // Before the base drops the key.
         if (Reject > TimeSpan.Zero && PlanFailed(blackboard)
             && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager)
+            && !Errands.ClaimedByOther(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target)
             && EntManager.TryGetComponent<TransformComponent>(target, out var xform)
             && !xform.Anchored && !_containers.IsEntityInContainer(target))
             Errands.Reject(target, Reject);

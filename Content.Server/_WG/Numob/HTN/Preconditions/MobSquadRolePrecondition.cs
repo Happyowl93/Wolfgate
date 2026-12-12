@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob's squad has given it this role.</summary>
+/// <summary>Checks the assigned squad role.</summary>
 public sealed partial class MobSquadRolePrecondition : HTNPrecondition, INumobRequirements
 {
     private MobSquadSystem _squad = default!;

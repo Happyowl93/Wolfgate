@@ -8,10 +8,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>
-/// Eats or drinks the held thing, a bite or a sip at a time, until it is gone, drunk dry, or the mob has had enough of
-/// it.
-/// </summary>
+/// <summary>Eat or drink the held item until empty or interrupted.</summary>
 [NumobRequires]
 public sealed partial class MobConsumeOperator : MobOperator
 {

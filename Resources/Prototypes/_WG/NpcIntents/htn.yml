@@ -1,7 +1,4 @@
-# What an NPC does while WGNpcIntentSystem has it in an engagement. A brain runs this as a branch ahead of its fighting
-# (WGCavernRaiderCompound does) and its WGNpcIntent says `holds: true`. The system rolls the endpoint, watches the
-# target and the clock and moves the phase on; these branches are what the NPC does in each phase. With no engagement,
-# and in the fight itself, none of it plans and the brain goes on to its later branches.
+# Handle demands, warnings, theft and departure.
 - type: htnCompound
   id: WGIntentCompound
   branches:

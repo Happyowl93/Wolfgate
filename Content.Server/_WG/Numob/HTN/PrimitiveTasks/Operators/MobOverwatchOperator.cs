@@ -5,10 +5,7 @@ using Content.Server.NPC.HTN;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Covers the approach to a held hostile (<see cref="MobOverwatchSystem"/>): weapon drawn and loaded, standing where
-/// the mob is, facing its way, until it can fight it or it no longer needs covering.
-/// </summary>
+/// <summary>Watch the approach to a known threat.</summary>
 [NumobRequires(typeof(MobOverwatchComponent))]
 public sealed partial class MobOverwatchOperator : MobOperator
 {

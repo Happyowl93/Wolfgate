@@ -4,7 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob has a hostile or a recent threat, or when it has no senses.</summary>
+/// <summary>Checks for a hostile or recent threat. Passes without senses.</summary>
 public sealed partial class MobInContactPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IGameTiming _timing = default!;

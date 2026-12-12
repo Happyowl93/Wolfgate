@@ -23,6 +23,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
     [Dependency] private IAdminManager _admin = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
+    [Dependency] private MobWorkBoardSystem _board = default!;
     [Dependency] private MobCommsSystem _comms = default!;
     [Dependency] private MobHiveSystem _hive = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
@@ -145,6 +147,27 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
         var now = _timing.CurTime;
         AppendPlan(mob);
+        if (TryComp<MobCommandComponent>(mob, out var command) && command.Kind != MobCommandKind.None)
+        {
+            AppendLine(Loc.GetString("numob-debug-command", ("kind", command.Kind.ToString()),
+                ("issuer", command.Issuer ?? "-"), ("priority", command.Priority)));
+            foreach (var held in command.Suspended)
+            {
+                AppendLine(Loc.GetString("numob-debug-held-order", ("kind", held.Kind.ToString()),
+                    ("issuer", held.Issuer ?? "-")));
+            }
+
+            if (command.Unreachable != TimeSpan.Zero)
+                AppendLine(Loc.GetString("numob-debug-no-path"));
+        }
+
+        if (_jobs.TryGetActiveJob(mob, out var job, out var stage))
+            AppendLine(Loc.GetString("numob-debug-job", ("job", job.JobName), ("stage", stage), ("priority", job.Priority)));
+
+        if (_board.OnBreak(mob))
+            AppendLine(Loc.GetString("numob-debug-break"));
+        else if (CompOrNull<MobWorkerComponent>(mob)?.Post is { } post && Exists(post))
+            AppendLine(Loc.GetString("numob-debug-post", ("post", Name(post))));
 
         if (TryComp<MobSensesComponent>(mob, out var senses))
         {

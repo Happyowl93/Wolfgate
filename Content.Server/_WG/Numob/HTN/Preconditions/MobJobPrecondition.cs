@@ -3,10 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>
-/// Met while the mob's job, registered with <see cref="MobJobSystem"/>, is at one of the steps. With no job named, the
-/// mob's job under way with the highest priority; with no steps named, any step but <see cref="MobJobSystem.Idle"/>.
-/// </summary>
+/// <summary>Checks the current step of a named or highest-priority job.</summary>
 [NumobRequires]
 public sealed partial class MobJobPrecondition : HTNPrecondition
 {

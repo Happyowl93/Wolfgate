@@ -20,10 +20,7 @@ public enum MobGiveUp : byte
     Shadow,
 }
 
-/// <summary>
-/// The branch after a point pick that found no way: plans only while the mob is still in that state, and gives it up
-/// as the plan starts, so the pick's own planning changes nothing.
-/// </summary>
+/// <summary>End a behaviour when its destination is unreachable.</summary>
 public sealed partial class MobGiveUpOperator : MobOperator, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

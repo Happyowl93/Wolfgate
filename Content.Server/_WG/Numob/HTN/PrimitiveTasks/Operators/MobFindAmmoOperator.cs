@@ -1,9 +1,6 @@
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Picks the ammo to reload the held gun with, or the gun itself when it needs no reload; with <see cref="Refill"/>,
-/// the ammo box to refill the held gun's magazine from.
-/// </summary>
+/// <summary>Select compatible ammo for the held gun.</summary>
 [NumobRequires]
 public sealed partial class MobFindAmmoOperator : MobFindItemBaseOperator
 {

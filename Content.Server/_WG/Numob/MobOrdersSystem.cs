@@ -60,6 +60,9 @@ public sealed class MobOrdersSystem : EntitySystem
                 Priority = 0,
                 Act = () =>
                 {
+                    if (!AnswersTo(mob, user))
+                        return;
+
                     _commands.Clear(mob, OrderIssuer);
                     Acknowledge(mob, user);
                 },

@@ -2,6 +2,8 @@ using Content.Server._WG.Numob.HTN.Preconditions;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.Preconditions;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.Systems;
+using Content.Shared.Mind.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
@@ -21,6 +23,7 @@ public sealed class MobCommandSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private HTNSystem _htn = default!;
+    [Dependency] private NPCSystem _npc = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -55,6 +58,19 @@ public sealed class MobCommandSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+        SubscribeLocalEvent<MobCommandComponent, NPCStayAwakeEvent>(OnStayAwake);
+    }
+
+    private void OnStayAwake(Entity<MobCommandComponent> ent, ref NPCStayAwakeEvent args)
+    {
+        args.StaysAwake |= NeedsMovement(ent);
+    }
+
+    /// <summary>Stationary guards can sleep until displaced or given a new order.</summary>
+    private bool NeedsMovement(Entity<MobCommandComponent> ent)
+    {
+        return ent.Comp.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Follow or MobCommandKind.Attack
+            || ent.Comp.Kind == MobCommandKind.Hold && !AtGoal(ent);
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
@@ -140,11 +156,10 @@ public sealed class MobCommandSystem : EntitySystem
         var until = command.Duration > TimeSpan.Zero ? now + command.Duration : TimeSpan.Zero;
 
         // The same command again only renews it, so a director that repeats itself doesn't restart the plan.
-        if (comp.Kind == command.Kind && comp.Point == command.Point && comp.Target == command.Target
+        if (comp.Issuer == command.Issuer && comp.Kind == command.Kind && comp.Point == command.Point && comp.Target == command.Target
             && comp.Range.Equals(command.Range) && comp.Fight == command.Fight)
         {
             comp.Until = until;
-            comp.Issuer = command.Issuer;
             comp.Priority = command.Priority;
             return true;
         }
@@ -184,6 +199,10 @@ public sealed class MobCommandSystem : EntitySystem
             Mark(ent);
         else if (kind == MobCommandKind.StandDown)
             _aggro.ReleaseAll(ent, MobSensesSystem.AlertAggro);
+
+        if (NeedsMovement(ent) && CompOrNull<MindContainerComponent>(ent)?.HasMind != true
+            && TryComp<HTNComponent>(ent, out var htn) && htn.Enabled && !_npc.IsAwake(ent, htn))
+            _npc.WakeNPC(ent, htn);
 
         Replan(ent);
     }
@@ -445,8 +464,6 @@ public sealed class MobCommandSystem : EntitySystem
     /// </summary>
     private void Check(Entity<MobCommandComponent> ent)
     {
-        var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime
-            || Stalled(ent);
         // A point whose grid went away can never be reached, and no path test would ever say so.
         if (ent.Comp.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold
             && !ent.Comp.Point.IsValid(EntityManager))
@@ -455,6 +472,8 @@ public sealed class MobCommandSystem : EntitySystem
             return;
         }
 
+        var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime
+            || Stalled(ent);
         switch (ent.Comp.Kind)
         {
             case MobCommandKind.Move:

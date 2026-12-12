@@ -39,6 +39,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGNpcIntentPhase>();
 
+    int IMobJob.Priority => 100;
     string IMobJob.JobName => "Intent";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => TreeStage(mob).ToString();

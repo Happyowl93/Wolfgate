@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob's morale is in the given state.</summary>
+/// <summary>Checks the current morale state.</summary>
 public sealed partial class MobMoralePrecondition : HTNPrecondition, INumobRequirements
 {
     private MobMoraleSystem _morale = default!;

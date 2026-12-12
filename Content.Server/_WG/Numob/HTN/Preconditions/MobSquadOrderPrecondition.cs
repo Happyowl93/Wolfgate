@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob's current squad order is the given kind.</summary>
+/// <summary>Checks the current squad order.</summary>
 public sealed partial class MobSquadOrderPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobSquadSystem _squad = default!;

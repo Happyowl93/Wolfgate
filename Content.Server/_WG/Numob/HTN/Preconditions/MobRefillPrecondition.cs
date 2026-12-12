@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the held gun is empty, no loaded spare is in reach and an ammo box fits its magazine.</summary>
+/// <summary>Requires an empty gun, no loaded spare and a compatible ammo box.</summary>
 [NumobRequires]
 public sealed partial class MobRefillPrecondition : HTNPrecondition
 {

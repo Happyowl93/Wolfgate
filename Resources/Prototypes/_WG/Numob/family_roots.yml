@@ -1,9 +1,7 @@
 # Roots for families that don't use the full WGNumobCompound. Each lists the shared subtrees its family can run, in
 # the layer order at the top of numob.yml; NumobRequirementsSystem logs any branch the family's traits can't run.
 
-# Livestock: the shared opening (hazards, commands that forbid the fight), flight (the morale flee state a wary bolt
-# sends it to), the herd's wary states, a fight when cornered, then the shared closing (a command's move or hold, then
-# idle). The gun, squad, cover, item, surrender, regroup and dormant branches are left out.
+# Avoid danger, stay with the herd and defend when cornered.
 - type: htnCompound
   id: WGNumobLivestockCompound
   branches:
@@ -25,6 +23,7 @@
     - preconditions:
         - !type:MobCommandPrecondition
           fight: true
+        - !type:MobMayFightPrecondition
         - !type:MobInContactPrecondition
         - !type:MobMeleeAllowedPrecondition
       tasks:

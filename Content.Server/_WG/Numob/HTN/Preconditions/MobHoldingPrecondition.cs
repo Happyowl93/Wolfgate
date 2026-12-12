@@ -5,10 +5,7 @@ using Content.Shared.Whitelist;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>
-/// Met when the mob holds the thing under <see cref="Key"/>, or with no key a thing that passes the whitelist, or
-/// with neither anything at all.
-/// </summary>
+/// <summary>Checks held items against a key or filter.</summary>
 [NumobRequires]
 public sealed partial class MobHoldingPrecondition : HTNPrecondition
 {

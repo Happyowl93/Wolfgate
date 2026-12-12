@@ -6,7 +6,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>Met while the crewman's ship is at battle readiness and his duty is not the helm or the guns.</summary>
+/// <summary>The ship is at battle stations and this role has no console duty.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewAtStationsPrecondition : HTNPrecondition
 {

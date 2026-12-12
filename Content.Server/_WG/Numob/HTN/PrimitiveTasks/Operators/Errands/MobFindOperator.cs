@@ -9,10 +9,8 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 /// Finds the nearest thing of some kind for the mob to walk to and puts it and its position on the blackboard. A find
 /// that claims its target keeps other mobs' finds off it until the plan ends.
 /// </summary>
-public abstract partial class MobFindOperator : MobOperator
+public abstract partial class MobFindOperator : MobReservationOperator
 {
-    [Dependency] protected IEntityManager EntManager = default!;
-    protected MobErrandSystem Errands = default!;
     protected SharedTransformSystem Xform = default!;
     protected EntityLookupSystem Lookup = default!;
 
@@ -48,10 +46,13 @@ public abstract partial class MobFindOperator : MobOperator
     [DataField]
     public string CoordinatesKey = NumobBlackboard.ErrandTargetCoordinates;
 
+    protected override string TargetKey => Key;
+    protected override bool Reserve => Claim;
+    protected override TimeSpan? Duration => ClaimTime;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        Errands = sysManager.GetEntitySystem<MobErrandSystem>();
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
         Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
     }
@@ -158,20 +159,9 @@ public abstract partial class MobFindOperator : MobOperator
         return squared < within && Errands.Free(owner, candidate) && Accept(owner, candidate, xform);
     }
 
-    public override void Startup(NPCBlackboard blackboard)
-    {
-        base.Startup(blackboard);
-        if (Claim && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager))
-            Errands.Claim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, ClaimTime);
-    }
-
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         base.PlanShutdown(blackboard);
-        if (Claim && blackboard.TryGetValue<EntityUid>(Key, out var target, EntManager))
-            Errands.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target);
-
-        // The pick only holds while its plan runs: the next plan looks for the nearest again.
         blackboard.Remove<EntityUid>(Key);
     }
 }

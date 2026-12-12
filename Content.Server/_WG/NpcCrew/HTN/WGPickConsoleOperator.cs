@@ -10,11 +10,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>
-/// Picks the console a crewman mans for his duty, the helm or a gun console, and writes it and where to walk to the
-/// blackboard. Fails at planning when there is none, so he idles instead. Picks again as it runs, in case the
-/// console or chair was taken since planning; planning changes nothing.
-/// </summary>
+/// <summary>Choose an available console and a spot to use it from.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGPickConsoleOperator : HTNOperator
 {
@@ -27,11 +23,11 @@ public sealed partial class WGPickConsoleOperator : HTNOperator
     [DataField(required: true)]
     public WGCrewConsole Console;
 
-    /// <summary>Takes the nearest console however it is laid out, for the branch tried when the right one can't be reached.</summary>
+    /// <summary>Use the nearest console regardless of layout.</summary>
     [DataField]
     public bool Any;
 
-    /// <summary>Walks to a free chair at the console instead, and fails at planning when there is none.</summary>
+    /// <summary>Require a free chair at the console.</summary>
     [DataField]
     public bool Seat;
 

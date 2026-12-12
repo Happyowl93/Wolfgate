@@ -3,7 +3,7 @@ using Content.Server._WG.Numob;
 
 namespace Content.Server._WG.NpcCrew.HTN;
 
-/// <summary>1 when the target is on the grid the crewman serves (his post's grid), else the grid he stands on.</summary>
+/// <summary>Score targets on the assigned grid, or the current grid if unassigned.</summary>
 public sealed partial class WGTargetOnHomeGridCon : MobUtilityConsideration
 {
     public override float GetScore(IEntityManager entMan, EntityUid owner, EntityUid target)

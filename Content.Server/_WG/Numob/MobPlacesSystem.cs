@@ -73,7 +73,7 @@ public sealed class MobPlacesSystem : EntitySystem
         var best = range > 0f ? range * range : float.MaxValue;
         foreach (var candidate in Places((gridUid, gridComp), prototype))
         {
-            if (TerminatingOrDeleted(candidate) || !_errands.Free(mob, candidate) || _errands.Rejected(mob, candidate)
+            if (TerminatingOrDeleted(candidate) || Transform(candidate).GridUid != gridUid || !_errands.Free(mob, candidate)
                 || filter != null && !_whitelist.IsValid(filter, candidate))
                 continue;
 

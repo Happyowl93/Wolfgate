@@ -17,6 +17,7 @@ public sealed partial class WGRemadeDirectorSystem : IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGRemadeOrder>();
 
+    int IMobJob.Priority => 70;
     string IMobJob.JobName => "Remade";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Order(mob).ToString();

@@ -4,7 +4,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob's suppression is above the threshold or it remembers a threat.</summary>
+/// <summary>Checks suppression and recent threats.</summary>
 [NumobRequires]
 public sealed partial class MobUnderFirePrecondition : HTNPrecondition
 {

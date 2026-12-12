@@ -10,10 +10,7 @@ using System.Threading.Tasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Fires scattered shots at the hostile or where it was last seen, for a random time from <see cref="Min"/> to
-/// <see cref="Max"/> or while an order lasts.
-/// </summary>
+/// <summary>Suppress the target's last known position.</summary>
 public sealed partial class MobSuppressOperator : MobOperator, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

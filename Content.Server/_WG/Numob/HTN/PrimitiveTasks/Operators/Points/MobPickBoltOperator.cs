@@ -8,11 +8,7 @@ using Robust.Shared.Random;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>
-/// Paths away from the threat, steered away from other known hostiles and along with the herd. Finding none holds
-/// every bolt node back for the mob for <see cref="FailCooldown"/>; a branch after it with
-/// <see cref="MobGiveUpOperator"/> corners a wary mob.
-/// </summary>
+/// <summary>Find an escape route away from known threats.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickBoltOperator : MobPointOperator
 {

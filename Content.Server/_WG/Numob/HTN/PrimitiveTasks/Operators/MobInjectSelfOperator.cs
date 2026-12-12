@@ -6,7 +6,7 @@ using Content.Server.Chemistry.EntitySystems;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Injects the mob with the hypospray in the blackboard, and rejects the hypospray when that fails.</summary>
+/// <summary>Use the selected hypospray on yourself.</summary>
 [NumobRequires]
 public sealed partial class MobInjectSelfOperator : MobOperator
 {

@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob holds back for an ally, unless it sees a hostile with a clear line of fire.</summary>
+/// <summary>Waits for an ally unless a clear shot opens up.</summary>
 [NumobRequires(typeof(MobSquadComponent))]
 public sealed partial class MobWaitingPrecondition : HTNPrecondition
 {

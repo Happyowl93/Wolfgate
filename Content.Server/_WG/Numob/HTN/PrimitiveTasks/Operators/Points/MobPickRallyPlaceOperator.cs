@@ -4,7 +4,7 @@ using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-/// <summary>Picks the mob's place in its squad's holding rally, and how close it gets (<see cref="MobSquadSystem.TryGetRallyPlace"/>).</summary>
+/// <summary>Find the assigned position at the squad rally.</summary>
 [NumobRequires(typeof(MobSquadComponent))]
 public sealed partial class MobPickRallyPlaceOperator : MobPointOperator
 {

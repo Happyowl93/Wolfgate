@@ -6,7 +6,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Uses the held item in hand and waits for any do-after it starts.</summary>
+/// <summary>Activate the held item and wait for completion.</summary>
 [NumobRequires]
 public sealed partial class MobUseInHandOperator : MobOperator
 {

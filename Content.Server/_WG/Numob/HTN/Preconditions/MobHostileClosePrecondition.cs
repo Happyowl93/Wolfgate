@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when a hostile is within the distance the mob keeps from it.</summary>
+/// <summary>Checks whether a hostile is too close.</summary>
 public sealed partial class MobHostileClosePrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;

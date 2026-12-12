@@ -64,6 +64,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 {
     private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<WGCrewMedicStage>();
 
+    int IMobJob.Priority => 80;
     string IMobJob.JobName => "Medic";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();

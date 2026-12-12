@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Puts the held dry gun away (<see cref="MobInventorySystem.StowGun"/>).</summary>
+/// <summary>Put away the empty gun.</summary>
 [NumobRequires]
 public sealed partial class MobStowGunOperator : MobOperator
 {

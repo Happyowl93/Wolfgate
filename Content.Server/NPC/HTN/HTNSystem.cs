@@ -249,6 +249,11 @@ public sealed partial class HTNSystem : EntitySystem
 
                     for (var i = 0; i < oldMtr.Count; i++)
                     {
+                        // WOLFGATE(Numob) START: sibling branches in different subtrees have unrelated priorities
+                        if (i < mtr.Count && oldMtr[i] < mtr[i]
+                            && CompOrNull<Content.Server._WG.Numob.NumobComponent>(uid)?.Live == true)
+                            break;
+                        // WOLFGATE END
                         if (i < mtr.Count && oldMtr[i] > mtr[i])
                         {
                             newPlanBetter = true;

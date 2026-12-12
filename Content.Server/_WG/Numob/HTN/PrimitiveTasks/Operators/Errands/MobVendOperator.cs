@@ -9,10 +9,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>
-/// Has the vending machine drop the item, waits for it and picks it up: the thing of that prototype that was not lying
-/// by the machine when the mob paid.
-/// </summary>
+/// <summary>Order an item and pick it up after it drops.</summary>
 [NumobRequires]
 public sealed partial class MobVendOperator : MobOperator
 {

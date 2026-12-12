@@ -10,10 +10,7 @@ using Robust.Shared.Random;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
-/// <summary>
-/// Paths to a point beside a random whitelisted spot in range that no other mob has claimed, and claims the spot
-/// (<see cref="MobErrandSystem"/>) until the plan ends, so haunting mobs spread over the spots.
-/// </summary>
+/// <summary>Reserve a spot near a matching landmark.</summary>
 [NumobRequires(typeof(MobHauntComponent))]
 public sealed partial class MobPickHauntOperator : MobPointOperator
 {

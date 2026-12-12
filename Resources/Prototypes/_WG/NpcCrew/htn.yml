@@ -1,13 +1,4 @@
-# The crew root, in numob's layer order (numob.yml): hazards and commands that forbid the fight, then the fight, then
-# a command's move or hold, then work: the medic, kit, jobs, battle stations, a break, the way back to the post and
-# the duty the WGCrewDuty key names (WGCrewDutyCompound), down to idle. The planner replans every half second and
-# swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers and resume
-# their job afterwards. The fight starts by drawing (numob's draw slots); the work above battle stations starts by
-# holstering, and numob's holster layer below them puts the weapon away for the rest. Numob's
-# combat ducks, reloads, treats wounds and throws grenades as the crewman's skill sets it; skilled crew also cover a
-# hostile they may not hunt (numob's overwatch), a crew losing a boarding fight rallies to hold and push together
-# (numob's rally retreat, with the crew's rally point from WGCrewMusterSystem), and a hurt crewman patches himself up
-# out of a fight.
+# Respond to danger and orders, then resume ship duties.
 - type: htnCompound
   id: WGCrewCompound
   branches:
@@ -112,7 +103,7 @@
     - !type:HTNCompoundTask
       task: WGCrewDutyCompound
 
-# The duty the WGCrewDuty key names, else standing at the post. WGCrewCompound holsters the weapon first.
+# Run the assigned role or wait at the post.
 - type: htnCompound
   id: WGCrewDutyCompound
   branches:
@@ -157,8 +148,7 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
-# Taking someone alive (WGCrewGrabberSystem.Order): each branch reads how the target is now, so a pull that breaks or
-# cuffs that are slipped put him back on the right step.
+# Subdue, restrain and escort a detainee.
 - type: htnCompound
   id: WGCrewGrabCompound
   branches:
@@ -199,8 +189,7 @@
       operator: !type:MobJobStepOperator
         job: Grab
 
-# A break. WGCrewDowntimeSystem says when one is due and calls it off when something comes up or it has run five
-# minutes. Each branch reads what he holds, so a break picked up again after a pause goes on from where it was.
+# Get a snack, a drink or a seat between duties.
 - type: htnCompound
   id: WGCrewBreakCompound
   branches:
@@ -317,7 +306,7 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewEndBreakOperator
 
-# The end of a break: the wrapper or the empty goes in the nearest disposal unit.
+# Dispose of wrappers and empty containers before returning to work.
 - type: htnCompound
   id: WGCrewBreakBinCompound
   branches:
@@ -349,9 +338,7 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewEndBreakOperator
 
-# Gunnery: walk to an available console and operate it until interrupted, from a chair at it when there is one free
-# (WGCrewSeatSystem), so a ram or a hit doesn't knock him over. A chair he can't reach is passed over for a while and
-# he walks straight to the console.
+# Take an available gunnery console, preferably seated.
 - type: htnCompound
   id: WGCrewGunneryCompound
   branches:
@@ -384,10 +371,7 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
-# Janitor: mop the nearest puddles on its own ship that no other janitor has taken (WGCrewShipPuddles), bin loose
-# rubbish one piece at a time, then wash footprints, dirt and blood off the floors and walls further out, then back to
-# the post (WGCrewIdleCompound). A mouse or roach loose aboard is run down by numob's combat, on an attack command
-# from WGCrewPestSystem.
+# Mop spills, bin litter and clean stains aboard the ship.
 - type: htnCompound
   id: WGCrewJanitorCompound
   branches:
@@ -502,9 +486,7 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
-# Pilot: walk to the helm and take it; WGPilotDutySystem flies the orders from there. A free chair at the helm is walked
-# to first and sat in (WGCrewSeatSystem); one he can't reach is passed over for a while. No usable helm: idle, and take
-# one as soon as the planner finds it.
+# Take the helm, preferably seated.
 - type: htnCompound
   id: WGCrewPilotCompound
   branches:
@@ -551,7 +533,7 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
-# At battle stations: back to the post, weapon out or away as his rule says, and hold there.
+# Return to the assigned battle station.
 - type: htnCompound
   id: WGCrewStationsCompound
   branches:
@@ -577,7 +559,7 @@
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
 
-# Idle at the assigned station instead of wandering across connected docks.
+# Wait or patrol near the assigned post.
 - type: htnCompound
   id: WGCrewIdleCompound
   branches:

@@ -38,6 +38,14 @@ public sealed class NumobReachTest
             var ai = entMan.System<NumobSystem>();
             MapCoordinates On(EntityUid grid) => transforms.ToMapCoordinates(new EntityCoordinates(grid, new Vector2(1.5f, 1.5f)));
 
+            var nav = entMan.System<MobNavigationSystem>();
+            var destination = new EntityCoordinates(beyond, new Vector2(1.5f, 1.5f));
+            var waypoint = nav.Waypoint(mob, destination, 1f);
+            Assert.That(transforms.GetGrid(waypoint), Is.EqualTo(ship));
+            Assert.That(waypoint.Position, Is.EqualTo(new Vector2(1.5f, 2.5f)));
+            Assert.That(nav.TryNextGrid(ship, beyond, out var hop));
+            Assert.That(hop, Is.EqualTo(station));
+            Assert.That(nav.TryNextGrid(ship, loose, out _), Is.False);
             Assert.That(ai.CanMoveInSpace(mob), Is.False, "Precondition: a cow can't cross space.");
             Assert.Multiple(() =>
             {

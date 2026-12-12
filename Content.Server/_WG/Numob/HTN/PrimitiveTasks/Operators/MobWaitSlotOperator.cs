@@ -7,10 +7,7 @@ using Content.Shared.Interaction;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Takes an attack slot as <see cref="MobTakeSlotOperator"/> does, then has a melee squad mob face its hostile until it
-/// gets one or the wait runs out.
-/// </summary>
+/// <summary>Wait for an attack slot until the timeout.</summary>
 [NumobRequires(typeof(MobSquadComponent), typeof(MobSensesComponent))]
 public sealed partial class MobWaitSlotOperator : MobTakeSlotOperator
 {

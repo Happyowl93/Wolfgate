@@ -1,6 +1,10 @@
 # Numob
 
-Numob replaces simple mob behaviour with a modular system. A mob with `Numob` runs its family's root task, by default
+Numob runs the behaviour trees for mobs, ship crews and civilian workers. For a small working example, spawn
+`WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. `MobWorkBoardSystem` assigns desk visits through
+the shared job tree. Use `numob <uid>` to inspect the worker's orders, assignment and break status.
+
+A mob with `Numob` runs its family's root task, by default
 `WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
 flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
 `wg.npc.numob_convert` (on by default, the kill switch) converts simple mobs of a family marked `convert` as they
@@ -69,6 +73,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMeleeAllowedPrecondition.cs`](HTN/Preconditions/MobMeleeAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMoralePrecondition.cs`](HTN/Preconditions/MobMoralePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobNeedsCoverPrecondition.cs`](HTN/Preconditions/MobNeedsCoverPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobOffDutyPrecondition.cs`](HTN/Preconditions/MobOffDutyPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobOnGuardPrecondition.cs`](HTN/Preconditions/MobOnGuardPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobPackPrecondition.cs`](HTN/Preconditions/MobPackPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobRallyPrecondition.cs`](HTN/Preconditions/MobRallyPrecondition.cs)
@@ -238,6 +243,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobWeaponKitPrototype.cs`](MobWeaponKitPrototype.cs)
 - [`Content.Server/_WG/Numob/MobWindowCareComponent.cs`](MobWindowCareComponent.cs)
 - [`Content.Server/_WG/Numob/MobWindowCareSystem.cs`](MobWindowCareSystem.cs)
+- [`Content.Server/_WG/Numob/MobWorkBoardSystem.cs`](MobWorkBoardSystem.cs)
 - [`Content.Server/_WG/Numob/NPCCombatSystem.Numob.cs`](NPCCombatSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCRetaliationSystem.Numob.cs`](NPCRetaliationSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCStayAwakeEvent.cs`](NPCStayAwakeEvent.cs)
@@ -307,9 +313,11 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobTestKit.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobTestKit.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobTreeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobWindowCareTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobWindowCareTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobWorkTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobWorkTest.cs)
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/Numob/civilians.yml`](../../../Resources/Prototypes/_WG/Numob/civilians.yml)
 - [`Resources/Prototypes/_WG/Numob/family_roots.yml`](../../../Resources/Prototypes/_WG/Numob/family_roots.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_families.yml`](../../../Resources/Prototypes/_WG/Numob/mob_families.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_hazards.yml`](../../../Resources/Prototypes/_WG/Numob/mob_hazards.yml)
@@ -356,7 +364,9 @@ source commit or PR. Code AGPL-3.0, no assets.
 ## Non-modular edits
 
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
-- [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs): tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
+- [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
+  - sibling branches in different subtrees have unrelated priorities
+  - tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)
   - opt-in paths pay extra to cross a hazard such as lava
   - access-aware NPCs may plan through readers and check permission at the door.

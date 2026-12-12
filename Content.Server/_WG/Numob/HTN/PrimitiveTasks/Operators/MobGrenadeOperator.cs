@@ -7,10 +7,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Throws a grenade round the corner a known hostile is holding: shouts, cooks it for the time the mob's family gives
-/// and throws it to a spot with a clear line to the hostile. See <see cref="MobGrenadeSystem"/>.
-/// </summary>
+/// <summary>Target a hidden hostile with a grenade.</summary>
 [NumobRequires]
 public sealed partial class MobGrenadeOperator : MobOperator
 {

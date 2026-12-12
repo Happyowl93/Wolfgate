@@ -4,7 +4,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Finds the nearest free seat: a fixed chair, stool or bench nobody sits in.</summary>
+/// <summary>Find the nearest empty, fixed seat.</summary>
 [NumobRequires]
 public sealed partial class MobFindSeatOperator : MobFindOperator
 {

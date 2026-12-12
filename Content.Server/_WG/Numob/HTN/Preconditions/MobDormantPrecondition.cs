@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob is dormant, or with Returning set, while it heads back to its leash home.</summary>
+/// <summary>Checks for dormancy or a return home to rest.</summary>
 [NumobRequires(typeof(MobDormantComponent))]
 public sealed partial class MobDormantPrecondition : HTNPrecondition
 {

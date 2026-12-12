@@ -3,11 +3,7 @@ using Content.Shared.Whitelist;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>
-/// Finds an item that passes the whitelist in the hands, bags or floor in sight, as <see cref="Sources"/> allows, and
-/// puts it and its position on the blackboard. A search past the hands that finds nothing holds this node back for
-/// the mob's <see cref="MobItemUseComponent.Cooldown"/>.
-/// </summary>
+/// <summary>Search hands, storage or the floor for a matching item.</summary>
 public sealed partial class MobFindItemOperator : MobFindItemBaseOperator, INumobRequirements
 {
     private MobBarkSystem _bark = default!;

@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob's pack shadows its hostile instead of attacking.</summary>
+/// <summary>Checks whether the pack is tracking a target without engaging.</summary>
 [NumobRequires(typeof(MobPackComponent))]
 public sealed partial class MobPackPrecondition : HTNPrecondition
 {

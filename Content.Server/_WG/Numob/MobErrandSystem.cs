@@ -49,19 +49,22 @@ public sealed class MobErrandSystem : EntitySystem
     }
 
     /// <summary>Claims the target for the mob, unless another mob's claim on it still stands.</summary>
-    public void Claim(EntityUid mob, EntityUid target, TimeSpan time)
+    public bool TryClaim(EntityUid mob, EntityUid target, TimeSpan? time = null)
     {
-        if (ClaimedByOther(mob, target))
-            return;
+        if (TerminatingOrDeleted(target) || ClaimedByOther(mob, target))
+            return false;
 
-        _claims[target] = (mob, _timing.CurTime + time);
+        _claims[target] = (mob, time == null ? TimeSpan.MaxValue : _timing.CurTime + time.Value);
+        return true;
     }
+
+    /// <summary>Reserve an available target for a fixed time.</summary>
+    public void Claim(EntityUid mob, EntityUid target, TimeSpan time) => TryClaim(mob, target, time);
 
     /// <summary>Claims the target for the mob until it is released, unless another mob's claim on it still stands.</summary>
     public void ClaimUntilReleased(EntityUid mob, EntityUid target)
     {
-        if (!ClaimedByOther(mob, target))
-            _claims[target] = (mob, TimeSpan.MaxValue);
+        TryClaim(mob, target);
     }
 
     /// <summary>The mob whose claim on the target still stands, if any.</summary>

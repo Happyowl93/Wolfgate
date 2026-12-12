@@ -101,7 +101,7 @@ public sealed class NumobJobProbeSystem : EntitySystem, IMobJob
 
     string IMobJob.JobName => Name;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
-    string IMobJob.Stage(EntityUid mob) => "Walk";
+    string IMobJob.Stage(EntityUid mob) => MobJobSystem.Idle;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {

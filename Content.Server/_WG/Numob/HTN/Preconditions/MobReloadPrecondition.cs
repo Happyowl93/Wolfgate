@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob can reload or ready its gun, with Dry if it's dry, with Stow if a bag takes it.</summary>
+/// <summary>Checks whether the gun needs reloading, readying or storage.</summary>
 public sealed partial class MobReloadPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobInventorySystem _inventory = default!;

@@ -510,8 +510,18 @@ function valueText(spec, node, name, pct) {
  */
 function wording(node) {
   const spec = state.schema.nodes[node[T]];
-  const label = LABELS[node[T]];
+  let label = LABELS[node[T]];
   if (!spec || !label) return null;
+  if (node[T] === "MobCommandPrecondition") {
+    const checks = [];
+    if (node.kinds?.length) checks.push(label);
+    if (node.fight != null) checks.push("{fight?combat allowed|combat forbidden}");
+    if (node.atGoal != null) checks.push("{atGoal?at destination|away from destination}");
+    label = checks.join(", ") || "any order or none";
+  }
+  if (node[T] === "MobWaitOperator" && !node.maxKey && !node.minKey
+      && m.valueOf(spec, node, "max") <= m.valueOf(spec, node, "min"))
+    label = "Wait {min} s";
   const negated = Array.isArray(label) && !!node.invert;
   const text = Array.isArray(label) ? label[negated ? 1 : 0] : label;
   if (!parsed.has(text)) parsed.set(text, parse(text));
