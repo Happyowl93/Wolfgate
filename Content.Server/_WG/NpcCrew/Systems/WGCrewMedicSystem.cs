@@ -74,7 +74,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
         range = Reach;
-        return Goal(mob, out goal);
+        return Destination(mob, out goal);
     }
 
     /// <summary>No way to the patient or the bed: he gives the patient up for a while.</summary>
@@ -166,8 +166,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>How long a medic may go without getting nearer his patient, or their bed, before he gives them up.</summary>
     private static readonly TimeSpan StuckTime = TimeSpan.FromSeconds(30);
 
-    /// <summary>How much nearer counts as getting somewhere.</summary>
-    private const float ProgressStep = 0.5f;
+    [Dependency] private MobJobSystem _mobJobs = default!;
 
     /// <summary>How long a medic leaves be a patient he gave up on for want of a way to them.</summary>
     private static readonly TimeSpan PassOver = TimeSpan.FromSeconds(60);
@@ -187,6 +186,10 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         SubscribeLocalEvent<WGCrewMedicComponent, WGCrewMedicDoAfterEvent>(OnTreated);
         SubscribeLocalEvent<WGCrewMedicComponent, MobStateChangedEvent>(OnMedicState);
         SubscribeLocalEvent<WGCrewMedicComponent, ComponentShutdown>(OnMedicShutdown);
+        SubscribeLocalEvent<WGCrewMedicComponent, Robust.Shared.Player.PlayerAttachedEvent>(
+            (Entity<WGCrewMedicComponent> ent, ref Robust.Shared.Player.PlayerAttachedEvent _) => Release(ent));
+        SubscribeLocalEvent<WGCrewMedicComponent, MobTraitsRemovedEvent>(
+            (Entity<WGCrewMedicComponent> ent, ref MobTraitsRemovedEvent _) => Release(ent));
         InitializeCloning();
         InitializeTable();
     }
@@ -231,7 +234,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             {
                 if (!StillCaring((uid, medic), patient))
                     Release((uid, medic));
-                else if (Stuck((uid, medic), patient, now))
+                else if (Stuck((uid, medic), patient))
                     GiveUp((uid, medic), patient);
             }
 
@@ -281,29 +284,13 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// the bed or drawer he drags them to. Working on them, attending a pod or a table, or standing in reach of the goal
     /// all count as getting there.
     /// </summary>
-    private bool Stuck(Entity<WGCrewMedicComponent> medic, EntityUid patient, TimeSpan now)
+    private bool Stuck(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
         var comp = medic.Comp;
         var goal = Drags(medic.Owner, patient) && comp.Destination is { } heading && !TerminatingOrDeleted(heading) ? heading : patient;
-        var distance = GoalDistance(medic.Owner, goal);
-        if (comp.Busy || comp.Pod != null || comp.Table != null || goal != comp.Goal
-            || distance <= comp.GoalDistance - ProgressStep || _interaction.InRangeUnobstructed(medic.Owner, goal, Reach))
-        {
-            comp.Goal = goal;
-            comp.GoalDistance = distance;
-            comp.GoalProgress = now;
-            return false;
-        }
-
-        return now - comp.GoalProgress >= StuckTime;
-    }
-
-    /// <summary>How far the medic stands from where he is headed; endlessly far on another map.</summary>
-    private float GoalDistance(EntityUid medic, EntityUid goal)
-    {
-        var from = _transform.GetMapCoordinates(medic);
-        var to = _transform.GetMapCoordinates(goal);
-        return from.MapId == to.MapId ? (to.Position - from.Position).Length() : float.MaxValue;
+        var occupied = comp.Busy || comp.Pod != null || comp.Table != null
+            || _interaction.InRangeUnobstructed(medic.Owner, goal, Reach);
+        return _mobJobs.Stalled(medic, "Medic", new EntityCoordinates(goal, default), StuckTime, occupied);
     }
 
     /// <summary>Drops a patient he can't get to, or can't get to their bed with, and leaves them be a while (numob's reject).</summary>
@@ -328,10 +315,14 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             Release((other, otherMedic));
 
         Release(medic);
+        var revision = medic.Comp.Revision + 1;
+        if (!_errands.TryClaim(medic, patient, MobClaimPurpose.Treatment, revision: revision))
+            return;
+
         medic.Comp.Patient = patient;
         medic.Comp.Operations = 0;
-        medic.Comp.Revision++;
-        _errands.TryClaim(medic, patient, MobClaimPurpose.Treatment, revision: medic.Comp.Revision);
+        medic.Comp.Revision = revision;
+        _mobJobs.Invalidate(medic);
     }
 
     /// <summary>Lets the patient go: drops any treatment under way, lets go of them if dragging, and frees the claim.</summary>
@@ -361,7 +352,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         medic.Comp.Busy = false;
         medic.Comp.Action = WGCrewMedicAction.None;
         medic.Comp.Part = null;
-        medic.Comp.Goal = null;
+        _mobJobs.ClearProgress(medic, "Medic");
+        _mobJobs.Invalidate(medic);
     }
 
     /// <summary>
@@ -417,12 +409,21 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Where the medic walks next: to the patient, or with the patient in tow to the bed or morgue.</summary>
     public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
+        if (!Destination(mob, out coordinates))
+            return false;
+
+        coordinates = _navigation.Waypoint(mob, coordinates, Reach);
+        return true;
+    }
+
+    private bool Destination(EntityUid mob, out EntityCoordinates coordinates)
+    {
         coordinates = default;
         if (!TryComp<WGCrewMedicComponent>(mob, out var medic) || medic.Patient is not { } patient || TerminatingOrDeleted(patient))
             return false;
 
         var goal = Drags(mob, patient) && medic.Destination is { } bed && !TerminatingOrDeleted(bed) ? bed : patient;
-        coordinates = _navigation.Waypoint(mob, Transform(goal).Coordinates, Reach);
+        coordinates = Transform(goal).Coordinates;
         return true;
     }
 

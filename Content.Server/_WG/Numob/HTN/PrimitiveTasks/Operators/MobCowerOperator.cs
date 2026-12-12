@@ -1,16 +1,13 @@
-using Content.Server._WG.NpcCrew.Components;
-using Content.Server._WG.Numob;
-using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared._White.Standing;
 
-namespace Content.Server._WG.NpcCrew.HTN;
+namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Lies flat where he stopped running while his wary hold lasts, then gets up.</summary>
-[NumobRequires(typeof(WGCrewComponent))]
-public sealed partial class WGCrewCowerOperator : HTNOperator
+[NumobRequires(typeof(MobWaryComponent))]
+public sealed partial class MobCowerOperator : MobOperator
 {
     private MobWarySystem _wary = default!;
     private SharedLayingDownSystem _laying = default!;

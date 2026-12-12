@@ -14,8 +14,8 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 [NumobRequires]
 public sealed partial class MobJobStepOperator : MobOperator
 {
-    private const string StageKey = "MobJobStage";
-    private const string JobKey = "MobJobStepJob";
+    private const string StageKey = NumobBlackboard.JobStage;
+    private const string JobKey = NumobBlackboard.JobStep;
     private const string RevisionKey = "MobJobStepRevision";
     private const string NextKey = "MobJobStepNext";
     private const string ActedKey = "MobJobStepActed";
@@ -62,7 +62,7 @@ public sealed partial class MobJobStepOperator : MobOperator
         var revision = job.Revision(owner);
         if (InPlace)
         {
-            if (job.Goal(owner, out _, out _))
+            if (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _))
                 return invalid;
         }
         else if (blackboard.TryGetValue<string>(MobPickJobGoalOperator.JobKey, out var name, _entManager))
@@ -89,6 +89,9 @@ public sealed partial class MobJobStepOperator : MobOperator
             || !blackboard.TryGetValue<string>(StageKey, out var stage, _entManager))
             return HTNOperatorStatus.Failed;
 
+        if (blackboard.GetValueOrDefault<bool>(MobPickJobGoalOperator.WaypointKey, _entManager))
+            return HTNOperatorStatus.Finished;
+
         if (Interval > TimeSpan.Zero)
         {
             var now = _timing.CurTime;
@@ -105,7 +108,7 @@ public sealed partial class MobJobStepOperator : MobOperator
         if (blackboard.TryGetValue<int>(RevisionKey, out var revision, _entManager) && job.Revision(owner) != revision)
             return HTNOperatorStatus.Failed;
 
-        if (job.Stage(owner) != stage || InPlace && job.Goal(owner, out _, out _))
+        if (job.Stage(owner) != stage || InPlace && (!job.CanActInPlace(owner, stage) || job.Goal(owner, out _, out _)))
             return blackboard.ContainsKey(ActedKey) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
 
         var htn = _entManager.GetComponentOrNull<HTNComponent>(owner);

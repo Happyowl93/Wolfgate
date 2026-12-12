@@ -143,7 +143,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobMoraleComponent> ent, ref DamageChangedEvent args)
     {
-        if (!_ai.Running || !args.DamageIncreased || args.Origin is not { } origin || _ai.Attacker(origin) == ent.Owner)
+        if (!_ai.Running || !args.DamageIncreased || !_ai.TryAttacker(ent.Owner, args.Origin, out _))
             return;
 
         AddSuppression(ent.Comp, ent.Comp.DamageGain);

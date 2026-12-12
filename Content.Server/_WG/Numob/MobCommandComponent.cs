@@ -44,14 +44,6 @@ public sealed partial class MobCommandComponent : Component
     [ViewVariables]
     public TimeSpan Unreachable;
 
-    /// <summary>The closest the mob has come to a move, retreat or hold point, for the progress watchdog.</summary>
-    [ViewVariables]
-    public float BestDistance = float.MaxValue;
-
-    /// <summary>When the mob last came closer to its point by <c>MobCommandSystem.ProgressStep</c>.</summary>
-    [ViewVariables]
-    public TimeSpan Progressed;
-
     /// <summary>Commands a higher-priority one put on hold, the latest last. The latest resumes when the running one ends.</summary>
     [ViewVariables]
     public List<MobSuspendedCommand> Suspended = new();

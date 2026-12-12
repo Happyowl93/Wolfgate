@@ -4,6 +4,9 @@ Numob runs the behaviour trees for mobs, ship crews and civilian workers. For a 
 `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. `MobWorkBoardSystem` assigns desk visits through
 the shared job tree. Use `numob <uid>` to inspect the worker's orders, assignment and break status.
 
+The admin spawn menu includes `WGTimidGoat`, `WGPatternDragon` and `WGRouteCleaner`. The [guide](../../../Docs/_WG/Numob/README.md#trying-the-three-examples)
+covers their traits, phases, action timing and patrol routes. Domain-specific families live in each module's prototype folder.
+
 A mob with `Numob` runs its family's root task, by default
 `WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
 flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
@@ -51,6 +54,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 ### Server
 
 - [`Content.Server/_WG/Numob/ActiveMeleeFootworkComponent.cs`](ActiveMeleeFootworkComponent.cs)
+- [`Content.Server/_WG/Numob/HTN/MobPlan.cs`](HTN/MobPlan.cs)
 - [`Content.Server/_WG/Numob/HTN/MobTargetUnclaimedCon.cs`](HTN/MobTargetUnclaimedCon.cs)
 - [`Content.Server/_WG/Numob/HTN/NumobBlackboard.cs`](HTN/NumobBlackboard.cs)
 - [`Content.Server/_WG/Numob/HTN/NumobKey.cs`](HTN/NumobKey.cs)
@@ -92,6 +96,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobTargetHiddenPrecondition.cs`](HTN/Preconditions/MobTargetHiddenPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobTargetVisiblePrecondition.cs`](HTN/Preconditions/MobTargetVisiblePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobThreatWeaponPrecondition.cs`](HTN/Preconditions/MobThreatWeaponPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobTraitPrecondition.cs`](HTN/Preconditions/MobTraitPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnarmedPrecondition.cs`](HTN/Preconditions/MobUnarmedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnderFirePrecondition.cs`](HTN/Preconditions/MobUnderFirePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnreachableHostilePrecondition.cs`](HTN/Preconditions/MobUnreachableHostilePrecondition.cs)
@@ -100,6 +105,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/TargetReachablePrecondition.cs`](HTN/Preconditions/TargetReachablePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobClaimOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobClaimOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobConsumeOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobConsumeOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobDisposeMealOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobDisposeMealOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindEntityOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindEntityOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobFindSeatOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobFindSeatOperator.cs)
@@ -111,6 +117,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs`](HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobConjureTreatOperator.cs`](HTN/PrimitiveTasks/Operators/MobConjureTreatOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobCowerOperator.cs`](HTN/PrimitiveTasks/Operators/MobCowerOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobDrawWeaponOperator.cs`](HTN/PrimitiveTasks/Operators/MobDrawWeaponOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobEndBreakOperator.cs`](HTN/PrimitiveTasks/Operators/MobEndBreakOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs)
@@ -118,6 +125,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFreeOperator.cs`](HTN/PrimitiveTasks/Operators/MobFreeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs`](HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobHolsterWeaponOperator.cs`](HTN/PrimitiveTasks/Operators/MobHolsterWeaponOperator.cs)
@@ -127,6 +135,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs`](HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobOperator.cs`](HTN/PrimitiveTasks/Operators/MobOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobOverwatchOperator.cs`](HTN/PrimitiveTasks/Operators/MobOverwatchOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobPatternOperator.cs`](HTN/PrimitiveTasks/Operators/MobPatternOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobPickTargetOperator.cs`](HTN/PrimitiveTasks/Operators/MobPickTargetOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobRefillOperator.cs`](HTN/PrimitiveTasks/Operators/MobRefillOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobReloadOperator.cs`](HTN/PrimitiveTasks/Operators/MobReloadOperator.cs)
@@ -157,6 +166,9 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPointOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobRouteOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobRouteOperator.cs)
+- [`Content.Server/_WG/Numob/HTNPlanFailedComponent.cs`](HTNPlanFailedComponent.cs)
+- [`Content.Server/_WG/Numob/HTNSystem.PlanFailure.cs`](HTNSystem.PlanFailure.cs)
 - [`Content.Server/_WG/Numob/MeleeFootworkSystem.cs`](MeleeFootworkSystem.cs)
 - [`Content.Server/_WG/Numob/MobAggroComponent.cs`](MobAggroComponent.cs)
 - [`Content.Server/_WG/Numob/MobAggroSystem.cs`](MobAggroSystem.cs)
@@ -229,6 +241,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobPackSystem.cs`](MobPackSystem.cs)
 - [`Content.Server/_WG/Numob/MobPatrolComponent.cs`](MobPatrolComponent.cs)
 - [`Content.Server/_WG/Numob/MobPatrolEvents.cs`](MobPatrolEvents.cs)
+- [`Content.Server/_WG/Numob/MobPatternComponent.cs`](MobPatternComponent.cs)
+- [`Content.Server/_WG/Numob/MobPatternSystem.cs`](MobPatternSystem.cs)
 - [`Content.Server/_WG/Numob/MobPlaceComponent.cs`](MobPlaceComponent.cs)
 - [`Content.Server/_WG/Numob/MobPlaceKindPrototype.cs`](MobPlaceKindPrototype.cs)
 - [`Content.Server/_WG/Numob/MobPlacesSystem.cs`](MobPlacesSystem.cs)
@@ -238,6 +252,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobSearchSystem.cs`](MobSearchSystem.cs)
 - [`Content.Server/_WG/Numob/MobSensesComponent.cs`](MobSensesComponent.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.Alerts.cs`](MobSensesSystem.Alerts.cs)
+- [`Content.Server/_WG/Numob/MobSensesSystem.Contacts.cs`](MobSensesSystem.Contacts.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.cs`](MobSensesSystem.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.FireLine.cs`](MobSensesSystem.FireLine.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.Perception.cs`](MobSensesSystem.Perception.cs)
@@ -273,6 +288,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/NumobDemoCommand.cs`](NumobDemoCommand.cs)
 - [`Content.Server/_WG/Numob/NumobEvents.cs`](NumobEvents.cs)
 - [`Content.Server/_WG/Numob/NumobRequirementsSystem.cs`](NumobRequirementsSystem.cs)
+- [`Content.Server/_WG/Numob/NumobRequirementsSystem.Jobs.cs`](NumobRequirementsSystem.Jobs.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Allies.cs`](NumobSystem.Allies.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.cs`](NumobSystem.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Difficulty.cs`](NumobSystem.Difficulty.cs)
@@ -326,6 +342,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLiveEditTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobPatternTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobPatternTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobRejoinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobRejoinTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs)
@@ -350,6 +367,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Resources/Prototypes/_WG/Numob/mob_traits.yml`](../../../Resources/Prototypes/_WG/Numob/mob_traits.yml)
 - [`Resources/Prototypes/_WG/Numob/morale_signals.yml`](../../../Resources/Prototypes/_WG/Numob/morale_signals.yml)
 - [`Resources/Prototypes/_WG/Numob/numob.yml`](../../../Resources/Prototypes/_WG/Numob/numob.yml)
+- [`Resources/Prototypes/_WG/Numob/patterns.yml`](../../../Resources/Prototypes/_WG/Numob/patterns.yml)
+- [`Resources/Prototypes/_WG/Numob/shelter.yml`](../../../Resources/Prototypes/_WG/Numob/shelter.yml)
 
 ### Localization
 
@@ -359,6 +378,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Resources/Locale/en-US/_WG/Numob/numob_command.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob_command.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/numob_demo.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob_demo.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/numob_orders.ftl`](../../../Resources/Locale/en-US/_WG/Numob/numob_orders.ftl)
+- [`Resources/Locale/en-US/_WG/Numob/patterns.ftl`](../../../Resources/Locale/en-US/_WG/Numob/patterns.ftl)
 - [`Resources/Locale/en-US/_WG/Numob/work.ftl`](../../../Resources/Locale/en-US/_WG/Numob/work.ftl)
 
 ### Textures
@@ -385,15 +405,26 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 ### Docs
 
+- [`Docs/_WG/Numob/PR_CHECKLIST.md`](../../../Docs/_WG/Numob/PR_CHECKLIST.md)
 - [`Docs/_WG/Numob/README.md`](../../../Docs/_WG/Numob/README.md)
 
 ## Non-modular edits
 
 - [`.github/workflows/wg-modules.yml`](../../../.github/workflows/wg-modules.yml): fails on any problem the behaviour editor's Problems tab would list
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
+- [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
+  - capture actual planner rejections only for watched actors
+  - allocate diagnostics only when requested
+  - retain the rejected primitive before rolling back its branch
+  - reset the diagnostic for this primitive
+  - remember the primitive condition without repeating it
+  - remember the branch condition without repeating it
 - [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
+  - log once and back off instead of rethrowing, which ended the loop for every NPC.
   - sibling branches in different subtrees have unrelated priorities
+  - publish only the diagnostics of the plan that was accepted
   - tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
+- [`Content.Server/NPC/NPCBlackboard.cs`](../../NPC/NPCBlackboard.cs): allocate once per planner snapshot
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)
   - opt-in paths pay extra to cross a hazard such as lava
   - access-aware NPCs may plan through readers and check permission at the door.

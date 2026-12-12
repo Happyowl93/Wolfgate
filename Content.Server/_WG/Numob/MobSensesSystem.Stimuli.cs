@@ -16,14 +16,7 @@ public sealed partial class MobSensesSystem
         if (!_ai.Running || !args.DamageIncreased)
             return;
 
-        if (args.Origin is not { } hit)
-        {
-            HurtBySurroundings(ent, args.DamageDelta);
-            return;
-        }
-
-        var origin = _ai.Attacker(hit);
-        if (origin == ent.Owner)
+        if (!_ai.TryAttacker(ent.Owner, args.Origin, out var origin))
         {
             HurtBySurroundings(ent, args.DamageDelta);
             return;

@@ -46,7 +46,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
         range = Reach;
-        return Goal(mob, out goal);
+        return LegDestination(mob, out goal);
     }
 
     /// <summary>A walk out for the job: the worker suits up for EVA unless the leg needs none.</summary>
@@ -147,6 +147,25 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         new(0, 0), new(1, 0), new(-1, 0), new(0, 1), new(0, -1),
     };
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGCrewComponent, PlayerAttachedEvent>((Entity<WGCrewComponent> ent, ref PlayerAttachedEvent _) => CancelWorker(ent));
+        SubscribeLocalEvent<WGCrewComponent, MobTraitsRemovedEvent>((Entity<WGCrewComponent> ent, ref MobTraitsRemovedEvent _) => CancelWorker(ent));
+        SubscribeLocalEvent<WGCrewComponent, MobStandDownEvent>((Entity<WGCrewComponent> ent, ref MobStandDownEvent _) => CancelWorker(ent));
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _jobs.Clear();
+            _skipped.Clear();
+            _looted.Clear();
+            _workers.Clear();
+            _lootCandidates.Clear();
+            _docks.Clear();
+            _timer = 0;
+            _phased = false;
+        });
+    }
 
     /// <summary>Incapacitated or dead workers cannot continue their assigned interaction.</summary>
     public void CancelWorker(EntityUid worker)
@@ -324,8 +343,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 }
                 if (ready == null)
                     return working > 0 ? "working" : NoEva(mob);
-                Assign(mob, new Job(grid, group, kind, grid, home, null, _timing.CurTime) { SrdCoordinates = at });
-                return "working";
+                return Assign(mob, new Job(grid, group, kind, grid, home, null, _timing.CurTime) { SrdCoordinates = at }) ? "working" : "work-blocked";
             }
             var noTool = false;
             var targets = EntityQueryEnumerator<RepairableComponent, DamageableComponent, TransformComponent>();
@@ -346,8 +364,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 }
                 if (ready == null)
                     return working > 0 ? "working" : NoEva(mob);
-                Assign(mob, new Job(grid, group, kind, target, home, tool, _timing.CurTime));
-                return "working";
+                return Assign(mob, new Job(grid, group, kind, target, home, tool, _timing.CurTime)) ? "working" : "work-blocked";
             }
             if (working > 0)
                 return "working";
@@ -365,8 +382,9 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             raid.Stash ??= Stash(grid);
             if (raid.Stash.Count > 0)
                 home = raid.Stash[raid.Assigned % raid.Stash.Count];
+            if (!Assign(mob, new Job(grid, group, kind, loot, home, null, _timing.CurTime)))
+                return "work-blocked";
             raid.Assigned++;
-            Assign(mob, new Job(grid, group, kind, loot, home, null, _timing.CurTime));
             return "working";
         }
         var items = Transform(source).ChildEnumerator;
@@ -390,8 +408,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             }
             if (ready == null)
                 return working > 0 ? "working" : NoEva(mob);
-            Assign(mob, new Job(grid, group, kind, item, home, null, _timing.CurTime));
-            return "working";
+            return Assign(mob, new Job(grid, group, kind, item, home, null, _timing.CurTime)) ? "working" : "work-blocked";
         }
         if (working > 0)
             return "working";
@@ -465,12 +482,16 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// <summary>The single exit for a job: drops carried cargo and switches the welder off.</summary>
     private void EndJob(EntityUid worker, Job job)
     {
+        if (!_jobs.TryGetValue(worker, out var current) || current != job)
+            return;
+
         _jobs.Remove(worker);
+        _mobJobs.Invalidate(worker);
         _errands.Release(worker, job.Target, job.Id);
         _mobJobs.ClearProgress(worker, JobName);
         if (TerminatingOrDeleted(worker))
             return;
-        if (job.Returning && !TerminatingOrDeleted(job.Target))
+        if (job.Returning && !TerminatingOrDeleted(job.Target) && _hands.IsHolding(worker, job.Target, out _))
             _hands.TryDrop(worker, job.Target);
         if (job.Tool is { } tool && !TerminatingOrDeleted(tool) && TryComp<WelderComponent>(tool, out var welder) && welder.Enabled)
             _tools.TurnOff((tool, welder), worker);
@@ -658,12 +679,15 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     }
 
     /// <summary>Gives the worker the job and claims what it carries or works on for him until it ends.</summary>
-    private void Assign(EntityUid worker, Job job)
+    private bool Assign(EntityUid worker, Job job)
     {
-        _jobs[worker] = job;
-        if (job.Target != job.Grid)
-            _errands.TryClaim(worker, job.Target, MobClaimPurpose.Transport, revision: job.Id);
+        if (_jobs.ContainsKey(worker) || job.Target != job.Grid
+            && !_errands.TryClaim(worker, job.Target, MobClaimPurpose.Transport, revision: job.Id))
+            return false;
+
+        _jobs.Add(worker, job);
         _mobJobs.Invalidate(worker);
+        return true;
     }
 
     /// <summary>Whether a worker is already rebuilding the structure at these coordinates.</summary>
@@ -745,7 +769,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return;
 
         if (_hands.TryDrop(mob, job.Target))
-            _jobs.Remove(mob);
+            EndJob(mob, job);
         else
             Fail(job, true);
     }
@@ -765,9 +789,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
 
         if (!TryComp<DamageableComponent>(job.Target, out var damage) || damage.TotalDamage <= 0)
         {
-            if (TryComp<WelderComponent>(tool, out var doneWelder))
-                _tools.TurnOff((tool, doneWelder), mob);
-            _jobs.Remove(mob);
+            EndJob(mob, job);
             return true;
         }
         if (_timing.CurTime < job.NextUse)

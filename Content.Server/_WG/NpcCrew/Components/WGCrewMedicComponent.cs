@@ -272,18 +272,6 @@ public sealed partial class WGCrewMedicComponent : Component
     [ViewVariables]
     public TimeSpan NextLine;
 
-    /// <summary>Where he was last headed: his patient, or the bed or drawer he drags them to.</summary>
-    [ViewVariables]
-    public EntityUid? Goal;
-
-    /// <summary>How far he stood from <see cref="Goal"/> when he last got nearer to it.</summary>
-    [ViewVariables]
-    public float GoalDistance;
-
-    /// <summary>When he last got nearer to <see cref="Goal"/>, or was working.</summary>
-    [ViewVariables]
-    public TimeSpan GoalProgress;
-
     /// <summary>When a surgeon next looks through the dead on file for someone to clone.</summary>
     [ViewVariables]
     public TimeSpan NextCloneCheck;

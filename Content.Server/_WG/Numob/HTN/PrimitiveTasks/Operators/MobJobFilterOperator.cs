@@ -14,7 +14,7 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobJobFilterOperator : MobOperator
 {
     /// <summary>Blackboard key of the filter the job nodes read when they name no jobs or categories of their own.</summary>
-    public const string FilterKey = "MobJobFilter";
+    public const string FilterKey = NumobBlackboard.JobFilter;
 
     /// <summary>The jobs to take, by name. Empty: any.</summary>
     [DataField]

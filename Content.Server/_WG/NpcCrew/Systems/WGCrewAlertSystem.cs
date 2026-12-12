@@ -29,7 +29,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
-    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew holds for whoever breaks its ship up.</summary>
@@ -62,6 +61,14 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         SubscribeLocalEvent<WGCrewHullHitEvent>(OnHullHit);
         SubscribeLocalEvent<WGShipShieldAttackedEvent>(OnShieldHit);
         SubscribeLocalEvent<MobGroupContactEvent>(OnGroupContact);
+        SubscribeLocalEvent<MobGroupContactLostEvent>(OnContactLost);
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _alerts.Clear();
+            _contacts.Clear();
+            _fresh.Clear();
+            _nextPoll = TimeSpan.Zero;
+        });
         _nextPoll = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat()); // random phase so the 1 Hz crew sweeps don't share a tick
     }
 
@@ -539,6 +546,8 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
                 _alerts[key] = alert = new Alert();
 
             alert.Known.Add(hostile);
+            if (!string.IsNullOrEmpty(crew.Group))
+                _senses.TrackContact(new MobGroupKey(grid, WGCrewNumobSystem.GroupPrefix + crew.Group), hostile);
             alert.LastTarget = now;
             if (!alert.Announced.Add(hostile))
                 continue;
@@ -556,21 +565,20 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether a living crewman of the crew, in its numob group, still knows the hostile.</summary>
+    private void OnContactLost(ref MobGroupContactLostEvent args)
+    {
+        const string prefix = WGCrewNumobSystem.GroupPrefix;
+        if (args.Group.Name.StartsWith(prefix, StringComparison.Ordinal)
+            && _alerts.TryGetValue((args.Group.Grid, args.Group.Name[prefix.Length..]), out var alert))
+            alert.Known.Remove(args.Hostile);
+    }
+
     private bool StillKnown((EntityUid Grid, string Group) key, EntityUid hostile)
     {
+        // Named groups receive loss events. Unnamed crews fall back to their home grid.
         if (!string.IsNullOrEmpty(key.Group))
-        {
-            foreach (var member in _groups.Members(new MobGroupKey(key.Grid, WGCrewNumobSystem.GroupPrefix + key.Group)))
-            {
-                if (_mobState.IsAlive(member) && _senses.GetKnown(member, hostile) != null)
-                    return true;
-            }
+            return true;
 
-            return false;
-        }
-
-        // A crew with no group name has no numob group of its own.
         var query = EntityQueryEnumerator<WGCrewComponent>();
         while (query.MoveNext(out var uid, out var crew))
         {

@@ -15,6 +15,11 @@ public sealed class HTNPlanJob : Job<HTNPlan>
     private readonly HTNTask _rootTask;
     private NPCBlackboard _blackboard;
 
+    // WOLFGATE(Numob) START: capture actual planner rejections only for watched actors
+    internal Dictionary<(string Compound, int Branch), string>? WgRejections;
+    private string? _wgFailedCondition;
+    // WOLFGATE END
+
     private IPrototypeManager _protoManager;
 
     /// <summary>
@@ -33,6 +38,10 @@ public sealed class HTNPlanJob : Job<HTNPlan>
         _protoManager = protoManager;
         _rootTask = rootTask;
         _blackboard = blackboard;
+        // WOLFGATE(Numob) START: allocate diagnostics only when requested
+        if (blackboard.ContainsKey(Content.Server._WG.Numob.HTN.NumobBlackboard.Watch))
+            WgRejections = new();
+        // WOLFGATE END
         _branchTraversal = branchTraversal;
     }
 
@@ -109,6 +118,11 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                     }
                     else
                     {
+                        // WOLFGATE(Numob) START: retain the rejected primitive before rolling back its branch
+                        if (WgRejections != null && decompHistory.TryPeek(out var failed))
+                            WgRejections[(failed.CompoundTask.Task, failed.BranchTraversal)] =
+                                _wgFailedCondition ?? primitive.Operator.GetType().Name;
+                        // WOLFGATE END
                         RestoreTolastDecomposedTask(decompHistory, tasksToProcess, appliedStates, finalPlan, ref primitiveCount, ref _blackboard, ref btrIndex);
                     }
 
@@ -129,12 +143,17 @@ public sealed class HTNPlanJob : Job<HTNPlan>
     private async Task<bool> PrimitiveConditionMet(HTNPrimitiveTask primitive, NPCBlackboard blackboard, List<Dictionary<string, object>?> appliedStates)
     {
         blackboard.ReadOnly = true;
+        _wgFailedCondition = null; // WOLFGATE(Numob): reset the diagnostic for this primitive
 
         foreach (var con in primitive.Preconditions)
         {
             if (con.IsMet(blackboard))
                 continue;
 
+            // WOLFGATE(Numob) START: remember the primitive condition without repeating it
+            if (WgRejections != null)
+                _wgFailedCondition = con.GetType().Name;
+            // WOLFGATE END
             return false;
         }
 
@@ -175,6 +194,10 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                 if (con.IsMet(blackboard))
                     continue;
 
+                // WOLFGATE(Numob) START: remember the branch condition without repeating it
+                if (WgRejections != null)
+                    WgRejections[(compoundId.Task, mtrIndex)] = con.GetType().Name;
+                // WOLFGATE END
                 isValid = false;
                 break;
             }

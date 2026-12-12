@@ -1,8 +1,85 @@
+using System.Numerics;
+using Robust.Shared.Map;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
+
 namespace Content.Server._WG.Numob;
 
-/// <summary>
-/// Makes a calm mob walk a patrol whose points a module gives through <see cref="MobPatrolPointsEvent"/>, such as a
-/// crewman's round. With no module giving points, the mob does not patrol.
-/// </summary>
-[RegisterComponent]
-public sealed partial class MobPatrolComponent : Component;
+/// <summary>A route relative to the spawn grid. An empty route uses module-supplied patrol points.</summary>
+[RegisterComponent, AutoGenerateComponentPause]
+public sealed partial class MobPatrolComponent : Component
+{
+    [DataField] public List<MobPatrolPoint> Route = new();
+    [DataField] public MobPatrolMode Mode = MobPatrolMode.Loop;
+    [ViewVariables] public EntityCoordinates Origin = EntityCoordinates.Invalid;
+    [ViewVariables] public int Index;
+    [ViewVariables] public int Direction = 1;
+    [AutoPausedField] public TimeSpan LeaveAt;
+}
+
+/// <summary>Ordered stops at the end. Loop wraps, ping-pong reverses, random excludes the current point.</summary>
+public enum MobPatrolMode : byte { Ordered, Loop, PingPong, Random }
+
+/// <summary>Offset in local tiles and time spent at a stop.</summary>
+[DataDefinition]
+public sealed partial class MobPatrolPoint
+{
+    [DataField(required: true)] public Vector2 Offset;
+    [DataField] public TimeSpan Wait;
+}
+
+/// <summary>Advance on arrival or an actual movement failure. An interrupted visit keeps its index.</summary>
+public sealed class MobPatrolSystem : EntitySystem
+{
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private IGameTiming _timing = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<MobPatrolComponent, ComponentStartup>(OnStartup);
+    }
+
+    private void OnStartup(Entity<MobPatrolComponent> ent, ref ComponentStartup args)
+    {
+        if (ent.Comp.Route.Count > 0)
+            ent.Comp.Origin = Transform(ent).Coordinates;
+    }
+
+    /// <summary>Wait out the stop, or skip it when movement failed.</summary>
+    public bool Advance(MobPatrolComponent route, bool blocked)
+    {
+        var count = route.Route.Count;
+        if (route.Index >= count)
+            return true;
+
+        if (!blocked)
+        {
+            if (route.LeaveAt == TimeSpan.Zero)
+                route.LeaveAt = _timing.CurTime + route.Route[route.Index].Wait;
+            if (_timing.CurTime < route.LeaveAt)
+                return false;
+        }
+
+        route.LeaveAt = TimeSpan.Zero;
+        switch (route.Mode)
+        {
+            case MobPatrolMode.Ordered:
+                route.Index++;
+                break;
+            case MobPatrolMode.Random when count > 1:
+                route.Index = (route.Index + 1 + _random.Next(count - 1)) % count;
+                break;
+            case MobPatrolMode.PingPong when count > 1:
+                if (route.Index + route.Direction < 0 || route.Index + route.Direction >= count)
+                    route.Direction *= -1;
+                route.Index += route.Direction;
+                break;
+            default:
+                route.Index = (route.Index + 1) % count;
+                break;
+        }
+
+        return true;
+    }
+}

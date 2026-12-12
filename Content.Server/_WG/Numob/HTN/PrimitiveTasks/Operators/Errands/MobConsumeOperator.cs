@@ -52,7 +52,7 @@ public sealed partial class MobConsumeOperator : MobOperator
         if (uses >= MaxUses)
             return HTNOperatorStatus.Finished;
 
-        if (uses > 0 && _entManager.HasComponent<DrinkComponent>(item)
+        if (_entManager.HasComponent<DrinkComponent>(item)
             && _solutions.TryGetDrainableSolution(item, out _, out var solution) && solution.Volume <= 0)
             return HTNOperatorStatus.Finished;
 

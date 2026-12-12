@@ -10,8 +10,10 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>Track a visible hostile or use its last known position.</summary>
 [NumobRequires(typeof(MobSensesComponent))]
-public sealed partial class MobPickTargetOperator : MobOperator
+public sealed partial class MobPickTargetOperator : MobOperator, IMobPlanPurpose
 {
+    MobPlanPurpose IMobPlanPurpose.Purpose => Key == NumobBlackboard.Target ? MobPlanPurpose.CombatTarget : MobPlanPurpose.None;
+
     private NumobSystem _ai = default!;
     private MobSensesSystem _senses = default!;
 

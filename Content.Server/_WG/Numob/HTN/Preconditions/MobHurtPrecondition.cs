@@ -11,8 +11,12 @@ public sealed partial class MobHurtPrecondition : HTNPrecondition
     private NumobSystem _ai = default!;
 
     /// <summary>Share of the incapacitation threshold, from 0 to 1.</summary>
-    [DataField(required: true)]
+    [DataField]
     public float Above;
+
+    /// <summary>Use the mob's combat or safe treatment threshold when specified.</summary>
+    [DataField]
+    public bool? UnderFire;
 
     /// <summary>Met when the mob is at or below the share instead.</summary>
     [DataField]
@@ -27,7 +31,10 @@ public sealed partial class MobHurtPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var met = _ai.Hurt(owner) > Above;
+        var threshold = Above;
+        if (UnderFire is { } combat && _entManager.TryGetComponent<MobItemUseComponent>(owner, out var use))
+            threshold = combat ? use.CombatTreatment : use.SafeTreatment;
+        var met = _ai.Hurt(owner) > threshold;
         return met != Invert;
     }
 }

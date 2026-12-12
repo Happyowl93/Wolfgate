@@ -102,7 +102,8 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly List<(EntityUid Mob, EntityUid? Hostile, EntityCoordinates Target, bool Visible, bool Found)> _advancePaths = new();
     private const string TargetKey = NumobBlackboard.Target;
     private const float MovingSpeed = 0.5f;
-    private const float MaxHearing = 30f;
+    private TimeSpan _hearingSample = TimeSpan.MinValue;
+    private float _hearingRange;
     private const int LeadSteps = 2;
     private const float MaxAllySpeed = 6f;
     private TimeSpan _heardShootersUntil;
@@ -129,6 +130,7 @@ public sealed partial class MobSensesSystem : EntitySystem
             return;
         }
 
+        CheckContacts();
         ApplyAdvancePaths();
         var now = _timing.CurTime;
         var query = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent, NumobComponent>();
@@ -402,21 +404,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         if (htn.Plan is not { } plan)
             return false;
 
-        if (IsFightOperator(plan.CurrentOperator))
-            return true;
-
-        foreach (var task in plan.Tasks)
-        {
-            if (task.Operator is MobPickTargetOperator { Key: NumobBlackboard.Target })
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsFightOperator(HTNOperator op)
-    {
-        return op is MeleeOperator or GunOperator or MobStandFireOperator;
+        return plan.Owns(MobPlanPurpose.CombatTarget);
     }
 
     private void ClearHostile(EntityUid uid, MobSensesComponent senses, float vision)
@@ -428,7 +416,7 @@ public sealed partial class MobSensesSystem : EntitySystem
                 htn.Blackboard.Remove<EntityUid>(NumobBlackboard.Hostile);
 
                 // A lower-priority idle plan cannot interrupt an attack. Invalidate its target instead.
-                if (htn.Plan?.CurrentOperator is { } op && IsFightOperator(op)
+                if (RetargetsFight(htn)
                     && htn.Blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntityManager) && target == previous)
                     htn.Blackboard.Remove<EntityUid>(TargetKey);
             }

@@ -65,7 +65,11 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
         range = GrabRange;
-        return Goal(mob, State(mob) == WGCrewGrabState.Towing, out goal);
+        goal = default;
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
+            return false;
+        goal = Transform(State(mob) == WGCrewGrabState.Towing ? grabber.Chair : grabber.Target).Coordinates;
+        return true;
     }
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)

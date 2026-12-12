@@ -6,6 +6,10 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobItemUseComponent : Component
 {
+    /// <summary>Damage fractions at which to treat in contact, or when not under fire.</summary>
+    [DataField] public float CombatTreatment = 0.35f;
+    [DataField] public float SafeTreatment = 0.2f;
+
     /// <summary>How far the mob looks for items on the floor.</summary>
     [DataField]
     public float SearchRange = 6f;

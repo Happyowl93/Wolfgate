@@ -13,10 +13,12 @@
       operator: !type:MobPickJobGoalOperator
         job: Intent
         targetKey: WGIntentDestination
+        rangeKey: WGIntentRange
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGIntentDestination
+        rangeKey: WGIntentRange
   # The target is down: up to them, and what the endpoint calls for is taken.
   - preconditions:
     - !type:MobJobPrecondition
@@ -28,6 +30,7 @@
       operator: !type:MobPickJobGoalOperator
         job: Intent
         targetKey: WGIntentDestination
+        defaultRangeKey: InteractRange
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false

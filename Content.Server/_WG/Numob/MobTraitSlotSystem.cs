@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN.Preconditions;
 using Content.Server.NPC.HTN;
 using Robust.Shared.Prototypes;
 
@@ -5,8 +6,7 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// Puts the subtrees traits list under <see cref="MobTraitPrototype.Slots"/> into the slot compounds of the shared
-/// layers, so a trait adds behaviour without a family writing its own root. A slot branch runs only for a mob whose
-/// components its nodes require, which a trait's own components give.
+/// layers, so a trait adds behaviour without a family writing its own root. Each branch requires one of its contributing traits.
 /// </summary>
 public sealed class MobTraitSlotSystem : EntitySystem
 {
@@ -51,13 +51,15 @@ public sealed class MobTraitSlotSystem : EntitySystem
 
         traits.Sort((a, b) => a.Layer != b.Layer ? a.Layer.CompareTo(b.Layer) : string.CompareOrdinal(a.ID, b.ID));
 
+        var owners = new Dictionary<(string, string), MobTraitPrecondition>();
         foreach (var trait in traits)
         {
             foreach (var (slot, subtrees) in trait.Slots)
             {
-                if (!_proto.TryIndex<HTNCompoundPrototype>(slot, out var compound))
+                if (slot is not ("WGNumobSlotReflex" or "WGNumobSlotCombat" or "WGNumobSlotDuty" or "WGNumobSlotIdle")
+                    || !_proto.TryIndex<HTNCompoundPrototype>(slot, out var compound))
                 {
-                    Log.Error($"Mob trait {trait.ID} fills the slot {slot}, which is not an htnCompound.");
+                    Log.Error($"Mob trait {trait.ID} fills the slot {slot}, which is not a shared slot.");
                     continue;
                 }
 
@@ -69,10 +71,26 @@ public sealed class MobTraitSlotSystem : EntitySystem
                         continue;
                     }
 
-                    if (HasSubtree(compound, subtree))
+                    if (owners.TryGetValue((slot, subtree), out var gate))
+                    {
+                        if (!gate.Traits.Contains(trait.ID))
+                            gate.Traits.Add(trait.ID);
                         continue;
+                    }
 
-                    var branch = new HTNBranch { Tasks = new List<HTNTask> { new HTNCompoundTask { Task = subtree } } };
+                    if (compound.Branches.Count != (_added.TryGetValue(compound, out var added) ? added.Count : 0)
+                        || Reaches(subtree, slot, new HashSet<string>()))
+                    {
+                        Log.Error($"Trait {trait.ID} needs an empty, acyclic slot {slot} for {subtree}.");
+                        continue;
+                    }
+
+                    gate = new MobTraitPrecondition { Traits = new List<string> { trait.ID } };
+                    gate.Initialize(EntityManager.EntitySysManager);
+                    owners.Add((slot, subtree), gate);
+                    var branch = new HTNBranch();
+                    branch.Preconditions.Add(gate);
+                    branch.Tasks.Add(new HTNCompoundTask { Task = subtree });
                     compound.Branches.Add(branch);
                     if (!_added.TryGetValue(compound, out var list))
                         _added[compound] = list = new List<HTNBranch>();
@@ -82,16 +100,21 @@ public sealed class MobTraitSlotSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether the compound already has a branch that only runs the subtree.</summary>
-    private static bool HasSubtree(HTNCompoundPrototype compound, string subtree)
+    /// <summary>Checks existing edges, including previously injected subtrees, before adding a new edge.</summary>
+    private bool Reaches(string from, string slot, HashSet<string> visited)
     {
+        if (from == slot)
+            return true;
+        if (!visited.Add(from) || !_proto.TryIndex<HTNCompoundPrototype>(from, out var compound))
+            return false;
+
         foreach (var branch in compound.Branches)
         {
-            if (branch.Preconditions.Count == 0
-                && branch.Tasks.Count == 1
-                && branch.Tasks[0] is HTNCompoundTask task
-                && task.Task == subtree)
-                return true;
+            foreach (var task in branch.Tasks)
+            {
+                if (task is HTNCompoundTask child && Reaches(child.Task, slot, visited))
+                    return true;
+            }
         }
 
         return false;

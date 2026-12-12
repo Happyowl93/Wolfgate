@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.GameTicking;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
@@ -117,6 +118,9 @@ public interface IMobJob
         return HTNOperatorStatus.Finished;
     }
 
+    /// <summary>Only explicitly stationary stages can run when a destination is missing.</summary>
+    bool CanActInPlace(EntityUid mob, string stage) => false;
+
     /// <summary>The walk to the goal starts: the job may commit to the assignment here.</summary>
     void GoalStarted(EntityUid mob)
     {
@@ -170,7 +174,7 @@ public sealed class MobJobSystem : EntitySystem
     private readonly Dictionary<EntityUid, ActiveJobs> _active = new();
 
     /// <summary>The job walks under way and the assignment each was planned for.</summary>
-    private readonly Dictionary<EntityUid, (IMobJob Job, int Revision)> _walks = new();
+    private readonly Dictionary<EntityUid, (IMobJob Job, int Revision, string Stage)> _walks = new();
 
     private readonly Dictionary<(EntityUid Mob, string Job), Progress> _progress = new();
     private readonly List<EntityUid> _staleMobs = new();
@@ -195,7 +199,19 @@ public sealed class MobJobSystem : EntitySystem
             ? b.Priority.CompareTo(a.Priority)
             : string.CompareOrdinal(a.JobName, b.JobName));
 
+        var problems = new List<string>();
+        EntityManager.System<NumobRequirementsSystem>().CheckJobs(problems);
+        foreach (var problem in problems)
+            Log.Error(problem);
+
         SubscribeLocalEvent<HTNComponent, MobClaimBumpedEvent>(OnClaimBumped);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        {
+            _active.Clear();
+            _walks.Clear();
+            _progress.Clear();
+            _nextWatch = TimeSpan.Zero;
+        });
     }
 
     /// <summary>Every job, by name.</summary>
@@ -318,9 +334,9 @@ public sealed class MobJobSystem : EntitySystem
     #region Walk watch
 
     /// <summary>A job walk started for this assignment; it is dropped if the assignment changes before it ends.</summary>
-    public void WalkStarted(EntityUid mob, IMobJob job, int revision)
+    public void WalkStarted(EntityUid mob, IMobJob job, int revision, string? stage = null)
     {
-        _walks[mob] = (job, revision);
+        _walks[mob] = (job, revision, stage ?? job.Stage(mob));
         Invalidate(mob);
     }
 
@@ -338,10 +354,13 @@ public sealed class MobJobSystem : EntitySystem
     }
 
     /// <summary>Drops the mob's plan and any plan being made, then has it plan again.</summary>
-    public void DropPlan(EntityUid mob)
+    public void DropPlan(EntityUid mob, string reason = "numob-debug-interrupt-job", EntityUid? claimant = null)
     {
         if (TerminatingOrDeleted(mob) || !TryComp<HTNComponent>(mob, out var htn))
             return;
+
+        if (htn.Blackboard.ContainsKey(NumobBlackboard.Watch))
+            EntityManager.System<NumobDebugSystem>().Interrupted(mob, reason, claimant);
 
         htn.PlanningToken?.Cancel();
         htn.PlanningToken = null;
@@ -357,7 +376,7 @@ public sealed class MobJobSystem : EntitySystem
 
     private void OnClaimBumped(Entity<HTNComponent> ent, ref MobClaimBumpedEvent args)
     {
-        DropPlan(ent);
+        DropPlan(ent, "numob-debug-interrupt-claim", args.By);
     }
 
     #endregion
@@ -419,11 +438,11 @@ public sealed class MobJobSystem : EntitySystem
             ? steering.CurrentPath.Count
             : -1;
         var newGoal = progress.Goal is not { } last || !SamePlace(last, goal);
-        if (newGoal || working || distance < progress.Best - ProgressStep
+        if (newGoal || working || progress.Best - distance >= ProgressStep
             || steps >= 0 && progress.Steps >= 0 && steps < progress.Steps)
         {
             progress.Since = now;
-            progress.Best = newGoal ? distance : MathF.Min(progress.Best, distance);
+            progress.Best = newGoal || working ? distance : MathF.Min(progress.Best, distance);
         }
 
         progress.Goal = goal;
@@ -456,7 +475,8 @@ public sealed class MobJobSystem : EntitySystem
         _staleMobs.Clear();
         foreach (var (mob, walk) in _walks)
         {
-            if (TerminatingOrDeleted(mob) || walk.Job.Revision(mob) != walk.Revision)
+            if (TerminatingOrDeleted(mob) || walk.Job.Revision(mob) != walk.Revision
+                || walk.Job.Stage(mob) != walk.Stage)
                 _staleMobs.Add(mob);
         }
 

@@ -9,16 +9,9 @@
         - !type:HTNCompoundTask
           task: WGNumobOpeningCompound
 
-    - preconditions:
-        - !type:MobMoralePrecondition
-          state: Flee
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobFleeCompound
-
     - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobWaryCompound
+          task: WGNumobSurvivalCompound
 
     - preconditions:
         - !type:MobCommandPrecondition

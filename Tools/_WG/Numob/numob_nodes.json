@@ -64,10 +64,16 @@
     "KiteApproachRange",
     "KiteRange",
     "MaximumIdleTime",
+    "Meal",
     "MedibotInjectRange",
     "MeleeMissChance",
     "MeleeRange",
     "MinimumIdleTime",
+    "MobJobFilter",
+    "MobJobGoalJob",
+    "MobJobGoalStage",
+    "MobJobStage",
+    "MobJobStepJob",
     "MobMeleeSwingRange",
     "MovementPathfind",
     "MovementRange",
@@ -111,6 +117,7 @@
     "WGVerdaFleeRange",
     "WGVerdaMinFleeRange",
     "WGVerdaStartleRange",
+    "WGWatchPlan",
     "WanderHeading"
   ],
   "compounds": [
@@ -254,8 +261,6 @@
     "WGCavernWalkerCompound",
     "WGCivilianCompound",
     "WGCleanNearbyDecalsCompound",
-    "WGCrewBartenderCompound",
-    "WGCrewChefCompound",
     "WGCrewCompound",
     "WGCrewDutyCompound",
     "WGCrewGrabCompound",
@@ -264,10 +269,11 @@
     "WGCrewJanitorCompound",
     "WGCrewMedicCompound",
     "WGCrewPilotCompound",
-    "WGCrewStationsArmsCompound",
+    "WGCrewStationPostCompound",
     "WGCrewStationsCompound",
     "WGCrewWorkCompound",
     "WGIntentCompound",
+    "WGNumobAirErrandCompound",
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
     "WGNumobBinCompound",
@@ -286,6 +292,7 @@
     "WGNumobDutyCompound",
     "WGNumobEscapeHazardCompound",
     "WGNumobFallBackCompound",
+    "WGNumobFightCompound",
     "WGNumobFindGunCompound",
     "WGNumobFindMeleeCompound",
     "WGNumobFleeCompound",
@@ -316,6 +323,7 @@
     "WGNumobMoveNoFightCompound",
     "WGNumobNeedsCompound",
     "WGNumobOpeningCompound",
+    "WGNumobPatternCompound",
     "WGNumobPointBlankCompound",
     "WGNumobQuietCompound",
     "WGNumobRallyCompound",
@@ -326,8 +334,11 @@
     "WGNumobRegroupCompound",
     "WGNumobReloadCompound",
     "WGNumobReturnCompound",
+    "WGNumobRouteCompound",
     "WGNumobSearchCompound",
+    "WGNumobSeatedCompound",
     "WGNumobShadowCompound",
+    "WGNumobShelterCompound",
     "WGNumobShootCompound",
     "WGNumobSitCompound",
     "WGNumobSlotCombat",
@@ -336,6 +347,8 @@
     "WGNumobSlotReflex",
     "WGNumobStandDownCompound",
     "WGNumobSurrenderCompound",
+    "WGNumobSurvivalCompound",
+    "WGNumobSwingCompound",
     "WGNumobWaitCompound",
     "WGNumobWaryCompound",
     "WGNumobWaryWatchCompound",
@@ -354,6 +367,7 @@
     "WGRemadeSkirmishCompound",
     "WGRemadeSkirmishHuntCompound",
     "WGRemadeWallCompound",
+    "WGRouteCleanerCompound",
     "WGTestNumobSlotSubtree",
     "WGTraderCompound",
     "WGVerdaSkittishCompound",
@@ -1197,6 +1211,16 @@
         "MobSenses"
       ]
     },
+    "MobArriveOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobArriveOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobPatrol"
+      ]
+    },
     "MobChancePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobChancePrecondition",
@@ -1326,6 +1350,31 @@
           "role": "read"
         }
       ],
+      "requires": []
+    },
+    "MobCowerOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobCowerOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobWary"
+      ]
+    },
+    "MobDisposeMealOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobDisposeMealOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "bin",
+          "member": "Bin",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": [],
       "requires": []
     },
     "MobDormantPrecondition": {
@@ -2497,6 +2546,21 @@
       ],
       "requires": []
     },
+    "MobFreeOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFreeOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "combat",
+          "member": "Combat",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
     "MobGiveUpOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobGiveUpOperator",
@@ -2821,8 +2885,14 @@
           "name": "above",
           "member": "Above",
           "type": "float",
-          "required": true,
           "default": 0
+        },
+        {
+          "name": "underFire",
+          "member": "UnderFire",
+          "nullable": true,
+          "type": "bool",
+          "default": null
         },
         {
           "name": "invert",
@@ -3363,6 +3433,17 @@
       "keys": [],
       "requires": [
         "MobPack"
+      ]
+    },
+    "MobPatternOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobPatternOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobPattern",
+        "MobSenses"
       ]
     },
     "MobPickAdvanceOperator": {
@@ -4529,6 +4610,38 @@
       "keys": [],
       "requires": []
     },
+    "MobRouteOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobRouteOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobPatrol"
+      ]
+    },
     "MobSearchPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobSearchPrecondition",
@@ -5155,6 +5268,25 @@
         }
       ]
     },
+    "MobTraitPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTraitPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "traits",
+          "member": "Traits",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "Numob"
+      ]
+    },
     "MobUnarmedPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnarmedPrecondition",
@@ -5271,12 +5403,6 @@
           "member": "Key",
           "type": "string",
           "default": "Item"
-        },
-        {
-          "name": "anyHeld",
-          "member": "AnyHeld",
-          "type": "bool",
-          "default": false
         },
         {
           "name": "targetKey",
@@ -6617,16 +6743,6 @@
         "WGCrew"
       ]
     },
-    "WGCrewCowerOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewCowerOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
     "WGCrewFindKitOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewFindKitOperator",
@@ -6665,32 +6781,6 @@
           "role": "write"
         }
       ],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewWaryPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewWaryPrecondition",
-      "numob": false,
-      "fields": [
-        {
-          "name": "states",
-          "member": "States",
-          "type": "list",
-          "item": "enum",
-          "values": [
-            "Calm",
-            "Uneasy",
-            "Hold",
-            "Flee",
-            "Fight"
-          ],
-          "required": true,
-          "default": []
-        }
-      ],
-      "keys": [],
       "requires": [
         "WGCrew"
       ]

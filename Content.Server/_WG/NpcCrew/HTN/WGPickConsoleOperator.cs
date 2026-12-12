@@ -12,8 +12,10 @@ namespace Content.Server._WG.NpcCrew.HTN;
 
 /// <summary>Choose an available console and a spot to use it from.</summary>
 [NumobRequires(typeof(WGCrewComponent))]
-public sealed partial class WGPickConsoleOperator : HTNOperator
+public sealed partial class WGPickConsoleOperator : HTNOperator, IMobPlanPurpose
 {
+    MobPlanPurpose IMobPlanPurpose.Purpose => Seat ? MobPlanPurpose.ConsoleSeat : MobPlanPurpose.None;
+
     [Dependency] private IEntityManager _entManager = default!;
 
     private IWGCrewConsoleDuty _duty = default!;

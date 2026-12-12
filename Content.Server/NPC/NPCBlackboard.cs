@@ -58,6 +58,7 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
     public NPCBlackboard ShallowClone()
     {
         var dict = new NPCBlackboard();
+        dict._blackboard.EnsureCapacity(_blackboard.Count); // WOLFGATE(Numob): allocate once per planner snapshot
         foreach (var item in _blackboard)
         {
             dict.SetValue(item.Key, item.Value);

@@ -277,6 +277,8 @@ export function validate(state) {
       if (!(branch.tasks || []).length) report("error", "has no tasks");
       for (const task of branch.tasks || []) {
         if (task[TYPE] === "HTNCompoundTask") {
+          if (task !== branch.tasks[branch.tasks.length - 1])
+            report("error", "Put subtrees last. The planner queues their children after the remaining tasks.");
           if (!state.compounds.has(task.task) && !state.schema.compounds.includes(task.task))
             report("error", `runs ${task.task || "nothing"}, which does not exist`);
         } else if (task[TYPE] === "HTNPrimitiveTask") {

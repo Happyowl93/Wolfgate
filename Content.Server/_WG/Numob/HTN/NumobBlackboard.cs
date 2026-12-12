@@ -73,4 +73,11 @@ public static class NumobBlackboard
 
     /// <summary>Upstream's melee reach key.</summary>
     public const string MeleeRange = "MeleeRange";
+    public const string Watch = "WGWatchPlan";
+    public const string Meal = "Meal";
+    public const string JobFilter = "MobJobFilter";
+    public const string JobStage = "MobJobStage";
+    public const string JobStep = "MobJobStepJob";
+    public const string JobGoal = "MobJobGoalJob";
+    public const string JobGoalStage = "MobJobGoalStage";
 }

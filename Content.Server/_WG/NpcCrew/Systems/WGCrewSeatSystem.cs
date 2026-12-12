@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.HTN;
@@ -346,12 +347,6 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (!TryComp<HTNComponent>(uid, out var htn) || htn.Plan is not { } plan)
             return false;
 
-        foreach (var task in plan.Tasks)
-        {
-            if (task.Operator is WGPickConsoleOperator { Seat: true })
-                return true;
-        }
-
-        return false;
+        return plan.Owns(MobPlanPurpose.ConsoleSeat);
     }
 }

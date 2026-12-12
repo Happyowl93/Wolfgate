@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server.Chat.Systems;
 using Content.Server.NPC.HTN;
@@ -144,8 +145,6 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     /// <summary>How long a worker walking to a post may get no nearer before the post is left to another.</summary>
     private static readonly TimeSpan StallTime = TimeSpan.FromSeconds(15);
 
-    /// <summary>The workers assigned to each post.</summary>
-    private readonly Dictionary<EntityUid, HashSet<EntityUid>> _assigned = new();
     private TimeSpan _next;
 
     string IMobJob.JobName => RoundsJob;
@@ -158,6 +157,10 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     {
         base.Initialize();
         SubscribeLocalEvent<MobWorkerComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ => _next = TimeSpan.Zero);
+        SubscribeLocalEvent<MobWorkerComponent, MobStandDownEvent>((Entity<MobWorkerComponent> ent, ref MobStandDownEvent _) => Release(ent));
+        SubscribeLocalEvent<MobWorkerComponent, MobTraitsRemovedEvent>((Entity<MobWorkerComponent> ent, ref MobTraitsRemovedEvent _) => Release(ent));
+        SubscribeLocalEvent<MobWorkerComponent, PlayerAttachedEvent>((Entity<MobWorkerComponent> ent, ref PlayerAttachedEvent _) => Release(ent));
     }
 
     private void OnShutdown(Entity<MobWorkerComponent> ent, ref ComponentShutdown args)
@@ -176,7 +179,7 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     /// <summary>Whether a module keeps the worker from a break now; <paramref name="ongoing"/> for one already running.</summary>
     public bool BreakVetoed(EntityUid mob, bool ongoing)
     {
-        if (!_mobs.IsAlive(mob) || HasComp<ActorComponent>(mob))
+        if (!_mobs.IsAlive(mob) || HasComp<ActorComponent>(mob) || _jobs.Unsettled(mob))
             return true;
 
         var ev = new MobBreakAttemptEvent(ongoing);
@@ -214,14 +217,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         if (!FinishBreak(mob) || !TryComp<HTNComponent>(mob, out var htn) || htn.Plan is not { } plan)
             return;
 
-        foreach (var task in plan.Tasks)
-        {
-            if (task.Operator is MobEndBreakOperator)
-            {
-                _jobs.DropPlan(mob);
-                return;
-            }
-        }
+        if (plan.Owns(MobPlanPurpose.Break))
+            _jobs.DropPlan(mob, "numob-debug-interrupt-break");
     }
 
     /// <summary>A shift's length: the base plus a random share of the jitter.</summary>
@@ -264,6 +261,7 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
             TickShift(mob, worker, now);
 
             if (!worker.Rounds || !HasComp<ActiveNPCComponent>(mob) || !_mobs.IsAlive(mob) || OnBreak(mob)
+                || HasComp<ActorComponent>(mob) || _jobs.Unsettled(mob)
                 || _commands.Kind(mob) != MobCommandKind.None || xform.GridUid is not { } grid)
             {
                 Release((mob, worker));
@@ -298,14 +296,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
             && _capabilities.Has(mob, work.Skill, work.Level)
             && !OnBreak(mob) && _commands.Kind(mob) == MobCommandKind.None
             && Transform(post).Anchored && Transform(post).GridUid == Transform(mob).GridUid
-            && _assigned.TryGetValue(post, out var assigned) && assigned.Contains(mob)
-            && (work.Workers > 1 || _errands.Claimant(post) == mob);
-    }
-
-    /// <summary>How many workers serve the post now.</summary>
-    private int AssignedCount(EntityUid post)
-    {
-        return _assigned.TryGetValue(post, out var assigned) ? assigned.Count : 0;
+            && !_jobs.Unsettled(mob)
+            && _errands.Owns(mob, post, MobClaimPurpose.Workplace, worker.Revision);
     }
 
     /// <summary>Prefer urgent posts, then the closest available post on this grid that this worker can reach.</summary>
@@ -320,8 +312,8 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
             if (!TryComp<MobWorkPostComponent>(post, out var work) || work.Due > now || work.Priority < priority
                 || !_capabilities.Has(worker, work.Skill, work.Level)
                 || !Transform(post).Anchored || Transform(post).GridUid != grid.Owner
-                || _jobs.Avoids(worker, post) || AssignedCount(post) >= Math.Max(1, work.Workers)
-                || work.Workers <= 1 && !_errands.Free(worker, post))
+                || _jobs.Avoids(worker, post) || _errands.Occupied(post) >= Math.Max(1, work.Workers)
+                || _errands.Rejected(worker, post))
                 continue;
 
             var distance = (origin - _transform.GetWorldPosition(post)).LengthSquared();
@@ -336,15 +328,14 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         if (selected is not { } target)
             return;
 
-        var single = Comp<MobWorkPostComponent>(target).Workers <= 1;
-        if (single && !_errands.TryClaim(worker, target, MobClaimPurpose.Workplace))
+        var revision = worker.Comp.Revision + 1;
+        if (!_errands.TryClaim(worker, target, MobClaimPurpose.Workplace, revision: revision,
+                capacity: Math.Max(1, Comp<MobWorkPostComponent>(target).Workers)))
             return;
 
-        if (!_assigned.TryGetValue(target, out var assigned))
-            _assigned[target] = assigned = new HashSet<EntityUid>();
-        assigned.Add(worker);
         worker.Comp.Post = target;
-        worker.Comp.Revision++;
+        worker.Comp.Revision = revision;
+        _jobs.Invalidate(worker);
         worker.Comp.Deadline = now + Timeout;
         _jobs.ClearProgress(worker, RoundsJob);
     }
@@ -428,14 +419,9 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         if (worker.Comp.Post is not { } post)
             return;
 
-        _errands.Release(worker, post);
-        if (_assigned.TryGetValue(post, out var assigned))
-        {
-            assigned.Remove(worker);
-            if (assigned.Count == 0)
-                _assigned.Remove(post);
-        }
-
+        _errands.Release(worker, post, worker.Comp.Revision);
+        worker.Comp.Revision++;
+        _jobs.Invalidate(worker);
         _jobs.ClearProgress(worker, RoundsJob);
         worker.Comp.Post = null;
         worker.Comp.Started = TimeSpan.Zero;

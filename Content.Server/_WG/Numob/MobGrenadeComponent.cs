@@ -15,6 +15,10 @@ public sealed partial class MobGrenadeComponent : Component
     [DataField]
     public float CookTime;
 
+    /// <summary>Optional trait overrides for the tree's timing in seconds.</summary>
+    [DataField] public float? MinUnseen;
+    [DataField] public float? GroupCooldown;
+
     /// <summary>
     /// Whether an ally already down holds a throw back. Off, a hostile standing over a fallen ally is not safe from
     /// every grenade; a player's body is always spared.

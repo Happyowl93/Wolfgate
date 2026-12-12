@@ -170,9 +170,8 @@ public sealed partial class WGCrewLifeTest
             Assert.That(board.TryStartBreak((deckhand, worker)), Is.False, "One break at a time.");
 
             // No machine aboard, so the snack and the drink are out: he sits down in the free chair a while.
-            Assert.That(WGCrewTree.RunBranch<MobSitOperator>(entMan, deckhand, "WGNumobSitCompound"), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(WGCrewTree.RunBranch<MobSitOperator>(entMan, deckhand, "WGNumobSitCompound"), Is.EqualTo(HTNOperatorStatus.Continuing));
             Assert.That(entMan.GetComponent<BuckleComponent>(deckhand).BuckledTo, Is.EqualTo(chair), "In the free chair.");
-            Assert.That(WGCrewTree.RunBranch<MobWaitOperator>(entMan, deckhand, "WGNumobNeedsCompound"), Is.EqualTo(HTNOperatorStatus.Continuing));
 
             downtime.EndBreak(deckhand);
             Assert.That(downtime.OnBreak(deckhand), Is.False, "Called off, the break is over.");

@@ -222,7 +222,7 @@ public sealed partial class HTNSystem : EntitySystem
             {
                 if (comp.PlanningJob.Exception != null)
                 {
-                    // WOLFGATE(Traders) START: log once and back off instead of rethrowing, which ended the loop for every NPC.
+                    // WOLFGATE(Numob) START: log once and back off instead of rethrowing, which ended the loop for every NPC.
                     // Log.Fatal($"Received exception on planning job for {uid}!");
                     // var exc = comp.PlanningJob.Exception;
                     WgPlanFailed(uid, comp, comp.PlanningJob.Exception);
@@ -269,6 +269,10 @@ public sealed partial class HTNSystem : EntitySystem
                     }
 
                     comp.Plan = comp.PlanningJob.Result;
+                    // WOLFGATE(Numob) START: publish only the diagnostics of the plan that was accepted
+                    if (comp.PlanningJob.WgRejections is { } rejected)
+                        EntityManager.System<Content.Server._WG.Numob.NumobDebugSystem>().Planned(uid, rejected);
+                    // WOLFGATE END
 
                     // Startup the first task and anything else we need to do.
                     if (comp.Plan != null)

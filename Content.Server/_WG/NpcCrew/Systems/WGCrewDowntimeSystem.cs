@@ -19,7 +19,6 @@ public sealed class WGCrewDowntimeSystem : EntitySystem
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private MobWorkBoardSystem _board = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
-    [Dependency] private WGCrewWorkSystem _work = default!;
     [Dependency] private WGCrewReadinessSystem _readiness = default!;
     [Dependency] private WGCrewBarkSystem _barks = default!;
     [Dependency] private MobJobSystem _mobJobs = default!;
@@ -79,11 +78,9 @@ public sealed class WGCrewDowntimeSystem : EntitySystem
         return _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid)
             && crew.Post?.EntityId is { } home && xform.GridUid == home
             && _readiness.Readiness(home) == WGCrewReadiness.Normal
-            && !_weapons.HasLiveThreat(uid) && !_work.HasJob(uid)
-            && CompOrNull<WGCrewMedicComponent>(uid)?.Patient == null
+            && !_weapons.HasLiveThreat(uid) && !_mobJobs.TryGetActiveJob(uid, out _, out _)
             && CompOrNull<WGCrewPestHunterComponent>(uid)?.Target == null
-            && (CompOrNull<WGCrewBartenderComponent>(uid) is not { } bar || bar.Current == null && bar.Queue.Count == 0)
-            && !EntityManager.System<WGCrewChefSystem>().HasJob(uid)
+            && (CompOrNull<WGCrewBartenderComponent>(uid) is not { } bar || bar.Queue.Count == 0)
             && !_mobJobs.Unsettled(uid);
     }
 

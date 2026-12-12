@@ -1,4 +1,4 @@
-using Content.Server._WG.Traders;
+using Content.Server._WG.Numob;
 
 namespace Content.Server.NPC.HTN;
 

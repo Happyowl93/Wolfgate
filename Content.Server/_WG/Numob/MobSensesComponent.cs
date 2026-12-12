@@ -23,6 +23,10 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float StealthThreshold = 0.5f;
 
+    /// <summary>Hold targets in unsafe air or pending blast areas instead of pursuing them.</summary>
+    [DataField]
+    public bool SafePursuit;
+
     /// <summary>Which allies hear the mob's alert.</summary>
     [DataField]
     public MobAlertMode AlertMode;

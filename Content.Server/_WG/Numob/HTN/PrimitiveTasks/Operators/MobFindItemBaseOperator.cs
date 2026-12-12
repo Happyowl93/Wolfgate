@@ -9,11 +9,12 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// Base of the operators that pick an item for the mob to fetch or use: puts it and its position on the blackboard,
 /// and has the mob skip an item it never got hold of when the plan fails, not when a better plan cuts it off.
 /// </summary>
-public abstract partial class MobFindItemBaseOperator : MobOperator
+public abstract partial class MobFindItemBaseOperator : Errands.MobReservationOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
+    protected override string TargetKey => Key;
 
-    protected IEntityManager EntManager => _entManager;
+    protected override bool NeedsClaim(EntityUid owner, EntityUid target) =>
+        !Items.IsCarried(owner, target) && Errands.Claimant(target) != owner;
 
     protected MobItemUseSystem Items { get; private set; } = default!;
 
@@ -42,7 +43,7 @@ public abstract partial class MobFindItemBaseOperator : MobOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!TryFind(owner, out var item))
+        if (!TryFind(owner, out var item) || NeedsClaim(owner, item) && Errands.ClaimedByOther(owner, item))
             return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
 
         return Task.FromResult<(bool, Dictionary<string, object>?)>((true, new Dictionary<string, object>

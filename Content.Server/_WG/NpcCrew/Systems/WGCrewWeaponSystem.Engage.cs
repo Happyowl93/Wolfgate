@@ -19,13 +19,11 @@ public sealed partial class WGCrewWeaponSystem
 {
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
-    [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private MobSquadSystem _squads = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private Robust.Shared.Timing.IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _xformSystem = default!;
     [Dependency] private MobSensesSystem _senses = default!;
-    [Dependency] private MobGrenadeSystem _grenades = default!;
 
     /// <summary>How far a crewman sees for the crew's own checks: a stranger in sight, a theft, a body.</summary>
     public const float SightRange = 10f;
@@ -90,7 +88,7 @@ public sealed partial class WGCrewWeaponSystem
         var muster = _squads.GetRally(uid);
         if (muster != MobSquadRallyPosture.None)
             hold = WGCrewEngage.Brace;
-        if (crew is { Pursues: false } || HasAir(uid) && !HasAir(target) || _grenades.BlastHeld(target))
+        if (crew is { Pursues: false } || _senses.UnsafePursuit(uid, target))
             return hold;
         if (muster != MobSquadRallyPosture.None)
             return muster == MobSquadRallyPosture.Push ? WGCrewEngage.Engage : hold;
@@ -144,12 +142,6 @@ public sealed partial class WGCrewWeaponSystem
                && EntityManager.System<WGCrewObjectiveSystem>().IsRaiding(post.EntityId, crew.Group, grid);
     }
 
-    /// <summary>Whether a mob needs no air, or stands in air numob's EVA would breathe without internals.</summary>
-    private bool HasAir(EntityUid mob)
-    {
-        return _eva.IsImmune(mob) || _eva.InBreathableAir(mob, CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? 1f);
-    }
-
     /// <summary>Station operators leave their job only to defend themselves against a personal attacker.</summary>
     public bool IsStationCrew(EntityUid uid) => TryComp<WGCrewComponent>(uid, out var crew)
         && (crew.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery
@@ -160,7 +152,6 @@ public sealed partial class WGCrewWeaponSystem
     /// stealthed to him (<see cref="MobSensesSystem.IsStealthed"/>, unless revealed) is not seen, unless
     /// <paramref name="ignoreStealth"/>.
     /// </summary>
-    public bool CanSee(EntityUid uid, EntityUid target, bool ignoreStealth = false) => !TerminatingOrDeleted(target)
-        && (ignoreStealth || !_senses.IsStealthed(target, CompOrNull<MobSensesComponent>(uid)?.StealthThreshold ?? WGCrewStealthSystem.StealthThreshold))
-        && _senses.CanSeeEntity(uid, target, SightRange);
+    public bool CanSee(EntityUid uid, EntityUid target, bool ignoreStealth = false) =>
+        _senses.SeesVisitor(uid, target, SightRange, WGCrewStealthSystem.StealthThreshold, ignoreStealth);
 }

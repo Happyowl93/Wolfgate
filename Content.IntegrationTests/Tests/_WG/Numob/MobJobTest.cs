@@ -33,6 +33,18 @@ public sealed class MobJobTest
             var protos = server.ResolveDependency<IPrototypeManager>();
             var problems = new List<string>();
             var used = new HashSet<string>();
+            var requirements = server.System<NumobRequirementsSystem>();
+            requirements.CheckJobs(problems);
+            var air = jobs.Jobs["MobEva"];
+            foreach (var stage in new[] { "SafeAir", "Spare", "Refill" })
+            {
+                Assert.That(requirements.CanRunJob("WGCrewCompound", air, stage), Is.True);
+                Assert.That(requirements.CanRunJob("WGCrewDutyCompound", air, stage), Is.False);
+            }
+
+            foreach (var job in jobs.Jobs.Values)
+                Assert.That(requirements.CanRunJob("WGNumobJobCompound", job, job.Stages.First(s => s != MobJobSystem.Idle)),
+                    Is.True, $"No shared category for {job.JobName}.");
 
             void CheckJob(string compound, string job, IEnumerable<string> stages)
             {

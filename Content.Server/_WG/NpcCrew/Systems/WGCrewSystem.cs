@@ -177,15 +177,12 @@ public sealed partial class WGCrewSystem : EntitySystem
     {
         if (args.Cancelled || !TryComp<WGCrewComponent>(ent.Owner, out var crew)
             || !args.Damage.AnyPositive()
-            || args.Origin is not { } source
-            || source == ent.Owner
-            || TerminatingOrDeleted(source))
+            || !_numob.TryAttacker(ent.Owner, args.Origin, out var attacker))
         {
             return;
         }
 
         // A mounted gun or a blast is not somebody to go after; the ship it came from is answered as a ship.
-        var attacker = _numob.Attacker(source);
         if (!Remember(ent.Owner, attacker, struck: true))
             return;
 

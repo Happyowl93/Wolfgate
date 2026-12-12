@@ -52,8 +52,10 @@
   - WGMobCivilian
   root: WGCivilianCompound
   always: true
+  expectedJobs: [ Rounds ]
   traits:
   - WGCivilianBody
+  - WGShelter
 
 - type: mobTrait
   id: WGCivilianBody
@@ -102,11 +104,6 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGNumobSitCompound
-    - !type:HTNPrimitiveTask
-      operator: !type:MobConsumeOperator
-        key: Meal
-    - !type:HTNCompoundTask
-      task: WGNumobBinCompound
   # No seat free: standing.
   - preconditions:
     - !type:MobHoldingPrecondition
@@ -215,12 +212,6 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGNumobSitCompound
-    - !type:HTNPrimitiveTask
-      operator: !type:MobWaitOperator
-        min: 20
-        max: 60
-    - !type:HTNPrimitiveTask
-      operator: !type:MobEndBreakOperator
   # On a break with nothing left to do on it: over.
   - preconditions:
     - !type:MobOffDutyPrecondition
@@ -243,6 +234,8 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobConsumeOperator
         key: Meal
+    - !type:HTNCompoundTask
+      task: WGNumobBinCompound
 
 # Sit down in a free seat: the one place the break seat rules live. WGPlaceSeat leaves beds and operating tables out;
 # a seat at a helm or a gun console is a pilot's or a gunner's, whose seat claims outrank a sitter's.
@@ -261,6 +254,30 @@
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
       operator: !type:MobSitOperator
+    - !type:HTNCompoundTask
+      task: WGNumobSeatedCompound
+
+- type: htnCompound
+  id: WGNumobSeatedCompound
+  branches:
+  - preconditions:
+    - !type:MobHoldingPrecondition
+      key: Meal
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobConsumeOperator
+        key: Meal
+    - !type:HTNCompoundTask
+      task: WGNumobBinCompound
+  - preconditions:
+    - !type:MobOffDutyPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 20
+        max: 60
+    - !type:HTNPrimitiveTask
+      operator: !type:MobEndBreakOperator
 
 # Rubbish in hand into the nearest bin, up out of the seat first; that ends a break. With no bin, the break ends anyway.
 - type: htnCompound
@@ -277,14 +294,12 @@
         targetKey: PlaceCoordinates
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
-      operator: !type:MobUseOnOperator
-        key: Meal
-        anyHeld: true
-        targetKey: Place
-        optional: true
-        reject: 60
+      operator: !type:MobDisposeMealOperator
     - !type:HTNPrimitiveTask
       operator: !type:MobEndBreakOperator
   - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobDisposeMealOperator
+        bin: false
     - !type:HTNPrimitiveTask
       operator: !type:MobEndBreakOperator

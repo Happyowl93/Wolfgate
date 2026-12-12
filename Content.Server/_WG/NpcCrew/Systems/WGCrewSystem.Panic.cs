@@ -8,7 +8,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>
 /// Crew who never fight panic through numob: the <see cref="ShelterTrait"/> gives them a wary state that an alarm
 /// startles at its culprit, morale's flight runs them off with a cry (the trait's flee barks), and once out of reach
-/// they cower (<c>WGCrewCowerOperator</c>) until it calms. An alarm is a ship alert, a security incident, a stranger
+/// they cower (<c>MobCowerOperator</c>) until it calms. An alarm is a ship alert, a security incident, a stranger
 /// seen aboard or the crew's answer to an attack (<see cref="AnswerAttack"/>).
 /// </summary>
 public sealed partial class WGCrewSystem
@@ -16,7 +16,7 @@ public sealed partial class WGCrewSystem
     [Dependency] private MobWarySystem _wary = default!;
 
     /// <summary>The numob trait of a crewman who never fights, added for <see cref="MobEngagement.Never"/>.</summary>
-    public static readonly ProtoId<MobTraitPrototype> ShelterTrait = "WGCrewShelter";
+    public static readonly ProtoId<MobTraitPrototype> ShelterTrait = "WGShelter";
 
     private void InitializePanic()
     {

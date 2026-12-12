@@ -299,7 +299,7 @@ public sealed partial class WGCrewWorkSystem
     {
         if (TerminatingOrDeleted(machine))
         {
-            _jobs.Remove(mob);
+            EndJob(mob, job);
             return true;
         }
 
@@ -316,7 +316,7 @@ public sealed partial class WGCrewWorkSystem
             {
                 if (!Load((machine, reactor), job.Target))
                     _hands.TryDrop(mob, job.Target);
-                _jobs.Remove(mob);
+                EndJob(mob, job);
                 return true;
             }
 
@@ -333,7 +333,7 @@ public sealed partial class WGCrewWorkSystem
         }
 
         Start(machine, mob);
-        _jobs.Remove(mob);
+        EndJob(mob, job);
         return true;
     }
 

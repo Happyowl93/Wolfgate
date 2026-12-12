@@ -8,24 +8,14 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobWorkOpeningCompound
-  # A crewman who never fights (WGCrewSystem.ShelterTrait) panics through numob's wariness: an alarm or a stranger
-  # sends him running from the threat (morale's flee), then he cowers on the deck until the hold wears off.
+  # Lack of breathable air takes precedence over ordinary duty and combat.
   - preconditions:
-    - !type:WGCrewWaryPrecondition
-      states:
-      - Flee
+    - !type:MobJobPrecondition
+      job: MobEva
+      stages: [ SafeAir, Spare ]
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
-      task: WGNumobFleeCompound
-  - preconditions:
-    - !type:WGCrewWaryPrecondition
-      states:
-      - Hold
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewCowerOperator
+      task: WGNumobAirErrandCompound
   # Sent to take someone alive: that comes before any other fight.
   - preconditions:
     - !type:MobCommandPrecondition
@@ -33,26 +23,9 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewGrabCompound
-  # Numob's rearming (WGNumobRearmCompound), in a fight his rules allow: a dry drawn gun back into its slot and the
-  # next best weapon out, and with nothing in hand or slot a loaded gun from nearby, else something that swings.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    - !type:MobMayFightPrecondition
-    tasks:
+  - tasks:
     - !type:HTNCompoundTask
-      task: WGNumobRearmCompound
-  # A fight his rules allow, or one an attack command sends him to even where they would not. Grenades round a held
-  # corner, reloads (carried magazines included) and medicine are WGNumobCombatCompound's.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    - !type:MobMayFightPrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobDrawWeaponOperator
-    - !type:HTNCompoundTask
-      task: WGNumobCombatCompound
+      task: WGNumobFightCompound
   # Numob's duty layer, between fights: a command to go somewhere or hold a place, his squad's rally (to his place at
   # the rally point with his weapon drawn, covering the way in) and, for a hostile known aboard that he may not go
   # after, weapon up covering its approach (overwatch).
@@ -73,6 +46,14 @@
       operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewMedicCompound
+  # A non-urgent refill waits for the medic's patient.
+  - preconditions:
+    - !type:MobJobPrecondition
+      job: MobEva
+      stages: [ Refill ]
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobAirErrandCompound
   # Stripped of his own clothes or kit (surgery, a looter, a death): he fetches each piece back and puts it on
   # (WGCrewOutfitSystem), before any work that may need the suit.
   - tasks:
@@ -149,21 +130,10 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewJanitorCompound
-  # Bartender: serve the orders and collect the empties (bartender.yml).
-  - preconditions:
-    - !type:KeyEqualsPrecondition
-      key: WGCrewDuty
-      value: Bartender
-    tasks:
+  # Routine providers select eligible staff when assigning orders.
+  - tasks:
     - !type:HTNCompoundTask
-      task: WGCrewBartenderCompound
-  - preconditions:
-    - !type:KeyEqualsPrecondition
-      key: WGCrewDuty
-      value: Chef
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewChefCompound
+      task: WGNumobJobRoutineCompound
   # Guard, and any duty with nothing to do: stand at the post.
   - tasks:
     - !type:HTNCompoundTask
@@ -183,32 +153,12 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobJobStepOperator
         job: Grab
-  # Up to them, or to the chair with them in tow, and the step (WGCrewGrabberSystem's Act): strapped in (Towing),
-  # taken in tow once cuffed (Cuffed), the cuffs while they are down (Subdued), or the baton while they stand
-  # (Standing).
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Grab
-      stages:
-      - Towing
-      - Cuffed
-      - Subdued
-      - Standing
-    tasks:
+  - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Grab
-        targetKey: WGCrewGrabDestination
-        # The move paths in planning, and walks a goal across a dock straight.
-        checkPath: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewGrabDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MobJobStepOperator
-        job: Grab
+      operator: !type:MobJobFilterOperator
+        jobs: [ Grab ]
+    - !type:HTNCompoundTask
+      task: WGNumobJobStepsCompound
 
 # Take an available gunnery console, preferably seated.
 - type: htnCompound
@@ -413,6 +363,24 @@
 - type: htnCompound
   id: WGCrewStationsCompound
   branches:
+# At battle stations the on-sight hands draw (WGCrewReadinessSystem.StandsToArms); the rest keep weapons stowed.
+  - preconditions:
+    - !type:WGCrewAtStationsPrecondition
+      arms: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobDrawWeaponOperator
+    - !type:HTNCompoundTask
+      task: WGCrewStationPostCompound
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHolsterWeaponOperator
+    - !type:HTNCompoundTask
+      task: WGCrewStationPostCompound
+
+- type: htnCompound
+  id: WGCrewStationPostCompound
+  branches:
   - preconditions:
     - !type:KeyExistsPrecondition
       key: WGCrewPost
@@ -420,34 +388,16 @@
       targetKey: WGCrewPost
       rangeKey: WGCrewPostLeaveRange
     tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewStationsArmsCompound
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewPost
         rangeKey: WGCrewPostRange
         removeKeyOnFinish: false
   - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewStationsArmsCompound
     - !type:HTNPrimitiveTask
       operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
-
-# At battle stations the on-sight hands draw (WGCrewReadinessSystem.StandsToArms); the rest keep weapons stowed.
-- type: htnCompound
-  id: WGCrewStationsArmsCompound
-  branches:
-  - preconditions:
-    - !type:WGCrewAtStationsPrecondition
-      arms: true
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobDrawWeaponOperator
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
 
 # Wait or patrol near the assigned post.
 - type: htnCompound
@@ -465,6 +415,9 @@
         targetKey: WGCrewPost
         rangeKey: WGCrewPostRange
         removeKeyOnFinish: false
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobRouteCompound
   # A guard's next leg of his round: numob's patrol, with the point from WGCrewRoutineSystem, which makes it the
   # point he stands at until the next.
   - preconditions:

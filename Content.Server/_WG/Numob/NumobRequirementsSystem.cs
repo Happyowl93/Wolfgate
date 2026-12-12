@@ -56,12 +56,15 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
 
             // A family matched by a whitelist of components can count on its members having them.
             var components = _numob.TraitComponents(family);
+            components.Add("Numob");
             if (family.Whitelist?.Components is { } names)
                 components.UnionWith(names);
             AddParentComponents(family, components);
             CheckRoot(root, components, problems, $"Mob family {family.ID}");
         }
 
+        if (_jobs.Jobs.Count > 0)
+            CheckJobs(problems);
         return problems;
     }
 

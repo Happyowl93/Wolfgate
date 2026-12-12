@@ -18,10 +18,6 @@ public sealed partial class MobUseOnOperator : MobOperator
     [DataField]
     public string Key = NumobBlackboard.Item;
 
-    /// <summary>When the mob doesn't hold the thing under the key, it uses whatever else it holds.</summary>
-    [DataField]
-    public bool AnyHeld;
-
     /// <summary>Blackboard key of what the thing is used on.</summary>
     [DataField]
     public string TargetKey = NumobBlackboard.ErrandTarget;
@@ -75,14 +71,6 @@ public sealed partial class MobUseOnOperator : MobOperator
         if (blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager) && !_entManager.Deleted(item)
             && _hands.IsHolding(owner, item, out _))
             return item;
-
-        if (!AnyHeld)
-            return null;
-
-        foreach (var held in _hands.EnumerateHeld(owner))
-        {
-            return held;
-        }
 
         return null;
     }

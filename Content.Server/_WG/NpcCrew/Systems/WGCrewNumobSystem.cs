@@ -50,7 +50,10 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     {
         args.Traits.Add(WGCrewSkills.Of(ent.Comp).Trait);
         if (_crew.GetEngagement(ent) == MobEngagement.Never)
+        {
             args.Traits.Add(WGCrewSystem.ShelterTrait);
+            args.Traits.Add("WGCrewShelter");
+        }
     }
 
     /// <summary>

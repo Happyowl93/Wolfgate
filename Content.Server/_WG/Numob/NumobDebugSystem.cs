@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using System.Linq;
 using System.Text;
 using Content.Server.Administration.Managers;
@@ -64,6 +65,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private sealed class PlanWatch
     {
         public HTNPlan? Plan;
+        public Dictionary<(string Compound, int Branch), string>? Rejected;
         public readonly List<string> Records = new();
     }
 
@@ -410,16 +412,12 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 if (effects == null)
                     continue;
 
-                foreach (var (key, value) in effects)
-                {
-                    if (value is not string text || !key.StartsWith("MobJob", StringComparison.Ordinal))
-                        continue;
-
-                    if (key.EndsWith("Job", StringComparison.Ordinal))
-                        name ??= text;
-                    else if (key.Contains("Stage", StringComparison.Ordinal))
-                        planned ??= text;
-                }
+                if (effects.TryGetValue(NumobBlackboard.JobStep, out var jobName)
+                    || effects.TryGetValue(NumobBlackboard.JobGoal, out jobName))
+                    name ??= jobName as string;
+                if (effects.TryGetValue(NumobBlackboard.JobStage, out var jobStage)
+                    || effects.TryGetValue(NumobBlackboard.JobGoalStage, out jobStage))
+                    planned ??= jobStage as string;
             }
         }
 
@@ -513,15 +511,38 @@ public sealed partial class NumobDebugSystem : EntitySystem
     /// <summary>Starts or stops recording how the mob's plans are chosen and end. Off for every mob by default.</summary>
     public void Watch(EntityUid mob, bool watch)
     {
+        if (!TryComp<HTNComponent>(mob, out var htn))
+            return;
+
         if (!watch)
+        {
             _watched.Remove(mob);
+            htn.Blackboard.Remove<bool>(NumobBlackboard.Watch);
+        }
         else if (!_watched.ContainsKey(mob))
-            _watched[mob] = new PlanWatch { Plan = CompOrNull<HTNComponent>(mob)?.Plan };
+        {
+            htn.Blackboard.SetValue(NumobBlackboard.Watch, true);
+            _watched[mob] = new PlanWatch { Plan = htn.Plan };
+        }
+    }
+
+    /// <summary>Attach the accepted planner's observations to the watched actor.</summary>
+    internal void Planned(EntityUid mob, Dictionary<(string Compound, int Branch), string> rejected)
+    {
+        if (_watched.TryGetValue(mob, out var watch))
+            watch.Rejected = rejected;
+    }
+
+    /// <summary>Record why a plan was interrupted, including the new owner of a displaced claim.</summary>
+    internal void Interrupted(EntityUid mob, string reason, EntityUid? claimant)
+    {
+        if (_watched.TryGetValue(mob, out var watch))
+            Record(watch, Loc.GetString(reason, ("owner", claimant?.ToString() ?? string.Empty)));
     }
 
     /// <summary>
     /// Explains the mob's choice: on the path to its running task, each branch tried before the one taken and the first
-    /// condition that holds it back, checked now against its blackboard; then what was recorded while watched.
+    /// condition that held it back during planning; then what was recorded while watched.
     /// </summary>
     public string Explain(EntityUid mob)
     {
@@ -615,45 +636,19 @@ public sealed partial class NumobDebugSystem : EntitySystem
     /// <summary>Appends why each branch of the compound before <paramref name="chosen"/> was passed over; all of them when it is negative.</summary>
     private void AppendBranches(StringBuilder text, NPCBlackboard blackboard, string compound, int chosen)
     {
-        if (!_proto.TryIndex<HTNCompoundPrototype>(compound, out var proto))
-            return;
-
-        var end = chosen < 0 ? proto.Branches.Count : Math.Min(chosen, proto.Branches.Count);
-        for (var i = 0; i < end; i++)
+        if (_watched.TryGetValue(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var watch)
+            && watch.Rejected is { } rejected)
         {
-            var unmet = FirstUnmet(proto.Branches[i], blackboard);
-            text.Append('\n').Append(unmet == null
-                ? Loc.GetString("numob-debug-why-unplanned", ("compound", Short(compound)), ("branch", i + 1))
-                : Loc.GetString("numob-debug-why-unmet", ("compound", Short(compound)), ("branch", i + 1), ("condition", unmet)));
+            foreach (var (key, node) in rejected)
+            {
+                if (key.Compound == compound && (chosen < 0 || key.Branch < chosen))
+                    text.Append('\n').Append(Loc.GetString("numob-debug-why-unmet",
+                        ("compound", Short(compound)), ("branch", key.Branch + 1), ("condition", node)));
+            }
         }
 
         if (chosen >= 0)
             text.Append('\n').Append(Loc.GetString("numob-debug-why-took", ("compound", Short(compound)), ("branch", chosen + 1)));
-    }
-
-    /// <summary>The first of the branch's own conditions that doesn't hold on the blackboard, by node name, or null.</summary>
-    private string? FirstUnmet(HTNBranch branch, NPCBlackboard blackboard)
-    {
-        foreach (var condition in branch.Preconditions)
-        {
-            var name = condition.GetType().Name.Replace("Precondition", string.Empty);
-            bool met;
-            try
-            {
-                met = condition.IsMet(blackboard);
-            }
-            catch (Exception e)
-            {
-                // Checked outside the planner, a condition may expect planner state; the readout must not break.
-                Log.Debug($"{name} threw outside planning: {e.Message}");
-                met = false;
-            }
-
-            if (!met)
-                return name;
-        }
-
-        return null;
     }
 
     private static string OperatorName(HTNOperator op)

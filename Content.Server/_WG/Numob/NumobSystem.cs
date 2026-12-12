@@ -76,6 +76,10 @@ public sealed partial class NumobSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            EntityManager.System<Content.Server.NPC.Systems.NPCSteeringSystem>().ClearMobSteering();
+        });
 
         SubscribeLocalEvent<NumobComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<NumobComponent, MapInitEvent>(OnMapInit);
@@ -843,6 +847,17 @@ public sealed partial class NumobSystem : EntitySystem
         return _map.TryFindGridAt(point, out var grid, out _)
             ? _transform.ToCoordinates(grid, point)
             : _transform.ToCoordinates(point);
+    }
+
+    /// <summary>Resolve an outside source once, excluding environmental, deleted and self damage.</summary>
+    public bool TryAttacker(EntityUid victim, EntityUid? origin, out EntityUid attacker)
+    {
+        attacker = default;
+        if (origin is not { } source || source == victim || TerminatingOrDeleted(source))
+            return false;
+
+        attacker = Attacker(source);
+        return attacker != victim && !TerminatingOrDeleted(attacker);
     }
 
     /// <summary>The mob behind a damage origin: the holder of a gun or tool, else the origin itself.</summary>

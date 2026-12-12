@@ -158,8 +158,21 @@ public sealed partial class MobSensesSystem
             return;
 
         var now = _timing.CurTime;
+        // One upper bound per tick, including traits with unusually long hearing.
+        if (_hearingSample != now)
+        {
+            _hearingSample = now;
+            _hearingRange = 0f;
+            var listeners = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent>();
+            while (listeners.MoveNext(out _, out var listenerSenses, out _))
+                _hearingRange = MathF.Max(_hearingRange, listenerSenses.HearingRange);
+        }
+
+        if (_hearingRange <= 0f)
+            return;
+
         _hearers.Clear();
-        _lookup.GetEntitiesInRange(origin, MaxHearing * loudness, _hearers);
+        _lookup.GetEntitiesInRange(origin, _hearingRange * loudness, _hearers);
         foreach (var (listener, senses) in _hearers)
         {
             // A quiet sound only matters to a mob with no hostile yet.
@@ -345,10 +358,15 @@ public sealed partial class MobSensesSystem
 
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
+        _hearingSample = TimeSpan.MinValue;
         _lit.Clear();
         _soundAt.Clear();
         _sight.Clear();
         _revealed.Clear();
+        _trackedContacts.Clear();
+        _lostContacts.Clear();
+        _nextContacts = TimeSpan.Zero;
+        _advancePaths.Clear();
         _passSight.Clear();
         _allies.Clear();
     }

@@ -49,6 +49,10 @@ public sealed partial class MobItemUseSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _conjured.Clear();
+        });
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);

@@ -8,8 +8,10 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// <see cref="MobWorkBoardSystem.EndBreak"/> tells a break plan to drop. A mob with no shifts passes through it.
 /// </summary>
 [NumobRequires]
-public sealed partial class MobEndBreakOperator : MobOperator
+public sealed partial class MobEndBreakOperator : MobOperator, IMobPlanPurpose
 {
+    MobPlanPurpose IMobPlanPurpose.Purpose => MobPlanPurpose.Break;
+
     private MobWorkBoardSystem _board = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)

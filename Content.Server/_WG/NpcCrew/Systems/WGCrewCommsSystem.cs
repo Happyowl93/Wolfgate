@@ -46,6 +46,7 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ => _incidents.Clear());
         SubscribeLocalEvent<WGCrewRadioComponent, RadioReceiveEvent>(OnReceive);
         SubscribeLocalEvent<WGCrewComponent, MobCommsDeliverEvent>(OnDeliver);
         SubscribeLocalEvent<WGCrewComponent, MobCommsSentEvent>(OnSent);
@@ -121,6 +122,9 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
             return true;
         _incidents[key] = now + TimeSpan.FromSeconds(10);
         crew.NextReport = now + TimeSpan.FromSeconds(10);
+        if (forward && incident == null && TryComp<MobCommsComponent>(sender, out var comms)
+            && comms.NextReport < crew.NextReport)
+            comms.NextReport = crew.NextReport;
         var previous = _report;
         _report = null;
         if (forward)

@@ -1,7 +1,9 @@
 #nullable enable
 using System.Linq;
 using Content.Server._WG.Numob;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Server._WG.Numob.HTN.Preconditions;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -49,6 +51,7 @@ public sealed class NumobTraitSlotTest
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var proto = server.ResolveDependency<IPrototypeManager>();
+        var map = await pair.CreateTestMap();
         var slots = server.System<MobTraitSlotSystem>();
 
         await server.WaitAssertion(() =>
@@ -58,6 +61,21 @@ public sealed class NumobTraitSlotTest
             // Filling again, as a prototype reload does, takes the old branches out first.
             slots.Fill();
             Assert.That(Count(proto), Is.EqualTo(1));
+            var branch = proto.Index<HTNCompoundPrototype>(Slot).Branches.Single(b =>
+                b.Tasks.SingleOrDefault() is HTNCompoundTask { Task: Subtree });
+            var gate = branch.Preconditions.OfType<MobTraitPrecondition>().Single();
+            var board = new NPCBlackboard();
+            foreach (var trait in new[] { "WGTestNumobSlotTrait", "WGTestNumobSlotTraitTwin" })
+            {
+                var mob = server.EntMan.SpawnEntity("WGMobCivilian", map.GridCoords);
+                board.SetValue(NPCBlackboard.Owner, mob);
+                var ai = server.EntMan.GetComponent<NumobComponent>(mob);
+                Assert.That(gate.IsMet(board), Is.False);
+                ai.ActiveTraits.Add(trait);
+                Assert.That(gate.IsMet(board), Is.True);
+                ai.ActiveTraits.Remove(trait);
+                Assert.That(gate.IsMet(board), Is.False);
+            }
         });
 
         await pair.CleanReturnAsync();

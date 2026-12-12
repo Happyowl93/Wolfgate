@@ -55,23 +55,6 @@
   - type: ActiveListener
     range: 6
 
-# Serve orders and collect empties: numob's shared job steps, for the Bartender job. To where the step is done, and
-# WGCrewBartenderSystem's Act there: a glass from the rack and a pour at the next dispenser the order needs (Mix), the
-# drink on the counter in front of the customer or in their hands (Serve), or, with no order, an empty glass off the
-# bar and back on the rack (Collect).
-- type: htnCompound
-  id: WGCrewBartenderCompound
-  branches:
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobJobFilterOperator
-        jobs: [ Bartender ]
-    - !type:HTNCompoundTask
-      task: WGNumobJobStepsCompound
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewIdleCompound
-
 # The menu. A mix is poured as its ingredients and reacts in the glass; each comes from the booze and soda dispensers'
 # stock bottles (BoozeDispenserInventory, SodaDispenserInventory).
 - type: wgCrewDrink

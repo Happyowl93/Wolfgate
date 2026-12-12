@@ -86,10 +86,10 @@ his own attacker, held as a numob grudge (`MobAggroSystem.Grudge`, `WGCrewSystem
 covers anyone, but keeps working; out of sight, numob's memory of him
 (his own sighting, his squad's or a radio report) is all a crewman follows. Only a blow to a crewman himself sends
 him straight after someone he cannot see. Crew who never fight, including the
-cowards a profile's `cowards` chance makes (half the hauler deckhands), panic through numob: the `WGCrewShelter`
-trait (`shelter.yml`) makes them wary, an alarm, a stranger or an attack startles them (`WGCrewSystem.Panic`), and
+cowards a profile's `cowards` chance makes (half the hauler deckhands), share the civilian `WGShelter` trait.
+`WGCrewShelter` adds their bark, an alarm, a stranger or an attack startles them (`WGCrewSystem.Panic`), and
 they run from the threat crying out (morale's flee and its bark), then lie on the deck until the hold wears off
-(`WGCrewCowerOperator`). Off their post's grid crew answer an attacker in sight only when sent
+(`MobCowerOperator`). Off their post's grid crew answer an attacker in sight only when sent
 there, on a job or a raid, or when he is their faction's enemy anyway (a raider carried off); a crewman who only
 defends his ship goes home. Crew never show the SSD sleep icon, and spawn with their suit sensors off, so the crew
 monitoring console lists players rather than every NPC in the sector; a player who takes the suit can turn them on.
@@ -378,8 +378,8 @@ opens, reads and reorders in the Numob behaviour editor:
 - A break (`WGNumobNeedsCompound`), a janitor's tidying (in `WGCrewJanitorCompound`) and getting dressed again are
   built from find, move and act nodes: Numob's errand nodes
   (`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands`) and the crew's own in `WGCrewRedressNodes.cs`. Each branch is gated by what the crewman holds.
-- A grab (`WGCrewGrabCompound`), the chef's dish (`WGCrewChefCompound`), the bartender's order
-  (`WGCrewBartenderCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, in `work.yml`) and a medic's patient
+- A grab (`WGCrewGrabCompound`), the chef's dish and bartender's order
+  (`WGNumobJobRoutineCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, in `work.yml`) and a medic's patient
   (`WGCrewMedicCompound`, in `medics.yml`) keep their job in their system, which says what step it is at (`Stage`),
   where that step is done (`Goal`) and does the step in `Act`. Each system registers as a Numob job (`IMobJob`). One
   branch, gated by `MobJobPrecondition` (`job: Chef`, `stages: [...]`), runs `MobPickJobGoalOperator`, a walk, then
@@ -555,9 +555,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewCowerOperator.cs`](HTN/WGCrewCowerOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewWaryPrecondition.cs`](HTN/WGCrewWaryPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickConsoleOperator.cs`](HTN/WGPickConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTakeConsoleOperator.cs`](HTN/WGTakeConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTargetOnHomeGridCon.cs`](HTN/WGTargetOnHomeGridCon.cs)
@@ -668,6 +666,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGBodyToolTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGBodyToolTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewBartenderTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewBartenderTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.SharedJobs.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.SharedJobs.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.Upkeep.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewLifeTest.Upkeep.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewMedicTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewMedicTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewPostRangeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewPostRangeTest.cs)
@@ -757,6 +756,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Resources/Prototypes/_WG/NpcCrew/mobs.yml`](../../../Resources/Prototypes/_WG/NpcCrew/mobs.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/names.yml`](../../../Resources/Prototypes/_WG/NpcCrew/names.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/navigation.yml`](../../../Resources/Prototypes/_WG/NpcCrew/navigation.yml)
+- [`Resources/Prototypes/_WG/NpcCrew/numob_family.yml`](../../../Resources/Prototypes/_WG/NpcCrew/numob_family.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/profiles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/profiles.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/roles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/roles.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/shelter.yml`](../../../Resources/Prototypes/_WG/NpcCrew/shelter.yml)

@@ -44,23 +44,6 @@
     - recipe: RecipeLoadedBakedPotato
       stock: 2
 
-# Restock the counter with freshly cooked meals: numob's shared job steps, for the Chef job. To where the step is
-# done, and WGCrewChefSystem's Act there: the next ingredient taken out of the stores (Fetch), the ingredients put in
-# the appliance, which starts once they are all in (Load), standing by it while it runs (Cook), the dish picked up
-# where it left it (Collect), and out to the counter with it (Serve).
-- type: htnCompound
-  id: WGCrewChefCompound
-  branches:
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobJobFilterOperator
-        jobs: [ Chef ]
-    - !type:HTNCompoundTask
-      task: WGNumobJobStepsCompound
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewIdleCompound
-
 # A galley's pantry: a freezer the chef cooks from, slowly restocked with his menu's ingredients while he works.
 - type: entity
   parent: CrateFreezer

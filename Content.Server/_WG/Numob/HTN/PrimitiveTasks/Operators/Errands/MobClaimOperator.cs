@@ -29,24 +29,33 @@ public abstract partial class MobReservationOperator : MobOperator
         _claimedKey = $"{TargetKey}Claimed";
     }
 
+    protected virtual bool NeedsClaim(EntityUid owner, EntityUid target) => true;
+
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        if (Reserve && blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntManager)
-            && Errands.TryClaim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, Purpose, ClaimPriority, Duration))
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!Reserve || !blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntManager))
+            return;
+
+        if (!NeedsClaim(owner, target))
+            blackboard.SetValue(_claimedKey, EntityUid.Invalid);
+        else if (Errands.TryClaim(owner, target, Purpose, ClaimPriority, Duration))
             blackboard.SetValue(_claimedKey, target);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        return !Reserve || blackboard.ContainsKey(_claimedKey) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
+        return !Reserve || blackboard.TryGetValue<EntityUid>(_claimedKey, out var target, EntManager)
+            && (target == EntityUid.Invalid || Errands.Owns(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, Purpose, 0))
+            ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         base.PlanShutdown(blackboard);
-        if (Reserve && blackboard.TryGetValue<EntityUid>(_claimedKey, out var target, EntManager))
-            Errands.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target);
+        if (Reserve && blackboard.TryGetValue<EntityUid>(_claimedKey, out var target, EntManager) && target != EntityUid.Invalid)
+            Errands.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, 0);
 
         blackboard.Remove<EntityUid>(_claimedKey);
     }

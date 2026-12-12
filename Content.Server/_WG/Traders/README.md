@@ -48,8 +48,6 @@ so they resell for no more, and each sale is recorded as service use.
 
 ### Server
 
-- [`Content.Server/_WG/Traders/HTNPlanFailedComponent.cs`](HTNPlanFailedComponent.cs)
-- [`Content.Server/_WG/Traders/HTNSystem.PlanFailure.cs`](HTNSystem.PlanFailure.cs)
 - [`Content.Server/_WG/Traders/IdCardOwnerSystem.cs`](IdCardOwnerSystem.cs)
 - [`Content.Server/_WG/Traders/TraderDevourSystem.cs`](TraderDevourSystem.cs)
 - [`Content.Server/_WG/Traders/TraderEvents.cs`](TraderEvents.cs)
@@ -119,6 +117,7 @@ so they resell for no more, and each sale is recorded as service use.
 - [`Resources/Prototypes/_WG/Traders/fuel_technician.yml`](../../../Resources/Prototypes/_WG/Traders/fuel_technician.yml)
 - [`Resources/Prototypes/_WG/Traders/htn.yml`](../../../Resources/Prototypes/_WG/Traders/htn.yml)
 - [`Resources/Prototypes/_WG/Traders/numob.yml`](../../../Resources/Prototypes/_WG/Traders/numob.yml)
+- [`Resources/Prototypes/_WG/Traders/numob_family.yml`](../../../Resources/Prototypes/_WG/Traders/numob_family.yml)
 - [`Resources/Prototypes/_WG/Traders/parcel.yml`](../../../Resources/Prototypes/_WG/Traders/parcel.yml)
 - [`Resources/Prototypes/_WG/Traders/salvage_trader.yml`](../../../Resources/Prototypes/_WG/Traders/salvage_trader.yml)
 - [`Resources/Prototypes/_WG/Traders/shipyard_dealer.yml`](../../../Resources/Prototypes/_WG/Traders/shipyard_dealer.yml)
@@ -156,7 +155,6 @@ so they resell for no more, and each sale is recorded as service use.
 - [`Content.Server/KillTracking/KillTrackerComponent.cs`](../../KillTracking/KillTrackerComponent.cs): not saved; its class keys can't be YAML keys, so it failed the ship copy
 - [`Content.Server/NPC/Components/NPCRetaliationComponent.cs`](../../NPC/Components/NPCRetaliationComponent.cs): not saved; missing attackers collide as "invalid" keys and fail the ship copy
 - [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
-  - log once and back off instead of rethrowing, which ended the loop for every NPC.
   - one broken NPC must not take the whole update loop down with it.
   - NPCs from a loaded grid need their blackboard Owner set on startup
 - [`Content.Shared/_Shitmed/Body/Part/BodyPartAppearanceComponent.cs`](../../../Content.Shared/_Shitmed/Body/Part/BodyPartAppearanceComponent.cs): saved as layerType; "type" is the key the save uses for the component itself, so it failed

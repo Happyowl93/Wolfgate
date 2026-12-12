@@ -53,7 +53,12 @@ public sealed partial class MobGrenadeOperator : MobOperator
     [DataField]
     public float MinFuse = 1.5f;
 
-    private MobGrenadeRules Rules => new(BlastRadius, MaxRange, ThrowRange, LandNear, MinUnseen, GroupCooldown, MinFuse);
+    private MobGrenadeRules Rules(EntityUid owner)
+    {
+        var tuning = _entManager.GetComponentOrNull<MobGrenadeComponent>(owner);
+        return new MobGrenadeRules(BlastRadius, MaxRange, ThrowRange, LandNear,
+            tuning?.MinUnseen ?? MinUnseen, tuning?.GroupCooldown ?? GroupCooldown, MinFuse);
+    }
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -75,7 +80,7 @@ public sealed partial class MobGrenadeOperator : MobOperator
             item = found;
         }
 
-        if (!_grenades.TryPlan(owner, Rules, out var grenade, out var target, out var at, grenadeItem: item))
+        if (!_grenades.TryPlan(owner, Rules(owner), out var grenade, out var target, out var at, grenadeItem: item))
             return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
 
         return Task.FromResult<(bool, Dictionary<string, object>?)>((true, new Dictionary<string, object>
@@ -97,7 +102,7 @@ public sealed partial class MobGrenadeOperator : MobOperator
             || !blackboard.TryGetValue<EntityCoordinates>(AtKey, out var at, _entManager))
             return;
 
-        _grenades.Ready(owner, grenade, target, at, Rules, position);
+        _grenades.Ready(owner, grenade, target, at, Rules(owner), position);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

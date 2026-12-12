@@ -52,6 +52,21 @@
         - !type:HTNCompoundTask
           task: WGNumobOpeningCompound
 
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSurvivalCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobFightCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobClosingCompound
+
+- type: htnCompound
+  id: WGNumobSurvivalCompound
+  branches:
     - preconditions:
         - !type:MobDormantPrecondition
       tasks:
@@ -89,12 +104,17 @@
         - !type:HTNCompoundTask
           task: WGNumobWaryCompound
 
-    - tasks:
+- type: htnCompound
+  id: WGNumobFightCompound
+  branches:
+    - preconditions:
+        - !type:MobCommandPrecondition
+          fight: true
+        - !type:MobMayFightPrecondition
+      tasks:
         - !type:HTNCompoundTask
           task: WGNumobRearmCompound
 
-    # A command that forbids the fight keeps it out even when the command's own move can't plan. A mob with draw
-    # slots takes its weapon out of them first.
     - preconditions:
         - !type:MobCommandPrecondition
           fight: true
@@ -104,10 +124,6 @@
           operator: !type:MobDrawWeaponOperator
         - !type:HTNCompoundTask
           task: WGNumobCombatCompound
-
-    - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobClosingCompound
 
 # Stow empty weapons and find replacements.
 - type: htnCompound
@@ -158,6 +174,9 @@
 - type: htnCompound
   id: WGNumobHazardCompound
   branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFreeOperator
     - preconditions:
         - !type:MobInHazardPrecondition
           burningOnSafe: true
@@ -259,6 +278,16 @@
         - !type:HTNCompoundTask
           task: WGNumobSlotDuty
 
+- type: htnCompound
+  id: WGNumobAirErrandCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobJobFilterOperator
+        jobs: [ MobEva ]
+    - !type:HTNCompoundTask
+      task: WGNumobJobStepsCompound
+
 # Run the mob's jobs a category at a time (MobJobCategory): emergencies, duty, its own needs, then routine work;
 # priority orders jobs within a category. A root that wants a category in another slot lists that category's compound
 # there instead of this one.
@@ -341,6 +370,7 @@
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
+            pathfindInPlanning: false
             targetKey: JobDestination
             rangeKey: JobRange
 
@@ -531,6 +561,10 @@
 - type: htnCompound
   id: WGNumobCombatCompound
   branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFreeOperator
+            combat: true
     - preconditions:
         - !type:MobSquadRolePrecondition
           role: FallBack
@@ -563,6 +597,7 @@
     - preconditions:
         - !type:MobHurtPrecondition
           above: 0.35
+          underFire: true
         - !type:MobMayTreatPrecondition
       tasks:
         - !type:HTNCompoundTask
@@ -571,6 +606,7 @@
     - preconditions:
         - !type:MobHurtPrecondition
           above: 0.2
+          underFire: false
         - !type:MobUnderFirePrecondition
           invert: true
         - !type:MobMayTreatPrecondition
@@ -1505,6 +1541,10 @@
   id: WGNumobIdleCompound
   branches:
     - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobRouteCompound
+
+    - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:WaitOperator
             key: IdleTime
@@ -1763,29 +1803,6 @@
   id: WGNumobBeforeMeleeCompound
   branches:
     - preconditions:
-        - !type:BuckledPrecondition
-          isBuckled: true
-      tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:UnbuckleOperator
-            shutdownState: TaskFinished
-
-    - preconditions:
-        - !type:PulledPrecondition
-          isPulled: true
-      tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:UnPullOperator
-            shutdownState: TaskFinished
-
-    - preconditions:
-        - !type:InContainerPrecondition
-          isInContainer: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: EscapeCompound
-
-    - preconditions:
         - !type:ActiveHandComponentPrecondition
             components:
               - type: MeleeWeapon
@@ -1821,16 +1838,6 @@
             rangeKey: MeleeRange
         - !type:HTNCompoundTask
           task: WGNumobMeleeFootworkCompound
-        - !type:HTNPrimitiveTask
-          operator: !type:MeleeOperator
-            targetKey: Target
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: Target
-            - !type:TargetInRangePrecondition
-              targetKey: Target
-              # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
-              rangeKey: MobMeleeSwingRange
 
 # Footwork before the swing, for a mob that has it.
 - type: htnCompound
@@ -1844,6 +1851,24 @@
         - !type:HTNPrimitiveTask
           operator: !type:MeleeFootworkOperator
 
+        - !type:HTNCompoundTask
+          task: WGNumobSwingCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSwingCompound
+
+- type: htnCompound
+  id: WGNumobSwingCompound
+  branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:NoOperator
+          operator: !type:MeleeOperator
+            targetKey: Target
+          preconditions:
+            - !type:KeyExistsPrecondition
+              key: Target
+            - !type:TargetInRangePrecondition
+              targetKey: Target
+              # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
+              rangeKey: MobMeleeSwingRange

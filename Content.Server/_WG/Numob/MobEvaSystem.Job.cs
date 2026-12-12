@@ -102,6 +102,10 @@ public sealed partial class MobEvaSystem : IMobJob
 
     private void InitializeJob()
     {
+        SubscribeLocalEvent<MobEvaComponent, Robust.Shared.Player.PlayerAttachedEvent>(
+            (Entity<MobEvaComponent> ent, ref Robust.Shared.Player.PlayerAttachedEvent _) => EndErrand(ent));
+        SubscribeLocalEvent<MobEvaComponent, MobStandDownEvent>(
+            (Entity<MobEvaComponent> ent, ref MobStandDownEvent _) => EndErrand(ent));
         SubscribeLocalEvent<MobEvaComponent, ComponentShutdown>((uid, eva, _) => EndErrand((uid, eva)));
     }
 
@@ -287,6 +291,8 @@ public sealed partial class MobEvaSystem : IMobJob
         if (eva.Errand == MobEvaStage.Spare && eva.Source is { } tank)
             _errands.Release(ent, tank);
 
+        eva.ErrandRevision++;
+        _jobs.Invalidate(ent);
         eva.Errand = MobEvaStage.None;
         eva.Source = null;
         eva.Destination = default;
@@ -295,6 +301,7 @@ public sealed partial class MobEvaSystem : IMobJob
     private void StartErrand(Entity<MobEvaComponent> ent, MobEvaStage stage, EntityCoordinates destination, EntityUid? source)
     {
         var eva = ent.Comp;
+        _jobs.Invalidate(ent);
         eva.Errand = stage;
         eva.Destination = destination;
         eva.Source = source;

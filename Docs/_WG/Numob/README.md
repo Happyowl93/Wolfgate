@@ -113,8 +113,8 @@ events, commands and jobs; numob never refers to them.
    branch needs components, so a mob only does what its traits gave it.
 6. A trait can add behaviour without a root of its own: its `slots` put subtrees into the empty slot compounds the
    shared layers run (`WGNumobSlotReflex`, `WGNumobSlotCombat`, `WGNumobSlotDuty`, `WGNumobSlotIdle`;
-   `MobTraitSlotSystem`). A slot subtree runs only for mobs with the components its nodes need, so give it the trait's
-   own components.
+   `MobTraitSlotSystem`). A branch needs an active contributing trait. Multiple owners share one branch.
+   Slot order follows trait layer, then ID. Cycles, unknown slots and missing subtrees are rejected.
 
 A dead mob keeps its traits: death drops what it knew and its fight (`MobStandDownEvent`), and a revived mob carries on
 with its squad, morale and kit. Its traits come off only when its family changes.
@@ -303,6 +303,31 @@ or `family:` (forces a family). Or write the component value on the prototype, w
 
 Check the result in game with `numob <uid>`. Before writing a family, read a live mob's faction and root task:
 Faction `Xeno` also holds spiders and Fervidus life, which is why the Xenos family matches by parent only.
+
+## Trying the three examples
+
+Spawn the entity ID in the admin entity menu on a pressurized floor with gravity. Inspect it with
+`numob <uid> why` to record subsequent branch choices. A watch stores the failed conditions during planning,
+including chance rolls. Reading a trace never evaluates the conditions again.
+
+| Entity | Setup and expected result |
+|---|---|
+| `WGTimidGoat` | Leave it alone, approach within seven tiles, then withdraw. The `Animal` and `Prey` traits on the default root handle the flight and return to idle. |
+| `WGPatternDragon` | Place a hostile in sight six tiles away. The dragon telegraphs its first action for two seconds and recovers for two seconds. At half health the next choice uses the second phase. |
+| `WGRouteCleaner` | Leave four tiles free to the east and three north. Spill a little blood near the second stop. Cleaning takes priority and the bot returns to that stop. Pure water can evaporate and the stock query skips it. |
+
+The examples live in [patterns.yml](../../../Resources/Prototypes/_WG/Numob/patterns.yml).
+A scripted combatant needs `WGScriptedAbilities`, `MobPattern` and the matching entries in `FaunaAbilities`.
+The pattern owns action selection. Fauna still owns range, visibility, cooldowns, action events and telegraphs.
+Set the ability's `hold` to cover its wind-up. The step adds `recovery` after that hold.
+
+A phase runs its `steps` in order. Each step chooses among usable entries in `actions` by positive integer weight.
+A step with only `recovery` pauses. When no action can run, the ordinary tree can move or fight until one can.
+The cursor advances on a successful action, survives a replan and starts at step zero for a different opponent.
+Set `loop: false` to finish once per target. Phase zero is the default. The last matching later phase wins.
+Healing never resets a phase. Combine `healthAtMost`, `after` (seconds from first activation), `inHazard` and
+`signal` to require all specified conditions. An encounter owner can raise `MobPatternSignalEvent` on the mob.
+Recovery finishes before the transition commits. The Remade Director keeps its encounter policy.
 
 ## Components
 
@@ -701,9 +726,11 @@ it to the member it elects.
 - `range`, `whitelist` - which objects count.
 - `calmTime` - how long it waits after it last saw a hostile.
 
-**MobPatrol** - walks a patrol whose points a module gives by answering `MobPatrolPointsEvent`, and hears each leg
-through `MobPatrolPickedEvent`; with no module answering, the mob does not patrol. CrewBody carries it and the crew's
-routine (`WGCrewRoutineSystem`) gives a guard his round.
+**MobPatrol** accepts a `route` of local tile offsets from the spawn point. The origin follows its grid.
+Use `Ordered` to stop at the end, `Loop` to wrap, `Random` to pick another stop or `PingPong` to reverse at each end.
+A stop has an `offset` and a `wait` in seconds. A failed movement skips the stop after a short backoff.
+A higher-priority service call keeps the index and the original departure time. With no configured route, the
+guard's round still uses `MobPatrolPointsEvent` and `MobPatrolPickedEvent`.
 
 A single mob can take more traits than its family's, listed under `traits` on its `Numob`.
 
@@ -834,9 +861,8 @@ the `wg.npc.numob_convert` kill switch off.
   - Engagement is `MobRules.Engagement`, read and written through `WGCrewSystem.GetEngagement`/`SetEngagement`. A
     crewman's post is mirrored into `MobLeash.Home`, so he walks back with `MobPickHomeOperator` (`offGrid: true`),
     leg by leg through docking ports like every point a `MobPointOperator` picks.
-  - Crew who never fight shelter through numob: the `WGCrewShelter` trait (`NpcCrew/shelter.yml`) gives them a wary
-    flight, and `WGCrewSystem.Panic` startles them on an alarm or a security incident, so they flee and cower
-    (`WGCrewCowerOperator`) without crew code moving their post.
+  - Crew who never fight and civilian clerks share `WGShelter` and `MobCowerOperator`. The ship module supplies
+    the alarm through `WGCrewSystem.Panic` and adds the `WGCrewShelter` bark. The assigned post stays in place.
 - A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
   his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.
 - Every system that makes a mob hostile to someone claims it in `MobAggroSystem` under its own key (`numob-alert`,
@@ -1022,13 +1048,36 @@ mob's jobs a category at a time, highest priority first within each. When the pl
 whether it finished, failed or was interrupted by a better plan. `MobJobTest` fails a tree that names a job or step no
 system has. `MobPickJobGoalOperator` paths to the goal while planning (`checkPath`, on by default); a goal with no
 path fails to plan, tells the job (`GoalUnreachable`, blocked or no path) and isn't tried again for `retry` (2 s).
-Before a `MoveToOperator` that paths in planning itself, give it `checkPath: false` rather than turning the move's
-planning off: only a move that plans walks a goal on a docked grid straight across. The resolved job is cached per mob
-and tick.
+Use `pathfindInPlanning: false` on the following `MoveToOperator` to reuse that path. The destination stays
+with the job. A dock crossing can take several plans, and the step only acts on the final leg. The active job
+list is cached per mob and tick. Call `Invalidate` on assignment changes. An in-place step must explicitly
+implement `CanActInPlace`. A missing target or a rejected path cannot authorize that step.
+
+`expectedJobs` on a family lists the job names that its root must reach. The startup validator follows category,
+job and stage filters. Use one terminal compound per branch. The planner appends its children behind any remaining
+tasks, so put primitive setup before the subtree. The editor flags sequences that violate this ordering.
 
 Recovery is shared: `MobJobSystem.Unreachable` and `Avoids` keep a per-worker cooldown on a target it couldn't reach
 (short when blocked, longer with no path), so the job moves on to its next candidate, and `Stalled` watches progress
 toward a goal for every job. `MobJobSystem.Unsettled` says whether a mob is too frightened to work.
+
+**Priorities and interruption.** The opening handles environmental danger and non-fighting moves. Stand-down
+stops default combat while the crew work opening allows peaceful duties. Surrender, fear and regroup use the
+acting morale and wary states. An attack order overrides ordinary retreat. Crew put urgent air before a grab or
+fight, then obey duty orders, treat a patient, refill, recover kit and handle assigned work before stations,
+breaks and routine work. Within a category the highest priority job wins. Helm and gunnery stay ship-specific.
+
+Every admitted worker at a shared post produces one result per completed visit. A higher-priority claimant can
+displace the lowest priority worker. Cleanup releases only the owner's matching revision. Losing a post or air
+source ends the walk. A still-valid assignment can resume after an interruption. Ordered breaks end when recalled.
+Use `safePursuit` on senses for humanoids that should hold outside hazardous air and pending blast areas.
+`MobItemUse` supplies `combatTreatment` and `safeTreatment` damage fractions. `MobGrenade` can override
+`minUnseen` and `groupCooldown` in seconds.
+
+Immediate danger lives in senses until threat memory expires. A wary reaction has its own provocation deadline.
+Crew grudges control current hostility. Crew `Struck` timestamps remain independent historical evidence for
+AdsIncursion, encounter rewards and bartender orders. Forgiveness must preserve that evidence. NpcIntents retains
+its group-scoped boarding grudges, expiry and cooldowns for actors that can run outside Numob.
 
 **Civilian workers.** Spawn `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. Inspect the worker with
 `numob <uid>`. No maps spawn them automatically. Add chairs, bins and stocked food and drink vendors to exercise the
@@ -1153,7 +1202,7 @@ These are local measurements. Compare runs on the same machine and check the awa
 - Camp life, patrol and wandering are incomplete, and idle life has ideas to explore.
   Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Civilian
   workers use seats on breaks. Other idle mobs still lack sleep and social routines.
-  `MobPatrol` walks only points a module gives it (the crew's routine).
+  A route can supply waypoints and waits. Crew guards also accept points from their ship.
   Ideas: daily routines, small idle movements between walks, sleeping mobs that wake on noise, and herds that turn
   together.
 - Consider giving mobs healing items.

@@ -23,7 +23,7 @@ public sealed class MobCommandSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
-    [Dependency] private HTNSystem _htn = default!;
+    [Dependency] private MobJobSystem _jobs = default!;
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobGroupSystem _groups = default!;
@@ -42,8 +42,7 @@ public sealed class MobCommandSystem : EntitySystem
     /// <summary>How long a move, retreat or hold may go without coming closer to its point before it fails.</summary>
     public static readonly TimeSpan StallTime = TimeSpan.FromSeconds(15);
 
-    /// <summary>How much closer, in metres, counts as progress for <see cref="StallTime"/>.</summary>
-    public const float ProgressStep = 0.5f;
+    private const string CommandWalk = "MobCommand";
     private TimeSpan _nextCheck;
 
     /// <summary>Mobs whose command changed, which drop their plan on the next update.</summary>
@@ -57,6 +56,13 @@ public sealed class MobCommandSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _nextCheck = TimeSpan.Zero;
+            _restart.Clear();
+            _restarting.Clear();
+            _clearing.Clear();
+        });
 
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         SubscribeLocalEvent<MobCommandComponent, NPCStayAwakeEvent>(OnStayAwake);
@@ -201,8 +207,7 @@ public sealed class MobCommandSystem : EntitySystem
         comp.Issuer = issuer;
         comp.Priority = priority;
         comp.Unreachable = TimeSpan.Zero;
-        comp.BestDistance = float.MaxValue;
-        comp.Progressed = _timing.CurTime;
+        _jobs.ClearProgress(ent, CommandWalk);
 
         if (kind == MobCommandKind.Attack)
             Mark(ent);
@@ -420,7 +425,7 @@ public sealed class MobCommandSystem : EntitySystem
         _restart.Clear();
         foreach (var mob in _restarting)
         {
-            Restart(mob);
+            _jobs.DropPlan(mob, "numob-debug-interrupt-command");
         }
 
         _restarting.Clear();
@@ -533,40 +538,14 @@ public sealed class MobCommandSystem : EntitySystem
             comp.Unreachable = _timing.CurTime;
     }
 
-    /// <summary>
-    /// Whether a move, retreat or hold has not come <see cref="ProgressStep"/> closer to its point in
-    /// <see cref="StallTime"/>. This catches points the path test can't judge, such as one on another grid. A mob in a
-    /// fight on the way, or holding its point, is not stalled.
-    /// </summary>
+    /// <summary>Holding position or engaging a hostile suspends the progress timeout.</summary>
     private bool Stalled(Entity<MobCommandComponent> ent)
     {
-        if (ent.Comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold)
-            || AtGoal(ent))
-        {
-            ent.Comp.Progressed = _timing.CurTime;
+        if (ent.Comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold))
             return false;
-        }
 
-        var now = _timing.CurTime;
-        if (ent.Comp.Fight && _senses.Sense(ent) is { Hostile: not null })
-        {
-            ent.Comp.Progressed = now;
-            return false;
-        }
-
-        var own = _transform.GetMapCoordinates(ent);
-        var there = _transform.ToMapCoordinates(ent.Comp.Point);
-        // A point on another map never gets closer.
-        if (own.MapId == there.MapId
-            && (own.Position - there.Position).Length() is var distance
-            && distance <= ent.Comp.BestDistance - ProgressStep)
-        {
-            ent.Comp.BestDistance = distance;
-            ent.Comp.Progressed = now;
-            return false;
-        }
-
-        return now - ent.Comp.Progressed >= StallTime;
+        var occupied = AtGoal(ent) || ent.Comp.Fight && _senses.Sense(ent) is { Hostile: not null };
+        return _jobs.Stalled(ent, CommandWalk, ent.Comp.Point, StallTime, occupied);
     }
 
     /// <summary>Makes the point a mob was sent to its new leash home, so it stays there instead of walking back.</summary>
@@ -611,6 +590,7 @@ public sealed class MobCommandSystem : EntitySystem
             _aggro.Release(ent, target, CommandAggro);
         }
 
+        _jobs.ClearProgress(ent, CommandWalk);
         ent.Comp.Kind = MobCommandKind.None;
         ent.Comp.Target = null;
         ent.Comp.Point = EntityCoordinates.Invalid;
@@ -642,23 +622,5 @@ public sealed class MobCommandSystem : EntitySystem
     private void Replan(EntityUid mob)
     {
         _restart.Add(mob);
-    }
-
-    /// <summary>Drops the mob's plan and any plan still being made, then has it plan again.</summary>
-    private void Restart(EntityUid mob)
-    {
-        if (TerminatingOrDeleted(mob) || !TryComp<HTNComponent>(mob, out var htn))
-            return;
-
-        htn.PlanningToken?.Cancel();
-        htn.PlanningToken = null;
-        htn.PlanningJob = null;
-        if (htn.Plan is { } plan)
-        {
-            _htn.ShutdownTask(plan.CurrentOperator, htn.Blackboard, HTNOperatorStatus.Failed);
-            _htn.ShutdownPlan(htn);
-        }
-
-        _htn.Replan(htn);
     }
 }

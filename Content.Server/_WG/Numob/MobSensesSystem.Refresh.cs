@@ -448,6 +448,19 @@ public sealed partial class MobSensesSystem
             return;
         }
 
+        // Only known targets can be pursued. Avoid atmosphere and blast checks on unseen candidates.
+        if (senses.SafePursuit)
+        {
+            var ordered = _commands.AttackTarget(uid);
+            var tolerance = CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f;
+            var needsAir = !_eva.IsImmune(uid) && _eva.InBreathableAir(uid, tolerance);
+            foreach (var target in known)
+            {
+                if (!target.Held && target.Uid != ordered && UnsafeTarget(target.Uid, needsAir, tolerance))
+                    target.Held = true;
+            }
+        }
+
         HoldHunted(uid, known, previous);
         var hard = TryComp<MobLeashComponent>(uid, out var leash) && leash.Hard;
         MobKnownHostile? best = null;

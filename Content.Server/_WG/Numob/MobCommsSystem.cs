@@ -38,6 +38,20 @@ public sealed partial class MobCommsSystem : EntitySystem
     private readonly HashSet<EntityUid> _pending = new();
     private readonly List<EntityUid> _due = new();
 
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
+        {
+            _pending.Clear();
+            _due.Clear();
+            _net.Clear();
+            _candidates.Clear();
+            _jammers.Clear();
+            _jammersTick = GameTick.Zero;
+        });
+    }
+
     public override void Update(float frameTime)
     {
         if (!_ai.Running || _pending.Count == 0)

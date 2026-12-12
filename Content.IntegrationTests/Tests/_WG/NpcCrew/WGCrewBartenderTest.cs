@@ -102,7 +102,7 @@ public sealed class WGCrewBartenderTest
             {
                 finished = done();
                 if (!finished && bartenders.Stage(scene.Bartender) != WGCrewBartenderStage.None)
-                    WGCrewTree.Step(server.EntMan, scene.Bartender, "WGCrewBartenderCompound");
+                    WGCrewTree.Step(server.EntMan, scene.Bartender, "WGNumobJobRoutineCompound");
             });
             if (finished)
                 return;

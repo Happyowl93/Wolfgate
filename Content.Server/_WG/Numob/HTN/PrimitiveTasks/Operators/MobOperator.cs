@@ -30,27 +30,32 @@ public abstract partial class MobOperator : HTNOperator
         NumobRequirements.Collect(this, _required);
     }
 
-    public sealed override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    private static readonly Task<(bool, Dictionary<string, object>?)> InvalidPlan =
+        Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
+    private static readonly Task<(bool, Dictionary<string, object>?)> EmptyPlan =
+        Task.FromResult<(bool, Dictionary<string, object>?)>((true, null));
+
+    public sealed override Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         foreach (var type in _required)
         {
             if (!_requiresEntManager.HasComponent(owner, type))
-                return (false, null);
+                return InvalidPlan;
         }
 
         if (!_retries.MayRetry(owner, RetryKey))
-            return (false, null);
+            return InvalidPlan;
 
-        return await PlanMob(blackboard, cancelToken);
+        return PlanMob(blackboard, cancelToken);
     }
 
     /// <summary>Plans the task for a mob that has every required component.</summary>
     protected virtual Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true, null));
+        return EmptyPlan;
     }
 
     /// <summary>

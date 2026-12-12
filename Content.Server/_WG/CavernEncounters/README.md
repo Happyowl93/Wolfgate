@@ -98,6 +98,7 @@ walking off once paid or dug out (`MobCommand.MoveTo` without a fight, issuers `
 - [`Resources/Prototypes/_WG/CavernEncounters/encounters.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/encounters.yml)
 - [`Resources/Prototypes/_WG/CavernEncounters/horrors.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/horrors.yml)
 - [`Resources/Prototypes/_WG/CavernEncounters/htn.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/htn.yml)
+- [`Resources/Prototypes/_WG/CavernEncounters/numob_family.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/numob_family.yml)
 - [`Resources/Prototypes/_WG/CavernEncounters/people.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/people.yml)
 - [`Resources/Prototypes/_WG/CavernEncounters/sounds.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/sounds.yml)
 - [`Resources/Prototypes/_WG/CavernEncounters/tables.yml`](../../../Resources/Prototypes/_WG/CavernEncounters/tables.yml)

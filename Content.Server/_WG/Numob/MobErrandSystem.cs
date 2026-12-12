@@ -55,7 +55,7 @@ public sealed class MobErrandSystem : EntitySystem
 
     private static readonly TimeSpan PruneGap = TimeSpan.FromSeconds(5);
 
-    private readonly Dictionary<EntityUid, ClaimEntry> _claims = new();
+    private readonly Dictionary<EntityUid, List<ClaimEntry>> _claims = new();
     private readonly Dictionary<(EntityUid Grid, Vector2i Tile), (EntityUid Mob, TimeSpan Until)> _tiles = new();
     private readonly Dictionary<EntityUid, TimeSpan> _rejected = new();
     private readonly Dictionary<(EntityUid Mob, EntityUid Target, string Kind), TimeSpan> _rejectedFor = new();
@@ -73,6 +73,11 @@ public sealed class MobErrandSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        SubscribeLocalEvent<NumobComponent, MobStandDownEvent>((Entity<NumobComponent> ent, ref MobStandDownEvent _) =>
+            ReleaseAll(ent, MobClaimPurpose.None, true));
+        SubscribeLocalEvent<NumobComponent, MobTraitsRemovedEvent>((Entity<NumobComponent> ent, ref MobTraitsRemovedEvent _) =>
+            ReleaseAll(ent, MobClaimPurpose.None, true));
+        SubscribeLocalEvent<NumobComponent, PlayerAttachedEvent>((Entity<NumobComponent> ent, ref PlayerAttachedEvent _) => ReleaseAll(ent, MobClaimPurpose.None, true));
     }
 
     /// <summary>
@@ -87,13 +92,53 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>Whether another mob's claim on the target still stands.</summary>
     public bool ClaimedByOther(EntityUid mob, EntityUid target)
     {
-        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && Live(claim);
+        return ClaimedByOther(mob, target, int.MinValue);
     }
 
     /// <summary>Whether another mob's claim on the target stands that a claim at <paramref name="priority"/> could not take over.</summary>
     public bool ClaimedByOther(EntityUid mob, EntityUid target, int priority)
     {
-        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && Live(claim) && claim.Priority >= priority;
+        if (!_claims.TryGetValue(target, out var entries))
+            return false;
+
+        foreach (var claim in entries)
+        {
+            if (claim.Mob != mob && claim.Priority >= priority && Live(claim))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether this assignment still owns one of the target's places.</summary>
+    public bool Owns(EntityUid mob, EntityUid target, MobClaimPurpose purpose, int revision)
+    {
+        if (!_claims.TryGetValue(target, out var entries))
+            return false;
+
+        foreach (var claim in entries)
+        {
+            if (claim.Mob == mob && claim.Purpose == purpose && claim.Revision == revision && Live(claim))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>How many live places are occupied, for a post with several workers.</summary>
+    public int Occupied(EntityUid target)
+    {
+        var count = 0;
+        if (_claims.TryGetValue(target, out var entries))
+        {
+            foreach (var entry in entries)
+            {
+                if (Live(entry))
+                    count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Claims the target for the mob, unless another mob's claim on it still stands.</summary>
@@ -108,29 +153,50 @@ public sealed class MobErrandSystem : EntitySystem
     /// <paramref name="revision"/> is the assignment the claim serves, so a release for an older one leaves it.
     /// </summary>
     public bool TryClaim(EntityUid mob, EntityUid target, MobClaimPurpose purpose, int priority = 0, TimeSpan? time = null,
-        int revision = 0)
+        int revision = 0, int capacity = 1)
     {
-        if (TerminatingOrDeleted(target))
+        if (TerminatingOrDeleted(target) || capacity < 1)
             return false;
 
-        EntityUid? bumped = null;
-        if (_claims.TryGetValue(target, out var old) && old.Mob != mob && Live(old))
-        {
-            if (old.Priority >= priority)
-                return false;
+        if (!_claims.TryGetValue(target, out var entries))
+            _claims[target] = entries = new List<ClaimEntry>(capacity);
 
-            bumped = old.Mob;
+        var next = new ClaimEntry(mob, time == null ? TimeSpan.MaxValue : _timing.CurTime + time.Value,
+            purpose, priority, revision);
+        var lowest = 0;
+        for (var i = 0; i < entries.Count;)
+        {
+            var entry = entries[i];
+            if (!Live(entry))
+            {
+                entries.RemoveAt(i);
+                continue;
+            }
+
+            if (entry.Mob == mob)
+            {
+                entries[i] = next;
+                return true;
+            }
+
+            if (entry.Priority < entries[lowest].Priority)
+                lowest = i;
+            i++;
         }
 
-        _claims[target] = new ClaimEntry(mob, time == null ? TimeSpan.MaxValue : _timing.CurTime + time.Value, purpose,
-            priority, revision);
-
-        if (bumped is { } other)
+        if (entries.Count < capacity)
         {
-            var ev = new MobClaimBumpedEvent(target, old.Purpose, mob);
-            RaiseLocalEvent(other, ref ev);
+            entries.Add(next);
+            return true;
         }
 
+        var old = entries[lowest];
+        if (entries.Count > capacity || old.Priority >= priority)
+            return false;
+
+        entries[lowest] = next;
+        var ev = new MobClaimBumpedEvent(target, old.Purpose, mob);
+        RaiseLocalEvent(old.Mob, ref ev);
         return true;
     }
 
@@ -146,53 +212,65 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>The mob whose claim on the target still stands, if any.</summary>
     public EntityUid? Claimant(EntityUid target)
     {
-        return _claims.TryGetValue(target, out var claim) && Live(claim) ? claim.Mob : null;
+        return FirstClaim(target)?.Mob;
     }
 
-    /// <summary>The mob whose claim on the target for this purpose still stands, if any.</summary>
-    public EntityUid? Claimant(EntityUid target, MobClaimPurpose purpose)
-    {
-        return _claims.TryGetValue(target, out var claim) && claim.Purpose == purpose && Live(claim) ? claim.Mob : null;
-    }
+    /// <summary>First live owner with this purpose.</summary>
+    public EntityUid? Claimant(EntityUid target, MobClaimPurpose purpose) => FirstClaim(target, purpose)?.Mob;
 
-    /// <summary>The purpose and priority of the claim on the target that still stands. False with none.</summary>
-    public bool TryGetClaim(EntityUid target, out EntityUid mob, out MobClaimPurpose purpose, out int priority)
+    private ClaimEntry? FirstClaim(EntityUid target, MobClaimPurpose? purpose = null)
     {
-        if (_claims.TryGetValue(target, out var claim) && Live(claim))
+        if (_claims.TryGetValue(target, out var entries))
         {
-            mob = claim.Mob;
-            purpose = claim.Purpose;
-            priority = claim.Priority;
-            return true;
+            foreach (var entry in entries)
+            {
+                if ((purpose == null || entry.Purpose == purpose) && Live(entry))
+                    return entry;
+            }
         }
 
-        mob = EntityUid.Invalid;
-        purpose = MobClaimPurpose.None;
-        priority = 0;
-        return false;
+        return null;
     }
 
-    /// <summary>Drops the mob's claim on the target.</summary>
-    public void Release(EntityUid mob, EntityUid target)
+    /// <summary>Reads the first live claim, for exclusive resources such as seats.</summary>
+    public bool TryGetClaim(EntityUid target, out EntityUid mob, out MobClaimPurpose purpose, out int priority)
     {
-        if (_claims.TryGetValue(target, out var claim) && claim.Mob == mob)
+        var claim = FirstClaim(target);
+        mob = claim?.Mob ?? EntityUid.Invalid;
+        purpose = claim?.Purpose ?? MobClaimPurpose.None;
+        priority = claim?.Priority ?? 0;
+        return claim != null;
+    }
+
+    /// <summary>Release only the supplied worker's place and, when specified, assignment revision.</summary>
+    public void Release(EntityUid mob, EntityUid target, int? revision = null)
+    {
+        if (!_claims.TryGetValue(target, out var entries))
+            return;
+
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            if (entries[i].Mob == mob && (revision == null || entries[i].Revision == revision))
+                entries.RemoveAt(i);
+        }
+
+        if (entries.Count == 0)
             _claims.Remove(target);
     }
 
-    /// <summary>Drops the mob's claim on the target only if it was made for that assignment revision.</summary>
-    public void Release(EntityUid mob, EntityUid target, int revision)
-    {
-        if (_claims.TryGetValue(target, out var claim) && claim.Mob == mob && claim.Revision == revision)
-            _claims.Remove(target);
-    }
-
-    /// <summary>Drops every claim the mob holds for the purpose; with <see cref="MobClaimPurpose.None"/> and all, every one.</summary>
+    /// <summary>Remove this worker's claims for one purpose or all purposes.</summary>
     public void ReleaseAll(EntityUid mob, MobClaimPurpose purpose, bool all = false)
     {
         _stale.Clear();
-        foreach (var (target, claim) in _claims)
+        foreach (var (target, entries) in _claims)
         {
-            if (claim.Mob == mob && (all || claim.Purpose == purpose))
+            for (var i = entries.Count - 1; i >= 0; i--)
+            {
+                if (entries[i].Mob == mob && (all || entries[i].Purpose == purpose))
+                    entries.RemoveAt(i);
+            }
+
+            if (entries.Count == 0)
                 _stale.Add(target);
         }
 
@@ -202,23 +280,29 @@ public sealed class MobErrandSystem : EntitySystem
         }
     }
 
-    /// <summary>Adds the targets the mob holds a live claim on for the purpose.</summary>
+    /// <summary>Finds live claims by this worker.</summary>
     public void ClaimsOf(EntityUid mob, MobClaimPurpose purpose, List<EntityUid> into)
     {
-        foreach (var (target, claim) in _claims)
+        foreach (var (target, entries) in _claims)
         {
-            if (claim.Mob == mob && claim.Purpose == purpose && Live(claim))
-                into.Add(target);
+            foreach (var claim in entries)
+            {
+                if (claim.Mob == mob && claim.Purpose == purpose && Live(claim))
+                    into.Add(target);
+            }
         }
     }
 
-    /// <summary>Adds the targets other mobs hold a live claim on for the purpose.</summary>
+    /// <summary>Finds live claims by other workers.</summary>
     public void OthersClaims(EntityUid mob, MobClaimPurpose purpose, HashSet<EntityUid> into)
     {
-        foreach (var (target, claim) in _claims)
+        foreach (var (target, entries) in _claims)
         {
-            if (claim.Mob != mob && claim.Purpose == purpose && Live(claim))
-                into.Add(target);
+            foreach (var claim in entries)
+            {
+                if (claim.Mob != mob && claim.Purpose == purpose && Live(claim))
+                    into.Add(target);
+            }
         }
     }
 
@@ -327,10 +411,15 @@ public sealed class MobErrandSystem : EntitySystem
 
         _nextPrune = now + PruneGap;
         _stale.Clear();
-        foreach (var (target, claim) in _claims)
+        foreach (var (target, entries) in _claims)
         {
-            // A claim whose owner died, went critical or was taken over by a player is released here.
-            if (!Live(claim) || TerminatingOrDeleted(target))
+            for (var i = entries.Count - 1; i >= 0; i--)
+            {
+                if (!Live(entries[i]))
+                    entries.RemoveAt(i);
+            }
+
+            if (entries.Count == 0 || TerminatingOrDeleted(target))
                 _stale.Add(target);
         }
 
@@ -390,6 +479,7 @@ public sealed class MobErrandSystem : EntitySystem
 
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
+        _nextPrune = TimeSpan.Zero;
         _claims.Clear();
         _tiles.Clear();
         _rejected.Clear();

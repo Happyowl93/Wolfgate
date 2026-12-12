@@ -1,4 +1,4 @@
-namespace Content.Server._WG.Traders;
+namespace Content.Server._WG.Numob;
 
 /// <summary>Marks an NPC whose HTN planner threw, so the error is logged once.</summary>
 [RegisterComponent]

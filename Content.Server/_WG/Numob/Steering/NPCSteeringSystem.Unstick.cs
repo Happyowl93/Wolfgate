@@ -31,6 +31,15 @@ public sealed partial class NPCSteeringSystem
     /// <summary>The tile each sidestepping mob is headed for.</summary>
     private Dictionary<EntityUid, PathPoly> _mobSidesteps = new();
 
+    /// <summary>Discard per-mob movement state and cached path polygons on round restart.</summary>
+    internal void ClearMobSteering()
+    {
+        _mobUnsticks.Clear();
+        _mobSidesteps.Clear();
+        _shoveStarted.Clear();
+        _mobSlipNear.Clear();
+    }
+
     /// <summary>Settles or sidesteps a stuck mob; false leaves it to the usual repath and give-up.</summary>
     private bool TryUnstickMob(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, Vector2 direction,
         float targetDistance)

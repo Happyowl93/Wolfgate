@@ -310,10 +310,9 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         if (args.Cancelled || _wounds.IsRouting(ent) || !args.Damage.AnyPositive() || !_mobState.IsAlive(ent))
             return;
 
-        if (args.Origin is not { } source || source == ent.Owner || TerminatingOrDeleted(source))
+        if (!_numob.TryAttacker(ent.Owner, args.Origin, out var attacker))
             return;
 
-        var attacker = _numob.Attacker(source);
         if (ent.Comp.Boarder && _groups.TryGetKey(ent, out var key))
         {
             if (!_grudges.TryGetValue(key.Name, out var group))

@@ -76,12 +76,7 @@ public sealed partial class MobWarySystem : EntitySystem
 
     private void OnDamageChanged(Entity<MobWaryComponent> ent, ref DamageChangedEvent args)
     {
-        if (!_ai.Running || !args.DamageIncreased || args.Origin is not { } hit)
-            return;
-
-        var origin = _ai.Attacker(hit);
-        if (origin == ent.Owner
-            || !Exists(origin)
+        if (!_ai.Running || !args.DamageIncreased || !_ai.TryAttacker(ent.Owner, args.Origin, out var origin)
             || !_mobState.IsAlive(ent)
             || _ai.IsAlly(ent.Owner, origin))
             return;

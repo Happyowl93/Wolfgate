@@ -14,42 +14,6 @@
   - MouseCompound
 
 - type: mobFamily
-  id: Crew
-  desc: NPC crew. Numob senses, aim, tactics and commands on the crew's own tree and rules of engagement.
-  priority: 200
-  whitelist:
-    components:
-    - WGCrew
-  root: WGCrewCompound
-  # The crew fight only through numob's combat, so they keep it with the cvar off.
-  always: true
-  # NpcCrew spawns and owns its crews; the numob demo leaves them be.
-  demoKeep: true
-  # Radio: numob's reports run the crew's intercom; WGCrewCommsSystem gates them on a working headset.
-  traits:
-  - CrewBody
-  - Soldier
-  - Radio
-
-- type: mobFamily
-  id: Traders
-  desc: Killable traders. Never fight; run from monsters and from whoever hurts or frightens them, then go back to their stall.
-  # Outranks every family that matches a human by faction or parent; NPC crew who trade stay Crew.
-  priority: 150
-  whitelist:
-    components:
-    - Trader
-  roots:
-  - WGTraderCompound
-  root: WGTraderCompound
-  convert: true
-  # Numob is the only thing that runs a trader off, so it converts them whatever the cvars say.
-  always: true
-  traits:
-  - WGTraderBody
-  - WGTraderWary
-
-- type: mobFamily
   id: Bosses
   desc: Never backs off. Left on its original root task until bosses get their own doctrine.
   priority: 100
@@ -513,24 +477,3 @@
   traits:
   - Animal
   - Predator
-
-# CavernEncounters' tunnel raiders keep their own tree, whose NpcIntents branches hold people up and rob the downed;
-# numob fights and runs them.
-- type: mobFamily
-  id: CavernRaiders
-  desc: Cavern scavenger gangs. Fight in a loose gang with shivs and pipe shotguns, and run once badly hurt.
-  priority: 140
-  whitelist:
-    components:
-    - WGCavernRaider
-  roots:
-  - WGCavernRaiderCompound
-  root: WGCavernRaiderCompound
-  convert: true
-  # Their tree fights only through numob, so they keep it with the cvar off.
-  always: true
-  traits:
-  - Humanoid
-  - Raider
-  - RealWeapons
-  - WGCavernRaiderMorale

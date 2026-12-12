@@ -17,6 +17,7 @@
   layer: Body
   components:
   - type: MobSenses
+    safePursuit: true
     guardTime: 90
   - type: MobLeash
     range: 25
@@ -131,62 +132,6 @@
   # The squad's retreat and rout. Retreat, recovery and surrender share keep MobSquad's defaults.
   - type: MobSquad
     routeBelow: 0.45
-
-# NPC crew (the Crew family). Numob senses, aims, reloads, treats wounds and uses items for the crew as for any mob;
-# the crew configure it through these values, the tuning trait of their skill (WGCrewSkill* in NpcCrew/skills.yml,
-# reapplied with NumobSystem.ReapplyTraits) and the hostiles their rules keep or hold. Kit and jobs stay the crew's own.
-- type: mobTrait
-  id: CrewBody
-  layer: Body
-  components:
-  - type: MobSenses
-    guardTime: 90
-  - type: MobLeash
-    range: 25
-  - type: MobHazard
-  # Morale moves the crewman's cover and suppression, its base from his skill trait. He never flees or gives up alone
-  # and his squad never routs: a crew that loses two of its own rallies at a post (the crew's muster, its rally point
-  # from WGCrewMusterSystem) and pushes together, and a ship's surrender is a stand-down command (WGShipSurrenderSystem).
-  # Whether he can call a rally is his skill trait's (rallies).
-  - type: MobMorale
-    regroupBelow: 0
-    fleeBelow: 0
-  - type: MobSquad
-    retreatBelow: 0
-    routeBelow: 0
-    retreatMode: Rally
-  # Covers a hostile aboard he may not hunt; whether he does is his skill trait's (enabled).
-  - type: MobOverwatch
-  # Internals in bad air, and the walks to safe air, a spare tank or an air supply (the MobEva job); void kits, which
-  # supplies are the crew's and who keeps his post stay the crew's (WGCrewEvaSystem).
-  - type: MobEva
-  # Throws only with a weapon of his own, and a crewmate already down holds no throw back, or a boarder standing over
-  # the fallen would be safe from every grenade. Whether he throws and his cook time are his skill trait's.
-  - type: MobGrenade
-    needsWeapon: true
-    spareDowned: false
-  # A guard's round, its points from WGCrewRoutineSystem.
-  - type: MobPatrol
-  - type: MobWindowCare
-  # No reaction and a person's trigger pace; miss chances are his skill trait's.
-  - type: MobAim
-    reactionMin: 0
-    reactionMax: 0
-    semiAutoInterval: 0.5
-    rampTime: 2
-  - type: MobHeavyAttack
-  - type: MobEngageRange
-  - type: WGMeleeCombatant
-  # No marker slots: a crewman is never armed from a numob weapon kit; his loadout is his kit, weapons in slots that he
-  # draws from and holsters to, the longarm on his back first. Unarmed, he looks for a gun before a club.
-  - type: MobInventory
-    markerSlots: []
-    drawSlots: [ back, suitstorage, belt, pocket1, pocket2 ]
-    prefersGuns: true
-  # Out of a fight he patches up his own wounds every 8 seconds, with medicine from nowhere when he carries none.
-  - type: MobItemUse
-    treatsCalm: true
-    conjureTreatment: [ Gauze, Brutepack, MedicatedSuture, RegenerativeMesh ]
 
 - type: mobTrait
   id: Fanatic
@@ -553,14 +498,3 @@
     netCap: 5
     cooldown: 10
     jammable: false
-
-# A lone tunnel raider runs once a little under half his health is gone, about the 45 damage he ran at before numob;
-# allies steady him longer. He never gives up.
-- type: mobTrait
-  id: WGCavernRaiderMorale
-  layer: Tuning
-  components:
-  - type: MobMorale
-    damagePenalty: 1
-    fleeBelow: 0.1
-    canSurrender: false

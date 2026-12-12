@@ -59,6 +59,17 @@ public sealed class NumobTreeTest
         await server.WaitAssertion(() =>
         {
             var requirements = server.EntMan.System<NumobRequirementsSystem>();
+            var prototypes = server.ResolveDependency<Robust.Shared.Prototypes.IPrototypeManager>();
+            foreach (var compound in prototypes.EnumeratePrototypes<HTNCompoundPrototype>())
+            {
+                if (!compound.ID.StartsWith("WG", StringComparison.Ordinal))
+                    continue;
+
+                foreach (var branch in compound.Branches)
+                    Assert.That(branch.Tasks.SkipLast(1).OfType<HTNCompoundTask>(), Is.Empty,
+                        $"{compound.ID} would run a later task ahead of the subtree.");
+            }
+
             Assert.That(requirements.Validate(), Is.Empty, "a family root has branches its traits can't run");
 
             // Every branch of the default root is one some mob can run, and a mob with nothing runs few of them.

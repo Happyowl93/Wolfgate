@@ -62,6 +62,10 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public bool Always;
 
+    /// <summary>Jobs the family's tree must be able to run, including every active stage.</summary>
+    [DataField]
+    public List<string> ExpectedJobs = new();
+
     /// <summary>The numob demo's mob swap leaves members in place, as another module spawns and owns them.</summary>
     [DataField]
     public bool DemoKeep;
