@@ -319,7 +319,8 @@ including chance rolls. Reading a trace never evaluates the conditions again.
 The examples live in [patterns.yml](../../../Resources/Prototypes/_WG/Numob/patterns.yml).
 A scripted combatant needs `WGScriptedAbilities`, `MobPattern` and the matching entries in `FaunaAbilities`.
 The pattern owns action selection. Fauna still owns range, visibility, cooldowns, action events and telegraphs.
-Set the ability's `hold` to cover its wind-up. The step adds `recovery` after that hold.
+Fauna keeps the mob busy for the longer of its configured `hold` and the active charge, slam, line or burst
+telegraph. The step adds `recovery` after that window.
 
 A phase runs its `steps` in order. Each step chooses among usable entries in `actions` by positive integer weight.
 A step with only `recovery` pauses. When no action can run, the ordinary tree can move or fight until one can.
@@ -1185,7 +1186,11 @@ Change the root only when the existing components cannot express a behaviour.
 Run `NumobLoadProfileTest` explicitly to measure AI time. The combat cases fail if no sampled mob has a hostile
 during the measurement. Each run samples 300 ticks at 30 ticks per second after a 150-tick warmup.
 
-Two local DebugOpt runs on 2026-12-12 gave these ranges. AI time combines the Numob and NPC systems.
+For the integrated branch, see the [four workload comparison](PR_CHECKLIST.md#local-performance-evidence-2026-12-12).
+The 100-actor cases remain above the 2 ms target. The owner approved an exception for this PR.
+
+Two earlier local DebugOpt runs on 2026-12-12 gave the ranges below. Those figures combine the Numob
+and NPC systems. The current profiler also counts participating gameplay modules.
 
 | Scenario | Awake | AI per tick | Whole tick |
 |---|---|---|---|
