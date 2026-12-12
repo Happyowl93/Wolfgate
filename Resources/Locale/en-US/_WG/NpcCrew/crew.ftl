@@ -250,17 +250,7 @@ wg-crew-radio-approach-1 = { $callsign }: Approaching { $station }, requesting a
 wg-crew-radio-dock-warning-1 = { $callsign }: { $visitor }, your docking is unauthorized. Disconnect immediately.
 wg-crew-radio-board-warning-1 = { $callsign }: { $visitor }, you are not authorized aboard. Leave this ship.
 
-wg-crew-action-engage = Contact aboard! Engaging.
-wg-crew-action-reload = Reloading. Cover me.
-wg-crew-action-empty = Ammunition exhausted. Switching weapons.
-wg-crew-action-repair = Starting repairs here.
-wg-crew-action-collect = Collecting supplies for the ship.
-wg-crew-action-return-cargo = Bringing this cargo back aboard.
-wg-crew-action-helm = Taking the helm.
-wg-crew-action-air = Air running low. Returning to a safe compartment.
 wg-crew-radio-contact = Crew, contact aboard: { $target }. Check your compartments.
-wg-crew-action-patrol = Checking the next compartment.
-wg-crew-action-gunnery = Taking the weapons console.
 wg-crew-objective-escort = Escort grid (formation)
 wg-crew-setup-escort-help = Stay in a staggered formation beside and behind the target. Range sets minimum spacing; zero duration escorts until skipped.
 

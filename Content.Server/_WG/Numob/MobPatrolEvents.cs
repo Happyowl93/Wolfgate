@@ -3,9 +3,9 @@ using Robust.Shared.Map;
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Raised on a patrolling mob as it picks its next patrol point, so a module can give the points itself, best first,
-/// such as a crewman's round. <see cref="Handled"/> with no points means no patrol now; unhandled, numob picks the
-/// area it visited longest ago.
+/// Raised on a patrolling mob as it picks its next patrol point, so a module can give the points, best first, such as
+/// a crewman's round. With no points the mob does not patrol now. <see cref="Handled"/> tells other handlers a module
+/// has answered.
 /// </summary>
 [ByRefEvent]
 public record struct MobPatrolPointsEvent(List<EntityCoordinates> Points, bool Handled = false);

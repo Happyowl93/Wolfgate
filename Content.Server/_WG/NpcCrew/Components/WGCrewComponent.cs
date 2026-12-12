@@ -17,9 +17,7 @@ public sealed partial class WGCrewComponent : Component
     [DataField]
     public WGCrewNavigationSettings Navigation = new();
 
-    /// <summary>Limits local action chatter independently of important radio reports.</summary>
-    public TimeSpan NextSpeech;
-    public Dictionary<string, TimeSpan> SpokenActions = new();
+    /// <summary>When the crewman may next say a contact line on the crew intercom.</summary>
     public TimeSpan NextReport;
     public TimeSpan NextPatrol;
 

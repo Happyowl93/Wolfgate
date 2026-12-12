@@ -1,4 +1,5 @@
 using Content.Shared.GameTicking;
+using Content.Shared.NPC;
 using Content.Shared.NPC.Components;
 using Robust.Shared.Timing;
 
@@ -25,9 +26,11 @@ public readonly record struct MobGroupChangedEvent(MobGroupKey? Old, MobGroupKey
 
 /// <summary>
 /// The one group registry. Resolves each mob's <see cref="MobGroupKey"/> through <see cref="MobGroupKeyEvent"/> and
-/// keeps the tracked mobs (squad members, hive bodies, pack, herd and lurk members, and leaders) indexed by it, so who
-/// counts as one's own group is asked here, never of faction friendliness, which only decides who to spare and alert. Keys are re-derived every second, as no event
-/// tells of a faction change, and at once on <see cref="Refresh"/>; a mob whose key changed gets <see cref="MobGroupChangedEvent"/>.
+/// keeps the tracked mobs (squad members, hive bodies, pack, herd and lurk members, leaders and mobs with comms) indexed
+/// by it, so who counts as one's own group is asked here, never of faction friendliness, which only decides who to
+/// spare and alert. An awake mob's key is re-derived about once a second, a slice of the mobs each tick, since its home
+/// grid, leash or a module's answer can change with no event; a module that changes it, as on a faction change, calls
+/// <see cref="Refresh"/> to re-key at once. A mob whose key changed gets <see cref="MobGroupChangedEvent"/>.
 /// </summary>
 public sealed class MobGroupSystem : EntitySystem
 {
@@ -38,7 +41,11 @@ public sealed class MobGroupSystem : EntitySystem
     private readonly Dictionary<EntityUid, TrackedMob> _tracked = new();
     private readonly Dictionary<MobGroupKey, List<EntityUid>> _members = new();
     private readonly List<(EntityUid Uid, MobGroupKey? Old, MobGroupKey? New)> _changed = new();
-    private TimeSpan _nextRefresh;
+
+    /// <summary>The tracked mobs of the running refresh cycle, worked through a slice per tick.</summary>
+    private readonly List<EntityUid> _cycle = new();
+    private int _cycleIndex;
+    private TimeSpan _nextCycle;
 
     /// <summary>A tracked mob's last key, and how many systems track it.</summary>
     private sealed class TrackedMob
@@ -59,6 +66,9 @@ public sealed class MobGroupSystem : EntitySystem
         SubscribeLocalEvent<MobHerdComponent, ComponentShutdown>(OnMemberShutdown);
         SubscribeLocalEvent<MobLurkComponent, ComponentStartup>(OnMemberStartup);
         SubscribeLocalEvent<MobLurkComponent, ComponentShutdown>(OnMemberShutdown);
+        // A comms net is the caller's group, so MobCommsSystem sends to the members listed here.
+        SubscribeLocalEvent<MobCommsComponent, ComponentStartup>(OnMemberStartup);
+        SubscribeLocalEvent<MobCommsComponent, ComponentShutdown>(OnMemberShutdown);
     }
 
     private void OnMemberStartup(EntityUid uid, IComponent comp, ComponentStartup args)
@@ -122,17 +132,30 @@ public sealed class MobGroupSystem : EntitySystem
         Unindex(uid, tracked.Key);
     }
 
+    /// <summary>Re-derives a slice of the awake tracked mobs' keys, so each is refreshed about once a second.</summary>
     public override void Update(float frameTime)
     {
         var now = _timing.CurTime;
-        if (now < _nextRefresh)
-            return;
-
-        _nextRefresh = now + RefreshInterval;
-        _changed.Clear();
-        foreach (var (uid, tracked) in _tracked)
+        if (_cycleIndex >= _cycle.Count)
         {
-            Rederive(uid, tracked);
+            if (now < _nextCycle)
+                return;
+
+            _nextCycle = now + RefreshInterval;
+            _cycle.Clear();
+            _cycle.AddRange(_tracked.Keys);
+            _cycleIndex = 0;
+        }
+
+        var slice = Math.Max(1, (int) MathF.Ceiling(_cycle.Count * frameTime / (float) RefreshInterval.TotalSeconds));
+        var end = Math.Min(_cycle.Count, _cycleIndex + slice);
+        _changed.Clear();
+        for (; _cycleIndex < end; _cycleIndex++)
+        {
+            var uid = _cycle[_cycleIndex];
+            // An asleep mob keeps its key until it wakes.
+            if (_tracked.TryGetValue(uid, out var tracked) && HasComp<ActiveNPCComponent>(uid))
+                Rederive(uid, tracked);
         }
 
         RaiseChanged();
@@ -161,16 +184,20 @@ public sealed class MobGroupSystem : EntitySystem
         Index(uid, key);
     }
 
-    /// <summary>Raised after the keys are moved: a handler may track or untrack mobs.</summary>
+    /// <summary>Raised after the keys are moved: a handler may track or untrack mobs, or refresh one.</summary>
     private void RaiseChanged()
     {
-        foreach (var (uid, old, key) in _changed)
+        if (_changed.Count == 0)
+            return;
+
+        // Copied, so a handler's own Refresh doesn't clear the list under this loop. Changes are rare.
+        var changed = _changed.ToArray();
+        _changed.Clear();
+        foreach (var (uid, old, key) in changed)
         {
             var ev = new MobGroupChangedEvent(old, key);
             RaiseLocalEvent(uid, ref ev);
         }
-
-        _changed.Clear();
     }
 
     private bool TryResolve(EntityUid uid, out MobGroupKey key)
@@ -226,5 +253,7 @@ public sealed class MobGroupSystem : EntitySystem
     {
         _tracked.Clear();
         _members.Clear();
+        _cycle.Clear();
+        _cycleIndex = 0;
     }
 }

@@ -1,4 +1,5 @@
 using Content.Server.Nutrition.Components;
+using Content.Server.Power.EntitySystems;
 using Content.Server.VendingMachines;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.VendingMachines;
@@ -16,7 +17,9 @@ public enum MobVendKind : byte
     Drink,
 }
 
-/// <summary>Finds the nearest working vending machine that sells something of the kind, and one such item at random.</summary>
+/// <summary>
+/// Finds the nearest working, powered vending machine that sells something of the kind, and one such item at random.
+/// </summary>
 [NumobRequires]
 public sealed partial class MobFindVendorOperator : MobFindOperator
 {
@@ -32,12 +35,12 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
 
     /// <summary>Blackboard key the prototype of the item to buy goes in.</summary>
     [DataField]
-    public string ItemKey = "VendItem";
+    public string ItemKey = NumobBlackboard.VendItem;
 
     public MobFindVendorOperator()
     {
-        Key = "Vendor";
-        CoordinatesKey = "VendorCoordinates";
+        Key = NumobBlackboard.Vendor;
+        CoordinatesKey = NumobBlackboard.VendorCoordinates;
     }
 
     public override void Initialize(IEntitySystemManager sysManager)
@@ -48,13 +51,14 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        return InRange<VendingMachineComponent>(origin);
+        return InRange<VendingMachineComponent>(origin, MobFindPlacement.Anchored);
     }
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)
     {
+        // As TryEjectVendorItem refuses a machine that is ejecting, broken or unpowered.
         return xform.Anchored && EntManager.TryGetComponent<VendingMachineComponent>(candidate, out var vending)
-            && !vending.Broken && Stock(candidate, vending);
+            && !vending.Broken && _vending.IsPowered(candidate, EntManager) && Stock(candidate, vending);
     }
 
     protected override void AddEffects(EntityUid owner, EntityUid found, Dictionary<string, object> effects)

@@ -10,6 +10,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
+using Content.Shared.NPC;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
@@ -19,13 +20,15 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// EVA for any mob with <see cref="MobEvaComponent"/>: in bad air it gets on internals, in good air it comes off them.
-/// Mobs check on their own schedule whether or not they are awake, as their lungs work either way.
+/// Mobs check on their own schedule, an asleep one less often, as its lungs work either way: crew kitted for vacuum
+/// sleep through a breach (<c>WGCrewSleepSystem</c>) and rely on this to go on internals.
 /// </summary>
 public sealed class MobEvaSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedGasTankSystem _tanks = default!;
@@ -35,6 +38,14 @@ public sealed class MobEvaSystem : EntitySystem
 
     /// <summary>The least oxygen, in kPa, that air needs to be breathable.</summary>
     private const float MinOxygen = 16f;
+
+    /// <summary>An asleep mob checks its air this many times less often.</summary>
+    private const int AsleepSlowdown = 4;
+
+    /// <summary>How far a mob looks for a loose spare tank.</summary>
+    private const float SpareSearchRange = 8f;
+
+    private readonly HashSet<Entity<GasTankComponent>> _spares = new();
 
     public override void Update(float frameTime)
     {
@@ -46,7 +57,8 @@ public sealed class MobEvaSystem : EntitySystem
             if (now < eva.NextCheck)
                 continue;
 
-            eva.NextCheck = now + eva.Interval * _random.NextFloat(0.9f, 1.1f);
+            var interval = HasComp<ActiveNPCComponent>(uid) ? eva.Interval : eva.Interval * AsleepSlowdown;
+            eva.NextCheck = now + interval * _random.NextFloat(0.9f, 1.1f);
             if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid))
                 continue;
 
@@ -144,15 +156,17 @@ public sealed class MobEvaSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        if (now < eva.NextTankSearch || Transform(mob).GridUid is not { } grid)
+        var xform = Transform(mob);
+        if (now < eva.NextTankSearch || xform.GridUid == null)
             return;
 
         EntityUid? spare = null;
         var anySpare = false;
-        var children = Transform(grid).ChildEnumerator;
-        while (children.MoveNext(out var candidate))
+        _spares.Clear();
+        _lookup.GetEntitiesInRange(xform.Coordinates, SpareSearchRange, _spares, LookupFlags.Uncontained);
+        foreach (var (candidate, gas) in _spares)
         {
-            if (candidate == old || !TryComp<GasTankComponent>(candidate, out var gas) || !IsUsableSpare(candidate, gas, eva.ReservePressure))
+            if (candidate == old || !IsUsableSpare(candidate, gas, eva.ReservePressure))
                 continue;
 
             anySpare = true;

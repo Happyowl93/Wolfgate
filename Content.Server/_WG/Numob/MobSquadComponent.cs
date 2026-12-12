@@ -41,6 +41,13 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float SquadRange = 20f;
 
+    /// <summary>
+    /// Most members of one squad. A mob whose nearby squads of its group are full starts another, so a large group
+    /// fights as fireteams. 0 for no cap.
+    /// </summary>
+    [DataField]
+    public int MaxSize = 8;
+
     /// <summary>Below this squad confidence the squad retreats. It stops at <see cref="RecoverAbove"/>.</summary>
     [DataField]
     public float RetreatBelow = 0.6f;

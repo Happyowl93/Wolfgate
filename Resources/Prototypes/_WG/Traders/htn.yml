@@ -40,6 +40,8 @@
       operator: !type:MobPickJobGoalOperator
         job: TraderDevour
         targetKey: WGTraderMealTarget
+        # The move paths in planning, and walks a goal across a dock straight.
+        checkPath: false
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGTraderMealTarget
@@ -47,9 +49,10 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobWaryWatchCompound
+  # Numob's duty layer: a command's move or hold.
   - tasks:
     - !type:HTNCompoundTask
-      task: WGNumobCommandGoalCompound
+      task: WGNumobDutyCompound
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobWaitOperator

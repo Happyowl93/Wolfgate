@@ -2,7 +2,8 @@
 # a command's move or hold, then work: the medic, kit, jobs, battle stations, a break, the way back to the post and
 # the duty the WGCrewDuty key names (WGCrewDutyCompound), down to idle. The planner replans every half second and
 # swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers and resume
-# their job afterwards. Every duty starts by holstering; the fight starts by drawing (numob's draw slots). Numob's
+# their job afterwards. The fight starts by drawing (numob's draw slots); the work above battle stations starts by
+# holstering, and numob's holster layer below them puts the weapon away for the rest. Numob's
 # combat ducks, reloads, treats wounds and throws grenades as the crewman's skill sets it; skilled crew also cover a
 # hostile they may not hunt (numob's overwatch), a crew losing a boarding fight rallies to hold and push together
 # (numob's rally retreat, with the crew's rally point from WGCrewMusterSystem), and a hurt crewman patches himself up
@@ -10,15 +11,12 @@
 - type: htnCompound
   id: WGCrewCompound
   branches:
-  # Burning, or standing in fire, vacuum or another hazard: out of it before anything else.
+  # Numob's opening for a root that keeps working when stood down: out of fire, vacuum or another hazard, then a
+  # command that sends him somewhere without a fight. A crewman stood down keeps working; every fighting branch below
+  # is gated by MobCommandPrecondition fight: true, so he fights nobody.
   - tasks:
     - !type:HTNCompoundTask
-      task: WGNumobHazardCompound
-  # A command from MobCommandSystem (a director): sent somewhere without a fight comes next. A crewman stood down
-  # keeps working; every fighting branch below is gated by MobCommandPrecondition fight: true, so he fights nobody.
-  - tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobMoveNoFightCompound
+      task: WGNumobWorkOpeningCompound
   # Sent to take someone alive: that comes before any other fight.
   - preconditions:
     - !type:MobCommandPrecondition
@@ -31,7 +29,7 @@
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
-    - !type:WGCrewMayFightPrecondition
+    - !type:MobMayFightPrecondition
     tasks:
     - !type:HTNCompoundTask
       task: WGNumobRearmCompound
@@ -40,31 +38,18 @@
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
-    - !type:WGCrewMayFightPrecondition
+    - !type:MobMayFightPrecondition
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobDrawWeaponOperator
     - !type:HTNCompoundTask
       task: WGNumobCombatCompound
-  # A command to go somewhere or hold a place, between fights.
+  # Numob's duty layer, between fights: a command to go somewhere or hold a place, his squad's rally (to his place at
+  # the rally point with his weapon drawn, covering the way in) and, for a hostile known aboard that he may not go
+  # after, weapon up covering its approach (overwatch).
   - tasks:
     - !type:HTNCompoundTask
-      task: WGNumobCommandGoalCompound
-  # His squad rallies (numob's rally retreat, MobSquadComponent.RetreatMode): to his place at the rally point with
-  # his weapon drawn, covering the way in.
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobRallyCompound
-  # A hostile known aboard that he may not go after: weapon up, covering its approach (numob's overwatch).
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobOverwatchOperator
+      task: WGNumobDutyCompound
   # Hurt, out of a fight: he treats his own wounds (numob's calm treatment, MobItemUseComponent.TreatsCalm).
   - preconditions:
     - !type:MobInContactPrecondition
@@ -106,25 +91,24 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewStationsCompound
+  # Numob's holster layer: below battle stations, which may keep a weapon out, a drawn weapon goes back before a
+  # break, the way back or his duty.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobHolsterCompound
   # A break: a snack or a drink from a machine, a seat, and the rubbish in a bin.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewBreakCompound
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewReturnOperator
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewReturn
         rangeKey: WGCrewPostRange
-  # His duty, weapon holstered.
+  # His duty.
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewDutyCompound
 
@@ -204,6 +188,8 @@
       operator: !type:MobPickJobGoalOperator
         job: Grab
         targetKey: WGCrewGrabDestination
+        # The move paths in planning, and walks a goal across a dock straight.
+        checkPath: false
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewGrabDestination
@@ -273,8 +259,6 @@
       operator: !type:MobFindVendorOperator
         sells: Snack
     - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
-    - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
@@ -292,8 +276,6 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Drink
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
@@ -314,8 +296,6 @@
           - HealOnBuckle
           - WGMedicalBed
           - OperatingTable
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
@@ -622,8 +602,6 @@
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobPickPatrolOperator
-        samples: 6
-        limit: 200
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         pathfindInPlanning: false
@@ -646,7 +624,7 @@
   considerations:
   - !type:WGTargetOnHomeGridCon
     curve: !type:BoolCurve
-  - !type:WGTargetUnclaimedCon
+  - !type:MobTargetUnclaimedCon
     curve: !type:BoolCurve
   - !type:TargetDistanceCon
     curve: !type:PresetCurve

@@ -115,7 +115,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     [Dependency] private SharedMeleeWeaponSystem _melee = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobInventorySystem _mobInventory = default!;
-    [Dependency] private WGCrewWorkSystem _work = default!;
+    [Dependency] private MobNavigationSystem _navigation = default!;
 
     /// <summary>How close a grabber must stand to act.</summary>
     private const float GrabRange = 1.5f;
@@ -200,7 +200,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !Valid(mob, grabber))
             return false;
 
-        coordinates = _work.Waypoint(mob, Transform(chair ? grabber.Chair : grabber.Target).Coordinates, GrabRange);
+        coordinates = _navigation.Waypoint(mob, Transform(chair ? grabber.Chair : grabber.Target).Coordinates, GrabRange);
         return true;
     }
 

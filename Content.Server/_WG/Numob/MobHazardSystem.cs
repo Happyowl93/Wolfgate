@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Body.Components;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Temperature.Components;
 using Content.Server.Tiles;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.GameTicking;
 using Robust.Shared.Map;
@@ -25,6 +27,7 @@ public sealed partial class MobHazardSystem : EntitySystem
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private BarotraumaSystem _barotrauma = default!;
     [Dependency] private FlammableSystem _flammable = default!;
+    [Dependency] private SharedInternalsSystem _internals = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -35,6 +38,9 @@ public sealed partial class MobHazardSystem : EntitySystem
     private static readonly TimeSpan SweepEvery = TimeSpan.FromSeconds(5);
     private const int LearnedCap = 64;
     private const float MinMoles = 1f;
+
+    /// <summary>Other gases, in kPa, past which air is foul for a mob with no <see cref="MobEvaComponent"/> of its own.</summary>
+    private const float DefaultFoulAir = 1f;
 
     private readonly ConcurrentDictionary<ProtoId<MobHazardSetPrototype>, ComponentRegistration[]> _sets = new();
     private readonly Dictionary<EntityUid, Dictionary<Vector2i, TimeSpan>> _learned = new();
@@ -374,6 +380,17 @@ public sealed partial class MobHazardSystem : EntitySystem
                 || !(OwnAir(mob) is { TotalMoles: >= MinMoles } ownAir
                     && HurtsAt(temperature, ownAir.Temperature))))
             return true;
+
+        // Air a breathing mob off internals can't breathe, low on oxygen or foul, is fled as bad pressure is: once it
+        // is suffocating, or from breathable air, or every tile of a vented ship would be a hazard.
+        if (TryComp<RespiratorComponent>(mob, out var respirator) && !_internals.AreInternalsWorking(mob))
+        {
+            var foul = CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? DefaultFoulAir;
+            if (!MobEvaSystem.IsBreathable(air, air.Pressure, foul)
+                && (respirator.SuffocationCycles > 0
+                    || OwnAir(mob) is { } breath && MobEvaSystem.IsBreathable(breath, breath.Pressure, foul)))
+                return true;
+        }
 
         if (!TryComp<BarotraumaComponent>(mob, out var barotrauma))
             return false;

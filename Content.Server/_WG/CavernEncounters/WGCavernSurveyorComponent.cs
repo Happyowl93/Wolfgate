@@ -1,5 +1,3 @@
-using Robust.Shared.Map;
-
 namespace Content.Server._WG.CavernEncounters;
 
 /// <summary>
@@ -36,8 +34,4 @@ public sealed partial class WGCavernSurveyorComponent : Component
     /// <summary>Whether he has paid out.</summary>
     [ViewVariables]
     public bool Paid;
-
-    /// <summary>The spot he walks off to once paid up, until that walk ends.</summary>
-    [ViewVariables]
-    public EntityCoordinates? LeaveTo;
 }

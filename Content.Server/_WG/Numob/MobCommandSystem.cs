@@ -22,6 +22,7 @@ public sealed class MobCommandSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -33,6 +34,12 @@ public sealed class MobCommandSystem : EntitySystem
 
     /// <summary>How long a move, retreat or hold may have no path to its point before it fails.</summary>
     public static readonly TimeSpan UnreachableTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long a move, retreat or hold may go without coming closer to its point before it fails.</summary>
+    public static readonly TimeSpan StallTime = TimeSpan.FromSeconds(15);
+
+    /// <summary>How much closer, in metres, counts as progress for <see cref="StallTime"/>.</summary>
+    public const float ProgressStep = 0.5f;
     private TimeSpan _nextCheck;
 
     /// <summary>Mobs whose command changed, which drop their plan on the next update.</summary>
@@ -143,24 +150,108 @@ public sealed class MobCommandSystem : EntitySystem
         }
 
         if (comp.Kind != MobCommandKind.None)
-            End((mob, comp), MobCommandEnd.Replaced, false);
+        {
+            // Another issuer's higher command, such as a surrender over a patrol, holds the running one to resume later.
+            if (comp.Issuer != command.Issuer && command.Priority > comp.Priority)
+                Suspend((mob, comp));
+            else
+                End((mob, comp), MobCommandEnd.Replaced, false, false);
+        }
 
-        comp.Kind = command.Kind;
-        comp.Point = command.Point;
-        comp.Target = command.Target;
-        comp.Range = command.Range;
-        comp.Fight = command.Fight;
-        comp.Until = until;
-        comp.Issuer = command.Issuer;
-        comp.Priority = command.Priority;
-
-        if (comp.Kind == MobCommandKind.Attack)
-            Mark((mob, comp));
-        else if (comp.Kind == MobCommandKind.StandDown)
-            _aggro.ReleaseAll(mob, MobSensesSystem.AlertAggro);
-
-        Replan(mob);
+        Start((mob, comp), command.Kind, command.Point, command.Target, command.Range, command.Fight, until,
+            command.Issuer, command.Priority);
         return true;
+    }
+
+    /// <summary>Puts a command on the mob as the running one, claiming what it needs, and drops its plan.</summary>
+    private void Start(Entity<MobCommandComponent> ent, MobCommandKind kind, EntityCoordinates point, EntityUid? target,
+        float range, bool fight, TimeSpan until, string? issuer, int priority)
+    {
+        var comp = ent.Comp;
+        comp.Kind = kind;
+        comp.Point = point;
+        comp.Target = target;
+        comp.Range = range;
+        comp.Fight = fight;
+        comp.Until = until;
+        comp.Issuer = issuer;
+        comp.Priority = priority;
+        comp.Unreachable = TimeSpan.Zero;
+        comp.BestDistance = float.MaxValue;
+        comp.Progressed = _timing.CurTime;
+
+        if (kind == MobCommandKind.Attack)
+            Mark(ent);
+        else if (kind == MobCommandKind.StandDown)
+            _aggro.ReleaseAll(ent, MobSensesSystem.AlertAggro);
+
+        Replan(ent);
+    }
+
+    /// <summary>Holds the running command on the stack, releasing an attack's claim until it resumes.</summary>
+    private void Suspend(Entity<MobCommandComponent> ent)
+    {
+        var comp = ent.Comp;
+        if (comp.Kind == MobCommandKind.Attack && comp.Target is { } target)
+            _aggro.Release(ent, target, CommandAggro);
+
+        comp.Suspended.Add(new MobSuspendedCommand(comp.Kind, comp.Point, comp.Target, comp.Range, comp.Fight,
+            comp.Until, comp.Issuer, comp.Priority));
+        comp.Kind = MobCommandKind.None;
+    }
+
+    /// <summary>Resumes the latest held command that is still valid; those that are not end as failed or expired.</summary>
+    private void Resume(Entity<MobCommandComponent> ent)
+    {
+        var now = _timing.CurTime;
+        var list = ent.Comp.Suspended;
+        while (list.Count > 0)
+        {
+            var held = list[^1];
+            list.RemoveAt(list.Count - 1);
+            MobCommandEnd? failed = null;
+            if (held.Until != TimeSpan.Zero && now >= held.Until)
+                failed = MobCommandEnd.Expired;
+            else if (!Valid(held.Kind, held.Point, held.Target))
+                failed = MobCommandEnd.Failed;
+
+            if (failed is { } reason)
+            {
+                var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, reason);
+                RaiseLocalEvent(ent, ref ev);
+                continue;
+            }
+
+            Start(ent, held.Kind, held.Point, held.Target, held.Range, held.Fight, held.Until, held.Issuer, held.Priority);
+            return;
+        }
+    }
+
+    private bool Valid(MobCommandKind kind, EntityCoordinates point, EntityUid? target)
+    {
+        return kind switch
+        {
+            MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold => point.IsValid(EntityManager),
+            MobCommandKind.Follow or MobCommandKind.Attack => target is { } t && !TerminatingOrDeleted(t),
+            MobCommandKind.StandDown => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>Drops held commands, those of <paramref name="issuer"/> only when one is named, raising their end.</summary>
+    private void DropSuspended(Entity<MobCommandComponent> ent, string? issuer, MobCommandEnd reason)
+    {
+        var list = ent.Comp.Suspended;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            var held = list[i];
+            if (issuer != null && held.Issuer != issuer)
+                continue;
+
+            list.RemoveAt(i);
+            var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, reason);
+            RaiseLocalEvent(ent, ref ev);
+        }
     }
 
     /// <summary>Commands every mob that takes commands; how many took it.</summary>
@@ -176,12 +267,19 @@ public sealed class MobCommandSystem : EntitySystem
         return count;
     }
 
-    /// <summary>Clears the mob's command, only if <paramref name="issuer"/> gave it when one is named.</summary>
+    /// <summary>
+    /// Clears the mob's command, only if <paramref name="issuer"/> gave it when one is named, along with that issuer's
+    /// held commands. A held command of another issuer then resumes. With no issuer, every command goes.
+    /// </summary>
     public void Clear(EntityUid mob, string? issuer = null)
     {
-        if (TryComp<MobCommandComponent>(mob, out var comp) && comp.Kind != MobCommandKind.None
-            && (issuer == null || comp.Issuer == issuer))
-            End((mob, comp), MobCommandEnd.Cleared);
+        if (!TryComp<MobCommandComponent>(mob, out var comp))
+            return;
+
+        Entity<MobCommandComponent> ent = (mob, comp);
+        DropSuspended(ent, issuer, MobCommandEnd.Cleared);
+        if (comp.Kind != MobCommandKind.None && (issuer == null || comp.Issuer == issuer))
+            End(ent, MobCommandEnd.Cleared);
     }
 
     /// <summary>Clears every mob's command that <paramref name="issuer"/> gave.</summary>
@@ -191,7 +289,7 @@ public sealed class MobCommandSystem : EntitySystem
         var query = EntityQueryEnumerator<MobCommandComponent>();
         while (query.MoveNext(out var uid, out var comp))
         {
-            if (comp.Kind != MobCommandKind.None && comp.Issuer == issuer)
+            if (comp.Kind != MobCommandKind.None && comp.Issuer == issuer || HoldsFrom(comp, issuer))
                 _clearing.Add(uid);
         }
 
@@ -201,6 +299,17 @@ public sealed class MobCommandSystem : EntitySystem
         }
 
         _clearing.Clear();
+    }
+
+    private static bool HoldsFrom(MobCommandComponent comp, string issuer)
+    {
+        foreach (var held in comp.Suspended)
+        {
+            if (held.Issuer == issuer)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>The mob's running command, if it has one.</summary>
@@ -296,11 +405,17 @@ public sealed class MobCommandSystem : EntitySystem
         var query = EntityQueryEnumerator<MobCommandComponent>();
         while (query.MoveNext(out var uid, out var comp))
         {
+            if (comp.Suspended.Count > 0)
+                PruneSuspended((uid, comp), now);
+
             if (comp.Kind == MobCommandKind.None)
                 continue;
 
             if (!CanCommand(uid))
+            {
+                DropSuspended((uid, comp), null, MobCommandEnd.Failed);
                 End((uid, comp), MobCommandEnd.Failed);
+            }
             else if (comp.Until != TimeSpan.Zero && now >= comp.Until)
                 End((uid, comp), MobCommandEnd.Expired);
             else
@@ -308,13 +423,30 @@ public sealed class MobCommandSystem : EntitySystem
         }
     }
 
+    /// <summary>Ends held commands whose time ran out while they waited.</summary>
+    private void PruneSuspended(Entity<MobCommandComponent> ent, TimeSpan now)
+    {
+        var list = ent.Comp.Suspended;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            var held = list[i];
+            if (held.Until == TimeSpan.Zero || now < held.Until)
+                continue;
+
+            list.RemoveAt(i);
+            var ev = new MobCommandEndedEvent(held.Kind, held.Issuer, MobCommandEnd.Expired);
+            RaiseLocalEvent(ent, ref ev);
+        }
+    }
+
     /// <summary>
-    /// Ends a move or retreat once there, a point the mob has long had no path to, an attack once the target is down
-    /// and a follow once it is gone.
+    /// Ends a move or retreat once there, a point the mob has long had no path to or has stopped getting closer to,
+    /// an attack once the target is down and a follow once it is gone.
     /// </summary>
     private void Check(Entity<MobCommandComponent> ent)
     {
-        var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime;
+        var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime
+            || Stalled(ent);
         // A point whose grid went away can never be reached, and no path test would ever say so.
         if (ent.Comp.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold
             && !ent.Comp.Point.IsValid(EntityManager))
@@ -373,6 +505,42 @@ public sealed class MobCommandSystem : EntitySystem
             comp.Unreachable = _timing.CurTime;
     }
 
+    /// <summary>
+    /// Whether a move, retreat or hold has not come <see cref="ProgressStep"/> closer to its point in
+    /// <see cref="StallTime"/>. This catches points the path test can't judge, such as one on another grid. A mob in a
+    /// fight on the way, or holding its point, is not stalled.
+    /// </summary>
+    private bool Stalled(Entity<MobCommandComponent> ent)
+    {
+        if (ent.Comp.Kind is not (MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold)
+            || AtGoal(ent))
+        {
+            ent.Comp.Progressed = _timing.CurTime;
+            return false;
+        }
+
+        var now = _timing.CurTime;
+        if (ent.Comp.Fight && _senses.Sense(ent) is { Hostile: not null })
+        {
+            ent.Comp.Progressed = now;
+            return false;
+        }
+
+        var own = _transform.GetMapCoordinates(ent);
+        var there = _transform.ToMapCoordinates(ent.Comp.Point);
+        // A point on another map never gets closer.
+        if (own.MapId == there.MapId
+            && (own.Position - there.Position).Length() is var distance
+            && distance <= ent.Comp.BestDistance - ProgressStep)
+        {
+            ent.Comp.BestDistance = distance;
+            ent.Comp.Progressed = now;
+            return false;
+        }
+
+        return now - ent.Comp.Progressed >= StallTime;
+    }
+
     /// <summary>Makes the point a mob was sent to its new leash home, so it stays there instead of walking back.</summary>
     private void MoveHome(Entity<MobCommandComponent> ent)
     {
@@ -382,6 +550,8 @@ public sealed class MobCommandSystem : EntitySystem
 
         leash.Home = ent.Comp.Point;
         leash.HomeGrid = _transform.GetGrid(ent.Comp.Point);
+        // The group key reads the leash's home grid; re-key now rather than at the next poll.
+        _groups.Refresh(ent);
     }
 
     /// <summary>Makes the attack target known to the mob and hostile to it, even for a mob that would rather flee.</summary>
@@ -395,7 +565,11 @@ public sealed class MobCommandSystem : EntitySystem
             _senses.MarkHostile((ent, senses), _transform.GetMapCoordinates(target), null, target, _timing.CurTime);
     }
 
-    private void End(Entity<MobCommandComponent> ent, MobCommandEnd reason, bool replan = true)
+    /// <summary>
+    /// Ends the running command and raises its end. Unless another command takes its place
+    /// (<paramref name="resume"/> off), the latest held command resumes.
+    /// </summary>
+    private void End(Entity<MobCommandComponent> ent, MobCommandEnd reason, bool replan = true, bool resume = true)
     {
         var kind = ent.Comp.Kind;
         var issuer = ent.Comp.Issuer;
@@ -419,6 +593,15 @@ public sealed class MobCommandSystem : EntitySystem
 
         var ev = new MobCommandEndedEvent(kind, issuer, reason);
         RaiseLocalEvent(ent, ref ev);
+
+        // The handler may have given a new command already.
+        if (resume && ent.Comp.Kind == MobCommandKind.None && ent.Comp.Suspended.Count > 0)
+        {
+            Resume(ent);
+            if (ent.Comp.Kind != MobCommandKind.None)
+                return;
+        }
+
         if (replan)
             Replan(ent);
     }

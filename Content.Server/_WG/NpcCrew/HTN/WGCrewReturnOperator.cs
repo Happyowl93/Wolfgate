@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._WG.NpcCrew.Components;
-using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -21,7 +21,7 @@ public sealed partial class WGCrewReturnOperator : HTNOperator
         if (!_entities.TryGetComponent<WGCrewComponent>(owner, out var crew) || crew.Post is not { } post
             || !post.IsValid(_entities) || _entities.GetComponent<TransformComponent>(owner).GridUid == post.EntityId)
             return (false, null);
-        var next = _entities.System<WGCrewWorkSystem>().Waypoint(owner, post, crew.PostRange);
+        var next = _entities.System<MobNavigationSystem>().Waypoint(owner, post, crew.PostRange);
         return (true, new Dictionary<string, object> { { "WGCrewReturn", next } });
     }
 }

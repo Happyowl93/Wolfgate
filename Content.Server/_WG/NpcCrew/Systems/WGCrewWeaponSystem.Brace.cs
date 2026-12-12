@@ -29,10 +29,13 @@ public sealed partial class WGCrewWeaponSystem
 {
     [Dependency] private MobOverwatchSystem _overwatch = default!;
 
-    /// <summary>Whether this crewman braces for a hostile instead of letting it be: he holds no station, and numob's overwatch lets him cover it.</summary>
-    private bool MayBrace(EntityUid uid, WGCrewComponent crew, EntityUid target)
+    /// <summary>
+    /// Whether this crewman braces for a hostile instead of letting it be: he is provoked, holds no station, and
+    /// numob's overwatch lets him cover it. An unprovoked when-attacked crewman keeps working instead.
+    /// </summary>
+    private bool MayBrace(EntityUid uid, EntityUid target)
     {
-        return !IsStationCrew(uid) && _overwatch.MayCover(uid, target);
+        return Provoked(uid) && !IsStationCrew(uid) && _overwatch.MayCover(uid, target);
     }
 
     /// <summary>The helm, the guns and a crewman not provoked never cover a hostile.</summary>
@@ -42,8 +45,8 @@ public sealed partial class WGCrewWeaponSystem
             args.Cancelled = true;
     }
 
-    /// <summary>The hostile this crewman braces for.</summary>
-    public EntityUid? BraceTarget(EntityUid uid) => PickBraceTarget(uid);
+    /// <summary>The hostile this crewman braces for: numob's overwatch pick, which the attempt handler above vets.</summary>
+    public EntityUid? BraceTarget(EntityUid uid) => _overwatch.PickTarget(uid);
 
     /// <summary>
     /// Whether the crewman's engagement rule lets him take part in a fight now: never for Never, always for on-sight

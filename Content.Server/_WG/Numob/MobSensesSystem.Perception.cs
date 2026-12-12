@@ -186,11 +186,11 @@ public sealed partial class MobSensesSystem
             {
                 senses.NextHeard = now + senses.AlertCooldown;
                 senses.LoudUntil = now + senses.LoudMemory;
-                SetAlert(senses, origin, now, MobAlertKind.Loud);
+                SetAlert(listener, senses, origin, now, MobAlertKind.Loud);
                 continue;
             }
 
-            SetAlert(senses, origin, now, MobAlertKind.Quiet);
+            SetAlert(listener, senses, origin, now, MobAlertKind.Quiet);
             if (Exists(source) && Find(senses.Known, source) == null)
                 senses.Awareness[source] = MathF.Min(0.99f, senses.Awareness.GetValueOrDefault(source) + senses.HeardAwareness);
         }
@@ -263,7 +263,7 @@ public sealed partial class MobSensesSystem
         senses.Awareness[hostile] = value;
         _noticed.Add(hostile);
         if (before < senses.SuspectAt && value >= senses.SuspectAt)
-            SetAlert(senses, position, now, MobAlertKind.Quiet);
+            SetAlert(uid, senses, position, now, MobAlertKind.Quiet);
 
         return false;
     }
@@ -347,5 +347,9 @@ public sealed partial class MobSensesSystem
     {
         _lit.Clear();
         _soundAt.Clear();
+        _sight.Clear();
+        _revealed.Clear();
+        _passSight.Clear();
+        _allies.Clear();
     }
 }

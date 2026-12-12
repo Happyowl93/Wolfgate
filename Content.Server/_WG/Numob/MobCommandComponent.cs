@@ -43,7 +43,30 @@ public sealed partial class MobCommandComponent : Component
     /// <summary>Since when the point has had no path from the mob. Zero while it has one.</summary>
     [ViewVariables]
     public TimeSpan Unreachable;
+
+    /// <summary>The closest the mob has come to a move, retreat or hold point, for the progress watchdog.</summary>
+    [ViewVariables]
+    public float BestDistance = float.MaxValue;
+
+    /// <summary>When the mob last came closer to its point by <c>MobCommandSystem.ProgressStep</c>.</summary>
+    [ViewVariables]
+    public TimeSpan Progressed;
+
+    /// <summary>Commands a higher-priority one put on hold, the latest last. The latest resumes when the running one ends.</summary>
+    [ViewVariables]
+    public List<MobSuspendedCommand> Suspended = new();
 }
+
+/// <summary>A command put on hold by a higher-priority one, kept to resume.</summary>
+public readonly record struct MobSuspendedCommand(
+    MobCommandKind Kind,
+    EntityCoordinates Point,
+    EntityUid? Target,
+    float Range,
+    bool Fight,
+    TimeSpan Until,
+    string? Issuer,
+    int Priority);
 
 /// <summary>What a commanded mob is told to do.</summary>
 public enum MobCommandKind : byte
@@ -90,7 +113,8 @@ public enum MobCommandEnd : byte
 
 /// <summary>
 /// A command to give a mob. Build one with the static methods. A running command refuses another issuer's of lower
-/// <see cref="Priority"/>; one of equal or higher priority, or from the same issuer, replaces it.
+/// <see cref="Priority"/>. Another issuer's of higher priority puts it on hold, and it resumes once that one ends;
+/// one of equal priority, or from the same issuer, replaces it.
 /// </summary>
 public readonly record struct MobCommand(
     MobCommandKind Kind,

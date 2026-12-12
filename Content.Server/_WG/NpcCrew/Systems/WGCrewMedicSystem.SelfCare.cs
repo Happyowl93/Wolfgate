@@ -15,11 +15,6 @@ public sealed partial class WGCrewMedicSystem
     /// <summary>Damage past which a crewman counts as calling for a medic.</summary>
     private const float SelfCareCallDamage = 40f;
 
-    /// <summary>Left empty: self care moved to numob. Remove together with its call in <see cref="Update"/>.</summary>
-    private void UpdateSelfCare()
-    {
-    }
-
     /// <summary>A crewman hurt badly enough to want a medic, though still on his feet.</summary>
     private bool WantsMedic(EntityUid patient)
     {

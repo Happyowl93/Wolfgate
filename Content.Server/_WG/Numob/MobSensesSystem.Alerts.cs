@@ -7,12 +7,15 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobSensesSystem
 {
     /// <summary>Sets the alert unless a stronger one is still running, or always when forced.</summary>
-    private void SetAlert(MobSensesComponent senses, MapCoordinates position, TimeSpan now, MobAlertKind kind, bool force = false)
+    private void SetAlert(EntityUid uid, MobSensesComponent senses, MapCoordinates position, TimeSpan now, MobAlertKind kind,
+        bool force = false)
     {
         if (!force && now < senses.AlertUntil && kind < senses.AlertKind)
             return;
 
-        senses.Rethink |= now >= senses.AlertUntil || kind > senses.AlertKind;
+        if (now >= senses.AlertUntil || kind > senses.AlertKind)
+            Rethink(uid, senses);
+
         senses.AlertPosition = _ai.Anchor(position);
         senses.AlertKind = kind;
         senses.AlertUntil = now + senses.AlertMemory;
@@ -35,7 +38,7 @@ public sealed partial class MobSensesSystem
     public void Alert(EntityUid uid, MapCoordinates position, MobAlertKind kind = MobAlertKind.Loud)
     {
         if (TryComp<MobSensesComponent>(uid, out var senses))
-            SetAlert(senses, position, _timing.CurTime, kind);
+            SetAlert(uid, senses, position, _timing.CurTime, kind);
     }
 
     /// <summary>Sets the mob's alert kind to loud.</summary>
@@ -65,7 +68,7 @@ public sealed partial class MobSensesSystem
             senses.ThreatUntil = TimeSpan.Zero;
 
         if (senses.Hostile == target)
-            ClearHostile(senses, Vision(uid));
+            ClearHostile(uid, senses, Vision(uid));
     }
 
     /// <summary>
@@ -76,7 +79,8 @@ public sealed partial class MobSensesSystem
     {
         var now = _timing.CurTime;
         var same = ent.Comp.Threat == threat && now < ent.Comp.ThreatUntil;
-        ent.Comp.Rethink |= !same;
+        if (!same)
+            Rethink(ent, ent.Comp);
         ent.Comp.Threat = threat;
         ent.Comp.ThreatPosition = _ai.Anchor(position);
         if (!same || until > ent.Comp.ThreatUntil)

@@ -40,13 +40,13 @@ public abstract partial class MobFindOperator : MobOperator
     [DataField]
     public TimeSpan Retry = TimeSpan.FromSeconds(2);
 
-    /// <summary>Blackboard key the found thing goes in.</summary>
+    /// <summary>Blackboard key the found thing goes in. Not <see cref="NumobBlackboard.Target"/>, which the senses overwrite.</summary>
     [DataField]
-    public string Key = "Target";
+    public string Key = NumobBlackboard.ErrandTarget;
 
     /// <summary>Blackboard key the found thing's position goes in.</summary>
     [DataField]
-    public string CoordinatesKey = "TargetCoordinates";
+    public string CoordinatesKey = NumobBlackboard.ErrandTargetCoordinates;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -56,11 +56,23 @@ public abstract partial class MobFindOperator : MobOperator
         Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
     }
 
+    /// <summary>Lookup flags that find things with the placement and skip what can't have it.</summary>
+    public static LookupFlags FlagsFor(MobFindPlacement placement)
+    {
+        return placement switch
+        {
+            MobFindPlacement.Loose => LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Sundries | LookupFlags.Sensors,
+            MobFindPlacement.Anchored => LookupFlags.Approximate | LookupFlags.Static | LookupFlags.Sundries | LookupFlags.Sensors,
+            _ => LookupFlags.Approximate | LookupFlags.Uncontained,
+        };
+    }
+
     /// <summary>The entities with <typeparamref name="T"/> within <see cref="Range"/> of the origin.</summary>
-    protected IEnumerable<EntityUid> InRange<T>(MapCoordinates origin) where T : IComponent
+    protected IEnumerable<EntityUid> InRange<T>(MapCoordinates origin, MobFindPlacement placement = MobFindPlacement.Any)
+        where T : IComponent
     {
         var found = new HashSet<Entity<T>>();
-        Lookup.GetEntitiesInRange(origin, Range, found);
+        Lookup.GetEntitiesInRange(origin, Range, found, FlagsFor(placement));
         foreach (var (uid, _) in found)
         {
             yield return uid;

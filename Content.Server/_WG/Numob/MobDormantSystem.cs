@@ -49,7 +49,7 @@ public sealed partial class MobDormantSystem : EntitySystem
             var wasReturning = dormant.Returning;
             dormant.Dormant = Evaluate((uid, dormant), senses, now);
             if (senses != null && (dormant.Dormant != wasDormant || dormant.Returning != wasReturning))
-                senses.Rethink = true;
+                _senses.Rethink(uid);
         }
     }
 

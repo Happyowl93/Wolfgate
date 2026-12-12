@@ -58,7 +58,7 @@ report what you built, what you ran and the exact counts; never call something w
 ## What is built
 
 Every crew NPC runs one HTN root, `WGCrewCompound` (`Resources/Prototypes/_WG/NpcCrew/htn.yml`): **fight** first
-(gated by `WGCrewMayFightPrecondition`), then one branch per **duty** selected by the `WGCrewDuty` blackboard key,
+(gated by `MobMayFightPrecondition`), then one branch per **duty** selected by the `WGCrewDuty` blackboard key,
 then **idle**. The planner swaps to an earlier branch as soon as it is valid, so a fight interrupts a duty and the
 duty resumes afterwards. The module README describes each system; `navigation.md` covers flight profiles.
 

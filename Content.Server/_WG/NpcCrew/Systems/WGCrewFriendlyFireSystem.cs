@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared.Damage;
@@ -25,6 +26,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewEscortSystem _escorts = default!;
     [Dependency] private WGCrewSystem _crew = default!;
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private WGCrewRallySystem _rally = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedProjectileSystem _projectiles = default!;
@@ -106,7 +108,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
             return;
         }
         // Hitscan names its gun as the origin; the wielder is the one who shot.
-        var shooter = _crew.Wielder(origin);
+        var shooter = TerminatingOrDeleted(origin) ? origin : _numob.Attacker(origin);
         if (args.Tool is { } tool && ProtectedShot(tool, ent.Owner) || Protected(origin, ent.Owner)
             || shooter != origin && Protected(shooter, ent.Owner))
         {
@@ -164,7 +166,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
 
         if (origin is { } source && !TerminatingOrDeleted(source))
         {
-            var attacker = _crew.Wielder(source);
+            var attacker = _numob.Attacker(source);
             if (TryComp<WGCrewComponent>(attacker, out var dealer) && !HasComp<ActorComponent>(attacker))
                 return WGCrewSkills.Of(dealer).DamageDealt;
         }

@@ -17,6 +17,7 @@ public sealed partial class MobFamilySystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private NumobSystem _numob = default!;
 
@@ -166,6 +167,8 @@ public sealed partial class MobFamilySystem : EntitySystem
             if (TerminatingOrDeleted(uid))
                 continue;
 
+            // The group key reads the lowest faction: re-key now rather than at the next poll.
+            _groups.Refresh(uid);
             var family = Find(uid);
             if (TryComp<NumobComponent>(uid, out var numob) && numob.ActiveRoot != null
                 && (family?.ID == numob.ActiveFamily?.Id || numob.ActiveFamily != null && IsCatchAll(family)))

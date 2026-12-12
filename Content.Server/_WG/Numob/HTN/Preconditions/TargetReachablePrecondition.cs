@@ -43,9 +43,6 @@ public sealed partial class TargetReachablePrecondition : HTNPrecondition
             return false;
 
         var vision = blackboard.GetValueOrDefault<float>(blackboard.GetVisionRadiusKey(_entManager), _entManager);
-        var own = _transform.GetMapCoordinates(owner);
-        return own.MapId == targetPosition.MapId
-            && (targetPosition.Position - own.Position).Length() <= vision
-            && _senses.CanSee(own, targetPosition);
+        return _senses.CanSeeEntity(owner, target, vision);
     }
 }

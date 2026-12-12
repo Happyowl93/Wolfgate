@@ -146,8 +146,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
         _holders.Clear();
-        _groups.Clear();
+        _roster.Clear();
         _fallen.Clear();
-        _joining.Clear();
     }
 }

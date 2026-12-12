@@ -9,8 +9,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// Crew are numob mobs (the Crew mob family) that keep their own rules of engagement. Numob's senses notice, see,
 /// track, share and report the hostiles; <see cref="WGCrewWeaponSystem.Assess"/> only judges them, once a pass through
 /// numob's <see cref="MobJudgeHostileEvent"/>, into those a crewman may engage, those he keeps track of but only covers
-/// (numob's held hostiles) and those he leaves be. The crew's own sources (marked hostiles, an attack command) add to
-/// the pass. His skill is a numob trait (<see cref="WGCrewSkills.Profile.Trait"/>) and his kit sets numob's values as
+/// (numob's held hostiles) and those he leaves be. The crew's marked hostiles add to the pass. His skill is a numob trait (<see cref="WGCrewSkills.Profile.Trait"/>) and his kit sets numob's values as
 /// the traits go on; a spawner that changes either calls <see cref="NumobSystem.ReapplyTraits"/>.
 /// What his crewmates saw reaches him through numob's squad memory and radio reports; anything else that names a
 /// hostile tells his senses through <see cref="MobSensesSystem.Report"/>. A crewman's allies are those his own weapons
@@ -20,7 +19,6 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// </summary>
 public sealed partial class WGCrewNumobSystem : EntitySystem
 {
-    [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewFriendlyFireSystem _friendlyFire = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
@@ -87,7 +85,10 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
             args.Ally = _friendlyFire.IsCrewAlly(ent, args.Other);
     }
 
-    /// <summary>Adds the hostiles the crew's sources name to the pass: his marked hostiles and his attack command's target.</summary>
+    /// <summary>
+    /// Adds his marked hostiles to the pass, wherever they are. An attack command's target is among them: numob's
+    /// command claims it hostile under <see cref="MobCommandSystem.CommandAggro"/>.
+    /// </summary>
     private void OnSenseHostiles(Entity<WGCrewComponent> ent, ref MobSenseHostilesEvent args)
     {
         var hostiles = args.Hostiles;
@@ -99,9 +100,6 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
             if (_seen.Add(target))
                 hostiles.Add(target);
         }
-
-        if (_commands.AttackTarget(ent) is { } ordered && _seen.Add(ordered))
-            hostiles.Add(ordered);
     }
 
     /// <summary>The crew's rules of engagement: engaged, braced for (held) or left be.</summary>

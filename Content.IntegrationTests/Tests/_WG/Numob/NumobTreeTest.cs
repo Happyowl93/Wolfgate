@@ -76,6 +76,47 @@ public sealed class NumobTreeTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// Each family numob runs on the default root, judged by its own traits: its members can fight and can pass the time
+    /// between fights. The family roots are checked branch by branch in <see cref="FamilyRootsAreLiveTest"/>.
+    /// </summary>
+    [Test]
+    public async Task DefaultRootFamiliesCanFightAndIdleTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+
+        await server.WaitAssertion(() =>
+        {
+            var protoMan = server.ResolveDependency<Robust.Shared.Prototypes.IPrototypeManager>();
+            var numob = server.EntMan.System<NumobSystem>();
+            var requirements = server.EntMan.System<NumobRequirementsSystem>();
+            var checkedAny = false;
+            Assert.Multiple(() =>
+            {
+                foreach (var family in protoMan.EnumeratePrototypes<MobFamilyPrototype>())
+                {
+                    if (family.Root != null || !family.Convert && !family.Always)
+                        continue;
+
+                    checkedAny = true;
+                    var components = numob.TraitComponents(family);
+                    if (family.Whitelist?.Components is { } names)
+                        components.UnionWith(names);
+
+                    var live = new Dictionary<string, bool>();
+                    Assert.That(requirements.IsLive("WGNumobCombatCompound", components, live),
+                        $"the {family.ID} family's traits can't run any fight on the default root");
+                    Assert.That(requirements.IsLive("WGNumobQuietCompound", components, live),
+                        $"the {family.ID} family's traits can't run anything between fights on the default root");
+                }
+            });
+            Assert.That(checkedAny, "no family runs the default root");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public void EveryNodeDeclaresRequirementsTest()
     {

@@ -51,6 +51,34 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public bool Live;
 
+    /// <summary>Whether numob set the HTN vision ranges; the two below are put back when it stops.</summary>
+    [ViewVariables]
+    public bool VisionSet;
+
+    /// <summary>The blackboard's own vision range before numob set it, null if it had none.</summary>
+    [ViewVariables]
+    public float? OriginalVision;
+
+    /// <summary>The blackboard's own aggro vision range before numob set it, null if it had none.</summary>
+    [ViewVariables]
+    public float? OriginalAggroVision;
+
+    /// <summary>Whether numob set NavInteract for door use; <see cref="OriginalNavInteract"/> is put back when it stops.</summary>
+    [ViewVariables]
+    public bool NavInteractSet;
+
+    /// <summary>The blackboard's own NavInteract before numob set it, null if it had none.</summary>
+    [ViewVariables]
+    public bool? OriginalNavInteract;
+
+    /// <summary>Until when a built-in shot's line to <see cref="FireLineClearTarget"/> counts as clear of allies.</summary>
+    [ViewVariables]
+    public TimeSpan FireLineClearUntil;
+
+    /// <summary>The target the clear line was checked against.</summary>
+    [ViewVariables]
+    public EntityUid? FireLineClearTarget;
+
     /// <summary>Ring buffer of the mob's latest decisions.</summary>
     [ViewVariables]
     public MobDecision[] Log = new MobDecision[16];

@@ -5,7 +5,7 @@
 - type: htnCompound
   id: WGIntentCompound
   branches:
-  # Done with them: it walks off, once, as far as it gets.
+  # Done with them: it walks off, once, as far as it gets (the job's GoalEnded marks the walk over).
   - preconditions:
     - !type:MobJobPrecondition
       job: Intent
@@ -20,8 +20,6 @@
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGIntentDestination
-    - !type:HTNPrimitiveTask
-      operator: !type:WGIntentWalkedOffOperator
   # The target is down: up to them, and what the endpoint calls for is taken.
   - preconditions:
     - !type:MobJobPrecondition

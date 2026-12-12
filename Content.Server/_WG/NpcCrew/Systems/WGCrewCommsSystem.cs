@@ -12,9 +12,10 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// The crew's side of numob's radio (the Crew family's <c>Radio</c> trait). A report on numob's net reaches a crewman
-/// only through a working crew headset on the crew intercom, and goes out only from one; the crewman who sent it says
-/// his contact line on the intercom. Lines a crewman says himself, such as a captain or helm down, reach the radio
-/// operator and the crew's security the same way.
+/// only through a working crew headset on the crew intercom, and goes out only from one; each crewman it reaches tells
+/// the crew's security of the hostile, and the sender says his contact line once on the intercom for anyone listening.
+/// Lines a crewman says himself, such as a captain or helm down or a boarder sighted, reach the radio operator and the
+/// crew's security over the intercom itself.
 /// </summary>
 public sealed partial class WGCrewCommsSystem : EntitySystem
 {
@@ -28,6 +29,12 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
 
     /// <summary>Numob reports that reached a crewman this tick, whose senders say their line on the next update.</summary>
     private readonly List<(EntityUid Sender, EntityUid Hostile)> _sent = new();
+
+    /// <summary>Crewmen a numob report is being delivered to, until its sent event names the hostile.</summary>
+    private readonly List<(EntityUid Caller, EntityUid Receiver)> _delivered = new();
+
+    /// <summary>Crewmen a numob report reached this tick, who tell their security of the hostile on the next update.</summary>
+    private readonly List<(EntityUid Receiver, EntityUid Hostile)> _sightings = new();
 
     /// <summary>The crews' own channel: what they tell each other stays off the channels players listen to.</summary>
     public const string Intercom = "WGCrewIntercom";
@@ -66,12 +73,30 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         if (!ent.Comp.ShareAlerts || Headset(ent) == null
             || caller != null && (!caller.ShareAlerts || Headset(args.Caller) == null))
             args.Cancelled = true;
+        else
+            _delivered.Add((args.Caller, ent.Owner));
     }
 
-    /// <summary>A crewman whose numob radio report reached a crewmate says the line, after numob's delivery loop.</summary>
+    /// <summary>
+    /// After numob's delivery loop: every crewman the report reached tells his crew's boarding rule of the hostile, and
+    /// the sender says his line.
+    /// </summary>
     private void OnSent(Entity<WGCrewComponent> ent, ref MobCommsSentEvent args)
     {
-        if (args.Kind == MobCommsKind.Radio && args.Reached > 0)
+        if (args.Kind != MobCommsKind.Radio)
+            return;
+
+        for (var i = _delivered.Count - 1; i >= 0; i--)
+        {
+            var (caller, receiver) = _delivered[i];
+            if (caller != ent.Owner)
+                continue;
+
+            _delivered.RemoveAt(i);
+            _sightings.Add((receiver, args.Hostile));
+        }
+
+        if (args.Reached > 0)
             _sent.Add((ent.Owner, args.Hostile));
     }
 
@@ -87,10 +112,20 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Says a witnessed contact or incident over the crew intercom. One line goes out per crew, kind and subject every ten
-    /// seconds; true when this call sent it or an earlier witness already had, false when this crewman could not.
+    /// Says a witnessed contact or incident over the crew intercom, which the crewmates who hear it pass to their radio
+    /// operator and security. One line goes out per crew, kind and subject every ten seconds; true when this call sent
+    /// it or an earlier witness already had, false when this crewman could not.
     /// </summary>
     public bool Report(EntityUid sender, EntityUid target, WGRadioLine? incident = null)
+    {
+        return Say(sender, target, incident, forward: true);
+    }
+
+    /// <summary>
+    /// The intercom line itself. Only <paramref name="forward"/> lines are passed on by their hearers; a numob report's
+    /// line is not, as numob's delivery already told them.
+    /// </summary>
+    private bool Say(EntityUid sender, EntityUid target, WGRadioLine? incident, bool forward)
     {
         if (!TryComp<WGCrewComponent>(sender, out var crew) || !crew.ShareAlerts || !_mobs.IsAlive(sender)
             || incident == null && (_timing.CurTime < crew.NextReport
@@ -108,7 +143,9 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         _incidents[key] = now + TimeSpan.FromSeconds(10);
         crew.NextReport = now + TimeSpan.FromSeconds(10);
         var previous = _report;
-        _report = (sender, target, headset, incident);
+        _report = null;
+        if (forward)
+            _report = (sender, target, headset, incident);
         try
         {
             // Such a crew passes an attack on as a plain contact, never as a cry of hostile fire.
@@ -146,17 +183,33 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
             _incidents.Remove(key);
     }
 
-    /// <summary>Has the senders of this tick's numob reports say their lines.</summary>
+    /// <summary>
+    /// Passes this tick's numob reports to their receivers' security, and has their senders say their lines: the one
+    /// radio message per report.
+    /// </summary>
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        _delivered.Clear();
+        if (_sightings.Count > 0)
+        {
+            var security = EntityManager.System<WGCrewSecuritySystem>();
+            foreach (var (receiver, hostile) in _sightings)
+            {
+                if (!TerminatingOrDeleted(receiver) && !TerminatingOrDeleted(hostile))
+                    security.ReceiveSighting(receiver, hostile);
+            }
+
+            _sightings.Clear();
+        }
+
         if (_sent.Count == 0)
             return;
 
         foreach (var (sender, hostile) in _sent)
         {
             if (!TerminatingOrDeleted(sender) && !TerminatingOrDeleted(hostile))
-                Report(sender, hostile);
+                Say(sender, hostile, null, forward: false);
         }
 
         _sent.Clear();

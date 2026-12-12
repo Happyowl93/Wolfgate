@@ -19,7 +19,7 @@ public sealed partial class MobUseOnOperator : MobOperator
 
     /// <summary>Blackboard key of the held thing to use.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>When the mob doesn't hold the thing under the key, it uses whatever else it holds.</summary>
     [DataField]
@@ -27,7 +27,7 @@ public sealed partial class MobUseOnOperator : MobOperator
 
     /// <summary>Blackboard key of what the thing is used on.</summary>
     [DataField]
-    public string TargetKey = "Target";
+    public string TargetKey = NumobBlackboard.ErrandTarget;
 
     /// <summary>How close, in tiles, the mob has to stand.</summary>
     [DataField]

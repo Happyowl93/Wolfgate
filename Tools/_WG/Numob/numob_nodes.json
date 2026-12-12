@@ -43,6 +43,8 @@
     "CurrentOrderedTarget",
     "CurrentOrders",
     "DirectMoveTarget",
+    "ErrandTarget",
+    "ErrandTargetCoordinates",
     "FireMoveTimer",
     "FollowCloseRange",
     "FollowRange",
@@ -76,6 +78,8 @@
     "NavSmash",
     "Owner",
     "OwnerCoordinates",
+    "Place",
+    "PlaceCoordinates",
     "RallyRange",
     "RangeKey",
     "RangedRange",
@@ -246,7 +250,6 @@
     "VGGingerbroodmotherCompound",
     "VGSpiderQueenCompound",
     "WGCavernRaiderCompound",
-    "WGCavernSurveyorCompound",
     "WGCavernWalkerCompound",
     "WGCleanNearbyDecalsCompound",
     "WGCrewBartenderCompound",
@@ -277,6 +280,7 @@
     "WGNumobCoverCompound",
     "WGNumobDormantRestCompound",
     "WGNumobDormantWatchCompound",
+    "WGNumobDutyCompound",
     "WGNumobEscapeHazardCompound",
     "WGNumobFallBackCompound",
     "WGNumobFindGunCompound",
@@ -290,9 +294,11 @@
     "WGNumobHealCompound",
     "WGNumobHideCompound",
     "WGNumobHoldCompound",
+    "WGNumobHolsterCompound",
     "WGNumobIdleCompound",
     "WGNumobInjectCompound",
     "WGNumobInvestigateCompound",
+    "WGNumobJobCompound",
     "WGNumobKeepDistanceCompound",
     "WGNumobLivestockCompound",
     "WGNumobLurkCompound",
@@ -317,6 +323,7 @@
     "WGNumobWaitCompound",
     "WGNumobWaryCompound",
     "WGNumobWaryWatchCompound",
+    "WGNumobWorkOpeningCompound",
     "WGParasiteHunterCompound",
     "WGParasiteInfectLeapCompound",
     "WGParasiteInfectorCompound",
@@ -332,7 +339,6 @@
     "WGRemadeSkirmishHuntCompound",
     "WGRemadeWallCompound",
     "WGTraderCompound",
-    "WGTrappedMinerCompound",
     "WGVerdaSkittishCompound",
     "WGWildSlimeCompound",
     "WGWildSlimeHomeCompound",
@@ -1300,6 +1306,23 @@
       "keys": [],
       "requires": []
     },
+    "MobDrawnPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobDrawnPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobInventory"
+      ]
+    },
     "MobFaceOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobFaceOperator",
@@ -1566,13 +1589,13 @@
           "name": "key",
           "member": "Key",
           "type": "string",
-          "default": "Target"
+          "default": "ErrandTarget"
         },
         {
           "name": "coordinatesKey",
           "member": "CoordinatesKey",
           "type": "string",
-          "default": "TargetCoordinates"
+          "default": "ErrandTargetCoordinates"
         },
         {
           "name": "whitelist",
@@ -1934,6 +1957,67 @@
           ]
         }
       ]
+    },
+    "MobFindPlaceOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindPlaceOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "kind",
+          "member": "Kind",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "name": "whitelist",
+          "member": "Whitelist",
+          "type": "other",
+          "clr": "EntityWhitelist"
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Place"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "PlaceCoordinates"
+        },
+        {
+          "name": "claim",
+          "member": "Claim",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "retry",
+          "member": "Retry",
+          "type": "float",
+          "default": 10
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": []
     },
     "MobFindSeatOperator": {
       "kind": "operator",
@@ -2687,7 +2771,6 @@
           "name": "job",
           "member": "Job",
           "type": "string",
-          "required": true,
           "default": ""
         },
         {
@@ -2695,7 +2778,6 @@
           "member": "Stages",
           "type": "list",
           "item": "string",
-          "required": true,
           "default": []
         }
       ],
@@ -2711,7 +2793,6 @@
           "name": "job",
           "member": "Job",
           "type": "string",
-          "required": true,
           "default": ""
         },
         {
@@ -2744,6 +2825,14 @@
       "requires": [
         "MobLurk"
       ]
+    },
+    "MobMayFightPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMayFightPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
     },
     "MobMayTreatPrecondition": {
       "kind": "precondition",
@@ -3444,10 +3533,10 @@
           "default": 0
         },
         {
-          "name": "spacing",
-          "member": "Spacing",
-          "type": "float",
-          "default": 0
+          "name": "claimTime",
+          "member": "ClaimTime",
+          "type": "timespan",
+          "default": 180
         },
         {
           "name": "rotateKey",
@@ -3568,17 +3657,22 @@
       "numob": true,
       "fields": [
         {
-          "name": "job",
-          "member": "Job",
-          "type": "string",
-          "required": true,
-          "default": ""
-        },
-        {
           "name": "targetKey",
           "member": "TargetKey",
           "type": "string",
           "default": "JobDestination"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "job",
+          "member": "Job",
+          "type": "string",
+          "default": ""
         },
         {
           "name": "rangeKey",
@@ -3591,12 +3685,28 @@
           "member": "DefaultRangeKey",
           "type": "string",
           "default": "MovementRange"
+        },
+        {
+          "name": "checkPath",
+          "member": "CheckPath",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "retry",
+          "member": "Retry",
+          "type": "timespan",
+          "default": 2
         }
       ],
       "keys": [
         {
           "field": "targetKey",
           "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
         },
         {
           "field": "rangeKey",
@@ -3670,18 +3780,6 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
-        },
-        {
-          "name": "samples",
-          "member": "Samples",
-          "type": "int",
-          "default": 0
-        },
-        {
-          "name": "limit",
-          "member": "Limit",
-          "type": "int",
-          "default": 0
         }
       ],
       "keys": [
@@ -4889,7 +4987,7 @@
           "name": "targetKey",
           "member": "TargetKey",
           "type": "string",
-          "default": "Target"
+          "default": "ErrandTarget"
         },
         {
           "name": "reach",
@@ -6175,28 +6273,6 @@
         }
       ]
     },
-    "WGCavernSurveyorLeaderOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.CavernEncounters.HTN.WGCavernSurveyorLeaderOperator",
-      "numob": false,
-      "fields": [
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "FollowTarget"
-        }
-      ],
-      "keys": [
-        {
-          "field": "key",
-          "role": "write"
-        }
-      ],
-      "requires": [
-        "WGCavernSurveyor"
-      ]
-    },
     "WGCleanTileOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Cleaning.WGCleanTileOperator",
@@ -6297,16 +6373,6 @@
           "role": "write"
         }
       ],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewMayFightPrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewMayFightPrecondition",
-      "numob": false,
-      "fields": [],
-      "keys": [],
       "requires": [
         "WGCrew"
       ]
@@ -6413,16 +6479,6 @@
       "fields": [],
       "keys": [],
       "requires": []
-    },
-    "WGIntentWalkedOffOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcIntents.HTN.WGIntentWalkedOffOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGNpcIntent"
-      ]
     },
     "WGLeapOperator": {
       "kind": "operator",

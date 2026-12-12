@@ -223,7 +223,7 @@ public sealed class NpcIntentTest
             demand = comp.Demand;
             Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Demanding));
             Assert.That(demand, Is.InRange(30, 120), "The demand is outside the set's range.");
-            Assert.That(factions.IsIgnored(raider, victim), Is.True, "He would shoot while demanding.");
+            Assert.That(system.HoldsUp(raider, victim), Is.True, "He would shoot while demanding.");
             Assert.That(WGCrewTree.Step(entMan, raider, "WGIntentCompound"), Is.EqualTo(HTNOperatorStatus.Continuing), "He isn't holding.");
         });
 
@@ -687,6 +687,7 @@ public sealed class NpcIntentTest
         var entMan = server.EntMan;
         var (_, raider, victim) = await Setup(pair, "WGIntentsSettler", holds: true);
         var factions = server.System<NpcFactionSystem>();
+        var system = server.System<WGNpcIntentSystem>();
         var timing = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>();
         var transform = server.System<SharedTransformSystem>();
 
@@ -697,7 +698,7 @@ public sealed class NpcIntentTest
             Begin(server, raider, victim, WGNpcIntentKind.WarnOff);
             var comp = entMan.GetComponent<WGNpcIntentComponent>(raider);
             Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Warning));
-            Assert.That(factions.IsIgnored(raider, victim), Is.True, "He fought during the warning.");
+            Assert.That(system.HoldsUp(raider, victim), Is.True, "He fought during the warning.");
         });
 
         await server.WaitRunTicks(pair.SecondsToTicks(2f));

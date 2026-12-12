@@ -123,7 +123,7 @@ public enum PathfindingBreadcrumbFlag : ushort
     /// </summary>
     Climb = 1 << 4,
 
-    // WOLFGATE(NpcCrew): nothing blocks it but loose crates that can be shoved aside.
+    // WOLFGATE(Numob): nothing blocks it but loose crates that can be shoved aside.
     Movable = 1 << 5,
 
     // WOLFGATE(Numob): an anchored hazard such as lava stands here; it costs more only for paths that ask to avoid it.

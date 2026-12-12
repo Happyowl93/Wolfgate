@@ -392,6 +392,18 @@
   - type: MobWindowCare
     enabled: false
 
+# Tameable: eats meat from a hand and leaves the feeder be for a while (MobTame). Give a family or a single mob a
+# trait of its own instead to change what it eats.
+- type: mobTrait
+  id: Tameable
+  layer: Ability
+  components:
+  - type: MobRules
+  - type: MobTame
+    food:
+      tags:
+      - Meat
+
 - type: mobTrait
   id: Leader
   layer: Ability
@@ -530,3 +542,14 @@
     netCap: 5
     cooldown: 10
     jammable: false
+
+# A lone tunnel raider runs once a little under half his health is gone, about the 45 damage he ran at before numob;
+# allies steady him longer. He never gives up.
+- type: mobTrait
+  id: WGCavernRaiderMorale
+  layer: Tuning
+  components:
+  - type: MobMorale
+    damagePenalty: 1
+    fleeBelow: 0.1
+    canSurrender: false

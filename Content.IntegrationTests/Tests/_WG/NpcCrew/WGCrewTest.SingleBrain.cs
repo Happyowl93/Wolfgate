@@ -71,6 +71,16 @@ public sealed partial class WGCrewTest
     };
 
     /// <summary>
+    /// Modules whose mobs numob never runs, which may write upstream keys numob shares (such as <c>Target</c>) on their
+    /// own brains, with why.
+    /// </summary>
+    private static readonly Dictionary<string, string> OwnBrainModules = new()
+    {
+        ["Content.Server/_WG/ShipSquatters/"] = "squatters run their own scripted brain; no numob family takes them",
+        ["Content.Server/_WG/Remade/"] = "Remade keep their own director and trees, an explicit exception to numob",
+    };
+
+    /// <summary>
     /// No crew code writes combat components; no steering, pathfinding, combat or NPC core code branches on crew; the
     /// NPC core's marked edits hold no crew logic, nor combat or steering logic of another module; numob trees fight
     /// only through numob's own compounds; and only numob writes numob's blackboard keys.
@@ -274,7 +284,8 @@ public sealed partial class WGCrewTest
         {
             var file = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (file.StartsWith("Content.Server/obj/") || file.StartsWith("Content.Server/bin/")
-                || file.StartsWith("Content.Server/_WG/Numob/"))
+                || file.StartsWith("Content.Server/_WG/Numob/")
+                || OwnBrainModules.Keys.Any(file.StartsWith))
                 continue;
 
             var lines = File.ReadAllLines(path);

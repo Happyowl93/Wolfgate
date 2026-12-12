@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.IntegrationTests.Pair;
 using Content.Server._WG.Cowardice;
 using Content.Server._WG.Strangers;
+using Content.Server._WG.Numob;
 using Content.Server._WG.Traders;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Damage;
@@ -177,7 +178,7 @@ public sealed class CowardiceTest
         {
             Assert.That(server.EntMan.GetComponent<WGCowardiceComponent>(trader).State, Is.EqualTo(WGCowardState.Fleeing));
             var flee = server.EntMan.GetComponent<TraderFleeComponent>(trader);
-            Assert.That(flee.Threat, Is.EqualTo(player), "He should run from the gunman.");
+            Assert.That(server.EntMan.GetComponent<MobSensesComponent>(trader).Threat, Is.EqualTo(player), "He should run from the gunman.");
             Assert.That(flee.Attackers, Is.Empty, "A gun that never fired is not a reason to refuse him custom.");
         });
         await pair.CleanReturnAsync();

@@ -4,7 +4,6 @@ using Content.Server.Construction;
 using Content.Server.Construction.Components;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.Systems;
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Construction.Components;
@@ -28,12 +27,10 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
-    [Dependency] private NPCRetaliationSystem _retaliation = default!;
-    [Dependency] private HTNSystem _htn = default!;
     [Dependency] private WGCrewSystem _crew = default!;
-    [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private NumobSystem _numob = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a rally gives a crewman with no attack memory.</summary>
     public const string AggroOwner = "crew-rally";
@@ -61,7 +58,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
             || _crew.HomeGrid(args.Mob, crew) is not { } grid)
             return;
 
-        EntityUid? culprit = args.Origin is { } origin && !TerminatingOrDeleted(origin) ? _crew.Wielder(origin) : null;
+        EntityUid? culprit = args.Origin is { } origin && !TerminatingOrDeleted(origin) ? _numob.Attacker(origin) : null;
         if (culprit == null && _senses.Sense(args.Mob) is { } senses && _timing.CurTime < senses.ThreatUntil)
             culprit = senses.Threat;
         if (culprit is { } who && (who == args.Mob || !HasComp<MobStateComponent>(who) || _crew.SameCrew(args.Mob, who)))
@@ -134,7 +131,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
             return;
 
         var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
-        while (query.MoveNext(out var uid, out var crew, out var htn))
+        while (query.MoveNext(out var uid, out var crew, out _))
         {
             if (uid == target || crew.Group != group || crew.Engagement == WGCrewEngagement.Never
                 || HasComp<ActorComponent>(uid) || !_mobs.IsAlive(uid) || _crew.HomeGrid(uid, crew) != grid)
@@ -142,8 +139,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
 
             _senses.Report(uid, target, alert: true);
             Remember(uid, target);
-            _weapons.ForgetThreat(uid);
-            _htn.Replan(htn);
+            _senses.Rethink(uid);
         }
     }
 
@@ -153,13 +149,8 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     /// </summary>
     private void Remember(EntityUid uid, EntityUid culprit)
     {
-        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation))
-        {
-            // Upstream never remembers a friendly-faction attacker; the crew still answers him.
-            if (!_retaliation.TryRetaliate((uid, retaliation), culprit) && HasComp<MobStateComponent>(culprit)
-                && !_crew.SameCrew(uid, culprit) && !_crew.Forgives(uid, culprit))
-                _crew.Remember(uid, retaliation, culprit);
-        }
+        if (HasComp<NPCRetaliationComponent>(uid))
+            _crew.Remember(uid, culprit);
         else if (!_factions.IsEntityFriendly(uid, culprit))
             _aggro.Claim(uid, culprit, AggroOwner);
     }

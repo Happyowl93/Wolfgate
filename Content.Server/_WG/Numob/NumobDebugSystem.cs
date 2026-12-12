@@ -14,7 +14,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Sends subscribed admins a text readout of each mob's AI state near them.</summary>
+/// <summary>
+/// Builds the one text readout of a mob's AI state, and sends subscribed admins the readout of each mob near them. The
+/// <c>numob</c> command prints the same readout.
+/// </summary>
 public sealed partial class NumobDebugSystem : EntitySystem
 {
     [Dependency] private IAdminManager _admin = default!;
@@ -102,8 +105,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
         _dropped.Clear();
     }
 
-    /// <summary>Builds the readout for one mob.</summary>
-    private string Describe(Entity<NumobComponent> mob)
+    /// <summary>Builds the readout for one mob, with its last <paramref name="logLines"/> decisions.</summary>
+    public string Describe(Entity<NumobComponent> mob, int logLines = Lines)
     {
         var ai = mob.Comp;
         _text.Clear();
@@ -247,7 +250,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
         if (_squadSystem.GetOrder(mob) is var order and not MobSquadOrderKind.None)
             AppendLine(Loc.GetString("numob-debug-order", ("kind", order.ToString())));
 
-        for (var i = 1; i <= Lines; i++)
+        for (var i = 1; i <= Math.Min(logLines, ai.Log.Length); i++)
         {
             var decision = ai.Log[(ai.LogNext - i + ai.Log.Length) % ai.Log.Length];
             if (decision.Kind == null)
@@ -260,14 +263,23 @@ public sealed partial class NumobDebugSystem : EntitySystem
         return _text.ToString();
     }
 
-    /// <summary>Appends the path of compound tasks the mob's plan runs through, down to its current operator.</summary>
+    /// <summary>
+    /// Appends the path of compound tasks the mob's plan runs through, down to its current operator, or its root task
+    /// while it has no plan.
+    /// </summary>
     private void AppendPlan(EntityUid mob)
     {
-        if (!TryComp<HTNComponent>(mob, out var htn) || htn.Plan is not { } plan)
+        if (!TryComp<HTNComponent>(mob, out var htn))
             return;
 
         _path.Clear();
         var compound = htn.RootTask.Task;
+        if (htn.Plan is not { } plan)
+        {
+            AppendLine(Loc.GetString("numob-debug-doing", ("task", Short(compound))));
+            return;
+        }
+
         foreach (var index in plan.BranchTraversalRecord)
         {
             if (!_proto.TryIndex<HTNCompoundPrototype>(compound, out var proto) || index >= proto.Branches.Count)
@@ -286,12 +298,17 @@ public sealed partial class NumobDebugSystem : EntitySystem
             if (next == null)
                 break;
 
-            _path.Add(next.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty));
+            _path.Add(Short(next));
             compound = next;
         }
 
         _path.Add(plan.CurrentOperator.GetType().Name.Replace("Operator", string.Empty));
         AppendLine(Loc.GetString("numob-debug-doing", ("task", string.Join(" > ", _path))));
+    }
+
+    private static string Short(string compound)
+    {
+        return compound.Replace("WGNumob", string.Empty).Replace("Compound", string.Empty);
     }
 
     private void AppendLine(string text)

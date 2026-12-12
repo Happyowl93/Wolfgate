@@ -5,8 +5,8 @@ pack surrounds its prey, zombies stand still until they see a hostile. None of t
 
 It runs in game today. Every NPC ship crewman is a numob mob of the `Crew` family, and every killable trader one of
 the `Traders` family (both `always: true`), so numob runs them whatever the cvars say. Simple mobs of a family with
-`convert: true` are converted as they spawn. JudgeLine, NpcDialogue and NpcIntents command mobs; NpcCrew, NpcIntents,
-Traders, CavernEncounters and Remade run their jobs through `IMobJob`; ship crews build their breaks and chores from
+`convert: true` are converted as they spawn. JudgeLine, NpcDialogue, NpcIntents and CavernEncounters command mobs;
+NpcCrew, NpcIntents, Traders and Remade run their jobs through `IMobJob`; ship crews build their breaks and chores from
 the errand nodes. The arena map holds a room for each family.
 
 The name stays `Numob` for the module, its cvars and commands, and the shared parts keep the `Mob` prefix, since in
@@ -139,6 +139,7 @@ Each family in `mob_families.yml` has a one-sentence `desc`.
 |---|---|---|---|---|
 | Crew | CrewBody | Soldier, without SoldierMorale | crew's own | no, NpcCrew adds `Numob` |
 | Traders | WGTraderBody | WGTraderWary | no | yes, whatever the cvars |
+| CavernRaiders | Humanoid | Raider + WGCavernRaiderMorale | no | yes, whatever the cvars |
 | Mercenaries | Humanoid | Soldier + SoldierMorale | yes | yes |
 | Explorers | Humanoid | Soldier + SoldierMorale | yes | yes |
 | Syndicate | Humanoid | Soldier + SoldierMorale | yes | yes |
@@ -202,6 +203,9 @@ Notes on single families:
   puts it over the families that match a human by faction or parent; NPC crew who trade stay Crew. A trader never
   fights: he is wary of monsters, `TraderFleeSystem.Spook` startles him at whoever hurts or frightens him
   (`MobWarySystem.Startle`), morale's flee state runs him off, and he walks back to his stall.
+- **CavernRaiders** - the tunnel raiders (`WGCavernRaider`), on `WGCavernRaiderCompound`: the intent tree for a
+  hold-up, then numob's fight. `WGCavernRaiderMorale` runs one off about half hurt when alone; allies hold him longer.
+  `RealWeapons` lets him reload and pick up guns. `WGCavernRaiderSystem` only makes his drop.
 - **Stalkers** - the `Xeno` faction mobs that are not hive xenos, such as spiders.
 - **Bosses, Companions, Neutrals** - not converted. They keep their original root task.
 - **AnyUndead, AnyConstruct, AnyHumanoid, AnyAnimal** - fallbacks for a mob that matches no other family.
@@ -250,8 +254,12 @@ Each layer is a shared compound, so a root is built from them rather than copies
 
 - `WGNumobOpeningCompound` runs `WGNumobHazardCompound` (rolling out a fire, walking out of a hazard),
   `WGNumobStandDownCompound` and `WGNumobMoveNoFightCompound` (a move or retreat with `fight: false`).
-- `WGNumobClosingCompound` runs `WGNumobCommandGoalCompound` (a command's move, or its hold once there) and
-  `WGNumobQuietCompound` (investigate, search, return, guard, glance, idle).
+- `WGNumobWorkOpeningCompound` is the opening without the stand down, for a root that works on through one.
+- `WGNumobDutyCompound` runs `WGNumobCommandGoalCompound` (a command's move, or its hold once there), a squad's rally
+  and overwatch.
+- `WGNumobHolsterCompound` puts a drawn weapon away; `WGNumobJobCompound` works the mob's job under way.
+- `WGNumobClosingCompound` runs the duty, the holster, the job and `WGNumobQuietCompound` (investigate, search,
+  return, guard, glance, idle).
 
 `WGNumobLivestockCompound` is the example: it starts with the opening and ends with the closing. A root that must
 read one of these its own way takes the parts it wants, as the crew's does. A closing branch the family can't run
@@ -295,7 +303,10 @@ named here are the ones worth tuning. Times are seconds, distances are tiles.
 - `family` - forces a family.
 
 **MobSenses** - what the mob knows. It keeps a scored list of hostiles and picks one target. A body that is downed
-or out cold is not a target.
+or out cold is not a target. A system that changes what the mob should do calls `MobSensesSystem.Rethink`, which
+replans it within half a second, no more than 8 mobs a tick. `Reveal(target, until)` makes a stealthed body visible to
+every mob for a while (a scan, a flare); `IsStealthed` honours it. Sight is worked out once per pass for the 6 nearest
+candidates and cached for 100 ms, and `SeenThisPass` reads it.
 
 - `alertRange`, `alertMode` - who hears of a hostile it sees. Callout: Allies in range. Witness: Allies that can see
   the caller. Allies farther off only hear through `MobComms`.
@@ -678,9 +689,9 @@ it to the member it elects.
 - `range`, `whitelist` - which objects count.
 - `calmTime` - how long it waits after it last saw a hostile.
 
-**MobPatrol** - walks between areas of `areaSize` tiles it has not visited lately. A module can give the points
-instead by answering `MobPatrolPointsEvent`, and hears each leg through `MobPatrolPickedEvent`; CrewBody carries it
-and the crew's routine (`WGCrewRoutineSystem`) gives a guard his round.
+**MobPatrol** - walks a patrol whose points a module gives by answering `MobPatrolPointsEvent`, and hears each leg
+through `MobPatrolPickedEvent`; with no module answering, the mob does not patrol. CrewBody carries it and the crew's
+routine (`WGCrewRoutineSystem`) gives a guard his round.
 
 A single mob can take more traits than its family's, listed under `traits` on its `Numob`.
 
@@ -767,8 +778,8 @@ the `wg.npc.numob_convert` kill switch off.
   `WGCrewNumobSystem` in NpcCrew. Numob alone decides for them: crew code configures it through trait values, events
   and jobs, and never picks targets, adds or strips combat components or branches inside steering (the guard test
   `WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob` checks this). Their root stays `WGCrewCompound`, which takes
-  numob's hazard and command layers (`WGNumobHazardCompound`, `WGNumobMoveNoFightCompound`,
-  `WGNumobCommandGoalCompound`) and fights only through `WGNumobCombatCompound`.
+  numob's layers (`WGNumobWorkOpeningCompound`, `WGNumobDutyCompound`, `WGNumobHolsterCompound`) and fights only
+  through `WGNumobCombatCompound`, gated by `MobMayFightPrecondition`.
   - Perception and targets are numob's: what a crewman knows is his senses' `Known`, filled by his own sight, his
     squad's memory and numob's radio (the Crew family's `Radio` trait, which `WGCrewCommsSystem` gates on a working
     crew headset). Crew code that names a hostile, such as a rally on a ship's tamperer, tells numob through
@@ -838,16 +849,22 @@ calls.
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
   walking back. A hold makes its point home too once the mob gets there, and goes on, so a hard leash doesn't blind
-  it to hostiles round the point. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails. Follow ends
+  it to hostiles round the point. A move, retreat or hold whose point on the mob's grid has had no path for 3 s fails,
+  and so does one that has not come 0.5 m closer in 15 s outside a fight (`StallTime`), which catches a point on
+  another map or grid that no path test can judge. A point on a grid docked to the mob's is walked to leg by leg
+  through the docking ports (`MobNavigationSystem.Waypoint`), each leg pathed on one grid. Follow ends
   when the target is gone, or dies if it is a mob, so a drone or vehicle can be followed too. An attack makes the
   target known to the mob and claims it hostile (`MobAggroSystem`, `numob-command`) until it is down, then releases
   the claim; a target that hit the mob keeps an alert claim as long as any attacker's would. Stand down releases the
   mob's alert aggro and holds its fight.
 - `priority` (`MobCommand.Director` 0, `Encounter` 10, `Surrender` 100): a running command refuses another issuer's
-  of lower priority, and `Command` returns false. An equal or higher one, or any from the same issuer, replaces it.
-  Ship surrender stands crews down at `Surrender`; JudgeLine sends its guards at `Encounter`.
+  of lower priority, and `Command` returns false. Another issuer's of higher priority holds the running one
+  (`MobCommandComponent.Suspended`) and it resumes once the higher one ends, unless its time ran out or its point or
+  target went away meanwhile. An equal one, or any from the same issuer, replaces it. `Clear(mob, issuer)` also drops
+  that issuer's held commands. Ship surrender stands crews down at `Surrender`; JudgeLine sends its guards at
+  `Encounter`; a player's order (below) is at `Encounter` too.
 - `MobCommandEndedEvent` is raised on the mob with the kind, issuer and why it ended (`Done`, `Expired`,
-  `Replaced`, `Cleared` or `Failed`).
+  `Replaced`, `Cleared` or `Failed`), for a held command too when it is dropped.
 - A command wakes a dormant mob and keeps it awake until it ends.
 
 A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fight` and `atGoal`), and walks with
@@ -856,17 +873,22 @@ A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fi
 fight, and gate the fight with `MobCommandPrecondition` `fight: true`, so a move that can't plan doesn't fall through
 to it. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobStandDownCompound` and
 `WGNumobMoveNoFightCompound` (both in `WGNumobOpeningCompound`) and `WGNumobCommandGoalCompound` (in
-`WGNumobClosingCompound`) hold these branches, so every root that uses them takes commands. `TakesCommands` looks
+`WGNumobDutyCompound`, which `WGNumobClosingCompound` runs) hold these branches, so every root that uses them takes commands. `TakesCommands` looks
 through the root task's subtrees, once per root, for a `MobCommandPrecondition` that names `kinds`; a root without one
 refuses commands. A stock tree takes commands by listing these subtrees too, as the cavern people's trees in
 `Resources/Prototypes/_WG/CavernEncounters/htn.yml` do.
 
-A root may read a stand down its own way. The crew's `WGCrewCompound` takes `WGNumobMoveNoFightCompound` and
-`WGNumobCommandGoalCompound` but not `WGNumobStandDownCompound`, so a stood-down crewman keeps working. Every branch
-that fights or readies for a fight (taking someone alive, rearming, the fight, the rally and the overwatch)
-is gated with `MobCommandPrecondition` and `fight: true` but no `kinds`, which is met unless a command holds the fight.
-Its fight branch also takes an attack command, which `WGCrewMayFightPrecondition` lets through whatever the crewman's
-own rules say.
+A root whose work goes on through a stand down opens with `WGNumobWorkOpeningCompound` (hazards and a move without a
+fight, no stand down branch) instead of `WGNumobOpeningCompound`, as the crew's `WGCrewCompound` does: every branch
+that fights or readies for a fight (taking someone alive, rearming, the fight, the rally and the overwatch) is gated
+with `MobCommandPrecondition` and `fight: true` but no `kinds`, which is met unless a command holds the fight, so a
+stood-down crewman keeps working. Its fight branch also takes an attack command, which `MobMayFightPrecondition` lets
+through whatever the crewman's own rules say.
+
+**Players' orders.** `MobOrdersSystem` puts four orders in a numob mob's verb menu for a player it answers to: follow
+me, hold here, stand down and carry on (which lifts the order, so a director's held order resumes). They are commands
+under the issuer `numob-order`. Who a mob answers to is a module's call through the broadcast `MobOrderAuthorityEvent`;
+nobody by default. A ship crew answers to its Boss (`WGShipCommandSystem.OnOrderAuthority`).
 
 Who commands mobs now:
 
@@ -879,6 +901,8 @@ Who commands mobs now:
   as `npc-intent`, for the phase's time, and clears it when the engagement resets. One whose brain runs the intent
   tree (`holds: true`), such as a cavern raider, walks through that tree instead; one whose tree takes no commands
   stays put.
+- A rescued cavern surveyor follows whoever leads him (`Follow`, as `cavern-surveyor`), and a freed trapped miner
+  walks out (`MoveTo` without a fight, as `trapped-miner`). Their systems clear their state when the command ends.
 
 Not commands:
 
@@ -888,8 +912,7 @@ Not commands:
   only moves where he walks (`SetPatrolPoint`), not his post. A command may send him elsewhere for a while; the post
   is where he goes back to.
 - Remade (`WGRemadeDirectorSystem`) doesn't run numob and its trees have no command branches, so its mobs can't take
-  commands: their modes stay their own jobs and keys. The cavern people's own walks (the raider, surveyor and trapped
-  miner systems) are jobs too, but their trees take commands.
+  commands: their modes stay their own jobs and keys.
 
 ## Building a root task
 
@@ -940,7 +963,19 @@ patients use it too. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
 
 A module's own utility consideration derives from `MobUtilityConsideration` and scores itself (`GetScore`), so it
-needs no case in `NPCUtilitySystem`, as the crew's `WGTargetOnHomeGridCon` and `WGTargetUnclaimedCon` do.
+needs no case in `NPCUtilitySystem`, as the crew's `WGTargetOnHomeGridCon` and numob's `MobTargetUnclaimedCon` do.
+
+**Layers.** Every root is built from the shared layers listed at the top of `numob.yml`, with the family's own
+branches between them rather than a copy of any layer: `WGNumobOpeningCompound` (or `WGNumobWorkOpeningCompound`),
+survival, combat, `WGNumobDutyCompound` (a command's move or hold, a squad's rally, overwatch), the family's work,
+`WGNumobHolsterCompound` (puts a drawn weapon back, below anything that draws on purpose, so no work branch starts
+by holstering), `WGNumobJobCompound` and `WGNumobQuietCompound`. `WGNumobClosingCompound` runs the last four for a root
+with no work of its own. A new layer added to a shared compound reaches every root that lists it.
+
+**When to fight.** A mob with `MobRules` fights only when `MobMayFightPrecondition` allows: always with an attack
+command; otherwise as a module answers the broadcast `MobMayFightEvent`, else by `MobRules.Engagement` (`OnSight`,
+`WhenAttacked`: only while it remembers being hurt, or `Never`). A module that lets an attacker off before upstream
+retaliation remembers him answers `MobForgiveAttackerEvent`. The crew answer both in `WGCrewEngagementSystem`.
 
 **Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's meal, a Remade's order)
 implements `IMobJob`: a name, its steps, the step a mob is at, and where that step is done. `MobJobSystem` finds every
@@ -949,7 +984,22 @@ then `MobPickJobGoalOperator` (`job`, `targetKey`, and `rangeKey`, filled with t
 a `MoveToOperator`, then `MobJobStepOperator` (`job`, optional `interval`), which calls the job's `Act` for the step
 the plan was made for. A step done without a walk gets its own branch. When the plan ends, the job's `GoalEnded` hears
 whether it finished, failed or was interrupted by a better plan. `MobJobTest` fails a tree that names a job or step no
-system has.
+system has. `MobPickJobGoalOperator` paths to the goal while planning (`checkPath`, on by default); a goal with no path
+fails to plan and isn't tried again for `retry` (2 s). Before a `MoveToOperator` that paths in planning itself, give it
+`checkPath: false` rather than turning the move's planning off: only a move that plans walks a goal on a docked grid
+straight across. With no `job` named, these nodes take the mob's job under way with the highest `IMobJob.Priority`
+(`MobJobSystem.TryGetActiveJob`): `WGNumobJobCompound` is that generic slot, walking to a step's goal and doing it, or
+doing a step with no goal where the mob stands, so a new job needs no branch of its own in the shared root. A job
+reports `None` for its stage while it has nothing to do; a goalless step that finishes at once would replan every
+tick.
+
+**Places, offers and taming.** `MobPlacesSystem` keeps, per grid, the places mobs know by kind (`mobPlaceKind` in
+`mob_places.yml`: seats, vending machines, bins, air supplies, and marked-only armories, medical stores and
+ammunition): an anchored entity that passes the kind's whitelist, or any entity marked with `MobPlace`.
+`MobFindPlaceOperator` (`kind`, `range`, `key`, `coordinatesKey`) picks the nearest free one and claims it while the
+plan runs. A player who uses what they hold on a numob mob offers it: modules answer the broadcast `MobOfferEvent`
+(payment, a hire, food), and numob answers it for a mob with `MobTame`, which eats food it likes from the hand and
+spares the feeder for a while unless the feeder hurts it.
 
 The operators that pick a point to move to are one class each, under `HTN/PrimitiveTasks/Operators/Points`:
 `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator` and the rest; `MobPickHomeOperator` walks home
@@ -1015,24 +1065,48 @@ twitch:
 - `MoveToOperator` with `shutdownState: PlanFinished` finishes at once, so it is never the last task of a plan.
 - A `MoveTo` after a cover pick (`MobPickCoverOperator`, `MobPickFlankOperator` and the others) uses
   `rangeKey: MovementRangeClose`, or the mob stops short of its tile.
+- A melee swing's `TargetInRangePrecondition` uses `rangeKey: MobMeleeSwingRange` (a little past `MeleeRange`): the
+  check is strict, so with `MeleeRange` a mob whose walk stopped at exactly that range, as on the next tile centre,
+  would never swing. The walk itself keeps `MeleeRange`, or a big target such as a vehicle has no spot near enough.
 - Tunable numbers go on a component as data fields, never in code.
+- Numob is the one brain of the mobs it runs. No other module writes their combat components, aggro or steering;
+  they configure numob through traits, events, commands and jobs. `NumobSingleBrainTest` scans `Content.Server/_WG`
+  for those writes and fails one outside numob that isn't on its allow-list with a reason: squatters and strangers run
+  their own scripted brains, vehicle boarding and cowardice steer only with the HTN off, sentries are turrets, and
+  Remade keep their own director and trees on purpose. The ship-scale gunner and pilot brains stay crew-owned jobs.
+
+## Cost
+
+`NumobLoadProfileTest` (explicit, run by hand) measures it. On 2026-12-12, at 30 ticks a second (a 33 ms tick), armed
+mercenaries awake on an open deck cost per tick:
+
+| Mobs | numob systems | NPC systems (HTN) | whole tick |
+|---|---|---|---|
+| 25 | 0.09 ms | 0.13 ms | 1.3 ms |
+| 50 | 0.19 ms | 0.23 ms | 1.5 ms |
+| 100 | 0.50 ms | 0.45 ms | 2.2 ms |
+| 200 | 1.4 to 1.7 ms | 0.8 ms | 3.7 to 4.2 ms |
+
+Six crew against six boarders on a ship that moves every tick cost 0.06 ms of numob and 0.06 ms of NPC time. The budget
+is 2 ms of numob and NPC time together at 100 awake mobs; past that, look at the top systems the profile prints. Its
+"fighting" cases had no mob seeing a hostile within their 10 seconds, so they price awake mobs, not a gunfight.
 
 ## Todo
 
 - Camp life, patrol and wandering are incomplete, and idle life has ideas to explore.
   Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Mobs
-  don't sit, sleep or face each other. Only crew use `MobPatrol`, with points from their routine; for anyone else
-  its points are random paths, and allies don't share the areas they have visited.
-  Ideas: daily routines, objects mobs can use with a seat count and a cooldown, small idle movements between walks,
-  sleeping mobs that wake on noise, and herds that turn together.
+  know seats (`MobPlacesSystem`) but no tree sits them down yet, and they don't sleep or face each other.
+  `MobPatrol` walks only points a module gives it (the crew's routine).
+  Ideas: daily routines, small idle movements between walks, sleeping mobs that wake on noise, and herds that turn
+  together.
 - Consider giving mobs healing items.
 - Prototype humanoid mobs that fight in space with an EVA suit or hardsuit, a jetpack and an air tank.
 - Family relationships exist (`hostileTo`, `alliedWith`, `spares`) but no family sets any, and nobody has played
   with them yet. Whether they should replace faction relations for numob mobs is still open.
 - Explore a director system that manages a grid or area. It should only cover the places, mobs and groups where it
   makes sense: two groups of mobs on two different grids don't need to be balanced against each other.
-- Explore smart objects that meet needs, such as a medkit cabinet or an ammo cabinet or armory. Mobs from a grid
-  (their ship or base) know where these are and can go to them when they need to.
+- Use the known places: `MobFindPlaceOperator` finds an armory, medical store or ammunition marked with `MobPlace`,
+  but no family's tree goes to one when it needs it yet.
 - Consider "Warn" and "Merciful" behaviours for intelligent mobs, each one switchable. Warn makes intelligent
   humanoids territorial. Merciful lets them spare players who stop attacking or run away, but they don't forgive a
   player who takes advantage of that mercy.
@@ -1055,6 +1129,6 @@ twitch:
 - A trait that makes mobs loot you.
 - Explore splitting the existing traits into smaller ones for more customisation, or combining ones that are always
   taken together.
-- Interaction beyond combat, such as feeding animals so they don't attack you. Or others ones for humanoids. (Throw spesos at mercs?)
+- More answers to `MobOfferEvent` beyond taming, such as paying a mercenary off.
 - Consider more complex movement and dodging in melee. Zombies may need their own, for example dumb melee against
   smart melee.

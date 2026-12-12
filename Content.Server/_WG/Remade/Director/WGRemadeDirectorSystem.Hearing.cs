@@ -23,7 +23,6 @@ public sealed partial class WGRemadeDirectorSystem
     [Dependency] private WGAbilitySystem _abilities = default!;
 
     private const float GunRange = 30f;
-    private const float QuietGunRange = 8f;
     private const float BlastRange = 25f;
     private const float BlastRangePerStep = 2f;
     private const float BlastRangeMax = 80f;
@@ -61,7 +60,7 @@ public sealed partial class WGRemadeDirectorSystem
 
     private void OnGunHeard(ref MobGunHeardEvent args)
     {
-        Noise(_transform.GetMapCoordinates(args.Gun), args.Quiet ? QuietGunRange : GunRange);
+        Noise(_transform.GetMapCoordinates(args.Gun), args.Quiet ? MobSensesSystem.QuietGunRange : GunRange);
 
         // Remade that dodge get to react to a shot going by close, which is no event of their own.
         if (args.To.IsValid(EntityManager))

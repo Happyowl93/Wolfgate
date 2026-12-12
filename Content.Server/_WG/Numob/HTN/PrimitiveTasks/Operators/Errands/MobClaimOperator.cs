@@ -6,7 +6,7 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
 /// <summary>
 /// Claims the thing an earlier step picked, such as a utility query's pick, from the start of the task to the end of
-/// the plan, so no other mob's find or <c>WGTargetUnclaimedCon</c> goes for it. Fails to plan when another mob holds it.
+/// the plan, so no other mob's find or <c>MobTargetUnclaimedCon</c> goes for it. Fails to plan when another mob holds it.
 /// </summary>
 [NumobRequires]
 public sealed partial class MobClaimOperator : MobOperator
@@ -16,7 +16,7 @@ public sealed partial class MobClaimOperator : MobOperator
 
     /// <summary>Blackboard key of the thing to claim.</summary>
     [DataField]
-    public string Key = "Target";
+    public string Key = NumobBlackboard.Target;
 
     /// <summary>The longest the claim lasts, should the plan never end.</summary>
     [DataField]

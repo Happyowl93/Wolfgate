@@ -1,5 +1,4 @@
 using Content.Server._WG.Numob;
-using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._WG.Traders;
@@ -10,7 +9,6 @@ using Content.Shared.Humanoid;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC;
 using Content.Shared.Popups;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -22,7 +20,8 @@ namespace Content.Server._WG.Traders;
 /// A trader who eats the people left dead or dying near his post. This system picks the body and gives one up that
 /// he can't get to; the devour branches of <c>WGTraderCompound</c> walk him to it and have him swallow it with his
 /// devourer's do-after.
-/// He gives everyone he has eaten back up when he dies.
+/// His place is round his numob leash home, which moves with his grid. While he has a body to go for he stays awake
+/// with no player near, so the walk is not put to sleep. He gives everyone he has eaten back up when he dies.
 /// </summary>
 public sealed class TraderDevourSystem : EntitySystem, IMobJob
 {
@@ -50,6 +49,7 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NPCSystem _npc = default!;
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
@@ -65,6 +65,12 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
 
         SubscribeLocalEvent<TraderDevourComponent, MobStateChangedEvent>(OnMobStateChanged);
         SubscribeLocalEvent<TraderDevourComponent, EntityTerminatingEvent>(OnTerminating);
+        SubscribeLocalEvent<TraderDevourComponent, NPCStayAwakeEvent>(OnStayAwake);
+    }
+
+    private void OnStayAwake(Entity<TraderDevourComponent> ent, ref NPCStayAwakeEvent args)
+    {
+        args.StaysAwake |= Stage(ent) != TraderDevourStage.None;
     }
 
     private void OnMobStateChanged(Entity<TraderDevourComponent> ent, ref MobStateChangedEvent args)
@@ -104,13 +110,10 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
     /// <summary>Keeps the body he is going for: drops one that is gone or out of reach too long, and finds the next.</summary>
     private void Think(Entity<TraderDevourComponent> ent, HTNComponent htn, TimeSpan now)
     {
-        // His post is where he first stands awake: a site is laid and turned before its entities unpause.
-        ent.Comp.Home ??= _transform.GetMapCoordinates(ent);
-
         // Dead, downed, or running from someone, he has other things on his mind.
         if (!_mobState.IsAlive(ent)
             || _flee.IsSpooked(ent)
-            || ent.Comp.Home is not { } home)
+            || !TryGetHome(ent, out var home))
         {
             ent.Comp.Meal = null;
             return;
@@ -126,21 +129,41 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
 
             ent.Comp.Meal = found;
             ent.Comp.MealSince = now;
+
+            // His tree does the rest; the sleep pass keeps him awake for it (OnStayAwake).
+            if (!_npc.IsAwake(ent, htn))
+                _npc.WakeNPC(ent, htn);
             _htn.Replan(htn);
+        }
+    }
+
+    /// <summary>
+    /// The centre of his place: his numob leash home, on the grid he first stood on, so it moves with the grid. Set
+    /// where he stands if numob has not set it yet.
+    /// </summary>
+    private bool TryGetHome(EntityUid uid, out MapCoordinates home)
+    {
+        home = MapCoordinates.Nullspace;
+        if (!TryComp<MobLeashComponent>(uid, out var leash))
+            return false;
+
+        if (!leash.Home.IsValid(EntityManager))
+        {
+            // Checking the leash sets its home where he stands.
+            var xform = Transform(uid);
+            _numob.IsInsideLeash(uid, xform.GridUid, _transform.GetMapCoordinates(uid, xform));
+            if (!leash.Home.IsValid(EntityManager))
+                return false;
         }
 
-        // His tree does the rest, so he is kept awake for it with no player near.
-        if (!HasComp<ActiveNPCComponent>(ent))
-        {
-            _npc.WakeNPC(ent, htn);
-            _htn.Replan(htn);
-        }
+        home = _transform.ToMapCoordinates(leash.Home);
+        return true;
     }
 
     /// <summary>Whether he has a body to go for, and whether he stands over it yet.</summary>
     public TraderDevourStage Stage(EntityUid mob)
     {
-        if (!TryComp<TraderDevourComponent>(mob, out var devour) || devour.Meal is not { } meal || devour.Home is not { } home
+        if (!TryComp<TraderDevourComponent>(mob, out var devour) || devour.Meal is not { } meal || !TryGetHome(mob, out var home)
             || !_mobState.IsAlive(mob) || !IsMeal(meal, home, devour.Radius)
             || _flee.IsSpooked(mob))
             return TraderDevourStage.None;

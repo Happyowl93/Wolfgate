@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Shuttles.Systems;
@@ -65,6 +66,18 @@ public sealed partial class NumobSystem : EntitySystem
     public bool Enabled { get; private set; }
 
     private const float IdleReplan = 0.1f;
+
+    /// <summary>How far past its melee range a swing may plan (<see cref="NumobBlackboard.MeleeSwingRange"/>).</summary>
+    private const float MeleeSwingMargin = 0.1f;
+
+    /// <summary>Most rethinks replanned in one tick; the rest carry over to the next.</summary>
+    private const int MaxRethinks = 8;
+
+    /// <summary>A rethink whose sense pass hasn't come by then replans anyway.</summary>
+    private static readonly TimeSpan RethinkWait = TimeSpan.FromSeconds(0.5);
+
+    private readonly Dictionary<(EntityUid Owner, EntityUid Target), bool> _clearShots = new();
+    private GameTick _clearShotsTick;
     private const double CloseSpread = 20;
     private const double LongSpread = 8;
 
@@ -114,6 +127,8 @@ public sealed partial class NumobSystem : EntitySystem
         if (TryComp<HTNComponent>(ent, out var htn))
         {
             htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+            RestoreVision(ent, htn);
+            RestoreDoorUse(ent, htn);
             if (ent.Comp.ActiveRoot != null
                 && MetaData(ent).EntityPrototype is { } prototype
                 && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
@@ -273,6 +288,12 @@ public sealed partial class NumobSystem : EntitySystem
             EntityManager.AddComponents(ent, original);
         }
 
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            RestoreVision(ent, htn);
+            RestoreDoorUse(ent, htn);
+        }
+
         ent.Comp.AddedComponents.Clear();
         ent.Comp.ReplacedComponents.Clear();
         ent.Comp.ActiveFamily = null;
@@ -300,15 +321,13 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         htn.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
+        htn.Blackboard.SetValue(NumobBlackboard.MeleeSwingRange,
+            htn.Blackboard.GetValueOrDefault<float>("MeleeRange", EntityManager) + MeleeSwingMargin);
 
         if (ent.Comp.ActiveRoot == null && TryComp<MobInventoryComponent>(ent, out var inventory))
             _inventory.Rearm((ent, inventory));
 
-        if (TryComp<MobSensesComponent>(ent, out var senses) && senses.VisionRange > 0f)
-        {
-            htn.Blackboard.SetValue(VisionKey, senses.VisionRange);
-            htn.Blackboard.SetValue(AggroVisionKey, senses.VisionRange);
-        }
+        SyncVision(ent, htn);
 
         var root = ResolveRoot(ent.Comp);
         ent.Comp.ActiveRoot = root;
@@ -358,8 +377,8 @@ public sealed partial class NumobSystem : EntitySystem
         ResetScaled(ent, plan, prototype);
         ApplyDifficulty(ent);
 
-        if (HasComp<MobDoorUseComponent>(ent) && TryComp<HTNComponent>(ent, out var htn))
-            htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
+        if (TryComp<HTNComponent>(ent, out var htn))
+            SyncDoorUse(ent, htn);
 
         var applied = new MobTraitsAppliedEvent();
         RaiseLocalEvent(ent, ref applied);
@@ -450,9 +469,92 @@ public sealed partial class NumobSystem : EntitySystem
         ResetScaled(ent, plan, prototype);
         ApplyDifficulty(ent);
 
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            SyncVision(ent, htn);
+            SyncDoorUse(ent, htn);
+        }
+
         var applied = new MobTraitsAppliedEvent();
         RaiseLocalEvent(ent, ref applied);
         return true;
+    }
+
+    /// <summary>
+    /// Sets the HTN vision ranges to the mob's <see cref="MobSensesComponent.VisionRange"/>, keeping the blackboard's own
+    /// the first time, or puts its own back when the range is gone.
+    /// </summary>
+    private void SyncVision(Entity<NumobComponent> ent, HTNComponent htn)
+    {
+        if (!TryComp<MobSensesComponent>(ent, out var senses) || senses.VisionRange <= 0f)
+        {
+            RestoreVision(ent, htn);
+            return;
+        }
+
+        if (!ent.Comp.VisionSet)
+        {
+            ent.Comp.VisionSet = true;
+            ent.Comp.OriginalVision = htn.Blackboard.ContainsKey(VisionKey) ? htn.Blackboard.GetValue<float>(VisionKey) : null;
+            ent.Comp.OriginalAggroVision = htn.Blackboard.ContainsKey(AggroVisionKey)
+                ? htn.Blackboard.GetValue<float>(AggroVisionKey)
+                : null;
+        }
+
+        htn.Blackboard.SetValue(VisionKey, senses.VisionRange);
+        htn.Blackboard.SetValue(AggroVisionKey, senses.VisionRange);
+    }
+
+    /// <summary>Puts back the vision ranges numob replaced.</summary>
+    private static void RestoreVision(Entity<NumobComponent> ent, HTNComponent htn)
+    {
+        if (!ent.Comp.VisionSet)
+            return;
+
+        ent.Comp.VisionSet = false;
+        RestoreValue(htn, VisionKey, ent.Comp.OriginalVision);
+        RestoreValue(htn, AggroVisionKey, ent.Comp.OriginalAggroVision);
+    }
+
+    /// <summary>Lets the pathfinder open doors while the mob has <see cref="MobDoorUseComponent"/>, else puts back its own.</summary>
+    private void SyncDoorUse(Entity<NumobComponent> ent, HTNComponent htn)
+    {
+        if (!HasComp<MobDoorUseComponent>(ent))
+        {
+            RestoreDoorUse(ent, htn);
+            return;
+        }
+
+        if (!ent.Comp.NavInteractSet)
+        {
+            ent.Comp.NavInteractSet = true;
+            ent.Comp.OriginalNavInteract = htn.Blackboard.ContainsKey(NPCBlackboard.NavInteract)
+                ? htn.Blackboard.GetValue<bool>(NPCBlackboard.NavInteract)
+                : null;
+        }
+
+        htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
+    }
+
+    /// <summary>Puts back the NavInteract numob replaced: the prototype's own, or none.</summary>
+    private static void RestoreDoorUse(Entity<NumobComponent> ent, HTNComponent htn)
+    {
+        if (!ent.Comp.NavInteractSet)
+            return;
+
+        ent.Comp.NavInteractSet = false;
+        if (ent.Comp.OriginalNavInteract is { } original)
+            htn.Blackboard.SetValue(NPCBlackboard.NavInteract, original);
+        else
+            htn.Blackboard.Remove<bool>(NPCBlackboard.NavInteract);
+    }
+
+    private static void RestoreValue(HTNComponent htn, string key, float? original)
+    {
+        if (original is { } value)
+            htn.Blackboard.SetValue(key, value);
+        else
+            htn.Blackboard.Remove<float>(key);
     }
 
     /// <summary>Copies a registry entry's data fields onto the mob's component of that name, keeping its runtime state.</summary>
@@ -635,15 +737,22 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
+        var rethinks = 0;
         var query = EntityQueryEnumerator<MobSensesComponent, HTNComponent, ActiveNPCComponent>();
         while (query.MoveNext(out var uid, out var senses, out var htn, out _))
         {
             if (senses.Rethink)
             {
-                // The replan plans on fresh senses: sensed now unless this tick's pass already ran.
-                if (senses.LastSense != now && TryComp<NumobComponent>(uid, out var ai) && ai.Live)
-                    _senses.Refresh(uid, senses);
+                // The replan plans on fresh senses: it waits for the staggered pass MobSensesSystem.Rethink brought
+                // forward, unless the mob senses no passes or the pass is overdue.
+                var fresh = senses.LastSense >= senses.RethinkAt
+                    || now - senses.RethinkAt >= RethinkWait
+                    || !TryComp<NumobComponent>(uid, out var ai)
+                    || !ai.Live;
+                if (!fresh || rethinks >= MaxRethinks)
+                    continue;
 
+                rethinks++;
                 MobSensesSystem.MarkPlanned(senses);
                 _htn.Replan(htn);
             }
@@ -696,15 +805,30 @@ public sealed partial class NumobSystem : EntitySystem
         return _gun.TryGetGun(uid, out _);
     }
 
-    /// <summary>Whether nothing solid lies between the mob and the target, the line the NPC gun check uses.</summary>
+    /// <summary>
+    /// Whether nothing solid lies between the mob and the target, the line the NPC gun check uses. Cached per pair for
+    /// the tick, as several preconditions and operators ask it of the same pair.
+    /// </summary>
     public bool HasClearShot(EntityUid uid, EntityUid target)
     {
         if (!Exists(target))
             return false;
 
+        var tick = _timing.CurTick;
+        if (tick != _clearShotsTick)
+        {
+            _clearShots.Clear();
+            _clearShotsTick = tick;
+        }
+
+        if (_clearShots.TryGetValue((uid, target), out var clear))
+            return clear;
+
         var distance = (_transform.GetWorldPosition(target) - _transform.GetWorldPosition(uid)).Length();
-        return _interaction.InRangeUnobstructed(uid, target, distance + 0.1f,
+        clear = _interaction.InRangeUnobstructed(uid, target, distance + 0.1f,
             CollisionGroup.Impassable | CollisionGroup.InteractImpassable);
+        _clearShots[(uid, target)] = clear;
+        return clear;
     }
 
     /// <summary>True while a visible hostile is within the stand distance and the mob's gun has rounds.</summary>

@@ -16,6 +16,7 @@ export const LABELS = {
   MobAdvanceAllowedPrecondition: "it may advance",
   MobChancePrecondition: "a {chance%} roll passes",
   MobCommandPrecondition: "its command is {kinds}",
+  MobDrawnPrecondition: "{invert?it has no weapon drawn|it has a weapon drawn}",
   MobDormantPrecondition: "{returning?it is heading home to go dormant|it is dormant}",
   MobFireBlockedPrecondition: "its shot has been blocked too long",
   MobGunReadyPrecondition: ["it holds a gun with rounds", "it holds no gun with rounds"],
@@ -30,6 +31,7 @@ export const LABELS = {
   MobInContactPrecondition: ["{sensedOnly?it senses a hostile|it has a hostile or a recent threat}", "{sensedOnly?it senses no hostile|it has no hostile or recent threat}"],
   MobInHazardPrecondition: "{burningOnSafe?it is burning on a safe tile|it is in a hazard or was just hurt by one}",
   MobJobPrecondition: "its {job} job is at {stages}",
+  MobMayFightPrecondition: "its engagement rule lets it fight",
   MobLurkPrecondition: "it is lurking out of its hostile's sight",
   MobMeleeAllowedPrecondition: "it may melee",
   MobMoralePrecondition: ["morale is {state}{orWorse? or worse}", "morale isn't {state}{orWorse? or worse}"],
@@ -54,7 +56,6 @@ export const LABELS = {
   TargetReachablePrecondition: "it can reach {targetKey}{allowLineOfSight? or sees it}",
   WGCrewAtStationsPrecondition: "its ship is at battle stations",
   WGCrewBreakDuePrecondition: "a break is due and it has nothing better to do",
-  WGCrewMayFightPrecondition: "its engagement rule lets it fight",
   WGCrewOnBreakPrecondition: "it is on a break",
 
   // ---------- actions ----------
@@ -69,6 +70,7 @@ export const LABELS = {
   MobConsumeOperator: "Eat or drink {key}",
   MobFaceOperator: "Face the {what}{step?, within {step}°}{cornered?, cornered}",
   MobFindAmmoOperator: "{refill?Find an ammo box to refill from|Find ammo for its gun}",
+  MobFindPlaceOperator: "Find the nearest free {kind} within {range}",
   MobFindEntityOperator: "Find the nearest {whitelist}{claim? nobody else is after}",
   MobFindItemOperator: "Find a matching item{sources? in {sources}}",
   MobFindSeatOperator: "Find a free seat",

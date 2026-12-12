@@ -153,7 +153,6 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
         duty.AtConsole = true;
         _occupants[console] = mob;
         EntityManager.System<WGCrewRoutineSystem>().Face(mob, console);
-        EntityManager.System<WGCrewSpeechSystem>().Say(mob, "gunnery");
         return true;
     }
 

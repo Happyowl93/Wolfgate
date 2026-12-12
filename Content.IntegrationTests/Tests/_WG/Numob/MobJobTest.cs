@@ -36,6 +36,10 @@ public sealed class MobJobTest
 
             void CheckJob(string compound, string job, IEnumerable<string> stages)
             {
+                // An empty job is the mob's active job, whichever it is.
+                if (string.IsNullOrEmpty(job))
+                    return;
+
                 used.Add(job);
                 if (!jobs.TryGet(job, out var registered))
                 {

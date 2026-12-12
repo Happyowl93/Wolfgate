@@ -97,3 +97,45 @@ public readonly record struct MobCommsSentEvent(EntityUid Hostile, MapCoordinate
 /// </summary>
 [ByRefEvent]
 public record struct MobLiveTargetEvent(bool Live = false);
+
+/// <summary>
+/// Raised broadcast while a mob with <see cref="MobRulesComponent"/> plans a fight, for a module to decide whether it
+/// may: set <see cref="Allowed"/>. Left unset, its <see cref="MobRulesComponent.Engagement"/> decides. An attack command
+/// lets it fight without asking.
+/// </summary>
+[ByRefEvent]
+public record struct MobMayFightEvent(EntityUid Mob, MobEngagement Engagement)
+{
+    public bool? Allowed;
+}
+
+/// <summary>
+/// Raised broadcast when upstream retaliation would remember <see cref="Attacker"/> for hurting <see cref="Mob"/>; a
+/// module that lets the attacker off, such as a ship crew's for its Boss, sets <see cref="Forgiven"/>.
+/// </summary>
+[ByRefEvent]
+public record struct MobForgiveAttackerEvent(EntityUid Mob, EntityUid Attacker)
+{
+    public bool Forgiven;
+}
+
+/// <summary>
+/// Raised broadcast to ask whether a mob takes orders from <see cref="Commander"/> (<see cref="MobOrdersSystem"/>); a
+/// module whose mob answers to them sets <see cref="Allowed"/>.
+/// </summary>
+[ByRefEvent]
+public record struct MobOrderAuthorityEvent(EntityUid Mob, EntityUid Commander)
+{
+    public bool Allowed;
+}
+
+/// <summary>
+/// Raised broadcast when <see cref="Giver"/> uses <see cref="Item"/> on a numob mob (<see cref="MobOfferSystem"/>). A
+/// module that takes the offer, as payment, a hire or food, does what it does with the item and sets
+/// <see cref="Handled"/>.
+/// </summary>
+[ByRefEvent]
+public record struct MobOfferEvent(EntityUid Mob, EntityUid Giver, EntityUid Item)
+{
+    public bool Handled;
+}

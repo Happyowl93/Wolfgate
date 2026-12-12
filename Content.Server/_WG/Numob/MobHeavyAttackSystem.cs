@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Server.NPC.Components;
 using Content.Server.Weapons.Melee;
 using Content.Shared._WG.MeleeCombat;
@@ -20,6 +19,8 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGMeleeCombatSystem _combat = default!;
+
+    private readonly List<EntityUid> _targets = new();
 
     public override void Update(float frameTime)
     {
@@ -44,19 +45,21 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
                 if (winding != weapon || now < combatant.WindupEnd)
                     continue;
 
-                var targets = _melee.ArcRayCast(position,
+                var hits = _melee.ArcRayCast(position,
                     toTarget.ToWorldAngle(),
                     _combat.SwingAngle(uid, weapon, melee.Angle),
                     range,
                     xform.MapID,
-                    uid).ToList();
-                if (AllyIn(uid, targets))
+                    uid);
+                if (AllyIn(uid, hits))
                 {
                     _combat.EndWindup((uid, combatant));
                     continue;
                 }
 
-                _melee.AttemptHeavyAttack(uid, weapon, melee, targets, new EntityCoordinates(npc.Target, default));
+                _targets.Clear();
+                _targets.AddRange(hits);
+                _melee.AttemptHeavyAttack(uid, weapon, melee, _targets, new EntityCoordinates(npc.Target, default));
                 continue;
             }
 
@@ -82,7 +85,7 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     }
 
     /// <summary>Whether an ally of the mob that isn't dead, downed included, is in a swing's arc.</summary>
-    private bool AllyIn(EntityUid uid, IEnumerable<EntityUid> arc)
+    private bool AllyIn(EntityUid uid, HashSet<EntityUid> arc)
     {
         foreach (var hit in arc)
         {

@@ -4,11 +4,10 @@ using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Point picking shared by numob's tactical operators: safe paths, the walk home and patrol areas.</summary>
+/// <summary>Point picking shared by numob's tactical operators: safe paths and the walk home.</summary>
 public sealed partial class MobTacticsSystem : EntitySystem
 {
     [Dependency] private MobHazardSystem _hazard = default!;
@@ -67,19 +66,5 @@ public sealed partial class MobTacticsSystem : EntitySystem
         var path = await _pathfinding.GetPath(owner, Transform(owner).Coordinates, leash.Home, 1.5f, cancelToken,
             _pathfinding.GetFlags(blackboard));
         return path.Result == PathResult.Path && Safe(owner, path, leash.Home) ? path : null;
-    }
-
-    /// <summary>Gets the patrol area that holds the coordinates, in blocks of the patrol's area size.</summary>
-    public bool TryGetArea(MobPatrolComponent patrol, EntityCoordinates coordinates, out Vector2i area)
-    {
-        area = default;
-        if (_transform.GetGrid(coordinates) is not { } gridUid
-            || !TryComp<MapGridComponent>(gridUid, out var grid))
-            return false;
-
-        var tile = _map.LocalToTile(gridUid, grid, coordinates);
-        var size = (float) Math.Max(1, patrol.AreaSize);
-        area = new Vector2i((int) MathF.Floor(tile.X / size), (int) MathF.Floor(tile.Y / size));
-        return true;
     }
 }

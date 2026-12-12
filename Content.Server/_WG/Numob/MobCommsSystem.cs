@@ -28,6 +28,8 @@ public sealed partial class MobCommsSystem : EntitySystem
         AudioParams.Default.WithVolume(-6f).WithMaxDistance(8f));
 
     private readonly List<(EntityUid Uid, MobSensesComponent Senses, MobCommsComponent Comms, float Distance)> _candidates = new();
+    private readonly List<EntityUid> _net = new();
+    private readonly List<(EntityCoordinates At, float Range)> _jammers = new();
 
     public override void Update(float frameTime)
     {
@@ -87,13 +89,25 @@ public sealed partial class MobCommsSystem : EntitySystem
         return comms.RespondingTo is { } target && (now < comms.RespondUntil || senses.Hostile == target);
     }
 
+    /// <summary>
+    /// Lands a report on the caller's net: its group's members (<see cref="MobGroupSystem.Members"/>, which tracks every
+    /// mob with comms), sending the nearest free ones and bracing the rest.
+    /// </summary>
     private void Send(Entity<MobCommsComponent> ent, MobSensesComponent senses, MobCommsReport report, TimeSpan now)
     {
         var hostile = report.Spotted ?? report.Aggro;
         var position = _ai.ToMap(report.Position);
-        if (hostile == null || position.MapId == MapId.Nullspace || ent.Comp.Jammable && Jammed(ent)
-            || !_groups.TryGetKey(ent, out var net))
+        if (hostile == null || position.MapId == MapId.Nullspace || !_groups.TryGetKey(ent, out var net))
             return;
+
+        // The active jammers are gathered once for the caller and every listener.
+        _jammers.Clear();
+        if (ent.Comp.Jammable)
+        {
+            CollectJammers();
+            if (Jammed(ent))
+                return;
+        }
 
         var own = _transform.GetMapCoordinates(ent);
         var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? Transform(ent).GridUid : null;
@@ -101,14 +115,20 @@ public sealed partial class MobCommsSystem : EntitySystem
         var sent = 0;
         _candidates.Clear();
 
-        var query = EntityQueryEnumerator<MobCommsComponent, MobSensesComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var comms, out var allySenses, out var xform))
+        // Copied, as a handler of the events below may change the group.
+        _net.Clear();
+        _net.AddRange(_groups.Members(net));
+        foreach (var uid in _net)
         {
             if (uid == ent.Owner
-                || comms.Kind != ent.Comp.Kind
-                || xform.MapID != own.MapId
+                || !TryComp<MobCommsComponent>(uid, out var comms)
+                || !TryComp<MobSensesComponent>(uid, out var allySenses)
+                || comms.Kind != ent.Comp.Kind)
+                continue;
+
+            var xform = Transform(uid);
+            if (xform.MapID != own.MapId
                 || grid != null && xform.GridUid != grid
-                || !_groups.TryGetKey(uid, out var key) || key != net
                 || !_ai.IsAlly(ent.Owner, uid))
                 continue;
 
@@ -165,14 +185,26 @@ public sealed partial class MobCommsSystem : EntitySystem
             || morale.State is not (MobMoraleState.Flee or MobMoraleState.Surrender);
     }
 
-    /// <summary>Whether an active radio jammer covers the entity.</summary>
-    private bool Jammed(EntityUid uid)
+    /// <summary>Gathers the active radio jammers and their ranges for this send.</summary>
+    private void CollectJammers()
     {
-        var coords = Transform(uid).Coordinates;
         var query = EntityQueryEnumerator<ActiveRadioJammerComponent, RadioJammerComponent, TransformComponent>();
         while (query.MoveNext(out var jammerUid, out _, out var jammer, out var xform))
         {
-            if (_transform.InRange(coords, xform.Coordinates, _jammer.GetCurrentRange((jammerUid, jammer))))
+            _jammers.Add((xform.Coordinates, _jammer.GetCurrentRange((jammerUid, jammer))));
+        }
+    }
+
+    /// <summary>Whether one of the gathered jammers covers the entity.</summary>
+    private bool Jammed(EntityUid uid)
+    {
+        if (_jammers.Count == 0)
+            return false;
+
+        var coords = Transform(uid).Coordinates;
+        foreach (var (at, range) in _jammers)
+        {
+            if (_transform.InRange(coords, at, range))
                 return true;
         }
 

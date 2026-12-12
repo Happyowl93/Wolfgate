@@ -29,10 +29,13 @@ public interface IMobJob
     /// <summary>The name trees call the job by.</summary>
     string JobName { get; }
 
+    /// <summary>Which job a tree that names none takes when the mob has more than one under way: the highest.</summary>
+    int Priority => 0;
+
     /// <summary>Every step the job has, by name.</summary>
     IReadOnlyCollection<string> Stages { get; }
 
-    /// <summary>The step the mob is at.</summary>
+    /// <summary>The step the mob is at; <see cref="MobJobSystem.Idle"/> with nothing under way.</summary>
     string Stage(EntityUid mob);
 
     /// <summary>Where the mob walks for its step, and how close counts as there if the job says. False with nowhere to go.</summary>
@@ -61,7 +64,13 @@ public interface IMobJob
 /// <summary>The jobs mobs do in steps, by the name trees call them: every entity system that implements <see cref="IMobJob"/>.</summary>
 public sealed class MobJobSystem : EntitySystem
 {
+    /// <summary>The step of a job with nothing under way.</summary>
+    public const string Idle = "None";
+
     private readonly Dictionary<string, IMobJob> _jobs = new();
+
+    /// <summary>Every job, highest priority first, then by name.</summary>
+    private readonly List<IMobJob> _byPriority = new();
 
     public override void Initialize()
     {
@@ -75,6 +84,11 @@ public sealed class MobJobSystem : EntitySystem
             if (!_jobs.TryAdd(job.JobName, job))
                 Log.Error($"{type.Name} and {_jobs[job.JobName].GetType().Name} both call their job {job.JobName}.");
         }
+
+        _byPriority.AddRange(_jobs.Values);
+        _byPriority.Sort((a, b) => a.Priority != b.Priority
+            ? b.Priority.CompareTo(a.Priority)
+            : string.CompareOrdinal(a.JobName, b.JobName));
     }
 
     /// <summary>Every job, by name.</summary>
@@ -84,6 +98,30 @@ public sealed class MobJobSystem : EntitySystem
     public bool TryGet(string name, out IMobJob job)
     {
         return _jobs.TryGetValue(name, out job!);
+    }
+
+    /// <summary>The mob's job under way with the highest priority, and the step it is at. False with none under way.</summary>
+    public bool TryGetActiveJob(EntityUid mob, out IMobJob job, out string stage)
+    {
+        foreach (var candidate in _byPriority)
+        {
+            stage = candidate.Stage(mob);
+            if (stage == Idle)
+                continue;
+
+            job = candidate;
+            return true;
+        }
+
+        job = default!;
+        stage = Idle;
+        return false;
+    }
+
+    /// <summary>The job of the name, or with an empty name the mob's job under way with the highest priority.</summary>
+    public bool TryResolve(EntityUid mob, string name, out IMobJob job)
+    {
+        return name.Length > 0 ? TryGet(name, out job) : TryGetActiveJob(mob, out job, out _);
     }
 
     /// <summary>The names of an enum's values, as a job's stages.</summary>

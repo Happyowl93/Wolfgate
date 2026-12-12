@@ -76,9 +76,9 @@ radio lines and events: Captain, Pilot, RadioOperator, Deckhand...), `Engagement
 
 - `OnSight`: fights anyone its faction is hostile to or that its numob senses know of and its rules allow.
   Deckhands and marines.
-- `WhenAttacked`: fights only whoever damages it. The fight branch is gated by `WGCrewMayFightPrecondition`, which
-  for these crew is true only while `NPCRetaliation` still remembers an attack, and the crew alert skips them. The
-  faction stays whatever the ship's is, so friendly turrets stay friendly; a neutral faction would have made every
+- `WhenAttacked`: fights only whoever damages it. The fight branch is gated by numob's `MobMayFightPrecondition`,
+  which `WGCrewEngagementSystem` answers for crew: true only while `NPCRetaliation` still remembers an attack, and
+  the crew alert skips them. The faction stays whatever the ship's is, so friendly turrets stay friendly; a neutral faction would have made every
   default-hostile faction shoot the pilot. `attackMemoryLength` is Frontier's 10 s for most crew and 60 s for the
   medics and the bartender. Pilots and radio operators.
 
@@ -138,7 +138,7 @@ steering (`WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob`).
   attack command's target is never judged.
 - **Fighting.** The fight branches run numob's rearming (`WGNumobRearmCompound`), then `MobDrawWeaponOperator` and
   `WGNumobCombatCompound` (cover, flanking, fire in turns, reloads, grenades, medicine), gated by
-  `WGCrewMayFightPrecondition` (the engagement rule) and `MobCommandPrecondition` `fight: true`, so a stand-down
+  `MobMayFightPrecondition` (the engagement rule, answered by `WGCrewEngagementSystem`) and `MobCommandPrecondition` `fight: true`, so a stand-down
   keeps him at work but out of every fight.
 - **Draw, reload, holster.** Numob's: `CrewBody`'s draw slots (back, suit storage, belt, pockets), `MobReloadOperator`
   from slots and webbing, and numob's stow, which holsters a dry gun and draws the next weapon down to melee or

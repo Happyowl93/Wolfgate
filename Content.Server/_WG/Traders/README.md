@@ -31,8 +31,9 @@ The planet roadside traders add three services. `TraderVehicleRepairSystem` (the
 nearest damaged vehicle parked within 16 m by its missing integrity times a share of its appraised value, and makes
 the frame and every fitted part whole once paid. `TraderGoodsPaymentComponent` (the innkeeper) lets goods on the
 counter, organs here, pay at half their appraisal for whatever cash leaves, with the rest back as change.
-`TraderDevourSystem` (the innkeeper again) picks anyone dead or downed within 12 m of his post; the Approach and Eat
-devour branches of `WGTraderCompound` walk him there and eat them with his `Devourer`, and he gives them all back up
+`TraderDevourSystem` (the innkeeper again) picks anyone dead or downed within 12 m of his post (his numob leash home,
+which moves with his grid); the Approach and Eat devour branches of `WGTraderCompound` walk him there and eat them
+with his `Devourer`, he stays awake for it with no player near (`NPCStayAwakeEvent`), and he gives them all back up
 when he dies.
 
 On a commanded ship (ShipCommand), the shop quotes each customer through its price rules (the Counter service):

@@ -2,6 +2,7 @@ using Content.Server.Chat.Systems;
 using Content.Shared._WG.Numob;
 using Content.Shared.Chat;
 using Content.Shared.Damage;
+using Content.Shared.GameTicking;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
@@ -39,6 +40,12 @@ public sealed partial class MobMoraleSystem : EntitySystem
     private const string SurrenderEmote = "WGNumobSurrender";
 
     private readonly HashSet<Entity<MobMoraleComponent>> _nearby = new();
+
+    /// <summary>Each group's leaders, so a member looks for a steadying leader among them alone.</summary>
+    private readonly Dictionary<MobGroupKey, List<EntityUid>> _leaders = new();
+
+    /// <summary>The group each leader is listed under.</summary>
+    private readonly Dictionary<EntityUid, MobGroupKey> _leaderKeys = new();
     private float _deathRange;
 
     public override void Initialize()
@@ -48,6 +55,8 @@ public sealed partial class MobMoraleSystem : EntitySystem
         SubscribeLocalEvent<MobMoraleComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MobLeaderComponent, ComponentStartup>(OnLeaderStartup);
         SubscribeLocalEvent<MobLeaderComponent, ComponentShutdown>(OnLeaderShutdown);
+        SubscribeLocalEvent<MobLeaderComponent, MobGroupChangedEvent>(OnLeaderGroupChanged);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
         SubscribeLocalEvent<MobMoraleComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobMoraleComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobMoraleComponent, MobNearMissEvent>(OnNearMiss);
@@ -79,11 +88,46 @@ public sealed partial class MobMoraleSystem : EntitySystem
     private void OnLeaderStartup(Entity<MobLeaderComponent> ent, ref ComponentStartup args)
     {
         _groups.Track(ent);
+        if (_groups.TryGetKey(ent, out var key))
+            ListLeader(ent, key);
     }
 
     private void OnLeaderShutdown(Entity<MobLeaderComponent> ent, ref ComponentShutdown args)
     {
+        UnlistLeader(ent);
         _groups.Untrack(ent);
+    }
+
+    private void OnLeaderGroupChanged(Entity<MobLeaderComponent> ent, ref MobGroupChangedEvent args)
+    {
+        UnlistLeader(ent);
+        if (args.New is { } key)
+            ListLeader(ent, key);
+    }
+
+    private void ListLeader(EntityUid uid, MobGroupKey key)
+    {
+        if (!_leaders.TryGetValue(key, out var leaders))
+            _leaders[key] = leaders = new List<EntityUid>();
+
+        leaders.Add(uid);
+        _leaderKeys[uid] = key;
+    }
+
+    private void UnlistLeader(EntityUid uid)
+    {
+        if (!_leaderKeys.Remove(uid, out var key) || !_leaders.TryGetValue(key, out var leaders))
+            return;
+
+        leaders.Remove(uid);
+        if (leaders.Count == 0)
+            _leaders.Remove(key);
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _leaders.Clear();
+        _leaderKeys.Clear();
     }
 
     private void OnStartup(Entity<MobMoraleComponent> ent, ref ComponentStartup args)
@@ -251,12 +295,12 @@ public sealed partial class MobMoraleSystem : EntitySystem
     /// <summary>The largest steady bonus of a living leader of the mob's group in range.</summary>
     private float GetSteady(EntityUid uid)
     {
-        if (!_groups.TryGetKey(uid, out var key))
+        if (!_groups.TryGetKey(uid, out var key) || !_leaders.TryGetValue(key, out var leaders))
             return 0f;
 
         var steady = 0f;
         var own = _transform.GetMapCoordinates(uid);
-        foreach (var other in _groups.Members(key))
+        foreach (var other in leaders)
         {
             if (other == uid
                 || !TryComp<MobLeaderComponent>(other, out var leader)
@@ -300,8 +344,8 @@ public sealed partial class MobMoraleSystem : EntitySystem
             morale.FleeFrom = _ai.Anchor(threat);
 
         // A new state is planned on at once, as a sensed hostile is.
-        if (state != previous && TryComp<MobSensesComponent>(uid, out var senses))
-            senses.Rethink = true;
+        if (state != previous && HasComp<MobSensesComponent>(uid))
+            _senses.Rethink(uid);
 
         return state;
     }

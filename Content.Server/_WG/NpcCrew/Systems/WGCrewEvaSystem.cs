@@ -37,6 +37,9 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private MobEvaSystem _mobEva = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+
+    private readonly HashSet<Entity<GasTankComponent>> _spareTanks = new();
     private readonly Dictionary<EntityUid, EntityCoordinates> _safetyDestinations = new();
     private readonly Dictionary<EntityUid, (TimeSpan Until, EntityUid Grid, bool Safe)> _safetyChecked = new();
     private readonly Dictionary<EntityUid, (EntityUid Canister, TimeSpan Until)> _refills = new();
@@ -73,7 +76,8 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     public void GiveVoidKit(EntityUid mob)
     {
         var kit = EnsureComp<WGCrewVoidKitComponent>(mob);
-        if (!Prepare(mob) && _prototypes.TryIndex(kit.Gear, out var gear))
+        // Dressed even when immune: the kit is what he is seen to wear for vacuum.
+        if (!_mobEva.Ready((mob, EnsureComp<MobEvaComponent>(mob))) && _prototypes.TryIndex(kit.Gear, out var gear))
         {
             var coordinates = Transform(mob).Coordinates;
             foreach (var slot in VoidKitSlots)
@@ -206,10 +210,12 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
         }
         else
         {
-            var children = Transform(home).ChildEnumerator;
-            while (children.MoveNext(out var child))
+            // Loose tanks on the grid only, not every wall and cable of it.
+            _spareTanks.Clear();
+            _lookup.GetLocalEntitiesIntersecting(home, map.LocalAABB, _spareTanks, LookupFlags.Uncontained);
+            foreach (var (child, gas) in _spareTanks)
             {
-                if (!TryComp<GasTankComponent>(child, out var gas) || !IsUsableSpare(child, gas))
+                if (!IsUsableSpare(child, gas))
                     continue;
                 var xform = Transform(child);
                 if (!_planner.IsSafePost(home, _maps.TileIndicesFor(home, map, xform.Coordinates), map))
@@ -262,10 +268,7 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
             {
                 // Only a worker in bad air drops his job; in breathable air the work system ends one that needs the suit.
                 if (!safe)
-                {
                     work.CancelWorker(uid);
-                    EntityManager.System<WGCrewSpeechSystem>().Say(uid, "air");
-                }
 
                 FindSafety(uid, crew, safe);
                 if (!safe && _inventory.TryGetSlotEntity(uid, eva.TankSlot, out var wornTank)

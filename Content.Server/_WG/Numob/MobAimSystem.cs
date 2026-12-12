@@ -25,6 +25,9 @@ public sealed partial class MobAimSystem : EntitySystem
 
     private static readonly TimeSpan BuiltInHold = TimeSpan.FromSeconds(0.2);
 
+    /// <summary>How long a line found clear of allies is trusted for shots at the same target.</summary>
+    private static readonly TimeSpan ClearHold = TimeSpan.FromSeconds(0.15);
+
     /// <summary>Projectile speed assumed for an ability shot when checking whether an ally steps into its path.</summary>
     private const float AbilityShotSpeed = 20f;
 
@@ -61,19 +64,35 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
 
         var gun = args.Used.Comp;
+        var now = _timing.CurTime;
+        if (IsHeldClear(ent.Comp.FireLineClearUntil, ent.Comp.FireLineClearTarget, gun, now))
+            return;
+
         var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees, gun.MaxAngleModified.Degrees) / 2;
-        if (gun.ShootCoordinates is not { } coordinates
-            || !coordinates.IsValid(EntityManager)
-            || !_senses.AllyInFireLine(ent,
+        if (gun.ShootCoordinates is not { } coordinates || !coordinates.IsValid(EntityManager))
+            return;
+
+        if (!_senses.AllyInFireLine(ent,
                 _transform.GetMapCoordinates(ent),
                 _transform.ToMapCoordinates(coordinates),
                 null,
                 gun.ProjectileSpeedModified,
                 (float) cone))
+        {
+            ent.Comp.FireLineClearUntil = now + ClearHold;
+            ent.Comp.FireLineClearTarget = gun.Target;
             return;
+        }
 
-        HoldFire(args.Used, _timing.CurTime + BuiltInHold);
+        ent.Comp.FireLineClearUntil = TimeSpan.Zero;
+        HoldFire(args.Used, now + BuiltInHold);
         args.Cancel();
+    }
+
+    /// <summary>Whether a clear line found lately to the gun's target still stands, as a blocked one is held.</summary>
+    private static bool IsHeldClear(TimeSpan until, EntityUid? target, GunComponent gun, TimeSpan now)
+    {
+        return now < until && gun.Target != null && gun.Target == target;
     }
 
     /// <summary>Cancels a shot in a burst pause, in explosive range, or with an ally or venting window ahead.</summary>
@@ -110,6 +129,9 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
         }
 
+        if (IsHeldClear(aim.FireLineClearUntil, aim.FireLineClearTarget, gun, now))
+            return;
+
         var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees, gun.MaxAngleModified.Degrees) / 2;
         if (gun.ShootCoordinates is not { } coordinates || !coordinates.IsValid(EntityManager))
             return;
@@ -118,8 +140,13 @@ public sealed partial class MobAimSystem : EntitySystem
         var to = _transform.ToMapCoordinates(coordinates);
         if (!_senses.AllyInFireLine(ent, from, to, aim, gun.ProjectileSpeedModified, (float) cone)
             && !(_windowCare.Cares(ent) && _windowCare.VentingWindowOnLine(ent, from, to, (float) cone)))
+        {
+            aim.FireLineClearUntil = now + ClearHold;
+            aim.FireLineClearTarget = gun.Target;
             return;
+        }
 
+        aim.FireLineClearUntil = TimeSpan.Zero;
         aim.FireLineBlockedUntil = now + aim.UpdateInterval;
         MarkBlocked(aim, now);
         HoldFire(args.Used, aim.FireLineBlockedUntil);

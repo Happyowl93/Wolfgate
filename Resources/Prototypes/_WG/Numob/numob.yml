@@ -1,13 +1,16 @@
-# Every numob root, this one, the family roots and the crew's, is built from layers in this order:
-# 1. Reflex: hazards (WGNumobHazardCompound), then commands that forbid the fight (WGNumobStandDownCompound,
-#    WGNumobMoveNoFightCompound). WGNumobOpeningCompound runs all three.
+# Every numob root, this one, the family roots and the crew's, is built from shared layers in this order, and a root
+# lists its family's own branches between them rather than copying a layer:
+# 1. Reflex: WGNumobOpeningCompound (hazards, then commands that forbid the fight: stand down, a move or retreat
+#    without a fight). A root whose work goes on through a stand down, such as the crew's, takes
+#    WGNumobWorkOpeningCompound instead; its fighting branches are gated by MobCommandPrecondition fight: true.
 # 2. Survival: dormant, wary and morale states.
 # 3. Combat: rearming (WGNumobRearmCompound), drawing, then WGNumobCombatCompound, gated by MobCommandPrecondition
-#    fight: true.
-# 4. Duty: a command's move or hold (WGNumobCommandGoalCompound), a squad's rally (WGNumobRallyCompound), covering a
-#    held hostile (MobOverwatchOperator), and a family's own work such as the crew's.
-# 5. Idle: treating its own wounds (WGNumobCalmTreatCompound), investigate, search, return, guard, glance and idle
-#    (WGNumobQuietCompound). WGNumobClosingCompound runs layer 4's numob parts and this.
+#    fight: true and, for a mob with rules of engagement, MobMayFightPrecondition.
+# 4. Duty: WGNumobDutyCompound (a command's move or hold, a squad's rally, covering a held hostile).
+# 5. Work: the family's own branches, then WGNumobHolsterCompound below anything that draws on purpose, then
+#    WGNumobJobCompound (whatever IMobJob the mob has).
+# 6. Idle: WGNumobQuietCompound (treating its own wounds, investigate, search, return, guard, glance and idle).
+# WGNumobClosingCompound runs 4, the holster, the job and 6, for a root with no work of its own.
 - type: htnCompound
   id: WGNumobCompound
   branches:
@@ -131,6 +134,20 @@
         - !type:HTNCompoundTask
           task: WGNumobEscapeHazardCompound
 
+# The opening for a root whose work goes on through a stand down, such as a ship crew's: hazards, then a command that
+# forbids the fight on the way. A stand down only holds its fight, as every fighting branch is gated by
+# MobCommandPrecondition fight: true, so the work below still plans.
+- type: htnCompound
+  id: WGNumobWorkOpeningCompound
+  branches:
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobHazardCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobMoveNoFightCompound
+
 # Stood down by a command: holds where it is and fights nobody.
 - type: htnCompound
   id: WGNumobStandDownCompound
@@ -157,10 +174,31 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandMoveCompound
 
-# The last branches of every numob family root, once nothing is to be fought: a command's move or hold, then what a
-# mob does between fights, down to idling.
+# The last branches of every numob family root, once nothing is to be fought: the duty layer, putting a drawn weapon
+# away, the mob's job, then what a mob does between fights, down to idling. A root with work of its own lists
+# WGNumobDutyCompound, WGNumobHolsterCompound and WGNumobJobCompound itself, with its work between them and its idle.
 - type: htnCompound
   id: WGNumobClosingCompound
+  branches:
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobDutyCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobHolsterCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobJobCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobQuietCompound
+
+# Layer 4's numob parts: a command's move or hold, a squad's rally and covering a held hostile.
+- type: htnCompound
+  id: WGNumobDutyCompound
   branches:
     - tasks:
         - !type:HTNCompoundTask
@@ -180,9 +218,46 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobOverwatchOperator
 
-    - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobQuietCompound
+# The mob's job (IMobJob, MobJobSystem): whichever it has under way, highest priority first. A step with somewhere to
+# be is walked to and done there; a step with nowhere to walk is done where the mob stands. A family whose job needs
+# its steps ordered otherwise lists its own branches, naming the job, instead.
+- type: htnCompound
+  id: WGNumobJobCompound
+  branches:
+    - preconditions:
+        - !type:MobJobPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickJobGoalOperator
+            targetKey: JobDestination
+            rangeKey: JobRange
+            # The move paths in planning: it alone walks a goal across a dock straight.
+            checkPath: false
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            targetKey: JobDestination
+            rangeKey: JobRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobStepOperator
+
+    - preconditions:
+        - !type:MobJobPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobStepOperator
+
+# A weapon drawn from a draw slot goes back once nothing above wants it out, so no work branch has to start by
+# holstering. A root puts this below every branch that draws on purpose.
+- type: htnCompound
+  id: WGNumobHolsterCompound
+  branches:
+    - preconditions:
+        - !type:MobDrawnPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobHolsterWeaponOperator
 
 # A squad holding a rally (MobSquadComponent.RetreatMode Rally): each follower to its place at the rally point with its
 # weapon drawn, then covering the way in, until the squad pushes and the fight takes it on.
@@ -1343,7 +1418,6 @@
           operator: !type:MobPickHauntOperator
             step: 1.5
             samples: 6
-            spacing: 1
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -1378,8 +1452,6 @@
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobPickPatrolOperator
-            samples: 6
-            limit: 200
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -1646,7 +1718,8 @@
               key: Target
             - !type:TargetInRangePrecondition
               targetKey: Target
-              rangeKey: MeleeRange
+              # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
+              rangeKey: MobMeleeSwingRange
 
     - preconditions:
         - !type:KeyExistsPrecondition
@@ -1669,4 +1742,5 @@
               key: Target
             - !type:TargetInRangePrecondition
               targetKey: Target
-              rangeKey: MeleeRange
+              # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
+              rangeKey: MobMeleeSwingRange

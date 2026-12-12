@@ -1035,9 +1035,6 @@ The seat HUD also hosts hull and component health, vehicle switches, weapon sele
   - a vehicle leaving a chunk frees the tiles its hull blocked there
   - a vehicle blocks every tile under its hull
 - [`Content.Server/NPC/Systems/NPCCombatSystem.Melee.cs`](../../NPC/Systems/NPCCombatSystem.Melee.cs): a vehicle is in reach once its hull is.
-- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs)
-  - an NPC in a vehicle's cabin is where the vehicle is too, as players are, or he sleeps on boarding.
-  - a player in a vehicle's cabin is where the vehicle is.
 - [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): an occupied vehicle is a live target.
 - [`Content.Server/Shuttles/Systems/RadarConsoleSystem.cs`](../../Shuttles/Systems/RadarConsoleSystem.cs)
   - carried in or out of a vehicle.

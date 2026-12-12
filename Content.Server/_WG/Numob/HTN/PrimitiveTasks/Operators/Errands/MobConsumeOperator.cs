@@ -26,7 +26,7 @@ public sealed partial class MobConsumeOperator : MobOperator
 
     /// <summary>Blackboard key of the food or drink.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Time between bites or sips.</summary>
     [DataField]
@@ -63,9 +63,12 @@ public sealed partial class MobConsumeOperator : MobOperator
         if (blackboard.TryGetValue<TimeSpan>(NextKey, out var next, _entManager) && now < next)
             return HTNOperatorStatus.Continuing;
 
+        // A bite or sip that doesn't happen won't on the next try either.
+        if (!_interaction.UseInHandInteraction(owner, item, checkCanInteract: false))
+            return HTNOperatorStatus.Failed;
+
         blackboard.SetValue(NextKey, now + Gap);
         blackboard.SetValue(UsesKey, uses + 1);
-        _interaction.UseInHandInteraction(owner, item, checkCanInteract: false);
         return HTNOperatorStatus.Continuing;
     }
 

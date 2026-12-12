@@ -80,7 +80,6 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
         ent.Comp.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
         if (TryComp<HTNComponent>(ent, out var htn))
             _crew.SetPatrolPoint(ent, ent.Comp, htn, args.Point);
-        EntityManager.System<WGCrewSpeechSystem>().Say(ent, "patrol");
     }
 
     public override void Update(float frameTime)

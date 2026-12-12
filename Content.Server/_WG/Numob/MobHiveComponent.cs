@@ -77,41 +77,26 @@ public enum MobHiveMode : byte
 }
 
 /// <summary>A hostile the hive knows of.</summary>
-public sealed class MobHiveHostile
+public sealed class MobHiveHostile : MobGroupHostile
 {
-    /// <summary>Where a body last saw it.</summary>
-    public EntityCoordinates Position = EntityCoordinates.Invalid;
-
-    /// <summary>When a body last saw it.</summary>
-    public TimeSpan SeenAt;
-
     /// <summary>Whether it carries a gun.</summary>
     public bool Gun;
+
+    public override void Seen(MobKnownHostile entry, TimeSpan now)
+    {
+        base.Seen(entry, now);
+        Gun = entry.Weapon == MobThreatWeapon.Gun;
+    }
 }
 
 /// <summary>One hive: the hive bodies of one group (<see cref="MobGroupKey"/>).</summary>
-public sealed class MobHive
+public sealed class MobHive : MobGroupState<MobHiveHostile>
 {
-    /// <summary>The hive's id.</summary>
-    public int Id;
-
-    /// <summary>The group every body belongs to.</summary>
-    public MobGroupKey Key;
-
-    /// <summary>The live bodies.</summary>
-    public readonly List<EntityUid> Members = new();
-
-    /// <summary>The most bodies the hive has had.</summary>
-    public int Start;
-
     /// <summary>What the hive does as a whole.</summary>
     public MobHiveMode Mode;
 
     /// <summary>When the retreat ends.</summary>
     public TimeSpan ModeUntil;
-
-    /// <summary>Hostiles the hive knows of.</summary>
-    public readonly Dictionary<EntityUid, MobHiveHostile> Known = new();
 
     /// <summary>A sound or a glimpse a held body had, for one scout to check.</summary>
     public EntityCoordinates Lead = EntityCoordinates.Invalid;
@@ -130,4 +115,58 @@ public sealed class MobHive
 
     /// <summary>Bodies fighting or sent on the last update, for the overlay.</summary>
     public int Committed;
+}
+
+/// <summary>
+/// The hive-wide settings, combined from every body's own: the whole hive pulls back by the lowest
+/// <see cref="MobHiveComponent.WithdrawShare"/> and for the longest <see cref="MobHiveComponent.RetreatTime"/>; the rest
+/// are the bodies' mean.
+/// </summary>
+public struct MobHiveSettings : IMobGroupSettings<MobHiveComponent>
+{
+    public int BodiesPerHostile;
+    public int GunBonus;
+    public int MaxCommitted;
+    public int Scouts;
+    public float MaxShare;
+    public float WithdrawShare;
+    public TimeSpan RetreatTime;
+    public TimeSpan Memory;
+    public TimeSpan TrailTime;
+
+    private float _bodies;
+    private float _gunBonus;
+    private float _maxCommitted;
+    private float _scouts;
+    private float _memory;
+    private float _trail;
+
+    /// <summary>The start of a fold: nothing yet, and no withdraw share to undercut.</summary>
+    public static MobHiveSettings Seed => new() { WithdrawShare = float.MaxValue };
+
+    public void Fold(MobHiveComponent body)
+    {
+        WithdrawShare = MathF.Min(WithdrawShare, body.WithdrawShare);
+        if (body.RetreatTime > RetreatTime)
+            RetreatTime = body.RetreatTime;
+
+        _bodies += body.BodiesPerHostile;
+        _gunBonus += body.GunBonus;
+        _maxCommitted += body.MaxCommitted;
+        _scouts += body.Scouts;
+        MaxShare += body.MaxShare;
+        _memory += (float) body.Memory.TotalSeconds;
+        _trail += (float) body.TrailTime.TotalSeconds;
+    }
+
+    public void Finish(int count)
+    {
+        BodiesPerHostile = (int) MathF.Round(_bodies / count);
+        GunBonus = (int) MathF.Round(_gunBonus / count);
+        MaxCommitted = (int) MathF.Round(_maxCommitted / count);
+        Scouts = (int) MathF.Round(_scouts / count);
+        MaxShare /= count;
+        Memory = TimeSpan.FromSeconds(_memory / count);
+        TrailTime = TimeSpan.FromSeconds(_trail / count);
+    }
 }

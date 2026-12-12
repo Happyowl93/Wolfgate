@@ -437,7 +437,6 @@ public sealed partial class WGPilotDutySystem : EntitySystem, IWGCrewConsoleDuty
 
         duty.Console = console;
         duty.AtHelm = true;
-        EntityManager.System<WGCrewSpeechSystem>().Say(mob, "helm");
         var facing = _transform.GetWorldPosition(console) - _transform.GetWorldPosition(mob);
         if (facing.LengthSquared() > 0.001f)
             _transform.SetWorldRotation(mob, facing.ToWorldAngle());

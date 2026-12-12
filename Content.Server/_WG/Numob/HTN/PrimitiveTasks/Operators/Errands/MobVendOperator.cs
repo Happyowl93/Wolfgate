@@ -9,11 +9,15 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Has the vending machine drop the item, waits for it and picks it up.</summary>
+/// <summary>
+/// Has the vending machine drop the item, waits for it and picks it up: the thing of that prototype that was not lying
+/// by the machine when the mob paid.
+/// </summary>
 [NumobRequires]
 public sealed partial class MobVendOperator : MobOperator
 {
     private const string StartedKey = "MobVendStarted";
+    private const string BeforeKey = "MobVendBefore";
 
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -23,17 +27,19 @@ public sealed partial class MobVendOperator : MobOperator
     private EntityLookupSystem _lookup = default!;
     private VendingMachineSystem _vending = default!;
 
+    private readonly HashSet<EntityUid> _near = new();
+
     /// <summary>Blackboard key of the machine.</summary>
     [DataField]
-    public string TargetKey = "Vendor";
+    public string TargetKey = NumobBlackboard.Vendor;
 
     /// <summary>Blackboard key of the prototype to buy.</summary>
     [DataField]
-    public string ItemKey = "VendItem";
+    public string ItemKey = NumobBlackboard.VendItem;
 
     /// <summary>Blackboard key the bought thing goes in, once the mob holds it.</summary>
     [DataField, NumobKey(true)]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>How close, in tiles, the mob has to stand.</summary>
     [DataField]
@@ -71,14 +77,26 @@ public sealed partial class MobVendOperator : MobOperator
                 || !_vending.TryEjectVendorItem(machine, InventoryType.Regular, item, false))
                 return HTNOperatorStatus.Failed;
 
+            // What already lies there, so another's purchase or litter of the same kind isn't taken for this one.
+            var before = new HashSet<EntityUid>();
+            Gather(machine);
+            foreach (var near in _near)
+            {
+                if (IsLoose(near, item))
+                    before.Add(near);
+            }
+
             blackboard.SetValue(StartedKey, now);
+            blackboard.SetValue(BeforeKey, before);
             return HTNOperatorStatus.Continuing;
         }
 
         if (now < started + Wait)
             return HTNOperatorStatus.Continuing;
 
-        if (Dropped(machine, item) is { } bought && _hands.TryPickupAnyHand(owner, bought))
+        if (blackboard.TryGetValue<HashSet<EntityUid>>(BeforeKey, out var lying, _entManager)
+            && Dropped(machine, item, lying) is { } bought
+            && _hands.TryPickupAnyHand(owner, bought))
         {
             blackboard.SetValue(Key, bought);
             return HTNOperatorStatus.Finished;
@@ -87,23 +105,38 @@ public sealed partial class MobVendOperator : MobOperator
         return now > started + Wait + Timeout ? HTNOperatorStatus.Failed : HTNOperatorStatus.Continuing;
     }
 
-    /// <summary>What the machine just dropped: a loose thing of that prototype beside it.</summary>
-    private EntityUid? Dropped(EntityUid machine, string proto)
+    /// <summary>What the machine dropped: a loose thing of that prototype beside it that wasn't there before.</summary>
+    private EntityUid? Dropped(EntityUid machine, string proto, HashSet<EntityUid> before)
     {
-        foreach (var near in _lookup.GetEntitiesInRange(machine, 2f))
+        Gather(machine);
+        foreach (var near in _near)
         {
-            if (_entManager.GetComponent<MetaDataComponent>(near).EntityPrototype?.ID == proto
-                && !_entManager.GetComponent<TransformComponent>(near).Anchored
-                && !_containers.IsEntityInContainer(near))
+            if (!before.Contains(near) && IsLoose(near, proto))
                 return near;
         }
 
         return null;
     }
 
+    /// <summary>Fills the reused set with what lies beside the machine.</summary>
+    private void Gather(EntityUid machine)
+    {
+        _near.Clear();
+        _lookup.GetEntitiesInRange(machine, 2f, _near, MobFindOperator.FlagsFor(MobFindPlacement.Loose));
+    }
+
+    /// <summary>Whether the thing is a loose one of the prototype.</summary>
+    private bool IsLoose(EntityUid uid, string proto)
+    {
+        return _entManager.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == proto
+            && !_entManager.GetComponent<TransformComponent>(uid).Anchored
+            && !_containers.IsEntityInContainer(uid);
+    }
+
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         base.TaskShutdown(blackboard, status);
         blackboard.Remove<TimeSpan>(StartedKey);
+        blackboard.Remove<HashSet<EntityUid>>(BeforeKey);
     }
 }

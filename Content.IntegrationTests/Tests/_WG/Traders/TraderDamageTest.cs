@@ -117,7 +117,6 @@ public sealed class TraderDamageTest
             Assert.That(entMan.TryGetComponent(wanderer, out TraderFleeComponent? flee), Is.True,
                 "The hurt trader should have noted his attacker.");
             Assert.That(flee!.Attackers, Does.Contain(attacker), "The attacker should be remembered.");
-            Assert.That(flee.Threat, Is.EqualTo(attacker), "The attacker should be who he runs from.");
             Assert.That(entMan.System<MobWarySystem>().GetState(wanderer), Is.EqualTo(MobWaryState.Flee),
                 "Hurt by a man of his own faction, he should still run.");
 

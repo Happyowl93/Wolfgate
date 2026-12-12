@@ -1,0 +1,36 @@
+# Kinds of place mobs know on their grid (MobPlacesSystem) and go to when in need, through MobFindPlaceOperator. An
+# anchored entity that passes a kind's whitelist is one; MobPlace marks any other entity with the kinds it serves.
+
+- type: mobPlaceKind
+  id: WGPlaceSeat
+  whitelist:
+    components:
+    - Strap
+
+- type: mobPlaceKind
+  id: WGPlaceVendor
+  whitelist:
+    components:
+    - VendingMachine
+
+- type: mobPlaceKind
+  id: WGPlaceBin
+  whitelist:
+    components:
+    - DisposalUnit
+
+- type: mobPlaceKind
+  id: WGPlaceAirSupply
+  whitelist:
+    components:
+    - GasCanister
+
+# Marked places only: an armory, a medical cabinet or an ammunition store a mapper or module marks with MobPlace.
+- type: mobPlaceKind
+  id: WGPlaceArmory
+
+- type: mobPlaceKind
+  id: WGPlaceMedical
+
+- type: mobPlaceKind
+  id: WGPlaceAmmo

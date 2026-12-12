@@ -10,7 +10,6 @@ namespace Content.Server._WG.Numob;
 /// </summary>
 public sealed partial class MobSquadSystem
 {
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobCoverSystem _cover = default!;
 
     private readonly HashSet<Entity<MobSquadComponent>> _nearby = new();

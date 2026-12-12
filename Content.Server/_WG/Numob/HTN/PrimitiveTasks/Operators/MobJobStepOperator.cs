@@ -8,20 +8,22 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>
 /// Does the step the mob's job is at where it stands, through <see cref="IMobJob.Act"/>: one node for every step of
-/// every job. The step is the one the plan was made for, even if the job has moved on since.
+/// every job. The step is the one the plan was made for, even if the job has moved on since. With no job named, the
+/// job is the mob's one under way with the highest priority when the plan was made.
 /// </summary>
 [NumobRequires]
 public sealed partial class MobJobStepOperator : MobOperator
 {
     private const string StageKey = "MobJobStage";
+    private const string JobKey = "MobJobStepJob";
     private const string NextKey = "MobJobStepNext";
 
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private MobJobSystem _jobs = default!;
 
-    /// <summary>The job, by the name its system registers.</summary>
-    [DataField(required: true)]
+    /// <summary>The job, by the name its system registers. Empty: whichever job the mob has under way.</summary>
+    [DataField]
     public string Job = string.Empty;
 
     /// <summary>The least time between two goes at a step that keeps the mob at it. Zero: every update.</summary>
@@ -37,17 +39,18 @@ public sealed partial class MobJobStepOperator : MobOperator
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        if (!_jobs.TryGet(Job, out var job))
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!_jobs.TryResolve(owner, Job, out var job))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
-        var stage = job.Stage(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true,
-            new Dictionary<string, object> { { StageKey, stage } }));
+            new Dictionary<string, object> { { StageKey, job.Stage(owner) }, { JobKey, job.JobName } }));
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        if (!_jobs.TryGet(Job, out var job)
+        if (!blackboard.TryGetValue<string>(JobKey, out var name, _entManager)
+            || !_jobs.TryGet(name, out var job)
             || !blackboard.TryGetValue<string>(StageKey, out var stage, _entManager))
             return HTNOperatorStatus.Failed;
 
@@ -77,6 +80,7 @@ public sealed partial class MobJobStepOperator : MobOperator
     {
         base.TaskShutdown(blackboard, status);
         blackboard.Remove<string>(StageKey);
+        blackboard.Remove<string>(JobKey);
         blackboard.Remove<TimeSpan>(NextKey);
     }
 }

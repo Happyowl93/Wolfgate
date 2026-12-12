@@ -41,7 +41,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
     string IMobJob.JobName => "Intent";
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
-    string IMobJob.Stage(EntityUid mob) => Phase(mob).ToString();
+    string IMobJob.Stage(EntityUid mob) => TreeStage(mob).ToString();
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
@@ -67,6 +67,24 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         return HTNOperatorStatus.Finished;
     }
 
+    void IMobJob.GoalStarted(EntityUid mob)
+    {
+        if (TryComp(mob, out WGNpcIntentComponent? comp))
+            comp.WalkPhase = comp.Phase;
+    }
+
+    // A walk off that ended, there or not, finished or cut off, is not started again.
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end)
+    {
+        if (!TryComp(mob, out WGNpcIntentComponent? comp))
+            return;
+
+        if (comp.WalkPhase == WGNpcIntentPhase.Leaving && comp.Phase == WGNpcIntentPhase.Leaving)
+            comp.WalkedOff = true;
+
+        comp.WalkPhase = WGNpcIntentPhase.None;
+    }
+
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private HTNSystem _htn = default!;
@@ -78,6 +96,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobCommandSystem _commands = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a refused hold-up or warning gives the NPC.</summary>
     public const string AggroOwner = "npc-intent";
@@ -137,12 +156,33 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         EnsureComp<MobRulesComponent>(ent);
     }
 
-    /// <summary>Numob leaves be whoever the NPC holds its fire on (<see cref="HoldsFireOn"/>).</summary>
+    /// <summary>
+    /// Numob leaves be whoever the NPC holds its fire on (<see cref="HoldsFireOn"/>), and watches without fighting
+    /// whoever it holds up or warns off (<see cref="HoldsUp"/>).
+    /// </summary>
     private void OnJudgeHostile(ref MobJudgeHostileEvent args)
     {
-        if (args.Verdict != MobVerdict.Ignore && HoldsFireOn(args.Mob, args.Target))
+        if (args.Verdict == MobVerdict.Ignore)
+            return;
+
+        if (HoldsFireOn(args.Mob, args.Target))
             args.Rule(MobVerdict.Ignore);
+        else if (HoldsUp(args.Mob, args.Target))
+            args.Rule(MobVerdict.Hold);
     }
+
+    /// <summary>Whether the NPC has its weapon on the target for a hold-up or a warning, and so does not fight them yet.</summary>
+    public bool HoldsUp(EntityUid npc, EntityUid target)
+    {
+        return TryComp(npc, out WGNpcIntentComponent? comp) && comp.Target == target
+            && comp.Phase is WGNpcIntentPhase.Demanding or WGNpcIntentPhase.Warning;
+    }
+
+    /// <summary>
+    /// Whether numob's senses judge the NPC's hostiles, so its verdicts hold its fire. Any other brain is held off by
+    /// the faction ignore list.
+    /// </summary>
+    private bool Judged(EntityUid npc) => HasComp<MobSensesComponent>(npc);
 
     /// <summary>Whether a body is down: not alive, or not on its feet in the medical sense.</summary>
     public bool IsDowned(EntityUid body)
@@ -155,6 +195,23 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
         return TryComp(body, out WolfmedConsciousnessComponent? consciousness)
                && consciousness.State != WolfmedConsciousness.Up;
+    }
+
+    /// <summary>
+    /// The phase as the intent tree's job: None for a brain without the tree, in the fight itself and once the walk off
+    /// has ended, so a job branch never stands in for the brain's own fighting and idling.
+    /// </summary>
+    private WGNpcIntentPhase TreeStage(EntityUid npc)
+    {
+        if (!TryComp(npc, out WGNpcIntentComponent? comp) || !comp.Holds)
+            return WGNpcIntentPhase.None;
+
+        return comp.Phase switch
+        {
+            WGNpcIntentPhase.Fighting => WGNpcIntentPhase.None,
+            WGNpcIntentPhase.Leaving when comp.WalkedOff => WGNpcIntentPhase.None,
+            var phase => phase,
+        };
     }
 
     /// <summary>Where an NPC is in its engagement, or None with none on.</summary>
@@ -184,13 +241,6 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         }
 
         return false;
-    }
-
-    /// <summary>Marks an NPC's walk off as over, there or not, so the tree does not start it again.</summary>
-    public void WalkedOff(EntityUid npc)
-    {
-        if (TryComp(npc, out WGNpcIntentComponent? comp))
-            comp.WalkedOff = true;
     }
 
     /// <summary>Whether the intent tree is doing an NPC's walking and taking: its brain has the tree and is awake.</summary>
@@ -401,16 +451,14 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         }
     }
 
-    /// <summary>Picks up a new engagement: from whom the brain is fighting, or, for a holder, whom it can see.</summary>
+    /// <summary>
+    /// Picks up a new engagement: from the hostile its numob senses picked (or, without numob, whom its brain fights),
+    /// or, for a holder or one that warns off, whom it can see.
+    /// </summary>
     private void Look(Entity<WGNpcIntentComponent> ent, TransformComponent xform)
     {
         var comp = ent.Comp;
-        EntityUid? target = null;
-
-        if (TryComp(ent, out NPCMeleeCombatComponent? melee))
-            target = melee.Target;
-        else if (TryComp(ent, out NPCRangedCombatComponent? ranged))
-            target = ranged.Target;
+        var target = _senses.Sense(ent) is { } senses ? senses.Hostile : CombatTarget(ent);
 
         if (target is { } fighting && !Candidate(ent, fighting, requireSight: false))
             target = null;
@@ -424,6 +472,15 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         var kind = Roll(comp, comp.Holds);
         Begin(ent, mark, kind);
         Recruit(ent, mark, kind);
+    }
+
+    /// <summary>Whom a brain without numob senses, such as a squatter's, is fighting.</summary>
+    private EntityUid? CombatTarget(EntityUid npc)
+    {
+        if (TryComp(npc, out NPCMeleeCombatComponent? melee))
+            return melee.Target;
+
+        return TryComp(npc, out NPCRangedCombatComponent? ranged) ? ranged.Target : null;
     }
 
     private bool WarnsOff(WGNpcIntentComponent comp)
@@ -632,44 +689,42 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     {
         var set = _proto.Index(ent.Comp.Set);
         ent.Comp.Cooldowns[target] = _timing.CurTime + TimeSpan.FromSeconds(set.Cooldown);
+        // The ignore keeps any brain off them, numob's too (HoldsFireOn), whatever hostility outlasts the claim.
         _factions.IgnoreEntity(ent.Owner, target);
-        // Untracked hostility, such as a retaliation, goes too; the ignore holds off any claim that stays.
         _aggro.Release(ent.Owner, target, AggroOwner);
-        _factions.DeAggroEntity(ent.Owner, target);
-        StopFighting(ent);
-    }
-
-    private void StopFighting(EntityUid npc)
-    {
-        RemComp<NPCMeleeCombatComponent>(npc);
-        RemComp<NPCRangedCombatComponent>(npc);
-
-        if (!TryComp(npc, out HTNComponent? htn))
-            return;
-
-        htn.Blackboard.Remove<EntityUid>("Target");
-        htn.Blackboard.Remove<EntityCoordinates>("TargetCoordinates");
-        _htn.Replan(htn);
+        Rethink(ent);
     }
 
     /// <summary>
-    /// Has the NPC stop fighting a target and aim at them. A brain with the intent tree stands still for it
-    /// (its Demanding and Warning steps, by the phase the caller sets); StopFighting replans it.
+    /// Has the NPC drop its plan at once: numob senses again first, so a verdict that changed reaches its pick of
+    /// hostile; any other brain replans.
+    /// </summary>
+    private void Rethink(EntityUid npc)
+    {
+        if (Judged(npc))
+            _senses.Rethink(npc);
+        else if (TryComp(npc, out HTNComponent? htn))
+            _htn.Replan(htn);
+    }
+
+    /// <summary>
+    /// Has the NPC stop fighting a target and aim at them, by the phase the caller set: numob holds them through
+    /// <see cref="HoldsUp"/>, any other brain ignores them. A brain with the intent tree stands still for it (its
+    /// Demanding and Warning steps).
     /// </summary>
     private void Hold(Entity<WGNpcIntentComponent> ent, EntityUid target)
     {
-        _factions.IgnoreEntity(ent.Owner, target);
+        if (!Judged(ent))
+            _factions.IgnoreEntity(ent.Owner, target);
         _aggro.Release(ent.Owner, target, AggroOwner);
-        _factions.DeAggroEntity(ent.Owner, target);
-        StopFighting(ent);
+        Rethink(ent);
         _combat.SetInCombatMode(ent, true);
     }
 
     /// <summary>Has a brain that was standing for a hold-up or a warning plan again at once.</summary>
     private void ReleaseHold(EntityUid npc)
     {
-        if (TryComp(npc, out HTNComponent? htn))
-            _htn.Replan(htn);
+        Rethink(npc);
     }
 
     /// <summary>The hold-up or warning failed: the target fights, and the NPC answers with its refusal endpoint.</summary>

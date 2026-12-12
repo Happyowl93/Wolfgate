@@ -18,10 +18,6 @@
     rootTask:
       task: WGCavernWalkerCompound
     blackboard:
-      FollowCloseRange: !type:Single
-        1.5
-      FollowRange: !type:Single
-        3
       IdleRange: !type:Single
         2
 
@@ -94,9 +90,6 @@
   parent: WGCavernPersonBase
   id: WGMobLostSurveyor
   components:
-  - type: HTN
-    rootTask:
-      task: WGCavernSurveyorCompound
   - type: WGCavernSurveyor
   - type: Loadout
     prototypes: [ WGCavernGearSurveyor ]
@@ -114,9 +107,6 @@
   parent: WGCavernPersonBase
   id: WGMobTrappedMiner
   components:
-  - type: HTN
-    rootTask:
-      task: WGTrappedMinerCompound
   - type: WGTrappedMiner
   - type: Loadout
     prototypes: [ WGCavernGearTrappedMiner ]

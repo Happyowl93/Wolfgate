@@ -16,8 +16,8 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
 
     public MobFindSeatOperator()
     {
-        Key = "Seat";
-        CoordinatesKey = "SeatCoordinates";
+        Key = NumobBlackboard.Seat;
+        CoordinatesKey = NumobBlackboard.SeatCoordinates;
         Claim = true;
     }
 
@@ -29,7 +29,7 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        return InRange<StrapComponent>(origin);
+        return InRange<StrapComponent>(origin, MobFindPlacement.Anchored);
     }
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)

@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Pair;
 using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.Caverns;
+using Content.Server._WG.Numob;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Chat.Systems;
 using Content.Server.Light.EntitySystems;
@@ -343,7 +344,7 @@ public sealed class CavernEncounterTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>A raider badly hurt runs directly away from whoever hurt him, and drops scrap and cash when he dies.</summary>
+    /// <summary>A raider runs once badly hurt, as numob morale, and drops scrap and cash when he dies.</summary>
     [Test]
     public async Task RaiderFleesWhenHurt()
     {
@@ -351,7 +352,6 @@ public sealed class CavernEncounterTest
         var server = pair.Server;
         var entMan = server.EntMan;
         var map = await Rig(pair);
-        var raiders = server.System<WGCavernRaiderSystem>();
 
         EntityUid raider = default;
         EntityUid attacker = default;
@@ -365,22 +365,18 @@ public sealed class CavernEncounterTest
         await server.WaitAssertion(() =>
         {
             var damage = server.System<DamageableSystem>();
+            var morale = server.System<MobMoraleSystem>();
             var blunt = server.ResolveDependency<IPrototypeManager>().Index(Blunt);
             var comp = entMan.GetComponent<WGCavernRaiderComponent>(raider);
 
+            Assert.That(entMan.GetComponent<NumobComponent>(raider).ActiveFamily?.Id, Is.EqualTo("CavernRaiders"),
+                "Numob doesn't run the raider as a cavern raider.");
+
             damage.TryChangeDamage(raider, new DamageSpecifier(blunt, 10), origin: attacker);
-            Assert.That(comp.Fleeing, Is.False, "A scratch sent him running.");
-            Assert.That(raiders.Stage(raider), Is.EqualTo(WGCavernRaiderStage.None));
+            Assert.That(morale.Reassess(raider), Is.LessThan(MobMoraleState.Flee), "A scratch sent him running.");
 
-            damage.TryChangeDamage(raider, new DamageSpecifier(blunt, comp.FleeAt), origin: attacker);
-            Assert.That(comp.Fleeing, Is.True, "He didn't run once badly hurt.");
-            Assert.That(comp.Attacker, Is.EqualTo(attacker));
-
-            Assert.That(raiders.Stage(raider), Is.EqualTo(WGCavernRaiderStage.Flee));
-            Assert.That(raiders.Goal(raider, out var target), Is.True, "He has nowhere to run to.");
-            var transform = server.System<SharedTransformSystem>();
-            var away = transform.ToMapCoordinates(target).Position;
-            Assert.That(away.X, Is.GreaterThan(10f), "He isn't running away from his attacker.");
+            damage.TryChangeDamage(raider, new DamageSpecifier(blunt, 50), origin: attacker);
+            Assert.That(morale.Reassess(raider), Is.EqualTo(MobMoraleState.Flee), "He didn't run once badly hurt.");
 
             server.System<MobStateSystem>().ChangeMobState(raider, MobState.Dead);
             Assert.That(CashNear(entMan, raider, 1f), Is.InRange(comp.CashMin, comp.CashMax), "He dropped no cash.");

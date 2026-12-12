@@ -20,11 +20,9 @@ public sealed partial class WGCrewWeaponSystem
 {
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
-    [Dependency] private Content.Server.Atmos.EntitySystems.AtmosphereSystem _atmos = default!;
-    [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private MobEvaSystem _eva = default!;
-    [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private MobSquadSystem _squads = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private Robust.Shared.Timing.IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _xformSystem = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -33,13 +31,6 @@ public sealed partial class WGCrewWeaponSystem
     /// <summary>How far a crewman sees for the crew's own checks: a stranger in sight, a theft, a body.</summary>
     public const float SightRange = 10f;
 
-    /// <summary>Has numob look round for this crewman on the next tick, after his rules or his crew's alert changed.</summary>
-    public void ForgetThreat(EntityUid uid)
-    {
-        if (TryComp<MobSensesComponent>(uid, out var senses))
-            senses.NextSense = TimeSpan.Zero;
-    }
-
     /// <summary>Whether a living hostile his rules let him fight is numob's target for him now.</summary>
     public bool HasLiveThreat(EntityUid uid) => PickTarget(uid) != null;
 
@@ -47,24 +38,6 @@ public sealed partial class WGCrewWeaponSystem
     public EntityUid? PickTarget(EntityUid uid)
     {
         return _senses.Sense(uid) is { Hostile: { } hostile } && _senses.IsFighting(hostile) ? hostile : null;
-    }
-
-    /// <summary>
-    /// A hostile he keeps track of but may not go after (numob's held hostiles: the crew's brace rule, or his squad's
-    /// hunters already out) and whose approach his skill lets him cover.
-    /// </summary>
-    public EntityUid? PickBraceTarget(EntityUid uid)
-    {
-        if (!TryComp<WGCrewComponent>(uid, out var crew) || _senses.Sense(uid) is not { } senses)
-            return null;
-
-        foreach (var entry in senses.Known)
-        {
-            if (entry.Held && _senses.IsFighting(entry.Uid) && MayBrace(uid, crew, entry.Uid))
-                return entry.Uid;
-        }
-
-        return null;
     }
 
     /// <summary>Crew defend their assigned ship without pursuing targets across docking connections.</summary>
@@ -113,7 +86,7 @@ public sealed partial class WGCrewWeaponSystem
         // into a grenade's blast.
         if (!attacked && _senses.GetKnown(uid, target) == null)
             return WGCrewEngage.No;
-        var hold = crew != null && MayBrace(uid, crew, target) ? WGCrewEngage.Brace : WGCrewEngage.No;
+        var hold = crew != null && MayBrace(uid, target) ? WGCrewEngage.Brace : WGCrewEngage.No;
         // A mustered crew holds as one whatever each man's skill, and goes after the hostile only on the push.
         var muster = _squads.GetRally(uid);
         if (muster != MobSquadRallyPosture.None)
@@ -123,7 +96,7 @@ public sealed partial class WGCrewWeaponSystem
         if (muster != MobSquadRallyPosture.None)
             return muster == MobSquadRallyPosture.Push ? WGCrewEngage.Engage : hold;
         // While his crew is mustered, a crewman outside the muster, at the helm or a gun, leaves the hunting to it.
-        if (crew != null && _squads.IsRallying(new MobGroupKey(grid, WGCrewNumobSystem.GroupPrefix + crew.Group)))
+        if (_groups.TryGetKey(uid, out var group) && _squads.IsRallying(group))
             return RecentlyAttackedBy(uid, target) ? WGCrewEngage.Engage : hold;
 
         return WGCrewEngage.Engage;
@@ -185,17 +158,10 @@ public sealed partial class WGCrewWeaponSystem
                && EntityManager.System<WGCrewObjectiveSystem>().IsRaiding(post.EntityId, crew.Group, grid);
     }
 
-    /// <summary>Whether a mob stands where there is air to breathe, or needs none.</summary>
+    /// <summary>Whether a mob needs no air, or stands in air numob's EVA would breathe without internals.</summary>
     private bool HasAir(EntityUid mob)
     {
-        if (_eva.IsImmune(mob))
-            return true;
-        var xform = Transform(mob);
-        if (xform.GridUid is not { } grid || !TryComp<Robust.Shared.Map.Components.MapGridComponent>(grid, out var map))
-            return false;
-
-        var air = _atmos.GetTileMixture(grid, xform.MapUid, _maps.LocalToTile(grid, map, xform.Coordinates));
-        return air != null && MobEvaSystem.IsBreathable(air, air.Pressure);
+        return _eva.IsImmune(mob) || _eva.InBreathableAir(Transform(mob), CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? 1f);
     }
 
     /// <summary>Station operators leave their job only to defend themselves against a personal attacker.</summary>
@@ -207,10 +173,11 @@ public sealed partial class WGCrewWeaponSystem
         && retaliation.AttackMemories.Any(memory => memory.Key == target && _timing.CurTime < memory.Value);
 
     /// <summary>
-    /// Whether the crewman sees the target: numob's sight test within his normal vision. A stealthed mob that has done
-    /// nothing hostile lately is not seen, unless <paramref name="ignoreStealth"/>.
+    /// Whether the crewman sees the target: numob's sight test within his normal vision. A mob numob counts as
+    /// stealthed to him (<see cref="MobSensesSystem.IsStealthed"/>, unless revealed) is not seen, unless
+    /// <paramref name="ignoreStealth"/>.
     /// </summary>
     public bool CanSee(EntityUid uid, EntityUid target, bool ignoreStealth = false) => !TerminatingOrDeleted(target)
-        && (ignoreStealth || !_stealth.Unseen(target))
+        && (ignoreStealth || !_senses.IsStealthed(target, CompOrNull<MobSensesComponent>(uid)?.StealthThreshold ?? WGCrewStealthSystem.StealthThreshold))
         && _senses.CanSeeEntity(uid, target, SightRange);
 }

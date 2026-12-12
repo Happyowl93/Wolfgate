@@ -139,23 +139,4 @@ public sealed partial class WGCrewTest
             Assert.That(Sent(radio).Any(line => line.Line == WGRadioLine.BoardWarning && line.Channel.Id == "Traffic"), Is.EqualTo(receiverEnabled));
         });
     }
-
-    /// <summary>Action chatter shares a speaker cooldown and does not repeat the same action immediately.</summary>
-    [Test]
-    public async Task CrewActionSpeechIsRateLimited()
-    {
-        var deck = await CreateDeck(new Vector2(6, 0), 5, gravity: true);
-        await Server.WaitAssertion(() =>
-        {
-            var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand, new EntityCoordinates(deck, new Vector2(2.5f)), "speech")!.Value;
-            SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            var speech = Server.System<WGCrewSpeechSystem>();
-            Assert.That(speech.Say(crew, "repair"), Is.False, "Action reports are off until there are voicelines.");
-            speech.Enabled = true;
-            Assert.That(speech.Say(crew, "repair"), Is.True);
-            Assert.That(speech.Say(crew, "repair"), Is.False);
-            Assert.That(speech.Say(crew, "collect"), Is.False);
-            speech.Enabled = false;
-        });
-    }
 }

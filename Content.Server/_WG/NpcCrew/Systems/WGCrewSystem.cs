@@ -47,6 +47,7 @@ public sealed partial class WGCrewSystem : EntitySystem
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     private readonly List<EntityUid> _expired = new();
     private TimeSpan _nextKeep;
@@ -161,20 +162,15 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// The mob behind a damage origin. Hitscan names the gun as the origin, so a carried gun resolves to whoever
-    /// holds it; mounted guns and everything else come back unchanged.
+    /// The mob behind a damage origin (<see cref="NumobSystem.Attacker"/>), safe for an origin already gone. Kept for
+    /// modules outside NpcCrew; crew code calls numob's directly.
     /// </summary>
     public EntityUid Wielder(EntityUid origin)
     {
-        if (TerminatingOrDeleted(origin) || HasComp<MobStateComponent>(origin)
-            || !HasComp<Content.Shared.Weapons.Ranged.Components.GunComponent>(origin))
-            return origin;
-
-        var holder = Transform(origin).ParentUid;
-        return HasComp<MobStateComponent>(holder) ? holder : origin;
+        return TerminatingOrDeleted(origin) ? origin : _numob.Attacker(origin);
     }
 
-    /// <summary>Records crew attacks before body-part routing loses the damage origin.</summary>
+    /// <summary>Records an attack on a crewman before the event is cancelled by wound routing.</summary>
     private void OnBeforeCrewDamage(Entity<NPCRetaliationComponent> ent, ref BeforeDamageChangedEvent args)
     {
         if (args.Cancelled || !TryComp<WGCrewComponent>(ent.Owner, out var crew)
@@ -186,28 +182,13 @@ public sealed partial class WGCrewSystem : EntitySystem
             return;
         }
 
-        var attacker = Wielder(source);
         // A mounted gun or a blast is not somebody to go after; the ship it came from is answered as a ship.
-        if (attacker == ent.Owner || !HasComp<MobStateComponent>(attacker) || Forgives(ent, attacker))
+        var attacker = _numob.Attacker(source);
+        if (!Remember(ent.Owner, attacker, struck: true))
             return;
 
-        if (!_retaliation.TryRetaliate(ent, attacker))
-        {
-            if (!HasComp<MobStateComponent>(attacker) || SameCrew(ent, attacker))
-                return;
-
-            // Upstream never remembers a friendly-faction attacker; crew still answer and stop protecting it.
-            Remember(ent.Owner, ent.Comp, attacker);
-        }
-
-        if (SameCrew(ent, attacker))
-            return;
-
-        crew.Struck[attacker] = _timing.CurTime;
         // Shot at, he answers on this tick's plan, not when the cached look round falls due.
-        EntityManager.System<WGCrewWeaponSystem>().ForgetThreat(ent.Owner);
-        if (TryComp<HTNComponent>(ent.Owner, out var htn))
-            _htn.Replan(htn);
+        _senses.Rethink(ent.Owner);
         if (HomeGrid(ent.Owner, crew) is { } home)
             AnswerAttack(home, crew.Group, attacker);
     }
@@ -219,21 +200,38 @@ public sealed partial class WGCrewSystem : EntitySystem
     private void OnGettingStripped(Entity<WGCrewComponent> ent, ref WGStripAttemptEvent args)
     {
         var thief = args.User;
-        if (args.Stealth || thief == ent.Owner || !_mobs.IsAlive(ent) || HasComp<ActorComponent>(ent)
-            || !HasComp<MobStateComponent>(thief) || SameCrew(ent, thief) || Forgives(ent, thief))
+        if (args.Stealth || !_mobs.IsAlive(ent) || HasComp<ActorComponent>(ent)
+            || !Remember(ent, thief, struck: true))
             return;
 
-        if (TryComp<NPCRetaliationComponent>(ent, out var retaliation))
-            Remember(ent, retaliation, thief);
-
-        ent.Comp.Struck[thief] = _timing.CurTime;
         if (HomeGrid(ent, ent.Comp) is { } home)
             AnswerAttack(home, ent.Comp.Group, thief);
     }
 
     /// <summary>
+    /// The one way a crewman takes a grudge against someone who attacked or robbed him or his crew: upstream
+    /// retaliation's memory and aggro when it will (<see cref="NPCRetaliationSystem.TryRetaliate"/>), else, for an
+    /// attacker of a friendly faction, the same memory claimed as numob's alert aggro. A blow on him himself
+    /// (<paramref name="struck"/>) is also noted in <see cref="WGCrewComponent.Struck"/>. False, and nothing remembered,
+    /// for no mob, himself, his own crew or someone his ship forgives.
+    /// </summary>
+    public bool Remember(EntityUid uid, EntityUid attacker, bool struck = false)
+    {
+        if (attacker == uid || TerminatingOrDeleted(attacker) || !HasComp<MobStateComponent>(attacker)
+            || SameCrew(uid, attacker) || Forgives(uid, attacker))
+            return false;
+
+        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation) && !_retaliation.TryRetaliate((uid, retaliation), attacker))
+            Remember(uid, retaliation, attacker);
+
+        if (struck && TryComp<WGCrewComponent>(uid, out var crew))
+            crew.Struck[attacker] = _timing.CurTime;
+        return true;
+    }
+
+    /// <summary>
     /// Makes a crewman hostile to an attacker for his memory's length, as numob's alert aggro, and remembers the attack
-    /// where upstream retaliation and numob read it.
+    /// where upstream retaliation and numob read it, whatever the attacker's faction.
     /// </summary>
     public void Remember(EntityUid uid, NPCRetaliationComponent retaliation, EntityUid attacker)
     {

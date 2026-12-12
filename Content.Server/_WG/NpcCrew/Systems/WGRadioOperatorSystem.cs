@@ -182,14 +182,16 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     private void OnCrewDamaged(Entity<WGCrewComponent> ent, ref BeforeDamageChangedEvent args)
     {
         var (uid, component) = ent;
-        if (args.Cancelled || !args.Damage.AnyPositive() || args.Origin is not { } source || source == uid)
+        // A shot can land after the gun that fired it is gone.
+        if (args.Cancelled || !args.Damage.AnyPositive() || args.Origin is not { } source || source == uid
+            || TerminatingOrDeleted(source))
             return;
 
         // A beam names the gun as its origin; the contact is whoever holds it.
         var crewSystem = EntityManager.System<WGCrewSystem>();
-        var origin = crewSystem.Wielder(source);
-        // A shot can land after the gun that fired it is gone; a blow the ship forgives is nobody's business.
-        if (origin == uid || TerminatingOrDeleted(origin) || crewSystem.Forgives(uid, origin))
+        var origin = EntityManager.System<NumobSystem>().Attacker(source);
+        // A blow the ship forgives is nobody's business.
+        if (origin == uid || crewSystem.Forgives(uid, origin))
             return;
 
         var home = HomeGridOf(uid);

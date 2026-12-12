@@ -1,5 +1,3 @@
-using Robust.Shared.Map;
-
 namespace Content.Shared._WG.Traders;
 
 /// <summary>
@@ -23,10 +21,6 @@ public sealed partial class TraderDevourComponent : Component
     /// <summary>How long he looks before giving up on a body he can't reach.</summary>
     [DataField]
     public TimeSpan GiveUp = TimeSpan.FromSeconds(30);
-
-    /// <summary>Where he started: his post.</summary>
-    [ViewVariables]
-    public MapCoordinates? Home;
 
     /// <summary>The body he is going for.</summary>
     [ViewVariables]

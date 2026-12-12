@@ -1,4 +1,5 @@
 using Content.Shared.Interaction;
+using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -13,8 +14,8 @@ public sealed class MobOverwatchSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private RotateToFaceSystem _rotateToFace = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
 
     /// <summary>Whether the mob may cover the hostile: it covers at all and has not covered it in vain too long.</summary>
     public bool MayCover(EntityUid uid, EntityUid target)
@@ -63,22 +64,24 @@ public sealed class MobOverwatchSystem : EntitySystem
     }
 
     /// <summary>
-    /// Renews the cover, facing the hostile's way. False once the mob should stop: numob no longer holds it, as it can
-    /// be fought now or is forgotten, or a module forbids it.
+    /// Renews the cover, facing where the mob thinks the hostile is. False once the mob should stop: numob no longer
+    /// holds it, as it can be fought now or is forgotten, or a module forbids it.
     /// </summary>
     public bool Hold(Entity<MobOverwatchComponent> ent, EntityUid target)
     {
         var now = _timing.CurTime;
+        var known = _senses.GetKnown(ent, target);
         if (now >= ent.Comp.NextCheck)
         {
             ent.Comp.NextCheck = now + ent.Comp.CheckGap;
-            if (_senses.GetKnown(ent, target) is not { Held: true } || !Allowed(ent, target))
+            if (known is not { Held: true } || !Allowed(ent, target))
                 return false;
         }
 
         Cover(ent, target);
-        if (!TerminatingOrDeleted(target))
-            _rotateToFace.TryFaceCoordinates(ent, _transform.GetWorldPosition(target));
+        // The remembered spot, not the hostile's real one, so an unseen hostile isn't tracked through walls.
+        if (known != null && _ai.ToMap(known.Position) is var position && position.MapId != MapId.Nullspace)
+            _rotateToFace.TryFaceCoordinates(ent, position.Position);
         return true;
     }
 

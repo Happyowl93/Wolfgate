@@ -62,6 +62,8 @@
       operator: !type:MobPickJobGoalOperator
         job: Chef
         targetKey: WGCrewChefDestination
+        # The move paths in planning, and walks a goal across a dock straight.
+        checkPath: false
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewChefDestination

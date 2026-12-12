@@ -1,6 +1,5 @@
 using Content.Server._WG.Numob;
 using System.Linq;
-using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Cargo.Systems;
@@ -89,6 +88,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobNavigationSystem _navigation = default!;
     private readonly Dictionary<EntityUid, Job> _jobs = new();
     private readonly Dictionary<(EntityUid Grid, string Group), Skipped> _skipped = new();
     private readonly HashSet<Entity<DockingComponent>> _docks = new();
@@ -460,7 +460,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return;
         }
 
-        var waypoint = Waypoint(worker, leg, Reach);
+        var waypoint = _navigation.Waypoint(worker, leg, Reach);
         var at = _transform.GetMapCoordinates(worker);
         var to = _transform.ToMapCoordinates(waypoint);
         var distance = at.MapId == to.MapId ? (to.Position - at.Position).Length() : float.MaxValue;
@@ -562,52 +562,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         if (!LegDestination(mob, out coordinates))
             return false;
-        coordinates = Waypoint(mob, coordinates, Reach);
+        coordinates = _navigation.Waypoint(mob, coordinates, Reach);
         return true;
-    }
-
-    /// <summary>
-    /// The next place to walk to on the way to a destination on another grid docked to this one: this grid's port,
-    /// then a point just inside the other grid past its port, so each leg is pathed on one grid instead of walked in
-    /// a straight line into whatever stands between. Anywhere else the destination itself.
-    /// </summary>
-    public EntityCoordinates Waypoint(EntityUid mob, EntityCoordinates destination, float reach)
-    {
-        if (Transform(mob).GridUid is not { } here || _transform.GetGrid(destination) is not { } there || here == there)
-            return destination;
-
-        var position = _transform.GetWorldPosition(mob);
-        EntityUid? ours = null;
-        EntityUid? theirs = null;
-        var best = float.MaxValue;
-        _docks.Clear();
-        _lookup.GetChildEntities(here, _docks);
-        foreach (var dock in _docks)
-        {
-            if (dock.Comp.DockedWith is not { } mate || TerminatingOrDeleted(mate) || Transform(mate).GridUid != there)
-                continue;
-            var distance = (_transform.GetWorldPosition(dock.Owner) - position).LengthSquared();
-            if (distance >= best)
-                continue;
-            best = distance;
-            ours = dock.Owner;
-            theirs = mate;
-        }
-
-        if (ours is not { } port || theirs is not { } other)
-            return destination;
-        // Walk to this side's port first.
-        if (best > (reach + 0.5f) * (reach + 0.5f))
-            return Transform(port).Coordinates;
-
-        // Then across: far enough past the other port that arriving there means standing on the other grid.
-        var from = _transform.GetWorldPosition(port);
-        var to = _transform.GetWorldPosition(other);
-        var axis = to - from;
-        if (axis.LengthSquared() < 0.01f)
-            return Transform(other).Coordinates;
-        var inside = to + Vector2.Normalize(axis) * reach;
-        return _transform.ToCoordinates(there, new MapCoordinates(inside, Transform(there).MapID));
     }
 
     /// <summary>The current leg's destination, failing the job when its time or the worker's air runs out.</summary>
@@ -696,8 +652,6 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         if (Stage(mob) != stage || !_jobs.TryGetValue(mob, out var job) || !LegDestination(mob, out var destination))
             return null;
-        EntityManager.System<WGCrewSpeechSystem>().Say(mob,
-            job.SrdCoordinates != null || job.Tool != null ? "repair" : job.Returning ? "return-cargo" : "collect");
         if (!_transform.InRange(Transform(mob).Coordinates, destination, Reach))
             return null;
         if (job.SrdCoordinates != null || job.Returning)

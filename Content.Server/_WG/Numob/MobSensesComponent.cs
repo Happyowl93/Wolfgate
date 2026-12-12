@@ -147,6 +147,14 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public bool Rethink;
 
+    /// <summary>When a rethink was last asked for from outside a sense pass; the replan waits for a pass at or after it.</summary>
+    [ViewVariables]
+    public TimeSpan RethinkAt;
+
+    /// <summary>Sense passes run, for checks spread over several passes.</summary>
+    [ViewVariables]
+    public int Passes;
+
     /// <summary>
     /// How long a change in whether its hostile is visible must last before the mob replans for it. A hostile seen for
     /// the first time, or a new hostile, replans at once.

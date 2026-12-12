@@ -60,7 +60,7 @@ public sealed partial class MobSquadSystem
     /// <summary>Whether any squad of the group is rallying, so those of it outside the rally leave the hunting to it.</summary>
     public bool IsRallying(MobGroupKey key)
     {
-        foreach (var group in _groups.Values)
+        foreach (var group in _roster.Groups.Values)
         {
             if (group.Key == key && group.Rally != MobSquadRallyPosture.None)
                 return true;
@@ -210,10 +210,13 @@ public sealed partial class MobSquadSystem
 
         if (group.Rally == MobSquadRallyPosture.Push)
         {
-            // Out of contact the push is spent: back to a rally point, wherever one can now be had.
-            if (now >= group.RallySince + settings.RallyPushTime && now >= group.RallyContact + settings.RallyPushLull
-                && !FormRally(group, kept, now))
+            // Out of contact the push is spent: back to a rally point, wherever one can now be had. A new hold tells
+            // the followers itself.
+            if (now >= group.RallySince + settings.RallyPushTime && now >= group.RallyContact + settings.RallyPushLull)
             {
+                if (FormRally(group, kept, now))
+                    return true;
+
                 EndRally(group);
                 return false;
             }
@@ -490,8 +493,7 @@ public sealed partial class MobSquadSystem
     /// <summary>Has a member look round and plan afresh, so a change of posture takes on this tick.</summary>
     private void Stir(EntityUid uid)
     {
-        if (TryComp<MobSensesComponent>(uid, out var senses))
-            senses.NextSense = TimeSpan.Zero;
+        _senses.Rethink(uid);
         if (TryComp<HTNComponent>(uid, out var htn))
             _htn.Replan(htn);
     }

@@ -72,6 +72,8 @@
       operator: !type:MobPickJobGoalOperator
         job: Bartender
         targetKey: WGCrewBartenderDestination
+        # The move paths in planning, and walks a goal across a dock straight.
+        checkPath: false
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewBartenderDestination

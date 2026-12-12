@@ -280,10 +280,6 @@ public sealed partial class WGCrewMedicComponent : Component
     [ViewVariables]
     public TimeSpan GoalProgress;
 
-    /// <summary>Patients he gave up on for want of a way to them, and until when he leaves them be.</summary>
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> Passed = new();
-
     /// <summary>When a surgeon next looks through the dead on file for someone to clone.</summary>
     [ViewVariables]
     public TimeSpan NextCloneCheck;

@@ -64,12 +64,13 @@ public sealed partial class MobSensesSystem
         return weapon;
     }
 
-    /// <summary>Whether the entity's stealth visibility is below the threshold.</summary>
+    /// <summary>Whether the entity's stealth visibility is below the threshold, unless <see cref="Reveal"/> shows it.</summary>
     public bool IsStealthed(EntityUid uid, float threshold)
     {
         return threshold > 0f
             && TryComp<StealthComponent>(uid, out var stealth)
-            && _stealth.GetVisibility(uid, stealth) < threshold;
+            && _stealth.GetVisibility(uid, stealth) < threshold
+            && !IsRevealed(uid);
     }
 
     private float Vision(EntityUid uid)
@@ -159,7 +160,7 @@ public sealed partial class MobSensesSystem
         _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine);
         foreach (var ally in _fireLine)
         {
-            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !_ai.IsAlly(uid, ally.Owner))
+            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !IsAllyCached(uid, ally.Owner))
                 continue;
 
             var position = _transform.GetMapCoordinates(ally.Owner).Position;
@@ -205,7 +206,7 @@ public sealed partial class MobSensesSystem
         foreach (var mob in _fireLine)
         {
             if (mob.Owner == uid
-                || _mobState.IsAlive(mob.Owner, mob.Comp) && _ai.IsAlly(uid, mob.Owner))
+                || _mobState.IsAlive(mob.Owner, mob.Comp) && IsAllyCached(uid, mob.Owner))
                 return true;
         }
 
@@ -252,7 +253,7 @@ public sealed partial class MobSensesSystem
             if (!HasComp<MobStateComponent>(hit.HitEntity))
                 return false;
 
-            if (_mobState.IsAlive(hit.HitEntity) && _ai.IsAlly(uid, hit.HitEntity))
+            if (_mobState.IsAlive(hit.HitEntity) && IsAllyCached(uid, hit.HitEntity))
                 return true;
         }
 

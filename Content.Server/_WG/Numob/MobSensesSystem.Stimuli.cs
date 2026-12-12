@@ -51,7 +51,7 @@ public sealed partial class MobSensesSystem
         var wasHurt = _timing.CurTime < hazard.HurtUntil;
         _hazard.RecordHurt((ent, hazard), delta);
         if (!wasHurt && _timing.CurTime < hazard.HurtUntil)
-            ent.Comp.Rethink = true;
+            Rethink(ent, ent.Comp);
     }
 
     private void OnFlyBy(Entity<FlyBySoundComponent> ent, ref StartCollideEvent args)
@@ -73,7 +73,7 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>Shots at or below this sound range count as quiet.</summary>
-    private const float QuietGunRange = 8f;
+    public const float QuietGunRange = 8f;
 
     private void OnGunShot(Entity<GunComponent> ent, ref GunShotEvent args)
     {
@@ -136,7 +136,9 @@ public sealed partial class MobSensesSystem
                 entry.KnownUntil = known;
         }
 
-        ent.Comp.Rethink |= ent.Comp.Threat != threat || now >= ent.Comp.ThreatUntil;
+        if (ent.Comp.Threat != threat || now >= ent.Comp.ThreatUntil)
+            Rethink(ent, ent.Comp);
+
         ent.Comp.Threat = threat;
         ent.Comp.ThreatPosition = anchored;
         ent.Comp.ThreatUntil = now + ent.Comp.ThreatMemory;
@@ -146,7 +148,7 @@ public sealed partial class MobSensesSystem
         if (_aggro.Has(ent, threat, AlertAggro))
             _aggro.Claim(ent, threat, AlertAggro, ent.Comp.ThreatUntil);
 
-        SetAlert(ent.Comp, position, now, MobAlertKind.Loud);
+        SetAlert(ent, ent.Comp, position, now, MobAlertKind.Loud);
         AlertAllies(ent, position, HasComp<MobStateComponent>(threat) ? threat : null, now);
     }
 
@@ -178,7 +180,7 @@ public sealed partial class MobSensesSystem
     {
         return ally != ent.Owner
             && _mobState.IsAlive(ally)
-            && _ai.IsAlly(ent.Owner, ally)
+            && IsAllyCached(ent.Owner, ally)
             && (ent.Comp.AlertMode != MobAlertMode.Witness || CanSee(_transform.GetMapCoordinates(ally), own));
     }
 
@@ -215,7 +217,7 @@ public sealed partial class MobSensesSystem
             if (!react)
                 continue;
 
-            SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+            SetAlert(ally, ally.Comp, position, now, MobAlertKind.Contact);
             MarkHostile(ally, position, null, spotted, now);
         }
     }
@@ -232,12 +234,12 @@ public sealed partial class MobSensesSystem
                 _wary.Startle((ally, wary), spotted, position, false, false);
 
             if (wary.Reaction != MobWaryReaction.Flee)
-                SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+                SetAlert(ally, ally.Comp, position, now, MobAlertKind.Contact);
 
             return;
         }
 
-        SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+        SetAlert(ally, ally.Comp, position, now, MobAlertKind.Contact);
         MarkHostile(ally, position, aggro, spotted, now);
     }
 

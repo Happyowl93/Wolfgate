@@ -168,6 +168,14 @@ public sealed partial class MobAimComponent : Component
     [ViewVariables]
     public TimeSpan FireLineBlockedUntil;
 
+    /// <summary>Until when the line to <see cref="FireLineClearTarget"/> counts as clear of allies without a new check.</summary>
+    [ViewVariables]
+    public TimeSpan FireLineClearUntil;
+
+    /// <summary>The target the clear line was checked against.</summary>
+    [ViewVariables]
+    public EntityUid? FireLineClearTarget;
+
     /// <summary>Start of the current run of blocked shots.</summary>
     [ViewVariables]
     public TimeSpan BlockedSince;

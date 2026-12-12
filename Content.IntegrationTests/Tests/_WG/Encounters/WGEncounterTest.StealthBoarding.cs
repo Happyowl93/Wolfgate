@@ -41,12 +41,18 @@ public sealed partial class WGEncounterTest
         await Server.WaitPost(() =>
         {
             var group = Ship(encounter).Group;
+            // Beside a hand: the helm, guns and captain answer only their own attackers, whoever they see.
             var crewman = SEntMan.EntityQuery<WGCrewComponent>(true).First(member => member.Group == group
                 && SEntMan.GetComponent<TransformComponent>(member.Uid()).GridUid == Ship(encounter).Grid
+                && !Server.System<WGCrewWeaponSystem>().IsStationCrew(member.Uid())
                 && !Server.System<Robust.Shared.Containers.SharedContainerSystem>().IsEntityInContainer(member.Uid())).Uid();
             boarder = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(crewman).Coordinates);
             if (stealthed)
+            {
                 SEntMan.EnsureComponent<StealthComponent>(boarder);
+                // A fresh field starts visible; numob hides only what is below its stealth threshold.
+                Server.System<Content.Shared.Stealth.SharedStealthSystem>().SetVisibility(boarder, -1f);
+            }
         });
 
         var targeted = false;

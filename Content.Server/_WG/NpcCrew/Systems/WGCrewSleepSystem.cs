@@ -1,14 +1,12 @@
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Server.Atmos.EntitySystems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.NpcCrew;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
@@ -25,9 +23,9 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
     [Dependency] private WGCrewSecuritySystem _security = default!;
     [Dependency] private WGCrewWorkSystem _work = default!;
     [Dependency] private MobEvaSystem _eva = default!;
-    [Dependency] private AtmosphereSystem _atmos = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
-    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private bool _sleepIdle;
@@ -56,6 +54,11 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (!_dormancy.IsActive(uid))
             return false;
 
+        // Numob has him after a hostile, or he is under orders; standing down needs no thought.
+        if (_senses.Sense(uid) is { Hostile: not null }
+            || _commands.Kind(uid) is not (MobCommandKind.None or MobCommandKind.StandDown))
+            return true;
+
         // Still on the way to the helm or the gunnery console.
         if (crew.Duty == WGCrewDuties.Pilot && TryComp<WGPilotDutyComponent>(uid, out var pilot) && !pilot.AtHelm
             || crew.Duty == WGCrewDuties.Gunnery && TryComp<WGGunnerDutyComponent>(uid, out var gunner) && !gunner.AtConsole)
@@ -80,9 +83,6 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         // Bad air has to be walked out of, except by a crewman kitted out or immune to stand in it.
         if (HasComp<WGCrewVoidKitComponent>(uid) || _eva.IsImmune(uid))
             return false;
-        if (!TryComp<MapGridComponent>(home, out var grid))
-            return true;
-        var air = _atmos.GetTileMixture(home, xform.MapUid, _map.LocalToTile(home, grid, xform.Coordinates));
-        return air == null || !MobEvaSystem.IsBreathable(air, air.Pressure);
+        return !_eva.InBreathableAir(xform, CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f);
     }
 }

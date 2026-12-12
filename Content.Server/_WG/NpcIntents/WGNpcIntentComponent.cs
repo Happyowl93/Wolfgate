@@ -99,6 +99,10 @@ public sealed partial class WGNpcIntentComponent : Component
     [ViewVariables]
     public bool WalkedOff;
 
+    /// <summary>The phase the intent tree's walk under way was planned for.</summary>
+    [ViewVariables]
+    public WGNpcIntentPhase WalkPhase;
+
     /// <summary>When it last saw its target; a fight it can no longer find ends.</summary>
     [ViewVariables]
     public TimeSpan LastSeen;

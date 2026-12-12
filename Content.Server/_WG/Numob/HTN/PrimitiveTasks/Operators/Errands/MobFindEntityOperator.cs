@@ -23,9 +23,10 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
 {
     [Dependency] private IComponentFactory _factory = default!;
     private SharedContainerSystem _containers = default!;
-    private EntityLookupSystem _lookup = default!;
     private EntityWhitelistSystem _whitelist = default!;
-    private EntityQuery<TransformComponent> _xforms;
+
+    private readonly HashSet<Entity<IComponent>> _withComponent = new();
+    private readonly HashSet<EntityUid> _near = new();
 
     [DataField(required: true)]
     public EntityWhitelist Whitelist = new();
@@ -49,50 +50,34 @@ public sealed partial class MobFindEntityOperator : MobFindOperator
     {
         base.Initialize(sysManager);
         _containers = sysManager.GetEntitySystem<SharedContainerSystem>();
-        _lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
         _whitelist = sysManager.GetEntitySystem<EntityWhitelistSystem>();
-        _xforms = EntManager.GetEntityQuery<TransformComponent>();
     }
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        // A whitelist every match of which has one component: only the things that have it are looked at. They are
-        // the whole server's, so the grid or map and the range are checked on their transforms before anything else.
+        if (SameGrid && xform.GridUid == null)
+            yield break;
+
+        // Planning runs one find at a time, so the sets are reused; the base checks distance, grid and claims.
+        var flags = FlagsFor(Placement);
+
+        // A whitelist every match of which has one component: only the things in range that have it are looked at.
         if (Whitelist.Components is { Length: > 0 } names && OnlyComponent(names)
             && _factory.TryGetRegistration(names[0], out var registration))
         {
-            var ownGrid = xform.GridUid;
-            if (SameGrid && ownGrid == null)
-                yield break;
-
-            var within = Range * Range;
-            foreach (var (uid, _) in EntManager.GetAllComponents(registration.Type))
+            _withComponent.Clear();
+            Lookup.GetEntitiesInRange(registration.Type, origin, Range, _withComponent, flags);
+            foreach (var (uid, _) in _withComponent)
             {
-                if (!_xforms.TryGetComponent(uid, out var candidate)
-                    || (SameGrid ? candidate.GridUid != ownGrid : candidate.MapID != origin.MapId))
-                    continue;
-
-                var at = Xform.GetMapCoordinates(uid, candidate);
-                if (at.MapId == origin.MapId && (at.Position - origin.Position).LengthSquared() < within)
-                    yield return uid;
+                yield return uid;
             }
 
             yield break;
         }
 
-        // Loose and anchored things alike are children of their grid.
-        if (SameGrid && xform.GridUid is { } grid)
-        {
-            var children = EntManager.GetComponent<TransformComponent>(grid).ChildEnumerator;
-            while (children.MoveNext(out var child))
-            {
-                yield return child;
-            }
-
-            yield break;
-        }
-
-        foreach (var uid in _lookup.GetEntitiesInRange(origin, Range))
+        _near.Clear();
+        Lookup.GetEntitiesInRange(origin.MapId, origin.Position, Range, _near, flags);
+        foreach (var uid in _near)
         {
             yield return uid;
         }

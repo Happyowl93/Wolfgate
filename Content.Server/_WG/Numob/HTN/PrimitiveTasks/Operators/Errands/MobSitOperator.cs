@@ -19,7 +19,7 @@ public sealed partial class MobSitOperator : MobOperator
 
     /// <summary>Blackboard key of the seat.</summary>
     [DataField]
-    public string Key = "Seat";
+    public string Key = NumobBlackboard.Seat;
 
     /// <summary>How close, in tiles, the mob has to stand.</summary>
     [DataField]

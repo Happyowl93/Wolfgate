@@ -56,7 +56,6 @@ public sealed partial class TraderFleeSystem : EntitySystem
         var flee = EnsureComp<TraderFleeComponent>(ent);
         if (hurt)
             flee.Attackers.Add(threat);
-        flee.Threat = threat;
 
         // Whoever he was serving, he is done.
         if (ent.Comp.Customer != null)

@@ -113,7 +113,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TourniquetSystem _tourniquet = default!;
     [Dependency] private WGCrewSystem _crew = default!;
-    [Dependency] private WGCrewWorkSystem _work = default!;
+    [Dependency] private MobNavigationSystem _navigation = default!;
     [Dependency] private WolfmedCallForHelpSystem _callForHelp = default!;
     [Dependency] private WolfmedLifeSystem _life = default!;
     [Dependency] private WolfmedRevivalSystem _revival = default!;
@@ -190,7 +190,6 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     private void OnMedicShutdown(Entity<WGCrewMedicComponent> medic, ref ComponentShutdown args)
     {
         Release(medic);
-        medic.Comp.Passed.Clear();
         foreach (var supply in medic.Comp.Supplies.Values)
             QueueDel(supply);
         medic.Comp.Supplies.Clear();
@@ -209,7 +208,6 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         _accumulator = 0f;
         var now = _timing.CurTime;
         PruneCare(now);
-        UpdateSelfCare();
         var medics = EntityQueryEnumerator<WGCrewMedicComponent, WGCrewComponent>();
         while (medics.MoveNext(out var uid, out var medic, out var crew))
         {
@@ -224,7 +222,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
                 if (!StillCaring((uid, medic), patient))
                     Release((uid, medic));
                 else if (Stuck((uid, medic), patient, now))
-                    GiveUp((uid, medic), patient, now);
+                    GiveUp((uid, medic), patient);
             }
 
             if (medic.Patient == null && FindPatient((uid, medic), crew) is { } next)
@@ -298,17 +296,10 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         return from.MapId == to.MapId ? (to.Position - from.Position).Length() : float.MaxValue;
     }
 
-    /// <summary>Drops a patient he can't get to, or can't get to their bed with, and leaves them be a while.</summary>
-    private void GiveUp(Entity<WGCrewMedicComponent> medic, EntityUid patient, TimeSpan now)
+    /// <summary>Drops a patient he can't get to, or can't get to their bed with, and leaves them be a while (numob's reject).</summary>
+    private void GiveUp(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        var passed = medic.Comp.Passed;
-        foreach (var (other, until) in passed.ToArray())
-        {
-            if (now >= until || TerminatingOrDeleted(other))
-                passed.Remove(other);
-        }
-
-        passed[patient] = now + PassOver;
+        _errands.Reject(medic.Owner, patient, PassOver);
         Log.Debug($"{ToPrettyString(medic.Owner)} gave up on {ToPrettyString(patient)}: no way to them.");
         Release(medic);
     }
@@ -316,7 +307,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Whether the medic is leaving this patient be, having given up on reaching them.</summary>
     private bool PassedOver(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        return medic.Comp.Passed.TryGetValue(patient, out var until) && _timing.CurTime < until;
+        return _errands.RejectedFor(medic.Owner, patient);
     }
 
     /// <summary>Gives a medic a patient, taking them from any other medic. What was done for the patient before stands.</summary>
@@ -419,7 +410,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             return false;
 
         var goal = Drags(mob, patient) && medic.Destination is { } bed && !TerminatingOrDeleted(bed) ? bed : patient;
-        coordinates = _work.Waypoint(mob, Transform(goal).Coordinates, Reach);
+        coordinates = _navigation.Waypoint(mob, Transform(goal).Coordinates, Reach);
         return true;
     }
 
