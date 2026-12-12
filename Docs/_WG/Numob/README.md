@@ -476,7 +476,9 @@ with the default numbers.
   (`MobTacticsSystem.RaysPerTick`): a search that runs out waits for the next tick and goes on where it stopped.
 - `MobTacticsSystem.PickFallBackPoint` runs the same cover search against one named hostile, for a mob that falls
   back by its own rules: no cooldown, and a miss leaves no trace on the mob.
-- `duckMin`, `duckMax`, `duckChance` - how long it stays behind cover, and whether it ducks at all.
+- `duckOnSight` defaults to true. Crew set it to false so they can answer a boarder on first contact.
+  Suppression can still send them into cover immediately.
+- `duckMin`, `duckMax` set the duration of a duck. `duckChance` controls how often a mob ducks between bursts.
 - `chargeDistance` (6) - a mob with no gun charges an armed target closer than this and only takes cover from one
   farther away. After a search finds no cover it does not look again for `noCoverHold` (5 seconds).
   That hold, and the cover-search cooldowns a planning pass records, are memos of a failed search, so the planner
@@ -1008,7 +1010,8 @@ world says it is, not where a script remembers it was:
   couldn't take) picks a thing up, `MobUseOnOperator` (use the held thing on the target, such as rubbish on a bin),
   `MobVendOperator`, `MobSitOperator`, `MobConsumeOperator` (eat or drink the held thing).
 - `MobWaitOperator` - stays put `min` to `max`, or for the seconds under `minKey` and `maxKey` (such as
-  `MinimumIdleTime` and `MaximumIdleTime`). Use it instead of a random float and a `WaitOperator`.
+  `MinimumIdleTime` and `MaximumIdleTime`). In cover, `breakOnClearShot` ends the wait early if the mob
+  has a loaded gun and a visible target with a clear line of sight. The usual ally checks still apply.
 - Put the upstream `MoveToOperator` between a find and an act, with `removeKeyOnFinish: false` when a later step
   reads the same coordinates.
 

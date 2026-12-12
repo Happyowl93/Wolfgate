@@ -168,7 +168,8 @@ public sealed partial class MobCoverSystem : EntitySystem
         cover.GunSeenOn = senses.Hostile;
         cover.LastPause = pause;
         var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles ? cover.DuckChance * cover.PushDuckScale : cover.DuckChance;
-        cover.DuckUntil = first || _random.Prob(chance)
+        var duck = first ? cover.DuckOnSight : _random.Prob(chance);
+        cover.DuckUntil = duck
             ? now + TimeSpan.FromSeconds(_random.NextFloat(cover.DuckMin, cover.DuckMax))
             : now;
     }

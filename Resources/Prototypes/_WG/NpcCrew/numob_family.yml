@@ -29,6 +29,9 @@
   - type: MobLeash
     range: 25
   - type: MobHazard
+  # Answer a boarder before ducking between bursts. Suppression can still force immediate cover.
+  - type: MobCover
+    duckOnSight: false
   # Morale moves the crewman's cover and suppression, its base from his skill trait. He never flees or gives up alone
   # and his squad never routs: a crew that loses two of its own rallies at a post (the crew's muster, its rally point
   # from WGCrewMusterSystem) and pushes together, and a ship's surrender is a stand-down command (WGShipSurrenderSystem).

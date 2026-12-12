@@ -139,6 +139,10 @@ public sealed partial class MobCoverComponent : Component
     [DataField]
     public bool WhenThreatHasGun = true;
 
+    /// <summary>Duck on first contact as well as between bursts.</summary>
+    [DataField]
+    public bool DuckOnSight = true;
+
     /// <summary>Shortest duck in seconds.</summary>
     [DataField]
     public float DuckMin = 1.5f;

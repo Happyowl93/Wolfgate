@@ -22,6 +22,10 @@ public sealed partial class MobWaitOperator : MobOperator
     [DataField]
     public LocId? Emote;
 
+    /// <summary>End a cover wait when the hostile comes back into a clear line of sight.</summary>
+    [DataField]
+    public bool BreakOnClearShot;
+
     /// <summary>Shortest wait.</summary>
     [DataField]
     public TimeSpan Min = TimeSpan.FromSeconds(1);
@@ -59,6 +63,18 @@ public sealed partial class MobWaitOperator : MobOperator
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
+        if (BreakOnClearShot)
+        {
+            var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+            var combat = _entManager.System<MobCombatSystem>();
+            if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+                && senses is { HostileVisible: true, Hostile: { } target }
+                && combat.HasClearShot(owner, target)
+                && combat.HasGun(owner)
+                && !combat.HasEmptyGun(owner))
+                return HTNOperatorStatus.Finished;
+        }
+
         return blackboard.TryGetValue<TimeSpan>(UntilKey, out var until, _entManager) && _timing.CurTime < until
             ? HTNOperatorStatus.Continuing
             : HTNOperatorStatus.Finished;

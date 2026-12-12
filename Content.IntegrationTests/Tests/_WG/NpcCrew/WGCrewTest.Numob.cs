@@ -7,9 +7,11 @@ using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.Damage.Systems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.Zombies;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.NpcCrew;
@@ -22,11 +24,90 @@ using Content.Shared.Whitelist;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>A pirate crew with cover nearby answers an armed boarder and keeps fighting after the first burst.</summary>
+    [Test]
+    public async Task ReaversAnswerVisibleBoarder()
+    {
+        var deck = await CreateDeck(new Vector2(180, 0), 13, gravity: true);
+        await StayAwake(async () =>
+        {
+            EntityUid attacker = default;
+            var crew = new List<EntityUid>();
+            var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 1 } };
+            await Server.WaitAssertion(() =>
+            {
+                FillCrewTestAir(deck);
+                var factions = Server.System<NpcFactionSystem>();
+                foreach (var y in new[] { 1.5f, 4.5f, 8.5f, 11.5f })
+                    SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(4.5f, y)));
+                attacker = SEntMan.SpawnAtPosition("MobHuman", new EntityCoordinates(deck, new Vector2(8.5f, 6.5f)));
+                Server.System<GodmodeSystem>().EnableGodmode(attacker);
+                var item = SEntMan.SpawnAtPosition("WeaponPistolMk58", SEntMan.GetComponent<TransformComponent>(attacker).Coordinates);
+                Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(attacker, item), Is.True);
+                for (var i = 0; i < 5; i++)
+                {
+                    var uid = Server.System<WGCrewSystem>().SpawnCrewman(i < 3 ? WGCrewRoles.Deckhand : WGCrewRoles.Marine,
+                        new EntityCoordinates(deck, new Vector2(5.5f, 4.5f + i)), "reavers",
+                        i < 3 ? "WGCrewPirateHand" : "WGCrewPirateRifle", "WGMobCrewBodyHuman", profile: "WGCrewProfilePirate")!.Value;
+                    factions.ClearFactions(uid);
+                    factions.AddFaction(uid, "WGAshfallReavers");
+                    crew.Add(uid);
+                    Server.System<DamageableSystem>().TryChangeDamage(uid, hit, ignoreResistances: true, origin: attacker);
+                }
+            });
+
+            MobAimComponent Aim(EntityUid uid) => SEntMan.GetComponent<MobAimComponent>(uid);
+            bool Fired(EntityUid uid) => Aim(uid).BurstLeft > 0 || Aim(uid).PauseUntil > TimeSpan.Zero;
+            string State() => string.Join("\n", crew.Select(Describe));
+
+            await WaitUntil(() => crew.Count(Fired) >= 3, Ticks(4), State);
+            var pauses = new Dictionary<EntityUid, TimeSpan>();
+            await Server.WaitAssertion(() =>
+            {
+                foreach (var uid in crew)
+                    pauses.Add(uid, Aim(uid).PauseUntil);
+
+                foreach (var uid in crew.Where(uid => SEntMan.GetComponent<MobSensesComponent>(uid).HostileVisible))
+                    Server.System<DamageableSystem>().TryChangeDamage(uid, hit, ignoreResistances: true, origin: attacker);
+            });
+            // Only a completed burst advances the pause.
+            await WaitUntil(() => crew.Count(uid => Aim(uid).PauseUntil > pauses[uid]) >= 2, Ticks(8), State);
+        });
+    }
+
+    /// <summary>A cover wait ends when the boarder steps into view, and is respected while hidden.</summary>
+    [Test]
+    public async Task CrewCoverWaitEndsOnClearShot()
+    {
+        var deck = await CreateDeck(new Vector2(180, 0), 7, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "cover", new Vector2(1.5f));
+            Assert.That(SEntMan.GetComponent<MobCoverComponent>(hand).DuckOnSight, Is.False);
+            var hostile = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(5.5f, 1.5f)));
+            var inventory = Server.System<MobInventorySystem>();
+            Assert.That(inventory.TryDraw(hand) && inventory.TryReady(hand), Is.True);
+            var senses = SEntMan.GetComponent<MobSensesComponent>(hand);
+            senses.Hostile = hostile;
+            senses.HostileVisible = false;
+            ProtoId<HTNCompoundPrototype> cover = "WGNumobCoverCompound";
+            var wait = Server.ResolveDependency<IPrototypeManager>().Index(cover)
+                .Branches.SelectMany(b => b.Tasks).OfType<HTNPrimitiveTask>().Select(t => t.Operator).OfType<MobWaitOperator>().Single();
+            var board = SEntMan.GetComponent<HTNComponent>(hand).Blackboard;
+            wait.Startup(board);
+            Assert.That(wait.Update(board, 0), Is.EqualTo(HTNOperatorStatus.Continuing));
+            senses.HostileVisible = true;
+            Assert.That(wait.Update(board, 0), Is.EqualTo(HTNOperatorStatus.Finished));
+            wait.TaskShutdown(board, HTNOperatorStatus.Finished);
+        });
+    }
+
     /// <summary>
     /// A crewman is a numob mob of the Crew family, on his own root, with no numob morale to make him run or give up,
     /// who sees hazards.

@@ -5513,6 +5513,12 @@
           "clr": "LocId"
         },
         {
+          "name": "breakOnClearShot",
+          "member": "BreakOnClearShot",
+          "type": "bool",
+          "default": false
+        },
+        {
           "name": "min",
           "member": "Min",
           "type": "timespan",
