@@ -189,12 +189,7 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
     /// <summary>Takes back the ship's stand-down orders, from crew and other mobs alike.</summary>
     private void ClearStandDown(WGEncounterShipState ship)
     {
-        var issuer = Issuer(ship);
-        var ordered = EntityQueryEnumerator<MobCommandComponent>();
-        while (ordered.MoveNext(out var uid, out _))
-        {
-            _commands.Clear(uid, issuer);
-        }
+        _commands.ClearByIssuer(Issuer(ship));
     }
 
     /// <summary>Gives the ship a hold with no end, so it lies still to be boarded.</summary>

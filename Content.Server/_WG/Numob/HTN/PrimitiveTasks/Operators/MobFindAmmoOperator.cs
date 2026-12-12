@@ -1,7 +1,3 @@
-using System.Threading;
-using System.Threading.Tasks;
-using Content.Server.NPC;
-
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
 /// <summary>
@@ -9,22 +5,13 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// the ammo box to refill the held gun's magazine from.
 /// </summary>
 [NumobRequires]
-public sealed partial class MobFindAmmoOperator : MobOperator
+public sealed partial class MobFindAmmoOperator : MobFindItemBaseOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
     private MobInventorySystem _inventory = default!;
 
     /// <summary>Looks for an ammo box to refill the magazine from instead of ammo to reload with.</summary>
     [DataField]
     public bool Refill;
-
-    /// <summary>Blackboard key the found ammo goes in.</summary>
-    [DataField]
-    public string Key = "Item";
-
-    /// <summary>Blackboard key the ammo's position goes in.</summary>
-    [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -32,23 +19,11 @@ public sealed partial class MobFindAmmoOperator : MobOperator
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
     }
 
-    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
-        CancellationToken cancelToken)
+    protected override bool TryFind(EntityUid owner, out EntityUid item)
     {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        EntityUid item;
-        if (!(Refill ? _inventory.TryFindRefill(owner, out item, out _) : TryFindAmmo(owner, out item)))
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
+        if (Refill)
+            return _inventory.TryFindRefill(owner, out item, out _);
 
-        return Task.FromResult<(bool, Dictionary<string, object>?)>((true, new Dictionary<string, object>
-        {
-            { Key, item },
-            { CoordinatesKey, _entManager.GetComponent<TransformComponent>(item).Coordinates },
-        }));
-    }
-
-    private bool TryFindAmmo(EntityUid owner, out EntityUid item)
-    {
         if (!_inventory.TryGetHeldGun(owner, out item))
             return false;
 

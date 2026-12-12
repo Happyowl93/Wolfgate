@@ -41,3 +41,5 @@ wg-numob-grenade-frag-2 = Grenade out!
 wg-numob-grenade-frag-3 = Fire in the hole!
 wg-numob-grenade-1 = Grenade out!
 wg-numob-grenade-2 = Throwing!
+
+wg-numob-shove = {CAPITALIZE(THE($user))} shoves {THE($crate)} aside.

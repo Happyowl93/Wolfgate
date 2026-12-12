@@ -14,6 +14,7 @@ public abstract partial class MobFindOperator : MobOperator
     [Dependency] protected IEntityManager EntManager = default!;
     protected MobErrandSystem Errands = default!;
     protected SharedTransformSystem Xform = default!;
+    protected EntityLookupSystem Lookup = default!;
 
     /// <summary>How far away, in tiles, the thing may be.</summary>
     [DataField]
@@ -52,6 +53,18 @@ public abstract partial class MobFindOperator : MobOperator
         base.Initialize(sysManager);
         Errands = sysManager.GetEntitySystem<MobErrandSystem>();
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
+        Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
+    }
+
+    /// <summary>The entities with <typeparamref name="T"/> within <see cref="Range"/> of the origin.</summary>
+    protected IEnumerable<EntityUid> InRange<T>(MapCoordinates origin) where T : IComponent
+    {
+        var found = new HashSet<Entity<T>>();
+        Lookup.GetEntitiesInRange(origin, Range, found);
+        foreach (var (uid, _) in found)
+        {
+            yield return uid;
+        }
     }
 
     /// <summary>Every thing that might do near the origin, before distance, grid and claims are checked.</summary>

@@ -34,25 +34,25 @@ public sealed class NumobMoraleTest
             // Surrender is final, so its level stays out of reach until the last step.
             comp.SurrenderBelow = -10f;
 
-            Assert.That(morale.GetState(mob), Is.EqualTo(MobMoraleState.Steady));
+            Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Steady));
             var calm = comp.Morale;
 
             var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 30 } };
             entMan.System<DamageableSystem>().TryChangeDamage(mob, hit, ignoreResistances: true);
-            morale.GetState(mob);
+            morale.Reassess(mob);
             var hurt = comp.Morale;
             Assert.That(hurt, Is.LessThan(calm - 0.05f), "being hurt did not lower morale");
 
             entMan.System<MobStateSystem>().ChangeMobState(ally, MobState.Dead);
-            morale.GetState(mob);
+            morale.Reassess(mob);
             Assert.That(comp.DeathPenalty, Is.GreaterThan(0f), "the ally dying beside it was not felt");
             Assert.That(comp.Morale, Is.LessThan(hurt - 0.1f), "an ally dying beside it did not lower morale");
 
             // The levels of a more brittle mob, just above where its morale stands.
             comp.FleeBelow = comp.Morale + 0.05f;
-            Assert.That(morale.GetState(mob), Is.EqualTo(MobMoraleState.Flee), "below its flee level it did not flee");
+            Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Flee), "below its flee level it did not flee");
             comp.SurrenderBelow = comp.Morale + 0.05f;
-            Assert.That(morale.GetState(mob), Is.EqualTo(MobMoraleState.Surrender), "below its surrender level it did not give up");
+            Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Surrender), "below its surrender level it did not give up");
         });
 
         await pair.CleanReturnAsync();
@@ -88,7 +88,7 @@ public sealed class NumobMoraleTest
             comp.DeathPenalty = 0.6f;
             comp.DeathPenaltyAt = now;
 
-            var state = morale.GetState(mob);
+            var state = morale.Reassess(mob);
             Assert.That(comp.Morale, Is.LessThan(0f), "Precondition: morale is below zero.");
             Assert.That(state, Is.EqualTo(MobMoraleState.Cover), "a mob with no flee or regroup level left cover for them");
         });

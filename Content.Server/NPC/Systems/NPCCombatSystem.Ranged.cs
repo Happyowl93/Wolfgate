@@ -92,7 +92,7 @@ public sealed partial class NPCCombatSystem
                 continue;
             }
 
-            // WOLFGATE(NpcCrew) START: no shooting while Downed, crit, stunned or asleep
+            // WOLFGATE(Numob) START: no shooting while Downed, crit, stunned or asleep
             if (!CanNpcShoot(uid))
             {
                 comp.ShootAccumulator = 0f;
@@ -193,7 +193,6 @@ public sealed partial class NPCCombatSystem
                 _audio.PlayPvs(comp.SoundTargetInLOS, uid);
             }
 
-            CrewSighted(uid, comp, !oldInLos); // WOLFGATE(NpcCrew): crew fire sooner on a target they saw moments ago or braced for
             comp.ShootAccumulator += frameTime;
 
             if (comp.ShootAccumulator < comp.ShootDelay)
@@ -252,7 +251,7 @@ public sealed partial class NPCCombatSystem
             _gun.SetTarget(gunUid.Comp, comp.Target); // Frontier - This ensures that the bullet won't fly over the target if it's downed
             targetCordinates = MobAim(uid, targetCordinates); // WOLFGATE(Numob): numob mobs, crew included, miss by MobAim.
             _gun.AttemptShoot(uid, gunUid, gunUid.Comp, targetCordinates);
-            PaceCrewFire(uid, gunUid.Comp, comp); // WOLFGATE(NpcCrew): crew pull a semi-automatic's trigger at a person's pace
+            PaceMobFire(uid, gunUid.Comp, comp); // WOLFGATE(Numob): mobs pull a semi-automatic's trigger at a person's pace
         }
     }
 

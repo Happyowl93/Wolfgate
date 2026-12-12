@@ -15,6 +15,18 @@ public sealed partial class MobItemUseComponent : Component
     /// <summary>How long the mob skips an item it failed to take or use.</summary>
     [DataField]
     public TimeSpan RejectTime = TimeSpan.FromSeconds(20);
+
+    /// <summary>Whether the mob treats its own wounds in a fight, with medicine it carries or finds.</summary>
+    [DataField]
+    public bool Treats = true;
+
+    /// <summary>The least time from one treatment of its own wounds to the next.</summary>
+    [DataField]
+    public TimeSpan TreatGap;
+
+    /// <summary>When the mob may next treat its own wounds.</summary>
+    [ViewVariables]
+    public TimeSpan NextTreat;
 }
 
 /// <summary>Where an item search looks, checked in this order.</summary>

@@ -46,7 +46,7 @@ public sealed partial class WGCrewBraceOperator : HTNOperator
 
         _weapons.Brace((owner, _entManager.EnsureComponent<WGCrewWeaponComponent>(owner)), target);
         _weapons.TryDraw(owner);
-        _weapons.TryReloadOrSwitch(owner);
+        _weapons.TryReady(owner);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

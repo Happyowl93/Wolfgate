@@ -19,12 +19,6 @@ public static class WGCrewSkills
         /// <summary>A hand weapon shot's miss chance once his aim has settled on the target.</summary>
         public float MissEnd { get; init; }
 
-        /// <summary>Seconds with a target in sight before the first shot.</summary>
-        public float ShootDelay { get; init; }
-
-        /// <summary>Seconds before firing on a target seen moments ago or braced for.</summary>
-        public float ReacquireDelay { get; init; }
-
         /// <summary>Metres ship guns may be laid off the target, re-rolled every few seconds.</summary>
         public float GunneryError { get; init; }
 
@@ -55,8 +49,11 @@ public static class WGCrewSkills
         /// <summary>Seconds he holds an armed grenade before throwing it.</summary>
         public float CookTime { get; init; }
 
-        /// <summary>Whether, badly hurt in a fight, he breaks contact to patch himself up.</summary>
+        /// <summary>Whether he treats his own wounds mid-fight, at most once a minute (numob's <c>MobItemUse</c>).</summary>
         public bool FallsBack { get; init; }
+
+        /// <summary>His morale with nobody near and unhurt (numob's <c>MobMorale</c> base).</summary>
+        public float Morale { get; init; }
 
         /// <summary>How many crewmen go looking together for a hostile nobody can see.</summary>
         public int HuntParty { get; init; }
@@ -67,30 +64,30 @@ public static class WGCrewSkills
 
     private static readonly Profile Green = new()
     {
-        MissStart = 0.8f, MissEnd = 0.45f, ShootDelay = 0f, ReacquireDelay = 0f, GunneryError = 30f, Leading = 0.3f, Handling = 0.7f,
+        MissStart = 0.8f, MissEnd = 0.45f, GunneryError = 30f, Leading = 0.3f, Handling = 0.7f,
         Evasion = 0.4f, DodgesFire = false, DamageTaken = 1.3f, DamageDealt = 0.35f,
-        Braces = false, Throws = false, CookTime = 0f, FallsBack = false, HuntParty = 1, Musters = false,
+        Braces = false, Throws = false, CookTime = 0f, FallsBack = false, HuntParty = 1, Morale = 0.5f, Musters = false,
     };
 
     private static readonly Profile Regular = new()
     {
-        MissStart = 0.65f, MissEnd = 0.25f, ShootDelay = 0f, ReacquireDelay = 0f, GunneryError = 14f, Leading = 0.7f, Handling = 0.9f,
+        MissStart = 0.65f, MissEnd = 0.25f, GunneryError = 14f, Leading = 0.7f, Handling = 0.9f,
         Evasion = 0.75f, DodgesFire = true, DamageTaken = 1.15f, DamageDealt = 0.46f,
-        Braces = true, Throws = true, CookTime = 0f, FallsBack = false, HuntParty = 1, Musters = true,
+        Braces = true, Throws = true, CookTime = 0f, FallsBack = false, HuntParty = 1, Morale = 0.6f, Musters = true,
     };
 
     private static readonly Profile Veteran = new()
     {
-        MissStart = 0.5f, MissEnd = 0.1f, ShootDelay = 0f, ReacquireDelay = 0f, GunneryError = 5f, Leading = 1f, Handling = 1f,
+        MissStart = 0.5f, MissEnd = 0.1f, GunneryError = 5f, Leading = 1f, Handling = 1f,
         Evasion = 1f, DodgesFire = true, DamageTaken = 1f, DamageDealt = 0.63f,
-        Braces = true, Throws = true, CookTime = 1f, FallsBack = true, HuntParty = 2, Musters = true,
+        Braces = true, Throws = true, CookTime = 1f, FallsBack = true, HuntParty = 2, Morale = 0.7f, Musters = true,
     };
 
     private static readonly Profile Elite = new()
     {
-        MissStart = 0.2f, MissEnd = 0f, ShootDelay = 0f, ReacquireDelay = 0f, GunneryError = 0f, Leading = 1f, Handling = 1.1f,
+        MissStart = 0.2f, MissEnd = 0f, GunneryError = 0f, Leading = 1f, Handling = 1.1f,
         Evasion = 1.25f, DodgesFire = true, DamageTaken = 1f, DamageDealt = 0.86f,
-        Braces = true, Throws = true, CookTime = 1.3f, FallsBack = true, HuntParty = 2, Musters = true,
+        Braces = true, Throws = true, CookTime = 1.3f, FallsBack = true, HuntParty = 2, Morale = 0.8f, Musters = true,
     };
 
     public static Profile Of(WGCrewSkill skill)

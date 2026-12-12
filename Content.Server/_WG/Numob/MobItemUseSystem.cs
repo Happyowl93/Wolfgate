@@ -17,6 +17,7 @@ using Content.Server.Medical.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Atmos.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -24,6 +25,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobItemUseSystem : EntitySystem
 {
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
@@ -249,6 +251,19 @@ public sealed partial class MobItemUseSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>Whether the mob may treat its own wounds now: it treats in a fight and its treat gap has passed.</summary>
+    public bool MayTreat(EntityUid uid)
+    {
+        return TryComp<MobItemUseComponent>(uid, out var comp) && comp.Treats && _timing.CurTime >= comp.NextTreat;
+    }
+
+    /// <summary>Starts the mob's treat gap after it treated its own wounds.</summary>
+    public void Treated(EntityUid uid)
+    {
+        if (TryComp<MobItemUseComponent>(uid, out var comp))
+            comp.NextTreat = _timing.CurTime + comp.TreatGap;
     }
 
     /// <summary>Makes the mob skip the item for its reject time.</summary>

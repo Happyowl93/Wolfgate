@@ -286,6 +286,7 @@
     - preconditions:
         - !type:MobHurtPrecondition
           above: 0.35
+        - !type:MobMayTreatPrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobInjectCompound
@@ -295,6 +296,7 @@
           above: 0.2
         - !type:MobUnderFirePrecondition
           invert: true
+        - !type:MobMayTreatPrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobHealCompound
@@ -430,6 +432,7 @@
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
+            pathfindInPlanning: false
             targetKey: CommandCoordinates
             rangeKey: CommandRange
 
@@ -659,6 +662,7 @@
 
         - !type:HTNPrimitiveTask
           operator: !type:MobUseInHandOperator
+            treat: true
 
 # Throws a grenade round the corner a hidden enemy holds (MobGrenadeSystem): one it carries, else one lying near
 # that it picks up first. The throw is planned before it sets off, from where it stands, and planned again once the

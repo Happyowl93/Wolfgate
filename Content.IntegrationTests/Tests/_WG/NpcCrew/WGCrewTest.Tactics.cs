@@ -24,6 +24,19 @@ public sealed partial class WGCrewTest
 {
     private static readonly MobGrenadeRules GrenadeRules = new(4.5f, 9f, 8f, 3f, 3f, 20f, 1.5f);
 
+    /// <summary>Makes the crewman know of the hostile where it stands, noticed five seconds ago and not seen since.</summary>
+    private void NoticedEarlier(EntityUid member, EntityUid hostile)
+    {
+        if (!SEntMan.EntityExists(hostile))
+            return;
+
+        var now = STiming.CurTime;
+        var senses = SEntMan.GetComponent<MobSensesComponent>(member);
+        Server.System<MobSensesSystem>().Recall((member, senses), hostile,
+            SEntMan.GetComponent<TransformComponent>(hostile).Coordinates, now, now);
+        Server.System<MobSensesSystem>().GetKnown(member, hostile)!.NoticedAt = now - TimeSpan.FromSeconds(5);
+    }
+
     /// <summary>The skill table's tiers and tactics, and a crewman's offset clamped to Green..Elite.</summary>
     [Test]
     public async Task SkillTableAndOffsetsClamp()
@@ -59,55 +72,6 @@ public sealed partial class WGCrewTest
             Assert.That(WGCrewSkills.Of(crew), Is.EqualTo(veteran));
         });
         await Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// A crewman regaining sight of a target he saw moments ago fires after his re-acquire delay; one meeting it for
-    /// the first time waits the full delay, and so does an NPC that is not crew.
-    /// </summary>
-    [Test]
-    public async Task CrewReacquireAnExpectedTargetSooner()
-    {
-        var deck = await CreateDeck(new Vector2(6, 0), 7, gravity: true);
-        EntityUid expecting = default, fresh = default, outsider = default;
-        await Server.WaitAssertion(() =>
-        {
-            var weapons = Server.System<WGCrewWeaponSystem>();
-            var hostile = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(5.5f, 3.5f)));
-            expecting = ConvoyCrew(deck, "WGCrewDeckhand", "reacquire", new Vector2(1.5f, 1.5f));
-            fresh = ConvoyCrew(deck, "WGCrewDeckhand", "reacquire", new Vector2(1.5f, 3.5f));
-            outsider = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(1.5f, 5.5f)));
-            var pistol = SEntMan.SpawnAtPosition("WeaponPistolMk58", new EntityCoordinates(deck, new Vector2(1.5f, 5.5f)));
-            Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(outsider, pistol, checkActionBlocker: false), Is.True);
-
-            foreach (var shooter in new[] { expecting, fresh })
-                Assert.That(weapons.TryDraw(shooter), Is.True, $"Precondition: a sidearm to draw. {Describe(shooter)}");
-            foreach (var shooter in new[] { expecting, fresh, outsider })
-            {
-                var ranged = SEntMan.EnsureComponent<NPCRangedCombatComponent>(shooter);
-                ranged.Target = hostile;
-                ranged.Status = CombatStatus.Normal;
-                ranged.TargetInLOS = false;
-                ranged.LOSAccumulator = 0f;
-                ranged.ShootAccumulator = 0f;
-            }
-
-            weapons.Saw((expecting, SEntMan.GetComponent<WGCrewWeaponComponent>(expecting)), hostile);
-        });
-
-        await RunTicks(1);
-        await Server.WaitAssertion(() =>
-        {
-            var skill = WGCrewSkills.Of(SEntMan.GetComponent<WGCrewComponent>(expecting));
-            var quick = SEntMan.GetComponent<NPCRangedCombatComponent>(expecting);
-            Assert.That(quick.TargetInLOS, Is.True, "Precondition: the target is in sight again.");
-            Assert.That(quick.ShootAccumulator, Is.GreaterThanOrEqualTo(quick.ShootDelay - skill.ReacquireDelay - 0.001f),
-                "A target seen moments ago is fired on after the re-acquire delay.");
-            Assert.That(SEntMan.GetComponent<NPCRangedCombatComponent>(fresh).ShootAccumulator, Is.LessThan(0.1f),
-                "First contact waits the full delay.");
-            Assert.That(SEntMan.GetComponent<NPCRangedCombatComponent>(outsider).ShootAccumulator, Is.LessThan(0.1f),
-                "Other NPCs are unchanged.");
-        });
     }
 
     /// <summary>
@@ -189,8 +153,8 @@ public sealed partial class WGCrewTest
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
                 crew.Skill = skill;
                 crew.RadioSightings[hostile] = STiming.CurTime + TimeSpan.FromSeconds(60);
-                var weapon = SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
-                weapon.Noticed[hostile] = STiming.CurTime - TimeSpan.FromSeconds(5);
+                SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
+                NoticedEarlier(member, hostile);
                 inventory.TryUnequip(member, "pocket2", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at ?? thrower));
                 Assert.That(inventory.TryEquip(member, grenade, "pocket2", silent: true, force: true), Is.True);
@@ -249,7 +213,7 @@ public sealed partial class WGCrewTest
             void Knows(EntityUid member)
             {
                 SEntMan.GetComponent<WGCrewComponent>(member).RadioSightings[fresh] = STiming.CurTime + TimeSpan.FromSeconds(60);
-                SEntMan.GetComponent<WGCrewWeaponComponent>(member).Noticed[fresh] = STiming.CurTime - TimeSpan.FromSeconds(5);
+                NoticedEarlier(member, fresh);
             }
 
             var next = Thrower(WGCrewSkill.Elite);
@@ -297,8 +261,8 @@ public sealed partial class WGCrewTest
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
                 crew.Skill = WGCrewSkill.Elite;
                 crew.RadioSightings[hostile] = STiming.CurTime + TimeSpan.FromSeconds(60);
-                var weapon = SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
-                weapon.Noticed[hostile] = STiming.CurTime - TimeSpan.FromSeconds(5);
+                SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
+                NoticedEarlier(member, hostile);
                 inventory.TryUnequip(member, "pocket2", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at));
                 Assert.That(inventory.TryEquip(member, grenade, "pocket2", silent: true, force: true), Is.True);

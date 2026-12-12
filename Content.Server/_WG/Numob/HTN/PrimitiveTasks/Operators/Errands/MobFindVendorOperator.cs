@@ -48,11 +48,7 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        var machines = EntManager.EntityQueryEnumerator<VendingMachineComponent>();
-        while (machines.MoveNext(out var uid, out _))
-        {
-            yield return uid;
-        }
+        return InRange<VendingMachineComponent>(origin);
     }
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)

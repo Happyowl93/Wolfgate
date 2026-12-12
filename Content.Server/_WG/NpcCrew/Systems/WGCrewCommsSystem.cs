@@ -45,6 +45,23 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<WGCrewRadioComponent, RadioReceiveEvent>(OnReceive);
+        SubscribeLocalEvent<WGCrewComponent, MobCommsDeliverEvent>(OnDeliver);
+    }
+
+    /// <summary>A numob radio report reaches a crewman only through a working headset on the crew intercom.</summary>
+    private void OnDeliver(Entity<WGCrewComponent> ent, ref MobCommsDeliverEvent args)
+    {
+        if (args.Kind == MobCommsKind.Radio && !Hears(ent))
+            args.Cancelled = true;
+    }
+
+    /// <summary>Whether the crewman wears a crew headset that is on and tuned to the crew intercom.</summary>
+    private bool Hears(EntityUid uid)
+    {
+        return _inventory.TryGetSlotEntity(uid, "ears", out var headset)
+            && TryComp<HeadsetComponent>(headset, out var receiver) && receiver.Enabled
+            && HasComp<WGCrewRadioComponent>(headset)
+            && TryComp<ActiveRadioComponent>(headset, out var active) && active.Channels.Contains(Intercom);
     }
 
     /// <summary>Whether a recent sighting reached this crew member over radio.</summary>

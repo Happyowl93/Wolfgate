@@ -137,6 +137,13 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public int Advancers = 2;
 
+    /// <summary>
+    /// Most members of the mob's group after one hostile none of them can see, the mob included; the rest keep track
+    /// of it but leave it be. Zero for no limit. A hostile that has hurt the mob lately is always its own to go after.
+    /// </summary>
+    [DataField]
+    public int Hunters;
+
     /// <summary>Time after an order ends before the member takes another.</summary>
     [DataField]
     public TimeSpan OrderCooldown = TimeSpan.FromSeconds(6);

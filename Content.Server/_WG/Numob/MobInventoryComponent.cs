@@ -54,6 +54,13 @@ public sealed partial class MobInventoryComponent : Component
     [DataField]
     public float Reach = 1.5f;
 
+    /// <summary>
+    /// Never runs dry: an empty gun with no ammo found is filled back up where it stands, its own store or the magazine
+    /// in it, after the usual reload time.
+    /// </summary>
+    [DataField]
+    public bool Bottomless;
+
     /// <summary>Share of the magazine at or below which the mob reloads early, or 0 to never.</summary>
     [DataField]
     public float EarlyReload;

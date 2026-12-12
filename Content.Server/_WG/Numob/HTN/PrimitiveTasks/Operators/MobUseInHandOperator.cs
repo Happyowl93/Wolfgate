@@ -31,6 +31,10 @@ public sealed partial class MobUseInHandOperator : MobOperator
     [DataField]
     public float Timeout = 10f;
 
+    /// <summary>The use treats the mob's own wounds: finishing it starts the mob's treat gap.</summary>
+    [DataField]
+    public bool Treat;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -55,7 +59,7 @@ public sealed partial class MobUseInHandOperator : MobOperator
                 return _doAfter.GetStatus(owner, running, null) switch
                 {
                     DoAfterStatus.Running => HTNOperatorStatus.Continuing,
-                    DoAfterStatus.Finished => HTNOperatorStatus.Finished,
+                    DoAfterStatus.Finished => Finish(owner),
                     _ => HTNOperatorStatus.Failed,
                 };
             }
@@ -74,10 +78,17 @@ public sealed partial class MobUseInHandOperator : MobOperator
         }
 
         if (used)
-            return HTNOperatorStatus.Finished;
+            return Finish(owner);
 
         _items.Reject(owner, item);
         return HTNOperatorStatus.Failed;
+    }
+
+    private HTNOperatorStatus Finish(EntityUid owner)
+    {
+        if (Treat)
+            _items.Treated(owner);
+        return HTNOperatorStatus.Finished;
     }
 
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)

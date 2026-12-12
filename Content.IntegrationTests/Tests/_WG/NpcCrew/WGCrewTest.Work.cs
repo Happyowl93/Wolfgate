@@ -169,7 +169,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A crew with no live threat holsters its weapon instead of continually racking it.</summary>
+    /// <summary>A crewman with no live threat holsters his weapon as his duty starts.</summary>
     [Test]
     public async Task CrewHolstersWhenNoLiveThreatRemains()
     {
@@ -179,10 +179,8 @@ public sealed partial class WGCrewTest
         {
             crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "cleanup")!.Value;
-            SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
             Assert.That(Server.System<WGCrewWeaponSystem>().TryDraw(crew), Is.True);
         });
-        await RunTicks(70);
-        await Server.WaitAssertion(() => Assert.That(Server.System<WGCrewWeaponSystem>().IsDrawn(crew), Is.False));
+        await WaitUntil(() => !Server.System<WGCrewWeaponSystem>().IsDrawn(crew), 300, () => Describe(crew));
     }
 }

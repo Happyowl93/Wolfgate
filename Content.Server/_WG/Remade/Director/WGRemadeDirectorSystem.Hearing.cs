@@ -61,8 +61,7 @@ public sealed partial class WGRemadeDirectorSystem
 
     private void OnGunHeard(ref MobGunHeardEvent args)
     {
-        var silent = CompOrNull<GunComponent>(args.Gun)?.SoundGunshot == null;
-        Noise(_transform.GetMapCoordinates(args.Gun), silent ? QuietGunRange : GunRange);
+        Noise(_transform.GetMapCoordinates(args.Gun), args.Quiet ? QuietGunRange : GunRange);
 
         // Remade that dodge get to react to a shot going by close, which is no event of their own.
         if (args.To.IsValid(EntityManager))

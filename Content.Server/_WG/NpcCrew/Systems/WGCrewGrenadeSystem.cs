@@ -53,7 +53,7 @@ public sealed class WGCrewGrenadeSystem : EntitySystem
             if (candidate is not { } hostile || TerminatingOrDeleted(hostile)
                 || _weapons.Assess(ent, hostile) == WGCrewEngage.No
                 || _weapons.CanSee(ent, hostile, ignoreStealth: true)
-                || _weapons.UnseenFor((ent, weapon), hostile) < TimeSpan.FromSeconds(args.Rules.MinUnseen))
+                || _weapons.UnseenFor(ent, hostile) < TimeSpan.FromSeconds(args.Rules.MinUnseen))
                 continue;
 
             args.Targets.Add(new MobGrenadeTarget(hostile, _xform.GetMapCoordinates(hostile)));

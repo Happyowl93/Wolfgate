@@ -218,6 +218,15 @@ public sealed class NumobDemoCommand : LocalizedEntityCommands
         return mobs;
     }
 
+    /// <summary>Whether the mob's family keeps it out of the demo's swap (<see cref="MobFamilyPrototype.DemoKeep"/>).</summary>
+    private bool DemoKeeps(EntityUid uid)
+    {
+        return EntityManager.TryGetComponent<NumobComponent>(uid, out var ai)
+            && ai.ActiveFamily is { } family
+            && _proto.TryIndex(family, out var proto)
+            && proto.DemoKeep;
+    }
+
     /// <summary>Swaps each NPC mob on the grid, not turrets or mobs another module hosts, for a random one from the list.</summary>
     private int SwapMobs(EntityUid grid, List<EntProtoId> mobs)
     {
@@ -225,7 +234,7 @@ public sealed class NumobDemoCommand : LocalizedEntityCommands
         var query = EntityManager.EntityQueryEnumerator<HTNComponent, MobStateComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out _, out var xform))
         {
-            if (xform.GridUid == grid && !EntityManager.HasComponent<NumobHostedComponent>(uid))
+            if (xform.GridUid == grid && !DemoKeeps(uid))
                 spots.Add((uid, xform.Coordinates));
         }
 

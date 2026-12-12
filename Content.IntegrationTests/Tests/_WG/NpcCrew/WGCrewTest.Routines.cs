@@ -33,7 +33,7 @@ public sealed partial class WGCrewTest
             var weapons = Server.System<WGCrewWeaponSystem>();
             Assert.That(weapons.TryDraw(crew), Is.True);
             var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
-            weapons.TryReloadOrSwitch(crew);
+            weapons.TryReady(crew);
             var slots = Server.System<ItemSlotsSystem>();
             Assert.That(slots.TryGetSlot(gun, "gun_chamber", out var chamber), Is.True);
             Assert.That(chamber!.Item, Is.Not.Null);
@@ -47,7 +47,7 @@ public sealed partial class WGCrewTest
                     SEntMan.DeleteEntity(ammo.Value);
             }
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun), Is.Zero);
-            Assert.That(weapons.TryReloadOrSwitch(crew), Is.False);
+            Assert.That(NumobReload(crew), Is.False);
             Assert.That(Server.System<SharedHandsSystem>().TryGetActiveItem(crew, out _), Is.False);
         });
     }

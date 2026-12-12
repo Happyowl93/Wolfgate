@@ -7,8 +7,10 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Crew are numob mobs (the Crew mob family) that keep their own rules of engagement. Numob's senses notice, see and
-/// track the hostiles; <see cref="WGCrewWeaponSystem.Assess"/> only filters which of them a crewman may engage,
-/// adding those the crew's own sources name (marked hostiles, the shared alert, radio sightings, an attack command).
+/// track the hostiles; <see cref="WGCrewWeaponSystem.Assess"/> only sorts them, once a pass, into those a crewman may
+/// engage, those he keeps track of but only covers (numob's held hostiles) and those he leaves be, adding those the
+/// crew's own sources name (marked hostiles, the shared alert, radio sightings, an attack command). His skill and
+/// kit set numob's values on him as numob's traits go on (<see cref="MobTraitsAppliedEvent"/>).
 /// What a crewman sees himself becomes his crew's last-seen point for it; a crewman who doesn't see a hostile knows it
 /// at that point, or where a radio report placed it, and searches from there as numob does. A crewman's allies are
 /// those his own weapons spare (<see cref="WGCrewFriendlyFireSystem.IsCrewAlly"/>). His numob group
@@ -31,8 +33,8 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     /// <summary>The crewman whose sense pass <see cref="_engage"/> was filled for.</summary>
     private EntityUid _passOwner;
 
-    /// <summary>Whether the crew's rules let that crewman engage each hostile this pass, so each is judged once.</summary>
-    private readonly Dictionary<EntityUid, bool> _engage = new();
+    /// <summary>What the crew's rules have that crewman do about each hostile this pass, so each is judged once.</summary>
+    private readonly Dictionary<EntityUid, WGCrewEngage> _engage = new();
 
     public override void Initialize()
     {
@@ -43,7 +45,46 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobSensedHostilesEvent>(OnSensedHostiles);
         SubscribeLocalEvent<WGCrewComponent, MobAllyCheckEvent>(OnAllyCheck);
         SubscribeLocalEvent<WGCrewComponent, MobGroupKeyEvent>(OnGroupKey);
+        SubscribeLocalEvent<WGCrewComponent, MobTraitsAppliedEvent>(OnTraitsApplied);
     }
+
+    private void OnTraitsApplied(Entity<WGCrewComponent> ent, ref MobTraitsAppliedEvent args)
+    {
+        ApplySkill(ent);
+    }
+
+    /// <summary>
+    /// Sets numob's values from the crewman's skill and kit: his miss chances, morale, whether and how often he treats
+    /// his own wounds mid-fight, how many of his crew go looking for a hostile none of them sees, and ammunition that
+    /// never runs out (<see cref="WGCrewComponent.InfiniteAmmo"/>).
+    /// </summary>
+    public void ApplySkill(Entity<WGCrewComponent> ent)
+    {
+        var skill = WGCrewSkills.Of(ent.Comp);
+        if (TryComp<MobAimComponent>(ent, out var aim))
+        {
+            aim.MissStart = skill.MissStart;
+            aim.MissEnd = skill.MissEnd;
+        }
+
+        if (TryComp<MobMoraleComponent>(ent, out var morale))
+            morale.Base = skill.Morale;
+
+        if (TryComp<MobItemUseComponent>(ent, out var use))
+        {
+            use.Treats = skill.FallsBack;
+            use.TreatGap = TreatGap;
+        }
+
+        if (TryComp<MobSquadComponent>(ent, out var squad))
+            squad.Hunters = Math.Max(1, skill.HuntParty);
+
+        if (TryComp<MobInventoryComponent>(ent, out var inventory))
+            inventory.Bottomless = ent.Comp.InfiniteAmmo;
+    }
+
+    /// <summary>The least time between a crewman's treatments of his own wounds mid-fight.</summary>
+    private static readonly TimeSpan TreatGap = TimeSpan.FromSeconds(60);
 
     /// <summary>Prefix that keeps a crew's group name apart from the faction names other mobs group by.</summary>
     public const string GroupPrefix = "crew:";
@@ -63,7 +104,6 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     private void OnStartup(Entity<WGCrewComponent> ent, ref ComponentStartup args)
     {
         EnsureComp<NumobComponent>(ent);
-        EnsureComp<NumobHostedComponent>(ent);
     }
 
     /// <summary>A crewman run by the AI counts as allies exactly those his own weapons would spare.</summary>
@@ -76,6 +116,8 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     /// <summary>Adds the hostiles the crew's sources name to the pass, then keeps only those the crew's rules let him engage.</summary>
     private void OnSenseHostiles(Entity<WGCrewComponent> ent, ref MobSenseHostilesEvent args)
     {
+        // Skill and kit are set by spawners after numob starts on him, so they are read again each pass.
+        ApplySkill(ent);
         var hostiles = args.Hostiles;
         _seen.Clear();
         _seen.UnionWith(hostiles);
@@ -107,15 +149,30 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         _engage.Clear();
         for (var i = hostiles.Count - 1; i >= 0; i--)
         {
-            if (!MayEngage(uid, hostiles[i], attack))
+            if (!Keep(uid, hostiles[i], attack, args.Held))
                 hostiles.RemoveAt(i);
         }
 
         var known = args.Known;
         for (var i = known.Count - 1; i >= 0; i--)
         {
-            if (!MayEngage(uid, known[i].Uid, attack))
+            if (!Keep(uid, known[i].Uid, attack, args.Held))
                 known.RemoveAt(i);
+        }
+    }
+
+    /// <summary>Whether numob keeps the hostile for this crewman, holding it when his rules only let him cover it.</summary>
+    private bool Keep(EntityUid uid, EntityUid target, EntityUid? attack, HashSet<EntityUid> held)
+    {
+        switch (Engage(uid, target, attack))
+        {
+            case WGCrewEngage.Engage:
+                return true;
+            case WGCrewEngage.Brace:
+                held.Add(target);
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -129,28 +186,14 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         if (uid != _passOwner || !TryComp<MobSensesComponent>(uid, out var senses))
             return;
 
+        // What his crewmates saw reaches him through numob's squad memory (MobSquadSystem); what the radio tells
+        // of is placed here, where the report put it.
         var attack = _commands.AttackTarget(uid);
         var now = args.Now;
-        if (Transform(uid).GridUid is { } grid)
-        {
-            var group = ent.Comp.Group;
-            foreach (var entry in args.Known)
-            {
-                if (entry.Visible)
-                    _alerts.ReportSeen(grid, group, entry.Uid, entry.Position);
-            }
-
-            foreach (var target in _alerts.GetSharedHostiles(grid, group))
-            {
-                if (target != attack && _engage.GetValueOrDefault(target)
-                    && _alerts.TryGetLastSeen(grid, group, target, out var at, out var when))
-                    _senses.Recall((uid, senses), target, at, when, now);
-            }
-        }
-
         foreach (var (target, until) in ent.Comp.RadioSightings)
         {
-            if (target == attack || now >= until || !_engage.GetValueOrDefault(target))
+            var engage = _engage.GetValueOrDefault(target);
+            if (target == attack || now >= until || engage == WGCrewEngage.No)
                 continue;
 
             // A sighting put on the crewman without a place, as a test or an admin might, is pinned where it stands now.
@@ -160,19 +203,19 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
                 ent.Comp.RadioSightingsAt[target] = heard;
             }
 
-            _senses.Recall((uid, senses), target, heard.At, heard.When, now);
+            _senses.Recall((uid, senses), target, heard.At, heard.When, now, engage == WGCrewEngage.Brace);
         }
     }
 
-    /// <summary>Whether the crewman may engage the hostile: the command's target, or one the crew's rules allow.</summary>
-    private bool MayEngage(EntityUid uid, EntityUid target, EntityUid? attack)
+    /// <summary>What the crewman does about the hostile: fights the command's target, else as the crew's rules say.</summary>
+    private WGCrewEngage Engage(EntityUid uid, EntityUid target, EntityUid? attack)
     {
         if (target == attack)
-            return true;
+            return WGCrewEngage.Engage;
 
         if (!_engage.TryGetValue(target, out var engage))
         {
-            engage = _weapons.CanEngage(uid, target);
+            engage = _weapons.Assess(uid, target);
             _engage[target] = engage;
         }
 

@@ -2,9 +2,10 @@
 # a command's move or hold, then work: the medic, kit, jobs, battle stations, a break, the way back to the post and
 # the duty the WGCrewDuty key names (WGCrewDutyCompound), down to idle. The planner replans every half second and
 # swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers and resume
-# their job afterwards. Every duty starts by holstering; the fight starts by drawing. Skilled crew also fall back to
-# patch wounds, throw grenades round a held corner and brace for a hostile they may not hunt (WGCrewSkills), and a
-# crew losing a boarding fight musters to hold and push together (WGCrewMusterSystem).
+# their job afterwards. Every duty starts by holstering; the fight starts by drawing. Numob's combat ducks, reloads,
+# treats wounds and throws grenades as the crewman's skill sets it (WGCrewNumobSystem.ApplySkill); skilled crew also
+# brace for a hostile they may not hunt, and a crew losing a boarding fight musters to hold and push together
+# (WGCrewMusterSystem).
 - type: htnCompound
   id: WGCrewCompound
   branches:
@@ -24,20 +25,17 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewGrabCompound
-  # Wounded in a fight: duck out of the hostile's sight and patch up (WGCrewFallBackSystem).
+  # His drawn gun is dry with nothing to load: back into its slot and the next best weapon out (numob's stow).
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
+    - !type:WGCrewMayFightPrecondition
+    - !type:MobReloadPrecondition
+      dry: true
+      stow: true
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewFallBackOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewFallBack
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPatchOperator
+      operator: !type:MobStowGunOperator
   # Nothing in hand or slot to fight with: a loaded gun from nearby, else something that swings (numob's item use).
   - preconditions:
     - !type:MobCommandPrecondition
@@ -58,7 +56,7 @@
     - !type:HTNCompoundTask
       task: WGNumobFindMeleeCompound
   # A fight his rules allow, or one an attack command sends him to even where they would not. Grenades round a held
-  # corner, reloads from loose or found ammo, and medicine are WGNumobCombatCompound's.
+  # corner, reloads (carried magazines included) and medicine are WGNumobCombatCompound's.
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
@@ -66,8 +64,6 @@
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGDrawWeaponOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:WGReloadOperator
     - !type:HTNCompoundTask
       task: WGNumobCombatCompound
   # A command to go somewhere or hold a place, between fights.
@@ -129,9 +125,13 @@
       task: WGCrewStationsCompound
   # A break: a snack or a drink from a machine, a seat, and the rubbish in a bin.
   - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewBreakCompound
   - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewReturnOperator
     - !type:HTNPrimitiveTask

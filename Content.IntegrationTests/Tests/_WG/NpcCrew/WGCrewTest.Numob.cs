@@ -72,7 +72,7 @@ public sealed partial class WGCrewTest
             (List<EntityUid> Hostiles, List<MobKnownHostile> Known) Sense()
             {
                 var args = new MobSenseHostilesEvent(new List<EntityUid> { outside },
-                    new List<MobKnownHostile> { new() { Uid = outside } });
+                    new List<MobKnownHostile> { new() { Uid = outside } }, new HashSet<EntityUid>());
                 SEntMan.EventBus.RaiseLocalEvent(hand, ref args);
                 return (args.Hostiles, args.Known);
             }
@@ -142,7 +142,7 @@ public sealed partial class WGCrewTest
             var known = xforms.GetMapCoordinates(target).Position;
             xforms.SetCoordinates(target, new EntityCoordinates(near, new Vector2(3.5f, 2.5f)));
             var senses = SEntMan.GetComponent<MobSensesComponent>(hand);
-            var args = new MobSenseHostilesEvent(new List<EntityUid>(), senses.Known);
+            var args = new MobSenseHostilesEvent(new List<EntityUid>(), senses.Known, new HashSet<EntityUid>());
             SEntMan.EventBus.RaiseLocalEvent(hand, ref args);
 
             var entry = senses.Known.Find(known => known.Uid == target);
@@ -259,8 +259,8 @@ public sealed partial class WGCrewTest
     }
 
     /// <summary>
-    /// The crew's weapon sweep leaves an attack command's target alone though the crew's rules would not fight it,
-    /// and still drops one they won't fight once the command is gone.
+    /// An attack command's target is the crewman's numob hostile though the crew's rules would not fight it, and
+    /// numob drops it once the command is gone.
     /// </summary>
     [Test]
     public async Task WeaponSweepKeepsTheOrderedTarget()
@@ -268,8 +268,7 @@ public sealed partial class WGCrewTest
         var home = await CreateDeck(new Vector2(220, 0), 5, gravity: true);
         var near = await CreateDeck(new Vector2(220, 7), 5, gravity: true);
         EntityUid hand = default, outside = default;
-        bool HasTarget() => SEntMan.GetComponent<HTNComponent>(hand).Blackboard
-            .TryGetValue<EntityUid>("Target", out var target, SEntMan) && target == outside;
+        bool HasTarget() => SEntMan.GetComponent<MobSensesComponent>(hand).Hostile == outside;
 
         await StayAwake(async () =>
         {
@@ -280,23 +279,21 @@ public sealed partial class WGCrewTest
                 Assert.That(Server.System<WGCrewWeaponSystem>().CanEngage(hand, outside), Is.False,
                     "Precondition: a crew starts nothing off its ship.");
 
-                // Only the sweep touches the target: his own planning is off.
-                var htn = SEntMan.GetComponent<HTNComponent>(hand);
-                htn.Enabled = false;
-                htn.Blackboard.SetValue("Target", outside);
+                // Only his senses run: his planning is off, so he stays put.
+                SEntMan.GetComponent<HTNComponent>(hand).Enabled = false;
                 Assert.That(Server.System<MobCommandSystem>().Command(hand, MobCommand.Attack(outside)), Is.True);
             });
 
             await RunTicks(60);
             await Server.WaitAssertion(() =>
             {
-                Assert.That(SEntMan.HasComponent<ActiveNPCComponent>(hand), Is.True, "Precondition: the sweep runs on him.");
-                Assert.That(HasTarget(), Is.True, "the sweep dropped the target of an attack command");
+                Assert.That(SEntMan.HasComponent<ActiveNPCComponent>(hand), Is.True, "Precondition: his senses run.");
+                Assert.That(HasTarget(), Is.True, "the target of an attack command was dropped");
                 Server.System<MobCommandSystem>().Clear(hand);
             });
 
             await RunTicks(60);
-            await Server.WaitAssertion(() => Assert.That(HasTarget(), Is.False, "the sweep kept a target the crew won't fight"));
+            await Server.WaitAssertion(() => Assert.That(HasTarget(), Is.False, "numob kept a target the crew won't fight"));
         });
     }
 
@@ -429,7 +426,7 @@ public sealed partial class WGCrewTest
         {
             var hand = ConvoyCrew(deck, "WGCrewDeckhand", "aim", new Vector2(1.5f));
             SEntMan.GetComponent<WGCrewComponent>(hand).Skill = WGCrewSkill.Green;
-            SEntMan.EnsureComponent<NPCRangedCombatComponent>(hand);
+            Server.System<MobSensesSystem>().Refresh(hand, SEntMan.GetComponent<MobSensesComponent>(hand));
             var aim = SEntMan.GetComponent<MobAimComponent>(hand);
             var green = WGCrewSkills.Of(WGCrewSkill.Green);
             Assert.That(aim.MissStart, Is.EqualTo(green.MissStart));

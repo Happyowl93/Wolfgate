@@ -81,6 +81,10 @@ public sealed partial class MobReloadOperator : MobOperator
             }
         }
 
+        // The gun itself on the blackboard: a bottomless mob refills it, any other racks it.
+        if (item == gun && _inventory.NeedsAmmo(gun) && _inventory.RefillBottomless(owner, gun))
+            _ai.Log(owner, MobDecisionKind.Reload, null, 0f);
+
         _inventory.Ready(owner, gun);
         return HTNOperatorStatus.Finished;
     }

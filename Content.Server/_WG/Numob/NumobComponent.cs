@@ -78,11 +78,11 @@ public sealed partial class NumobComponent : Component
 
     /// <summary>How many times the mob made each kind of decision.</summary>
     [ViewVariables]
-    public Dictionary<MobDecisionKind, int> Counts = new();
+    public Dictionary<string, int> Counts = new();
 }
 
-/// <summary>One entry in a mob's decision log.</summary>
-public record struct MobDecision(TimeSpan At, MobDecisionKind Kind, Vector2 Position, float Score)
+/// <summary>One entry in a mob's decision log; an empty slot has no kind.</summary>
+public record struct MobDecision(TimeSpan At, string? Kind, Vector2 Position, float Score)
 {
     public override string ToString()
     {
@@ -90,7 +90,11 @@ public record struct MobDecision(TimeSpan At, MobDecisionKind Kind, Vector2 Posi
     }
 }
 
-/// <summary>The kinds of decision a mob logs. The pick and fail entries follow the order of CoverPointMode.</summary>
+/// <summary>
+/// The decisions numob itself logs, by name. Another module logs its own under a name of its choosing through
+/// <see cref="NumobSystem.Log(EntityUid, string, Robust.Shared.Map.MapCoordinates?, float)"/>, without adding here.
+/// The pick and fail entries follow the order of CoverPointMode.
+/// </summary>
 public enum MobDecisionKind : byte
 {
     None,

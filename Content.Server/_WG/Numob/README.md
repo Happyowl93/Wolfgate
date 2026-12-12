@@ -57,6 +57,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobInHazardPrecondition.cs`](HTN/Preconditions/MobInHazardPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobJobPrecondition.cs`](HTN/Preconditions/MobJobPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobLurkPrecondition.cs`](HTN/Preconditions/MobLurkPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobMayTreatPrecondition.cs`](HTN/Preconditions/MobMayTreatPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMeleeAllowedPrecondition.cs`](HTN/Preconditions/MobMeleeAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobMoralePrecondition.cs`](HTN/Preconditions/MobMoralePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobNeedsCoverPrecondition.cs`](HTN/Preconditions/MobNeedsCoverPrecondition.cs)
@@ -89,6 +90,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs`](HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemBaseOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemBaseOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs)
@@ -188,8 +190,12 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobSearchComponent.cs`](MobSearchComponent.cs)
 - [`Content.Server/_WG/Numob/MobSearchSystem.cs`](MobSearchSystem.cs)
 - [`Content.Server/_WG/Numob/MobSensesComponent.cs`](MobSensesComponent.cs)
+- [`Content.Server/_WG/Numob/MobSensesSystem.Alerts.cs`](MobSensesSystem.Alerts.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.cs`](MobSensesSystem.cs)
+- [`Content.Server/_WG/Numob/MobSensesSystem.FireLine.cs`](MobSensesSystem.FireLine.cs)
 - [`Content.Server/_WG/Numob/MobSensesSystem.Perception.cs`](MobSensesSystem.Perception.cs)
+- [`Content.Server/_WG/Numob/MobSensesSystem.Refresh.cs`](MobSensesSystem.Refresh.cs)
+- [`Content.Server/_WG/Numob/MobSensesSystem.Stimuli.cs`](MobSensesSystem.Stimuli.cs)
 - [`Content.Server/_WG/Numob/MobSquadComponent.cs`](MobSquadComponent.cs)
 - [`Content.Server/_WG/Numob/MobSquadSystem.cs`](MobSquadSystem.cs)
 - [`Content.Server/_WG/Numob/MobSquadSystem.Groups.cs`](MobSquadSystem.Groups.cs)
@@ -203,14 +209,12 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobWindowCareComponent.cs`](MobWindowCareComponent.cs)
 - [`Content.Server/_WG/Numob/MobWindowCareSystem.cs`](MobWindowCareSystem.cs)
 - [`Content.Server/_WG/Numob/NPCCombatSystem.Numob.cs`](NPCCombatSystem.Numob.cs)
-- [`Content.Server/_WG/Numob/NPCSteeringSystem.Numob.cs`](NPCSteeringSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NumobCommand.cs`](NumobCommand.cs)
 - [`Content.Server/_WG/Numob/NumobComponent.cs`](NumobComponent.cs)
 - [`Content.Server/_WG/Numob/NumobConvertMapComponent.cs`](NumobConvertMapComponent.cs)
 - [`Content.Server/_WG/Numob/NumobDebugSystem.cs`](NumobDebugSystem.cs)
 - [`Content.Server/_WG/Numob/NumobDemoCommand.cs`](NumobDemoCommand.cs)
 - [`Content.Server/_WG/Numob/NumobEvents.cs`](NumobEvents.cs)
-- [`Content.Server/_WG/Numob/NumobHostedComponent.cs`](NumobHostedComponent.cs)
 - [`Content.Server/_WG/Numob/NumobRequirementsSystem.cs`](NumobRequirementsSystem.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Allies.cs`](NumobSystem.Allies.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.cs`](NumobSystem.cs)
@@ -218,6 +222,13 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/NumobSystem.Hurt.cs`](NumobSystem.Hurt.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Points.cs`](NumobSystem.Points.cs)
 - [`Content.Server/_WG/Numob/PathfindingSystem.Hazards.cs`](PathfindingSystem.Hazards.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Access.cs`](Steering/NPCSteeringSystem.Access.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Hazard.cs`](Steering/NPCSteeringSystem.Hazard.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Numob.cs`](Steering/NPCSteeringSystem.Numob.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Shove.cs`](Steering/NPCSteeringSystem.Shove.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Unstick.cs`](Steering/NPCSteeringSystem.Unstick.cs)
+- [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Walk.cs`](Steering/NPCSteeringSystem.Walk.cs)
+- [`Content.Server/_WG/Numob/Steering/PathfindingSystem.Shove.cs`](Steering/PathfindingSystem.Shove.cs)
 
 ### Shared
 
@@ -304,15 +315,41 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.Client/Entry/EntryPoint.cs`](../../../Content.Client/Entry/EntryPoint.cs): numob prototypes are server-only
 - [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs): tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
-- [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs): opt-in paths pay extra to cross a hazard such as lava
-- [`Content.Server/NPC/Pathfinding/PathfindingSystem.cs`](../../NPC/Pathfinding/PathfindingSystem.cs): opt-in NPCs route round hazards such as lava.
+- [`Content.Server/NPC/Pathfinding/PathfindingSystem.Common.cs`](../../NPC/Pathfinding/PathfindingSystem.Common.cs)
+  - opt-in paths pay extra to cross a hazard such as lava
+  - access-aware NPCs may plan through readers and check permission at the door.
+  - a loose crate costs a shove, so shoving NPCs go round it when they can.
+- [`Content.Server/NPC/Pathfinding/PathfindingSystem.cs`](../../NPC/Pathfinding/PathfindingSystem.cs)
+  - opt-in NPCs try their access before prying doors.
+  - opt-in NPCs shove loose crates off their path.
+  - opt-in NPCs route round hazards such as lava.
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.Grid.cs`](../../NPC/Pathfinding/PathfindingSystem.Grid.cs)
   - anchored hazards such as lava
+  - whether only loose crates block this point
+  - one solid thing that is not a loose crate rules out shoving
+  - mark points held only by loose crates; flags carry over between points, this must not
   - a hazard tile keeps its flag on every point, for opt-in routes
-- [`Content.Server/NPC/Pathfinding/PathFlags.cs`](../../NPC/Pathfinding/PathFlags.cs): opt-in, hazard tiles such as lava cost more so the path goes round them.
-- [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs): numob mobs, crew included, miss by MobAim.
-- [`Content.Server/NPC/Systems/NPCSteeringSystem.cs`](../../NPC/Systems/NPCSteeringSystem.cs): mobs on a quiet search walk
+  - per-point flags
+- [`Content.Server/NPC/Pathfinding/PathFlags.cs`](../../NPC/Pathfinding/PathFlags.cs)
+  - can we shove a loose crate out of the way.
+  - opt-in, hazard tiles such as lava cost more so the path goes round them.
+- [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs)
+  - no shooting while Downed, crit, stunned or asleep
+  - numob mobs, crew included, miss by MobAim.
+  - mobs pull a semi-automatic's trigger at a person's pace
+- [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs)
+  - a loose crate on the node is shoved, not walked into
+  - compare both bodies for every NPC; the engine helper reads the first fixtures twice.
+  - hazard-aware mobs out of a fight hold short of a tile that would hurt them
+  - stop blended input while access-aware NPCs settle at an obstacle.
+  - stuck mobs stop short of a held spot or step aside, as a repath runs back into the same body
+  - a mob stepping aside reaches that tile before a repath
+- [`Content.Server/NPC/Systems/NPCSteeringSystem.cs`](../../NPC/Systems/NPCSteeringSystem.cs)
+  - the mob may have been walking past a puddle or on a search
+  - mobs walk past a slippery puddle and on a quiet search
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Obstacles.cs`](../../NPC/Systems/NPCSteeringSystem.Obstacles.cs)
+  - shoving NPCs push a loose crate off their path
+  - open authorized doors through normal interaction before considering prying.
   - attack with the weapon the component is on, a held one failed the owner check
   - mobs with window care don't smash a window that would vent the room
   - attack with the weapon the component is on

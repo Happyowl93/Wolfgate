@@ -23,6 +23,8 @@
   root: WGCrewCompound
   # The crew fight only through numob's combat, so they keep it with the cvar off.
   always: true
+  # NpcCrew spawns and owns its crews; the numob demo leaves them be.
+  demoKeep: true
   traits:
   - CrewBody
   - Soldier

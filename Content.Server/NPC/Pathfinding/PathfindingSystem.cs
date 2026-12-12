@@ -462,12 +462,12 @@ namespace Content.Server.NPC.Pathfinding
         {
             var flags = PathFlags.None;
 
-            // WOLFGATE(NpcCrew) START: opt-in NPCs try their access before prying doors.
+            // WOLFGATE(Numob) START: opt-in NPCs try their access before prying doors.
             if (blackboard.TryGetValue<bool>("NavAccess", out var access, EntityManager) && access)
                 flags |= PathFlags.Access;
             // WOLFGATE END
 
-            // WOLFGATE(NpcCrew) START: opt-in NPCs shove loose crates off their path.
+            // WOLFGATE(Numob) START: opt-in NPCs shove loose crates off their path.
             if (blackboard.TryGetValue<bool>("NavShove", out var shove, EntityManager) && shove)
                 flags |= PathFlags.Shoving;
             // WOLFGATE END

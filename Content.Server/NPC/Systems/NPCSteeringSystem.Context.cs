@@ -56,8 +56,8 @@ public sealed partial class NPCSteeringSystem
             return true;
         }
 
-        // WOLFGATE(NpcCrew): a loose crate on the node is shoved, not walked into
-        if (IsCrewShoveBlocked(uid, steering, node))
+        // WOLFGATE(Numob): a loose crate on the node is shoved, not walked into
+        if (IsMobShoveBlocked(uid, steering, node))
             return false;
 
         // TODO: Ideally for "FreeSpace" we check all entities on the tile and build flags dynamically (pathfinder refactor in future).
@@ -72,9 +72,9 @@ public sealed partial class NPCSteeringSystem
 
             foreach (var intersecting in ents)
             {
-                // WOLFGATE(NpcCrew) START: compare both bodies for every NPC; the engine helper reads the first fixtures twice.
+                // WOLFGATE(Numob) START: compare both bodies for every NPC; the engine helper reads the first fixtures twice.
                 // if (!_physics.IsCurrentlyHardCollidable((uid, fixtures, physics), intersecting))
-                if (!IsCrewObstacleCollidable(uid, intersecting))
+                if (!IsObstacleCollidable(uid, intersecting))
                 // WOLFGATE END
                 {
                     continue;
@@ -197,8 +197,8 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        // WOLFGATE(NpcCrew) START: crew out of a fight hold short of a burning tile rather than walk through the fire
-        if (!directMove && IsCrewFireAhead(uid, targetCoordinates))
+        // WOLFGATE(Numob) START: hazard-aware mobs out of a fight hold short of a tile that would hurt them
+        if (!directMove && IsMobHazardAhead(uid, targetCoordinates))
         {
             steering.Status = SteeringStatus.NoPath;
             return false;
@@ -239,7 +239,7 @@ public sealed partial class NPCSteeringSystem
                 ResetStuck(steering, ourCoordinates);
                 SteeringObstacleStatus status;
 
-                // WOLFGATE(NpcCrew) START: stop blended input while access-aware crew settle at an obstacle.
+                // WOLFGATE(Numob) START: stop blended input while access-aware NPCs settle at an obstacle.
                 if ((steering.Flags & PathFlags.Access) != 0x0)
                     moveMultiplier = 0f;
                 // WOLFGATE END
@@ -331,8 +331,8 @@ public sealed partial class NPCSteeringSystem
                 // and I don't want to spam grafana even harder than it gets spammed rn.
                 Log.Debug($"NPC {ToPrettyString(uid)} found stuck at {ourCoordinates}");
                 needsPath = true;
-                // WOLFGATE(NpcCrew): stuck crew stop short of a held spot or step aside, as a repath runs back into the same body
-                if (TryUnstickCrew(uid, steering, xform, direction, targetDistance))
+                // WOLFGATE(Numob): stuck mobs stop short of a held spot or step aside, as a repath runs back into the same body
+                if (TryUnstickMob(uid, steering, xform, direction, targetDistance))
                     return true;
 
                 if (stuckTime.TotalSeconds > maxStuckTime * 3)
@@ -466,7 +466,7 @@ public sealed partial class NPCSteeringSystem
             return;
         }
 
-        if (IsCrewSidestepping(uid, steering)) // WOLFGATE(NpcCrew): a crewman stepping aside reaches that tile before a repath
+        if (IsMobSidestepping(uid, steering)) // WOLFGATE(Numob): a mob stepping aside reaches that tile before a repath
             return;
 
         if (!needsPath && steering.CurrentPath.Count > 0)

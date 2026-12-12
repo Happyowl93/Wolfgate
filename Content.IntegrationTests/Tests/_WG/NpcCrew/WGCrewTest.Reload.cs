@@ -11,9 +11,11 @@ using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Storage;
 using Content.Shared.Wieldable.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
@@ -21,6 +23,26 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>
+    /// Numob's reload as its operators run it on a crewman: load ammo he carries into the drawn gun and ready it, or
+    /// stow a dry gun (the crew's holster, which draws the next loaded weapon). True when the gun was loaded.
+    /// </summary>
+    private bool NumobReload(EntityUid crew)
+    {
+        var inventory = Server.System<MobInventorySystem>();
+        var weapons = Server.System<WGCrewWeaponSystem>();
+        var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+        if (inventory.TryFindAmmo(crew, gun, out var item))
+        {
+            return (item == gun || inventory.Load((crew, SEntMan.GetComponent<MobInventoryComponent>(crew)), gun, item))
+                && weapons.TryReady(crew);
+        }
+
+        if (inventory.CanStowGun(crew))
+            inventory.StowGun(crew);
+        return false;
+    }
+
     /// <summary>A loaded magazine with an empty chamber is racked and can supply a real shot.</summary>
     [TestCase(false)]
     [TestCase(true)]
@@ -39,7 +61,7 @@ public sealed partial class WGCrewTest
             if (slots.TryEject(gun, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun), Is.GreaterThan(0));
-            Assert.That(weapons.TryReloadOrSwitch(mob), Is.True);
+            Assert.That(weapons.TryReady(mob), Is.True);
             var shot = new TakeAmmoEvent(1, new List<(EntityUid? Entity, IShootable Shootable)>(),
                 SEntMan.GetComponent<TransformComponent>(mob).Coordinates, mob);
             SEntMan.EventBus.RaiseLocalEvent(gun, shot);
@@ -47,7 +69,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A spent case left in the chamber counts as no round; the crew's reload racks it out for a live one.</summary>
+    /// <summary>A spent case left in the chamber counts as no round; readying the gun racks it out for a live one.</summary>
     [Test]
     public async Task CrewRacksSpentChamber()
     {
@@ -71,7 +93,7 @@ public sealed partial class WGCrewTest
 
             Assert.That(guns.GetAmmo(gun), Is.EqualTo(count.Count - 1), "The spent case counted as a round.");
             Assert.That(guns.IsEmpty(gun), Is.True, "A spent chamber needs racking before the gun fires.");
-            Assert.That(weapons.TryReloadOrSwitch(mob), Is.True);
+            Assert.That(weapons.TryReady(mob), Is.True);
             var bolt = SEntMan.GetComponent<ChamberMagazineAmmoProviderComponent>(gun);
             Assert.That(chamber.Item, Is.Not.Null.And.Not.EqualTo(spent), $"The spent case was not racked out of {SEntMan.ToPrettyString(gun)} (bolt {bolt.BoltClosed}, can rack {bolt.CanRack}).");
             Assert.That(SEntMan.GetComponent<CartridgeAmmoComponent>(chamber.Item!.Value).Spent, Is.False);
@@ -110,15 +132,13 @@ public sealed partial class WGCrewTest
                         SEntMan.DeleteEntity(item.Value);
                 }
             }
-            var loaded = weapons.TryReloadOrSwitch(crew);
+            var loaded = NumobReload(crew);
             var drawn = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn;
             if (spare)
             {
                 Assert.That(loaded, Is.True);
                 Assert.That(drawn, Is.EqualTo(original));
                 Assert.That(Server.System<MobInventorySystem>().GetAmmo(original), Is.GreaterThan(0));
-                Assert.That(inventory.TryGetSlotEntity(crew, marine ? "pocket1" : "pocket2", out _), Is.False,
-                    "The pocket's magazine goes before the webbing's.");
             }
             else if (marine)
             {
@@ -130,7 +150,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A wielded rifle with a spent magazine in it reloads from a pocket and stays wielded; the spent magazine takes the pocket.</summary>
+    /// <summary>A wielded rifle with a spent magazine in it reloads from a pocket and stays wielded; the spent magazine is put away.</summary>
     [Test]
     public async Task WieldedRifleReloadsFromAPocket()
     {
@@ -159,17 +179,18 @@ public sealed partial class WGCrewTest
             Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var spare) && Server.System<MobInventorySystem>().GetAmmo(spare.Value) > 0, Is.True,
                 "Precondition: a loaded spare in the first pocket.");
 
-            Assert.That(weapons.TryReloadOrSwitch(crew), Is.True);
+            Assert.That(NumobReload(crew), Is.True);
             Assert.That(slot.Item, Is.EqualTo(spare));
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
             Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
-            Assert.That(inventory.TryGetSlotEntity(crew, "pocket1", out var pocket) && pocket == spent, Is.True,
-                "The spent magazine takes the spare's pocket.");
+            Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(spent), Is.True,
+                "The spent magazine is put away, not dropped.");
+            Assert.That(Server.System<SharedHandsSystem>().IsHolding(crew, spent), Is.False);
         });
     }
 
-    /// <summary>With his pocket empty a marine reloads from the webbing on his belt, and the spent magazine goes back into it.</summary>
+    /// <summary>With his pocket empty a marine reloads from the webbing on his belt, and the spent magazine is put away.</summary>
     [Test]
     public async Task CrewReloadFromWebbing()
     {
@@ -202,12 +223,13 @@ public sealed partial class WGCrewTest
             var before = Loaded();
             Assert.That(before, Is.GreaterThan(1), "Precondition: rifle magazines in the webbing.");
 
-            Assert.That(weapons.TryReloadOrSwitch(crew), Is.True);
+            Assert.That(NumobReload(crew), Is.True);
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
             Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
             Assert.That(Loaded(), Is.EqualTo(before - 1), "One magazine left the webbing.");
-            Assert.That(stowed.Contains(spent), Is.True, "The spent magazine goes back into the webbing.");
+            Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(spent), Is.True,
+                "The spent magazine is put away, not dropped.");
         });
     }
 }

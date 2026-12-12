@@ -56,6 +56,10 @@ public sealed partial class MobAimComponent : Component
     [DataField]
     public float SuppressedPenalty = 0.3f;
 
+    /// <summary>Least seconds between semi-automatic shots, so a pistol isn't fired at its full rate. 0 for the gun's own rate.</summary>
+    [DataField]
+    public float SemiAutoInterval;
+
     /// <summary>Fewest shots in a burst.</summary>
     [DataField]
     public int BurstMin = 2;

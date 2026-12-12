@@ -1462,10 +1462,10 @@
       "numob": true,
       "fields": [
         {
-          "name": "refill",
-          "member": "Refill",
+          "name": "rejectUntaken",
+          "member": "RejectUntaken",
           "type": "bool",
-          "default": false
+          "default": true
         },
         {
           "name": "key",
@@ -1478,6 +1478,12 @@
           "member": "CoordinatesKey",
           "type": "string",
           "default": "ItemCoordinates"
+        },
+        {
+          "name": "refill",
+          "member": "Refill",
+          "type": "bool",
+          "default": false
         }
       ],
       "keys": [
@@ -1598,6 +1604,24 @@
       "numob": true,
       "fields": [
         {
+          "name": "rejectUntaken",
+          "member": "RejectUntaken",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
           "name": "whitelist",
           "member": "Whitelist",
           "type": "other",
@@ -1627,12 +1651,6 @@
         {
           "name": "checkUse",
           "member": "CheckUse",
-          "type": "bool",
-          "default": true
-        },
-        {
-          "name": "rejectUntaken",
-          "member": "RejectUntaken",
           "type": "bool",
           "default": true
         },
@@ -1668,18 +1686,6 @@
             "Radio"
           ],
           "default": null
-        },
-        {
-          "name": "key",
-          "member": "Key",
-          "type": "string",
-          "default": "Item"
-        },
-        {
-          "name": "coordinatesKey",
-          "member": "CoordinatesKey",
-          "type": "string",
-          "default": "ItemCoordinates"
         }
       ],
       "keys": [
@@ -1698,93 +1704,73 @@
       "requiresWhen": [
         {
           "when": {
+            "rejectUntaken": false,
             "sources": "None",
-            "checkUse": false,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": []
         },
         {
           "when": {
-            "sources": "Held",
-            "checkUse": false,
-            "rejectUntaken": false
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Worn",
-            "checkUse": false,
-            "rejectUntaken": false
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Carried",
-            "checkUse": false,
-            "rejectUntaken": false
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Ground",
-            "checkUse": false,
-            "rejectUntaken": false
-          },
-          "requires": [
-            "MobItemUse"
-          ]
-        },
-        {
-          "when": {
-            "sources": "All",
-            "checkUse": false,
-            "rejectUntaken": false
-          },
-          "requires": [
-            "MobItemUse"
-          ]
-        },
-        {
-          "when": {
+            "rejectUntaken": true,
             "sources": "None",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": false,
             "sources": "Held",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Held",
+            "checkUse": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Worn",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Worn",
+            "checkUse": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Carried",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Carried",
+            "checkUse": false
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Ground",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": [
             "MobItemUse"
@@ -1792,9 +1778,19 @@
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Ground",
+            "checkUse": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "All",
-            "checkUse": true,
-            "rejectUntaken": false
+            "checkUse": false
           },
           "requires": [
             "MobItemUse"
@@ -1802,93 +1798,83 @@
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "All",
+            "checkUse": false
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "None",
-            "checkUse": false,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": []
         },
         {
           "when": {
-            "sources": "Held",
-            "checkUse": false,
-            "rejectUntaken": true
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Worn",
-            "checkUse": false,
-            "rejectUntaken": true
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Carried",
-            "checkUse": false,
-            "rejectUntaken": true
-          },
-          "requires": []
-        },
-        {
-          "when": {
-            "sources": "Ground",
-            "checkUse": false,
-            "rejectUntaken": true
-          },
-          "requires": [
-            "MobItemUse"
-          ]
-        },
-        {
-          "when": {
-            "sources": "All",
-            "checkUse": false,
-            "rejectUntaken": true
-          },
-          "requires": [
-            "MobItemUse"
-          ]
-        },
-        {
-          "when": {
+            "rejectUntaken": true,
             "sources": "None",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": false,
             "sources": "Held",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Held",
+            "checkUse": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Worn",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Worn",
+            "checkUse": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Carried",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": []
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Carried",
+            "checkUse": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "Ground",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
           },
           "requires": [
             "MobItemUse"
@@ -1896,9 +1882,29 @@
         },
         {
           "when": {
+            "rejectUntaken": true,
+            "sources": "Ground",
+            "checkUse": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": false,
             "sources": "All",
-            "checkUse": true,
-            "rejectUntaken": true
+            "checkUse": true
+          },
+          "requires": [
+            "MobItemUse"
+          ]
+        },
+        {
+          "when": {
+            "rejectUntaken": true,
+            "sources": "All",
+            "checkUse": true
           },
           "requires": [
             "MobItemUse"
@@ -2706,6 +2712,16 @@
       "keys": [],
       "requires": [
         "MobLurk"
+      ]
+    },
+    "MobMayTreatPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMayTreatPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobItemUse"
       ]
     },
     "MobMeleeAllowedPrecondition": {
@@ -4745,6 +4761,12 @@
           "member": "Timeout",
           "type": "float",
           "default": 10
+        },
+        {
+          "name": "treat",
+          "member": "Treat",
+          "type": "bool",
+          "default": false
         }
       ],
       "keys": [
@@ -6181,17 +6203,6 @@
         "WGCrew"
       ]
     },
-    "WGCrewFallBackOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewFallBackOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "MobCover",
-        "WGCrew"
-      ]
-    },
     "WGCrewFindKitOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewFindKitOperator",
@@ -6257,16 +6268,6 @@
     "WGCrewOnBreakPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewOnBreakPrecondition",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewPatchOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewPatchOperator",
       "numob": false,
       "fields": [],
       "keys": [],
@@ -6648,16 +6649,6 @@
         }
       ],
       "requires": []
-    },
-    "WGReloadOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGReloadOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
     },
     "WGSkirmishOperator": {
       "kind": "operator",

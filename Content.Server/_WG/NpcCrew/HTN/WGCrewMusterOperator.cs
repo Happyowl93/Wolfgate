@@ -43,7 +43,7 @@ public sealed partial class WGCrewMusterOperator : HTNOperator
         base.Startup(blackboard);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         _weapons.TryDraw(owner);
-        _weapons.TryReloadOrSwitch(owner);
+        _weapons.TryReady(owner);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

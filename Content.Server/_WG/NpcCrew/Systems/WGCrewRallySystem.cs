@@ -32,6 +32,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a rally gives a crewman with no attack memory.</summary>
     public const string AggroOwner = "crew-rally";
@@ -168,11 +169,17 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         }
     }
 
-    /// <summary>Has a crewman remember a hostile as his own attacker.</summary>
+    /// <summary>Has a crewman remember a hostile as his own attacker, and tells his senses where it is now.</summary>
     private void Turn(EntityUid uid, EntityUid hostile)
     {
         if (hostile == uid)
             return;
+
+        if (TryComp<MobSensesComponent>(uid, out var senses))
+        {
+            var now = _timing.CurTime;
+            _senses.Recall((uid, senses), hostile, Transform(hostile).Coordinates, now, now);
+        }
 
         if (TryComp<NPCRetaliationComponent>(uid, out var retaliation))
         {

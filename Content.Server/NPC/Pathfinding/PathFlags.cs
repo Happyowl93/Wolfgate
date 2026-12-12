@@ -30,7 +30,7 @@ public enum PathFlags : byte
     /// </summary>
     Interact = 1 << 4,
 
-    // WOLFGATE(NpcCrew): can we shove a loose crate out of the way.
+    // WOLFGATE(Numob): can we shove a loose crate out of the way.
     Shoving = 1 << 5,
 
     // WOLFGATE(Numob): opt-in, hazard tiles such as lava cost more so the path goes round them.

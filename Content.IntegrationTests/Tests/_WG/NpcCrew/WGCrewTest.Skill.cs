@@ -21,7 +21,6 @@ public sealed partial class WGCrewTest
         {
             Assert.That(levels[i].MissStart, Is.LessThanOrEqualTo(levels[i - 1].MissStart));
             Assert.That(levels[i].MissEnd, Is.LessThanOrEqualTo(levels[i - 1].MissEnd));
-            Assert.That(levels[i].ShootDelay, Is.LessThanOrEqualTo(levels[i - 1].ShootDelay));
             Assert.That(levels[i].GunneryError, Is.LessThanOrEqualTo(levels[i - 1].GunneryError));
             Assert.That(levels[i].Leading, Is.GreaterThanOrEqualTo(levels[i - 1].Leading));
             Assert.That(levels[i].Handling, Is.GreaterThanOrEqualTo(levels[i - 1].Handling));

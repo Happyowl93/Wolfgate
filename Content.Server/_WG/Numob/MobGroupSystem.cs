@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Shared.GameTicking;
 using Content.Shared.NPC.Components;
 using Robust.Shared.Timing;
@@ -158,9 +157,15 @@ public sealed class MobGroupSystem : EntitySystem
         if (TerminatingOrDeleted(uid))
             return false;
 
-        var name = TryComp<NpcFactionMemberComponent>(uid, out var member) && member.Factions.Count > 0
-            ? member.Factions.Select(faction => faction.Id).Min()!
-            : string.Empty;
+        var name = string.Empty;
+        if (TryComp<NpcFactionMemberComponent>(uid, out var member))
+        {
+            foreach (var faction in member.Factions)
+            {
+                if (name.Length == 0 || string.Compare(faction.Id, name, StringComparison.CurrentCulture) < 0)
+                    name = faction.Id;
+            }
+        }
         var grid = CompOrNull<MobLeashComponent>(uid)?.HomeGrid ?? Transform(uid).GridUid ?? EntityUid.Invalid;
         var ev = new MobGroupKeyEvent(grid, name);
         RaiseLocalEvent(uid, ref ev);

@@ -4,6 +4,7 @@ using Content.Shared.Chat;
 using Content.Shared.Damage;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using System.Numerics;
 using Robust.Shared.Map;
@@ -28,21 +29,50 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan LeaderInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan AssessInterval = TimeSpan.FromSeconds(0.25);
 
     private const string SurrenderEmote = "WGNumobSurrender";
 
     private readonly HashSet<Entity<MobMoraleComponent>> _nearby = new();
+    private readonly HashSet<Entity<MobLeaderComponent>> _leaders = new();
     private float _deathRange;
+    private float _leaderRange;
 
     public override void Initialize()
     {
         base.Initialize();
 
         SubscribeLocalEvent<MobMoraleComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<MobLeaderComponent, ComponentStartup>(OnLeaderStartup);
         SubscribeLocalEvent<MobMoraleComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobMoraleComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobMoraleComponent, MobNearMissEvent>(OnNearMiss);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
+
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+    }
+
+    /// <summary>Reassesses each awake mob's morale on its own clock, so preconditions only read the state.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobMoraleComponent, ActiveNPCComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out var morale, out _, out var ai))
+        {
+            if (!ai.Live || now < morale.NextAssess)
+                continue;
+
+            morale.NextAssess = now + AssessInterval;
+            Reassess(uid, morale);
+        }
+    }
+
+    private void OnLeaderStartup(Entity<MobLeaderComponent> ent, ref ComponentStartup args)
+    {
+        _leaderRange = MathF.Max(_leaderRange, ent.Comp.Range);
     }
 
     private void OnStartup(Entity<MobMoraleComponent> ent, ref ComponentStartup args)
@@ -210,15 +240,18 @@ public sealed partial class MobMoraleSystem : EntitySystem
     /// <summary>The largest steady bonus of a living friendly leader in range.</summary>
     private float GetSteady(EntityUid uid)
     {
+        if (_leaderRange <= 0f)
+            return 0f;
+
         var steady = 0f;
         var own = _transform.GetMapCoordinates(uid);
-        var query = EntityQueryEnumerator<MobLeaderComponent, TransformComponent>();
-        while (query.MoveNext(out var other, out var leader, out var xform))
+        _leaders.Clear();
+        _lookup.GetEntitiesInRange(own, _leaderRange, _leaders);
+        foreach (var (other, leader) in _leaders)
         {
             if (other == uid
                 || leader.Steady <= steady
-                || xform.MapID != own.MapId
-                || (_transform.GetWorldPosition(xform) - own.Position).Length() > leader.Range
+                || (_transform.GetMapCoordinates(other).Position - own.Position).Length() > leader.Range
                 || !_mobState.IsAlive(other)
                 || !_ai.IsAlly(uid, other))
                 continue;
@@ -226,6 +259,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             steady = leader.Steady;
         }
 
+        _leaders.Clear();
         return steady;
     }
 
@@ -235,15 +269,28 @@ public sealed partial class MobMoraleSystem : EntitySystem
         return TryComp<MobMoraleComponent>(uid, out var morale) ? GetSuppression(morale, _timing.CurTime) : 0f;
     }
 
-    /// <summary>Recomputes the mob's morale and returns its state, held for at least its minimum time.</summary>
+    /// <summary>The mob's morale state as last assessed. Changes nothing, so preconditions may call it.</summary>
     public MobMoraleState GetState(EntityUid uid)
     {
-        if (!TryComp<MobMoraleComponent>(uid, out var morale))
-            return MobMoraleState.Steady;
+        return TryComp<MobMoraleComponent>(uid, out var morale) ? morale.State : MobMoraleState.Steady;
+    }
 
+    /// <summary>Recomputes the mob's morale and returns its state, held for at least its minimum time.</summary>
+    public MobMoraleState Reassess(EntityUid uid)
+    {
+        return TryComp<MobMoraleComponent>(uid, out var morale) ? Reassess(uid, morale) : MobMoraleState.Steady;
+    }
+
+    private MobMoraleState Reassess(EntityUid uid, MobMoraleComponent morale)
+    {
+        var previous = morale.State;
         var state = Evaluate(uid, morale);
         if (state >= MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
             morale.FleeFrom = _ai.Anchor(threat);
+
+        // A new state is planned on at once, as a sensed hostile is.
+        if (state != previous && TryComp<MobSensesComponent>(uid, out var senses))
+            senses.Rethink = true;
 
         return state;
     }

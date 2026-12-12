@@ -14,7 +14,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     private MobBarkSystem _bark = default!;
-    private MobCoverSystem _cover = default!;
+    private MobErrandSystem _errands = default!;
     private MobSquadSystem _squad = default!;
     private SharedMapSystem _map = default!;
 
@@ -36,7 +36,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
     {
         base.Initialize(sysManager);
         _bark = sysManager.GetEntitySystem<MobBarkSystem>();
-        _cover = sysManager.GetEntitySystem<MobCoverSystem>();
+        _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _map = sysManager.GetEntitySystem<SharedMapSystem>();
     }
@@ -75,7 +75,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
         if (picked)
             Tactics.Remember((owner, cover), Mode, target);
 
-        _cover.Claim(gridUid, _map.LocalToTile(gridUid, grid, target), owner, cover.ClaimTime);
+        _errands.ClaimTile(owner, gridUid, _map.LocalToTile(gridUid, grid, target), cover.ClaimTime);
         if (Mode is CoverPointMode.Flank or CoverPointMode.Approach)
             _squad.RequestSupport(owner);
 

@@ -20,8 +20,7 @@ events, commands and jobs; numob never refers to them.
 - **Simple mob** - a mob whose original root task is in a `mobConvertRoots` list, such as `SimpleHostileCompound`.
 - **Root task** - the HTN task a mob runs (`rootTask` on its `HTN` component). Numob's default root task is
   `WGNumobCompound`; a family can name its own with `root`.
-- **Original root task** - the root task on
-- the mob's prototype. A mob goes back to it when numob is switched off.
+- **Original root task** - the root task on the mob's prototype. A mob goes back to it when numob is switched off.
 - **Branch** - one entry of a root task: preconditions, then the tasks to run when they all pass.
 - **Subtree** - a named `htnCompound` in `numob.yml` that a root task's branch runs, such as `WGNumobBoltCompound`.
   The roots share them.
@@ -32,6 +31,8 @@ events, commands and jobs; numob never refers to them.
 - **Convert** - numob swaps a simple mob's root task to its numob root task as the mob spawns.
 - **Hostile** - an entity the mob knows about and its faction is hostile to.
 - **Target** - the one hostile the mob has picked to fight.
+- **Held hostile** - one the mob knows and tracks but never picks as its target: a module's rule only lets it cover
+  the hostile (crew bracing), or enough of its squad already go after it unseen (`MobSquad.hunters`).
 - **Threat** - whoever last hurt the mob. For a mob with `MobWary`, what it is watching or running from.
 - **Ally** - a living mob of the same or a friendly faction.
 - **Group** - the side a mob fights for on the grid it serves (`MobGroupKey`): its leash home grid and its lowest
@@ -338,10 +339,12 @@ with the default numbers.
   threat. Whether a tile is free, unclaimed and safe is only asked of the tiles it reaches. Tile hazard answers are
   cached per mob for the tick (`MobHazardSystem`), so the wider second pass and the path checks ask again for free.
 - `MobTacticsSystem.PickFallBackPoint` runs the same cover search against one named hostile, for a mob that falls
-  back by its own rules (NpcCrew's wounded crewmen): no cooldown, and a miss leaves no trace on the mob.
+  back by its own rules: no cooldown, and a miss leaves no trace on the mob.
 - `duckMin`, `duckMax`, `duckChance` - how long it stays behind cover, and whether it ducks at all.
 - `chargeDistance` (6) - a mob with no gun charges an armed target closer than this and only takes cover from one
   farther away. After a search finds no cover it does not look again for `noCoverHold` (5 seconds).
+  That hold, and the cover-search cooldowns a planning pass records, are memos of a failed search, so the planner
+  doesn't repeat a search it just lost; they change no decision on their own.
 - `spreadRadius` - keeps it off allies' tiles.
 - `dangerMemory` - how long it avoids tiles where an ally died.
 - `keepBonus`, `keepTime` - score the last picked point keeps for this long, so the mob changes point only for a
@@ -585,7 +588,9 @@ for longer).
   mob of that family, on the same spot.
 
 Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob` component under `Log`. A
-`FriendlyHit` decision on the shooter, and a line in the server log, mark every hit on an ally.
+`FriendlyHit` decision on the shooter, and a line in the server log, mark every hit on an ally. Numob's own
+decisions are the `MobDecisionKind` names; another module logs its own under a name of its choosing with the string
+overload of `NumobSystem.Log`, without adding to the enum.
 
 ## The arena
 
@@ -594,7 +599,8 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 > mapinit 60
 ```
 
-(`mob_spawners.yml`) and the map converts them whatever `wg.npc.numob_convert` is set to.
+Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map converts them whatever
+`wg.npc.numob_convert` is set to.
 
 - **Squad** - Three mercenaries of mixed types.
 - **Choke** - Five mercenaries, one with a knife and one with a machete.
@@ -633,24 +639,33 @@ Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob`
 ## Ships
 
 - Ship crews (`WGCrew`) are numob mobs of the `Crew` family (traits `CrewBody` and `Soldier`), added by
-  `WGCrewNumobSystem` in NpcCrew. Their root stays `WGCrewCompound`, which takes numob's hazard and command layers
-  (`WGNumobHazardCompound`, `WGNumobMoveNoFightCompound`, `WGNumobCommandGoalCompound`) and fights only through
-  `WGNumobCombatCompound`, grenades included. Numob's senses notice, see and track their hostiles; the crew's rules
-  (`WGCrewWeaponSystem.Assess`, through `MobSenseHostilesEvent`) only filter which may be engaged, adding those the
-  crew's sources name (marked hostiles, the shared alert, radio sightings, an attack command). A hostile a crewman
-  sees (`MobSensedHostilesEvent`) becomes his crew's last-seen point for it (`WGCrewAlertSystem.ReportSeen`); a
-  crewman who doesn't see it knows it at that point, or where a radio report placed it
-  (`WGCrewComponent.RadioSightingsAt`), through `MobSensesSystem.Recall`, and searches from there as any mob does.
-  Their allies (`MobAllyCheckEvent`) are those their own weapons spare (`WGCrewFriendlyFireSystem.IsCrewAlly`), so
-  they hold fire for an authorized visitor and shoot a hostile one whatever his faction. The family has `always: true`. They have no
-  `SoldierMorale`, and `CrewBody` zeroes the squad's retreat and rout, so numob never makes them run or surrender, as
-  the crew have their own falling back and ship surrender. They still take cover when suppressed. `CrewBody` gives them `MobHazard`, so they get out of fire and bad air. Doors, kit, the medic and
-  searches stay the crew's. They miss through `MobAim` like any gun mob, with the miss chances of their skill.
-  `CrewBody` gives them `MobInventory` (no marker slots, so no weapon kit) and `MobItemUse`. `WGCrewWeaponSystem`
-  swaps in a magazine from a slot first; numob's reload and refill take what it can't, such as loose rounds or ammo
-  lying near, and its mid-fight medicine and grenade pickups run for them as for any mob. A crewman with no weapon
-  in hand or slot picks up a gun, else a melee weapon (`WGNumobFindGunCompound`, `WGNumobFindMeleeCompound`). A wounded crewman falls back to a tile from numob's cover search
-  (`PickFallBackPoint`), when and for as long as `WGCrewFallBackSystem` says.
+  `WGCrewNumobSystem` in NpcCrew. Numob alone decides for them: crew code configures it through trait values, events
+  and jobs, and never picks targets, adds or strips combat components or branches inside steering (the guard test
+  `WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob` checks this). Their root stays `WGCrewCompound`, which takes
+  numob's hazard and command layers (`WGNumobHazardCompound`, `WGNumobMoveNoFightCompound`,
+  `WGNumobCommandGoalCompound`) and fights only through `WGNumobCombatCompound`.
+  - Perception and targets are numob's. The crew's rules (`WGCrewWeaponSystem.Assess`, through
+    `MobSenseHostilesEvent`) filter which hostiles numob keeps, add those the crew's sources name (marked hostiles,
+    the shared alert, radio sightings, an attack command) and hold the ones a crewman may only brace for
+    (`MobKnownHostile.Held`): numob tracks a held hostile but never makes it the mob's target. What crewmates saw
+    reaches a crewman through the squad's memory; a radio report is placed where it put the hostile
+    (`WGCrewComponent.RadioSightingsAt`). How many go after an unseen hostile is the squad's `Hunters`, set from the
+    crewman's skill; the rest hold it.
+  - Skill reaches numob in `WGCrewNumobSystem.ApplySkill`, when traits apply and at every sense pass: `MobAim` miss
+    chances, `MobMorale` base, whether and how often `MobItemUse` treats his own wounds mid-fight (veterans and
+    elites, once a minute), `MobSquad.Hunters`, and `MobInventory.Bottomless` for a crewman whose ammunition never
+    runs out.
+  - `CrewBody` zeroes morale's regroup and flee and the squad's retreat and rout, so numob never makes a crewman run
+    or give up: a losing crew musters (`WGCrewMusterSystem`) and a ship's surrender is a stand-down command
+    (`WGShipSurrenderSystem`). They take cover when suppressed and get out of fire and
+    bad air (`MobHazard`), stopping short of a tile that would hurt them while not fighting.
+  - Reloads are numob's (`MobReloadOperator`, magazines in slots and webbing included); a dry gun is stowed through
+    `MobStowGunEvent`, which the crew answer by holstering it into its slot and drawing the next loaded weapon. A
+    crewman with no weapon in hand or slot picks up a gun, else a melee weapon (`WGNumobFindGunCompound`,
+    `WGNumobFindMeleeCompound`). Semi-automatic fire keeps a person's pace (`MobAim.SemiAutoInterval`).
+  - Their allies (`MobAllyCheckEvent`) are those their own weapons spare (`WGCrewFriendlyFireSystem.IsCrewAlly`), so
+    they hold fire for an authorized visitor and shoot a hostile one whatever his faction. Kit, jobs, the medic and
+    shelter for crew who never fight stay the crew's.
 - A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
   his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.
 - Every system that makes a mob hostile to someone claims it in `MobAggroSystem` under its own key (`numob-alert`,
@@ -778,8 +793,9 @@ A find fails to plan when nothing fits, so its branch is skipped, and that find 
 seconds; each find in the tree is throttled on its own. Any `MobOperator` can hold itself back the same way with
 `HoldRetry` (per mob and node; `MobPickBoltOperator` shares one key across every bolt), and tell a failed plan from
 an interrupted one in `PlanShutdown` with `PlanFailed`.
-Claims, rejects (for every mob or for one), retry holds and item search holds are all kept by `MobErrandSystem`; the
-crew's chairs, puddles and outfits use it too. A data field that names a blackboard key is drawn by
+Claims on things and on grid tiles, rejects (for every mob or for one), retry holds and item search holds are all
+kept by `MobErrandSystem`; cover points claim their tile there, and the crew's chairs, puddles, outfits and medics'
+patients use it too. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
 
 **Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's flight, a Remade's order)

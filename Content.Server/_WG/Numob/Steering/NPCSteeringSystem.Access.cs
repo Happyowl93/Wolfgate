@@ -9,11 +9,11 @@ namespace Content.Server.NPC.Systems;
 /// <summary>Lets access-aware NPCs use their credentials before falling back to existing obstacle handling.</summary>
 public sealed partial class NPCSteeringSystem
 {
-    [Dependency] private AccessReaderSystem _crewAccessReader = default!;
-    [Dependency] private SharedDoorSystem _crewDoors = default!;
+    [Dependency] private AccessReaderSystem _mobAccessReader = default!;
+    [Dependency] private SharedDoorSystem _mobDoors = default!;
 
     /// <summary>Checks both bodies' hard fixtures without the engine helper's duplicated first-body lookup.</summary>
-    private bool IsCrewObstacleCollidable(EntityUid uid, EntityUid obstacle)
+    private bool IsObstacleCollidable(EntityUid uid, EntityUid obstacle)
     {
         if (!_physicsQuery.TryGetComponent(uid, out var body) || !body.CanCollide || !body.Hard ||
             !_physicsQuery.TryGetComponent(obstacle, out var other) || !other.CanCollide || !other.Hard)
@@ -25,7 +25,7 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>Opens a permitted door normally, respecting power, bolts, and interaction range.</summary>
-    private bool TryOpenCrewAccessDoor(EntityUid uid, NPCSteeringComponent steering, List<EntityUid> obstacles)
+    private bool TryOpenAccessDoor(EntityUid uid, NPCSteeringComponent steering, List<EntityUid> obstacles)
     {
         if ((steering.Flags & (PathFlags.Access | PathFlags.Interact)) != (PathFlags.Access | PathFlags.Interact))
             return false;
@@ -36,7 +36,7 @@ public sealed partial class NPCSteeringSystem
                 continue;
             if (door.State == DoorState.Opening)
                 return true;
-            if (!_crewAccessReader.IsAllowed(uid, obstacle) || !_crewDoors.CanOpen(obstacle, door, uid))
+            if (!_mobAccessReader.IsAllowed(uid, obstacle) || !_mobDoors.CanOpen(obstacle, door, uid))
                 continue;
 
             _interaction.InteractionActivate(uid, obstacle);

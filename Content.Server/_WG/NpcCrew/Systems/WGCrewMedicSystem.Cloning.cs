@@ -241,7 +241,7 @@ public sealed partial class WGCrewMedicSystem
         if (_revival.GetRefusal(body) is { } refusal && !Fixable.Contains(refusal))
             return true;
 
-        return deadFor >= medic.Comp.CloneAfter && !_claims.ContainsKey(body);
+        return deadFor >= medic.Comp.CloneAfter && !UnderCare(body);
     }
 
     /// <summary>The powered, anchored genetic database on the surgeon's home grid; null when there is none.</summary>

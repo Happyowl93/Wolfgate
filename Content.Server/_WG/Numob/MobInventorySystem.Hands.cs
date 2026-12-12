@@ -30,16 +30,32 @@ public sealed partial class MobInventorySystem
         return false;
     }
 
-    /// <summary>True when the held gun is dry and a worn bag takes it.</summary>
+    /// <summary>True when the held gun is dry and a worn bag, or a module's own place for it, takes it.</summary>
     public bool CanStowGun(EntityUid uid)
     {
-        return HasComp<MobInventoryComponent>(uid) && TryGetHeldGun(uid, out var gun) && IsDry(uid) && TryFindStow(uid, gun, out _);
+        if (!HasComp<MobInventoryComponent>(uid) || !TryGetHeldGun(uid, out var gun) || !IsDry(uid))
+            return false;
+
+        var ask = new MobStowGunEvent(gun, false);
+        RaiseLocalEvent(uid, ref ask);
+        return ask.Handled || TryFindStow(uid, gun, out _);
     }
 
-    /// <summary>Puts the held gun into a worn bag. It stays in hand when no bag takes it.</summary>
+    /// <summary>
+    /// Puts the held gun away: where a module keeps it, such as the slot it was drawn from, else into a worn bag. It
+    /// stays in hand when nothing takes it.
+    /// </summary>
     public bool StowGun(EntityUid uid)
     {
-        if (!TryGetHeldGun(uid, out var gun) || !TryFindStow(uid, gun, out var bag))
+        if (!TryGetHeldGun(uid, out var gun))
+            return false;
+
+        var stow = new MobStowGunEvent(gun, true);
+        RaiseLocalEvent(uid, ref stow);
+        if (stow.Handled)
+            return true;
+
+        if (!TryFindStow(uid, gun, out var bag))
             return false;
 
         Unwield(uid, gun);

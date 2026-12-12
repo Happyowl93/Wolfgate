@@ -1,11 +1,14 @@
+using System.Numerics;
+using Content.Shared.GameTicking;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// The one claim, reject and retry store for mobs. A thing one mob's plan is going for is claimed; a thing a mob could
-/// not take or use is left alone for a while, by that mob or by every mob; and a search or node that found nothing is
-/// held back for a while per mob. Errand nodes, item searches, <c>MobOperator</c> retries and crew chores (seats, puddles, outfits) read and write it.
+/// The one claim, reject and retry store for mobs. A thing or a grid tile one mob's plan is going for is claimed; a
+/// thing a mob could not take or use is left alone for a while, by that mob or by every mob; and a search or node that
+/// found nothing is held back for a while per mob. Errand nodes, item searches, cover points, <c>MobOperator</c>
+/// retries and crew chores (seats, puddles, outfits) read and write it.
 /// </summary>
 public sealed class MobErrandSystem : EntitySystem
 {
@@ -14,13 +17,21 @@ public sealed class MobErrandSystem : EntitySystem
     private static readonly TimeSpan PruneGap = TimeSpan.FromSeconds(5);
 
     private readonly Dictionary<EntityUid, (EntityUid Mob, TimeSpan Until)> _claims = new();
+    private readonly Dictionary<(EntityUid Grid, Vector2i Tile), (EntityUid Mob, TimeSpan Until)> _tiles = new();
     private readonly Dictionary<EntityUid, TimeSpan> _rejected = new();
     private readonly Dictionary<(EntityUid Mob, EntityUid Target, string Kind), TimeSpan> _rejectedFor = new();
     private readonly Dictionary<(EntityUid Mob, object Key), TimeSpan> _holds = new();
     private readonly List<EntityUid> _stale = new();
     private readonly List<(EntityUid, EntityUid, string)> _staleFor = new();
     private readonly List<(EntityUid, object)> _staleHolds = new();
+    private readonly List<(EntityUid, Vector2i)> _staleTiles = new();
     private TimeSpan _nextPrune;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+    }
 
     /// <summary>
     /// Whether the mob may go for the target: nobody else has claimed it and neither every mob nor this one is
@@ -46,11 +57,51 @@ public sealed class MobErrandSystem : EntitySystem
         _claims[target] = (mob, _timing.CurTime + time);
     }
 
+    /// <summary>Claims the target for the mob until it is released, unless another mob's claim on it still stands.</summary>
+    public void ClaimUntilReleased(EntityUid mob, EntityUid target)
+    {
+        if (!ClaimedByOther(mob, target))
+            _claims[target] = (mob, TimeSpan.MaxValue);
+    }
+
+    /// <summary>The mob whose claim on the target still stands, if any.</summary>
+    public EntityUid? Claimant(EntityUid target)
+    {
+        return _claims.TryGetValue(target, out var claim) && _timing.CurTime < claim.Until ? claim.Mob : null;
+    }
+
     /// <summary>Drops the mob's claim on the target.</summary>
     public void Release(EntityUid mob, EntityUid target)
     {
         if (_claims.TryGetValue(target, out var claim) && claim.Mob == mob)
             _claims.Remove(target);
+    }
+
+    /// <summary>Whether another mob's claim on the grid tile still stands.</summary>
+    public bool TileClaimedByOther(EntityUid mob, EntityUid grid, Vector2i tile)
+    {
+        return _tiles.TryGetValue((grid, tile), out var claim) && claim.Mob != mob && _timing.CurTime < claim.Until;
+    }
+
+    /// <summary>Claims the grid tile for the mob, taking it over from any earlier claim.</summary>
+    public void ClaimTile(EntityUid mob, EntityUid grid, Vector2i tile, TimeSpan time)
+    {
+        _tiles[(grid, tile)] = (mob, _timing.CurTime + time);
+    }
+
+    /// <summary>Adds the centres of the grid's tiles other mobs claim within range of the local position.</summary>
+    public void AddOtherTileClaims(EntityUid mob, EntityUid grid, Vector2 local, float range, List<Vector2> into)
+    {
+        var now = _timing.CurTime;
+        foreach (var (key, claim) in _tiles)
+        {
+            if (key.Grid != grid || claim.Mob == mob || now >= claim.Until)
+                continue;
+
+            var centre = new Vector2(key.Tile.X + 0.5f, key.Tile.Y + 0.5f);
+            if ((centre - local).Length() <= range)
+                into.Add(centre);
+        }
     }
 
     /// <summary>Has every mob leave the target alone for a while.</summary>
@@ -149,6 +200,18 @@ public sealed class MobErrandSystem : EntitySystem
             _rejectedFor.Remove(key);
         }
 
+        _staleTiles.Clear();
+        foreach (var (key, claim) in _tiles)
+        {
+            if (now >= claim.Until || TerminatingOrDeleted(key.Grid) || TerminatingOrDeleted(claim.Mob))
+                _staleTiles.Add(key);
+        }
+
+        foreach (var key in _staleTiles)
+        {
+            _tiles.Remove(key);
+        }
+
         _staleHolds.Clear();
         foreach (var (key, until) in _holds)
         {
@@ -160,5 +223,14 @@ public sealed class MobErrandSystem : EntitySystem
         {
             _holds.Remove(key);
         }
+    }
+
+    private void OnRoundRestart(RoundRestartCleanupEvent args)
+    {
+        _claims.Clear();
+        _tiles.Clear();
+        _rejected.Clear();
+        _rejectedFor.Clear();
+        _holds.Clear();
     }
 }

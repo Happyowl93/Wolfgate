@@ -50,13 +50,13 @@ public sealed class NumobCommand : LocalizedEntityCommands
         for (var i = 0; i < ai.Log.Length; i++)
         {
             var decision = ai.Log[(ai.LogNext + i) % ai.Log.Length];
-            if (decision.Kind != MobDecisionKind.None)
+            if (decision.Kind != null)
                 shell.WriteLine(decision.ToString());
         }
 
         foreach (var (kind, count) in ai.Counts)
         {
-            shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", kind.ToString()), ("count", count)));
+            shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", kind), ("count", count)));
         }
     }
 }

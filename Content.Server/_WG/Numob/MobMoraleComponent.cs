@@ -148,6 +148,10 @@ public sealed partial class MobMoraleComponent : Component
     [ViewVariables]
     public float Steadied;
 
+    /// <summary>When <see cref="MobMoraleSystem"/> next reassesses the mob's morale.</summary>
+    [ViewVariables]
+    public TimeSpan NextAssess;
+
     /// <summary>When the mob next looks for a leader in range.</summary>
     [ViewVariables]
     public TimeSpan NextLeaderCheck;

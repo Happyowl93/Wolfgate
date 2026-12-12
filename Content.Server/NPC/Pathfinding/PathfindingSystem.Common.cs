@@ -65,7 +65,7 @@ public sealed partial class PathfindingSystem
 
             // TODO: Handling power + door prying
             // Door we should be able to open
-            // WOLFGATE(NpcCrew) START: access-aware NPCs may plan through readers and check permission at the door.
+            // WOLFGATE(Numob) START: access-aware NPCs may plan through readers and check permission at the door.
             // if (isDoor && !isAccess && (request.Flags & PathFlags.Interact) != 0x0)
             if (isDoor && (!isAccess || (request.Flags & PathFlags.Access) != 0x0)
                 && (request.Flags & PathFlags.Interact) != 0x0)
@@ -78,7 +78,7 @@ public sealed partial class PathfindingSystem
             {
                 modifier += 10f;
             }
-            // WOLFGATE(NpcCrew) START: a loose crate costs a shove, so crew go round it when they can.
+            // WOLFGATE(Numob) START: a loose crate costs a shove, so shoving NPCs go round it when they can.
             else if ((end.Data.Flags & PathfindingBreadcrumbFlag.Movable) != 0x0 && (request.Flags & PathFlags.Shoving) != 0x0)
             {
                 modifier += 4f;

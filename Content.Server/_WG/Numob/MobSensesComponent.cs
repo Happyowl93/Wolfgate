@@ -381,6 +381,12 @@ public sealed class MobKnownHostile
     /// <summary>When the hostile was last seen. Zero if never.</summary>
     public TimeSpan LastSeen;
 
+    /// <summary>When the mob first knew of the hostile.</summary>
+    public TimeSpan NoticedAt;
+
+    /// <summary>Kept track of but never picked as the mob's hostile (<see cref="MobSenseHostilesEvent.Held"/>).</summary>
+    public bool Held;
+
     /// <summary>When <see cref="Position"/> was last updated.</summary>
     public TimeSpan PositionAt;
 

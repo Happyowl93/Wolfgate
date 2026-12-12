@@ -38,6 +38,7 @@ public sealed partial class MobTacticsSystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCoverSystem _cover = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
 
@@ -466,7 +467,7 @@ public sealed partial class MobTacticsSystem
             index = cursor++;
             var (_, _, tile, coordinates) = candidates[index];
             if (IsFree(coordinates)
-                && !_cover.IsClaimed(search.Grid, tile, search.Owner)
+                && !_errands.TileClaimedByOther(search.Owner, search.Grid, tile)
                 && !_hazard.IsHazard(search.Owner, search.Grid, tile))
                 return true;
         }

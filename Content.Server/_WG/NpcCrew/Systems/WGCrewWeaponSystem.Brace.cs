@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
@@ -22,7 +23,7 @@ public enum WGCrewEngage : byte
 
 /// <summary>
 /// Bracing: a crewman who knows of a hostile aboard but may not go after it keeps his weapon up and covers the way it
-/// would come, and remembers what he has seen so that a target he expects is fired on at once.
+/// would come. What he has seen of it is numob's (<see cref="MobKnownHostile"/>).
 /// </summary>
 public sealed partial class WGCrewWeaponSystem
 {
@@ -34,16 +35,11 @@ public sealed partial class WGCrewWeaponSystem
     /// <summary>How long a brace holds without being renewed by the brace task.</summary>
     private static readonly TimeSpan BraceLease = TimeSpan.FromSeconds(2);
 
-    /// <summary>How long after losing sight of a target a crewman still expects it.</summary>
-    private static readonly TimeSpan SightMemory = TimeSpan.FromSeconds(6);
-
-    /// <summary>How long sightings and notices are kept for a hostile no longer in his attention.</summary>
+    /// <summary>How long after a brace lapses a new one on the same hostile still counts from the first.</summary>
     private static readonly TimeSpan ContactMemory = TimeSpan.FromSeconds(60);
 
     /// <summary>How often a brace checks it still holds.</summary>
     private static readonly TimeSpan BraceCheckGap = TimeSpan.FromSeconds(0.5);
-
-    private readonly Dictionary<EntityUid, (TimeSpan Until, EntityUid? Target)> _braces = new();
 
     /// <summary>Whether this crewman braces for a hostile instead of letting it be: his skill braces, he holds no station, and he has not covered it in vain for too long.</summary>
     private bool MayBrace(EntityUid uid, WGCrewComponent crew, EntityUid target)
@@ -55,22 +51,13 @@ public sealed partial class WGCrewWeaponSystem
             return true;
 
         var since = weapon.BraceSince;
-        if (weapon.Sighted.TryGetValue(target, out var seen) && seen > since)
-            since = seen;
+        if (_senses.GetKnown(uid, target) is { } known && known.LastSeen > since)
+            since = known.LastSeen;
         return _timing.CurTime < since + BraceLimit;
     }
 
-    /// <summary>The hostile this crewman braces for, cached briefly like <see cref="HasLiveThreat"/>.</summary>
-    public EntityUid? BraceTarget(EntityUid uid)
-    {
-        var now = _timing.CurTime;
-        if (_braces.TryGetValue(uid, out var cached) && now < cached.Until)
-            return cached.Target;
-
-        var target = PickBraceTarget(uid);
-        _braces[uid] = (now + ThreatCacheTime * (1 + _random.NextFloat()), target);
-        return target;
-    }
+    /// <summary>The hostile this crewman braces for.</summary>
+    public EntityUid? BraceTarget(EntityUid uid) => PickBraceTarget(uid);
 
     /// <summary>
     /// Whether the crewman's engagement rule lets him take part in a fight now: never for Never, always for on-sight
@@ -114,12 +101,11 @@ public sealed partial class WGCrewWeaponSystem
             ent.Comp.BraceSince = now;
         ent.Comp.Braced = target;
         ent.Comp.BracedUntil = now + BraceLease;
-        ent.Comp.Noticed.TryAdd(target, now);
     }
 
     /// <summary>
-    /// Renews a brace, facing the hostile's way. False once the crewman should stop: it can be fought now, or no
-    /// longer needs covering.
+    /// Renews a brace, facing the hostile's way. False once the crewman should stop: numob no longer holds it, as it
+    /// can be fought now or is forgotten.
     /// </summary>
     public bool HoldBrace(Entity<WGCrewWeaponComponent> ent, EntityUid target)
     {
@@ -127,7 +113,8 @@ public sealed partial class WGCrewWeaponSystem
         if (now >= ent.Comp.NextBraceCheck)
         {
             ent.Comp.NextBraceCheck = now + BraceCheckGap;
-            if (Assess(ent, target) != WGCrewEngage.Brace || !Provoked(ent))
+            // Numob holds it each sense pass while the crew's brace rule or the squad's hunters keep him back.
+            if (_senses.GetKnown(ent, target) is not { Held: true } || !Provoked(ent))
                 return false;
         }
 
@@ -143,29 +130,13 @@ public sealed partial class WGCrewWeaponSystem
         return ent.Comp.Braced != null && _timing.CurTime < ent.Comp.BracedUntil;
     }
 
-    /// <summary>Whether the crewman expects this target: seen moments ago, or braced for.</summary>
-    public bool Expects(Entity<WGCrewWeaponComponent> ent, EntityUid target)
+    /// <summary>How long the crewman has known of a hostile without seeing it, by numob's memory of it.</summary>
+    public TimeSpan UnseenFor(EntityUid uid, EntityUid target)
     {
-        var now = _timing.CurTime;
-        return ent.Comp.Braced == target && now < ent.Comp.BracedUntil
-               || ent.Comp.Sighted.TryGetValue(target, out var seen) && now < seen + SightMemory;
-    }
-
-    /// <summary>Notes that the crewman has the target in sight.</summary>
-    public void Saw(Entity<WGCrewWeaponComponent> ent, EntityUid target)
-    {
-        var now = _timing.CurTime;
-        ent.Comp.Sighted[target] = now;
-        ent.Comp.Noticed.TryAdd(target, now);
-    }
-
-    /// <summary>How long the crewman has been after or braced for a hostile without seeing it.</summary>
-    public TimeSpan UnseenFor(Entity<WGCrewWeaponComponent> ent, EntityUid target)
-    {
-        if (!ent.Comp.Noticed.TryGetValue(target, out var since))
+        if (_senses.GetKnown(uid, target) is not { } known)
             return TimeSpan.Zero;
-        if (ent.Comp.Sighted.TryGetValue(target, out var seen) && seen > since)
-            since = seen;
+
+        var since = known.LastSeen > known.NoticedAt ? known.LastSeen : known.NoticedAt;
         return _timing.CurTime - since;
     }
 
@@ -175,29 +146,5 @@ public sealed partial class WGCrewWeaponSystem
         if (plan != null && plan.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager))
             return target;
         return IsBracing(ent) ? ent.Comp.Braced : null;
-    }
-
-    /// <summary>Keeps the crewman's sightings of his focus current and forgets old ones.</summary>
-    private void Track(Entity<WGCrewWeaponComponent> ent, HTNComponent? plan, TimeSpan now)
-    {
-        var focus = Focus(ent, plan);
-        if (focus is { } target && !TerminatingOrDeleted(target))
-        {
-            ent.Comp.Noticed.TryAdd(target, now);
-            if (CanSee(ent, target))
-                ent.Comp.Sighted[target] = now;
-        }
-
-        Forget(ent.Comp.Sighted, focus, now);
-        Forget(ent.Comp.Noticed, focus, now);
-    }
-
-    private void Forget(Dictionary<EntityUid, TimeSpan> contacts, EntityUid? keep, TimeSpan now)
-    {
-        foreach (var (target, at) in contacts)
-        {
-            if (target != keep && (now >= at + ContactMemory || TerminatingOrDeleted(target)))
-                contacts.Remove(target);
-        }
     }
 }

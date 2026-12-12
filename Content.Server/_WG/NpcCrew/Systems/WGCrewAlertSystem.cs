@@ -31,8 +31,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     [Dependency] private WGCrewSparedSystem _spared = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
-    [Dependency] private NumobSystem _numob = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew's shared alert gives its members.</summary>
     public const string AggroOwner = "crew-alert";
@@ -122,28 +120,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
     /// <summary>The mobs a crew's shared alert currently targets.</summary>
     public IReadOnlyCollection<EntityUid> GetSharedHostiles(EntityUid grid, string group) =>
         _alerts.TryGetValue((grid, group), out var alert) ? alert.Hostiles : (IReadOnlyCollection<EntityUid>) Array.Empty<EntityUid>();
-
-    /// <summary>
-    /// Records where a crewman of the crew aboard the grid saw one of its shared hostiles himself, for the crewmates
-    /// who don't see it.
-    /// </summary>
-    public void ReportSeen(EntityUid grid, string group, EntityUid target, EntityCoordinates at)
-    {
-        if (_alerts.TryGetValue((grid, group), out var alert) && alert.Hostiles.Contains(target))
-            alert.Seen[target] = (at, _timing.CurTime);
-    }
-
-    /// <summary>Where and when the crew aboard the grid last saw a shared hostile itself.</summary>
-    public bool TryGetLastSeen(EntityUid grid, string group, EntityUid target, out EntityCoordinates at, out TimeSpan when)
-    {
-        at = EntityCoordinates.Invalid;
-        when = TimeSpan.Zero;
-        if (!_alerts.TryGetValue((grid, group), out var alert) || !alert.Seen.TryGetValue(target, out var seen))
-            return false;
-
-        (at, when) = seen;
-        return true;
-    }
 
     /// <summary>Whether a vessel has fired ship weapons on this ship within the attack window, not merely been reported.</summary>
     public bool FiredShipGuns(EntityUid grid, string group, EntityUid ship) =>
@@ -598,7 +574,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         foreach (var (key, members) in groups)
         {
             var targets = new HashSet<EntityUid>();
-            var seen = new List<(EntityUid Target, EntityCoordinates At)>();
             foreach (var member in members)
             {
                 if (member.Comp.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager)
@@ -607,10 +582,7 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
                 {
                     targets.Add(target);
                     if (Sees(member, target))
-                    {
                         EntityManager.System<WGCrewCommsSystem>().Report(member, target);
-                        seen.Add((target, _numob.Anchor(_transform.GetMapCoordinates(target))));
-                    }
                 }
             }
 
@@ -632,19 +604,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             var fresh = targets.Except(alert.Hostiles).ToArray();
             alert.Hostiles.UnionWith(targets);
             alert.Hostiles.RemoveWhere(target => !ValidTarget(target, key.Grid));
-            foreach (var (target, at) in seen)
-            {
-                if (alert.Hostiles.Contains(target))
-                    alert.Seen[target] = (at, now);
-            }
-            _expired.Clear();
-            foreach (var target in alert.Seen.Keys)
-            {
-                if (!alert.Hostiles.Contains(target))
-                    _expired.Add(target);
-            }
-            foreach (var target in _expired)
-                alert.Seen.Remove(target);
             var range = TryComp<MapGridComponent>(key.Grid, out var gridComp) ? gridComp.LocalAABB.Size.Length() : 10f;
             foreach (var member in members)
                 Share(member, alert, range);
@@ -769,7 +728,6 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         public readonly HashSet<EntityUid> DockingVessels = new();
         public readonly HashSet<EntityUid> Hostiles = new();
         /// <summary>Where and when a member last saw each shared hostile himself.</summary>
-        public readonly Dictionary<EntityUid, (EntityCoordinates At, TimeSpan When)> Seen = new();
         public readonly Dictionary<EntityUid, Awareness> Members = new();
     }
 

@@ -66,7 +66,57 @@ public sealed partial class MobInventorySystem
             _errands.ClearRetry(uid, whitelist);
         }
 
-        return _items.TryFindItem((uid, use), whitelist, true, out item, remember);
+        if (_items.TryFindItem((uid, use), whitelist, true, out item, remember))
+            return true;
+
+        // A bottomless mob's own gun is its ammo: the reload fills it back up.
+        if (IsBottomless(uid, gun))
+        {
+            item = gun;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the mob carries ammo for the gun, worn or held, or never runs dry.</summary>
+    public bool CarriesAmmo(EntityUid uid, EntityUid gun)
+    {
+        return TryGetAmmoWhitelist(gun, out var whitelist, out _) && _items.Carries(uid, whitelist) || IsBottomless(uid, gun);
+    }
+
+    /// <summary>Whether the mob never runs dry and the gun has a ballistic store to fill.</summary>
+    public bool IsBottomless(EntityUid uid, EntityUid gun)
+    {
+        return CompOrNull<MobInventoryComponent>(uid)?.Bottomless == true && BottomlessHolder(gun) != null;
+    }
+
+    /// <summary>Fills a bottomless mob's empty gun back to capacity. False when nothing went in.</summary>
+    public bool RefillBottomless(EntityUid uid, EntityUid gun)
+    {
+        if (!IsBottomless(uid, gun)
+            || BottomlessHolder(gun) is not { } holder
+            || !TryComp<BallisticAmmoProviderComponent>(holder, out var ammo))
+            return false;
+
+        // Spent shells still fill a pump gun's tube until they are racked out.
+        ClearSpent(uid, gun);
+        var missing = ammo.Capacity - ammo.Container.ContainedEntities.Count;
+        if (missing <= 0)
+            return false;
+
+        _gun.SetBallisticUnspawned((holder, ammo), missing);
+        return true;
+    }
+
+    /// <summary>What a bottomless refill tops up: the gun's own ballistic store, else the magazine in it.</summary>
+    private EntityUid? BottomlessHolder(EntityUid gun)
+    {
+        if (HasComp<BallisticAmmoProviderComponent>(gun))
+            return gun;
+
+        return TryGetSlot(gun, MagazineSlot, out var slot) && slot.Item is { } magazine
+            && HasComp<BallisticAmmoProviderComponent>(magazine) ? magazine : null;
     }
 
     /// <summary>True when the held gun isn't dry and is out of the active hand or can be wielded but isn't.</summary>
@@ -130,6 +180,7 @@ public sealed partial class MobInventorySystem
 
         var now = _timing.CurTime;
         if (!TryFindAmmo(uid, gun, out var item)
+            || item == gun
             || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, count.Capacity * comp.EarlyReload))
             return false;
 

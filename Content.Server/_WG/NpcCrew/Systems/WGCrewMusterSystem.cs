@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Chat.Systems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -56,6 +57,7 @@ public sealed class WGCrewMusterSystem : EntitySystem
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>How many of a crew must go down within <see cref="LossMemory"/> for it to muster.</summary>
     public const int LossesToMuster = 2;
@@ -79,6 +81,9 @@ public sealed class WGCrewMusterSystem : EntitySystem
 
     /// <summary>How long without sight of a hostile before the muster is given up.</summary>
     private static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(90);
+
+    /// <summary>How long past each muster pass its fighters' numob memory of the hostiles it holds against lasts.</summary>
+    private static readonly TimeSpan KnownFor = TimeSpan.FromSeconds(5);
 
     /// <summary>How long a muster outlasts the last hostile aboard, in case he comes back.</summary>
     private static readonly TimeSpan AbsentGrace = TimeSpan.FromSeconds(20);
@@ -301,11 +306,15 @@ public sealed class WGCrewMusterSystem : EntitySystem
         foreach (var uid in _fighters)
         {
             TryComp<NPCRetaliationComponent>(uid, out var retaliation);
+            TryComp<MobSensesComponent>(uid, out var senses);
             foreach (var hostile in _hostiles)
             {
-                // The crew's grudge outlasts any one man's memory of the attack for as long as it stands together.
+                // The crew's grudge outlasts any one man's memory of the attack for as long as it stands together,
+                // and so does numob's memory of where the hostile is.
                 if (retaliation != null && !_factions.IsIgnored(uid, hostile))
                     _crew.Remember(uid, retaliation, hostile);
+                if (senses != null)
+                    _senses.KeepKnown((uid, senses), hostile, now + KnownFor);
                 if (_weapons.CanSee(uid, hostile))
                     muster.Contact = now;
             }

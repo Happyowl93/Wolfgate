@@ -122,6 +122,11 @@ public sealed partial class MobCommsSystem : EntitySystem
             if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
                 continue;
 
+            var deliver = new MobCommsDeliverEvent(ent.Owner, ent.Comp.Kind);
+            RaiseLocalEvent(uid, ref deliver);
+            if (deliver.Cancelled)
+                continue;
+
             _candidates.Add((uid, allySenses, comms, distance));
         }
 

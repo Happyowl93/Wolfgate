@@ -190,7 +190,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     /// Starts an NPC walking for its phase: the intent tree walks a brain that has it, a numob command walks a numob
     /// mob (without fighting, for the phase's time), and the cavern walker any other.
     /// </summary>
-    private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to)
+    private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to, float seconds)
     {
         if (ent.Comp.Holds)
         {
@@ -200,7 +200,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         else if (_commands.CanCommand(ent))
         {
             _commands.Command(ent, MobCommand.MoveTo(to, fight: false,
-                duration: TimeSpan.FromSeconds(ent.Comp.LeaveSeconds), issuer: CommandIssuer));
+                duration: TimeSpan.FromSeconds(seconds), issuer: CommandIssuer));
         }
         else
             _walker.WalkTo(ent, to);
@@ -602,7 +602,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
             case WGNpcIntentKind.Mug or WGNpcIntentKind.Harvest when !comp.Follower:
                 comp.Phase = WGNpcIntentPhase.Taking;
                 comp.PhaseEnd = now + TimeSpan.FromSeconds(comp.TakeSeconds);
-                Walk(ent, new EntityCoordinates(target, Vector2.Zero));
+                Walk(ent, new EntityCoordinates(target, Vector2.Zero), comp.TakeSeconds);
                 break;
             case WGNpcIntentKind.BeatDown:
                 if (!comp.Follower)
@@ -725,7 +725,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
         comp.LeaveTo = xform.Coordinates.Offset(Vector2.Normalize(away) * comp.LeaveDistance);
         comp.WalkedOff = false;
-        Walk(ent, comp.LeaveTo.Value);
+        Walk(ent, comp.LeaveTo.Value, comp.LeaveSeconds);
     }
 
     /// <summary>Ends an engagement and lets the brain go back to what it was doing.</summary>
@@ -739,12 +739,10 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
                 _factions.UnignoreEntity(ent.Owner, held);
         }
 
-        if (comp.LeaveTo is { } to)
-        {
-            _commands.Clear(ent, CommandIssuer);
-            if (_walker.MoveTarget(ent) is { } current && current.Equals(to))
-                _walker.Stop(ent);
-        }
+        // The take's walk to the victim is a command too, so it goes whether or not a leave was set.
+        _commands.Clear(ent, CommandIssuer);
+        if (comp.LeaveTo is { } to && _walker.MoveTarget(ent) is { } current && current.Equals(to))
+            _walker.Stop(ent);
 
         comp.LeaveTo = null;
         comp.WalkedOff = false;

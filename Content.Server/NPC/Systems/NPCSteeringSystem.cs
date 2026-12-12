@@ -222,7 +222,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         if (EntityManager.TryGetComponent(uid, out InputMoverComponent? controller))
         {
             controller.CurTickSprintMovement = Vector2.Zero;
-            controller.CurTickWalkMovement = Vector2.Zero; // WOLFGATE(NpcCrew): crew may have been walking past a puddle
+            controller.CurTickWalkMovement = Vector2.Zero; // WOLFGATE(Numob): the mob may have been walking past a puddle or on a search
 
             var ev = new SpriteMoveEvent(false);
             RaiseLocalEvent(uid, ref ev);
@@ -337,8 +337,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         }
 
         component.CurTickSprintMovement = value;
-        CrewWalkNearSlip(uid, component); // WOLFGATE(NpcCrew): crew walk past a slippery puddle instead of running into it
-        MobSearchWalk(uid, component); // WOLFGATE(Numob): mobs on a quiet search walk
+        MobWalk(uid, component); // WOLFGATE(Numob): mobs walk past a slippery puddle and on a quiet search
         component.LastInputTick = _timing.CurTick;
         component.LastInputSubTick = ushort.MaxValue;
 

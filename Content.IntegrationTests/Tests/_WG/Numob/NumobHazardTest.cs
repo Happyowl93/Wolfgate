@@ -54,7 +54,7 @@ public sealed class NumobHazardTest
             await server.WaitAssertion(() =>
             {
                 var counts = entMan.GetComponent<NumobComponent>(mob).Counts;
-                Assert.That(counts.GetValueOrDefault(MobDecisionKind.Escape), Is.GreaterThan(0), "the mob never planned an escape");
+                Assert.That(counts.GetValueOrDefault(nameof(MobDecisionKind.Escape)), Is.GreaterThan(0), "the mob never planned an escape");
                 var htn = entMan.GetComponent<HTNComponent>(mob);
                 Assert.That(escaped, Is.True, $"the mob is still on the hazard: pos={entMan.GetComponent<TransformComponent>(mob).LocalPosition} "
                     + $"plan={string.Join(",", htn.Plan?.BranchTraversalRecord ?? new())} op={htn.Plan?.CurrentOperator.GetType().Name} "

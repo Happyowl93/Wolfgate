@@ -32,6 +32,7 @@ public sealed class MobCommandSystem : EntitySystem
     /// <summary>Mobs whose command changed, which drop their plan on the next update.</summary>
     private readonly HashSet<EntityUid> _restart = new();
     private readonly List<EntityUid> _restarting = new();
+    private readonly List<EntityUid> _clearing = new();
 
     /// <summary>Whether the mob takes commands: numob is running it and it is alive.</summary>
     public bool CanCommand(EntityUid mob)
@@ -114,6 +115,25 @@ public sealed class MobCommandSystem : EntitySystem
         if (TryComp<MobCommandComponent>(mob, out var comp) && comp.Kind != MobCommandKind.None
             && (issuer == null || comp.Issuer == issuer))
             End((mob, comp), MobCommandEnd.Cleared);
+    }
+
+    /// <summary>Clears every mob's command that <paramref name="issuer"/> gave.</summary>
+    public void ClearByIssuer(string issuer)
+    {
+        _clearing.Clear();
+        var query = EntityQueryEnumerator<MobCommandComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (comp.Kind != MobCommandKind.None && comp.Issuer == issuer)
+                _clearing.Add(uid);
+        }
+
+        foreach (var uid in _clearing)
+        {
+            Clear(uid, issuer);
+        }
+
+        _clearing.Clear();
     }
 
     /// <summary>The mob's running command, if it has one.</summary>
@@ -228,6 +248,14 @@ public sealed class MobCommandSystem : EntitySystem
     private void Check(Entity<MobCommandComponent> ent)
     {
         var unreachable = ent.Comp.Unreachable != TimeSpan.Zero && _timing.CurTime - ent.Comp.Unreachable >= UnreachableTime;
+        // A point whose grid went away can never be reached, and no path test would ever say so.
+        if (ent.Comp.Kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold
+            && !ent.Comp.Point.IsValid(EntityManager))
+        {
+            End(ent, MobCommandEnd.Failed);
+            return;
+        }
+
         switch (ent.Comp.Kind)
         {
             case MobCommandKind.Move:

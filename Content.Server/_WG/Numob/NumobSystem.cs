@@ -409,6 +409,9 @@ public sealed partial class NumobSystem : EntitySystem
 
             htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
         }
+
+        var applied = new MobTraitsAppliedEvent();
+        RaiseLocalEvent(ent, ref applied);
     }
 
     /// <summary>Merges the family's and the mob's traits into components to add and replace, cached.</summary>
@@ -590,8 +593,16 @@ public sealed partial class NumobSystem : EntitySystem
         public readonly ComponentRegistry Replace = new();
     }
 
-    /// <summary>Records a decision in the mob's log and counts it.</summary>
+    private static readonly string[] DecisionNames = Enum.GetNames<MobDecisionKind>();
+
+    /// <summary>Records one of numob's own decisions in the mob's log and counts it.</summary>
     public void Log(EntityUid uid, MobDecisionKind kind, MapCoordinates? position = null, float score = 0f)
+    {
+        Log(uid, DecisionNames[(int) kind], position, score);
+    }
+
+    /// <summary>Records a decision another module names in the mob's log and counts it.</summary>
+    public void Log(EntityUid uid, string kind, MapCoordinates? position = null, float score = 0f)
     {
         if (!TryComp<NumobComponent>(uid, out var ai))
             return;

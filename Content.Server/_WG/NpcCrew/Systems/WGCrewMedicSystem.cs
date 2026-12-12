@@ -120,6 +120,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     [Dependency] private WolfmedToxinSystem _toxin = default!;
     [Dependency] private WoundBleedingSystem _bleeding = default!;
     [Dependency] private WoundHealingSystem _woundHealing = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
 
     /// <summary>How close a medic stands to treat or take hold of a patient, or to put them to bed.</summary>
     public const float Reach = 1.5f;
@@ -163,9 +164,6 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
     /// <summary>The priority of a body a paramedic has nowhere to take: after every living patient.</summary>
     private const int Unplaced = 6;
-
-    /// <summary>Patients taken, and by whom, so two medics don't run for the same one.</summary>
-    private readonly Dictionary<EntityUid, EntityUid> _claims = new();
 
     /// <summary>What the medics have done for each patient lately.</summary>
     private readonly Dictionary<EntityUid, WGCrewPatientCare> _care = new();
@@ -324,13 +322,13 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Gives a medic a patient, taking them from any other medic. What was done for the patient before stands.</summary>
     public void Assign(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        if (_claims.TryGetValue(patient, out var other) && other != medic.Owner && TryComp<WGCrewMedicComponent>(other, out var otherMedic))
+        if (_errands.Claimant(patient) is { } other && other != medic.Owner && TryComp<WGCrewMedicComponent>(other, out var otherMedic))
             Release((other, otherMedic));
 
         Release(medic);
         medic.Comp.Patient = patient;
         medic.Comp.Operations = 0;
-        _claims[patient] = medic;
+        _errands.ClaimUntilReleased(medic, patient);
     }
 
     /// <summary>Lets the patient go: drops any treatment under way, lets go of them if dragging, and frees the claim.</summary>
@@ -349,8 +347,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         {
             LetGo(medic.Owner, patient);
 
-            if (_claims.TryGetValue(patient, out var owner) && owner == medic.Owner)
-                _claims.Remove(patient);
+            _errands.Release(medic, patient);
         }
 
         medic.Comp.Patient = null;
@@ -1058,7 +1055,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         while (bodies.MoveNext(out var patient, out _, out var xform))
         {
             if (patient == medic.Owner || xform.GridUid is not { } grid || !grids.Contains(grid)
-                || _claims.ContainsKey(patient) || PassedOver(medic, patient) || !MayTreat(medic, patient, home))
+                || UnderCare(patient) || PassedOver(medic, patient) || !MayTreat(medic, patient, home))
                 continue;
 
             var onBed = OnBed(patient);
@@ -1177,7 +1174,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     public bool IsDown(EntityUid patient) => Down(patient);
 
     /// <summary>Whether a medic has this patient on his hands.</summary>
-    public bool UnderCare(EntityUid patient) => _claims.ContainsKey(patient);
+    public bool UnderCare(EntityUid patient) => _errands.Claimant(patient) != null;
 
     private bool Down(EntityUid patient)
     {

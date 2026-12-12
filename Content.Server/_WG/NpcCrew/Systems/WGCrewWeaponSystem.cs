@@ -28,32 +28,46 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<NPCRangedCombatComponent, ComponentInit>(OnRangedInit);
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
+        SubscribeLocalEvent<WGCrewWeaponComponent, MobStowGunEvent>(OnStowGun);
+    }
+
+    /// <summary>A dry gun the crewman drew goes back to its slot, and the next best weapon comes out.</summary>
+    private void OnStowGun(Entity<WGCrewWeaponComponent> ent, ref MobStowGunEvent args)
+    {
+        if (ent.Comp.Drawn != args.Gun || !IsDrawn(ent))
+            return;
+
+        if (!args.Execute)
         {
-            _advancing.Clear();
-            _threats.Clear();
-            _nearby.Clear();
-            _braces.Clear();
-        });
+            args.Handled = true;
+            return;
+        }
+
+        _mobInventory.Unwield(ent, args.Gun);
+        TryHolster(ent);
+        if (IsDrawn(ent))
+            return;
+
+        args.Handled = true;
+        EntityManager.System<WGCrewSpeechSystem>().Say(ent, "empty");
+        TryDraw(ent);
     }
 
     /// <summary>
-    /// A new ranged component starts with the crewman's skill delay, so the first shot waits for it too, and his aim
-    /// misses by his skill.
+    /// Readies the drawn gun: racks it when it has rounds, or fills a bottomless one back up. Empty with ammo to fetch,
+    /// numob's reload takes over; dry, numob's stow puts it away (<see cref="OnStowGun"/>).
     /// </summary>
-    private void OnRangedInit(EntityUid uid, NPCRangedCombatComponent component, ComponentInit args)
+    public bool TryReady(EntityUid uid)
     {
-        if (!TryComp<WGCrewComponent>(uid, out var crew))
-            return;
+        if (!TryComp<WGCrewWeaponComponent>(uid, out var weapon) || weapon.Drawn is not { } gun
+            || !IsDrawn(uid) || !HasComp<GunComponent>(gun))
+            return false;
 
-        var skill = WGCrewSkills.Of(crew);
-        component.ShootDelay = skill.ShootDelay;
-        if (TryComp<MobAimComponent>(uid, out var aim))
-        {
-            aim.MissStart = skill.MissStart;
-            aim.MissEnd = skill.MissEnd;
-        }
+        if (_mobInventory.GetAmmo(gun) <= 0 && !_mobInventory.RefillBottomless(uid, gun))
+            return false;
+
+        _mobInventory.Ready(uid, gun);
+        return _mobInventory.GetAmmo(gun) > 0;
     }
 
     /// <summary>Whether the drawn weapon is still in hand.</summary>
@@ -129,7 +143,7 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
         else if (FindBest(uid, out var best, out _))
             gun = best;
 
-        return gun is { } held && HasComp<GunComponent>(held) && (_mobInventory.GetAmmo(held) > 0 || FindMagazineForOwner(held));
+        return gun is { } held && HasComp<GunComponent>(held) && (_mobInventory.GetAmmo(held) > 0 || _mobInventory.CarriesAmmo(uid, held));
     }
 
     /// <summary>Puts the drawn weapon back into the slot it came from. Safe to call at any time.</summary>
@@ -216,7 +230,7 @@ public sealed partial class WGCrewWeaponSystem : EntitySystem
         if (HasComp<Content.Shared.Atmos.Components.GasTankComponent>(item) || HasComp<OnUseTimerTriggerComponent>(item))
             return 0;
         if (HasComp<GunComponent>(item))
-            return _mobInventory.GetAmmo(item) > 0 || FindMagazineForOwner(item) ? (slot == "back" ? 3 : 2) : 0;
+            return _mobInventory.GetAmmo(item) > 0 || _mobInventory.CarriesAmmo(Transform(item).ParentUid, item) ? (slot == "back" ? 3 : 2) : 0;
 
         return HasComp<MeleeWeaponComponent>(item) ? 1 : 0;
     }

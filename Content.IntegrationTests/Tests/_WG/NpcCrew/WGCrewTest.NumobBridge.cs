@@ -128,7 +128,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A shared alert hostile one crewman saw is known to a crewmate at the crew's last-seen point.</summary>
+    /// <summary>A shared alert hostile one crewman saw is known to a crewmate where the squad last saw it.</summary>
     [Test]
     public async Task CrewRecallSharedSightingWhereSeen()
     {
@@ -152,7 +152,14 @@ public sealed partial class WGCrewTest
 
             var place = new EntityCoordinates(deck, new Vector2(7.5f, 7.5f));
             var numob = Server.System<NumobSystem>();
-            alerts.ReportSeen(deck, group, hostile, numob.Anchor(Server.System<SharedTransformSystem>().ToMapCoordinates(place)));
+            Assert.That(Server.System<MobSquadSystem>().TryGetGroup(spotter, out var squad), Is.True, "Precondition: the crew is a squad.");
+            squad!.Known[hostile] = new MobSquadHostile
+            {
+                Position = numob.Anchor(Server.System<SharedTransformSystem>().ToMapCoordinates(place)),
+                // Older than his intuition, so he knows it where it was seen rather than where it stands now.
+                SeenAt = Server.ResolveDependency<IGameTiming>().CurTime
+                    - SEntMan.GetComponent<MobSensesComponent>(mate).Intuition - TimeSpan.FromSeconds(1),
+            };
 
             // The mate was struck by it, so his crew's rules let him go after it unseen.
             var now = Server.ResolveDependency<IGameTiming>().CurTime;
@@ -189,7 +196,7 @@ public sealed partial class WGCrewTest
                 Assert.That(Server.System<MobHazardSystem>().InHazard(hand), Is.True, "the crewman doesn't know he stands on a hazard");
             });
 
-            await WaitUntil(() => SEntMan.GetComponent<NumobComponent>(hand).Counts.GetValueOrDefault(MobDecisionKind.Escape) > 0,
+            await WaitUntil(() => SEntMan.GetComponent<NumobComponent>(hand).Counts.GetValueOrDefault(nameof(MobDecisionKind.Escape)) > 0,
                 300, () => $"the crewman never planned an escape: {Describe(hand)}");
             await WaitUntil(() => !Server.System<MobHazardSystem>().InHazard(hand), 300,
                 () => $"the crewman stayed on the hazard: {Describe(hand)} counts={string.Join(" ", SEntMan.GetComponent<NumobComponent>(hand).Counts.Select(c => $"{c.Key}={c.Value}"))}");

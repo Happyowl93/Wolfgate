@@ -12,14 +12,14 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server.NPC.Systems;
 
-/// <summary>Lets crew shove a loose crate standing on their path onto a free tile beside it.</summary>
+/// <summary>Lets NPCs whose path allows shoving push a loose crate standing on it onto a free tile beside it.</summary>
 public sealed partial class NPCSteeringSystem
 {
-    [Dependency] private PullingSystem _crewPulling = default!;
-    [Dependency] private SharedPopupSystem _crewPopup = default!;
-    [Dependency] private TurfSystem _crewTurf = default!;
+    [Dependency] private PullingSystem _mobPulling = default!;
+    [Dependency] private SharedPopupSystem _mobPopup = default!;
+    [Dependency] private TurfSystem _mobTurf = default!;
 
-    /// <summary>How long a crewman braces against a crate before it gives.</summary>
+    /// <summary>How long an NPC braces against a crate before it gives.</summary>
     private static readonly TimeSpan ShoveTime = TimeSpan.FromSeconds(1);
 
     /// <summary>A brace older than this was left off and starts over.</summary>
@@ -36,7 +36,7 @@ public sealed partial class NPCSteeringSystem
     private readonly HashSet<Vector2i> _shovePath = new();
 
     /// <summary>Whether a loose crate on a path node is in a shoving NPC's way, so the node is handled rather than walked into.</summary>
-    private bool IsCrewShoveBlocked(EntityUid uid, NPCSteeringComponent steering, PathPoly node)
+    private bool IsMobShoveBlocked(EntityUid uid, NPCSteeringComponent steering, PathPoly node)
     {
         if (!CanShove(steering, node))
             return false;
@@ -46,7 +46,7 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>Braces against the crates on a node, then shoves each to the side; null when the node is not the NPC's to shove.</summary>
-    private SteeringObstacleStatus? TryShoveCrewObstacle(EntityUid uid, NPCSteeringComponent steering, PathPoly node)
+    private SteeringObstacleStatus? TryShoveObstacle(EntityUid uid, NPCSteeringComponent steering, PathPoly node)
     {
         if (!CanShove(steering, node))
             return null;
@@ -99,7 +99,7 @@ public sealed partial class NPCSteeringSystem
         foreach (var ent in ents)
         {
             if (ent != uid && _xformQuery.TryGetComponent(ent, out var xform) && _pathfindingSystem.IsShovable(ent, xform)
-                && IsCrewObstacleCollidable(uid, ent))
+                && IsObstacleCollidable(uid, ent))
                 _shoved.Add(ent);
         }
 
@@ -145,7 +145,7 @@ public sealed partial class NPCSteeringSystem
 
             var score = MathF.Abs(along) + (offset.X != 0 && offset.Y != 0 ? 0.1f : 0f);
             if (score >= bestScore || !_mapSystem.TryGetTileRef(grid, gridComp, to, out var turf) || turf.Tile.IsEmpty
-                || _crewTurf.IsTileBlocked(grid, to, CollisionGroup.MobMask, gridComp) || HasDoor(grid, gridComp, to))
+                || _mobTurf.IsTileBlocked(grid, to, CollisionGroup.MobMask, gridComp) || HasDoor(grid, gridComp, to))
                 continue;
 
             best = to;
@@ -156,10 +156,10 @@ public sealed partial class NPCSteeringSystem
             return false;
 
         if (TryComp<PullableComponent>(crate, out var pullable) && pullable.BeingPulled)
-            _crewPulling.TryStopPull(crate, pullable);
+            _mobPulling.TryStopPull(crate, pullable);
 
         _transform.SetCoordinates(crate, _mapSystem.GridTileToLocal(grid, gridComp, target));
-        _crewPopup.PopupEntity(Loc.GetString("wg-crew-shove", ("user", uid), ("crate", crate)), crate);
+        _mobPopup.PopupEntity(Loc.GetString("wg-numob-shove", ("user", uid), ("crate", crate)), crate);
         return true;
     }
 

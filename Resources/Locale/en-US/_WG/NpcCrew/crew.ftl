@@ -261,7 +261,6 @@ wg-crew-action-air = Air running low. Returning to a safe compartment.
 wg-crew-radio-contact = Crew, contact aboard: { $target }. Check your compartments.
 wg-crew-action-patrol = Checking the next compartment.
 wg-crew-action-gunnery = Taking the weapons console.
-wg-crew-action-fallback = I'm hit! Falling back.
 wg-crew-objective-escort = Escort grid (formation)
 wg-crew-setup-escort-help = Stay in a staggered formation beside and behind the target. Range sets minimum spacing; zero duration escorts until skipped.
 
@@ -278,7 +277,6 @@ wg-crew-push-2 = All of you, go! Take them together!
 wg-crew-push-3 = Push! Everyone at once!
 wg-crew-coward-cry-5 = Somebody, anybody, help us!
 
-wg-crew-shove = {CAPITALIZE(THE($user))} shoves {THE($crate)} aside.
 
 # Visitors' conduct aboard an NPC ship: a gun out, and theft.
 wg-crew-conduct-brandish-warn = Put that weapon away. You have ten seconds.

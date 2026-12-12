@@ -250,7 +250,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
         for (var i = 1; i <= Lines; i++)
         {
             var decision = ai.Log[(ai.LogNext - i + ai.Log.Length) % ai.Log.Length];
-            if (decision.Kind == MobDecisionKind.None)
+            if (decision.Kind == null)
                 break;
 
             var age = (_timing.CurTime - decision.At).TotalSeconds;

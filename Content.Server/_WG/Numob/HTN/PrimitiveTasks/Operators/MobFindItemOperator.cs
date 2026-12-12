@@ -1,5 +1,3 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Shared.Whitelist;
 
@@ -10,11 +8,9 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 /// puts it and its position on the blackboard. A search past the hands that finds nothing holds this node back for
 /// the mob's <see cref="MobItemUseComponent.Cooldown"/>.
 /// </summary>
-public sealed partial class MobFindItemOperator : MobOperator, INumobRequirements
+public sealed partial class MobFindItemOperator : MobFindItemBaseOperator, INumobRequirements
 {
-    [Dependency] private IEntityManager _entManager = default!;
     private MobBarkSystem _bark = default!;
-    private MobItemUseSystem _items = default!;
 
     [DataField(required: true)]
     public EntityWhitelist Whitelist = new();
@@ -31,21 +27,9 @@ public sealed partial class MobFindItemOperator : MobOperator, INumobRequirement
     [DataField]
     public bool CheckUse = true;
 
-    /// <summary>Has the mob skip the item for a while when the plan ends without it carried.</summary>
-    [DataField]
-    public bool RejectUntaken = true;
-
     /// <summary>Bark the mob gives when the task starts.</summary>
     [DataField]
     public MobBarkKind? Bark;
-
-    /// <summary>Blackboard key the found item goes in.</summary>
-    [DataField]
-    public string Key = "Item";
-
-    /// <summary>Blackboard key the item's position goes in.</summary>
-    [DataField]
-    public string CoordinatesKey = "ItemCoordinates";
 
     public void GetRequirements(List<Type> required)
     {
@@ -57,7 +41,6 @@ public sealed partial class MobFindItemOperator : MobOperator, INumobRequirement
     {
         base.Initialize(sysManager);
         _bark = sysManager.GetEntitySystem<MobBarkSystem>();
-        _items = sysManager.GetEntitySystem<MobItemUseSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -67,32 +50,14 @@ public sealed partial class MobFindItemOperator : MobOperator, INumobRequirement
             _bark.TryBark(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), bark);
     }
 
-    protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
-        CancellationToken cancelToken)
+    protected override bool TryFind(EntityUid owner, out EntityUid item)
     {
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var query = new MobItemQuery(Whitelist, Sources, MinMeleeDamage, CheckUse);
-        if (!_items.TryFindItem(owner, query, out var item))
-        {
-            if ((Sources & ~MobItemSources.Held) != 0 && _entManager.TryGetComponent<MobItemUseComponent>(owner, out var use))
-                HoldRetry(owner, use.Cooldown);
+        if (Items.TryFindItem(owner, query, out item))
+            return true;
 
-            return Task.FromResult<(bool, Dictionary<string, object>?)>((false, null));
-        }
-
-        return Task.FromResult<(bool, Dictionary<string, object>?)>((true, new Dictionary<string, object>
-        {
-            { Key, item },
-            { CoordinatesKey, _entManager.GetComponent<TransformComponent>(item).Coordinates },
-        }));
-    }
-
-    public override void PlanShutdown(NPCBlackboard blackboard)
-    {
-        base.PlanShutdown(blackboard);
-
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (RejectUntaken && blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager) && !_items.IsCarried(owner, item))
-            _items.Reject(owner, item);
+        if ((Sources & ~MobItemSources.Held) != 0 && EntManager.TryGetComponent<MobItemUseComponent>(owner, out var use))
+            HoldRetry(owner, use.Cooldown);
+        return false;
     }
 }

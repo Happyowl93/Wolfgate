@@ -33,7 +33,10 @@ public sealed partial class MobInjectSelfOperator : MobOperator
             return HTNOperatorStatus.Failed;
 
         if (_hypospray.TryDoInject((item, hypospray), owner, owner))
+        {
+            _items.Treated(owner);
             return HTNOperatorStatus.Finished;
+        }
 
         _items.Reject(owner, item);
         return HTNOperatorStatus.Failed;

@@ -8,18 +8,21 @@ using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using System.Numerics;
 using Content.Shared.Mobs.Systems;
+using Content.Server.NPC.Systems;
+using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Line-of-fire checks, cover claims, ally spacing and danger spots for mobs taking cover.</summary>
+/// <summary>Line-of-fire checks, ally spacing and danger spots for mobs taking cover.</summary>
 public sealed partial class MobCoverSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedGunSystem _gun = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
@@ -29,10 +32,10 @@ public sealed partial class MobCoverSystem : EntitySystem
 
     private const CollisionGroup BulletMask = CollisionGroup.Impassable | CollisionGroup.BulletImpassable;
     private const CollisionGroup BeamMask = CollisionGroup.Opaque;
+
+    /// <summary>The most death blocks remembered at once.</summary>
     private const int SweepAt = 64;
 
-    private readonly Dictionary<(EntityUid Grid, Vector2i Tile), (EntityUid Owner, TimeSpan Until)> _claims = new();
-    private readonly List<(EntityUid Grid, Vector2i Tile)> _expired = new();
     private readonly Dictionary<(EntityUid Grid, Vector2i Block), (float Count, TimeSpan At)> _danger = new();
     private readonly HashSet<Entity<MobCoverComponent>> _allies = new();
     private readonly HashSet<Entity<MobSensesComponent>> _shooters = new();
@@ -48,6 +51,22 @@ public sealed partial class MobCoverSystem : EntitySystem
         _mobQuery = GetEntityQuery<MobStateComponent>();
         _passQuery = GetEntityQuery<RequireProjectileTargetComponent>();
         _ignored = uid => _mobQuery.HasComp(uid) || _passQuery.TryComp(uid, out var pass) && pass.Active;
+
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+        UpdatesBefore.Add(typeof(NPCSystem));
+    }
+
+    /// <summary>Rolls each awake mob's duck from an armed hostile, so <see cref="WantsCover"/> only reads it.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var query = EntityQueryEnumerator<MobCoverComponent, MobSensesComponent, ActiveNPCComponent>();
+        while (query.MoveNext(out var uid, out var cover, out var senses, out _))
+        {
+            UpdateDuck((uid, cover), senses);
+        }
     }
 
     /// <summary>Whether the entity holds a gun that fires beams, which pass glass and stop only at opaque walls.</summary>
@@ -90,33 +109,42 @@ public sealed partial class MobCoverSystem : EntitySystem
             && !IsExposed(threat, new MapCoordinates(position.Position - side, position.MapId), beams);
     }
 
-    /// <summary>True while the mob ducks from an armed hostile, rerolled on a new gun or aim pause.</summary>
+    /// <summary>True while the mob ducks from an armed hostile. Changes nothing; <see cref="UpdateDuck"/> rolls it.</summary>
     public bool WantsCover(Entity<MobCoverComponent> ent, MobSensesComponent senses)
+    {
+        var cover = ent.Comp;
+        return cover.WhenThreatHasGun
+            && senses.Hostile != null
+            && senses.Guns > 0
+            && cover.GunSeenOn == senses.Hostile
+            && _timing.CurTime < cover.DuckUntil;
+    }
+
+    /// <summary>Rerolls the duck on a newly armed hostile or a new aim pause.</summary>
+    private void UpdateDuck(Entity<MobCoverComponent> ent, MobSensesComponent senses)
     {
         var cover = ent.Comp;
         if (!cover.WhenThreatHasGun || senses.Hostile == null || senses.Guns == 0)
         {
             cover.GunSeenOn = null;
-            return false;
+            return;
         }
 
-        var now = _timing.CurTime;
         var pause = CompOrNull<MobAimComponent>(ent)?.PauseUntil ?? TimeSpan.Zero;
         var first = cover.GunSeenOn != senses.Hostile;
-        if (first || cover.LastPause != pause)
-        {
-            if (first)
-                _bark.TryBark(ent, MobBarkKind.Gun);
+        if (!first && cover.LastPause == pause)
+            return;
 
-            cover.GunSeenOn = senses.Hostile;
-            cover.LastPause = pause;
-            var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles ? cover.DuckChance * cover.PushDuckScale : cover.DuckChance;
-            cover.DuckUntil = first || _random.Prob(chance)
-                ? now + TimeSpan.FromSeconds(_random.NextFloat(cover.DuckMin, cover.DuckMax))
-                : now;
-        }
+        if (first)
+            _bark.TryBark(ent, MobBarkKind.Gun);
 
-        return now < cover.DuckUntil;
+        var now = _timing.CurTime;
+        cover.GunSeenOn = senses.Hostile;
+        cover.LastPause = pause;
+        var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles ? cover.DuckChance * cover.PushDuckScale : cover.DuckChance;
+        cover.DuckUntil = first || _random.Prob(chance)
+            ? now + TimeSpan.FromSeconds(_random.NextFloat(cover.DuckMin, cover.DuckMax))
+            : now;
     }
 
     /// <summary>Fills the list with positions of living allies and other mobs' claimed tiles in range.</summary>
@@ -131,17 +159,7 @@ public sealed partial class MobCoverSystem : EntitySystem
                 into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(ally)).Position);
         }
 
-        var now = _timing.CurTime;
-        var ownLocal = _transform.ToCoordinates(grid, own).Position;
-        foreach (var (key, claim) in _claims)
-        {
-            if (key.Grid != grid || claim.Owner == owner || now >= claim.Until)
-                continue;
-
-            var centre = new Vector2(key.Tile.X + 0.5f, key.Tile.Y + 0.5f);
-            if ((centre - ownLocal).Length() <= range)
-                into.Add(centre);
-        }
+        _errands.AddOtherTileClaims(owner, grid, _transform.ToCoordinates(grid, own).Position, range, into);
     }
 
     /// <summary>Fills the list with grid positions of living allies within range that see a hostile.</summary>
@@ -201,39 +219,8 @@ public sealed partial class MobCoverSystem : EntitySystem
         return new Vector2i((int) MathF.Floor(tile.X / 3f), (int) MathF.Floor(tile.Y / 3f));
     }
 
-    /// <summary>True when another mob holds an unexpired claim on the tile.</summary>
-    public bool IsClaimed(EntityUid grid, Vector2i tile, EntityUid asker)
-    {
-        return _claims.TryGetValue((grid, tile), out var claim)
-            && claim.Owner != asker
-            && _timing.CurTime < claim.Until;
-    }
-
-    /// <summary>Claims the tile for the mob for the given time.</summary>
-    public void Claim(EntityUid grid, Vector2i tile, EntityUid owner, TimeSpan duration)
-    {
-        var now = _timing.CurTime;
-        if (_claims.Count >= SweepAt)
-        {
-            _expired.Clear();
-            foreach (var (key, claim) in _claims)
-            {
-                if (now >= claim.Until)
-                    _expired.Add(key);
-            }
-
-            foreach (var key in _expired)
-            {
-                _claims.Remove(key);
-            }
-        }
-
-        _claims[(grid, tile)] = (owner, now + duration);
-    }
-
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
-        _claims.Clear();
         _danger.Clear();
     }
 }

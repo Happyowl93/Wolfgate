@@ -29,11 +29,7 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
 
     protected override IEnumerable<EntityUid> Candidates(EntityUid owner, TransformComponent xform, MapCoordinates origin)
     {
-        var seats = EntManager.EntityQueryEnumerator<StrapComponent>();
-        while (seats.MoveNext(out var uid, out _))
-        {
-            yield return uid;
-        }
+        return InRange<StrapComponent>(origin);
     }
 
     protected override bool Accept(EntityUid owner, EntityUid candidate, TransformComponent xform)

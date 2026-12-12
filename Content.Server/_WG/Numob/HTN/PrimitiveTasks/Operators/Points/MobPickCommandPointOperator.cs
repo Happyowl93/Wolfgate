@@ -63,6 +63,11 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
 
         var reachable = path.Result == PathResult.Path;
         _commands.SetReachable(owner, reachable);
-        return reachable ? (true, effects) : (false, null);
+        if (!reachable)
+            return (false, null);
+
+        // The walk after takes this path rather than finding it again.
+        effects[PathfindKey] = path;
+        return (true, effects);
     }
 }

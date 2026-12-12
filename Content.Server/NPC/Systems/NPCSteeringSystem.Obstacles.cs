@@ -41,8 +41,8 @@ public sealed partial class NPCSteeringSystem
     {
         DebugTools.Assert(!poly.Data.IsFreeSpace);
 
-        // WOLFGATE(NpcCrew): crew shove a loose crate off their path
-        if (TryShoveCrewObstacle(uid, component, poly) is { } shove)
+        // WOLFGATE(Numob): shoving NPCs push a loose crate off their path
+        if (TryShoveObstacle(uid, component, poly) is { } shove)
             return shove;
         // TODO: Store PathFlags on the steering comp
         // and be able to re-check it.
@@ -84,8 +84,8 @@ public sealed partial class NPCSteeringSystem
             var isAccessRequired = (poly.Data.Flags & PathfindingBreadcrumbFlag.Access) != 0x0;
             var isClimbable = (poly.Data.Flags & PathfindingBreadcrumbFlag.Climb) != 0x0;
 
-            // WOLFGATE(NpcCrew) START: open authorized doors through normal interaction before considering prying.
-            if (isDoor && TryOpenCrewAccessDoor(uid, component, obstacleEnts))
+            // WOLFGATE(Numob) START: open authorized doors through normal interaction before considering prying.
+            if (isDoor && TryOpenAccessDoor(uid, component, obstacleEnts))
                 return SteeringObstacleStatus.Continuing;
             // WOLFGATE END
 

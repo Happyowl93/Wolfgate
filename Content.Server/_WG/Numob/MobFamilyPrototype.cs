@@ -58,6 +58,10 @@ public sealed partial class MobFamilyPrototype : IPrototype
     /// <summary>Members run numob even with <c>wg.npc.numob</c> off, as their root has nothing else to fight with.</summary>
     [DataField]
     public bool Always;
+
+    /// <summary>The numob demo's mob swap leaves members in place, as another module spawns and owns them.</summary>
+    [DataField]
+    public bool DemoKeep;
 }
 
 /// <summary>A list of root tasks that any converting family may replace.</summary>
