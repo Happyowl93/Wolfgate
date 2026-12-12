@@ -179,8 +179,8 @@ public sealed partial class WGCrewTest
         {
             crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "cleanup")!.Value;
-            Assert.That(Server.System<WGCrewWeaponSystem>().TryDraw(crew), Is.True);
+            Assert.That(Server.System<Content.Server._WG.Numob.MobInventorySystem>().TryDraw(crew), Is.True);
         });
-        await WaitUntil(() => !Server.System<WGCrewWeaponSystem>().IsDrawn(crew), 300, () => Describe(crew));
+        await WaitUntil(() => !Server.System<Content.Server._WG.Numob.MobInventorySystem>().IsDrawn(crew), 300, () => Describe(crew));
     }
 }

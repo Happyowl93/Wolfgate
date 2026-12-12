@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -15,6 +16,21 @@ public sealed partial class MobTacticsSystem : EntitySystem
     [Dependency] private PathfindingSystem _pathfinding = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        // After the HTN has taken or dropped this tick's finished plans, so a search's failure effects see which.
+        UpdatesAfter.Add(typeof(NPCSystem));
+    }
+
+    /// <summary>Wakes cover searches waiting for ray budget, and applies failure effects of plans that started.</summary>
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        WakeSearches();
+        ResolveFailEffects();
+    }
 
     /// <summary>Whether the point and path avoid new hazards and smashing a venting window.</summary>
     public bool Safe(EntityUid owner, PathResultEvent path, EntityCoordinates target)

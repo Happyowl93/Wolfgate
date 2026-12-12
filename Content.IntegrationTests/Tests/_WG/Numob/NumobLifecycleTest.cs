@@ -6,13 +6,16 @@ using Content.Server.Zombies;
 using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC.Components;
+using Content.Shared.NPC.Systems;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 
 namespace Content.IntegrationTests.Tests._WG.Numob;
 
 /// <summary>
-/// Turning numob off, a death and zombifying on death leave a mob as its prototype made it.
+/// <c>wg.npc.numob</c> is read as a mob spawns, a death takes the traits off, zombifying on death and a faction change
+/// move the mob to its new family.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(NumobSystem))]
@@ -21,11 +24,8 @@ public sealed class NumobLifecycleTest
     // An NF mercenary: its blackboard sets NavInteract, and the Humanoid trait adds MobDoorUse it lacks.
     private const string Mob = "MobMercenarySoldierPistol";
 
-    // A xeno: in the Xenos family, without the senses its Animal trait adds.
-    private const string Animal = "MobXeno";
-
     [Test]
-    public async Task TurningOffRestoresPrototypeStateTest()
+    public async Task SwitchIsReadAtSpawnTest()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -35,30 +35,32 @@ public sealed class NumobLifecycleTest
         await server.WaitAssertion(() =>
         {
             var entMan = server.EntMan;
-            var mob = entMan.SpawnEntity(Mob, map.GridCoords);
-            var htn = entMan.GetComponent<HTNComponent>(mob);
-            var root = htn.RootTask.Task;
-            var before = Components(entMan, mob);
-
-            var ai = entMan.AddComponent<NumobComponent>(mob);
-            Assert.Multiple(() =>
-            {
-                Assert.That(ai.Live, Is.True, "the mob did not activate");
-                Assert.That(ai.AddedComponents, Does.Contain("MobDoorUse"), "the Humanoid trait added no door use");
-                Assert.That(ai.ActiveRoot?.Id, Is.EqualTo(NumobSystem.DefaultRoot.Id), "the default root was not chosen");
-                Assert.That(htn.RootTask.Task, Is.EqualTo(ai.ActiveRoot?.Id), "the root task was not swapped");
-            });
+            var before = entMan.SpawnEntity(Mob, map.GridCoords);
+            var beforeAi = entMan.AddComponent<NumobComponent>(before);
+            Assert.That(beforeAi.Live, Is.True, "Precondition: the mob did not activate");
 
             cfg.SetCVar(NumobCVars.NumobEnabled, false);
             try
             {
+                var mob = entMan.SpawnEntity(Mob, map.GridCoords);
+                var htn = entMan.GetComponent<HTNComponent>(mob);
+                var root = htn.RootTask.Task;
+                var ai = entMan.AddComponent<NumobComponent>(mob);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(htn.RootTask.Task, Is.EqualTo(root), "the original root task was not restored");
-                    AssertNavInteract(htn);
-                    // Numob stays, and so does the inventory, which keeps the mob's real items.
-                    Assert.That(Components(entMan, mob).Except(before).Except(new[] { "Numob", "MobInventory" }),
-                        Is.Empty, "trait components were left on the mob");
+                    Assert.That(ai.Live, Is.False, "a mob that spawned with numob off runs it");
+                    Assert.That(ai.TraitsApplied, Is.False, "a mob that spawned with numob off got traits");
+                    Assert.That(htn.RootTask.Task, Is.EqualTo(root), "a mob that spawned with numob off lost its root");
+                    Assert.That(beforeAi.Live, Is.True, "turning numob off stopped a mob that spawned with it on");
+                    Assert.That(entMan.GetComponent<HTNComponent>(before).RootTask.Task, Is.EqualTo(beforeAi.ActiveRoot?.Id),
+                        "turning numob off swapped a running mob's root");
+                });
+
+                cfg.SetCVar(NumobCVars.NumobEnabled, true);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(ai.Live, Is.False, "turning numob on took a mob that spawned with it off");
+                    Assert.That(htn.RootTask.Task, Is.EqualTo(root), "turning numob on swapped the root");
                 });
             }
             finally
@@ -71,7 +73,7 @@ public sealed class NumobLifecycleTest
     }
 
     [Test]
-    public async Task DeathRestoresNavInteractTest()
+    public async Task DeathRemovesTraitsTest()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -94,6 +96,8 @@ public sealed class NumobLifecycleTest
             Assert.Multiple(() =>
             {
                 Assert.That(ai.TraitsApplied, Is.False, "the dead mob kept its traits");
+                Assert.That(server.EntMan.HasComponent<MobDoorUseComponent>(mob), Is.False, "the dead mob kept a trait component");
+                Assert.That(ai.Live, Is.False, "the dead mob counts as live");
                 AssertNavInteract(server.EntMan.GetComponent<HTNComponent>(mob));
             });
         });
@@ -131,6 +135,8 @@ public sealed class NumobLifecycleTest
                 Assert.That(ai.Live, Is.True, "the zombie was left inactive");
                 Assert.That(ai.TraitsApplied, Is.True, "the zombie lost its traits");
                 Assert.That(ai.ActiveFamily?.Id, Is.EqualTo("Zombies"), "the zombie kept its living family");
+                Assert.That(server.EntMan.GetComponent<HTNComponent>(mob).RootTask.Task, Is.EqualTo(ai.ActiveRoot?.Id),
+                    "the zombie kept the root zombifying gave it");
             });
         });
 
@@ -138,48 +144,53 @@ public sealed class NumobLifecycleTest
     }
 
     [Test]
-    public async Task TurningOffWithoutHtnRemovesTraitsTest()
+    public async Task FactionChangeMovesFamilyTest()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var map = await pair.CreateTestMap();
-        var cfg = server.ResolveDependency<IConfigurationManager>();
 
         await server.WaitAssertion(() =>
         {
             var entMan = server.EntMan;
+            var factions = entMan.System<NpcFactionSystem>();
+            var families = entMan.System<MobFamilySystem>();
+            var mob = entMan.SpawnEntity(Mob, map.GridCoords);
+            var ai = entMan.AddComponent<NumobComponent>(mob);
+            var family = ai.ActiveFamily;
+            var original = entMan.GetComponent<NpcFactionMemberComponent>(mob).Factions.ToHashSet();
+            Assert.That(family?.Id, Is.Not.EqualTo("Zombies"), "Precondition: the mercenary is no zombie");
 
-            // Traits go on before the root swap, which a mob without an HTN never gets.
-            var mob = entMan.SpawnEntity(Animal, map.GridCoords);
-            entMan.RemoveComponent<HTNComponent>(mob);
-            entMan.AddComponent<NumobComponent>(mob);
-            Assert.That(entMan.HasComponent<MobSensesComponent>(mob), "the Animal trait added no senses");
+            factions.ClearFactions(mob, false);
+            factions.AddFaction(mob, "Zombie");
+            families.Reresolve(mob);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ai.ActiveFamily?.Id, Is.EqualTo("Zombies"), "the mob kept its old family");
+                Assert.That(ai.Live, Is.True, "the mob stopped running numob");
+                Assert.That(entMan.HasComponent<MobDoorUseComponent>(mob), Is.False, "the old family's traits stayed");
+            });
 
-            cfg.SetCVar(NumobCVars.NumobEnabled, false);
-            try
+            factions.ClearFactions(mob, false);
+            factions.AddFactions(mob, original);
+            families.Reresolve(mob);
+            Assert.Multiple(() =>
             {
-                Assert.That(entMan.HasComponent<MobSensesComponent>(mob), Is.False, "the traits stayed on the mob");
-            }
-            finally
-            {
-                cfg.SetCVar(NumobCVars.NumobEnabled, true);
-            }
+                Assert.That(ai.ActiveFamily, Is.EqualTo(family), "the mob did not go back to its family");
+                Assert.That(entMan.HasComponent<MobDoorUseComponent>(mob), Is.True, "its family's traits did not come back");
+                Assert.That(entMan.GetComponent<HTNComponent>(mob).RootTask.Task, Is.EqualTo(ai.ActiveRoot?.Id),
+                    "the root does not follow the family");
+            });
         });
 
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>The mercenary's own NavInteract is back, not removed.</summary>
+    /// <summary>The mercenary's own NavInteract is still set.</summary>
     private static void AssertNavInteract(HTNComponent htn)
     {
         Assert.That(htn.Blackboard.ContainsKey(NPCBlackboard.NavInteract)
             && htn.Blackboard.GetValue<bool>(NPCBlackboard.NavInteract), Is.True,
-            "the prototype's NavInteract was not restored");
-    }
-
-    private static string[] Components(IEntityManager entMan, EntityUid uid)
-    {
-        var factory = entMan.ComponentFactory;
-        return entMan.GetComponents(uid).Select(c => factory.GetComponentName(c.GetType())).ToArray();
+            "the prototype's NavInteract was removed");
     }
 }

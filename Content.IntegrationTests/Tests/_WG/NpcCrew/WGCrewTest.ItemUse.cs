@@ -72,7 +72,7 @@ public sealed partial class WGCrewTest
         Server.System<GodmodeSystem>().EnableGodmode(crew);
         // The deck is past the 32 tiles from the test player inside which NPCs stay awake.
         SEntMan.GetComponent<HTNComponent>(crew).SleepPlayerCheckRangeOverride = 1000f;
-        Assert.That(Server.System<WGCrewWeaponSystem>().HasWeapon(crew), Is.False, "Precondition: the deckhand has nothing to fight with");
+        Assert.That(Server.System<Content.Server._WG.Numob.MobInventorySystem>().HasWeapon(crew), Is.False, "Precondition: the deckhand has nothing to fight with");
         return crew;
     }
 

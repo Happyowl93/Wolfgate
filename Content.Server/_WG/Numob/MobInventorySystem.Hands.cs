@@ -30,11 +30,16 @@ public sealed partial class MobInventorySystem
         return false;
     }
 
-    /// <summary>True when the held gun is dry and a worn bag, or a module's own place for it, takes it.</summary>
+    /// <summary>
+    /// True when the held gun is dry and its draw slot, a module's own place for it or a worn bag takes it.
+    /// </summary>
     public bool CanStowGun(EntityUid uid)
     {
         if (!HasComp<MobInventoryComponent>(uid) || !TryGetHeldGun(uid, out var gun) || !IsDry(uid))
             return false;
+
+        if (IsDrawnGun(uid, gun))
+            return true;
 
         var ask = new MobStowGunEvent(gun, false);
         RaiseLocalEvent(uid, ref ask);
@@ -42,8 +47,8 @@ public sealed partial class MobInventorySystem
     }
 
     /// <summary>
-    /// Puts the held gun away: where a module keeps it, such as the slot it was drawn from, else into a worn bag. It
-    /// stays in hand when nothing takes it.
+    /// Puts the held gun away: a drawn one back where it came from and the next best weapon out, else where a module
+    /// keeps it, else into a worn bag. It stays in hand when nothing takes it.
     /// </summary>
     public bool StowGun(EntityUid uid)
     {
@@ -54,6 +59,9 @@ public sealed partial class MobInventorySystem
         RaiseLocalEvent(uid, ref stow);
         if (stow.Handled)
             return true;
+
+        if (IsDrawnGun(uid, gun))
+            return HolsterDry(uid, gun);
 
         if (!TryFindStow(uid, gun, out var bag))
             return false;

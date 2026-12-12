@@ -19,4 +19,12 @@ public sealed partial class MobMeleeFootworkComponent : Component
     /// <summary>Longest time before the mob picks the side it circles again.</summary>
     [DataField]
     public TimeSpan FlipMax = TimeSpan.FromSeconds(3.5);
+
+    /// <summary>How long before its weapon is ready the mob stops circling and turns in to face its target.</summary>
+    [DataField]
+    public TimeSpan SquareUp = TimeSpan.FromSeconds(0.3);
+
+    /// <summary>How long the mob stands facing its target after a swing before it circles again.</summary>
+    [DataField]
+    public TimeSpan StrikeHold = TimeSpan.FromSeconds(0.15);
 }

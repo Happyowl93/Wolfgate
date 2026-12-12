@@ -31,7 +31,7 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
 
     /// <summary>Headings in degrees, off straight away from the threat, tried in order.</summary>
     [DataField]
-    public List<float> Angles = new();
+    public List<float> Angles = new() { 0, 40, -40, 80, -80 };
 
     /// <summary>Wait before the mob looks for a point again, with any bolt, after it finds none.</summary>
     [DataField]

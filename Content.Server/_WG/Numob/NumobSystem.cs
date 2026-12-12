@@ -29,7 +29,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Turns numob on and off, applies mob traits and holds helpers for guns, reach and the leash.</summary>
+/// <summary>Takes mobs onto numob as they spawn, applies mob traits and holds helpers for guns, reach and the leash.</summary>
 public sealed partial class NumobSystem : EntitySystem
 {
     [Dependency] private IComponentFactory _factory = default!;
@@ -59,8 +59,9 @@ public sealed partial class NumobSystem : EntitySystem
     private const int MaxHolderDepth = 3;
 
     private readonly Dictionary<string, TraitPlan> _plans = new();
+    private readonly List<ProtoId<MobTraitPrototype>> _collected = new();
 
-    /// <summary>Whether numob is turned on by its cvar.</summary>
+    /// <summary>Whether numob takes the mobs that spawn now, from its cvar.</summary>
     public bool Enabled { get; private set; }
 
     private const float IdleReplan = 0.1f;
@@ -95,20 +96,31 @@ public sealed partial class NumobSystem : EntitySystem
         SubscribeLocalEvent<NumobComponent, EntityZombifiedEvent>(OnZombified);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
 
-        Subs.CVar(_cfg, NumobCVars.NumobEnabled, OnEnabledChanged, true);
+        // Read as each mob spawns: switching it leaves the mobs already spawned as they are.
+        Subs.CVar(_cfg, NumobCVars.NumobEnabled, enabled => Enabled = enabled, true);
 
         // Rethinks from this tick's sense passes replan before the NPCs plan.
         UpdatesAfter.Add(typeof(MobSensesSystem));
         UpdatesBefore.Add(typeof(Content.Server.NPC.Systems.NPCSystem));
     }
 
+    /// <summary>A mob that loses Numob drops its traits and goes back to its prototype's root task.</summary>
     private void OnShutdown(Entity<NumobComponent> ent, ref ComponentShutdown args)
     {
         SetLive(ent, false);
         if (TerminatingOrDeleted(ent))
             return;
 
-        Deactivate(ent);
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+            if (ent.Comp.ActiveRoot != null
+                && MetaData(ent).EntityPrototype is { } prototype
+                && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
+                SetRoot((ent, htn), original.RootTask.Task);
+        }
+
+        ent.Comp.ActiveRoot = null;
         RemoveTraits(ent);
     }
 
@@ -127,7 +139,8 @@ public sealed partial class NumobSystem : EntitySystem
         var query = EntityQueryEnumerator<NumobComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out var numob, out var htn))
         {
-            if (numob.ActiveRoot is not { } active)
+            // A dead mob has no family until it rises, and takes its root then.
+            if (numob.ActiveRoot is not { } active || !numob.TraitsApplied)
                 continue;
 
             var root = ResolveRoot(numob);
@@ -147,22 +160,24 @@ public sealed partial class NumobSystem : EntitySystem
             ?? DefaultRoot;
     }
 
+    /// <summary>The family the mob's Numob names, else the highest-priority one that matches it.</summary>
+    private MobFamilyPrototype? FindFamily(Entity<NumobComponent> ent)
+    {
+        return ent.Comp.Family != null && _proto.TryIndex(ent.Comp.Family, out var family)
+            ? family
+            : _family.Find(ent);
+    }
+
     private void OnMapInit(Entity<NumobComponent> ent, ref MapInitEvent args)
     {
         if (ShouldRun(ent))
             Activate(ent);
     }
 
-    /// <summary>Whether the mob runs numob: with the cvar on, or always for a family that needs it.</summary>
+    /// <summary>Whether numob takes the mob now: with the cvar on, or always for a family that needs it.</summary>
     private bool ShouldRun(Entity<NumobComponent> ent)
     {
-        if (Enabled)
-            return true;
-
-        if (ent.Comp.Family == null || !_proto.TryIndex(ent.Comp.Family, out var family))
-            family = _family.Find(ent);
-
-        return family?.Always == true;
+        return Enabled || FindFamily(ent)?.Always == true;
     }
 
     private void OnMobStateChanged(Entity<NumobComponent> ent, ref MobStateChangedEvent args)
@@ -176,28 +191,47 @@ public sealed partial class NumobSystem : EntitySystem
             SetLive(ent, false);
             _died.Add(ent);
         }
-        else if (args.OldMobState == MobState.Dead && ShouldRun(ent))
+        // Numob took the mob as it spawned, so it runs it again on rising whatever the cvar says now.
+        else if (args.OldMobState == MobState.Dead && ent.Comp.ActiveRoot != null)
         {
             _died.Remove(ent);
             Activate(ent);
         }
     }
 
+    /// <summary>A zombie drops a family or traits named on its Numob for the family its new faction matches.</summary>
     private void OnZombified(Entity<NumobComponent> ent, ref EntityZombifiedEvent args)
     {
-        if (ent.Comp.TraitsApplied && _family.Find(ent)?.ID != ent.Comp.ActiveFamily?.Id)
+        Reresolve(ent, true);
+    }
+
+    /// <summary>
+    /// Picks the mob's family again after its factions changed. A mob numob runs swaps to the new family's traits and
+    /// root; one it doesn't run is taken if numob would take it as it spawned. With <paramref name="unpin"/>, a
+    /// family and traits named on its Numob give way to the matching family, as for a zombie.
+    /// </summary>
+    public void Reresolve(Entity<NumobComponent> ent, bool unpin = false)
+    {
+        if (unpin && _family.Find(ent)?.ID != ent.Comp.ActiveFamily?.Id)
         {
-            RemoveTraits(ent);
             ent.Comp.Family = null;
             ent.Comp.Traits.Clear();
         }
 
-        ent.Comp.OriginalRoot = null;
-        if (ShouldRun(ent))
-            Activate(ent);
-        // Rising alive reactivated it in its old family; a zombie family numob doesn't run keeps the zombie root.
-        else
-            Deactivate(ent);
+        if (ent.Comp.ActiveRoot == null)
+        {
+            if (ShouldRun(ent))
+                Activate(ent);
+
+            return;
+        }
+
+        // A dead mob has no traits on; it takes the new family's as it rises.
+        if (ent.Comp.TraitsApplied && FindFamily(ent)?.ID != ent.Comp.ActiveFamily?.Id)
+            RemoveTraits(ent);
+
+        // Puts the root back too, which zombifying swaps for its own.
+        Activate(ent);
     }
 
     private void SetLive(Entity<NumobComponent> ent, bool live)
@@ -226,6 +260,7 @@ public sealed partial class NumobSystem : EntitySystem
                 RemComp(ent, registration.Type);
         }
 
+        // A mob that changes family must not keep its old family's values on its own components.
         if (MetaData(ent).EntityPrototype is { } prototype && ent.Comp.ReplacedComponents.Count > 0)
         {
             var original = new ComponentRegistry();
@@ -238,16 +273,6 @@ public sealed partial class NumobSystem : EntitySystem
             EntityManager.AddComponents(ent, original);
         }
 
-        if (ent.Comp.NavInteractSet && TryComp<HTNComponent>(ent, out var htn))
-        {
-            if (ent.Comp.OriginalNavInteract is { } interact)
-                htn.Blackboard.SetValue(NPCBlackboard.NavInteract, interact);
-            else
-                htn.Blackboard.Remove<bool>(NPCBlackboard.NavInteract);
-        }
-
-        ent.Comp.NavInteractSet = false;
-        ent.Comp.OriginalNavInteract = null;
         ent.Comp.AddedComponents.Clear();
         ent.Comp.ReplacedComponents.Clear();
         ent.Comp.ActiveFamily = null;
@@ -255,26 +280,10 @@ public sealed partial class NumobSystem : EntitySystem
         ent.Comp.TraitsApplied = false;
     }
 
-    private void OnEnabledChanged(bool enabled)
-    {
-        if (Enabled == enabled)
-            return;
-
-        Enabled = enabled;
-        var query = AllEntityQuery<NumobComponent, MetaDataComponent>();
-        while (query.MoveNext(out var uid, out var ai, out var meta))
-        {
-            if (meta.EntityLifeStage < EntityLifeStage.MapInitialized)
-                continue;
-
-            if (enabled)
-                Activate((uid, ai));
-            else if (!ShouldRun((uid, ai)))
-                Deactivate((uid, ai));
-        }
-    }
-
-    /// <summary>Applies traits, sets the leash home, rearms the mob and switches its HTN root and vision.</summary>
+    /// <summary>
+    /// Applies traits, sets the leash home and switches the mob's HTN root and vision to numob's. The first time it
+    /// also rearms a kit mob.
+    /// </summary>
     private void Activate(Entity<NumobComponent> ent)
     {
         if (_mobState.IsDead(ent))
@@ -286,72 +295,27 @@ public sealed partial class NumobSystem : EntitySystem
         if (TryComp<MobLeashComponent>(ent, out var leash))
             TrySetHome(ent, leash);
 
-        if (TryComp<HTNComponent>(ent, out var nav))
-            nav.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
-
-        if (ent.Comp.OriginalRoot != null)
-        {
-            SetLive(ent, true);
-            return;
-        }
-
+        // Traits go on without an HTN, but only a mob with one runs numob.
         if (!TryComp<HTNComponent>(ent, out var htn))
             return;
 
-        if (TryComp<MobInventoryComponent>(ent, out var inventory))
+        htn.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
+
+        if (ent.Comp.ActiveRoot == null && TryComp<MobInventoryComponent>(ent, out var inventory))
             _inventory.Rearm((ent, inventory));
 
         if (TryComp<MobSensesComponent>(ent, out var senses) && senses.VisionRange > 0f)
         {
-            ent.Comp.OriginalVision ??= htn.Blackboard.GetValueOrDefault<float>(VisionKey, EntityManager);
-            ent.Comp.OriginalAggroVision ??= htn.Blackboard.GetValueOrDefault<float>(AggroVisionKey, EntityManager);
             htn.Blackboard.SetValue(VisionKey, senses.VisionRange);
             htn.Blackboard.SetValue(AggroVisionKey, senses.VisionRange);
         }
 
         var root = ResolveRoot(ent.Comp);
         ent.Comp.ActiveRoot = root;
-        ent.Comp.OriginalRoot = htn.RootTask.Task;
+        if (htn.RootTask.Task != root)
+            SetRoot((ent, htn), root);
 
-        // A mob that runs a numob root already, such as one zombified into another family, restores its prototype's.
-        if (_family.IsNumobRoot(ent.Comp.OriginalRoot)
-            && MetaData(ent).EntityPrototype is { } prototype
-            && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
-            ent.Comp.OriginalRoot = original.RootTask.Task;
-
-        SetRoot((ent, htn), root);
         SetLive(ent, true);
-    }
-
-    /// <summary>Restores the mob's original HTN root, vision and built-in weapons, then removes its traits.</summary>
-    private void Deactivate(Entity<NumobComponent> ent)
-    {
-        SetLive(ent, false);
-        if (TryComp<HTNComponent>(ent, out var htn))
-        {
-            htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
-            if (ent.Comp.OriginalRoot is { } original)
-            {
-                if (ent.Comp.OriginalVision is { } vision)
-                    htn.Blackboard.SetValue(VisionKey, vision);
-
-                if (ent.Comp.OriginalAggroVision is { } aggroVision)
-                    htn.Blackboard.SetValue(AggroVisionKey, aggroVision);
-
-                SetRoot((ent, htn), original);
-            }
-        }
-
-        // Traits go on before the root swap and without an HTN, so they come off whether or not the root was swapped.
-        ent.Comp.OriginalVision = null;
-        ent.Comp.OriginalAggroVision = null;
-        ent.Comp.OriginalRoot = null;
-        ent.Comp.ActiveRoot = null;
-
-        if (TryComp<MobInventoryComponent>(ent, out var inventory))
-            _inventory.RestoreBuiltIn((ent, inventory));
-
-        RemoveTraits(ent);
     }
 
     /// <summary>Swaps the HTN root task, dropping any current plan.</summary>
@@ -370,14 +334,11 @@ public sealed partial class NumobSystem : EntitySystem
     {
         ent.Comp.TraitsApplied = true;
 
-        MobFamilyPrototype? family;
-        if (ent.Comp.Family == null || !_proto.TryIndex(ent.Comp.Family, out family))
-            family = _family.Find(ent);
-
+        var family = FindFamily(ent);
         ent.Comp.ActiveFamily = family?.ID;
 
         var prototype = MetaData(ent).EntityPrototype;
-        var plan = GetPlan(family, ent.Comp.Traits, prototype);
+        var plan = GetPlan(family, CollectTraits(ent), prototype);
         ent.Comp.ActiveTraits.Clear();
         ent.Comp.ActiveTraits.AddRange(plan.Traits);
 
@@ -398,20 +359,137 @@ public sealed partial class NumobSystem : EntitySystem
         ApplyDifficulty(ent);
 
         if (HasComp<MobDoorUseComponent>(ent) && TryComp<HTNComponent>(ent, out var htn))
-        {
-            if (!ent.Comp.NavInteractSet)
-            {
-                ent.Comp.NavInteractSet = true;
-                ent.Comp.OriginalNavInteract = htn.Blackboard.ContainsKey(NPCBlackboard.NavInteract)
-                    ? htn.Blackboard.GetValue<bool>(NPCBlackboard.NavInteract)
-                    : null;
-            }
-
             htn.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
-        }
 
         var applied = new MobTraitsAppliedEvent();
         RaiseLocalEvent(ent, ref applied);
+    }
+
+    /// <summary>
+    /// Plans the mob's traits again, for a module whose <see cref="MobCollectTraitsEvent"/> answer changed, such as a
+    /// crewman given a new skill, and raises <see cref="MobTraitsAppliedEvent"/> again. New traits that keep the same
+    /// components, such as a tuning swapped for another, put their values on the components in place, which keep what
+    /// they hold, such as known hostiles; any other change takes the old traits off and puts the new on. Difficulty is
+    /// scaled afresh either way. A dead mob, or one numob doesn't run yet, plans its traits as it activates.
+    /// </summary>
+    public void ReapplyTraits(EntityUid uid)
+    {
+        if (!TryComp<NumobComponent>(uid, out var numob) || !numob.TraitsApplied)
+            return;
+
+        Entity<NumobComponent> ent = (uid, numob);
+        var family = FindFamily(ent);
+        if (family?.ID != numob.ActiveFamily?.Id)
+        {
+            Reresolve(ent);
+            return;
+        }
+
+        var prototype = MetaData(uid).EntityPrototype;
+        var plan = GetPlan(family, CollectTraits(ent), prototype);
+        if (SameTraits(plan.Traits, numob.ActiveTraits))
+        {
+            var applied = new MobTraitsAppliedEvent();
+            RaiseLocalEvent(uid, ref applied);
+            return;
+        }
+
+        if (TryRetune(ent, plan, prototype))
+            return;
+
+        RemoveTraits(ent);
+        ApplyTraits(ent);
+    }
+
+    /// <summary>
+    /// Puts a plan's values on the trait components already on the mob, when it adds and replaces the same components as
+    /// the traits on it, then scales difficulty afresh. False, changing nothing, when it doesn't.
+    /// </summary>
+    private bool TryRetune(Entity<NumobComponent> ent, TraitPlan plan, EntityPrototype? prototype)
+    {
+        var added = ent.Comp.AddedComponents;
+        var replaced = ent.Comp.ReplacedComponents;
+        if (replaced.Count != plan.Replace.Count)
+            return false;
+
+        foreach (var name in replaced)
+        {
+            if (!plan.Replace.ContainsKey(name))
+                return false;
+        }
+
+        foreach (var name in added)
+        {
+            if (!plan.Add.ContainsKey(name))
+                return false;
+        }
+
+        // A component the plan adds that the mob lacks needs the full apply.
+        foreach (var name in plan.Add.Keys)
+        {
+            if (!added.Contains(name) && !HasComp(ent, _factory.GetRegistration(name).Type))
+                return false;
+        }
+
+        // As when the traits went on, a component the mob had from elsewhere keeps its values, and so does its
+        // inventory, which the traits never take off again.
+        var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
+        foreach (var name in added)
+        {
+            if (name != inventory)
+                CopyOnto(ent, name, plan.Add[name]);
+        }
+
+        foreach (var (name, entry) in plan.Replace)
+        {
+            CopyOnto(ent, name, entry);
+        }
+
+        ent.Comp.ActiveTraits.Clear();
+        ent.Comp.ActiveTraits.AddRange(plan.Traits);
+        ResetScaled(ent, plan, prototype);
+        ApplyDifficulty(ent);
+
+        var applied = new MobTraitsAppliedEvent();
+        RaiseLocalEvent(ent, ref applied);
+        return true;
+    }
+
+    /// <summary>Copies a registry entry's data fields onto the mob's component of that name, keeping its runtime state.</summary>
+    private void CopyOnto(EntityUid uid, string name, EntityPrototype.ComponentRegistryEntry entry)
+    {
+        if (!EntityManager.TryGetComponent(uid, _factory.GetRegistration(name).Type, out var existing))
+            return;
+
+        object? target = existing;
+        _serialization.CopyTo(entry.Component, ref target, notNullableOverride: true);
+    }
+
+    private static bool SameTraits(List<ProtoId<MobTraitPrototype>> a, List<ProtoId<MobTraitPrototype>> b)
+    {
+        if (a.Count != b.Count)
+            return false;
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (a[i] != b[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The mob's own traits: those modules add for it (<see cref="MobCollectTraitsEvent"/>), then those named on its
+    /// Numob. Scratch, valid until the next call.
+    /// </summary>
+    private List<ProtoId<MobTraitPrototype>> CollectTraits(Entity<NumobComponent> ent)
+    {
+        _collected.Clear();
+        var ev = new MobCollectTraitsEvent(_collected);
+        RaiseLocalEvent(ent, ref ev);
+        _collected.AddRange(ent.Comp.Traits);
+        return _collected;
     }
 
     /// <summary>Merges the family's and the mob's traits into components to add and replace, cached.</summary>
@@ -576,7 +654,6 @@ public sealed partial class NumobSystem : EntitySystem
         }
     }
 
-    /// <summary>The merged traits and the components they add to or replace on a mob.</summary>
     /// <summary>The names of the components a family's traits put on every member.</summary>
     public HashSet<string> TraitComponents(MobFamilyPrototype family)
     {
@@ -586,6 +663,7 @@ public sealed partial class NumobSystem : EntitySystem
         return names;
     }
 
+    /// <summary>The merged traits and the components they add to or replace on a mob.</summary>
     private sealed class TraitPlan
     {
         public readonly List<ProtoId<MobTraitPrototype>> Traits = new();

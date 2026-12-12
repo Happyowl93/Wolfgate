@@ -1,26 +1,22 @@
 # Brains for the cavern people. The first branches of the raider's, the surveyor's and the miner's trees are the steps
 # of what their own system has them doing (WGCavernRaiderSystem, WGCavernSurveyorSystem, WGTrappedMinerSystem); below
-# those each does what it always did.
+# those each does what it always did. Each tree carries numob's command subtrees, so MobCommandSystem commands them
+# without numob running them.
 
-# Anyone steered from outside through WGCavernWalkerSystem's keys: a spot to walk or run to comes first, then someone
-# to follow, then idling about.
+# Any cavern person between jobs: a command that stands him down or sends him off, a command's move or hold, then
+# idling about.
 - type: htnCompound
   id: WGCavernWalkerCompound
   branches:
-  - preconditions:
-    - !type:KeyExistsPrecondition
-      key: WGCavernMoveTarget
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGCavernMoveTarget
-  - preconditions:
-    - !type:KeyExistsPrecondition
-      key: FollowTarget
-    tasks:
+  - tasks:
     - !type:HTNCompoundTask
-      task: FollowCompound
+      task: WGNumobStandDownCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobMoveNoFightCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandGoalCompound
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound
@@ -45,22 +41,37 @@
       operator: !type:MoveToOperator
         pathfindInPlanning: false
         targetKey: WGCavernRaiderDestination
-  # Sent to a spot (WGNpcIntentSystem walks him up to whoever he holds up, and off after).
-  - preconditions:
-    - !type:KeyExistsPrecondition
-      key: WGCavernMoveTarget
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        pathfindInPlanning: false
-        targetKey: WGCavernMoveTarget
+  # A command that stands him down, or sends him somewhere without a fight.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobStandDownCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobMoveNoFightCompound
   # An engagement WGNpcIntentSystem is running: a hold-up or warning, taking from the downed, walking off.
   - tasks:
     - !type:HTNCompoundTask
       task: WGIntentCompound
+  # The fight of SimpleHumanoidHostileCompound, unless a command holds it.
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: RangedCombatCompound
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  # A command's move or hold, once nobody is to be fought.
   - tasks:
     - !type:HTNCompoundTask
-      task: SimpleHumanoidHostileCompound
+      task: WGNumobCommandGoalCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
 
 # The lost surveyor. WGCavernSurveyorSystem says who leads him, brings him along when they change level and pays them
 # on the surface.

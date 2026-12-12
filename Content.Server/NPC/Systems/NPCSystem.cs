@@ -197,11 +197,9 @@ namespace Content.Server.NPC.Systems
                 // var npcCoords = npcTransform.Coordinates;
                 var npcCoords = WgPlayerPresence(npcUid);
                 // WOLFGATE END
-                // WOLFGATE(NpcCrew): ship crews with something to do must work even without nearby player bodies.
+                // WOLFGATE(Numob): a module, such as a ship crew with work, or a helm on autopilot keeps the NPC thinking with no player near.
                 // var hasNearbyPlayer = false;
-                var hasNearbyPlayer = EntityManager.System<Content.Server._WG.NpcCrew.Systems.WGCrewSleepSystem>().StaysAwake(npcUid);
-                // WOLFGATE(Waypoints): a helm on autopilot flies on with nobody living near, such as an admin ghost at it.
-                hasNearbyPlayer |= EntityManager.System<Content.Server._WG.Waypoints.WGWaypointSystem>().AutopilotEngaged(npcUid, htn);
+                var hasNearbyPlayer = WgStaysAwake(npcUid, htn);
 
                 var minDistance = htn.SleepPlayerCheckRangeOverride ?? _playerPauseDistance; // Mono
                 // Mono

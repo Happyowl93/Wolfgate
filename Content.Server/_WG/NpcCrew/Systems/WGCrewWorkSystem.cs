@@ -80,6 +80,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WGCrewEvaSystem _eva = default!;
+    [Dependency] private MobEvaSystem _mobEva = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private Robust.Shared.Containers.SharedContainerSystem _containers = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
@@ -888,10 +889,10 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// <summary>Whether the air where something stands can be breathed without a suit, or he is immune to bad air.</summary>
     private bool InSafeAir(EntityUid uid)
     {
-        if (_eva.IsImmune(uid))
+        if (_mobEva.IsImmune(uid))
             return true;
         var air = _atmos.GetTileMixture((uid, Transform(uid)));
-        return air != null && _atmos.IsMixtureProbablySafe(air) && WGCrewPlannerSystem.IsBreathable(air, air.Pressure);
+        return air != null && _atmos.IsMixtureProbablySafe(air) && MobEvaSystem.IsBreathable(air, air.Pressure);
     }
 
     /// <summary>

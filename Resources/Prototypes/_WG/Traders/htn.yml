@@ -1,12 +1,24 @@
-# A killable trader's brain. It has no weapon and never fights: it runs while somebody who hurt it is near
-# (WGTraderFleeCompound), and otherwise stands about. A trader with a hunger (TraderDevour) also walks to a body left
-# in his place and eats it, unless he is running; TraderDevourSystem picks the body and gives up one he can't get to.
+# A killable trader's brain, and the root of the Traders numob family (mob_families.yml). It has no weapon and never
+# fights: numob's opening (hazards, commands that forbid the fight), its morale flee state, which his wary bolt or
+# TraderFleeSystem.Spook sends him to, and his wary states; then, calm, a command's move or hold, and otherwise he
+# stands about. A trader with a hunger (TraderDevour) also walks to a body left in his place and eats it, unless he is
+# running; TraderDevourSystem picks the body and gives up one he can't get to.
 - type: htnCompound
   id: WGTraderCompound
   branches:
   - tasks:
     - !type:HTNCompoundTask
-      task: WGTraderFleeCompound
+      task: WGNumobOpeningCompound
+  - preconditions:
+    - !type:MobMoralePrecondition
+      state: Flee
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobFleeCompound
+  # Numob's two wary subtrees, with his meal between them: held off, back home; uneasy, he watches the threat.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobGoHomeCompound
   # Standing over the body: he swallows it.
   - preconditions:
     - !type:MobJobPrecondition
@@ -33,28 +45,13 @@
         targetKey: WGTraderMealTarget
         rangeKey: MovementRange
   - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobWaryWatchCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobCommandGoalCompound
+  - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
-
-# Running from whoever hurt him. TraderFleeSystem says who that is, which tile of his ship is safest and when he has
-# calmed down; with nobody to run from none of this plans.
-- type: htnCompound
-  id: WGTraderFleeCompound
-  branches:
-  # A tile to run to: he runs there. A tile he doesn't reach is not picked again.
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: TraderFlee
-      stages:
-      - Run
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: TraderFlee
-        targetKey: WGTraderFleeTarget
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGTraderFleeTarget
-        rangeKey: MovementRange

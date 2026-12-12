@@ -1,6 +1,5 @@
 using Content.Server._WG.Numob;
 using System.Numerics;
-using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.Chat.Systems;
@@ -83,13 +82,12 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a refused hold-up or warning gives the NPC.</summary>
     public const string AggroOwner = "npc-intent";
 
-    /// <summary>The <see cref="MobCommandSystem"/> issuer of a numob NPC's walk off.</summary>
+    /// <summary>The <see cref="MobCommandSystem"/> issuer of an NPC's walk to its victim and off.</summary>
     public const string CommandIssuer = "npc-intent";
     [Dependency] private RotateToFaceSystem _rotate = default!;
     [Dependency] private SharedCombatModeSystem _combat = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private WGCavernWalkerSystem _walker = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WoundDamageRoutingSystem _wounds = default!;
 
@@ -122,6 +120,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         base.Initialize();
 
         // Before the wound system cancels the hit and loses who threw it.
+        SubscribeLocalEvent<WGNpcIntentComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<WGNpcIntentComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
             before: new[] { typeof(WoundDamageRoutingSystem) });
         SubscribeLocalEvent<WGNpcIntentComponent, AttackAttemptEvent>(OnAttackAttempt);
@@ -129,6 +128,20 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         SubscribeLocalEvent<WGNpcIntentComponent, MobStateChangedEvent>(OnMobState);
         SubscribeLocalEvent<WGNpcIntentComponent, InteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<WGNpcIntentComponent, GetVerbsEvent<InteractionVerb>>(OnVerbs);
+        SubscribeLocalEvent<MobJudgeHostileEvent>(OnJudgeHostile);
+    }
+
+    /// <summary>Puts the NPC's hostiles through numob's rules, so its hold-fire reaches numob's senses.</summary>
+    private void OnStartup(Entity<WGNpcIntentComponent> ent, ref ComponentStartup args)
+    {
+        EnsureComp<MobRulesComponent>(ent);
+    }
+
+    /// <summary>Numob leaves be whoever the NPC holds its fire on (<see cref="HoldsFireOn"/>).</summary>
+    private void OnJudgeHostile(ref MobJudgeHostileEvent args)
+    {
+        if (args.Verdict != MobVerdict.Ignore && HoldsFireOn(args.Mob, args.Target))
+            args.Rule(MobVerdict.Ignore);
     }
 
     /// <summary>Whether a body is down: not alive, or not on its feet in the medical sense.</summary>
@@ -187,23 +200,18 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     }
 
     /// <summary>
-    /// Starts an NPC walking for its phase: the intent tree walks a brain that has it, a numob command walks a numob
-    /// mob (without fighting, for the phase's time), and the cavern walker any other.
+    /// Starts an NPC walking for its phase: the intent tree walks a brain that has it, and a command (without
+    /// fighting, for the phase's time) any other whose tree takes commands. One whose tree takes none stays put.
     /// </summary>
     private void Walk(Entity<WGNpcIntentComponent> ent, EntityCoordinates to, float seconds)
     {
-        if (ent.Comp.Holds)
-        {
-            if (TryComp(ent, out HTNComponent? htn))
-                _htn.Replan(htn);
-        }
-        else if (_commands.CanCommand(ent))
+        if (!ent.Comp.Holds)
         {
             _commands.Command(ent, MobCommand.MoveTo(to, fight: false,
                 duration: TimeSpan.FromSeconds(seconds), issuer: CommandIssuer));
         }
-        else
-            _walker.WalkTo(ent, to);
+        else if (TryComp(ent, out HTNComponent? htn))
+            _htn.Replan(htn);
     }
 
     /// <summary>Whether an NPC is currently leaving a target alone.</summary>
@@ -741,8 +749,6 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
         // The take's walk to the victim is a command too, so it goes whether or not a leave was set.
         _commands.Clear(ent, CommandIssuer);
-        if (comp.LeaveTo is { } to && _walker.MoveTarget(ent) is { } current && current.Equals(to))
-            _walker.Stop(ent);
 
         comp.LeaveTo = null;
         comp.WalkedOff = false;

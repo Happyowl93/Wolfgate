@@ -149,7 +149,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
             && (HasComp<ActorComponent>(visitor) || HasComp<HumanoidAppearanceComponent>(visitor)))
             EntityManager.System<WGCrewShelterSystem>().Shelter(grid, crew.Group);
         if (_boarders.Add((uid, visitor)) && HasComp<WGRadioOperatorComponent>(uid))
-            Respond(grid, crew.Group, visitor, boarding, docking: false);
+            Respond(grid, crew.Group, visitor, boarding, docking: false, witness: uid);
     }
 
     /// <summary>Re-evaluates visitors after a policy edit without retaining hostility introduced by the old rule.</summary>
@@ -378,7 +378,8 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         }
     }
 
-    private void Respond(EntityUid grid, string group, EntityUid visitor, WGCrewSecurityResponse response, bool docking)
+    private void Respond(EntityUid grid, string group, EntityUid visitor, WGCrewSecurityResponse response, bool docking,
+        EntityUid? witness = null)
     {
         if (response == WGCrewSecurityResponse.Ignore)
             return;
@@ -387,12 +388,15 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
             _hostileDocks[(grid, group, visitor)] = _timing.CurTime + TimeSpan.FromSeconds(60);
             _alerts.ReportDockingThreat(grid, group, visitor);
         }
-        var ev = new WGCrewSecurityIncidentEvent(grid, group, visitor, response, docking);
+        var ev = new WGCrewSecurityIncidentEvent(grid, group, visitor, response, docking, witness);
         RaiseLocalEvent(grid, ref ev, true);
     }
 }
 
-/// <summary>One unauthorized arrival reported to the crew's radio officer.</summary>
+/// <summary>
+/// One unauthorized arrival reported to the crew's radio officer. <paramref name="Witness"/> is the radio officer who
+/// saw it or heard it on the intercom, when one did.
+/// </summary>
 [ByRefEvent]
 public readonly record struct WGCrewSecurityIncidentEvent(EntityUid Grid, string Group, EntityUid Visitor,
-    WGCrewSecurityResponse Response, bool Docking);
+    WGCrewSecurityResponse Response, bool Docking, EntityUid? Witness = null);

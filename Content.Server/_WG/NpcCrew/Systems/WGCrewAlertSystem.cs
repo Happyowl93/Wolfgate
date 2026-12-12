@@ -3,47 +3,39 @@ using Content.Server._Mono.FireControl;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Server._WG.ShipShields;
-using Content.Server.NPC;
-using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC.Systems;
-using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Shares live targets among on-sight crew aboard the same ship and restores awareness after an alert.</summary>
+/// <summary>
+/// A ship's alert: the vessels firing on it, zone intruders, docking threats and stray hits, and whether each crew
+/// aboard is alerted. A crew is also alerted while its numob senses know a hostile aboard; what they know is read
+/// from numob, never shared back to the crew from here.
+/// </summary>
 public sealed partial class WGCrewAlertSystem : EntitySystem
 {
     [Dependency] private Robust.Shared.Prototypes.IPrototypeManager _prototypes = default!;
-    [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private HTNSystem _htn = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WGCrewEscortSystem _escorts = default!;
     [Dependency] private WGCrewShipStatusSystem _status = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewStealthSystem _stealth = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
-
-    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew's shared alert gives its members.</summary>
-    public const string AggroOwner = "crew-alert";
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crew holds for whoever breaks its ship up.</summary>
     public const string BreakingAggro = "crew-breaking";
 
-    private const string Vision = "VisionRadius";
-    private const string AggroVision = "AggroVisionRadius";
     private static readonly TimeSpan Decay = TimeSpan.FromSeconds(60);
     private readonly Dictionary<(EntityUid Grid, string Group), Alert> _alerts = new();
+    private readonly Dictionary<(EntityUid Grid, string Group), HashSet<EntityUid>> _known = new();
     private readonly List<EntityUid> _expired = new();
-    private readonly List<EntityUid> _claimed = new();
     private TimeSpan _nextPoll;
     [Dependency] private Robust.Shared.Random.IRobustRandom _random = default!;
 
@@ -113,13 +105,13 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             && Transform(ship).MapID == Transform(grid).MapID && (attacked || !_escorts.AreInFormation(grid, ship));
     }
 
-    /// <summary>Whether a mob is one of a crew's shared alert targets.</summary>
+    /// <summary>Whether an alerted crew's numob senses knew the mob aboard at the last alert pass.</summary>
     public bool IsSharedHostile(EntityUid grid, string group, EntityUid target) =>
-        _alerts.TryGetValue((grid, group), out var alert) && alert.Hostiles.Contains(target);
+        _alerts.TryGetValue((grid, group), out var alert) && alert.Known.Contains(target);
 
-    /// <summary>The mobs a crew's shared alert currently targets.</summary>
+    /// <summary>The living hostiles aboard an alerted crew's numob senses knew at the last alert pass.</summary>
     public IReadOnlyCollection<EntityUid> GetSharedHostiles(EntityUid grid, string group) =>
-        _alerts.TryGetValue((grid, group), out var alert) ? alert.Hostiles : (IReadOnlyCollection<EntityUid>) Array.Empty<EntityUid>();
+        _alerts.TryGetValue((grid, group), out var alert) ? alert.Known : (IReadOnlyCollection<EntityUid>) Array.Empty<EntityUid>();
 
     /// <summary>Whether a vessel has fired ship weapons on this ship within the attack window, not merely been reported.</summary>
     public bool FiredShipGuns(EntityUid grid, string group, EntityUid ship) =>
@@ -520,20 +512,27 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         var now = _timing.CurTime;
         _nextPoll = now + TimeSpan.FromSeconds(1);
         PruneStrays(now);
-        var groups = new Dictionary<(EntityUid Grid, string Group), List<Entity<HTNComponent>>>();
-        var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var crew, out var htn, out var xform))
+        // What each crew aboard its own ship knows this pass; a crew with nobody here has no entry.
+        _known.Clear();
+
+        var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent, MobSensesComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var crew, out var htn, out var senses, out var xform))
         {
-            // Crew share alerts only aboard their own ship, so equal labels on other ships stay separate crews.
+            // Crew are alerted only aboard their own ship, so equal labels on other ships stay separate crews.
             if (!crew.ShareAlerts || crew.Engagement != WGCrewEngagement.OnSight || !htn.Enabled
                 || !_mobState.IsAlive(uid) || HasComp<ActorComponent>(uid) || xform.GridUid is not { } grid
                 || _crew.HomeGrid(uid, crew) != grid)
                 continue;
 
             var key = (grid, crew.Group);
-            if (!groups.TryGetValue(key, out var members))
-                groups[key] = members = new List<Entity<HTNComponent>>();
-            members.Add((uid, htn));
+            if (!_known.TryGetValue(key, out var known))
+                _known[key] = known = new HashSet<EntityUid>();
+
+            foreach (var entry in senses.Known)
+            {
+                if (entry.Uid != uid && ValidTarget(entry.Uid, grid))
+                    known.Add(entry.Uid);
+            }
         }
 
         foreach (var (key, alert) in _alerts.ToArray())
@@ -552,48 +551,26 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
             }
             alert.DockingVessels.RemoveWhere(ship => TerminatingOrDeleted(ship));
 
-            if (!groups.TryGetValue(key, out var members))
+            if (!_known.ContainsKey(key))
             {
-                foreach (var (uid, memory) in alert.Members)
-                    Restore(uid, memory);
-                alert.Members.Clear();
+                alert.Known.Clear();
                 if (now >= alert.ExternalUntil)
                     Clear(key, alert);
-                continue;
-            }
-
-            foreach (var (uid, memory) in alert.Members.ToArray())
-            {
-                if (members.Any(member => member.Owner == uid))
-                    continue;
-                Restore(uid, memory);
-                alert.Members.Remove(uid);
             }
         }
 
-        foreach (var (key, members) in groups)
+        foreach (var (key, known) in _known)
         {
-            var targets = new HashSet<EntityUid>();
-            foreach (var member in members)
-            {
-                if (member.Comp.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager)
-                    && ValidTarget(target, key.Grid) && target != member.Owner
-                    && !_factions.IsEntityFriendly(member.Owner, target) && !_factions.IsIgnored(member.Owner, target))
-                {
-                    targets.Add(target);
-                    if (Sees(member, target))
-                        EntityManager.System<WGCrewCommsSystem>().Report(member, target);
-                }
-            }
-
             if (!_alerts.TryGetValue(key, out var alert))
             {
-                if (targets.Count == 0)
+                if (known.Count == 0)
                     continue;
                 _alerts[key] = alert = new Alert();
             }
 
-            if (targets.Count > 0)
+            alert.Known.Clear();
+            alert.Known.UnionWith(known);
+            if (known.Count > 0)
                 alert.LastTarget = now;
             else if (now >= alert.LastTarget + Decay)
             {
@@ -601,120 +578,35 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
                 continue;
             }
 
-            var fresh = targets.Except(alert.Hostiles).ToArray();
-            alert.Hostiles.UnionWith(targets);
-            alert.Hostiles.RemoveWhere(target => !ValidTarget(target, key.Grid));
-            var range = TryComp<MapGridComponent>(key.Grid, out var gridComp) ? gridComp.LocalAABB.Size.Length() : 10f;
-            foreach (var member in members)
-                Share(member, alert, range);
+            alert.Announced.RemoveWhere(target => !ValidTarget(target, key.Grid));
+            var fresh = known.Except(alert.Announced).ToArray();
+            if (fresh.Length == 0)
+                continue;
 
-            if (fresh.Length > 0)
-            {
-                var ev = new WGCrewAlertEvent(key.Grid, key.Group, fresh);
-                RaiseLocalEvent(key.Grid, ref ev, true);
-            }
+            alert.Announced.UnionWith(fresh);
+            var ev = new WGCrewAlertEvent(key.Grid, key.Group, fresh);
+            RaiseLocalEvent(key.Grid, ref ev, true);
         }
     }
 
-    /// <summary>Only living targets still aboard the alerted ship are shared.</summary>
+    /// <summary>Only living targets still aboard the alerted ship count.</summary>
     private bool ValidTarget(EntityUid target, EntityUid grid)
     {
         return !TerminatingOrDeleted(target) && _mobState.IsAlive(target)
                && TryComp(target, out TransformComponent? xform) && xform.GridUid == grid;
     }
 
-    /// <summary>Extends awareness without replacing combat targets or the crewman's duty.</summary>
-    private void Share(Entity<HTNComponent> member, Alert alert, float range)
-    {
-        var board = member.Comp.Blackboard;
-        var changed = false;
-        if (!alert.Members.TryGetValue(member.Owner, out var memory))
-        {
-            memory = new Awareness
-            {
-                Vision = board.ContainsKey(Vision) ? board.GetValue<float>(Vision) : null,
-                AggroVision = board.ContainsKey(AggroVision) ? board.GetValue<float>(AggroVision) : null,
-            };
-            alert.Members[member.Owner] = memory;
-            changed = true;
-        }
-
-        _claimed.Clear();
-        _aggro.GetTargets(member.Owner, AggroOwner, _claimed);
-        foreach (var target in _claimed)
-        {
-            if (alert.Hostiles.Contains(target) && !_factions.IsEntityFriendly(member.Owner, target)
-                && !_factions.IsIgnored(member.Owner, target))
-                continue;
-            _aggro.Release(member.Owner, target, AggroOwner);
-        }
-
-        foreach (var target in alert.Hostiles)
-        {
-            if (_aggro.Has(member.Owner, target, AggroOwner))
-                continue;
-            if (!EntityManager.System<WGCrewCommsSystem>().Knows(member, target) && !Sees(member, target))
-                continue;
-            if (target == member.Owner || _factions.IsEntityFriendly(member.Owner, target)
-                || _factions.IsIgnored(member.Owner, target))
-                continue;
-            var known = _factions.GetHostiles(member.Owner).Contains(target);
-            _aggro.Claim(member.Owner, target, AggroOwner);
-            changed |= !known;
-        }
-
-        foreach (var name in new[] { Vision, AggroVision })
-        {
-            if (board.GetValueOrDefault<float>(name, EntityManager) >= range)
-                continue;
-            board.SetValue(name, range);
-            changed = true;
-        }
-        if (changed)
-            _htn.Replan(member.Comp);
-    }
-
-    /// <summary>Whether a crewman sees a target: numob's last sense pass saw it, else his own line of sight.</summary>
-    private bool Sees(EntityUid member, EntityUid target)
-    {
-        return _senses.Sees(member, target) || EntityManager.System<WGCrewWeaponSystem>().CanSee(member, target);
-    }
-
-    /// <summary>Restores the member's original local vision overrides and removes shared hostility.</summary>
-    private void Restore(EntityUid uid, Awareness memory)
-    {
-        if (TerminatingOrDeleted(uid))
-            return;
-        _aggro.ReleaseAll(uid, AggroOwner);
-        if (!TryComp<HTNComponent>(uid, out var htn))
-            return;
-        RestoreRange(htn.Blackboard, Vision, memory.Vision);
-        RestoreRange(htn.Blackboard, AggroVision, memory.AggroVision);
-        _htn.Replan(htn);
-    }
-
-    /// <summary>Restores a local value or falls back to the blackboard default.</summary>
-    private static void RestoreRange(NPCBlackboard board, string key, float? value)
-    {
-        if (value is { } range)
-            board.SetValue(key, range);
-        else
-            board.Remove<float>(key);
-    }
-
     /// <summary>Ends one ship's alert and broadcasts one all-clear for that group.</summary>
     private void Clear((EntityUid Grid, string Group) key, Alert alert)
     {
         _alerts.Remove(key);
-        foreach (var (uid, memory) in alert.Members)
-            Restore(uid, memory);
         if (TerminatingOrDeleted(key.Grid))
             return;
         var ev = new WGCrewAlertClearedEvent(key.Grid, key.Group);
         RaiseLocalEvent(key.Grid, ref ev, true);
     }
 
-    /// <summary>Targets and affected crew for one ship and group.</summary>
+    /// <summary>One crew's alert aboard one ship.</summary>
     private sealed class Alert
     {
         public TimeSpan LastTarget;
@@ -726,15 +618,9 @@ public sealed partial class WGCrewAlertSystem : EntitySystem
         /// <summary>The vessels that fired ship weapons on the ship, and when that fire's window closes.</summary>
         public readonly Dictionary<EntityUid, TimeSpan> Fired = new();
         public readonly HashSet<EntityUid> DockingVessels = new();
-        public readonly HashSet<EntityUid> Hostiles = new();
-        /// <summary>Where and when a member last saw each shared hostile himself.</summary>
-        public readonly Dictionary<EntityUid, Awareness> Members = new();
-    }
-
-    /// <summary>The vision overrides this alert gave a member, to put back when it ends.</summary>
-    private sealed class Awareness
-    {
-        public float? Vision;
-        public float? AggroVision;
+        /// <summary>The living hostiles aboard the crew's numob senses knew at the last pass; read only by queries.</summary>
+        public readonly HashSet<EntityUid> Known = new();
+        /// <summary>The hostiles an alert event has already been raised for, so each is announced once.</summary>
+        public readonly HashSet<EntityUid> Announced = new();
     }
 }

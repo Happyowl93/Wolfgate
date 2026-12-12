@@ -1,5 +1,4 @@
 using Content.Shared._WG.NpcCrew;
-using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Server.Radio;
@@ -11,19 +10,24 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Shares sightings only with crew whose equipped radios actually receive the report.</summary>
+/// <summary>
+/// The crew's side of numob's radio (the Crew family's <c>Radio</c> trait). A report on numob's net reaches a crewman
+/// only through a working crew headset on the crew intercom, and goes out only from one; the crewman who sent it says
+/// his contact line on the intercom. Lines a crewman says himself, such as a captain or helm down, reach the radio
+/// operator and the crew's security the same way.
+/// </summary>
 public sealed partial class WGCrewCommsSystem : EntitySystem
 {
     [Dependency] private RadioSystem _radio = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
-    [Dependency] private NumobSystem _numob = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
     private (EntityUid Sender, EntityUid Target, EntityUid Radio, WGRadioLine? Incident)? _report;
     private readonly Dictionary<(EntityUid Grid, string Group, WGRadioLine? Kind, EntityUid Subject), TimeSpan> _incidents = new();
-    private readonly List<EntityUid> _stale = new();
-    private TimeSpan _nextPrune;
+    private readonly List<(EntityUid Grid, string Group, WGRadioLine? Kind, EntityUid Subject)> _stale = new();
+
+    /// <summary>Numob reports that reached a crewman this tick, whose senders say their line on the next update.</summary>
+    private readonly List<(EntityUid Sender, EntityUid Hostile)> _sent = new();
 
     /// <summary>The crews' own channel: what they tell each other stays off the channels players listen to.</summary>
     public const string Intercom = "WGCrewIntercom";
@@ -46,30 +50,44 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<WGCrewRadioComponent, RadioReceiveEvent>(OnReceive);
         SubscribeLocalEvent<WGCrewComponent, MobCommsDeliverEvent>(OnDeliver);
+        SubscribeLocalEvent<WGCrewComponent, MobCommsSentEvent>(OnSent);
     }
 
-    /// <summary>A numob radio report reaches a crewman only through a working headset on the crew intercom.</summary>
+    /// <summary>
+    /// A numob radio report passes between crew only from and to a working headset on the crew intercom, and only
+    /// within crews that share their alerts.
+    /// </summary>
     private void OnDeliver(Entity<WGCrewComponent> ent, ref MobCommsDeliverEvent args)
     {
-        if (args.Kind == MobCommsKind.Radio && !Hears(ent))
+        if (args.Kind != MobCommsKind.Radio)
+            return;
+
+        var caller = CompOrNull<WGCrewComponent>(args.Caller);
+        if (!ent.Comp.ShareAlerts || Headset(ent) == null
+            || caller != null && (!caller.ShareAlerts || Headset(args.Caller) == null))
             args.Cancelled = true;
     }
 
-    /// <summary>Whether the crewman wears a crew headset that is on and tuned to the crew intercom.</summary>
-    private bool Hears(EntityUid uid)
+    /// <summary>A crewman whose numob radio report reached a crewmate says the line, after numob's delivery loop.</summary>
+    private void OnSent(Entity<WGCrewComponent> ent, ref MobCommsSentEvent args)
     {
-        return _inventory.TryGetSlotEntity(uid, "ears", out var headset)
-            && TryComp<HeadsetComponent>(headset, out var receiver) && receiver.Enabled
-            && HasComp<WGCrewRadioComponent>(headset)
-            && TryComp<ActiveRadioComponent>(headset, out var active) && active.Channels.Contains(Intercom);
+        if (args.Kind == MobCommsKind.Radio && args.Reached > 0)
+            _sent.Add((ent.Owner, args.Hostile));
     }
 
-    /// <summary>Whether a recent sighting reached this crew member over radio.</summary>
-    public bool Knows(EntityUid uid, EntityUid target) => TryComp<WGCrewComponent>(uid, out var crew)
-        && crew.RadioSightings.TryGetValue(target, out var until) && _timing.CurTime < until;
+    /// <summary>The crew headset the crewman wears, if it is on and tuned to the crew intercom.</summary>
+    private EntityUid? Headset(EntityUid uid)
+    {
+        return _inventory.TryGetSlotEntity(uid, "ears", out var headset)
+            && TryComp<HeadsetComponent>(headset, out var radio) && radio.Enabled
+            && HasComp<WGCrewRadioComponent>(headset)
+            && TryComp<ActiveRadioComponent>(headset, out var active) && active.Channels.Contains(Intercom)
+                ? headset
+                : null;
+    }
 
     /// <summary>
-    /// Relays a witnessed contact or incident over the crew intercom. One line goes out per crew, kind and subject every ten
+    /// Says a witnessed contact or incident over the crew intercom. One line goes out per crew, kind and subject every ten
     /// seconds; true when this call sent it or an earlier witness already had, false when this crewman could not.
     /// </summary>
     public bool Report(EntityUid sender, EntityUid target, WGRadioLine? incident = null)
@@ -77,21 +95,20 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         if (!TryComp<WGCrewComponent>(sender, out var crew) || !crew.ShareAlerts || !_mobs.IsAlive(sender)
             || incident == null && (_timing.CurTime < crew.NextReport
                 || !EntityManager.System<WGCrewSecuritySystem>().IsBoardingCandidate(target))
-            || !_inventory.TryGetSlotEntity(sender, "ears", out var headset)
-            || !TryComp<HeadsetComponent>(headset, out var transmitter) || !transmitter.Enabled
-            || !HasComp<WGCrewRadioComponent>(headset) || !TryComp<ActiveRadioComponent>(headset, out var active)
-            || !active.Channels.Contains(Intercom))
+            || Headset(sender) is not { } headset)
             return false;
         // A crew that doesn't call for help keeps its losses off the air.
         if (!crew.CallsForHelp && incident is WGRadioLine.CaptainDown or WGRadioLine.HelmDown)
             return false;
+        var now = _timing.CurTime;
+        PruneIncidents(now);
         var key = (HomeGrid(sender, crew), crew.Group, incident, target);
-        if (_incidents.TryGetValue(key, out var until) && _timing.CurTime < until)
+        if (_incidents.TryGetValue(key, out var until) && now < until)
             return true;
-        _incidents[key] = _timing.CurTime + TimeSpan.FromSeconds(10);
-        crew.NextReport = _timing.CurTime + TimeSpan.FromSeconds(10);
+        _incidents[key] = now + TimeSpan.FromSeconds(10);
+        crew.NextReport = now + TimeSpan.FromSeconds(10);
         var previous = _report;
-        _report = (sender, target, headset.Value, incident);
+        _report = (sender, target, headset, incident);
         try
         {
             // Such a crew passes an attack on as a plain contact, never as a cry of hostile fire.
@@ -101,7 +118,7 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
                 WGRadioLine.CaptainDown or WGRadioLine.HelmDown => "wg-crew-radio-contact-down",
                 _ => "wg-crew-radio-contact",
             };
-            _radio.SendRadioMessage(sender, Loc.GetString(line, ("target", Name(target))), Intercom, headset.Value);
+            _radio.SendRadioMessage(sender, Loc.GetString(line, ("target", Name(target))), Intercom, headset);
         }
         finally
         {
@@ -112,40 +129,37 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
 
     private EntityUid HomeGrid(EntityUid uid, WGCrewComponent crew) => crew.Post?.EntityId ?? Transform(uid).GridUid ?? EntityUid.Invalid;
 
+    /// <summary>Drops lapsed one-line-per-subject records once enough have piled up.</summary>
+    private void PruneIncidents(TimeSpan now)
+    {
+        if (_incidents.Count < 64)
+            return;
+
+        _stale.Clear();
+        foreach (var (key, until) in _incidents)
+        {
+            if (until <= now)
+                _stale.Add(key);
+        }
+
+        foreach (var key in _stale)
+            _incidents.Remove(key);
+    }
+
+    /// <summary>Has the senders of this tick's numob reports say their lines.</summary>
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        var now = _timing.CurTime;
-        if (now < _nextPrune)
+        if (_sent.Count == 0)
             return;
-        _nextPrune = now + TimeSpan.FromSeconds(1);
-        foreach (var key in _incidents.Where(entry => entry.Value <= now).Select(entry => entry.Key).ToArray())
-            _incidents.Remove(key);
-        var query = EntityQueryEnumerator<WGCrewComponent>();
-        while (query.MoveNext(out _, out var crew))
+
+        foreach (var (sender, hostile) in _sent)
         {
-            if (crew.RadioSightings.Count == 0)
-            {
-                crew.RadioSightingsAt.Clear();
-                continue;
-            }
-            _stale.Clear();
-            foreach (var (seen, until) in crew.RadioSightings)
-            {
-                if (now >= until || TerminatingOrDeleted(seen))
-                    _stale.Add(seen);
-            }
-            foreach (var seen in crew.RadioSightingsAt.Keys)
-            {
-                if (!crew.RadioSightings.ContainsKey(seen))
-                    _stale.Add(seen);
-            }
-            foreach (var seen in _stale)
-            {
-                crew.RadioSightings.Remove(seen);
-                crew.RadioSightingsAt.Remove(seen);
-            }
+            if (!TerminatingOrDeleted(sender) && !TerminatingOrDeleted(hostile))
+                Report(sender, hostile);
         }
+
+        _sent.Clear();
     }
 
     private void OnReceive(Entity<WGCrewRadioComponent> ent, ref RadioReceiveEvent args)
@@ -165,9 +179,7 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
             EntityManager.System<WGRadioOperatorSystem>().ReceiveIncident(wearer, report.Target, incident);
         if (report.Incident is WGRadioLine.CaptainDown or WGRadioLine.HelmDown)
             return;
-        crew.RadioSightings[report.Target] = _timing.CurTime + TimeSpan.FromSeconds(30);
-        // Where the report placed it: the listener knows it there, not wherever it goes after.
-        crew.RadioSightingsAt[report.Target] = (_numob.Anchor(_transform.GetMapCoordinates(report.Target)), _timing.CurTime);
+        // What the listener's senses make of the hostile is numob's; the crew's boarding rule still hears of it.
         EntityManager.System<WGCrewSecuritySystem>().ReceiveSighting(wearer, report.Target);
     }
 }

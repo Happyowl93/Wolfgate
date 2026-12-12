@@ -1,0 +1,77 @@
+# What a crew skill level (WGCrewSkills) means to numob. WGCrewNumobSystem adds the trait of a crewman's effective
+# skill as numob plans his traits, so it merges over CrewBody and Soldier; spawners that change his skill reapply it.
+# Whether he covers held hostiles (MobOverwatch) and rallies a losing crew (MobSquad rallies) is here too; the
+# level's crew-only numbers (gunnery, helm, damage, grenades) stay in WGCrewSkills.
+# Treating his own wounds mid-fight comes at most once a minute.
+
+- type: mobTrait
+  id: WGCrewSkillGreen
+  layer: Tuning
+  components:
+  - type: MobAim
+    missStart: 0.8
+    missEnd: 0.45
+  - type: MobMorale
+    base: 0.5
+  - type: MobItemUse
+    treats: false
+    treatGap: 60
+  - type: MobSquad
+    hunters: 1
+    rallies: false
+  - type: MobOverwatch
+    enabled: false
+
+- type: mobTrait
+  id: WGCrewSkillRegular
+  layer: Tuning
+  components:
+  - type: MobAim
+    missStart: 0.65
+    missEnd: 0.25
+  - type: MobMorale
+    base: 0.6
+  - type: MobItemUse
+    treats: false
+    treatGap: 60
+  - type: MobSquad
+    hunters: 1
+    rallies: true
+  - type: MobOverwatch
+    enabled: true
+
+- type: mobTrait
+  id: WGCrewSkillVeteran
+  layer: Tuning
+  components:
+  - type: MobAim
+    missStart: 0.5
+    missEnd: 0.1
+  - type: MobMorale
+    base: 0.7
+  - type: MobItemUse
+    treats: true
+    treatGap: 60
+  - type: MobSquad
+    hunters: 2
+    rallies: true
+  - type: MobOverwatch
+    enabled: true
+
+- type: mobTrait
+  id: WGCrewSkillElite
+  layer: Tuning
+  components:
+  - type: MobAim
+    missStart: 0.2
+    missEnd: 0
+  - type: MobMorale
+    base: 0.8
+  - type: MobItemUse
+    treats: true
+    treatGap: 60
+  - type: MobSquad
+    hunters: 2
+    rallies: true
+  - type: MobOverwatch
+    enabled: true

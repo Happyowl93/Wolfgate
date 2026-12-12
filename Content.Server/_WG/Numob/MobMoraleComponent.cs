@@ -88,7 +88,7 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public float RegroupBelow = 0.4f;
 
-    /// <summary>Morale below which the mob flees. 0 or less turns fleeing on morale off; a rout or hive withdrawal still sends it.</summary>
+    /// <summary>Morale below which the mob flees. 0 or less turns fleeing on morale off; a rout, a hive withdrawal or a wary mob's flight still sends it.</summary>
     [DataField]
     public float FleeBelow = 0.2f;
 
@@ -180,7 +180,7 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public float ThrowDistance = 2.5f;
 
-    /// <summary>Hits while fleeing or surrendered, inside <see cref="LastStandWindow"/>, that start a last stand.</summary>
+    /// <summary>Hits while fleeing or surrendered, inside <see cref="LastStandWindow"/>, that start a last stand. 0 turns it off.</summary>
     [DataField]
     public int LastStandHits = 2;
 

@@ -1,6 +1,7 @@
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared._WG.ShipCommand;
@@ -22,6 +23,20 @@ public sealed partial class WGShipCommandSystem
         SubscribeLocalEvent<WGShipCommandComponent, WGCrewAuthorizeEvent>(OnCrewAuthorize);
         SubscribeLocalEvent<WGShipCommandComponent, WGCrewMayTreatEvent>(OnCrewMayTreat);
         SubscribeLocalEvent<WGShipCommandComponent, WGCrewForgiveEvent>(OnCrewForgive);
+        SubscribeLocalEvent<MobJudgeHostileEvent>(OnJudgeHostile);
+    }
+
+    /// <summary>The ship's crew never go after the Boss, whatever his faction or deeds.</summary>
+    private void OnJudgeHostile(ref MobJudgeHostileEvent args)
+    {
+        if (args.Verdict == MobVerdict.Ignore
+            || !TryComp<WGCrewComponent>(args.Mob, out var member)
+            || _crew.HomeGrid(args.Mob, member) is not { } home
+            || !TryComp<WGShipCommandComponent>(home, out var command))
+            return;
+
+        if (IsBoss(args.Target, (home, command)))
+            args.Rule(MobVerdict.Ignore);
     }
 
     /// <summary>The crew take a blow from the Boss without a fight.</summary>

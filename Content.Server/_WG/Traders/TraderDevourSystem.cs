@@ -54,6 +54,7 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private TraderFleeSystem _flee = default!;
     [Dependency] private TraderSystem _trader = default!;
 
     private readonly HashSet<Entity<MobStateComponent>> _bodies = new();
@@ -108,7 +109,7 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
 
         // Dead, downed, or running from someone, he has other things on his mind.
         if (!_mobState.IsAlive(ent)
-            || TryComp<TraderFleeComponent>(ent, out var flee) && flee.Threat != null
+            || _flee.IsSpooked(ent)
             || ent.Comp.Home is not { } home)
         {
             ent.Comp.Meal = null;
@@ -141,7 +142,7 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
     {
         if (!TryComp<TraderDevourComponent>(mob, out var devour) || devour.Meal is not { } meal || devour.Home is not { } home
             || !_mobState.IsAlive(mob) || !IsMeal(meal, home, devour.Radius)
-            || TryComp<TraderFleeComponent>(mob, out var flee) && flee.Threat != null)
+            || _flee.IsSpooked(mob))
             return TraderDevourStage.None;
 
         var here = _transform.GetMapCoordinates(mob);

@@ -1,3 +1,4 @@
+using Content.Server.NPC.HTN;
 using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server.Chat.Systems;
@@ -34,7 +35,7 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem, IMobJob
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StackSystem _stack = default!;
-    [Dependency] private WGCavernWalkerSystem _walker = default!;
+    [Dependency] private HTNSystem _htn = default!;
 
     /// <summary>Nobody within this many tiles lets a freed miner vanish.</summary>
     private const float WatchRange = 20f;
@@ -86,7 +87,7 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem, IMobJob
 
         var angle = _random.NextFloat(MathF.Tau);
         miner.Comp.LeaveTo = Transform(miner).Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * miner.Comp.LeaveDistance);
-        _walker.Replan(miner);
+        Replan(miner);
     }
 
     /// <summary>What the miner is doing: walking off once dug out, or nothing.</summary>
@@ -145,6 +146,13 @@ public sealed partial class WGTrappedMinerSystem : EntitySystem, IMobJob
         }
 
         return false;
+    }
+
+    /// <summary>Has the NPC plan again now, as what this system has it doing changed.</summary>
+    private void Replan(EntityUid uid)
+    {
+        if (TryComp<HTNComponent>(uid, out var htn))
+            _htn.Replan(htn);
     }
 }
 

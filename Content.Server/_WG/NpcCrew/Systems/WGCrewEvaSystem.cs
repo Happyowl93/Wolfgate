@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._WG.NpcCrew;
@@ -6,22 +7,23 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Body.Components;
-using Content.Shared._Shitmed.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Inventory;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Connects real suit internals before crew work and when their current tile loses safe air.</summary>
+/// <summary>
+/// The crew's side of numob's EVA (<see cref="MobEvaSystem"/>, which puts any mob on internals in bad air): void kits
+/// for posts with no air, a low tank that drops a job and sends him to safe air or a spare, and refills at a canister.
+/// Runs on numob's air check (<see cref="MobEvaCheckEvent"/>).
+/// </summary>
 public sealed partial class WGCrewEvaSystem : EntitySystem
 {
     [Dependency] private InventorySystem _inventory = default!;
@@ -29,20 +31,17 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     [Dependency] private SharedInternalsSystem _internals = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
     [Dependency] private SharedMapSystem _maps = default!;
-    [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
-    private readonly Dictionary<EntityUid, TimeSpan> _prepared = new();
+    [Dependency] private MobEvaSystem _mobEva = default!;
     private readonly Dictionary<EntityUid, EntityCoordinates> _safetyDestinations = new();
     private readonly Dictionary<EntityUid, (TimeSpan Until, EntityUid Grid, bool Safe)> _safetyChecked = new();
-    private readonly Dictionary<EntityUid, TimeSpan> _nextTankSearch = new();
     private readonly Dictionary<EntityUid, (EntityUid Canister, TimeSpan Until)> _refills = new();
     private readonly Dictionary<EntityUid, TimeSpan> _nextRefillSearch = new();
     private readonly List<EntityUid> _stale = new();
-    private const float ReservePressure = 300;
 
     /// <summary>Below this an idle crewman in safe air goes to fill his tank.</summary>
     private const float RefillBelow = 600;
@@ -50,19 +49,19 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     /// <summary>What a tank is filled to at a canister: ten atmospheres, as a filled tank comes.</summary>
     private const float RefillPressure = 10 * Content.Shared.Atmos.Atmospherics.OneAtmosphere;
 
-    /// <summary>Other gases, in kPa, a crewman on internals waits to fall below before he takes them off.</summary>
-    private const float CleanAir = 0.5f;
-
-    /// <summary>Other gases, in kPa, above which a crewman off internals puts them on.</summary>
+    /// <summary>Other gases, in kPa, above which a canister's spot counts as foul.</summary>
     private const float FoulAir = 1f;
 
     private static readonly TimeSpan RefillTime = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RefillSearchBackoff = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan SafetyCacheTime = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan TankSearchBackoff = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan TankReachBackoff = TimeSpan.FromSeconds(1);
-    private float _timer;
     private TimeSpan _nextPrune;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGCrewComponent, MobEvaCheckEvent>(OnEvaCheck);
+    }
 
     /// <summary>The slots of a void kit, in the order they have to go on: the tank hangs off the suit.</summary>
     private static readonly string[] VoidKitSlots = { "outerClothing", "head", "mask", "suitstorage" };
@@ -74,7 +73,7 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     public void GiveVoidKit(EntityUid mob)
     {
         var kit = EnsureComp<WGCrewVoidKitComponent>(mob);
-        if (!Ready(mob) && _prototypes.TryIndex(kit.Gear, out var gear))
+        if (!Prepare(mob) && _prototypes.TryIndex(kit.Gear, out var gear))
         {
             var coordinates = Transform(mob).Coordinates;
             foreach (var slot in VoidKitSlots)
@@ -90,7 +89,7 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
             FitSuitHelmet(mob);
         }
         TopUp(mob, kit);
-        Ready(mob);
+        Prepare(mob);
     }
 
     /// <summary>
@@ -125,9 +124,6 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether a mob neither needs pressure nor breathes, so bad air cannot hurt him.</summary>
-    public bool IsImmune(EntityUid mob) => HasComp<PressureImmunityComponent>(mob) && HasComp<BreathingImmunityComponent>(mob);
-
     /// <summary>Refills the oxygen a void kit's tank has lost.</summary>
     private void TopUp(EntityUid mob, WGCrewVoidKitComponent kit)
     {
@@ -142,25 +138,15 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
         air.AdjustMoles(Content.Shared.Atmos.Gas.Oxygen, missing);
     }
 
-    /// <summary>Whether a crewman can work in bad air: immune to it, or on working internals.</summary>
-    public bool Prepare(EntityUid mob) => IsImmune(mob) || Ready(mob);
-
-    /// <summary>Requires a pressure suit, helmet, breathing interface and an actual nonempty oxygen tank.</summary>
-    private bool Ready(EntityUid mob)
+    /// <summary>Whether a crewman can work in bad air: immune to it, or ready on internals (numob's EVA).</summary>
+    public bool Prepare(EntityUid mob)
     {
-        TryReplaceLowTank(mob);
-        if (!_inventory.TryGetSlotEntity(mob, "outerClothing", out var suit)
-            || !TryComp<PressureProtectionComponent>(suit, out var suitPressure) || suitPressure.LowPressureMultiplier < 100
-            || !_inventory.TryGetSlotEntity(mob, "head", out var helmet)
-            || !TryComp<PressureProtectionComponent>(helmet, out var helmetPressure) || helmetPressure.LowPressureMultiplier < 100
-            || !_inventory.TryGetSlotEntity(mob, "suitstorage", out var tank)
-            || !TryComp<GasTankComponent>(tank, out var gas) || gas.Air.Pressure <= ReservePressure || gas.Air.GetMoles(Content.Shared.Atmos.Gas.Oxygen) <= 0)
+        if (_mobEva.IsImmune(mob))
+            return true;
+        if (!_mobEva.Ready((mob, EnsureComp<MobEvaComponent>(mob))))
             return false;
-        if (!gas.IsConnected)
-            _tanks.ConnectToInternals((tank.Value, gas), mob);
-        if (!_internals.AreInternalsWorking(mob))
-            return false;
-        _prepared[mob] = _timing.CurTime + TimeSpan.FromSeconds(5);
+
+        // Ready for bad air, he needs no way to safe air.
         _safetyDestinations.Remove(mob);
         return true;
     }
@@ -187,50 +173,8 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
             FindSafety(mob, crew, true);
     }
 
-    /// <summary>A loose tank worth swapping to: not a jetpack, charged, and holding a mix that is breathable at regulator pressure.</summary>
-    public bool IsUsableSpare(EntityUid uid, GasTankComponent gas)
-    {
-        return !HasComp<Content.Shared.Movement.Components.JetpackComponent>(uid)
-            && gas.Air.Pressure > ReservePressure * 2
-            && WGCrewPlannerSystem.IsBreathable(gas.Air, Content.Shared.Atmos.Atmospherics.OneAtmosphere);
-    }
-
-    private void TryReplaceLowTank(EntityUid mob)
-    {
-        if (!_inventory.TryGetSlotEntity(mob, "suitstorage", out var old)
-            || !TryComp<GasTankComponent>(old, out var oldGas) || oldGas.Air.Pressure > ReservePressure)
-            return;
-        var now = _timing.CurTime;
-        if (_nextTankSearch.TryGetValue(mob, out var next) && now < next)
-            return;
-        if (Transform(mob).GridUid is not { } grid)
-            return;
-        EntityUid? spare = null;
-        var anySpare = false;
-        var children = Transform(grid).ChildEnumerator;
-        while (children.MoveNext(out var candidate))
-        {
-            if (candidate == old || !TryComp<GasTankComponent>(candidate, out var gas) || !IsUsableSpare(candidate, gas))
-                continue;
-            anySpare = true;
-            if (!_interaction.InRangeUnobstructed(mob, candidate))
-                continue;
-            spare = candidate;
-            break;
-        }
-        if (spare is not { } replacement)
-        {
-            _nextTankSearch[mob] = now + (anySpare ? TankReachBackoff : TankSearchBackoff);
-            return;
-        }
-        _nextTankSearch.Remove(mob);
-        if (oldGas.IsConnected)
-            _tanks.DisconnectFromInternals((old.Value, oldGas), mob);
-        if (!_inventory.TryUnequip(mob, "suitstorage", silent: true))
-            return;
-        if (!_inventory.TryEquip(mob, replacement, "suitstorage", silent: true))
-            _inventory.TryEquip(mob, old.Value, "suitstorage", silent: true);
-    }
+    /// <summary>A loose tank worth swapping to. See <see cref="MobEvaSystem.IsUsableSpare"/>.</summary>
+    public bool IsUsableSpare(EntityUid uid, GasTankComponent gas) => _mobEva.IsUsableSpare(uid, gas);
 
     private void FindSafety(EntityUid mob, WGCrewComponent crew, bool safe)
     {
@@ -280,106 +224,62 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
             _safetyDestinations.Remove(mob);
     }
 
-    public override void Update(float frameTime)
+    /// <summary>
+    /// Before numob sees to his internals: a void kit's tank is kept full, a crewman who suits up when the air goes bad
+    /// dresses, a low tank in bad air or before a job drops the job and sends him to safe air or a spare, and in safe
+    /// air a run-down tank goes to a canister when he is idle.
+    /// </summary>
+    private void OnEvaCheck(Entity<WGCrewComponent> ent, ref MobEvaCheckEvent args)
     {
-        base.Update(frameTime);
-        _timer += frameTime;
-        if (_timer < 0.5f)
-            return;
-        _timer = 0;
-        if (_timing.CurTime >= _nextPrune)
+        var (uid, crew) = ent;
+        var now = _timing.CurTime;
+        if (now >= _nextPrune)
         {
-            _nextPrune = _timing.CurTime + TimeSpan.FromSeconds(1);
-            Prune(_timing.CurTime);
+            _nextPrune = now + TimeSpan.FromSeconds(1);
+            Prune(now);
         }
+
+        if (TryComp<WGCrewVoidKitComponent>(uid, out var kit))
+            TopUp(uid, kit);
+        // The air itself: an immune crewman who suits up still dresses when it goes bad.
+        var safe = args.Breathable;
+        if (!safe && HasComp<WGCrewSuitUpComponent>(uid) && !HasComp<WGCrewVoidKitComponent>(uid))
+            GiveVoidKit(uid);
+        if (!TryComp<MobEvaComponent>(uid, out var eva))
+            return;
+
         var work = EntityManager.System<WGCrewWorkSystem>();
-        var query = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var crew, out var xform))
+        var low = _mobEva.LowTank((uid, eva));
+        var seeking = _safetyDestinations.ContainsKey(uid);
+        // Bad air ends a refill first, so the safety search below keeps the destination it stores.
+        if (!safe)
+            EndRefill(uid);
+        var refilling = _refills.ContainsKey(uid);
+        // A pilot or gunner in breathable air keeps the post; only crew in bad air or about to work need a good tank.
+        if (low && (!safe || seeking && !refilling || work.HasJob(uid)))
         {
-            if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid))
-                continue;
-            if (TryComp<WGCrewVoidKitComponent>(uid, out var kit))
-                TopUp(uid, kit);
-            // The air where he stands, whatever he stands on (a chair, a door, a bed). Gases other than air must fall
-            // further before he takes internals off than it takes to put them on, so he doesn't flick them on and off.
-            var internals = CompOrNull<InternalsComponent>(uid);
-            var onInternals = internals?.GasTankEntity != null;
-            var safe = xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map)
-                && _planner.HasBreathableAir(grid, _maps.TileIndicesFor(grid, map, xform.Coordinates), onInternals ? CleanAir : FoulAir);
-            // Crew who suit up when the air goes bad dress before anything else looks at their tank.
-            if (!safe && HasComp<WGCrewSuitUpComponent>(uid) && !HasComp<WGCrewVoidKitComponent>(uid))
-                GiveVoidKit(uid);
-            // Immune crew have no air to lose: no suit tank to fret over, and no work dropped for want of it.
-            var immune = IsImmune(uid);
-            var low = !immune && _inventory.TryGetSlotEntity(uid, "suitstorage", out var worn)
-                && TryComp<GasTankComponent>(worn, out var wornGas) && wornGas.Air.Pressure <= ReservePressure;
-            var seeking = _safetyDestinations.ContainsKey(uid);
-            var attempted = false;
-            // A pilot or gunner in breathable air keeps the post; only crew in bad air or about to work need a good tank.
-            // A low tank in safe air with nothing to do goes to a canister below, not a spare-tank hunt here.
-            // Bad air ends a refill first, so the safety search below keeps the destination it stores.
-            if (!safe)
-                EndRefill(uid);
-            var refilling = _refills.ContainsKey(uid);
-            if (low && (!safe || seeking && !refilling || work.HasJob(uid)))
+            if (!_mobEva.Ready((uid, eva)))
             {
-                attempted = true;
-                if (!Ready(uid))
+                // Only a worker in bad air drops his job; in breathable air the work system ends one that needs the suit.
+                if (!safe)
                 {
-                    // Only a worker in bad air drops his job; in breathable air the work system ends one that needs the suit.
-                    if (!safe)
-                    {
-                        work.CancelWorker(uid);
-                        EntityManager.System<WGCrewSpeechSystem>().Say(uid, "air");
-                    }
-                    FindSafety(uid, crew, safe);
-                    if (!safe && _inventory.TryGetSlotEntity(uid, "suitstorage", out var wornTank)
-                        && TryComp<GasTankComponent>(wornTank, out var connectable) && !connectable.IsConnected)
-                        _tanks.ConnectToInternals((wornTank.Value, connectable), uid);
+                    work.CancelWorker(uid);
+                    EntityManager.System<WGCrewSpeechSystem>().Say(uid, "air");
                 }
-            }
-            else if (!low && seeking && !refilling)
-                _safetyDestinations.Remove(uid);
-            if (!safe)
-            {
-                if (!attempted && !Ready(uid))
-                    ConnectAnyTank(uid, internals);
+
+                FindSafety(uid, crew, safe);
+                if (!safe && _inventory.TryGetSlotEntity(uid, eva.TankSlot, out var wornTank)
+                    && TryComp<GasTankComponent>(wornTank, out var connectable) && !connectable.IsConnected)
+                    _tanks.ConnectToInternals((wornTank.Value, connectable), uid);
             }
             else
-            {
-                // In breathable air internals come off, whichever tank feeds them, unless he is about to go out. Through
-                // the tank, so the tank and his internals agree: a tank still in its connect delay keeps him until the
-                // next pass.
-                if (internals is { GasTankEntity: { } feeding } && TryComp<GasTankComponent>(feeding, out var feedingGas)
-                    && (!_prepared.TryGetValue(uid, out var until) || _timing.CurTime >= until))
-                {
-                    _tanks.DisconnectFromInternals((feeding, feedingGas), uid);
-                    _prepared.Remove(uid);
-                }
-                if (!immune)
-                    UpdateRefill(uid, crew, xform, work.HasJob(uid));
-            }
+                _safetyDestinations.Remove(uid);
         }
-    }
+        else if (!low && seeking && !refilling)
+            _safetyDestinations.Remove(uid);
 
-    /// <summary>
-    /// Puts a crewman in bad air on a tank he carries that holds breathable gas, when he has no full suit to be ready
-    /// in. A tank of anything else, or one still connected elsewhere, is passed over for the next.
-    /// </summary>
-    private void ConnectAnyTank(EntityUid mob, InternalsComponent? internals)
-    {
-        if (internals == null || internals.GasTankEntity != null || internals.BreathTools.Count == 0)
-            return;
-        foreach (var item in _inventory.GetHandOrInventoryEntities(mob))
-        {
-            if (!TryComp<GasTankComponent>(item, out var gas) || gas.IsConnected || gas.Air.Pressure <= 0f
-                || HasComp<Content.Shared.Movement.Components.JetpackComponent>(item)
-                || !WGCrewPlannerSystem.IsBreathable(gas.Air, gas.OutputPressure)
-                || !_tanks.CanConnectToInternals((item, gas)))
-                continue;
-            if (_tanks.ConnectToInternals((item, gas), mob))
-                return;
-        }
+        if (safe && !_mobEva.IsImmune(uid))
+            UpdateRefill(uid, crew, Transform(uid), work.HasJob(uid));
     }
 
     /// <summary>The tank a crewman breathes from: the connected one, else the one internals would pick.</summary>
@@ -450,7 +350,7 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     private static bool IsRefillSource(Content.Shared.Atmos.GasMixture air)
     {
         return air.Pressure > RefillPressure * 1.5f
-            && WGCrewPlannerSystem.IsBreathable(air, Content.Shared.Atmos.Atmospherics.OneAtmosphere);
+            && MobEvaSystem.IsBreathable(air, Content.Shared.Atmos.Atmospherics.OneAtmosphere);
     }
 
     /// <summary>Moves gas from a canister into a tank until the tank reaches <see cref="RefillPressure"/>.</summary>
@@ -473,15 +373,6 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     private void Prune(TimeSpan now)
     {
         _stale.Clear();
-        foreach (var (uid, until) in _prepared)
-        {
-            if (now >= until || TerminatingOrDeleted(uid))
-                _stale.Add(uid);
-        }
-        foreach (var uid in _stale)
-            _prepared.Remove(uid);
-
-        _stale.Clear();
         foreach (var (uid, coordinates) in _safetyDestinations)
         {
             if (TerminatingOrDeleted(uid) || !coordinates.IsValid(EntityManager) || TerminatingOrDeleted(coordinates.EntityId))
@@ -498,15 +389,6 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
         }
         foreach (var uid in _stale)
             _safetyChecked.Remove(uid);
-
-        _stale.Clear();
-        foreach (var (uid, next) in _nextTankSearch)
-        {
-            if (now >= next || TerminatingOrDeleted(uid))
-                _stale.Add(uid);
-        }
-        foreach (var uid in _stale)
-            _nextTankSearch.Remove(uid);
 
         _stale.Clear();
         foreach (var (uid, next) in _nextRefillSearch)

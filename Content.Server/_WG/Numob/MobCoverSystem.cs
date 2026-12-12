@@ -36,7 +36,15 @@ public sealed partial class MobCoverSystem : EntitySystem
     /// <summary>The most death blocks remembered at once.</summary>
     private const int SweepAt = 64;
 
+    /// <summary>Most line-of-fire answers kept in one tick before the cache starts over.</summary>
+    private const int ExposedCap = 16384;
+
     private readonly Dictionary<(EntityUid Grid, Vector2i Block), (float Count, TimeSpan At)> _danger = new();
+
+    /// <summary>This tick's line-of-fire answers, so mobs searching against the same threat share their rays.</summary>
+    private readonly Dictionary<(MapId Map, Vector2 From, Vector2 To, bool Beams), bool> _exposed = new();
+
+    private GameTick _exposedTick;
     private readonly HashSet<Entity<MobCoverComponent>> _allies = new();
     private readonly HashSet<Entity<MobSensesComponent>> _shooters = new();
     private EntityQuery<MobStateComponent> _mobQuery;
@@ -77,9 +85,12 @@ public sealed partial class MobCoverSystem : EntitySystem
             && HasComp<HitscanBatteryAmmoProviderComponent>(gun);
     }
 
+    /// <summary>Line-of-fire rays cast since the server started; a cached answer casts none.</summary>
+    public long RaysCast { get; private set; }
+
     /// <summary>
     /// True when the threat has a clear line of fire to the position, past mobs and low objects. With
-    /// <paramref name="beams"/> only opaque walls stop the line, as they stop a laser.
+    /// <paramref name="beams"/> only opaque walls stop the line, as they stop a laser. Answers hold for the tick.
     /// </summary>
     public bool IsExposed(MapCoordinates threat, MapCoordinates position, bool beams = false)
     {
@@ -90,7 +101,20 @@ public sealed partial class MobCoverSystem : EntitySystem
         if (range > SharedInteractionSystem.MaxRaycastRange)
             return false;
 
-        return _interaction.InRangeUnobstructed(threat, position, range, beams ? BeamMask : BulletMask, _ignored);
+        if (_timing.CurTick != _exposedTick || _exposed.Count >= ExposedCap)
+        {
+            _exposedTick = _timing.CurTick;
+            _exposed.Clear();
+        }
+
+        var key = (threat.MapId, threat.Position, position.Position, beams);
+        if (_exposed.TryGetValue(key, out var cached))
+            return cached;
+
+        RaysCast++;
+        var exposed = _interaction.InRangeUnobstructed(threat, position, range, beams ? BeamMask : BulletMask, _ignored);
+        _exposed[key] = exposed;
+        return exposed;
     }
 
     /// <summary>True when the position and the points a margin to each side are out of the threat's fire.</summary>
@@ -222,5 +246,6 @@ public sealed partial class MobCoverSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
         _danger.Clear();
+        _exposed.Clear();
     }
 }

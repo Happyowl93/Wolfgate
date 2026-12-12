@@ -49,16 +49,19 @@ public sealed partial class WGCrewTest
             Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).DamageTaken, Is.EqualTo(1f));
 
             var green = WGCrewSkills.Of(WGCrewSkill.Green);
-            Assert.That(green.Braces || green.Throws || green.FallsBack, Is.False, "Greens fight as before.");
+            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Green).Enabled || green.Throws
+                || SkillTrait<MobItemUseComponent>(WGCrewSkill.Green).Treats, Is.False,
+                "Greens fight as before.");
             var regular = WGCrewSkills.Of(WGCrewSkill.Regular);
-            Assert.That(regular.Braces && regular.Throws, Is.True);
+            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Regular).Enabled && regular.Throws, Is.True);
             Assert.That(regular.CookTime, Is.Zero);
-            Assert.That(regular.HuntParty, Is.EqualTo(1));
+            Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Regular).Hunters, Is.EqualTo(1));
             var veteran = WGCrewSkills.Of(WGCrewSkill.Veteran);
-            Assert.That(veteran.FallsBack, Is.True);
-            Assert.That(veteran.HuntParty, Is.EqualTo(2));
-            Assert.That(green.Musters, Is.False);
-            Assert.That(regular.Musters && veteran.Musters && WGCrewSkills.Of(WGCrewSkill.Elite).Musters, Is.True);
+            Assert.That(SkillTrait<MobItemUseComponent>(WGCrewSkill.Veteran).Treats, Is.True);
+            Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Veteran).Hunters, Is.EqualTo(2));
+            Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Green).Rallies, Is.False);
+            Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Regular).Rallies && SkillTrait<MobSquadComponent>(WGCrewSkill.Veteran).Rallies
+                && SkillTrait<MobSquadComponent>(WGCrewSkill.Elite).Rallies, Is.True);
             Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).CookTime, Is.GreaterThan(veteran.CookTime));
 
             var crew = new WGCrewComponent { Skill = WGCrewSkill.Green, SkillOffset = -1 };
@@ -95,10 +98,10 @@ public sealed partial class WGCrewTest
             foreach (var (member, skill) in new[] { (regular, WGCrewSkill.Regular), (green, WGCrewSkill.Green) })
             {
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
-                crew.Skill = skill;
+                SetSkill(member, skill);
                 // He may not go after it himself, so knowing of it can only make him brace.
                 crew.Pursues = false;
-                crew.RadioSightings[hostile] = heard;
+                Server.System<MobSensesSystem>().Report(member, hostile, keepUntil: heard);
                 SEntMan.GetComponent<HTNComponent>(member).Enabled = true;
             }
 
@@ -109,7 +112,7 @@ public sealed partial class WGCrewTest
         });
 
         await WaitUntil(() => hands.TryGetActiveItem(regular, out var held) && SEntMan.HasComponent<GunComponent>(held.Value)
-                && Server.System<WGCrewWeaponSystem>().IsBracing((regular, SEntMan.GetComponent<WGCrewWeaponComponent>(regular))),
+                && Server.System<MobOverwatchSystem>().Covering(regular) == hostile,
             300, () => $"A regular should draw and brace for a hostile he knows of. {Describe(regular)}");
         await RunTicks(60);
         await Server.WaitAssertion(() =>
@@ -117,7 +120,7 @@ public sealed partial class WGCrewTest
             Assert.That(hands.TryGetActiveItem(green, out _), Is.False, $"A green should not brace. {Describe(green)}");
             Assert.That(hands.TryGetActiveItem(regular, out var held) && SEntMan.HasComponent<GunComponent>(held.Value), Is.True,
                 "The brace holds while he knows of the hostile.");
-            SEntMan.GetComponent<WGCrewComponent>(regular).RadioSightings.Remove(hostile);
+            Server.System<MobSensesSystem>().Forget(regular, hostile);
         });
 
         await WaitUntil(() => !hands.TryGetActiveItem(regular, out _), 600,
@@ -151,9 +154,8 @@ public sealed partial class WGCrewTest
             {
                 var member = ConvoyCrew(deck, "WGCrewDeckhand", "frag", at ?? thrower);
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
-                crew.Skill = skill;
-                crew.RadioSightings[hostile] = STiming.CurTime + TimeSpan.FromSeconds(60);
-                SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
+                SetSkill(member, skill);
+                Server.System<MobSensesSystem>().Report(member, hostile, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
                 NoticedEarlier(member, hostile);
                 inventory.TryUnequip(member, "pocket2", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at ?? thrower));
@@ -212,7 +214,7 @@ public sealed partial class WGCrewTest
             var fresh = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(8.5f, 6.5f)));
             void Knows(EntityUid member)
             {
-                SEntMan.GetComponent<WGCrewComponent>(member).RadioSightings[fresh] = STiming.CurTime + TimeSpan.FromSeconds(60);
+                Server.System<MobSensesSystem>().Report(member, fresh, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
                 NoticedEarlier(member, fresh);
             }
 
@@ -225,8 +227,7 @@ public sealed partial class WGCrewTest
             // Another crew, outside that cooldown, can throw at the same hostile from just behind him.
             var behind = new Vector2(1.5f, 2.5f);
             var outsider = ConvoyCrew(deck, "WGCrewDeckhand", "other", behind);
-            SEntMan.GetComponent<WGCrewComponent>(outsider).Skill = WGCrewSkill.Elite;
-            SEntMan.EnsureComponent<WGCrewWeaponComponent>(outsider);
+            SetSkill(outsider, WGCrewSkill.Elite);
             Knows(outsider);
             inventory.TryUnequip(outsider, "pocket2", silent: true, force: true);
             Assert.That(inventory.TryEquip(outsider, SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, behind)),
@@ -259,9 +260,8 @@ public sealed partial class WGCrewTest
             {
                 var member = ConvoyCrew(deck, "WGCrewDeckhand", "twin", at);
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
-                crew.Skill = WGCrewSkill.Elite;
-                crew.RadioSightings[hostile] = STiming.CurTime + TimeSpan.FromSeconds(60);
-                SEntMan.EnsureComponent<WGCrewWeaponComponent>(member);
+                SetSkill(member, WGCrewSkill.Elite);
+                Server.System<MobSensesSystem>().Report(member, hostile, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
                 NoticedEarlier(member, hostile);
                 inventory.TryUnequip(member, "pocket2", silent: true, force: true);
                 var grenade = SEntMan.SpawnAtPosition("ExGrenade", new EntityCoordinates(deck, at));
@@ -351,10 +351,10 @@ public sealed partial class WGCrewTest
             Assert.That(Server.System<WGCrewSetupSystem>().TrySpawn(deck, posts, mission, false, out var spawned), Is.True);
             var rifleman = spawned[0];
             SEntMan.GetComponent<HTNComponent>(rifleman).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             var hands = Server.System<SharedHandsSystem>();
             Assert.That(weapons.TryDraw(rifleman), Is.True);
-            var rifle = SEntMan.GetComponent<WGCrewWeaponComponent>(rifleman).Drawn!.Value;
+            var rifle = SEntMan.GetComponent<MobInventoryComponent>(rifleman).Drawn!.Value;
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "Precondition: the rifle is wielded.");
             Assert.That(Server.System<InventorySystem>().TryGetSlotEntity(rifleman, "pocket2", out var grenade), Is.True);
 

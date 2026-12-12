@@ -2,10 +2,12 @@
 # 1. Reflex: hazards (WGNumobHazardCompound), then commands that forbid the fight (WGNumobStandDownCompound,
 #    WGNumobMoveNoFightCompound). WGNumobOpeningCompound runs all three.
 # 2. Survival: dormant, wary and morale states.
-# 3. Combat: rearming, then WGNumobCombatCompound, gated by MobCommandPrecondition fight: true.
-# 4. Duty: a command's move or hold (WGNumobCommandGoalCompound), and a family's own work such as the crew's.
-# 5. Idle: investigate, search, return, guard, glance and idle (WGNumobQuietCompound). WGNumobClosingCompound runs
-#    the command goal and this.
+# 3. Combat: rearming (WGNumobRearmCompound), drawing, then WGNumobCombatCompound, gated by MobCommandPrecondition
+#    fight: true.
+# 4. Duty: a command's move or hold (WGNumobCommandGoalCompound), a squad's rally (WGNumobRallyCompound), covering a
+#    held hostile (MobOverwatchOperator), and a family's own work such as the crew's.
+# 5. Idle: treating its own wounds (WGNumobCalmTreatCompound), investigate, search, return, guard, glance and idle
+#    (WGNumobQuietCompound). WGNumobClosingCompound runs layer 4's numob parts and this.
 - type: htnCompound
   id: WGNumobCompound
   branches:
@@ -24,14 +26,6 @@
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobDormantRestCompound
-
-    - preconditions:
-        - !type:MobWaryPrecondition
-          states:
-          - Flee
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobBoltCompound
 
     - preconditions:
         - !type:MobMoralePrecondition
@@ -54,23 +48,35 @@
         - !type:HTNCompoundTask
           task: WGNumobRegroupCompound
 
-    - preconditions:
-        - !type:MobWaryPrecondition
-          states:
-          - Hold
-      tasks:
+    - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobGoHomeCompound
+          task: WGNumobWaryCompound
 
-    - preconditions:
-        - !type:MobWaryPrecondition
-          states:
-          - Uneasy
-          - Hold
-      tasks:
+    - tasks:
         - !type:HTNCompoundTask
-          task: WGNumobWaryWatchCompound
+          task: WGNumobRearmCompound
 
+    # A command that forbids the fight keeps it out even when the command's own move can't plan. A mob with draw
+    # slots takes its weapon out of them first.
+    - preconditions:
+        - !type:MobCommandPrecondition
+          fight: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobDrawWeaponOperator
+        - !type:HTNCompoundTask
+          task: WGNumobCombatCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobClosingCompound
+
+# Rearming, shared by numob's root and the crew's: a dry gun goes away (back into its draw slot, the next weapon out),
+# then a mob that lost its gun or prefers guns picks one up, then an unarmed mob picks up something that swings. A
+# weapon in a draw slot counts as armed (MobInventoryComponent.DrawSlots).
+- type: htnCompound
+  id: WGNumobRearmCompound
+  branches:
     - preconditions:
         - !type:MobReloadPrecondition
           dry: true
@@ -91,18 +97,6 @@
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobFindMeleeCompound
-
-    # A command that forbids the fight keeps it out even when the command's own move can't plan.
-    - preconditions:
-        - !type:MobCommandPrecondition
-          fight: true
-      tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobCombatCompound
-
-    - tasks:
-        - !type:HTNCompoundTask
-          task: WGNumobClosingCompound
 
 # The first branches of every numob family root: hazards, then a command that stops the fight or forbids it.
 - type: htnCompound
@@ -172,9 +166,105 @@
         - !type:HTNCompoundTask
           task: WGNumobCommandGoalCompound
 
+    - preconditions:
+        - !type:MobCommandPrecondition
+          fight: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobRallyCompound
+
+    - preconditions:
+        - !type:MobCommandPrecondition
+          fight: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobOverwatchOperator
+
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobQuietCompound
+
+# A squad holding a rally (MobSquadComponent.RetreatMode Rally): each follower to its place at the rally point with its
+# weapon drawn, then covering the way in, until the squad pushes and the fight takes it on.
+- type: htnCompound
+  id: WGNumobRallyCompound
+  branches:
+    - preconditions:
+        - !type:MobRallyPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickRallyPlaceOperator
+            targetKey: RallyCoordinates
+        - !type:HTNPrimitiveTask
+          operator: !type:MobDrawWeaponOperator
+            ready: true
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: RallyCoordinates
+            rangeKey: RallyRange
+        - !type:HTNPrimitiveTask
+          operator: !type:MobOverwatchOperator
+
+    - preconditions:
+        - !type:MobRallyPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickRallyPlaceOperator
+            targetKey: RallyCoordinates
+        - !type:HTNPrimitiveTask
+          operator: !type:MobDrawWeaponOperator
+            ready: true
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: RallyCoordinates
+            rangeKey: RallyRange
+        - !type:HTNPrimitiveTask
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
+
+# Hurt out of a fight: the mob treats its own wounds (MobItemUseComponent.TreatsCalm) with medicine it carries, else,
+# for a mob that conjures it, with medicine from nowhere (MobItemUseComponent.ConjureTreatment).
+- type: htnCompound
+  id: WGNumobCalmTreatCompound
+  branches:
+    - preconditions:
+        - !type:MobHurtPrecondition
+          above: 0
+        - !type:MobMayTreatPrecondition
+          calm: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindItemOperator
+            sources: Carried
+            whitelist:
+              components:
+              - Healing
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobUseInHandOperator
+            treat: true
+            calm: true
+
+    - preconditions:
+        - !type:MobHurtPrecondition
+          above: 0
+        - !type:MobMayTreatPrecondition
+          calm: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobConjureTreatOperator
 
 # A command between fights: walk to its point or target, or once there hold it.
 - type: htnCompound
@@ -207,6 +297,14 @@
 - type: htnCompound
   id: WGNumobQuietCompound
   branches:
+    - preconditions:
+        - !type:MobInContactPrecondition
+          sensedOnly: true
+          invert: true
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobCalmTreatCompound
+
     - preconditions:
         - !type:MobInContactPrecondition
           sensedOnly: true
@@ -322,9 +420,11 @@
         - !type:HTNCompoundTask
           task: WGNumobRefillCompound
 
+    # Only from a hostile in sight: one behind a wall is gone after, not backed off from.
     - preconditions:
         - !type:MobHostileClosePrecondition
         - !type:MobGunReadyPrecondition
+        - !type:MobTargetVisiblePrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobKeepDistanceCompound
@@ -336,7 +436,6 @@
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
-            key: OrderTime
             order: true
 
     - preconditions:
@@ -471,7 +570,8 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceAlertOperator
+          operator: !type:MobFaceOperator
+            what: Alert
 
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
@@ -491,32 +591,28 @@
             min: 1
             max: 1
 
-# A spooked animal bolts away from the threat. With no way out it is cornered, and fights or holds.
+# A wary mob (MobWaryComponent): held off, it walks back home; uneasy or held, it turns to watch the threat. Roots
+# that put something between the two, as the trader's meal, list the two subtrees on their own.
 - type: htnCompound
-  id: WGNumobBoltCompound
+  id: WGNumobWaryCompound
   branches:
     - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobPickBoltOperator
-            step: 7
-            angles: [ 0, 40, -40, 80, -80 ]
-            failCooldown: 1
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
-            targetKey: TacticalCoordinates
+        - !type:HTNCompoundTask
+          task: WGNumobGoHomeCompound
 
     - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobGiveUpOperator
-            what: Retreat
+        - !type:HTNCompoundTask
+          task: WGNumobWaryWatchCompound
 
-# Walks back to the leash's home.
+# A wary mob held off walks back to its leash's home.
 - type: htnCompound
   id: WGNumobGoHomeCompound
   branches:
-    - tasks:
+    - preconditions:
+        - !type:MobWaryPrecondition
+          states:
+          - Hold
+      tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobPickHomeOperator
 
@@ -525,13 +621,19 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
-# An uneasy animal turns to watch the threat.
+# An uneasy or held wary mob turns to watch the threat.
 - type: htnCompound
   id: WGNumobWaryWatchCompound
   branches:
-    - tasks:
+    - preconditions:
+        - !type:MobWaryPrecondition
+          states:
+          - Uneasy
+          - Hold
+      tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceWaryOperator
+          operator: !type:MobFaceOperator
+            what: Wary
 
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
@@ -591,7 +693,6 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobPickBoltOperator
             step: 5
-            angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 1
 
         - !type:HTNPrimitiveTask
@@ -843,7 +944,8 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobPickReturnOperator
+          operator: !type:MobPickHomeOperator
+            returning: true
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -861,7 +963,8 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceGuardOperator
+          operator: !type:MobFaceOperator
+            what: Guard
             step: 40
 
         - !type:HTNPrimitiveTask
@@ -878,7 +981,8 @@
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceGlanceOperator
+          operator: !type:MobFaceOperator
+            what: Glance
 
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
@@ -888,6 +992,8 @@
             min: 1
             max: 2
 
+# A fleeing mob heals once safe, watches its danger from afar, or runs from it. A wary mob with no way out is
+# cornered (MobGiveUpOperator Retreat), and fights or holds; anyone else faces where its danger was.
 - type: htnCompound
   id: WGNumobFleeCompound
   branches:
@@ -896,7 +1002,8 @@
           above: 0.2
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSafeOperator
+          operator: !type:MobFaceOperator
+            what: Safe
 
         - !type:HTNPrimitiveTask
           operator: !type:MobFindItemOperator
@@ -917,8 +1024,37 @@
           operator: !type:MobUseInHandOperator
 
     - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobBoltCompound
+
+    - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSafeOperator
+          operator: !type:MobGiveUpOperator
+            what: Retreat
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFaceOperator
+            what: Safe
+            cornered: true
+
+        - !type:HTNPrimitiveTask
+          operator: !type:RotateToTargetOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobWaitOperator
+            min: 1
+            max: 2
+
+# Away from its danger, shared by flight and surrender: far enough off it turns to watch the danger, else it runs from
+# it (MobPickBoltOperator).
+- type: htnCompound
+  id: WGNumobBoltCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFaceOperator
+            what: Safe
 
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
@@ -932,7 +1068,6 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobPickBoltOperator
             step: 7
-            angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 2
 
         - !type:HTNPrimitiveTask
@@ -940,25 +1075,13 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
-    - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSafeOperator
-            cornered: true
-
-        - !type:HTNPrimitiveTask
-          operator: !type:RotateToTargetOperator
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
-
 - type: htnCompound
   id: WGNumobSurrenderCompound
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSafeOperator
+          operator: !type:MobFaceOperator
+            what: Safe
 
         - !type:HTNPrimitiveTask
           operator: !type:MobPickCoverOperator
@@ -975,28 +1098,8 @@
             max: 6
 
     - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSafeOperator
-
-        - !type:HTNPrimitiveTask
-          operator: !type:RotateToTargetOperator
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MobWaitOperator
-            min: 1
-            max: 2
-
-    - tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobPickBoltOperator
-            step: 7
-            angles: [ 0, 40, -40, 80, -80 ]
-            failCooldown: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
-            targetKey: TacticalCoordinates
+        - !type:HTNCompoundTask
+          task: WGNumobBoltCompound
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -1094,18 +1197,10 @@
         - !type:MobGunReadyPrecondition
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: PressureTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
-            key: PressureTime
             visible: true
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: PressureTime
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -1146,7 +1241,6 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobPickBoltOperator
             step: 4
-            angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 2
 
         - !type:HTNPrimitiveTask
@@ -1212,7 +1306,8 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MobFaceSearchOriginOperator
+          operator: !type:MobFaceOperator
+            what: SearchOrigin
 
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
@@ -1357,17 +1452,7 @@
         - !type:MobGunReadyPrecondition
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: SuppressTime
-            minAmount: 1.5
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
-            key: SuppressTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: SuppressTime
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -1405,18 +1490,8 @@
         - !type:MobGunReadyPrecondition
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: BreakTime
-            minAmount: 1.5
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
-            key: BreakTime
             blocked: true
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: BreakTime
 
     - preconditions:
         - !type:MobGunReadyPrecondition

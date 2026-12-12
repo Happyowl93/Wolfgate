@@ -23,12 +23,11 @@ public readonly record struct MobGrenadeRules(
 public readonly record struct MobGrenadeTarget(EntityUid Uid, MapCoordinates Position);
 
 /// <summary>
-/// Raised on a mob before it plans or arms a grenade. A handler may stop the throw, give the time it holds an armed
-/// grenade before letting go, and rename the group whose throws share a cooldown: the mob's <see cref="MobGroupKey"/>
-/// keeps its grid and takes <see cref="Group"/> as its name.
+/// Raised on a mob before it plans or arms a grenade. A handler may stop the throw and give the time it holds an armed
+/// grenade before letting go. Throws share a cooldown by the mob's <see cref="MobGroupKey"/>.
 /// </summary>
 [ByRefEvent]
-public record struct MobGrenadeAttemptEvent(bool Cancelled = false, float CookTime = 0f, string? Group = null);
+public record struct MobGrenadeAttemptEvent(bool Cancelled = false, float CookTime = 0f);
 
 /// <summary>
 /// Raised on a mob planning a grenade, to name the hostiles worth one, best first. A handler that sets

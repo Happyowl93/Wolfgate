@@ -6,7 +6,7 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// Squad orders, for members with <see cref="MobSquadComponent.Orders"/>: which allies advance, move, hold back or
-/// give covering fire. A member with no squad counts the friendly members within its order range.
+/// give covering fire. A member with no squad counts the order-takers of its group within its order range.
 /// </summary>
 public sealed partial class MobSquadSystem
 {
@@ -236,7 +236,7 @@ public sealed partial class MobSquadSystem
 
     /// <summary>
     /// Gathers the member's living squad mates that take orders within its squad range, or with no squad the living
-    /// friendly order-takers within its order range.
+    /// order-takers of its group (<see cref="MobGroupSystem"/>) within its order range.
     /// </summary>
     private void Gather(Entity<MobSquadComponent> ent, MapCoordinates own)
     {
@@ -256,11 +256,18 @@ public sealed partial class MobSquadSystem
             return;
         }
 
-        _lookup.GetEntitiesInRange(own, ent.Comp.OrderRange, _nearby);
-        _nearby.RemoveWhere(ally => ally.Owner == ent.Owner
-            || !ally.Comp.Orders
-            || !_mobState.IsAlive(ally)
-            || !_ai.IsAlly(ent.Owner, ally.Owner));
+        if (!_registry.TryGetKey(ent, out var key))
+            return;
+
+        foreach (var member in _registry.Members(key))
+        {
+            if (member == ent.Owner || !TryOrders(member, out var squad) || !_mobState.IsAlive(member))
+                continue;
+
+            var at = _transform.GetMapCoordinates(member);
+            if (at.MapId == own.MapId && (at.Position - own.Position).Length() <= ent.Comp.OrderRange)
+                _nearby.Add((member, squad));
+        }
     }
 
     /// <summary>Whether the free ally has a loaded gun and sees the hostile or a clear shot where last seen.</summary>

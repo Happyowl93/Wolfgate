@@ -68,24 +68,48 @@ public sealed partial class MobSensesSystem
             ClearHostile(senses, Vision(uid));
     }
 
-    /// <summary>Gets the average position of living allies in herd range, and the herd's cohesion.</summary>
+    /// <summary>
+    /// Makes the entity, or with none the position alone, the mob's threat until the time, as a wary mob takes what it
+    /// watches or runs from. The same threat keeps the later of the two times.
+    /// </summary>
+    public void SetThreat(Entity<MobSensesComponent> ent, EntityUid? threat, MapCoordinates position, TimeSpan until)
+    {
+        var now = _timing.CurTime;
+        var same = ent.Comp.Threat == threat && now < ent.Comp.ThreatUntil;
+        ent.Comp.Rethink |= !same;
+        ent.Comp.Threat = threat;
+        ent.Comp.ThreatPosition = _ai.Anchor(position);
+        if (!same || until > ent.Comp.ThreatUntil)
+            ent.Comp.ThreatUntil = until;
+    }
+
+    /// <summary>Ends the mob's threat, as a wary mob does once it calms down.</summary>
+    public void ClearThreat(EntityUid uid)
+    {
+        if (TryComp<MobSensesComponent>(uid, out var senses))
+            senses.ThreatUntil = TimeSpan.Zero;
+    }
+
+    /// <summary>Gets the average position of living herd members of the mob's group in herd range, and the herd's cohesion.</summary>
     public bool TryGetHerdCentre(EntityUid uid, out Vector2 centre, out float cohesion)
     {
         centre = default;
         cohesion = 0f;
-        if (!TryComp<MobHerdComponent>(uid, out var herd) || herd.Cohesion <= 0f)
+        if (!TryComp<MobHerdComponent>(uid, out var herd) || herd.Cohesion <= 0f || !_groups.TryGetKey(uid, out var key))
             return false;
 
         var own = _transform.GetMapCoordinates(uid);
         var count = 0;
-        _herd.Clear();
-        _lookup.GetEntitiesInRange(own, herd.Range, _herd);
-        foreach (var other in _herd)
+        foreach (var other in _groups.Members(key))
         {
-            if (other.Owner == uid || !_mobState.IsAlive(other) || !_ai.IsAlly(uid, other.Owner))
+            if (other == uid || !HasComp<MobHerdComponent>(other) || !_mobState.IsAlive(other))
                 continue;
 
-            centre += _transform.GetMapCoordinates(other).Position;
+            var at = _transform.GetMapCoordinates(other);
+            if (at.MapId != own.MapId || (at.Position - own.Position).LengthSquared() > herd.Range * herd.Range)
+                continue;
+
+            centre += at.Position;
             count++;
         }
 

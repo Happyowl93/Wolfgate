@@ -30,9 +30,9 @@ public sealed partial class WGCrewTest
             var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "spent")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             Assert.That(weapons.TryDraw(crew), Is.True);
-            var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+            var gun = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
             weapons.TryReady(crew);
             var slots = Server.System<ItemSlotsSystem>();
             Assert.That(slots.TryGetSlot(gun, "gun_chamber", out var chamber), Is.True);
@@ -136,7 +136,6 @@ public sealed partial class WGCrewTest
         {
             Assert.That(Server.System<WGCrewWeaponSystem>().CanSee(radio, visitor), Is.False);
             Assert.That(Server.System<WGCrewSecuritySystem>().HasThreat(observer), Is.True);
-            Assert.That(Server.System<WGCrewCommsSystem>().Knows(radio, visitor), Is.EqualTo(receiverEnabled));
             Assert.That(Sent(radio).Any(line => line.Line == WGRadioLine.BoardWarning && line.Channel.Id == "Traffic"), Is.EqualTo(receiverEnabled));
         });
     }

@@ -6,13 +6,16 @@ namespace Content.Shared._WG.CCVar;
 [CVarDefs]
 public sealed class NumobCVars
 {
-    /// <summary>Whether mobs with Numob run numob's root task. Off, they go back to their original root task.</summary>
+    /// <summary>
+    /// Whether mobs that spawn run numob. Read as each mob spawns, so switching it changes only later spawns. Families
+    /// with <c>always</c> run numob either way.
+    /// </summary>
     public static readonly CVarDef<bool> NumobEnabled =
         CVarDef.Create("wg.npc.numob", true, CVar.SERVERONLY);
 
-    /// <summary>Whether mobs of a family marked convert are converted as they spawn.</summary>
+    /// <summary>Kill switch for converting mobs of a family marked convert as they spawn.</summary>
     public static readonly CVarDef<bool> NumobConvert =
-        CVarDef.Create("wg.npc.numob_convert", false, CVar.SERVERONLY);
+        CVarDef.Create("wg.npc.numob_convert", true, CVar.SERVERONLY);
 
     /// <summary>WIP, unfinished. Difficulty of mobs with no MobDifficulty on them, their grid or their map. 1 is normal.</summary>
     public static readonly CVarDef<float> NumobDifficulty =

@@ -301,9 +301,10 @@ public sealed class WGShipRosterSystem : EntitySystem
                 return false;
 
             mob = crewman;
-            _setup.ApplyMission(mob, grid, Mission(grid.Comp));
+            // Before the mission, which puts his kit on numob's values.
             if (grid.Comp.InfiniteAmmo && TryComp<WGCrewComponent>(mob, out var crewComp))
                 crewComp.InfiniteAmmo = true;
+            _setup.ApplyMission(mob, grid, Mission(grid.Comp));
             fromBay = arrival != slot.Post;
             if (fromBay)
                 _crew.SetPost(mob, slot.Post);

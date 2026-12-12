@@ -2,10 +2,11 @@
 # a command's move or hold, then work: the medic, kit, jobs, battle stations, a break, the way back to the post and
 # the duty the WGCrewDuty key names (WGCrewDutyCompound), down to idle. The planner replans every half second and
 # swaps to an earlier branch as soon as it is valid. Station operators only fight their own attackers and resume
-# their job afterwards. Every duty starts by holstering; the fight starts by drawing. Numob's combat ducks, reloads,
-# treats wounds and throws grenades as the crewman's skill sets it (WGCrewNumobSystem.ApplySkill); skilled crew also
-# brace for a hostile they may not hunt, and a crew losing a boarding fight musters to hold and push together
-# (WGCrewMusterSystem).
+# their job afterwards. Every duty starts by holstering; the fight starts by drawing (numob's draw slots). Numob's
+# combat ducks, reloads, treats wounds and throws grenades as the crewman's skill sets it; skilled crew also cover a
+# hostile they may not hunt (numob's overwatch), a crew losing a boarding fight rallies to hold and push together
+# (numob's rally retreat, with the crew's rally point from WGCrewMusterSystem), and a hurt crewman patches himself up
+# out of a fight.
 - type: htnCompound
   id: WGCrewCompound
   branches:
@@ -25,36 +26,15 @@
     tasks:
     - !type:HTNCompoundTask
       task: WGCrewGrabCompound
-  # His drawn gun is dry with nothing to load: back into its slot and the next best weapon out (numob's stow).
+  # Numob's rearming (WGNumobRearmCompound), in a fight his rules allow: a dry drawn gun back into its slot and the
+  # next best weapon out, and with nothing in hand or slot a loaded gun from nearby, else something that swings.
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
     - !type:WGCrewMayFightPrecondition
-    - !type:MobReloadPrecondition
-      dry: true
-      stow: true
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobStowGunOperator
-  # Nothing in hand or slot to fight with: a loaded gun from nearby, else something that swings (numob's item use).
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    - !type:WGCrewMayFightPrecondition
-    - !type:WGCrewArmedPrecondition
-      invert: true
     tasks:
     - !type:HTNCompoundTask
-      task: WGNumobFindGunCompound
-  - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
-    - !type:WGCrewMayFightPrecondition
-    - !type:WGCrewArmedPrecondition
-      invert: true
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGNumobFindMeleeCompound
+      task: WGNumobRearmCompound
   # A fight his rules allow, or one an attack command sends him to even where they would not. Grenades round a held
   # corner, reloads (carried magazines included) and medicine are WGNumobCombatCompound's.
   - preconditions:
@@ -63,37 +43,40 @@
     - !type:WGCrewMayFightPrecondition
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGDrawWeaponOperator
+      operator: !type:MobDrawWeaponOperator
     - !type:HTNCompoundTask
       task: WGNumobCombatCompound
   # A command to go somewhere or hold a place, between fights.
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobCommandGoalCompound
-  # Mustered: to his place at the rally point, then weapon up with the rest of the crew (WGCrewMusterSystem).
+  # His squad rallies (numob's rally retreat, MobSquadComponent.RetreatMode): to his place at the rally point with
+  # his weapon drawn, covering the way in.
+  - preconditions:
+    - !type:MobCommandPrecondition
+      fight: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobRallyCompound
+  # A hostile known aboard that he may not go after: weapon up, covering its approach (numob's overwatch).
   - preconditions:
     - !type:MobCommandPrecondition
       fight: true
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewMusterOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewMuster
-        rangeKey: WGCrewMusterRange
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBraceOperator
-  # A hostile known aboard that he may not go after: weapon up, covering its approach.
+      operator: !type:MobOverwatchOperator
+  # Hurt, out of a fight: he treats his own wounds (numob's calm treatment, MobItemUseComponent.TreatsCalm).
   - preconditions:
-    - !type:MobCommandPrecondition
-      fight: true
+    - !type:MobInContactPrecondition
+      sensedOnly: true
+      invert: true
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewBraceOperator
+    - !type:HTNCompoundTask
+      task: WGNumobCalmTreatCompound
   # A medic with a patient (WGCrewMedicSystem): walk to them, or with them in tow to a bed, and treat them there.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewMedicCompound
   # Stripped of his own clothes or kit (surgery, a looter, a death): he fetches each piece back and puts it on
@@ -102,7 +85,7 @@
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewFindKitOperator
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewKitCoordinates
@@ -113,7 +96,7 @@
   # A job from WGCrewWorkSystem (a repair, a resupply, salvage, an engineer's round): the steps are WGCrewWorkCompound.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewWorkCompound
   # Battle stations (WGCrewReadinessSystem): general quarters, Code Red or Black. Chores and breaks wait; everyone
@@ -126,12 +109,12 @@
   # A break: a snack or a drink from a machine, a seat, and the rubbish in a bin.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewBreakCompound
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewReturnOperator
     - !type:HTNPrimitiveTask
@@ -141,7 +124,7 @@
   # His duty, weapon holstered.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewDutyCompound
 
@@ -290,7 +273,7 @@
       operator: !type:MobFindVendorOperator
         sells: Snack
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
@@ -310,7 +293,7 @@
       operator: !type:MobFindVendorOperator
         sells: Drink
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
@@ -332,7 +315,7 @@
           - WGMedicalBed
           - OperatingTable
     - !type:HTNPrimitiveTask
-      operator: !type:WGHolsterWeaponOperator
+      operator: !type:MobHolsterWeaponOperator
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewStartBreakOperator
     - !type:HTNPrimitiveTask
@@ -421,28 +404,13 @@
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound
 
-# Janitor: now and then run down a mouse or roach loose aboard (WGCrewPestSystem), mop the nearest puddles on its own
-# ship that no other janitor has taken (WGCrewShipPuddles), bin loose rubbish one piece at a time, then wash
-# footprints, dirt and blood off the floors and walls further out, then back to the post (WGCrewIdleCompound).
+# Janitor: mop the nearest puddles on its own ship that no other janitor has taken (WGCrewShipPuddles), bin loose
+# rubbish one piece at a time, then wash footprints, dirt and blood off the floors and walls further out, then back to
+# the post (WGCrewIdleCompound). A mouse or roach loose aboard is run down by numob's combat, on an attack command
+# from WGCrewPestSystem.
 - type: htnCompound
   id: WGCrewJanitorCompound
   branches:
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewPestOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        shutdownState: PlanFinished
-        removeKeyOnFinish: false
-        targetKey: WGCrewPestCoordinates
-        rangeKey: MeleeRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MeleeOperator
-        targetKey: WGCrewPest
-      preconditions:
-      - !type:TargetInRangePrecondition
-        targetKey: WGCrewPest
-        rangeKey: MeleeRange
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
@@ -645,6 +613,22 @@
         targetKey: WGCrewPost
         rangeKey: WGCrewPostRange
         removeKeyOnFinish: false
+  # A guard's next leg of his round: numob's patrol, with the point from WGCrewRoutineSystem, which makes it the
+  # point he stands at until the next.
+  - preconditions:
+    - !type:MobHasComponentPrecondition
+      components:
+      - type: MobPatrol
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobPickPatrolOperator
+        samples: 6
+        limit: 200
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: false
+        targetKey: TacticalCoordinates
+        rangeKey: WGCrewPostRange
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobWaitOperator

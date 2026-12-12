@@ -44,7 +44,8 @@ public sealed class NumobCommand : LocalizedEntityCommands
             shell.WriteLine(Loc.GetString("cmd-numob-wary",
                 ("state", wary.State.ToString()),
                 ("reaction", wary.Reaction.ToString()),
-                ("threat", wary.Threat?.ToString() ?? Loc.GetString("cmd-numob-none"))));
+                ("threat", (EntityManager.TryGetComponent<MobSensesComponent>(uid, out var senses) ? senses.Threat : null)?.ToString()
+                    ?? Loc.GetString("cmd-numob-none"))));
         }
 
         for (var i = 0; i < ai.Log.Length; i++)

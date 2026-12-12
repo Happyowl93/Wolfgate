@@ -162,19 +162,24 @@ public sealed partial class MobSensesSystem
         _lookup.GetEntitiesInRange(origin, MaxHearing * loudness, _hearers);
         foreach (var (listener, senses) in _hearers)
         {
-            if (listener == source || senses.HearingRange <= 0f || loud && now < senses.NextHeard || !HasComp<ActiveNPCComponent>(listener))
+            // A quiet sound only matters to a mob with no hostile yet.
+            if (listener == source
+                || senses.HearingRange <= 0f
+                || (loud ? now < senses.NextHeard : senses.Hostile != null)
+                || !HasComp<ActiveNPCComponent>(listener))
                 continue;
 
             var own = _transform.GetMapCoordinates(listener);
             var range = senses.HearingRange * loudness;
             var distance = (own.Position - origin.Position).Length();
+            // The cheap checks first, so allies, such as squad mates sprinting past, cost no wall ray.
             if (distance > range
-                || distance > range * senses.WallHearing
-                && distance > range * MathF.Pow(senses.WallHearing, Walls(own, origin))
                 || !_mobState.IsAlive(listener)
                 || Exists(source) && _ai.IsAlly(listener, source)
                 // A quiet sound from a mob alerts only those hostile to it, not to neutral critters or crew.
-                || !loud && HasComp<MobStateComponent>(source) && !IsHostileTo(listener, source))
+                || !loud && HasComp<MobStateComponent>(source) && !IsHostileTo(listener, source)
+                || distance > range * senses.WallHearing
+                && distance > range * MathF.Pow(senses.WallHearing, Walls(own, origin)))
                 continue;
 
             if (loud)
@@ -184,9 +189,6 @@ public sealed partial class MobSensesSystem
                 SetAlert(senses, origin, now, MobAlertKind.Loud);
                 continue;
             }
-
-            if (senses.Hostile != null)
-                continue;
 
             SetAlert(senses, origin, now, MobAlertKind.Quiet);
             if (Exists(source) && Find(senses.Known, source) == null)

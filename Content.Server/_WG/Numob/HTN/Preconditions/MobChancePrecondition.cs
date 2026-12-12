@@ -5,8 +5,8 @@ using Robust.Shared.Random;
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
 /// <summary>
-/// Met with the given chance, rolled each time the planner checks it. The planner checks a few times a second, so pair
-/// it with <see cref="MobCooldownPrecondition"/> for something rare.
+/// Met with the given chance, rolled each time the planner checks it. The planner checks a few times a second, so a low
+/// chance still comes up within seconds.
 /// </summary>
 [NumobRequires]
 public sealed partial class MobChancePrecondition : HTNPrecondition

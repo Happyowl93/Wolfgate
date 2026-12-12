@@ -1,5 +1,6 @@
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.CCVar;
+using Content.Shared._WG.Numob;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Whitelist;
@@ -17,13 +18,15 @@ public sealed partial class MobFamilySystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private NumobSystem _numob = default!;
 
     private readonly List<EntityUid> _pending = new();
+    private readonly HashSet<EntityUid> _refactioned = new();
     private readonly List<MobFamilyPrototype> _families = new();
     private readonly Dictionary<string, HashSet<string>> _parents = new();
     private readonly HashSet<(string, string)> _reportedTies = new();
     private readonly HashSet<string> _roots = new();
-    private readonly HashSet<string> _numobRoots = new();
+    private readonly Dictionary<string, Dictionary<string, MobFamilyRelation>> _relations = new();
     private bool _convert;
     private bool _enabled;
 
@@ -33,26 +36,12 @@ public sealed partial class MobFamilySystem : EntitySystem
 
         SubscribeLocalEvent<NpcFactionMemberComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<NpcFactionMemberComponent, EntityZombifiedEvent>(OnZombified);
+        SubscribeLocalEvent<NpcFactionMemberComponent, NpcFactionsChangedEvent>(OnFactionsChanged);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+        // Both are read as each mob spawns: switching them leaves the mobs already spawned as they are.
         Subs.CVar(_cfg, NumobCVars.NumobConvert, value => _convert = value, true);
-        Subs.CVar(_cfg, NumobCVars.NumobEnabled, OnEnabledChanged, true);
+        Subs.CVar(_cfg, NumobCVars.NumobEnabled, value => _enabled = value, true);
         Reload();
-    }
-
-    /// <summary>Queues the mobs that spawned while numob was off once it is turned on.</summary>
-    private void OnEnabledChanged(bool enabled)
-    {
-        var was = _enabled;
-        _enabled = enabled;
-        if (was || !enabled)
-            return;
-
-        var query = EntityQueryEnumerator<NpcFactionMemberComponent, HTNComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out _, out var xform))
-        {
-            if (!HasComp<NumobComponent>(uid) && (_convert || HasComp<NumobConvertMapComponent>(xform.MapUid)))
-                _pending.Add(uid);
-        }
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
@@ -67,8 +56,7 @@ public sealed partial class MobFamilySystem : EntitySystem
         _parents.Clear();
         _reportedTies.Clear();
         _roots.Clear();
-        _numobRoots.Clear();
-        _numobRoots.Add(NumobSystem.DefaultRoot);
+        _relations.Clear();
 
         foreach (var list in _proto.EnumeratePrototypes<MobConvertRootsPrototype>())
         {
@@ -84,14 +72,14 @@ public sealed partial class MobFamilySystem : EntitySystem
         foreach (var family in _proto.EnumeratePrototypes<MobFamilyPrototype>())
         {
             _families.Add(family);
-            if (family.Root is { } root)
-                _numobRoots.Add(root);
 
             foreach (var parent in family.Parents)
             {
                 if (!_proto.TryGetMapping(typeof(EntityPrototype), parent, out _))
                     Log.Error($"Mob family {family.ID} names the parent prototype {parent}, which does not exist.");
             }
+
+            LoadRelations(family);
         }
 
         _families.Sort((a, b) =>
@@ -101,34 +89,134 @@ public sealed partial class MobFamilySystem : EntitySystem
         });
     }
 
-    /// <summary>Whether the HTN root task is one numob sets: the default or a family's.</summary>
-    public bool IsNumobRoot(string root)
+    /// <summary>Indexes a family's relation lists, logging families that do not exist or are listed twice.</summary>
+    private void LoadRelations(MobFamilyPrototype family)
     {
-        return _numobRoots.Contains(root);
+        if (family.HostileTo.Count == 0 && family.AlliedWith.Count == 0 && family.Spares.Count == 0)
+            return;
+
+        var relations = new Dictionary<string, MobFamilyRelation>();
+        void Add(List<ProtoId<MobFamilyPrototype>> ids, MobFamilyRelation relation)
+        {
+            foreach (var id in ids)
+            {
+                if (!_proto.HasIndex(id))
+                    Log.Error($"Mob family {family.ID} names the family {id}, which does not exist.");
+                else if (!relations.TryAdd(id.Id, relation))
+                    Log.Error($"Mob family {family.ID} lists the family {id} as both {relations[id.Id]} and {relation}; {relations[id.Id]} is used.");
+            }
+        }
+
+        Add(family.HostileTo, MobFamilyRelation.Hostile);
+        Add(family.AlliedWith, MobFamilyRelation.Allied);
+        Add(family.Spares, MobFamilyRelation.Spared);
+        _relations[family.ID] = relations;
+    }
+
+    /// <summary>The relations the mob's family lists by family ID, or null when it lists none or numob doesn't run the mob.</summary>
+    public IReadOnlyDictionary<string, MobFamilyRelation>? Relations(EntityUid mob)
+    {
+        if (_relations.Count == 0 || CompOrNull<NumobComponent>(mob)?.ActiveFamily is not { } family)
+            return null;
+
+        return _relations.GetValueOrDefault(family.Id);
+    }
+
+    /// <summary>How the mob's family stands toward the other's, for two mobs numob runs.</summary>
+    public MobFamilyRelation Relation(EntityUid mob, EntityUid other)
+    {
+        return Relations(mob) is { } relations ? Relation(relations, other) : MobFamilyRelation.None;
+    }
+
+    /// <summary>How a family with these relations stands toward the other mob's family.</summary>
+    public MobFamilyRelation Relation(IReadOnlyDictionary<string, MobFamilyRelation> relations, EntityUid other)
+    {
+        return CompOrNull<NumobComponent>(other)?.ActiveFamily is { } family
+            ? relations.GetValueOrDefault(family.Id)
+            : MobFamilyRelation.None;
     }
 
     private void OnMapInit(Entity<NpcFactionMemberComponent> ent, ref MapInitEvent args)
     {
-        if (_enabled
-            && HasComp<HTNComponent>(ent)
-            && !HasComp<NumobComponent>(ent)
-            && (_convert || HasComp<NumobConvertMapComponent>(Transform(ent).MapUid)))
-            _pending.Add(ent);
+        Queue(ent);
     }
 
-    /// <summary>Queues a mob that turns zombie for conversion.</summary>
+    /// <summary>Queues a mob that turns zombie for conversion. <see cref="NumobSystem"/> moves one it runs.</summary>
     private void OnZombified(Entity<NpcFactionMemberComponent> ent, ref EntityZombifiedEvent args)
     {
-        if (_enabled
-            && HasComp<HTNComponent>(ent)
-            && !HasComp<NumobComponent>(ent)
-            && (_convert || HasComp<NumobConvertMapComponent>(Transform(ent).MapUid)))
-            _pending.Add(ent);
+        Queue(ent);
+    }
+
+    /// <summary>Picks the family again when a spawned mob's factions change and that would change its family.</summary>
+    private void OnFactionsChanged(Entity<NpcFactionMemberComponent> ent, ref NpcFactionsChangedEvent args)
+    {
+        // Picked at the next update, so factions cleared and set again in one go are judged once, as they end up.
+        if (LifeStage(ent) >= EntityLifeStage.MapInitialized)
+            _refactioned.Add(ent);
+    }
+
+    /// <summary>
+    /// Picks the family again for mobs whose factions changed. A mob numob runs keeps its family when the new one is
+    /// the same, or when its new factions name none and only the catch-all would take it.
+    /// </summary>
+    private void ReresolveRefactioned()
+    {
+        foreach (var uid in _refactioned)
+        {
+            if (TerminatingOrDeleted(uid))
+                continue;
+
+            var family = Find(uid);
+            if (TryComp<NumobComponent>(uid, out var numob) && numob.ActiveRoot != null
+                && (family?.ID == numob.ActiveFamily?.Id || numob.ActiveFamily != null && IsCatchAll(family)))
+                continue;
+
+            Reresolve(uid);
+        }
+
+        _refactioned.Clear();
+    }
+
+    /// <summary>Whether the family takes any mob, matching on no faction, parent or whitelist.</summary>
+    private static bool IsCatchAll(MobFamilyPrototype? family)
+    {
+        return family == null || family.Factions.Count == 0 && family.Parents.Count == 0 && family.Whitelist == null;
+    }
+
+    /// <summary>
+    /// Picks the mob's family again after its factions changed: a mob numob runs moves to the new family's traits
+    /// and root, and any other is queued for conversion as if it had just spawned.
+    /// </summary>
+    public void Reresolve(EntityUid uid)
+    {
+        if (TryComp<NumobComponent>(uid, out var numob))
+            _numob.Reresolve((uid, numob));
+        else
+            Queue(uid);
+    }
+
+    /// <summary>
+    /// Queues an HTN mob without Numob for conversion. A family with <c>always</c> converts whatever the cvars say;
+    /// any other only with both on, or on a map with <see cref="NumobConvertMapComponent"/>.
+    /// </summary>
+    private void Queue(EntityUid uid)
+    {
+        if (HasComp<HTNComponent>(uid) && !HasComp<NumobComponent>(uid))
+            _pending.Add(uid);
+    }
+
+    /// <summary>Whether the switches let a family that isn't <c>always</c> convert the mob now.</summary>
+    private bool MayConvert(EntityUid uid)
+    {
+        return _enabled && (_convert || HasComp<NumobConvertMapComponent>(Transform(uid).MapUid));
     }
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+
+        if (_refactioned.Count > 0)
+            ReresolveRefactioned();
 
         if (_pending.Count == 0)
             return;
@@ -139,6 +227,7 @@ public sealed partial class MobFamilySystem : EntitySystem
                 || HasComp<NumobComponent>(uid)
                 || !TryComp<HTNComponent>(uid, out var htn)
                 || Find(uid) is not { Convert: true } family
+                || !family.Always && !MayConvert(uid)
                 || IsExcluded(uid, family))
                 continue;
 
@@ -222,7 +311,7 @@ public sealed partial class MobFamilySystem : EntitySystem
     /// <summary>Whether the mob fits the family's factions, parents or whitelist, or the family sets none.</summary>
     private bool Matches(EntityUid uid, MobFamilyPrototype family)
     {
-        if (family.Factions.Count == 0 && family.Parents.Count == 0 && family.Whitelist == null)
+        if (IsCatchAll(family))
             return true;
 
         if (_faction.IsMemberOfAny(uid, family.Factions))

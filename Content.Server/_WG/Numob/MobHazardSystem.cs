@@ -42,16 +42,27 @@ public sealed partial class MobHazardSystem : EntitySystem
     private readonly List<Vector2i> _expired = new();
     private TimeSpan _nextSweep;
 
+    /// <summary>How long a tile answer holds. A new fire or spill is noticed this much later at most.</summary>
+    private static readonly TimeSpan TileMemory = TimeSpan.FromSeconds(0.25);
+
+    /// <summary>Most tile answers kept before the cache starts over early.</summary>
+    private const int TileCap = 32768;
+
     /// <summary>
-    /// This tick's tile answers per mob and grid, so a cover search, its wider second pass and the path checks after
-    /// it ask the atmosphere and the anchored entities about each tile once.
+    /// Recent tile answers per mob and grid, so a cover search, its wider second pass, the path checks after it and
+    /// every steering step ask the atmosphere and the anchored entities about each tile once per
+    /// <see cref="TileMemory"/>.
     /// </summary>
     private readonly Dictionary<(EntityUid Mob, EntityUid Grid, Vector2i Tile), bool> _tileCache = new();
+
+    /// <summary>Recent answers to whether a hazard entity of the set is anchored on the tile, shared by all mobs.</summary>
+    private readonly Dictionary<(EntityUid Grid, Vector2i Tile, ProtoId<MobHazardSetPrototype> Set), bool> _anchoredCache = new();
 
     /// <summary>This tick's air on each asking mob's own tile, which every bad-air check compares against.</summary>
     private readonly Dictionary<EntityUid, GasMixture?> _ownAir = new();
 
-    private GameTick _cacheTick;
+    private TimeSpan _cacheUntil;
+    private GameTick _airTick;
 
     public override void Initialize()
     {
@@ -101,7 +112,7 @@ public sealed partial class MobHazardSystem : EntitySystem
         return Matches(uid, DefaultSet);
     }
 
-    /// <summary>Whether the tile would hurt the mob. Answers hold for the rest of the tick.</summary>
+    /// <summary>Whether the tile would hurt the mob. Answers hold for up to <see cref="TileMemory"/>.</summary>
     public bool IsHazard(Entity<MobHazardComponent?> mob, EntityUid grid, Vector2i tile)
     {
         if (!Resolve(mob, ref mob.Comp, false) || !TryComp<MapGridComponent>(grid, out var gridComp))
@@ -113,6 +124,9 @@ public sealed partial class MobHazardSystem : EntitySystem
             return cached;
 
         var hazard = TileHurts((mob.Owner, mob.Comp), grid, gridComp, tile);
+        if (_tileCache.Count >= TileCap)
+            _tileCache.Clear();
+
         _tileCache[key] = hazard;
         return hazard;
     }
@@ -125,14 +139,32 @@ public sealed partial class MobHazardSystem : EntitySystem
             && _timing.CurTime < until)
             return true;
 
+        return HasHazardEntity(grid, gridComp, tile, mob.Comp.Set) || HarmfulAir(mob, grid, tile);
+    }
+
+    /// <summary>Whether an entity of the set is anchored on the tile.</summary>
+    private bool HasHazardEntity(EntityUid grid, MapGridComponent gridComp, Vector2i tile, ProtoId<MobHazardSetPrototype> set)
+    {
+        var key = (grid, tile, set);
+        if (_anchoredCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var found = false;
         var anchored = _map.GetAnchoredEntitiesEnumerator(grid, gridComp, tile);
         while (anchored.MoveNext(out var uid))
         {
-            if (Matches(uid.Value, mob.Comp.Set))
-                return true;
+            if (!Matches(uid.Value, set))
+                continue;
+
+            found = true;
+            break;
         }
 
-        return HarmfulAir(mob, grid, tile);
+        if (_anchoredCache.Count >= TileCap)
+            _anchoredCache.Clear();
+
+        _anchoredCache[key] = found;
+        return found;
     }
 
     /// <summary>Whether the point would hurt the mob. Points off any grid are never hazards.</summary>
@@ -260,21 +292,27 @@ public sealed partial class MobHazardSystem : EntitySystem
         _tileCache.Clear();
     }
 
-    /// <summary>Drops the cached answers once the tick they were asked in is over.</summary>
+    /// <summary>Drops the cached tile answers once they are <see cref="TileMemory"/> old.</summary>
     private void FreshCache()
     {
-        if (_timing.CurTick == _cacheTick)
+        var now = _timing.CurTime;
+        if (now < _cacheUntil)
             return;
 
-        _cacheTick = _timing.CurTick;
+        _cacheUntil = now + TileMemory;
         _tileCache.Clear();
-        _ownAir.Clear();
+        _anchoredCache.Clear();
     }
 
     /// <summary>The air on the mob's own tile, read once a tick.</summary>
     private GasMixture? OwnAir(EntityUid mob)
     {
-        FreshCache();
+        if (_timing.CurTick != _airTick)
+        {
+            _airTick = _timing.CurTick;
+            _ownAir.Clear();
+        }
+
         if (!_ownAir.TryGetValue(mob, out var air))
             _ownAir[mob] = air = _atmos.GetTileMixture((mob, null));
 
@@ -415,6 +453,8 @@ public sealed partial class MobHazardSystem : EntitySystem
     {
         _learned.Clear();
         _tileCache.Clear();
+        _anchoredCache.Clear();
         _ownAir.Clear();
+        _cacheUntil = TimeSpan.Zero;
     }
 }

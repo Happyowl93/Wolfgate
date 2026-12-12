@@ -32,7 +32,7 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public EntityWhitelist? Whitelist;
 
-    /// <summary>Gives the mob AI to members that run a convert root task.</summary>
+    /// <summary>Gives the mob AI to members that run a convert root task, as they spawn.</summary>
     [DataField]
     public bool Convert;
 
@@ -55,13 +55,50 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public ProtoId<HTNCompoundPrototype>? Root;
 
-    /// <summary>Members run numob even with <c>wg.npc.numob</c> off, as their root has nothing else to fight with.</summary>
+    /// <summary>
+    /// Members run numob, and convert if <see cref="Convert"/> is set, whatever <c>wg.npc.numob</c> and
+    /// <c>wg.npc.numob_convert</c> say, as numob is their only brain.
+    /// </summary>
     [DataField]
     public bool Always;
 
     /// <summary>The numob demo's mob swap leaves members in place, as another module spawns and owns them.</summary>
     [DataField]
     public bool DemoKeep;
+
+    /// <summary>
+    /// Families whose members these mobs fight on sight, whatever their factions say, and never count as allies. One-way:
+    /// list both sides for a feud.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<MobFamilyPrototype>> HostileTo = new();
+
+    /// <summary>Families whose members these mobs count as allies and never fight, whatever their factions say.</summary>
+    [DataField]
+    public List<ProtoId<MobFamilyPrototype>> AlliedWith = new();
+
+    /// <summary>
+    /// Families whose members these mobs leave be until one hurts them. Unlike <see cref="AlliedWith"/> they are not
+    /// allies: no alerts, no holding fire for them.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<MobFamilyPrototype>> Spares = new();
+}
+
+/// <summary>How a mob's family stands toward another mob's, from <see cref="MobFamilyPrototype"/>'s relation lists.</summary>
+public enum MobFamilyRelation : byte
+{
+    /// <summary>No relation listed: factions decide.</summary>
+    None,
+
+    /// <summary>Fought on sight (<see cref="MobFamilyPrototype.HostileTo"/>).</summary>
+    Hostile,
+
+    /// <summary>An ally, never fought (<see cref="MobFamilyPrototype.AlliedWith"/>).</summary>
+    Allied,
+
+    /// <summary>Left be until it hurts the mob (<see cref="MobFamilyPrototype.Spares"/>).</summary>
+    Spared,
 }
 
 /// <summary>A list of root tasks that any converting family may replace.</summary>

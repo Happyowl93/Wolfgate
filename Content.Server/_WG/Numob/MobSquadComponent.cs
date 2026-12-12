@@ -69,6 +69,69 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public TimeSpan RetreatLinger = TimeSpan.FromSeconds(8);
 
+    /// <summary>
+    /// How the squad falls back: in alternating waves, or by a rally (<see cref="MobSquadSystem"/>'s Rally partial).
+    /// One member that rallies is enough.
+    /// </summary>
+    [DataField]
+    public MobSquadRetreatMode RetreatMode = MobSquadRetreatMode.Waves;
+
+    /// <summary>The member can call a rally and lead it. With none left that can, the rally ends.</summary>
+    [DataField]
+    public bool Rallies = true;
+
+    /// <summary>Members down within <see cref="RallyLossMemory"/> that make the squad rally, or 0 for none.</summary>
+    [DataField]
+    public int RallyLosses = 2;
+
+    /// <summary>How long a member who went down counts towards a rally.</summary>
+    [DataField]
+    public TimeSpan RallyLossMemory = TimeSpan.FromSeconds(120);
+
+    /// <summary>Members on their feet needed to call a rally.</summary>
+    [DataField]
+    public int RallyMembers = 3;
+
+    /// <summary>Members on their feet needed to keep a rally going.</summary>
+    [DataField]
+    public int RallyHoldMembers = 2;
+
+    /// <summary>How long the hold goes without sight of a hostile before it pushes.</summary>
+    [DataField]
+    public TimeSpan RallyHoldQuiet = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long the hold waits for stragglers before pushing without them.</summary>
+    [DataField]
+    public TimeSpan RallyHoldLimit = TimeSpan.FromSeconds(45);
+
+    /// <summary>The least a push lasts.</summary>
+    [DataField]
+    public TimeSpan RallyPushTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long after the last sight of a hostile a push carries on before the squad holds again.</summary>
+    [DataField]
+    public TimeSpan RallyPushLull = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long without sight of a hostile before the rally is given up.</summary>
+    [DataField]
+    public TimeSpan RallyGiveUp = TimeSpan.FromSeconds(90);
+
+    /// <summary>How long a rally outlasts the last hostile the squad knows of, in case it comes back.</summary>
+    [DataField]
+    public TimeSpan RallyAbsentGrace = TimeSpan.FromSeconds(20);
+
+    /// <summary>How long a squad that could not rally waits before trying again.</summary>
+    [DataField]
+    public TimeSpan RallyRetry = TimeSpan.FromSeconds(5);
+
+    /// <summary>How close to its place at the rally point a member stands.</summary>
+    [DataField]
+    public float RallyPlaceRange = 0.5f;
+
+    /// <summary>How close to the rally point a member with no place of its own stands.</summary>
+    [DataField]
+    public float RallySpread = 2f;
+
     /// <summary>How many members in contact flank, and how many give covering fire.</summary>
     [DataField]
     public int Flankers = 1;
@@ -101,9 +164,25 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float GunWeight = 0.2f;
 
-    /// <summary>Squad confidence added while a leader is alive.</summary>
+    /// <summary>Squad confidence added while the squad has a leader (<see cref="MobSquadGroup.Leader"/>).</summary>
     [DataField]
     public float LeaderBonus = 0.1f;
+
+    /// <summary>
+    /// The squad elects a leader when none of its members leads by a trait: its healthiest member, kept until it falls
+    /// or leaves. One member that elects is enough. The leader steadies the squad, its death shakes it and its
+    /// surrender makes the squad surrender.
+    /// </summary>
+    [DataField]
+    public bool ElectLeader;
+
+    /// <summary>Morale an elected leader gives members of its group in range (<see cref="MobLeaderComponent.Steady"/>).</summary>
+    [DataField]
+    public float LeaderSteady = 0.15f;
+
+    /// <summary>Morale lost by allies that see an elected leader die (<see cref="MobLeaderComponent.DeathPenalty"/>).</summary>
+    [DataField]
+    public float LeaderDeathPenalty = 0.5f;
 
     /// <summary>Squad confidence taken off per member fleeing.</summary>
     [DataField]
@@ -239,6 +318,29 @@ public sealed partial class MobSquadComponent : Component
     /// <summary>The member holds back for a moving ally until this time.</summary>
     [ViewVariables]
     public TimeSpan WaitingUntil;
+}
+
+/// <summary>How a squad falls back when it is losing.</summary>
+public enum MobSquadRetreatMode : byte
+{
+    /// <summary>Members in contact fall back in two waves that take turns to move and cover.</summary>
+    Waves,
+
+    /// <summary>The squad gathers at a rally point, holds it together and pushes as one when left alone.</summary>
+    Rally,
+}
+
+/// <summary>Where a squad's rally stands.</summary>
+public enum MobSquadRallyPosture : byte
+{
+    /// <summary>Not rallying.</summary>
+    None,
+
+    /// <summary>Gathered at the rally point, every weapon on the ways in; nobody goes after anyone unseen.</summary>
+    Hold,
+
+    /// <summary>Going after the hostiles together.</summary>
+    Push,
 }
 
 /// <summary>A squad order a member follows: give covering fire or advance.</summary>

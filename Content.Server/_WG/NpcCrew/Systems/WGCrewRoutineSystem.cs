@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Server.Shuttles.Components;
 using Content.Shared._WG.NpcCrew;
@@ -15,7 +16,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Keeps console operators facing their stations and spaces deck patrols apart.</summary>
+/// <summary>
+/// Keeps console operators facing their stations and gets the mended out of bed. A guard's round is numob's patrol
+/// (<see cref="MobPatrolPointsEvent"/>): this answers it with his route or a free deck post when his next leg is due.
+/// </summary>
 public sealed partial class WGCrewRoutineSystem : EntitySystem
 {
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -30,6 +34,54 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
 
     /// <summary>How many ticks apart each crewman is looked at.</summary>
     private const int UpdateTicks = 5;
+
+    /// <summary>Seconds between legs of a guard's round, from min to max.</summary>
+    private const int PatrolGapMin = 45;
+    private const int PatrolGapMax = 91;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGCrewComponent, MobPatrolPointsEvent>(OnPatrolPoints);
+        SubscribeLocalEvent<WGCrewComponent, MobPatrolPickedEvent>(OnPatrolPicked);
+    }
+
+    /// <summary>
+    /// A guard deckhand or marine at home with nothing else on is due his next leg every 45 to 90 seconds; any other
+    /// crewman never patrols. <see cref="WGCrewComponent.NextPatrol"/> of <see cref="TimeSpan.MaxValue"/> holds the
+    /// round, as an encounter does.
+    /// </summary>
+    private void OnPatrolPoints(Entity<WGCrewComponent> ent, ref MobPatrolPointsEvent args)
+    {
+        args.Handled = true;
+        var (uid, crew) = ent;
+        var now = _timing.CurTime;
+        if (crew.NextPatrol == TimeSpan.Zero)
+            crew.NextPatrol = now + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
+
+        var xform = Transform(uid);
+        if (now < crew.NextPatrol || crew.Duty != WGCrewDuties.Guard
+            || crew.Role != WGCrewRoles.Deckhand && crew.Role != WGCrewRoles.Marine
+            || xform.GridUid is not { } grid || crew.Post is not { } home || home.EntityId != grid
+            || _work.HomeGrid(uid) != null || _weapons.HasLiveThreat(uid)
+            || EntityManager.System<WGCrewReadinessSystem>().AtStations(uid)
+            || EntityManager.System<WGCrewDowntimeSystem>().OnBreak(uid))
+            return;
+
+        if (NextPatrolPoint(uid, grid, xform) is { } point)
+            args.Points.Add(point);
+        else
+            crew.NextPatrol = now + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
+    }
+
+    /// <summary>The leg he set out on becomes the point he walks to and stands at until the next.</summary>
+    private void OnPatrolPicked(Entity<WGCrewComponent> ent, ref MobPatrolPickedEvent args)
+    {
+        ent.Comp.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(PatrolGapMin, PatrolGapMax));
+        if (TryComp<HTNComponent>(ent, out var htn))
+            _crew.SetPatrolPoint(ent, ent.Comp, htn, args.Point);
+        EntityManager.System<WGCrewSpeechSystem>().Say(ent, "patrol");
+    }
 
     public override void Update(float frameTime)
     {
@@ -50,21 +102,6 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
                 Face(uid, console);
             _crew.MarkPostReached(uid, crew, htn, xform);
             GetUp(uid);
-            if (crew.NextPatrol == TimeSpan.Zero)
-                crew.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(45, 91));
-            if (_timing.CurTime < crew.NextPatrol || crew.Duty != WGCrewDuties.Guard
-                || crew.Role != WGCrewRoles.Deckhand && crew.Role != WGCrewRoles.Marine
-                || xform.GridUid is not { } grid || crew.Post is not { } home || home.EntityId != grid
-                || _work.HomeGrid(uid) != null || _weapons.HasLiveThreat(uid)
-                || EntityManager.System<WGCrewReadinessSystem>().AtStations(uid)
-                || EntityManager.System<WGCrewDowntimeSystem>().OnBreak(uid))
-                continue;
-            crew.NextPatrol = _timing.CurTime + TimeSpan.FromSeconds(_random.Next(45, 91));
-            if (NextPatrolPoint(uid, grid, xform) is not { } point)
-                continue;
-            _crew.SetPatrolPoint(uid, crew, htn, point);
-            EntityManager.System<WGCrewSpeechSystem>().Say(uid, "patrol");
-            EntityManager.System<HTNSystem>().Replan(htn);
         }
     }
 

@@ -14,6 +14,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// </summary>
 public sealed class WGCrewGrenadeSystem : EntitySystem
 {
+    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
@@ -29,7 +30,7 @@ public sealed class WGCrewGrenadeSystem : EntitySystem
     private void OnAttempt(Entity<WGCrewComponent> ent, ref MobGrenadeAttemptEvent args)
     {
         var skill = WGCrewSkills.Of(ent.Comp);
-        if (!skill.Throws || HasComp<WGCrewNonLethalComponent>(ent) || !HasComp<WGCrewWeaponComponent>(ent)
+        if (!skill.Throws || HasComp<WGCrewNonLethalComponent>(ent) || !_inventory.HasWeapon(ent)
             || !_weapons.Provoked(ent))
         {
             args.Cancelled = true;
@@ -37,17 +38,13 @@ public sealed class WGCrewGrenadeSystem : EntitySystem
         }
 
         args.CookTime = skill.CookTime;
-        args.Group = ent.Comp.Group;
     }
 
     /// <summary>The hostile he is after, or the one he is braced for, if his rules say to fight it and it has hidden long enough.</summary>
     private void OnTargets(Entity<WGCrewComponent> ent, ref MobGrenadeTargetsEvent args)
     {
         args.Handled = true;
-        if (!TryComp<WGCrewWeaponComponent>(ent, out var weapon))
-            return;
-
-        var hunted = args.Preferred ?? _weapons.Focus((ent, weapon), CompOrNull<HTNComponent>(ent));
+        var hunted = args.Preferred ?? _weapons.Focus(ent, CompOrNull<HTNComponent>(ent));
         foreach (var candidate in new[] { hunted, _weapons.BraceTarget(ent) })
         {
             if (candidate is not { } hostile || TerminatingOrDeleted(hostile)

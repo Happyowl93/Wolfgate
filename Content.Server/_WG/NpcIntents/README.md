@@ -23,10 +23,11 @@ anything without the component keeps fighting to the death (monsters, xenos, cav
 A non-lethal NPC puts a downed target on its ignore list (`NpcFactionSystem.UnignoreEntity` takes them off again),
 drops its combat components, and cancels any melee or gun attempt at a downed target. After its endpoint it leaves
 that player alone for `cooldown` (600 s), unless they hit it. A gang of the same set within 12 tiles takes up the same
-endpoint together; one speaks and takes.
+endpoint together; one speaks and takes. Without `holds`, the walk to the victim and off is a `MobCommandSystem` move
+that doesn't fight; an NPC whose tree has no command branches stays where it stands.
 
 `boarder: true` (Reavers): a crewman aboard a ship that is not its post's fires on nobody who has not hit its party
-(`HoldsFireOn`, checked by `WGCrewWeaponSystem.CanEngage`) for 90 s after the blow, so boarding parties loot and fight
+(`HoldsFireOn`, which answers numob's `MobJudgeHostileEvent`) for 90 s after the blow, so boarding parties loot and fight
 only when hit.
 
 Sets: `WGIntentsTunnelRaider` and `WGIntentsBandit` (tunnel raiders, gunners), `WGIntentsReaver` (the pirate crew

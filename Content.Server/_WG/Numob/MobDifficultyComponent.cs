@@ -1,6 +1,9 @@
 namespace Content.Server._WG.Numob;
 
-/// <summary>WIP. How hard numob mobs are: from the mob, its grid or its map, else the difficulty cvar.</summary>
+/// <summary>
+/// How hard numob mobs are: from the mob, its grid or its map, else the difficulty cvar. The one scale over every mob's
+/// numbers, applied after its traits set them (a crewman's skill is a trait), so nothing else scales the same fields.
+/// </summary>
 [RegisterComponent]
 public sealed partial class MobDifficultyComponent : Component
 {

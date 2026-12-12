@@ -46,16 +46,10 @@ public sealed partial class WGCrewSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobGroupSystem _groups = default!;
-
-    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a crewman holds for whoever attacked him.</summary>
-    public const string StruckAggro = "crew-struck";
+    [Dependency] private NumobSystem _numob = default!;
 
     private readonly List<EntityUid> _expired = new();
-    private readonly List<EntityUid> _kept = new();
     private TimeSpan _nextKeep;
-
-    /// <summary>How long an attacker stays remembered after he was last aboard and in the crew's sight or knowledge.</summary>
-    private static readonly TimeSpan Linger = TimeSpan.FromSeconds(30);
 
     /// <summary>How long a blow is kept in <see cref="WGCrewComponent.Struck"/>.</summary>
     private static readonly TimeSpan StruckKept = TimeSpan.FromSeconds(30);
@@ -153,6 +147,12 @@ public sealed partial class WGCrewSystem : EntitySystem
         return ev.Forgiven;
     }
 
+    /// <summary>Whether the crewman's AI is running: an asleep NPC acts on nothing it is handed.</summary>
+    public bool IsAwake(EntityUid uid)
+    {
+        return TryComp<HTNComponent>(uid, out var htn) && htn.Enabled && _npc.IsAwake(uid, htn);
+    }
+
     /// <summary>One crew is the same group label serving the same home grid.</summary>
     public bool SameCrew(EntityUid first, EntityUid second)
     {
@@ -231,12 +231,15 @@ public sealed partial class WGCrewSystem : EntitySystem
             AnswerAttack(home, ent.Comp.Group, thief);
     }
 
-    /// <summary>Makes a crewman hostile to an attacker and remembers the attack for his memory's length.</summary>
+    /// <summary>
+    /// Makes a crewman hostile to an attacker for his memory's length, as numob's alert aggro, and remembers the attack
+    /// where upstream retaliation and numob read it.
+    /// </summary>
     public void Remember(EntityUid uid, NPCRetaliationComponent retaliation, EntityUid attacker)
     {
         if (retaliation.AttackMemoryLength is not { } length)
         {
-            _aggro.Claim(uid, attacker, StruckAggro);
+            _aggro.Claim(uid, attacker, MobSensesSystem.AlertAggro);
             return;
         }
 
@@ -244,7 +247,7 @@ public sealed partial class WGCrewSystem : EntitySystem
         var until = _timing.CurTime + length;
         if (!memories.TryGetValue(attacker, out var known) || known < until)
             memories[attacker] = until;
-        _aggro.Claim(uid, attacker, StruckAggro, memories[attacker]);
+        _aggro.Claim(uid, attacker, MobSensesSystem.AlertAggro, memories[attacker]);
     }
 
     /// <summary>
@@ -328,22 +331,11 @@ public sealed partial class WGCrewSystem : EntitySystem
             _wanted.Remove(key);
     }
 
-    /// <summary>Whether an attacker is still aboard the crewman's ship and in his sight or his crew's knowledge.</summary>
-    private bool StillAboard(EntityUid uid, WGCrewComponent crew, EntityUid attacker)
-    {
-        if (TerminatingOrDeleted(attacker) || !_mobs.IsAlive(attacker) || HomeGrid(uid, crew) is not { } home
-            || Transform(attacker).GridUid != home)
-            return false;
-
-        return EntityManager.System<WGCrewWeaponSystem>().CanSee(uid, attacker)
-               || EntityManager.System<WGCrewCommsSystem>().Knows(uid, attacker);
-    }
-
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
         var now = _timing.CurTime;
-        // Once a second, memories of attackers still aboard and known are kept from lapsing.
+        // Once a second, wanted ships are reported again and the strike ledger is pruned.
         var keep = now >= _nextKeep;
         if (keep)
         {
@@ -371,24 +363,7 @@ public sealed partial class WGCrewSystem : EntitySystem
             }
 
             var memories = retaliation.AttackMemories;
-            if (memories.Count == 0)
-                continue;
-            if (keep && _mobs.IsAlive(uid))
-            {
-                _kept.Clear();
-                foreach (var (attacker, until) in memories)
-                {
-                    if (now < until && until < now + Linger && StillAboard(uid, crew, attacker))
-                        _kept.Add(attacker);
-                }
-                foreach (var attacker in _kept)
-                {
-                    memories[attacker] = now + Linger;
-                    if (_aggro.Has(uid, attacker, StruckAggro))
-                        _aggro.Claim(uid, attacker, StruckAggro, now + Linger);
-                }
-            }
-            if (!prune)
+            if (memories.Count == 0 || !prune)
                 continue;
             _expired.Clear();
             foreach (var (attacker, until) in memories)
@@ -531,7 +506,7 @@ public sealed partial class WGCrewSystem : EntitySystem
             _meta.SetEntityName(uid, name);
         // A post in vacuum, such as an open cockpit, is manned in a pressure suit whose tank never empties. A body
         // built immune, such as an automaton, needs none.
-        if (post.EntityId is { Valid: true } deck && !EntityManager.System<WGCrewEvaSystem>().IsImmune(uid)
+        if (post.EntityId is { Valid: true } deck && !EntityManager.System<MobEvaSystem>().IsImmune(uid)
             && TryComp<Robust.Shared.Map.Components.MapGridComponent>(deck, out var deckGrid)
             && !EntityManager.System<WGCrewPlannerSystem>().IsSafePost(deck,
                 EntityManager.System<SharedMapSystem>().TileIndicesFor(deck, deckGrid, post), deckGrid))
@@ -626,6 +601,8 @@ public sealed partial class WGCrewSystem : EntitySystem
         EntityManager.System<WGCrewEscortSystem>().Invalidate();
         // His crew and post make his numob group key; move him to it now rather than at the next refresh.
         _groups.Refresh(uid);
+        // His skill and kit, which a spawner may have just set, are numob traits and values.
+        _numob.ReapplyTraits(uid);
 
         if (TryComp<HTNComponent>(uid, out var htn))
         {

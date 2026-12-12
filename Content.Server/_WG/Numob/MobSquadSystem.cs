@@ -147,6 +147,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     {
         _holders.Clear();
         _groups.Clear();
+        _fallen.Clear();
         _joining.Clear();
     }
 }

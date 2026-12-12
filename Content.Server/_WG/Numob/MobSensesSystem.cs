@@ -58,7 +58,6 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly List<EntityUid> _hostiles = new();
     private readonly HashSet<EntityUid> _held = new();
     private readonly List<RayCastResults> _rayHits = new();
-    private readonly HashSet<Entity<MobHerdComponent>> _herd = new();
     private readonly HashSet<EntityUid> _heardShooters = new();
     private readonly Dictionary<EntityUid, int> _crowd = new();
     private readonly HashSet<EntityUid> _firstSeen = new();
@@ -105,7 +104,8 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     /// <summary>
     /// Notes what an advance path planned to the mob's hostile found. Planning changes nothing: the next update logs
-    /// a failure and forgets an unseen hostile, or remembers the spot of a seen one so the mob doesn't retry it.
+    /// a failure and forgets an unseen hostile it only heard or was told of, or remembers the spot of any other so
+    /// the mob doesn't retry it.
     /// </summary>
     public void ReportAdvancePath(EntityUid mob, EntityUid? hostile, EntityCoordinates target, bool visible, bool found)
     {
@@ -130,7 +130,8 @@ public sealed partial class MobSensesSystem : EntitySystem
             }
 
             _ai.Log(mob, MobDecisionKind.NoPath, _ai.ToMap(target));
-            if (!visible && hostile is { } unseen)
+            // One the mob sensed itself, seen or struck by, is kept and tried again after the no-path memory.
+            if (!visible && hostile is { } unseen && Find(senses.Known, unseen) is not { SensedAt.Ticks: > 0 })
             {
                 Forget(mob, unseen);
                 continue;
@@ -182,6 +183,13 @@ public sealed partial class MobSensesSystem : EntitySystem
     /// <summary>Whether the entity is alive, conscious and hasn't surrendered, so a mob still fights it.</summary>
     public bool IsFighting(EntityUid uid)
     {
+        if (!HasComp<MobStateComponent>(uid))
+        {
+            var live = new MobLiveTargetEvent();
+            RaiseLocalEvent(uid, ref live);
+            return live.Live;
+        }
+
         return _mobState.IsAlive(uid)
             && !(TryComp<WolfmedConsciousnessComponent>(uid, out var consciousness)
                 && consciousness.State != WolfmedConsciousness.Up)

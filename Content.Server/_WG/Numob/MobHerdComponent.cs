@@ -1,6 +1,6 @@
 namespace Content.Server._WG.Numob;
 
-/// <summary>Steers the mob toward the centre of its living allies in range when it flees or wanders.</summary>
+/// <summary>Steers the mob toward the centre of the living herd members of its group in range when it flees or wanders.</summary>
 [RegisterComponent]
 public sealed partial class MobHerdComponent : Component
 {

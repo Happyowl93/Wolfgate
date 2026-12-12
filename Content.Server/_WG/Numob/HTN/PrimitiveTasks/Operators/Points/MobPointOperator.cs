@@ -65,36 +65,3 @@ public abstract partial class MobPointOperator : MobOperator
         return path == null ? (false, null) : Result(path, EntManager.GetComponent<MobLeashComponent>(owner).Home);
     }
 }
-
-/// <summary>A numob operator that picks an angle for the mob to face.</summary>
-public abstract partial class MobFacingOperator : MobOperator
-{
-    [Dependency] protected IEntityManager EntManager = default!;
-    protected MobSensesSystem Senses = default!;
-    protected SharedTransformSystem TransformSystem = default!;
-
-    /// <summary>Blackboard key of the angle to face.</summary>
-    [DataField]
-    public string RotateKey = "RotateTarget";
-
-    public override void Initialize(IEntitySystemManager sysManager)
-    {
-        base.Initialize(sysManager);
-        Senses = sysManager.GetEntitySystem<MobSensesSystem>();
-        TransformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
-    }
-
-    /// <summary>Faces the mob from where it stands towards the point.</summary>
-    protected (bool Valid, Dictionary<string, object>? Effects) Face(MapCoordinates own, MapCoordinates point)
-    {
-        return Face((point.Position - own.Position).ToWorldAngle());
-    }
-
-    protected (bool Valid, Dictionary<string, object>? Effects) Face(Angle angle)
-    {
-        return (true, new Dictionary<string, object>
-        {
-            { RotateKey, angle },
-        });
-    }
-}

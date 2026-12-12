@@ -1,19 +1,25 @@
+using Content.Server._WG.Numob.HTN.Preconditions;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.Preconditions;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Lets outside systems, such as encounter directors, command numob mobs: move, retreat, hold, follow, attack or
-/// stand down. The mob's root task carries the command branches (<c>MobCommandPrecondition</c>); this system keeps
-/// the command, ends it when it is done or runs out, and raises <see cref="MobCommandEndedEvent"/> on the mob.
+/// Lets outside systems, such as encounter directors, command mobs: move, retreat, hold, follow, attack or stand down.
+/// Any HTN mob whose root task carries the command branches (<c>MobCommandPrecondition</c>) takes them, numob or not;
+/// this system keeps the command, ends it when it is done or runs out, and raises <see cref="MobCommandEndedEvent"/>
+/// on the mob.
 /// </summary>
 public sealed class MobCommandSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -34,11 +40,72 @@ public sealed class MobCommandSystem : EntitySystem
     private readonly List<EntityUid> _restarting = new();
     private readonly List<EntityUid> _clearing = new();
 
-    /// <summary>Whether the mob takes commands: numob is running it and it is alive.</summary>
+    /// <summary>Whether each root task reads commands, by root task ID.</summary>
+    private readonly Dictionary<string, bool> _commandRoots = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+    }
+
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        if (args.WasModified<HTNCompoundPrototype>())
+            _commandRoots.Clear();
+    }
+
+    /// <summary>Whether the mob takes commands: it is alive and its HTN root task reads them.</summary>
     public bool CanCommand(EntityUid mob)
     {
-        return TryComp<NumobComponent>(mob, out var numob) && numob.Live && HasComp<HTNComponent>(mob)
-            && _mobState.IsAlive(mob);
+        return TryComp<HTNComponent>(mob, out var htn) && TakesCommands(htn.RootTask.Task) && _mobState.IsAlive(mob);
+    }
+
+    /// <summary>
+    /// Whether the root task, through its subtrees, has a branch for a kind of command: a
+    /// <see cref="MobCommandPrecondition"/> that names kinds, as the shared command subtrees do. Cached per root.
+    /// </summary>
+    public bool TakesCommands(string root)
+    {
+        if (_commandRoots.TryGetValue(root, out var takes))
+            return takes;
+
+        takes = ReadsCommands(root, new HashSet<string>());
+        _commandRoots[root] = takes;
+        return takes;
+    }
+
+    private bool ReadsCommands(string compound, HashSet<string> seen)
+    {
+        if (!seen.Add(compound) || !_proto.TryIndex<HTNCompoundPrototype>(compound, out var prototype))
+            return false;
+
+        foreach (var branch in prototype.Branches)
+        {
+            if (NamesKinds(branch.Preconditions))
+                return true;
+
+            foreach (var task in branch.Tasks)
+            {
+                if (task is HTNCompoundTask sub && ReadsCommands(sub.Task, seen)
+                    || task is HTNPrimitiveTask primitive && NamesKinds(primitive.Preconditions))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool NamesKinds(List<HTNPrecondition> preconditions)
+    {
+        foreach (var precondition in preconditions)
+        {
+            if (precondition is MobCommandPrecondition { Kinds.Count: > 0 })
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -232,7 +299,7 @@ public sealed class MobCommandSystem : EntitySystem
             if (comp.Kind == MobCommandKind.None)
                 continue;
 
-            if (!_mobState.IsAlive(uid) || !HasComp<NumobComponent>(uid))
+            if (!CanCommand(uid))
                 End((uid, comp), MobCommandEnd.Failed);
             else if (comp.Until != TimeSpan.Zero && now >= comp.Until)
                 End((uid, comp), MobCommandEnd.Expired);

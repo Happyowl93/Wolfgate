@@ -1,88 +1,24 @@
 using Content.Server._WG.Numob;
-using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
-using Content.Server.NPC.Components;
-using Content.Server.NPC.HTN;
-using Content.Server.NPC.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Traders;
 using Content.Shared.Damage;
-using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC;
-using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
-using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Traders;
 
 /// <summary>
-/// A killable trader has no weapon and never fights. Hurt, he stops trading with whoever did it and runs to the
-/// far end of his own ship, then keeps away from them for as long as they stay near. This system says who he runs
-/// from, which tile is safest and when he has calmed down; the run itself is <c>WGTraderFleeCompound</c>.
+/// A killable trader has no weapon and never fights. Hurt, he stops trading with whoever did it and never trades with
+/// them again. Hurt or frightened, he is spooked: his numob wary state (the Traders family's <c>WGTraderWary</c>)
+/// startles at the threat and the flee branches of <c>WGTraderCompound</c> run him off.
 /// </summary>
-public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
+public sealed partial class TraderFleeSystem : EntitySystem
 {
-    private static readonly IReadOnlyCollection<string> JobStages = MobJobSystem.StagesOf<TraderFleeStage>();
-
-    string IMobJob.JobName => "TraderFlee";
-    IReadOnlyCollection<string> IMobJob.Stages => JobStages;
-    string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
-
-    bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
-    {
-        range = null;
-        return Goal(mob, out goal);
-    }
-
-    void IMobJob.GoalStarted(EntityUid mob) => BeginRun(mob);
-
-    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end) => EndRun(mob);
-
-    /// <summary>
-    /// Blackboard key the trader's HTN walks to.
-    /// </summary>
-    public const string TargetKey = "WGTraderFleeTarget";
-
-    /// <summary>
-    /// Within this he moves again when the attacker comes closer, beyond it he stays where he is.
-    /// </summary>
-    private const float NearRange = 10f;
-
-    /// <summary>
-    /// Beyond this the attacker no longer counts, once the calm delay has run out.
-    /// </summary>
-    private const float CalmRange = 25f;
-
-    /// <summary>
-    /// How close to its tile a run is over. A little wider than the HTN's own movement range.
-    /// </summary>
-    private const float ArriveRange = 2.5f;
-
-    /// <summary>
-    /// How much each tile of running costs a destination against each tile it puts between him and the attacker.
-    /// </summary>
-    private const float TravelWeight = 0.35f;
-
-    /// <summary>
-    /// How far, in tiles each way, he looks for somewhere to run.
-    /// </summary>
-    private const float FleeReach = 48f;
-
-    private static readonly TimeSpan ThinkInterval = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan StuckTime = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan CalmDelay = TimeSpan.FromSeconds(20);
-
-    [Dependency] private HTNSystem _htn = default!;
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private NPCSteeringSystem _steering = default!;
-    [Dependency] private NPCSystem _npc = default!;
-    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private MobWarySystem _wary = default!;
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TraderSystem _trader = default!;
-    [Dependency] private WGCrewPlannerSystem _planner = default!;
-    [Dependency] private WGCrewSystem _crew = default!;
 
     public override void Initialize()
     {
@@ -103,7 +39,7 @@ public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
             return;
 
         // A beam names the gun as its origin; the attacker is whoever holds it.
-        var attacker = _crew.Wielder(source);
+        var attacker = _numob.Attacker(source);
         if (attacker == ent.Owner || TerminatingOrDeleted(attacker))
             return;
 
@@ -112,7 +48,8 @@ public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// Sends him running from <paramref name="threat"/>. One who <paramref name="hurt"/> him is never traded with again;
-    /// one who only frightened him is.
+    /// one who only frightened him is. Startles his wary state even at someone of his own faction, which the wary
+    /// system's own hit check would pass over.
     /// </summary>
     public void Spook(Entity<TraderComponent> ent, EntityUid threat, bool hurt)
     {
@@ -120,237 +57,18 @@ public sealed partial class TraderFleeSystem : EntitySystem, IMobJob
         if (hurt)
             flee.Attackers.Add(threat);
         flee.Threat = threat;
-        flee.HurtAt = _timing.CurTime;
-        flee.CalmAt = null;
-        flee.NextThink = TimeSpan.Zero;
 
         // Whoever he was serving, he is done.
         if (ent.Comp.Customer != null)
             _trader.EndConversation(ent, false);
+
+        if (TryComp<MobWaryComponent>(ent, out var wary) && !TerminatingOrDeleted(threat))
+            _wary.Startle((ent, wary), threat, _transform.GetMapCoordinates(threat), true, false);
     }
 
-    public override void Update(float frameTime)
+    /// <summary>Whether he is wary of something or running from it, and so has no mind for anything else.</summary>
+    public bool IsSpooked(EntityUid trader)
     {
-        base.Update(frameTime);
-
-        var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<TraderFleeComponent, HTNComponent>();
-        while (query.MoveNext(out var uid, out var flee, out var htn))
-        {
-            if (flee.Threat == null || now < flee.NextThink)
-                continue;
-
-            flee.NextThink = now + ThinkInterval;
-            Think(uid, flee, htn, now);
-        }
+        return _wary.GetState(trader) != MobWaryState.Calm;
     }
-
-    /// <summary>
-    /// Works out whether the trader is still running, where to, and whether he has to pick somewhere new.
-    /// </summary>
-    private void Think(EntityUid uid, TraderFleeComponent flee, HTNComponent htn, TimeSpan now)
-    {
-        if (flee.Threat is not { } threat || _mobState.IsDead(uid))
-        {
-            Calm(flee);
-            return;
-        }
-
-        // Down, he cannot run: drop the route and take it up again on his feet.
-        if (!_mobState.IsAlive(uid))
-        {
-            ClearTarget(flee);
-            return;
-        }
-
-        var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
-        {
-            ClearTarget(flee);
-            return;
-        }
-
-        // Dead, gone or downed, the attacker is no threat.
-        if (TerminatingOrDeleted(threat) || HasComp<MobStateComponent>(threat) && !_mobState.IsAlive(threat))
-        {
-            Calm(flee);
-            return;
-        }
-
-        var traderWorld = _transform.GetWorldPosition(xform);
-        var threatXform = Transform(threat);
-        var distance = float.MaxValue;
-        var threatWorld = Vector2.Zero;
-        if (threatXform.MapID == xform.MapID)
-        {
-            threatWorld = _transform.GetWorldPosition(threatXform);
-            distance = (threatWorld - traderWorld).Length();
-        }
-
-        // Far off: wait a while before relaxing, in case they come back.
-        if (distance > CalmRange)
-        {
-            flee.CalmAt ??= now + CalmDelay;
-            if (now >= flee.CalmAt)
-                Calm(flee);
-
-            return;
-        }
-
-        flee.CalmAt = null;
-        if (!HasComp<ActiveNPCComponent>(uid))
-            _npc.WakeNPC(uid, htn);
-
-        if (flee.Target is { } target)
-        {
-            if (xform.Coordinates.TryDistance(EntityManager, target, out var left) && left <= ArriveRange)
-            {
-                ClearTarget(flee);
-            }
-            else if (flee.RunOver)
-            {
-                // The run ended short of it: that tile is not coming back.
-                flee.Rejected.Add(flee.TargetTile);
-                ClearTarget(flee);
-            }
-            else if ((_map.GridTileToWorldPos(grid, gridComp, flee.TargetTile) - threatWorld).Length() < distance)
-            {
-                // They have got between him and where he was going.
-                ClearTarget(flee);
-            }
-            else if ((xform.LocalPosition - flee.TargetFrom).Length() >= 1f)
-            {
-                flee.TargetFrom = xform.LocalPosition;
-                flee.TargetSince = now;
-            }
-            else if (now - flee.TargetSince > StuckTime)
-            {
-                flee.Rejected.Add(flee.TargetTile);
-                ClearTarget(flee);
-            }
-        }
-
-        // Just hurt, he runs however far off the shot came from.
-        if (flee.Target == null && (distance <= NearRange || now - flee.HurtAt < TimeSpan.FromSeconds(8)))
-            PickTarget(uid, flee, htn, grid, gridComp, traderWorld, threatWorld, distance, now);
-    }
-
-    /// <summary>
-    /// Sends him to the safe tile of his ship that is farthest from the attacker, preferring ones he can
-    /// reach without running past them. Does nothing when no tile is farther from them than he already is.
-    /// </summary>
-    private void PickTarget(EntityUid uid,
-        TraderFleeComponent flee,
-        HTNComponent htn,
-        EntityUid grid,
-        MapGridComponent gridComp,
-        Vector2 traderWorld,
-        Vector2 threatWorld,
-        float distance,
-        TimeSpan now)
-    {
-        var scored = new List<(Vector2i Tile, float Score)>();
-        // Only the tiles round him: a planet's ground is one grid of hundreds of thousands of tiles.
-        var local = Transform(uid).LocalPosition;
-        var reach = new Box2(local - new Vector2(FleeReach), local + new Vector2(FleeReach));
-        var tiles = _map.GetLocalTilesIntersecting(grid, gridComp, reach);
-        while (tiles.MoveNext(out var tile))
-        {
-            var indices = tile.GridIndices;
-            if (flee.Rejected.Contains(indices))
-                continue;
-
-            var world = _map.GridTileToWorldPos(grid, gridComp, indices);
-            var away = (world - threatWorld).Length();
-            if (away < distance + 1f)
-                continue;
-
-            scored.Add((indices, away - TravelWeight * (world - traderWorld).Length()));
-        }
-
-        scored.Sort((a, b) => b.Score.CompareTo(a.Score));
-
-        foreach (var (indices, _) in scored)
-        {
-            if (!_planner.IsSafePost(grid, indices, gridComp))
-                continue;
-
-            var coordinates = _map.GridTileToLocal(grid, gridComp, indices);
-            flee.Target = coordinates;
-            flee.TargetTile = indices;
-            flee.TargetSince = now;
-            flee.TargetFrom = Transform(uid).LocalPosition;
-            flee.RunOver = false;
-
-            // A run already under way carries on to the new tile; an idle trader starts one on the next plan.
-            if (TryComp<NPCSteeringComponent>(uid, out var steering))
-                _steering.Register(uid, coordinates, steering);
-
-            _htn.Replan(htn);
-            return;
-        }
-    }
-
-    private static void ClearTarget(TraderFleeComponent flee)
-    {
-        flee.Target = null;
-        flee.RunOver = false;
-    }
-
-    /// <summary>Whether he has a tile to run to that his tree has not yet run for.</summary>
-    public TraderFleeStage Stage(EntityUid mob)
-    {
-        return TryComp<TraderFleeComponent>(mob, out var flee) && flee.Threat != null && flee.Target != null && !flee.RunOver
-            ? TraderFleeStage.Run
-            : TraderFleeStage.None;
-    }
-
-    /// <summary>The tile he is running to, while he has one.</summary>
-    public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
-    {
-        coordinates = default;
-        if (Stage(mob) != TraderFleeStage.Run || Comp<TraderFleeComponent>(mob).Target is not { } target)
-            return false;
-
-        coordinates = target;
-        return true;
-    }
-
-    /// <summary>His tree has set off for the tile.</summary>
-    public void BeginRun(EntityUid mob)
-    {
-        if (TryComp<TraderFleeComponent>(mob, out var flee))
-            flee.RunOver = false;
-    }
-
-    /// <summary>
-    /// His tree's run is over, there or not. The next look round ends it if he arrived and gives the tile up if he
-    /// did not.
-    /// </summary>
-    public void EndRun(EntityUid mob)
-    {
-        if (TryComp<TraderFleeComponent>(mob, out var flee) && flee.Target != null)
-            flee.RunOver = true;
-    }
-
-    /// <summary>
-    /// Stops the run and forgets the threat. Who hurt him is remembered.
-    /// </summary>
-    private static void Calm(TraderFleeComponent flee)
-    {
-        ClearTarget(flee);
-        flee.Threat = null;
-        flee.CalmAt = null;
-        flee.Rejected.Clear();
-    }
-}
-
-/// <summary>What a trader who has been hurt is doing about it.</summary>
-public enum TraderFleeStage : byte
-{
-    /// <summary>Calm, or wary with nowhere better to stand.</summary>
-    None,
-
-    /// <summary>Running to a tile away from whoever hurt him.</summary>
-    Run,
 }

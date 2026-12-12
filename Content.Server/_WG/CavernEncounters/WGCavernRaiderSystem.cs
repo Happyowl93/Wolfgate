@@ -1,3 +1,4 @@
+using Content.Server.NPC.HTN;
 using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Systems;
@@ -34,7 +35,7 @@ public sealed partial class WGCavernRaiderSystem : EntitySystem, IMobJob
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StackSystem _stack = default!;
-    [Dependency] private WGCavernWalkerSystem _walker = default!;
+    [Dependency] private HTNSystem _htn = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WoundDamageRoutingSystem _wounds = default!;
 
@@ -150,7 +151,14 @@ public sealed partial class WGCavernRaiderSystem : EntitySystem, IMobJob
             away = Vector2.UnitX;
 
         ent.Comp.RunTo = xform.Coordinates.Offset(Vector2.Normalize(away) * ent.Comp.FleeDistance);
-        _walker.Replan(ent);
+        Replan(ent);
+    }
+
+    /// <summary>Has the NPC plan again now, as what this system has it doing changed.</summary>
+    private void Replan(EntityUid uid)
+    {
+        if (TryComp<HTNComponent>(uid, out var htn))
+            _htn.Replan(htn);
     }
 }
 

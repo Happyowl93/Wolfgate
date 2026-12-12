@@ -1,13 +1,21 @@
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>A set of components merged onto a mob when it gets the mob AI.</summary>
+/// <summary>A set of components merged onto a mob when it gets the mob AI. A trait may build on parent traits.</summary>
 [Prototype]
-public sealed partial class MobTraitPrototype : IPrototype
+public sealed partial class MobTraitPrototype : IPrototype, IInheritingPrototype
 {
     [IdDataField]
     public string ID { get; private set; } = default!;
+
+    [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<MobTraitPrototype>))]
+    public string[]? Parents { get; private set; }
+
+    [NeverPushInheritance]
+    [AbstractDataField]
+    public bool Abstract { get; private set; }
 
     [DataField(required: true)]
     public MobTraitLayer Layer;

@@ -1,5 +1,6 @@
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -12,8 +13,9 @@ using Robust.Shared.Map.Components;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
-/// Decides which crew must keep thinking with no player nearby. Flying, gunnery, radio, alerts and boarding
-/// detection run in their own systems, so a crewman at his station with nothing to react to can sleep.
+/// Decides which crew must keep thinking with no player nearby, answering the NPC sleep pass
+/// (<see cref="NPCStayAwakeEvent"/>). Flying, gunnery, radio, alerts and boarding detection run in their own systems,
+/// so a crewman at his station with nothing to react to can sleep.
 /// </summary>
 public sealed partial class WGCrewSleepSystem : EntitySystem
 {
@@ -22,7 +24,7 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewSecuritySystem _security = default!;
     [Dependency] private WGCrewWorkSystem _work = default!;
-    [Dependency] private WGCrewEvaSystem _eva = default!;
+    [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
     [Dependency] private SharedMapSystem _map = default!;
@@ -34,6 +36,12 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
     {
         base.Initialize();
         Subs.CVar(_config, NpcCrewCVars.SleepIdle, value => _sleepIdle = value, true);
+        SubscribeLocalEvent<WGCrewComponent, NPCStayAwakeEvent>(OnStayAwake);
+    }
+
+    private void OnStayAwake(Entity<WGCrewComponent> ent, ref NPCStayAwakeEvent args)
+    {
+        args.StaysAwake |= StaysAwake(ent);
     }
 
     /// <summary>Whether this NPC is crew that has to stay awake whatever the distance to the nearest player.</summary>
@@ -75,6 +83,6 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (!TryComp<MapGridComponent>(home, out var grid))
             return true;
         var air = _atmos.GetTileMixture(home, xform.MapUid, _map.LocalToTile(home, grid, xform.Coordinates));
-        return air == null || !WGCrewPlannerSystem.IsBreathable(air, air.Pressure);
+        return air == null || !MobEvaSystem.IsBreathable(air, air.Pressure);
     }
 }

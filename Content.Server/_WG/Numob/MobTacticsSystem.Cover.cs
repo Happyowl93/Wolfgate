@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.NPC;
 using Content.Shared.Physics;
@@ -49,8 +50,28 @@ public sealed partial class MobTacticsSystem
     private static readonly Comparison<(float Score, int Order, Vector2i Tile, EntityCoordinates Coordinates)> ByScore =
         (a, b) => b.Score != a.Score ? b.Score.CompareTo(a.Score) : a.Order.CompareTo(b.Order);
 
+    /// <summary>
+    /// Sight-line rays all cover searches together may cast in one tick. A search that runs out waits for the next
+    /// tick and goes on where it stopped, so a crowd of searches spreads over a few ticks instead of one.
+    /// </summary>
+    private const int RaysPerTick = 600;
+
     /// <summary>Spare search states. A search awaits paths, so searches interleave and each rents its own.</summary>
     private readonly Stack<CoverSearch> _searches = new();
+
+    /// <summary>Completed by the next tick's update, for searches waiting on the ray budget.</summary>
+    private TaskCompletionSource? _nextTick;
+
+    /// <summary>Rays cast before the budget last opened, in this system's update.</summary>
+    private long _raysAtWake;
+
+    /// <summary>
+    /// Failure effects of a planning pass's searches (a wait, the no-cover bark), applied only if the plan that pass
+    /// made is the one the mob starts.
+    /// </summary>
+    private readonly Dictionary<EntityUid, (HTNPlanJob Job, bool Wait, bool Bark)> _failEffects = new();
+
+    private readonly List<EntityUid> _failResolved = new();
 
     /// <summary>Scores tiles near the mob or its hostile and paths to the best point for the mode, or null.</summary>
     public async Task<CoverPick?> PickCoverPoint(EntityUid owner, CoverPointMode mode, CoverPickWeights weights,
@@ -129,7 +150,7 @@ public sealed partial class MobTacticsSystem
         if (mode is CoverPointMode.Flank or CoverPointMode.Fire or CoverPointMode.Clear && !_squad.CanMove(owner))
         {
             if (clear || mode == CoverPointMode.Fire)
-                _squad.StartWait(owner);
+                DeferFail(owner, true, false);
 
             return null;
         }
@@ -339,6 +360,9 @@ public sealed partial class MobTacticsSystem
                 var open = search.Open;
                 for (var i = 0; i < maxRays && open.Count < cover.MaxPaths * 2 && NextValid(search, ref cursor, out var index); i++)
                 {
+                    if (!await WaitForRays(search, cancelToken))
+                        return null;
+
                     var (score, _, tile, coordinates) = candidates[index];
                     var point = _transform.ToMapCoordinates(coordinates);
                     if (!_cover.IsExposed(threat, point)
@@ -385,6 +409,9 @@ public sealed partial class MobTacticsSystem
                  && (cover.EnoughHidden <= 0 || hidden < cover.EnoughHidden)
                  && NextValid(search, ref cursor, out var index); i++)
             {
+                if (!await WaitForRays(search, cancelToken))
+                    return null;
+
                 var (score, _, _, coordinates) = candidates[index];
                 var point = _transform.ToMapCoordinates(coordinates);
                 if (fire
@@ -437,22 +464,126 @@ public sealed partial class MobTacticsSystem
         if (quiet)
             return null;
 
+        // The cooldowns and the no-cover hold are memos that keep the planner from repeating a lost search; the wait
+        // and the bark change what the mob does, so they wait for the plan to start.
         _ai.Log(owner, MobDecisionKind.CoverFail + (byte) mode, own);
         if (mode == CoverPointMode.Fire)
             cover.NextFireSearch = now + cover.FireFailCooldown;
 
-        if (clear || mode == CoverPointMode.Fire)
-            _squad.StartWait(owner);
-
         if (mode == CoverPointMode.Approach)
             flank!.RushUntil = now + flank.RushCommit;
         else if (mode == CoverPointMode.Cover)
-        {
             cover.NoCoverUntil = now + cover.NoCoverHold;
-            _bark.TryBark(owner, MobBarkKind.NoCover);
+
+        DeferFail(owner, clear || mode == CoverPointMode.Fire, mode == CoverPointMode.Cover);
+        return null;
+    }
+
+    /// <summary>
+    /// Holds a failed search's wait and bark until the plan its planning pass makes starts, so a plan the HTN drops
+    /// leaves no trace. A search run outside planning applies them at once.
+    /// </summary>
+    private void DeferFail(EntityUid owner, bool wait, bool bark)
+    {
+        if (!wait && !bark)
+            return;
+
+        if (!TryComp<HTNComponent>(owner, out var htn) || htn.PlanningJob is not { } job)
+        {
+            ApplyFail(owner, wait, bark);
+            return;
         }
 
-        return null;
+        if (_failEffects.TryGetValue(owner, out var pending))
+        {
+            if (pending.Job == job)
+            {
+                wait |= pending.Wait;
+                bark |= pending.Bark;
+            }
+            else
+            {
+                ResolveFail(owner, pending);
+            }
+        }
+
+        _failEffects[owner] = (job, wait, bark);
+    }
+
+    /// <summary>Applies or drops each held failure whose planning pass is over.</summary>
+    private void ResolveFailEffects()
+    {
+        if (_failEffects.Count == 0)
+            return;
+
+        _failResolved.Clear();
+        foreach (var (owner, pending) in _failEffects)
+        {
+            if (ResolveFail(owner, pending))
+                _failResolved.Add(owner);
+        }
+
+        foreach (var owner in _failResolved)
+        {
+            _failEffects.Remove(owner);
+        }
+    }
+
+    /// <summary>Applies the failure if the plan its pass made is the mob's plan now. False while the pass still runs.</summary>
+    private bool ResolveFail(EntityUid owner, (HTNPlanJob Job, bool Wait, bool Bark) pending)
+    {
+        if (!TryComp<HTNComponent>(owner, out var htn))
+            return true;
+
+        if (htn.PlanningJob == pending.Job)
+            return false;
+
+        if (htn.Plan != null && htn.Plan == pending.Job.Result)
+            ApplyFail(owner, pending.Wait, pending.Bark);
+
+        return true;
+    }
+
+    private void ApplyFail(EntityUid owner, bool wait, bool bark)
+    {
+        if (wait)
+            _squad.StartWait(owner);
+
+        if (bark)
+            _bark.TryBark(owner, MobBarkKind.NoCover);
+    }
+
+    /// <summary>
+    /// Waits for the next tick when this tick's sight-line budget is spent. A search that waited checks its next
+    /// candidate whatever the budget, so a crowd of waiting searches still moves. False when the search should stop:
+    /// cancelled, or the mob or its grid went away meanwhile.
+    /// </summary>
+    private async Task<bool> WaitForRays(CoverSearch search, CancellationToken cancelToken)
+    {
+        if (_cover.RaysCast - _raysAtWake < RaysPerTick)
+            return true;
+
+        await NextTick();
+        return !cancelToken.IsCancellationRequested
+            && !TerminatingOrDeleted(search.Owner)
+            && !TerminatingOrDeleted(search.Grid);
+    }
+
+    /// <summary>A task that completes in the next tick's update.</summary>
+    private Task NextTick()
+    {
+        return (_nextTick ??= new TaskCompletionSource()).Task;
+    }
+
+    /// <summary>Opens the next tick's ray budget and resumes the searches that ran out of this one.</summary>
+    private void WakeSearches()
+    {
+        _raysAtWake = _cover.RaysCast;
+        if (_nextTick is not { } next)
+            return;
+
+        _nextTick = null;
+        next.SetResult();
     }
 
     /// <summary>

@@ -3,11 +3,11 @@
 Numob is Wolfgate's shared NPC AI. A mob's family decides how it behaves: Soldiers use cover and shoot in turns, a
 pack surrounds its prey, zombies stand still until they see a hostile. None of that is written per mob.
 
-It runs in game today. Every NPC ship crewman is a numob mob of the `Crew` family (`always: true`), so numob runs on
-any server with crew, whatever the cvars say. JudgeLine, NpcDialogue and NpcIntents command numob mobs; NpcCrew,
-NpcIntents, Traders, CavernEncounters and Remade run their jobs through `IMobJob`; ship crews build their breaks and
-chores from the errand nodes. Simple mobs are only converted while `wg.npc.numob_convert` is on. The arena map holds a
-room for each family.
+It runs in game today. Every NPC ship crewman is a numob mob of the `Crew` family, and every killable trader one of
+the `Traders` family (both `always: true`), so numob runs them whatever the cvars say. Simple mobs of a family with
+`convert: true` are converted as they spawn. JudgeLine, NpcDialogue and NpcIntents command mobs; NpcCrew, NpcIntents,
+Traders, CavernEncounters and Remade run their jobs through `IMobJob`; ship crews build their breaks and chores from
+the errand nodes. The arena map holds a room for each family.
 
 The name stays `Numob` for the module, its cvars and commands, and the shared parts keep the `Mob` prefix, since in
 SS14 a mob is any living thing. Modules that build on it (NpcCrew) keep their own names and reach it through its
@@ -20,34 +20,48 @@ events, commands and jobs; numob never refers to them.
 - **Simple mob** - a mob whose original root task is in a `mobConvertRoots` list, such as `SimpleHostileCompound`.
 - **Root task** - the HTN task a mob runs (`rootTask` on its `HTN` component). Numob's default root task is
   `WGNumobCompound`; a family can name its own with `root`.
-- **Original root task** - the root task on the mob's prototype. A mob goes back to it when numob is switched off.
+- **Original root task** - the root task on the mob's prototype. A mob numob doesn't take keeps it; a mob that loses
+  its `Numob` component goes back to it.
 - **Branch** - one entry of a root task: preconditions, then the tasks to run when they all pass.
-- **Subtree** - a named `htnCompound` in `numob.yml` that a root task's branch runs, such as `WGNumobBoltCompound`.
+- **Subtree** - a named `htnCompound` in `numob.yml` that a root task's branch runs, such as `WGNumobFleeCompound`.
   The roots share them.
 - **Requirement** - a component an HTN node needs. A branch with a node whose requirement the mob lacks never runs.
-- **Family** - a `mobFamily` prototype. It says which mobs it matches and which traits they get.
+- **Family** - a `mobFamily` prototype. It says which mobs it matches and which traits they get. Zombifying, or any
+  change to a spawned mob's factions (`NpcFactionSystem.RefreshFactions` raises `NpcFactionsChangedEvent`), picks the
+  family again, swapping the mob's traits and root task. A faction change is judged at the next update, once the
+  factions are set; a mob numob runs keeps its family when the new factions only reach the catch-all one.
 - **Trait** - a `mobTrait` prototype: a list of components with values.
 - **Layer** - the slot a trait fills: Body, Doctrine, Ability or Tuning.
-- **Convert** - numob swaps a simple mob's root task to its numob root task as the mob spawns.
+- **Convert** - numob adds `Numob` to a simple mob of a `convert: true` family as it spawns, which swaps its root task
+  to its numob root task. A mob numob runs keeps running it after that, whatever the cvars are switched to.
 - **Hostile** - an entity the mob knows about and its faction is hostile to.
+- **Known hostiles** - everything the mob knows of hostiles: one list on its senses (`MobSensesComponent.Known`),
+  filled by its own sight, hearing and hits, its allies' alerts, its squad's memory and radio reports. A module
+  outside numob tells a mob of a hostile only through `MobSensesSystem.Report`.
 - **Target** - the one hostile the mob has picked to fight.
 - **Held hostile** - one the mob knows and tracks but never picks as its target: a module's rule only lets it cover
-  the hostile (crew bracing), or enough of its squad already go after it unseen (`MobSquad.hunters`).
-- **Threat** - whoever last hurt the mob. For a mob with `MobWary`, what it is watching or running from.
+  the hostile (`MobOverwatch`), enough of its squad already go after it unseen (`MobSquad.hunters`), or a wary mob
+  only fears it.
+- **Threat** - whoever last hurt the mob, kept by its senses (`MobSensesComponent.Threat`). For a mob with `MobWary`,
+  also what it is watching or running from, or only the spot it came from.
 - **Ally** - a living mob of the same or a friendly faction.
 - **Group** - the side a mob fights for on the grid it serves (`MobGroupKey`): its leash home grid and its lowest
   faction ID, unless its family names another, as crew name their crew and their post's grid. `MobGroupSystem` is
-  the one registry: squads, hives, grenade cooldowns and comms nets all group by it, and it re-derives each mob's
-  key every second, so a mob whose faction, post or crew changes moves to its new group.
+  the one registry: squads, hives, packs, herds, lurkers, leaders, grenade cooldowns and comms nets all group by it,
+  and it re-derives each mob's key every second, so a mob whose faction, post or crew changes moves to its new group.
+  Who counts as a mob's own is always asked of the group; being an ally only decides whom it spares and alerts.
 - **Squad** - the mobs of one group that stand within `squadRange` of its first member. Each member has a role in a
   fight: Line, Flank, Suppress, Rest, or in a retreat FallBack and Cover.
 - **Squad confidence** - one value from 0 to 1 per squad: members alive, their health, guns against the hostiles'
   guns, a leader alive and members fleeing.
 - **Awareness** - how far a mob is from noticing a hostile it can see or hear, from 0 to 1. At 1 the hostile is known.
-- **Difficulty** (WIP) - one multiplier from `MobDifficulty` or a cvar. 1 is normal, higher is harder.
+- **Difficulty** - one multiplier from `MobDifficulty` or a cvar, scaling the numbers a mob's traits set. 1 is
+  normal, higher is harder.
 - **Alert** - a position the mob has not seen a hostile at itself. Contact: an ally sees a hostile there. Loud: a
   gunshot or a hit came from there. Quiet: the target was lost there.
 - **Asleep** - paused because no player is in range (`npc.pause_when_no_players_in_range`). Every NPC does this.
+  The sleep pass is numob's (`NPCSystem.Sleep.cs`); a module keeps an NPC thinking by answering `NPCStayAwakeEvent`,
+  as the crew do while they have work.
 - **Dormant** - standing still until it sees a hostile, because the mob has `MobDormant`.
 - **Home** - the spot where the mob stood when numob started on it.
 - **Built-in gun** - the gun component on the mob's own body.
@@ -59,7 +73,9 @@ events, commands and jobs; numob never refers to them.
 ## Where everything is
 
 - `Resources/Prototypes/_WG/Numob/mob_families.yml` - the families. Start here.
-- `Resources/Prototypes/_WG/Numob/mob_traits.yml` - the traits a family lists.
+- `Resources/Prototypes/_WG/Numob/mob_traits.yml` - the traits a family lists. A module's own traits stay in its
+  folder: `Resources/Prototypes/_WG/Traders/numob.yml` (the Traders family) and
+  `Resources/Prototypes/_WG/NpcCrew/skills.yml` (crew skill).
 - `Resources/Prototypes/_WG/Numob/numob.yml` - the default root task `WGNumobCompound` and the subtrees the roots
   share. Content developers do not edit it.
 - `Resources/Prototypes/_WG/Numob/family_roots.yml` - root tasks for families that run only some of the branches.
@@ -82,12 +98,35 @@ events, commands and jobs; numob never refers to them.
    - **Doctrine** - how it fights and groups. One per mob. `Suicidal` is the doctrine that adds nothing.
    - **Ability** - an extra, such as leading or carrying a kit. Any number.
    - **Tuning** - changes values only. Any number.
-4. Values are merged one by one. A trait only lists what it changes. A value written on the mob's own prototype wins
-   over every trait.
+   A module can add traits that depend on the one mob, such as a crewman's skill, by answering
+   `MobCollectTraitsEvent`; they merge after the family's and before those named on the mob's `Numob`. A module whose
+   answer changes calls `NumobSystem.ReapplyTraits`: a change that keeps the same components (a tuning swapped for
+   another) puts the new values on in place, keeping what the mob knows; any other takes the old traits off first.
+4. Values are merged one by one. A trait only lists what it changes, and a trait with a `parent` (the `RealWeapons`
+   variants) starts from its parent's components and layer. A value written on the mob's own prototype wins over
+   every trait. Difficulty then scales the result once, each time the traits go on.
 5. The mob's root task is swapped to its family's `root`, or to `WGNumobCompound` when the family names none. Each
    branch needs components, so a mob only does what its traits gave it.
 
-Code never checks which family a mob is in. If two families must differ, they differ in a value.
+Code never checks which family a mob is in. If two families must differ, they differ in a value, or in the
+relation lists below.
+
+Which hostiles a mob fights is decided each sense pass. Numob gathers the faction hostiles in sight, adds members of
+families its family is `hostileTo`, lets the mob's own modules add more (`MobSenseHostilesEvent`), then judges each
+once: a family it is `alliedWith` is dropped, one it `spares` is dropped until it hurts the mob, and for a mob with
+`MobRules` every system answering the broadcast `MobJudgeHostileEvent` gives a verdict, Engage, Hold (known and
+watched but never its target) or Ignore, of which the strictest wins. Any module can add a rule this way without
+owning an event on the mob; a commanded attack target is never judged. `MobRules` comes from a module, not a trait:
+NpcCrew puts it on every crewman and NpcIntents on every intent NPC. The crew are the example: their rules
+(`WGCrewWeaponSystem.Assess`) answer it in NpcCrew, a boarding party's hold-fire in NpcIntents, and the Boss, whom
+crew never go after, in ShipCommand.
+
+A module tells a mob of a hostile through `MobSensesSystem.Report(mob, hostile, at, seenAt, keepUntil, held,
+alert)`, never by writing to its memory. The hostile is known where the caller places it (where it stands when no
+place is given, and one already known then stays where it was), kept at least until `keepUntil`, and `alert` adds a
+contact alert there. The next sense pass judges it like any other. NpcCrew's rally on a ship's tamperer and a
+holding squad rally use it. A mob tracks a hidden hostile's real position only within its `intuition` of sensing it
+itself, so a reported place stays where it was reported.
 
 Run `numob <uid>` in the console to see what a live mob got: Family, traits, root task, whether it is asleep, and a
 count of its recent decisions.
@@ -99,6 +138,7 @@ Each family in `mob_families.yml` has a one-sentence `desc`.
 | Family | Body | Doctrine | Kit | Converted |
 |---|---|---|---|---|
 | Crew | CrewBody | Soldier, without SoldierMorale | crew's own | no, NpcCrew adds `Numob` |
+| Traders | WGTraderBody | WGTraderWary | no | yes, whatever the cvars |
 | Mercenaries | Humanoid | Soldier + SoldierMorale | yes | yes |
 | Explorers | Humanoid | Soldier + SoldierMorale | yes | yes |
 | Syndicate | Humanoid | Soldier + SoldierMorale | yes | yes |
@@ -117,14 +157,12 @@ Each family in `mob_families.yml` has a one-sentence `desc`.
 | Constructs | Construct | Suicidal | no | yes |
 | Xenos | Animal | Hive | no | yes |
 | Argocytes | Animal | Pack | no | yes |
-| Dinosaurs | Animal | Pack | no | yes |
 | DinosaurBosses | Animal | Suicidal | no | yes |
 | FaunaPacks | Animal | Pack | no | yes |
 | Wildlife | Animal | Pack | no | yes |
 | CavernHorrors | Animal | Predator | no | yes |
 | Flesh | Animal | Predator | no | yes |
 | FaunaPredators | Animal | Predator | no | yes |
-| Cats | Animal | Predator | no | yes |
 | Stalkers | Animal | Predator | no | yes |
 | FaunaTerritorial | Animal | Territorial | no | yes |
 | Livestock | Animal | Herd | no | yes |
@@ -160,6 +198,10 @@ Notes on single families:
 - **Livestock** - matched by prototype (cow, goat, pig, chicken, duck, goose), not by faction, so pets and other
   `Passive` animals keep their original root task. Its `roots` adds `IdleCompound`, the root task the three birds
   run, to the ones it may replace.
+- **Traders** - every HTN mob with a `Trader` component on `WGTraderCompound` (the killable traders). Priority 150
+  puts it over the families that match a human by faction or parent; NPC crew who trade stay Crew. A trader never
+  fights: he is wary of monsters, `TraderFleeSystem.Spook` startles him at whoever hurts or frightens him
+  (`MobWarySystem.Startle`), morale's flee state runs him off, and he walks back to his stall.
 - **Stalkers** - the `Xeno` faction mobs that are not hive xenos, such as spiders.
 - **Bosses, Companions, Neutrals** - not converted. They keep their original root task.
 - **AnyUndead, AnyConstruct, AnyHumanoid, AnyAnimal** - fallbacks for a mob that matches no other family.
@@ -216,8 +258,25 @@ read one of these its own way takes the parts it wants, as the crew's does. A cl
 just never plans. Each branch keeps its preconditions and runs a subtree. At startup `NumobRequirementsSystem` logs an
 error for each branch the family's traits can't run, naming the node and the missing component.
 
-**A family with no other brain.** `always: true` keeps its members on numob with `wg.npc.numob` off. The Crew family
-has it, since crew fight only through numob's combat.
+**A family with no other brain.** `always: true` puts its members on numob whatever `wg.npc.numob` and
+`wg.npc.numob_convert` say, and converts them if the family has `convert: true`. The Crew family has it, since crew
+fight only through numob's combat, and so does Traders, since only numob runs a trader off.
+
+**Families that feud or team up.** List other families on a family: `hostileTo` fights their members on sight and
+never counts them as allies, whatever the factions say; `alliedWith` counts them as allies and never fights them;
+`spares` leaves them be until one hurts the mob, without making them allies. Each list is one-way, so list both sides
+for a feud or an alliance. They only name families of mobs numob runs; a player has no family, so factions still
+decide about players. An unknown family, or one listed twice, is logged at startup. No family sets these yet.
+
+```yaml
+- type: mobFamily
+  id: Mercs
+  # ...
+  hostileTo:
+  - Pirates
+  spares:
+  - Traders
+```
 
 **One mob that differs from its family.** Put `Numob` on its prototype with `traits:` (added on top of the family's)
 or `family:` (forces a family). Or write the component value on the prototype, which wins over traits.
@@ -261,7 +320,8 @@ or out cold is not a target.
   for it, so a target flickering in a doorway doesn't replan it every look. A new target, or one seen for the first
   time, replans at once.
 - `hostileMemory` (15) - how long a hostile is remembered.
-- `intuition` (3) - how long it still knows where a hidden hostile is.
+- `intuition` (3) - how long it still knows where a hidden hostile really is, counted from when it last sensed it
+  itself, by sight or a blow (`MobKnownHostile.SensedAt`). One it was only told of stays where it was told.
 - `guardTime` - how long it stands facing the last seen spot afterwards.
 - `rushSpeed`, `rushRange`, `rushHold` - when a hostile counts as rushing it.
 - `glanceMin`, `glanceMax` - how often an idle mob looks at something nearby.
@@ -323,6 +383,24 @@ with the default numbers.
   Once that share has surrendered, or its leader has, every member that can surrender does. Squad confidence counts
   surrendered members as fleeing ones.
 - `aliveWeight`, `healthWeight`, `gunWeight`, `leaderBonus`, `fleePenalty` - the parts of squad confidence.
+- `electLeader` (Soldier and Raider), `leaderSteady` (0.15), `leaderDeathPenalty` (0.5) - a squad with no member that
+  leads by a `MobLeader` of its own elects its healthiest member, the longest in the squad on a tie, and keeps it
+  until it falls or leaves. The elected member gets a `MobLeader` with these numbers, so it steadies the squad, its
+  death shakes those who see it (and they bark `leader-down`), its surrender makes the squad surrender and the squad
+  gains `leaderBonus`. One member that elects is enough.
+- `retreatMode` (Waves; Rally on CrewBody) - Waves is the retreat above. Rally (`MobSquadSystem.Rally.cs`) is
+  called when `rallyLosses` (2) members went down within `rallyLossMemory` (120), or confidence drops below
+  `retreatBelow` in contact, with `rallyMembers` (3) on their feet and a living member that `rallies` to lead it (the
+  squad's leader first). The followers gather at a rally point, hold it with weapons up and every unseen hostile held
+  and remembered, and push together after `rallyHoldQuiet` (10) without sight of a hostile, or after
+  `rallyHoldLimit` (45) for stragglers. A push lasts at least `rallyPushTime` (30) and until `rallyPushLull` (10)
+  out of contact, then a fresh rally point is picked. The rally ends below `rallyHoldMembers` (2), with no member
+  left to lead it, `rallyAbsentGrace` (20) after the last known hostile, or `rallyGiveUp` (90) without sight of one.
+  One member in Rally mode is enough, and the leader's numbers rule. A module picks the point and its places
+  (`MobSquadRallyPointEvent`; unhandled, the follower nearest the squad's middle), keeps members out
+  (`MobSquadRallyJoinEvent`) and hears each posture (`MobSquadRallyEvent`). `WGNumobRallyCompound` walks each
+  follower to its place, weapon drawn, and has it cover the way in. The crew's muster is this mode, its point from
+  `WGCrewMusterSystem`.
 - What the whole squad does combines its members' own numbers, whoever joined first: it retreats, routs and
   surrenders by its most cautious member (the highest `retreatBelow`, `routeBelow` and `recoverAbove`, the longest
   `retreatLinger`, the lowest `surrenderShare`), and takes the members' mean for the rest (`swapTime`, `flankers`,
@@ -337,14 +415,19 @@ with the default numbers.
 - `rays` (160), `enoughHidden` (8) - a search scores every tile by distance, allies and danger first, then checks
   sight lines best first: at most `rays` of them, and none after `enoughHidden` tiles are found hidden from the main
   threat. Whether a tile is free, unclaimed and safe is only asked of the tiles it reaches. Tile hazard answers are
-  cached per mob for the tick (`MobHazardSystem`), so the wider second pass and the path checks ask again for free.
+  cached per mob for 0.25 seconds (`MobHazardSystem`), so the wider second pass, the path checks and steering ask
+  again for free; a new hazard is noticed that much later at most. Sight-line answers are cached for the tick and
+  shared by every mob searching against the same threat. All searches together cast at most 600 rays a tick
+  (`MobTacticsSystem.RaysPerTick`): a search that runs out waits for the next tick and goes on where it stopped.
 - `MobTacticsSystem.PickFallBackPoint` runs the same cover search against one named hostile, for a mob that falls
   back by its own rules: no cooldown, and a miss leaves no trace on the mob.
 - `duckMin`, `duckMax`, `duckChance` - how long it stays behind cover, and whether it ducks at all.
 - `chargeDistance` (6) - a mob with no gun charges an armed target closer than this and only takes cover from one
   farther away. After a search finds no cover it does not look again for `noCoverHold` (5 seconds).
   That hold, and the cover-search cooldowns a planning pass records, are memos of a failed search, so the planner
-  doesn't repeat a search it just lost; they change no decision on their own.
+  doesn't repeat a search it just lost; they change no decision on their own. What a failed search makes the mob
+  do, the no-cover bark and the wait after finding no fire or clear point, happens only if the plan that planning
+  pass made is the one the mob starts.
 - `spreadRadius` - keeps it off allies' tiles.
 - `dangerMemory` - how long it avoids tiles where an ally died.
 - `keepBonus`, `keepTime` - score the last picked point keeps for this long, so the mob changes point only for a
@@ -368,7 +451,8 @@ with the default numbers.
 - `fleeBelow`, `fleeMax`, `rallyTime` - below it the mob runs for up to `fleeMax`, then will not flee again for
   `rallyTime`.
 - Morale can sink below zero, so a `regroupBelow` or `fleeBelow` of 0 or less turns that state off, as the Soldier
-  doctrine without SoldierMorale (the crew) has them. A rout or a hive pulling a body back still makes it flee.
+  doctrine without SoldierMorale (the crew) has them. A rout, a hive pulling a body back or a wary mob's flight still
+  makes it flee: morale owns fleeing.
 - `safeDistance` (20) - a fleeing mob this far from its danger, with no hostile in sight, stops, uses a healing item
   if it has or sees one, and watches.
 - `allyDeathPenalty`, `damagePenalty` - the two that set how brittle a family is. On a Wolfmed body the damage share
@@ -380,7 +464,7 @@ with the default numbers.
   ("I give up!") while a hostile is in sight, at most every 8 seconds per grid. Other mobs stop
   fighting it. SoldierMorale and Raider set it.
 - `lastStandHits` (2), `lastStandWindow` (6) - a fleeing or surrendered mob hit this often in this time fights to the
-  death: it never flees, regroups or surrenders again and re-arms from its bag.
+  death: it never flees, regroups or surrenders again and re-arms from its bag. 0 turns it off, as Prey and Herd do.
 
 A fleeing mob shows a yellow `!` beside its head, and a surrendered one a white figure with its hands up to the
 right of its head (`MobMoraleSignal`, the only part of numob the client sees).
@@ -425,8 +509,9 @@ steps in before the release. A downed ally counts here, since the swing still hi
 **MobMeleeFootwork** - circles while fighting in melee. Out of reach of a moving target it steers `leadTime` (0.4)
 seconds ahead of it.
 
-**MobDifficulty** (WIP, unfinished: what it scales and by how much is not settled) - on a mob, a grid or a map
-(first found, in that order) when numob starts on the mob. 1 is normal.
+**MobDifficulty** - on a mob, a grid or a map (first found, in that order) each time numob puts the mob's traits on.
+1 is normal. It is the one scale over every mob: per-mob strength, such as a crewman's skill, is a trait and sets
+other fields, so the two never write the same value, and reapplied traits are scaled from fresh values, never twice.
 
 `difficulty` is one multiplier. Higher divides aim reaction, the miss ramp time, burst pauses, time to notice, time
 between looks, flank cooldowns, the back-off distance and the morale levels it regroups and flees at. It multiplies
@@ -437,14 +522,35 @@ every hostile it knows of, not only the nearest.
 
 **MobDoorUse** - opens doors on its path.
 
+**MobEva** - in bad air the mob goes on internals from a charged suit tank, swapping a run-down one for a spare in
+reach, or from any breathable tank it carries; back in good air it comes off them after `keepOn` (5). It checks every
+`interval` (0.5), asleep or not. `reservePressure` (300 kPa) is a run-down tank; `foulAir` (1) and `cleanAir` (0.5)
+kPa of other gases put internals on and take them off. A module dresses the mob or sends it to air first through
+`MobEvaCheckEvent`, as the crew's void kits and canister refills do. `MobEvaSystem.IsImmune` says whether a mob
+needs no air at all. On CrewBody. Walking out of bad air stays `MobHazard`'s.
+
+**MobOverwatch** - covers a held hostile: weapon drawn, standing where it is, facing the way the hostile would come
+(`MobOverwatchOperator`), until it may fight it, numob no longer holds it, or it has covered it unseen for `limit`
+(90). `enabled` turns it on or off (the crew's skill traits, from Regular). `MobOverwatchAttemptEvent` lets a module
+forbid it, as the crew do for the helm, the guns and a crewman not provoked. On CrewBody.
+It is not `MobSensesSystem.Brace`, which only sharpens a mob's senses after a report.
+
+**MobRules** - no fields. A module puts it on a mob whose candidate hostiles it judges through
+`MobJudgeHostileEvent` (see How a mob gets its behaviour).
+
 **MobItemUse** - picks up and uses healing items, and grenades found within `searchRange`.
+
+- `treats`, `treatGap` - whether and how often it treats its own wounds in a fight.
+- `treatsCalm`, `calmTreatGap` (8) - out of a fight it treats its own wounds with medicine it carries
+  (`WGNumobCalmTreatCompound`). `conjureTreatment` lists medicine it is treated with from supplies off the map when
+  it carries none that helps (CrewBody).
 
 **Grenades** (`MobGrenadeSystem`, task `MobGrenadeOperator`) - a mob throws a grenade it carries, or one it picked up,
 at a hostile it lost sight of `minUnseen` seconds ago, to the tile nearest where it last saw it that has a clear line
 to it, so the blast reaches round the corner. It shouts its `grenade` bark (or a plain line) first, keeps the
 landing outside its own blast and clear of anyone it spares, leaves `minFuse` on the fuse when it lands, checks again
 before letting go, and keeps its side from hunting into the blast (`BlastHeld`). One throw per group per grid every
-`groupCooldown` seconds; the group is the mob's faction. Families change who throws, at whom and whom it spares through
+`groupCooldown` seconds; the group is the mob's `MobGroupKey`. Families change who throws, at whom and whom it spares through
 `MobGrenadeAttemptEvent`, `MobGrenadeTargetsEvent` and `MobGrenadeSpareEvent`, as the crew do.
 
 **MobInventory** - replaces the mob's built-in gun with a kit from `mob_kits.yml`.
@@ -455,11 +561,20 @@ before letting go, and keeps its side from hunting into the blast (`BlastHeld`).
   the kit already gave.
 - `stowSlots` - spare magazines and the sidearm go into the bags made from loot bundles, then the items worn in
   these slots (back, belt).
-- `earlyReload` (0, most `RealWeapons` traits set 0.34) - reloads before empty when no ally is reloading.
+- `earlyReload` (0; 0.34 on `RealWeapons` and its variants but Explorer and Cult) - reloads before empty when no ally
+  is reloading.
 - `reloadAnyway` (2.5) - a mob with no cover to reload in reloads in the open after this long.
+- `drawSlots` (CrewBody: back, suit storage, belt, pockets) - equipment slots it draws its
+  weapon from at a fight (`MobDrawWeaponOperator`) and holsters it back into after (`MobHolsterWeaponOperator`), a
+  gun in the first slot over any other. A weapon it picked up is drawn where it is held and holstered in the first
+  free slot that takes it. A dry drawn gun goes back to its slot and the next best weapon comes out (numob's stow).
+  `MobWeaponDrawnEvent` tells modules of a draw; the crew call it aloud.
+- `prefersGuns` - an unarmed mob looks for a gun before a melee weapon, even one that never had a gun.
+- `bottomless` - never runs dry: an empty gun with no ammo found is filled back up where it stands after the usual
+  reload time. The crew set it from `InfiniteAmmo` as the traits go on.
 
 `MobInventorySystem` is split by job: `.Kit` arms the mob on spawn, `.Guns` answers gun state, `.Reload` finds ammo
-and reloads, `.Hands` stows and wields. The gun and hand primitives need no `MobInventory` on the mob, and the crew
+and reloads, `.Hands` stows and wields, `.Draw` draws from and holsters to the draw slots. The gun and hand primitives need no `MobInventory` on the mob, and the crew
 use them too: `GetAmmo` (a pump gun's spent shells and a bolt-action's spent chambered case don't count), `Rack`
 (cycles a pump gun, closes an open bolt or works it to clear an empty or spent chamber, without toggling the wield),
 `ClearSpent`, `IsFull`, `Wield` (frees a hand by stowing, never by dropping) and `Unwield` (frees the hand on the
@@ -498,9 +613,11 @@ eyes. Once one does, the hive knows it with no delay and no call. The hive never
 - The HiveStrike trait (Xenos, Flesh) adds `MobPack` with `tell` (0.6 s): once the sent bodies are in their slots
   they hold facing the target for the tell, then rush together.
 
-**MobComms** - reports a hostile to allies out of earshot, from the Radio trait (Syndicate, Mercenaries, Pirates,
-Marines, Explorers) or the HiveCall trait (Constructs). A report sends only the nearest few
-allies and braces the rest, so one mob can't pull a whole base.
+**MobComms** - reports a hostile to allies out of earshot, from the Radio trait (Crew, Syndicate, Mercenaries,
+Pirates, Marines, Explorers) or the HiveCall trait (Constructs). A report sends only the nearest few
+allies and braces the rest, so one mob can't pull a whole base. A listener's module can refuse a report
+(`MobCommsDeliverEvent`), and the caller's hears that one went out and how many it reached (`MobCommsSentEvent`):
+the crew pass reports only between working crew headsets on the intercom and have the caller say his line.
 
 - `kind` - Radio: allies on the same map, after `delay` (1.5 s) with a radio bark and click. If the caller stops
   fighting in that time the report is lost. A radio jammer near the caller or an ally blocks it. Hivemind: allies on
@@ -518,30 +635,36 @@ allies and braces the rest, so one mob can't pull a whole base.
 An ally answers from its own sets. `events` sets `urgent` (skips the mob's own cooldown) and `cooldown` (replaces
 the per-grid cooldown) per event. The Humanoid body sets these but names no set.
 
-**MobWary** - one component behind Prey, Herd and Territorial.
+**MobWary** - one component behind Prey, Herd and Territorial. It only steps its reaction: calm, uneasy, hold,
+flee or fight. Its senses notice and track what it fears as held hostiles, keep its threat, and pass its notice to
+allies (`MobSensesSystem.WarnAllies`): wary allies grow uneasy or react with it, others get a contact alert when it
+reacts. Its flight is morale's flee state, so Prey and Herd carry a `MobMorale` that flees for nothing else; a wary mob
+with no way out (`MobGiveUpOperator` `Retreat` in `WGNumobFleeCompound`) fights a close threat in melee or holds. A
+wary mob holds every known entity its faction is not hostile to, so it fights only what it claimed.
 
 - `reaction` - Flee or Fight.
-- `fears` - the factions it reacts to.
+- `fears` - the factions it reacts to, though its faction is not hostile to them.
 - `noticeRange`, `reactRange`, `panicRange`, `runDistance`, `holdTime` - the distances and the wait.
 - `patience` - for Fight, how long an intruder may stay.
 
-**MobPack** - members take places on a ring around the target and rush together.
+**MobPack** - pack members of one group take places on a ring around the target and rush together.
 
 - `shadowRange`, `spread` - the ring's distance in tiles, and the degrees between members.
 - `minAllies`, `shadowTime` - they rush once this many allies are in place, or after this long.
 - `tell` (0, HiveStrike 0.6 s) - once all are in place they hold for this long, then rush together.
 
-**MobHerd** - wander and flight favour staying near allies. `range` (20), `cohesion` (3).
+**MobHerd** - wander and flight favour staying near herd members of its group. `range` (20), `cohesion` (3).
 
 **MobLurk** - a member with few allies beside it hides out of the target's sight and waits.
 
 - `maxAllies` - the most allies it may have beside it.
 - `range`, `notice` - it hides between these distances from the target and attacks within `range`.
-- `patience` - it also attacks after this long, when hurt, or when allies arrive.
+- `patience` - it also attacks after this long, when hurt, or when members of its group arrive.
 
-**MobLeader** - raises the morale of allies.
+**MobLeader** - raises the morale of its group. The Leader trait gives it for good; a squad with `electLeader` gives
+it to the member it elects.
 
-- `range`, `steady` - allies within range get `steady` added to morale.
+- `range`, `steady` - members of its group within range get `steady` added to morale.
 - `deathPenalty`, `enrage: true` - allies that see it die take the penalty, or with `enrage` gain it.
 
 **MobDormant** - stands still until it sees a hostile itself or is hurt.
@@ -555,25 +678,27 @@ the per-grid cooldown) per event. The Humanoid body sets these but names no set.
 - `range`, `whitelist` - which objects count.
 - `calmTime` - how long it waits after it last saw a hostile.
 
-**MobPatrol** - walks between areas of `areaSize` tiles it has not visited lately. No family uses it yet. Add the
-`Patrol` trait.
+**MobPatrol** - walks between areas of `areaSize` tiles it has not visited lately. A module can give the points
+instead by answering `MobPatrolPointsEvent`, and hears each leg through `MobPatrolPickedEvent`; CrewBody carries it
+and the crew's routine (`WGCrewRoutineSystem`) gives a guard his round.
 
-Three traits are on no family and are for single mobs, listed under `traits` on the mob's `Numob`: `Patrol`,
-`Aggressive` (longer bursts, shorter pauses, rarely ducks) and `Cautious` (short bursts, ducks nearly every time and
-for longer).
+A single mob can take more traits than its family's, listed under `traits` on its `Numob`.
 
 ## Cvars and commands
 
-- `wg.npc.numob` (default true, server only) - off, every mob with `Numob` goes back to its original root task,
-  except the members of a family with `always: true` (the crew). A
-  mob with a kit puts the kit gun away and gets its built-in gun back, and draws the kit gun again when the cvar goes
-  back on.
-- `wg.npc.numob_difficulty` (WIP, default 1, server only) - the difficulty of mobs with no `MobDifficulty` on them,
+- `wg.npc.numob` (default true, server only) - read as each mob spawns. Off, a mob that spawns is neither converted
+  nor run by numob, even with `Numob` on its prototype, and keeps its original root task; the members of a family
+  with `always: true` (crew, traders) still are. Switching it changes only later spawns: mobs already on numob stay on
+  it, and mobs that spawned with it off stay off. A mob numob runs that dies and rises, or changes faction, stays on
+  it.
+- `wg.npc.numob_difficulty` (default 1, server only) - the difficulty of mobs with no `MobDifficulty` on them,
   their grid or their map.
-- `wg.npc.numob_convert` (default false, server only) - on, mobs of a family with `convert: true` are converted as
-  they spawn. Only simple mobs are converted. Mobs on `Fauna*`, `WGRemade*` or crew root tasks keep theirs. A mob
-  with `WGCrew` matches the `Crew` family, which never converts: crew get `Numob` from NpcCrew whatever this cvar
-  says.
+- `wg.npc.numob_convert` (default true, server only) - the kill switch for conversion. On, mobs of a family with
+  `convert: true` are converted as they spawn; off, only `always: true` families and the arena map convert. Only
+  simple mobs are converted: the root task must be in a `mobConvertRoots` list or the family's `roots`, and a
+  prototype in the family's `exclude` keeps its own. Mobs on `Fauna*`, `WGRemade*` or crew root tasks keep theirs. A
+  mob with `WGCrew` matches the `Crew` family, which never converts: crew get `Numob` from NpcCrew whatever this cvar
+  says. Like `wg.npc.numob`, it is read as each mob spawns.
 - `wg.npc.numob_overlay` (default false, client only, needs the Debug admin flag) - on, every mob with `Numob` within
   20 tiles of you gets a box above its head. Line 1 is its family and traits. Line 2 is its state: Asleep, Wary,
   Morale with its value and suppression, and Dormant, Awake or Returning home, each only when the mob has it. Then
@@ -599,8 +724,8 @@ overload of `NumobSystem.Log`, without adding to the enum.
 > mapinit 60
 ```
 
-Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map converts them whatever
-`wg.npc.numob_convert` is set to.
+Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map (`NumobConvertMap`) converts them even with
+the `wg.npc.numob_convert` kill switch off.
 
 - **Squad** - Three mercenaries of mixed types.
 - **Choke** - Five mercenaries, one with a knife and one with a machete.
@@ -644,34 +769,48 @@ Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map conve
   `WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob` checks this). Their root stays `WGCrewCompound`, which takes
   numob's hazard and command layers (`WGNumobHazardCompound`, `WGNumobMoveNoFightCompound`,
   `WGNumobCommandGoalCompound`) and fights only through `WGNumobCombatCompound`.
-  - Perception and targets are numob's. The crew's rules (`WGCrewWeaponSystem.Assess`, through
-    `MobSenseHostilesEvent`) filter which hostiles numob keeps, add those the crew's sources name (marked hostiles,
-    the shared alert, radio sightings, an attack command) and hold the ones a crewman may only brace for
-    (`MobKnownHostile.Held`): numob tracks a held hostile but never makes it the mob's target. What crewmates saw
-    reaches a crewman through the squad's memory; a radio report is placed where it put the hostile
-    (`WGCrewComponent.RadioSightingsAt`). How many go after an unseen hostile is the squad's `Hunters`, set from the
-    crewman's skill; the rest hold it.
-  - Skill reaches numob in `WGCrewNumobSystem.ApplySkill`, when traits apply and at every sense pass: `MobAim` miss
-    chances, `MobMorale` base, whether and how often `MobItemUse` treats his own wounds mid-fight (veterans and
-    elites, once a minute), `MobSquad.Hunters`, and `MobInventory.Bottomless` for a crewman whose ammunition never
-    runs out.
-  - `CrewBody` zeroes morale's regroup and flee and the squad's retreat and rout, so numob never makes a crewman run
-    or give up: a losing crew musters (`WGCrewMusterSystem`) and a ship's surrender is a stand-down command
-    (`WGShipSurrenderSystem`). They take cover when suppressed and get out of fire and
-    bad air (`MobHazard`), stopping short of a tile that would hurt them while not fighting.
-  - Reloads are numob's (`MobReloadOperator`, magazines in slots and webbing included); a dry gun is stowed through
-    `MobStowGunEvent`, which the crew answer by holstering it into its slot and drawing the next loaded weapon. A
-    crewman with no weapon in hand or slot picks up a gun, else a melee weapon (`WGNumobFindGunCompound`,
-    `WGNumobFindMeleeCompound`). Semi-automatic fire keeps a person's pace (`MobAim.SemiAutoInterval`).
+  - Perception and targets are numob's: what a crewman knows is his senses' `Known`, filled by his own sight, his
+    squad's memory and numob's radio (the Crew family's `Radio` trait, which `WGCrewCommsSystem` gates on a working
+    crew headset). Crew code that names a hostile, such as a rally on a ship's tamperer, tells numob through
+    `MobSensesSystem.Report`. The crew add only their marked hostiles and an attack command's target through
+    `MobSenseHostilesEvent`; their rules (`WGCrewWeaponSystem.Assess`, answering `MobJudgeHostileEvent`) drop the ones
+    a crewman leaves be and hold the ones he may only cover (`MobKnownHostile.Held`): numob tracks a held hostile but
+    never makes it the mob's target. Out of sight a crewman follows only a hostile numob's memory holds. How many go
+    after an unseen hostile is the squad's `Hunters`, set from the crewman's skill; the rest hold it, and numob's
+    overwatch (`MobOverwatch`) has them cover its way in for up to 90 s.
+  - A crewman's attackers are remembered as upstream retaliation does, claimed under `numob-alert`
+    (`WGCrewSystem.Remember`), and numob's own memory (`MobSensesComponent.Threat`, a known hostile's `Damage`) is
+    what his rules read for who struck him.
+  - Skill is a tuning trait per level (`WGCrewSkillGreen` to `WGCrewSkillElite` in
+    `Resources/Prototypes/_WG/NpcCrew/skills.yml`), added through `MobCollectTraitsEvent` for the crewman's
+    effective skill: `MobAim` miss chances, `MobMorale` base, whether and how often `MobItemUse` treats his own wounds
+    mid-fight (veterans and elites, once a minute), `MobSquad.Hunters`, whether he can lead a rally
+    (`MobSquad.Rallies`, from Regular) and whether he covers held hostiles (`MobOverwatch.Enabled`, from Regular).
+    Spawners that set his skill go through `WGCrewSystem.Apply` or the crew setup's mission, which call
+    `NumobSystem.ReapplyTraits`. `MobInventory.Bottomless` for a crewman whose ammunition never runs out is set as the
+    traits go on. `MobDifficulty` scales the result like any mob's.
+  - `CrewBody` zeroes morale's regroup and flee and the squad's waves retreat and rout, so numob never makes a
+    crewman run or give up. Its squad retreats by rally instead (`retreatMode: Rally`): a crew losing a boarding
+    fight musters at the rally point `WGCrewMusterSystem` picks, holds and pushes together. A ship's surrender is a
+    stand-down command (`WGShipSurrenderSystem`). They take cover when suppressed and get out of fire and bad air
+    (`MobHazard`), stopping short of a tile that would hurt them while not fighting.
+  - Drawing and holstering are numob's (`MobInventory.DrawSlots` on `CrewBody`, `MobDrawWeaponOperator`,
+    `MobHolsterWeaponOperator`), and so are reloads (`MobReloadOperator`, magazines in slots and webbing included)
+    and rearming (`WGNumobRearmCompound`): a dry drawn gun goes back to its slot and the next weapon comes out, and a
+    crewman with no weapon in hand or slot picks up a gun, else a melee weapon. The crew only say "engage" and
+    "empty". Semi-automatic fire keeps a person's pace (`MobAim.SemiAutoInterval`).
+  - Out of a fight a hurt crewman treats himself (`MobItemUse.TreatsCalm`), in bad air he goes on internals
+    (`MobEva`; void kits, low tanks and canister refills answer `MobEvaCheckEvent` in `WGCrewEvaSystem`), a guard's
+    round comes through `MobPatrolPointsEvent` and a crew with work stays awake through `NPCStayAwakeEvent`.
   - Their allies (`MobAllyCheckEvent`) are those their own weapons spare (`WGCrewFriendlyFireSystem.IsCrewAlly`), so
     they hold fire for an authorized visitor and shoot a hostile one whatever his faction. Kit, jobs, the medic and
     shelter for crew who never fight stay the crew's.
 - A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
   his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.
 - Every system that makes a mob hostile to someone claims it in `MobAggroSystem` under its own key (`numob-alert`,
-  `numob-wary`, `numob-command`, `crew-alert`, `crew-security`, `crew-struck`, `crew-rally`, `crew-breaking`,
-  `npc-intent`, `judgeline`), with an optional expiry. The hostility lasts while any claim does, so the numob alert
-  running out doesn't end what the crew's alert or boarding security still holds. Hostility from before the first
+  `numob-wary`, `numob-command`, `crew-security`, `crew-rally`, `crew-breaking`, `npc-intent`, `judgeline`), with an
+  optional expiry. The hostility lasts while any claim does, so the numob alert running out doesn't end what
+  boarding security or a rally still holds. Hostility from before the first
   claim, or an unexpired retaliation memory, is never taken away; hostility something untracked dropped while claims
   last is put back on the same tick.
 - A mob remembers where it saw, heard or lost a hostile relative to the grid under that point when it was recorded,
@@ -685,15 +824,16 @@ Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map conve
 
 ## Commanding mobs
 
-A director, an event or an admin tool commands a numob mob through `MobCommandSystem`, the one channel from
-outside. This is separate from the squad orders (`MobSquadSystem`), which are the squad's own suppress and advance
+A director, an event or an admin tool commands a mob through `MobCommandSystem`, the one channel from outside. Any
+HTN mob takes commands whose root task carries the command branches, numob or not. This is separate from the squad orders (`MobSquadSystem`), which are the squad's own suppress and advance
 calls.
 
 - `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
   and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next
   update: HTN would keep a walk to the old point over a new plan through the same branches. The same command again
-  only renews its duration and issuer. False when the mob can't take it: numob not running it (off, or a family
-  numob doesn't run), no HTN, dead, or a point or target that is not valid.
+  only renews its duration and issuer. False when the mob can't take it: no HTN, a root task without the command
+  branches (`TakesCommands`), dead, or a point or target that is not valid. A running command fails once the mob
+  can't take commands any more.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
@@ -716,12 +856,14 @@ A root reads commands with `MobCommandPrecondition` (`kinds`, and optionally `fi
 fight, and gate the fight with `MobCommandPrecondition` `fight: true`, so a move that can't plan doesn't fall through
 to it. Put the other moves and holds below the fight, so the mob fights on the way. `WGNumobStandDownCompound` and
 `WGNumobMoveNoFightCompound` (both in `WGNumobOpeningCompound`) and `WGNumobCommandGoalCompound` (in
-`WGNumobClosingCompound`) hold these branches, so every root that uses them takes commands. A family root without them
-ignores commands.
+`WGNumobClosingCompound`) hold these branches, so every root that uses them takes commands. `TakesCommands` looks
+through the root task's subtrees, once per root, for a `MobCommandPrecondition` that names `kinds`; a root without one
+refuses commands. A stock tree takes commands by listing these subtrees too, as the cavern people's trees in
+`Resources/Prototypes/_WG/CavernEncounters/htn.yml` do.
 
 A root may read a stand down its own way. The crew's `WGCrewCompound` takes `WGNumobMoveNoFightCompound` and
 `WGNumobCommandGoalCompound` but not `WGNumobStandDownCompound`, so a stood-down crewman keeps working. Every branch
-that fights or readies for a fight (taking someone alive, falling back to patch up, the fight, the muster and the brace)
+that fights or readies for a fight (taking someone alive, rearming, the fight, the rally and the overwatch)
 is gated with `MobCommandPrecondition` and `fight: true` but no `kinds`, which is met unless a command holds the fight.
 Its fight branch also takes an attack command, which `WGCrewMayFightPrecondition` lets through whatever the crewman's
 own rules say.
@@ -733,10 +875,10 @@ Who commands mobs now:
   back.
 - A JudgeLine responder (`WGJudgeLineSystem`) sends each guard it posts after the threat nearest him, as
   `judgeline`, and clears the order when the guards stand down.
-- `WGNpcIntentSystem` walks a numob NPC off after a hold-up or a theft with a move that doesn't fight, as
-  `npc-intent`, for the phase's time, and clears it when the engagement resets. An NPC numob doesn't run, such as a
-  cavern raider, still walks off through `WGCavernWalkerSystem`'s keys, and one whose brain runs the intent tree
-  (`holds: true`) walks off through it.
+- `WGNpcIntentSystem` walks an NPC to its victim and off after a hold-up or a theft with a move that doesn't fight,
+  as `npc-intent`, for the phase's time, and clears it when the engagement resets. One whose brain runs the intent
+  tree (`holds: true`), such as a cavern raider, walks through that tree instead; one whose tree takes no commands
+  stays put.
 
 Not commands:
 
@@ -745,8 +887,9 @@ Not commands:
   spawning (encounter directors, JudgeLine, the ship roster), and applies it to the blackboard. A guard's patrol leg
   only moves where he walks (`SetPatrolPoint`), not his post. A command may send him elsewhere for a while; the post
   is where he goes back to.
-- Remade (`WGRemadeDirectorSystem`) and the cavern people (`WGCavernWalkerSystem`, the raider, surveyor and trapped
-  miner systems) don't run numob, so they can't take commands: their modes and walks stay their own jobs and keys.
+- Remade (`WGRemadeDirectorSystem`) doesn't run numob and its trees have no command branches, so its mobs can't take
+  commands: their modes stay their own jobs and keys. The cavern people's own walks (the raider, surveyor and trapped
+  miner systems) are jobs too, but their trees take commands.
 
 ## Building a root task
 
@@ -761,8 +904,6 @@ when the answer depends on its fields (an inverted precondition often needs noth
 Nodes for any mob:
 
 - `MobChancePrecondition` - met with `chance` (0 to 1), rolled at each check.
-- `MobCooldownPrecondition` - met unless the time stored under `key` is still ahead.
-- `MobStartCooldownOperator` - stores a time `min` to `max` ahead under `key`, when the plan starts.
 - The upstream `KeyBoolEqualsPrecondition`, `KeyFloatGreaterPrecondition` and `KeyFloatLessPrecondition` compare
   blackboard values. Don't use `KeyFloatEqualsPrecondition`: it compares the value with itself.
 
@@ -798,7 +939,10 @@ kept by `MobErrandSystem`; cover points claim their tile there, and the crew's c
 patients use it too. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
 
-**Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's flight, a Remade's order)
+A module's own utility consideration derives from `MobUtilityConsideration` and scores itself (`GetScore`), so it
+needs no case in `NPCUtilitySystem`, as the crew's `WGTargetOnHomeGridCon` and `WGTargetUnclaimedCon` do.
+
+**Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's meal, a Remade's order)
 implements `IMobJob`: a name, its steps, the step a mob is at, and where that step is done. `MobJobSystem` finds every
 system that implements it. One branch serves every step that is walked to: `MobJobPrecondition` (`job`, `stages`),
 then `MobPickJobGoalOperator` (`job`, `targetKey`, and `rangeKey`, filled with the job's range or `defaultRangeKey`),
@@ -807,9 +951,11 @@ the plan was made for. A step done without a walk gets its own branch. When the 
 whether it finished, failed or was interrupted by a better plan. `MobJobTest` fails a tree that names a job or step no
 system has.
 
-The operators that pick a point to move to or an angle to face are one class each, under
-`HTN/PrimitiveTasks/Operators/Points`: `MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator`,
-`MobFaceGuardOperator` and the rest. Their scoring is in `MobTacticsSystem`. A pick that finds no way changes nothing;
+The operators that pick a point to move to are one class each, under `HTN/PrimitiveTasks/Operators/Points`:
+`MobPickCoverOperator`, `MobPickFlankOperator`, `MobPickBoltOperator` and the rest; `MobPickHomeOperator` walks home
+inside the leash, or with `returning` to go dormant. One `MobFaceOperator` picks the angle to face, its `what` naming
+what: the `Alert`, the `Wary` threat, the last seen hostile (`Guard`), a `Glance`, the danger it fled (`Safe`) or the
+`SearchOrigin`. Their scoring is in `MobTacticsSystem`. A pick that finds no way changes nothing;
 the branch after it, `MobGiveUpOperator` (`what`: `Retreat`, `Return`, `Lurk` or `Shadow`), plans only while the mob
 is still fleeing, heading home, lurking or shadowing, and gives that up as it starts.
 
@@ -864,7 +1010,8 @@ twitch:
   replans don't search again.
 - A new plan replaces a running one only when its branch is higher up, so a running plan finishes even after its
   precondition turns false.
-- Idle is the last branch and has no precondition. The `MobDormant` branches sit at the top, then the `MobWary` ones.
+- Idle is the last branch and has no precondition. The `MobDormant` branches sit at the top, then the morale and
+  `MobWary` ones.
 - `MoveToOperator` with `shutdownState: PlanFinished` finishes at once, so it is never the last task of a plan.
 - A `MoveTo` after a cover pick (`MobPickCoverOperator`, `MobPickFlankOperator` and the others) uses
   `rangeKey: MovementRangeClose`, or the mob stops short of its tile.
@@ -874,16 +1021,14 @@ twitch:
 
 - Camp life, patrol and wandering are incomplete, and idle life has ideas to explore.
   Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Mobs
-  don't sit, sleep or face each other. No mob uses `MobPatrol`, its points are random paths, and allies don't share
-  the areas they have visited.
+  don't sit, sleep or face each other. Only crew use `MobPatrol`, with points from their routine; for anyone else
+  its points are random paths, and allies don't share the areas they have visited.
   Ideas: daily routines, objects mobs can use with a seat count and a cooldown, small idle movements between walks,
   sleeping mobs that wake on noise, and herds that turn together.
 - Consider giving mobs healing items.
 - Prototype humanoid mobs that fight in space with an EVA suit or hardsuit, a jetpack and an air tank.
-- Consider family relationships, such as "Mercs are hostile to: (other mob types)", as a whitelist or a blacklist,
-  or "Allied to: (mob types)" so they actively team up. There would probably be few of these, but it should at least
-  be possible, even if none are set up.
-  For numob this may replace faction relations. How factions treat each other is worth looking at.
+- Family relationships exist (`hostileTo`, `alliedWith`, `spares`) but no family sets any, and nobody has played
+  with them yet. Whether they should replace faction relations for numob mobs is still open.
 - Explore a director system that manages a grid or area. It should only cover the places, mobs and groups where it
   makes sense: two groups of mobs on two different grids don't need to be balanced against each other.
 - Explore smart objects that meet needs, such as a medkit cabinet or an ammo cabinet or armory. Mobs from a grid

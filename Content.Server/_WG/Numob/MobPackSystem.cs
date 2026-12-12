@@ -8,12 +8,12 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Spaces pack mobs in slots around their hostile and decides when each one stops shadowing.</summary>
+/// <summary>Spaces pack mobs of one group in slots around their hostile and decides when each one stops shadowing.</summary>
 public sealed partial class MobPackSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private PathfindingSystem _pathfinding = default!;
@@ -23,7 +23,6 @@ public sealed partial class MobPackSystem : EntitySystem
     private static readonly float[] SlotTurns = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 75f, -75f, 90f, -90f };
     private const int SlotShrinkSteps = 2;
 
-    private readonly HashSet<Entity<MobPackComponent>> _nearby = new();
     private readonly List<Entity<MobPackComponent>> _members = new();
     private readonly List<(float Side, EntityUid Uid)> _sides = new();
     private readonly List<float> _offsets = new();
@@ -121,21 +120,27 @@ public sealed partial class MobPackSystem : EntitySystem
         if (senses.HostileDistance <= pack.CommitRange)
             return Commit(ent, MobPackCommit.Close);
 
-        _nearby.Clear();
         _members.Clear();
-        _lookup.GetEntitiesInRange(centre, pack.ShadowRange * 2f + pack.SlotTolerance, _nearby);
-        foreach (var other in _nearby)
+        if (_groups.TryGetKey(uid, out var key))
         {
-            if (other.Owner == uid
-                || other.Comp.Target != target
-                || !_mobState.IsAlive(other)
-                || !_ai.IsAlly(uid, other.Owner))
-                continue;
+            var reach = pack.ShadowRange * 2f + pack.SlotTolerance;
+            foreach (var other in _groups.Members(key))
+            {
+                if (other == uid
+                    || !TryComp<MobPackComponent>(other, out var theirs)
+                    || theirs.Target != target
+                    || !_mobState.IsAlive(other))
+                    continue;
 
-            if (other.Comp.Committed)
-                return Commit(ent, MobPackCommit.Ally);
+                var at = _transform.GetMapCoordinates(other);
+                if (at.MapId != centre.MapId || (at.Position - centre.Position).Length() > reach)
+                    continue;
 
-            _members.Add(other);
+                if (theirs.Committed)
+                    return Commit(ent, MobPackCommit.Ally);
+
+                _members.Add((other, theirs));
+            }
         }
 
         var toOwn = own.Position - centre.Position;

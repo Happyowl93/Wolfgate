@@ -16,29 +16,29 @@ public sealed partial class NumobSystem
     };
 
     /// <summary>
-    /// Puts prototype values back on scaled components the traits neither add nor replace, so scaling on a later
-    /// activation starts from the prototype and not from the last scaled values.
+    /// Puts prototype values back, in place, on scaled components the traits neither add nor replace, so scaling on a
+    /// later activation or reapply starts from the prototype and not from the last scaled values.
     /// </summary>
     private void ResetScaled(EntityUid uid, TraitPlan plan, EntityPrototype? prototype)
     {
         if (prototype == null)
             return;
 
-        var fresh = new ComponentRegistry();
         foreach (var type in ScaledComponents)
         {
             var name = _factory.GetComponentName(type);
             if (!plan.Add.ContainsKey(name)
                 && !plan.Replace.ContainsKey(name)
                 && prototype.Components.TryGetValue(name, out var entry))
-                fresh[name] = entry;
+                CopyOnto(uid, name, entry);
         }
-
-        if (fresh.Count > 0)
-            EntityManager.AddComponents(uid, fresh);
     }
 
-    /// <summary>Scales a freshly converted mob's numbers by the difficulty on it, its grid or its map.</summary>
+    /// <summary>
+    /// Scales the numbers the mob's traits just set by the difficulty on it, its grid or its map. Runs once each time the
+    /// traits go on, after <see cref="ResetScaled"/>, so reapplied traits are never scaled twice. Per-mob numbers such as
+    /// a skill's miss chances and morale come from traits and are not scaled here.
+    /// </summary>
     private void ApplyDifficulty(EntityUid uid)
     {
         var xform = Transform(uid);

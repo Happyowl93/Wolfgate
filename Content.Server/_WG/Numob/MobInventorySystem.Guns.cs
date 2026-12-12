@@ -19,13 +19,19 @@ public sealed partial class MobInventorySystem
             args.Cancelled = true;
     }
 
-    /// <summary>True when the mob has no gun it can feed, and holds no melee weapon or has a gun active.</summary>
+    /// <summary>
+    /// True when the mob has no gun it can feed and nothing to draw from a slot, and holds no melee weapon or has a
+    /// gun active.
+    /// </summary>
     public bool IsUnarmed(EntityUid uid)
     {
-        if (!HasComp<MobInventoryComponent>(uid) || !TryComp<HandsComponent>(uid, out var hands) || hands.Count == 0)
+        if (!TryComp<MobInventoryComponent>(uid, out var comp) || !TryComp<HandsComponent>(uid, out var hands) || hands.Count == 0)
             return false;
 
         if (TryGetHeldGun(uid, out _) && !IsDry(uid))
+            return false;
+
+        if (comp.DrawSlots.Count > 0 && FindSlotWeapon(uid, comp, out _, out _))
             return false;
 
         var melee = false;
@@ -37,12 +43,22 @@ public sealed partial class MobInventorySystem
         return !melee || _hands.GetActiveItem(uid) is { } active && HasComp<GunComponent>(active);
     }
 
-    /// <summary>True for a mob that came with a gun and has none in hand that it can fire.</summary>
+    /// <summary>True for a mob that came with a gun and has none in hand or in a draw slot that it can fire.</summary>
     public bool LostGun(EntityUid uid)
     {
         return TryComp<MobInventoryComponent>(uid, out var comp)
             && comp.Gunner
-            && (!TryGetHeldGun(uid, out _) || IsDry(uid));
+            && (!TryGetHeldGun(uid, out _) || IsDry(uid))
+            && !HasSlotGun(uid, comp);
+    }
+
+    /// <summary>
+    /// True when the mob should look for a gun: it lost the one it came with, or it is unarmed and prefers guns
+    /// (<see cref="MobInventoryComponent.PrefersGuns"/>).
+    /// </summary>
+    public bool WantsGun(EntityUid uid)
+    {
+        return LostGun(uid) || CompOrNull<MobInventoryComponent>(uid)?.PrefersGuns == true && IsUnarmed(uid);
     }
 
     /// <summary>True when the gun has rounds or the mob carries ammo for it.</summary>

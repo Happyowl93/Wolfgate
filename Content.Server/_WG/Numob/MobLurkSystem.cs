@@ -10,15 +10,13 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobLurkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
-
-    private readonly HashSet<Entity<MobLurkComponent>> _nearby = new();
 
     public override void Initialize()
     {
@@ -127,16 +125,30 @@ public sealed partial class MobLurkSystem : EntitySystem
         if (distance <= lurk.Range)
             return Commit(ent, MobLurkCommit.Close);
 
-        _nearby.Clear();
-        _lookup.GetEntitiesInRange(target, lurk.Range, _nearby);
-        foreach (var other in _nearby)
-        {
-            if (other.Owner != ent.Owner && _mobState.IsAlive(other) && _ai.IsAlly(ent.Owner, other.Owner))
-                return Commit(ent, MobLurkCommit.Allies);
-        }
+        if (GroupNear(ent, target, lurk.Range))
+            return Commit(ent, MobLurkCommit.Allies);
 
         lurk.Target = _ai.Anchor(target);
         return true;
+    }
+
+    /// <summary>Whether another living member of the mob's group stands within the range of the target.</summary>
+    private bool GroupNear(EntityUid uid, MapCoordinates target, float range)
+    {
+        if (!_groups.TryGetKey(uid, out var key))
+            return false;
+
+        foreach (var other in _groups.Members(key))
+        {
+            if (other == uid || !_mobState.IsAlive(other))
+                continue;
+
+            var at = _transform.GetMapCoordinates(other);
+            if (at.MapId == target.MapId && (at.Position - target.Position).Length() <= range)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Stops lurking and commits to the fight. Always returns false.</summary>

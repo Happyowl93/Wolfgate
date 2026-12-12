@@ -69,6 +69,10 @@ public sealed partial class NpcFactionSystem : EntitySystem
         {
             ent.Comp.HostileFactions.UnionWith(ent.Comp.AddHostileFactions);
         }
+
+        // WOLFGATE(Numob): lets numob pick a mob's family again when its factions change
+        var changed = new Content.Shared._WG.Numob.NpcFactionsChangedEvent();
+        RaiseLocalEvent(ent, ref changed);
     }
 
     /// <summary>

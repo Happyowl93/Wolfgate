@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met while the mob has no weapon it can use, or with gun set, has lost its gun.</summary>
+/// <summary>Met while the mob has no weapon it can use, or with gun set, wants a gun (<see cref="MobInventorySystem.WantsGun"/>).</summary>
 [NumobRequires(typeof(MobInventoryComponent))]
 public sealed partial class MobUnarmedPrecondition : HTNPrecondition
 {
@@ -15,13 +15,13 @@ public sealed partial class MobUnarmedPrecondition : HTNPrecondition
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
     }
 
-    /// <summary>Checks for a gun mob with no gun it can fire in hand.</summary>
+    /// <summary>Checks for a mob that lost its gun, or is unarmed and prefers guns.</summary>
     [DataField]
     public bool Gun;
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return Gun ? _inventory.LostGun(owner) : _inventory.IsUnarmed(owner);
+        return Gun ? _inventory.WantsGun(owner) : _inventory.IsUnarmed(owner);
     }
 }

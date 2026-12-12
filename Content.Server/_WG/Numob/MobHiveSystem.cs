@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Mobs;
 using Content.Shared.NPC;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -43,6 +44,7 @@ public sealed partial class MobHiveSystem : EntitySystem
         SubscribeLocalEvent<MobHiveComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MobHiveComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobHiveComponent, MobGroupChangedEvent>(OnGroupChanged);
+        SubscribeLocalEvent<MobHiveComponent, MobStateChangedEvent>(OnMobState);
     }
 
     private void OnStartup(Entity<MobHiveComponent> ent, ref ComponentStartup args)
@@ -60,6 +62,16 @@ public sealed partial class MobHiveSystem : EntitySystem
     /// <summary>Moves a body whose group changed to the hive of its new group.</summary>
     private void OnGroupChanged(Entity<MobHiveComponent> ent, ref MobGroupChangedEvent args)
     {
+        Leave(ent);
+        _joining.Add(ent);
+    }
+
+    /// <summary>Puts a body that recovered from being downed back into a hive; the update dropped it while down.</summary>
+    private void OnMobState(Entity<MobHiveComponent> ent, ref MobStateChangedEvent args)
+    {
+        if (args.NewMobState != MobState.Alive)
+            return;
+
         Leave(ent);
         _joining.Add(ent);
     }
@@ -112,7 +124,17 @@ public sealed partial class MobHiveSystem : EntitySystem
         _empty.Clear();
         foreach (var hive in _hives.Values)
         {
-            hive.Members.RemoveAll(member => !_mobState.IsAlive(member) || !HasComp<MobHiveComponent>(member));
+            for (var i = hive.Members.Count - 1; i >= 0; i--)
+            {
+                var member = hive.Members[i];
+                if (_mobState.IsAlive(member) && HasComp<MobHiveComponent>(member))
+                    continue;
+
+                // Cleared so the body can join again once it recovers.
+                if (TryComp<MobHiveComponent>(member, out var gone))
+                    gone.Hive = 0;
+                hive.Members.RemoveAt(i);
+            }
             if (hive.Members.Count == 0)
             {
                 _empty.Add(hive.Id);

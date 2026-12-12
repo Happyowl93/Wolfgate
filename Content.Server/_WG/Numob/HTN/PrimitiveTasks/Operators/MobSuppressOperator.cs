@@ -10,7 +10,10 @@ using System.Threading.Tasks;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Fires scattered shots at the hostile or where it was last seen, for a time or an order.</summary>
+/// <summary>
+/// Fires scattered shots at the hostile or where it was last seen, for a random time from <see cref="Min"/> to
+/// <see cref="Max"/> or while an order lasts.
+/// </summary>
 public sealed partial class MobSuppressOperator : MobOperator, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
@@ -25,11 +28,16 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
     private MobWindowCareSystem _windowCare = default!;
 
     private const string ShotsKey = "SuppressShots";
+    private const string TimeKey = "SuppressTime";
     private const double FacingTolerance = 2;
 
-    /// <summary>Blackboard key of the seconds left to fire.</summary>
-    [DataField(required: true)]
-    public string Key = string.Empty;
+    /// <summary>Shortest time to fire.</summary>
+    [DataField]
+    public TimeSpan Min = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>Longest time to fire. A value below <see cref="Min"/> counts as Min.</summary>
+    [DataField]
+    public TimeSpan Max = TimeSpan.FromSeconds(3);
 
     /// <summary>Fires at a visible hostile, else at where a hidden hostile was last seen.</summary>
     [DataField]
@@ -76,11 +84,21 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 
+    public override void Startup(NPCBlackboard blackboard)
+    {
+        base.Startup(blackboard);
+        if (Order)
+            return;
+
+        var min = (float) Min.TotalSeconds;
+        blackboard.SetValue(TimeKey, _random.NextFloat(min, MathF.Max(min, (float) Max.TotalSeconds)));
+    }
+
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var timer = 0f;
-        if (!Order && !blackboard.TryGetValue(Key, out timer, _entManager)
+        if (!Order && !blackboard.TryGetValue(TimeKey, out timer, _entManager)
             || !_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
             || !_entManager.TryGetComponent<MobAimComponent>(owner, out var aim)
             || !Order && senses.HostileVisible != (Visible || Blocked)
@@ -102,7 +120,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         else
         {
             timer -= frameTime;
-            blackboard.SetValue(Key, timer);
+            blackboard.SetValue(TimeKey, timer);
             if (timer <= 0f)
                 return HTNOperatorStatus.Finished;
         }
@@ -150,7 +168,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         if (Order)
             _squad.ClearOrder(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         else
-            blackboard.Remove<float>(Key);
+            blackboard.Remove<float>(TimeKey);
     }
 
     public void GetRequirements(List<Type> required)

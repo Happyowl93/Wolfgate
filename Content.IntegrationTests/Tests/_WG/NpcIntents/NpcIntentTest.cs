@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Pair;
 using Content.IntegrationTests.Tests._WG.NpcCrew;
-using Content.Server._WG.CavernEncounters;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.NpcIntents;
@@ -167,14 +166,13 @@ public sealed class NpcIntentTest
             await server.WaitRunTicks(pair.SecondsToTicks(0.25f));
         }
 
-        var walker = server.System<WGCavernWalkerSystem>();
         var transform = server.System<SharedTransformSystem>();
         await server.WaitAssertion(() =>
         {
             var comp = entMan.GetComponent<WGNpcIntentComponent>(raider);
             Assert.That(comp.Phase, Is.EqualTo(WGNpcIntentPhase.Leaving), "He never finished with the victim.");
             Assert.That(comp.LeaveTo, Is.Not.Null);
-            TestContext.Progress.WriteLine($"Mug: walk target {walker.MoveTarget(raider)}, asked for {comp.LeaveTo}.");
+            TestContext.Progress.WriteLine($"Mug: asked to walk off to {comp.LeaveTo}.");
         });
 
         // The pathfinder answers in real time; see how far he gets (the engine's part, logged and not asserted).

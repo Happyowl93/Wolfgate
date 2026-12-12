@@ -128,9 +128,12 @@ public sealed partial class MobSensesSystem
 
             entry.Position = anchored;
             entry.PositionAt = now;
+            entry.SensedAt = now;
             entry.Damage += damage;
-            if (entry.KnownUntil < now + ent.Comp.ThreatMemory)
-                entry.KnownUntil = now + ent.Comp.ThreatMemory;
+            // Known as long as a hostile it saw, though it counts as the mob's threat only for its threat memory.
+            var known = now + (ent.Comp.ThreatMemory > ent.Comp.HostileMemory ? ent.Comp.ThreatMemory : ent.Comp.HostileMemory);
+            if (entry.KnownUntil < known)
+                entry.KnownUntil = known;
         }
 
         ent.Comp.Rethink |= ent.Comp.Threat != threat || now >= ent.Comp.ThreatUntil;
@@ -163,27 +166,70 @@ public sealed partial class MobSensesSystem
 
         foreach (var ally in _listeners)
         {
-            if (ally.Owner == ent.Owner
-                || !_mobState.IsAlive(ally)
-                || !_ai.IsAlly(ent.Owner, ally.Owner))
-                continue;
-
-            if (ent.Comp.AlertMode == MobAlertMode.Witness && !CanSee(_transform.GetMapCoordinates(ally), own))
-                continue;
-
-            Tell(ally, position, aggro, spotted, now);
+            if (HearsAlert(ent, own, ally))
+                Tell(ally, position, aggro, spotted, now);
         }
 
         _comms.Report(ent, position, aggro, spotted, now);
     }
 
+    /// <summary>Whether a living ally in alert range hears the mob's alert: any does, or by its mode only one that sees it.</summary>
+    private bool HearsAlert(Entity<MobSensesComponent> ent, MapCoordinates own, EntityUid ally)
+    {
+        return ally != ent.Owner
+            && _mobState.IsAlive(ally)
+            && _ai.IsAlly(ent.Owner, ally)
+            && (ent.Comp.AlertMode != MobAlertMode.Witness || CanSee(_transform.GetMapCoordinates(ally), own));
+    }
+
+    /// <summary>
+    /// Passes a wary mob's notice of its threat to the allies that hear its alerts, outside the alert cooldown, as its
+    /// state changes pace it. Wary allies take the threat and grow uneasy, or with <paramref name="react"/> react to it;
+    /// others get a contact alert when it reacts, and the threat as a hostile only if their side is hostile to it.
+    /// </summary>
+    public void WarnAllies(EntityUid uid, bool react)
+    {
+        if (!TryComp<MobSensesComponent>(uid, out var senses)
+            || senses.AlertRange <= 0f
+            || !TryGetThreatPosition(uid, out var position))
+            return;
+
+        var now = _timing.CurTime;
+        var threat = now < senses.ThreatUntil ? senses.Threat : null;
+        // What the mob only fears, its senses hold.
+        var spotted = threat is { } seen && Find(senses.Known, seen) is { Held: false } ? threat : null;
+        var own = _transform.GetMapCoordinates(uid);
+        _listeners.Clear();
+        _lookup.GetEntitiesInRange(own, senses.AlertRange, _listeners);
+        foreach (var ally in _listeners)
+        {
+            if (!HearsAlert((uid, senses), own, ally))
+                continue;
+
+            if (TryComp<MobWaryComponent>(ally, out var wary))
+            {
+                _wary.Startle((ally, wary), threat, position, react, false);
+                continue;
+            }
+
+            if (!react)
+                continue;
+
+            SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
+            MarkHostile(ally, position, null, spotted, now);
+        }
+    }
+
     /// <summary>Gives an ally a contact alert at the position, the hostile seen there and aggro on the attacker.</summary>
     public void Tell(Entity<MobSensesComponent> ally, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
     {
+        // A wary mob takes its reaction to an attacker, or its unease at a sighting, from its own state machine.
         if (TryComp<MobWaryComponent>(ally, out var wary))
         {
             if (aggro != null)
                 _wary.Startle((ally, wary), aggro, position, true, false);
+            else if (spotted != null)
+                _wary.Startle((ally, wary), spotted, position, false, false);
 
             if (wary.Reaction != MobWaryReaction.Flee)
                 SetAlert(ally.Comp, position, now, MobAlertKind.Contact);
@@ -202,23 +248,7 @@ public sealed partial class MobSensesSystem
     public void MarkHostile(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
     {
         if (spotted is { } seen)
-        {
-            var told = Find(ent.Comp.Known, seen);
-            if (told == null)
-            {
-                told = new MobKnownHostile { Uid = seen, Weapon = GetWeapon(seen) };
-                ent.Comp.Known.Add(told);
-            }
-
-            if (!told.Visible)
-            {
-                told.Position = _ai.Anchor(position);
-                told.PositionAt = now;
-            }
-
-            if (told.KnownUntil < now + ent.Comp.ThreatMemory)
-                told.KnownUntil = now + ent.Comp.ThreatMemory;
-        }
+            Recall(ent, seen, _ai.Anchor(position), now, now);
 
         if (aggro is { } attacker)
             _aggro.Claim(ent, attacker, AlertAggro, now + ent.Comp.ThreatMemory);

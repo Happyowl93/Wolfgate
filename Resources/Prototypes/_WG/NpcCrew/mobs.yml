@@ -27,7 +27,6 @@
       NavClimb: !type:Bool
         false
   - type: WGCrew
-  - type: WGCrewWeapon
 
 - type: entity
   abstract: true

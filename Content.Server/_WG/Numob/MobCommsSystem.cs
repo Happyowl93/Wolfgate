@@ -148,6 +148,8 @@ public sealed partial class MobCommsSystem : EntitySystem
         }
 
         _ai.Log(ent, MobDecisionKind.Report, position);
+        var sentEvent = new MobCommsSentEvent(hostile.Value, position, ent.Comp.Kind, _candidates.Count);
+        RaiseLocalEvent(ent, ref sentEvent);
     }
 
     /// <summary>Whether the ally is free to be sent: awake, not fighting, alerted, fleeing or surrendered.</summary>

@@ -76,11 +76,12 @@ public sealed partial class WGCrewTest
             var third = ConvoyCrew(deck, "WGCrewDeckhand", "hunt", new Vector2(3.5f, 1.5f));
             var hostile = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(22.5f)));
             var heard = STiming.CurTime + TimeSpan.FromSeconds(30);
-            foreach (var member in new[] { first, second, third })
-                SEntMan.GetComponent<WGCrewComponent>(member).RadioSightings[hostile] = heard;
-
             var weapons = Server.System<WGCrewWeaponSystem>();
             var senses = Server.System<MobSensesSystem>();
+            // A radio report tells each of them where it is.
+            foreach (var member in new[] { first, second, third })
+                senses.Report(member, hostile, keepUntil: heard);
+
             void Sense(EntityUid member) => senses.Refresh(member, SEntMan.GetComponent<MobSensesComponent>(member));
             Assert.That(weapons.CanSee(first, hostile), Is.False, "Precondition: nobody sees the hostile.");
             Assert.That(weapons.CanEngage(first, hostile), Is.True);
@@ -98,8 +99,8 @@ public sealed partial class WGCrewTest
             {
                 var crew = SEntMan.GetComponent<WGCrewComponent>(member);
                 crew.Skill = WGCrewSkill.Regular;
-                crew.RadioSightings.Clear();
-                crew.RadioSightings[other] = heard;
+                Server.System<NumobSystem>().ReapplyTraits(member);
+                senses.Report(member, other, keepUntil: heard);
                 SEntMan.GetComponent<MobSensesComponent>(member).Hostile = null;
             }
 

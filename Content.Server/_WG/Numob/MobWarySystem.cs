@@ -1,6 +1,7 @@
 using Content.Shared.Damage;
 using Content.Shared.Interaction.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Weapons.Melee;
@@ -10,7 +11,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Moves a wary mob between calm, uneasy, hold, flee and fight as hostiles or feared mobs close in.</summary>
+/// <summary>
+/// Moves a wary mob between calm, uneasy, hold, flee and fight. Its senses notice what it fears and keep the threat it
+/// watches; its flight is its morale's flee state, which follows <see cref="IsFleeing"/>.
+/// </summary>
 public sealed partial class MobWarySystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -29,7 +33,7 @@ public sealed partial class MobWarySystem : EntitySystem
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
 
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _nearby = new();
-    private readonly HashSet<Entity<MobWaryComponent>> _allies = new();
+    private readonly List<EntityUid> _targets = new();
 
     public override void Initialize()
     {
@@ -37,6 +41,29 @@ public sealed partial class MobWarySystem : EntitySystem
 
         SubscribeLocalEvent<MobWaryComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobWaryComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<MobWaryComponent, MobSenseHostilesEvent>(OnSenseHostiles);
+
+        // Steps on what the sense pass just saw.
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+    }
+
+    /// <summary>Steps each awake wary mob's state on its sense interval, so preconditions only read it.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobWaryComponent, ActiveNPCComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out var wary, out _, out var ai))
+        {
+            if (!ai.Live || now < wary.NextCheck)
+                continue;
+
+            var senses = _senses.Sense(uid);
+            wary.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+            Evaluate((uid, wary), senses, now);
+        }
     }
 
     private void OnShutdown(Entity<MobWaryComponent> ent, ref ComponentShutdown args)
@@ -60,40 +87,71 @@ public sealed partial class MobWarySystem : EntitySystem
         Startle(ent, origin, _transform.GetMapCoordinates(origin), true, true);
     }
 
-    /// <summary>Returns the mob's wary state, updating it when its sense interval is due.</summary>
+    /// <summary>
+    /// Has the senses track what the mob fears and the threat it watches, held so they are never picked to fight, and
+    /// holds every other known entity its faction is not hostile to: a wary mob fights only what it has claimed.
+    /// </summary>
+    private void OnSenseHostiles(Entity<MobWaryComponent> ent, ref MobSenseHostilesEvent args)
+    {
+        foreach (var entry in args.Known)
+        {
+            if (!args.Hostiles.Contains(entry.Uid))
+                args.Held.Add(entry.Uid);
+        }
+
+        if (ent.Comp.Fears.Count > 0)
+        {
+            _nearby.Clear();
+            _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(ent), ent.Comp.NoticeRange, _nearby);
+            foreach (var other in _nearby)
+            {
+                if (other.Owner != ent.Owner && _faction.IsMemberOfAny(other.AsNullable(), ent.Comp.Fears))
+                    Watch(other.Owner, args);
+            }
+        }
+
+        if (_senses.Sense(ent) is { Threat: { } threat } senses
+            && _timing.CurTime < senses.ThreatUntil
+            && !TerminatingOrDeleted(threat))
+            Watch(threat, args);
+    }
+
+    /// <summary>Adds the entity to the sense pass's candidates as held, unless its faction already makes it hostile.</summary>
+    private static void Watch(EntityUid uid, MobSenseHostilesEvent args)
+    {
+        if (args.Hostiles.Contains(uid))
+            return;
+
+        args.Hostiles.Add(uid);
+        args.Held.Add(uid);
+    }
+
+    /// <summary>The mob's wary state, as its last step left it. Reading it changes nothing.</summary>
     public MobWaryState GetState(EntityUid uid)
     {
-        if (!TryComp<MobWaryComponent>(uid, out var wary))
-            return MobWaryState.Calm;
+        return CompOrNull<MobWaryComponent>(uid)?.State ?? MobWaryState.Calm;
+    }
 
-        var now = _timing.CurTime;
-        if (now < wary.NextCheck)
-            return wary.State;
-
-        var senses = _senses.Sense(uid);
-        wary.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
-        Evaluate((uid, wary), senses, now);
-        return wary.State;
+    /// <summary>Whether the wary mob is running from its threat: its morale flees while this holds.</summary>
+    public bool IsFleeing(EntityUid uid)
+    {
+        return GetState(uid) == MobWaryState.Flee;
     }
 
     /// <summary>Gets where the threat was last seen, unless the mob is calm.</summary>
     public bool TryGetThreat(EntityUid uid, out MapCoordinates position)
     {
         position = MapCoordinates.Nullspace;
-        if (!TryComp<MobWaryComponent>(uid, out var wary) || wary.State == MobWaryState.Calm)
-            return false;
-
-        position = _ai.ToMap(wary.ThreatPosition);
-        return position.MapId != MapId.Nullspace;
+        return GetState(uid) != MobWaryState.Calm && _senses.TryGetThreatPosition(uid, out position);
     }
 
-    /// <summary>Sets the threat and either reacts to it or makes a calm mob uneasy.</summary>
+    /// <summary>Makes the entity, or the position alone, the mob's threat and either reacts or makes a calm mob uneasy.</summary>
     public void Startle(Entity<MobWaryComponent> ent, EntityUid? threat, MapCoordinates position, bool react, bool spread)
     {
         var now = _timing.CurTime;
-        ent.Comp.Threat = threat;
-        ent.Comp.ThreatPosition = _ai.Anchor(position);
-        ent.Comp.LastSeen = now;
+        // A bare position never displaces a threat the mob still tracks.
+        if (TryComp<MobSensesComponent>(ent, out var senses) && (threat != null || now >= senses.ThreatUntil))
+            _senses.SetThreat((ent, senses), threat, position, now + ent.Comp.HoldTime);
 
         if (react)
             React(ent, now, spread);
@@ -110,67 +168,26 @@ public sealed partial class MobWarySystem : EntitySystem
         var now = _timing.CurTime;
         wary.CorneredUntil = now + wary.FightTime;
         var own = _transform.GetMapCoordinates(uid);
-        var fight = wary.Threat is { } threat
-            && Exists(threat)
+        var fight = CurrentThreat(uid, now) is { } threat
             && HasComp<MeleeWeaponComponent>(uid)
             && (_transform.GetMapCoordinates(threat).Position - own.Position).Length() <= wary.PanicRange;
 
         Set((uid, wary), fight ? MobWaryState.Fight : MobWaryState.Hold, now, false);
     }
 
-    /// <summary>Finds the nearest visible threat or feared mob and steps the wary state.</summary>
+    /// <summary>Takes the nearest threat the last sense pass saw in notice range and steps the wary state.</summary>
     private void Evaluate(Entity<MobWaryComponent> ent, MobSensesComponent? senses, TimeSpan now)
     {
         var uid = ent.Owner;
         var wary = ent.Comp;
-        var own = _transform.GetMapCoordinates(uid);
-        var threshold = senses?.StealthThreshold ?? 0f;
-        EntityUid? seen = null;
-        var seenPosition = MapCoordinates.Nullspace;
-        var seenDistance = float.MaxValue;
+        var seen = Nearest(senses, wary.NoticeRange);
+        var seenPosition = seen != null ? _ai.ToMap(seen.Position) : MapCoordinates.Nullspace;
+        var seenDistance = seen?.Distance ?? float.MaxValue;
+        var react = wary.ReactRange * (_senses.IsRushed(uid) ? wary.RushScale : 1f);
 
-        if (wary.State != MobWaryState.Calm && wary.Threat is { } current && _mobState.IsAlive(current))
-            Consider(current);
-
-        if (wary.Fears.Count > 0)
+        if (seen != null && senses != null)
         {
-            _nearby.Clear();
-            _lookup.GetEntitiesInRange(own, wary.NoticeRange, _nearby);
-            foreach (var other in _nearby)
-            {
-                if (other.Owner != uid
-                    && other.Owner != wary.Threat
-                    && _faction.IsMemberOfAny(other.AsNullable(), wary.Fears)
-                    && _mobState.IsAlive(other))
-                    Consider(other);
-            }
-        }
-
-        if (senses is { Hostile: { } hostile, HostileVisible: true }
-            && senses.HostileDistance <= wary.NoticeRange
-            && senses.HostileDistance < seenDistance)
-        {
-            seen = hostile;
-            seenPosition = _ai.ToMap(senses.HostilePosition);
-            seenDistance = senses.HostileDistance;
-        }
-
-        var react = wary.ReactRange;
-        if (seen != null)
-        {
-            var elapsed = (float) (now - wary.SampleAt).TotalSeconds;
-            if (seen == wary.Threat
-                && senses != null
-                && elapsed > 0f
-                && elapsed <= senses.SenseInterval.TotalSeconds * 3
-                && (wary.SampleDistance - seenDistance) / elapsed >= senses.RushSpeed)
-                react *= wary.RushScale;
-
-            wary.Threat = seen;
-            wary.ThreatPosition = _ai.Anchor(seenPosition);
-            wary.LastSeen = now;
-            wary.SampleDistance = seenDistance;
-            wary.SampleAt = now;
+            _senses.SetThreat((uid, senses), seen.Uid, seenPosition, now + wary.HoldTime);
         }
         else if (wary.State == MobWaryState.Calm
                  && wary.Reaction == MobWaryReaction.Flee
@@ -187,7 +204,8 @@ public sealed partial class MobWarySystem : EntitySystem
             case MobWaryState.Uneasy:
                 if (seen == null)
                 {
-                    if (wary.State == MobWaryState.Uneasy && now - wary.LastSeen > (senses?.LostGap ?? DefaultInterval))
+                    if (wary.State == MobWaryState.Uneasy
+                        && now - LastSeen(uid, wary, senses) > (senses?.LostGap ?? DefaultInterval))
                         Set(ent, MobWaryState.Calm, now, false);
 
                     break;
@@ -198,33 +216,27 @@ public sealed partial class MobWarySystem : EntitySystem
                     && wary.State == MobWaryState.Uneasy
                     && now - wary.StateSince >= wary.Patience;
 
-                if (pressed && CanReact(ent, seen.Value, seenPosition, now))
+                if (pressed && CanReact(ent, seen.Uid, seenPosition, now))
                     React(ent, now, true);
                 else if (wary.State == MobWaryState.Calm)
                     Set(ent, MobWaryState.Uneasy, now, true);
 
                 break;
             case MobWaryState.Hold:
-                if (seen != null && seenDistance <= react && CanReact(ent, seen.Value, seenPosition, now))
+                if (seen != null && seenDistance <= react && CanReact(ent, seen.Uid, seenPosition, now))
                     React(ent, now, true);
                 else if (now - wary.StateSince >= wary.HoldTime)
                     Set(ent, seen != null ? MobWaryState.Uneasy : MobWaryState.Calm, now, false);
 
                 break;
             case MobWaryState.Flee:
-                var threatAt = _ai.ToMap(wary.ThreatPosition);
-                var away = seen != null
-                    ? seenDistance
-                    : threatAt.MapId == own.MapId
-                        ? (threatAt.Position - own.Position).Length()
-                        : float.MaxValue;
-
-                if (away >= wary.RunDistance || seen == null && now - wary.LastSeen > wary.HoldTime)
+                var away = seen != null ? seenDistance : ThreatDistance(uid);
+                if (away >= wary.RunDistance || seen == null && now - LastSeen(uid, wary, senses) > wary.HoldTime)
                     Set(ent, MobWaryState.Hold, now, false);
 
                 break;
             case MobWaryState.Fight:
-                if (wary.Aggroed is not { } target || !_mobState.IsAlive(target))
+                if (FightTarget(uid) is not { } target || !_mobState.IsAlive(target))
                 {
                     Set(ent, MobWaryState.Hold, now, false);
                     break;
@@ -238,33 +250,64 @@ public sealed partial class MobWarySystem : EntitySystem
                     break;
                 }
 
-                if (seen == null && now - wary.LastSeen > wary.HoldTime
+                if (seen == null && now - LastSeen(uid, wary, senses) > wary.HoldTime
                     || !TryComp(target, out TransformComponent? targetXform)
                     || !CanReact(ent, target, _transform.GetMapCoordinates(target, targetXform), now))
                     Set(ent, MobWaryState.Hold, now, false);
 
                 break;
         }
+    }
 
-        return;
+    /// <summary>The nearest known entity the last sense pass saw within the range, held ones included.</summary>
+    private static MobKnownHostile? Nearest(MobSensesComponent? senses, float range)
+    {
+        if (senses == null)
+            return null;
 
-        void Consider(EntityUid other)
+        MobKnownHostile? nearest = null;
+        foreach (var entry in senses.Known)
         {
-            var position = _transform.GetMapCoordinates(other);
-            if (position.MapId != own.MapId)
-                return;
-
-            var distance = (position.Position - own.Position).Length();
-            if (distance > wary.NoticeRange
-                || distance >= seenDistance
-                || !_senses.CanSee(own, position)
-                || _senses.IsStealthed(other, threshold))
-                return;
-
-            seen = other;
-            seenPosition = position;
-            seenDistance = distance;
+            if (entry.Visible && entry.Distance <= range && (nearest == null || entry.Distance < nearest.Distance))
+                nearest = entry;
         }
+
+        return nearest;
+    }
+
+    /// <summary>When the mob last saw its threat, or entered its state if later.</summary>
+    private TimeSpan LastSeen(EntityUid uid, MobWaryComponent wary, MobSensesComponent? senses)
+    {
+        var last = wary.StateSince;
+        if (senses?.Threat is { } threat && _senses.GetKnown(uid, threat) is { } known && known.LastSeen > last)
+            last = known.LastSeen;
+
+        return last;
+    }
+
+    /// <summary>The threat the mob's senses keep, while they keep it.</summary>
+    private EntityUid? CurrentThreat(EntityUid uid, TimeSpan now)
+    {
+        return _senses.Sense(uid) is { Threat: { } threat } senses && now < senses.ThreatUntil && Exists(threat)
+            ? threat
+            : null;
+    }
+
+    /// <summary>How far the mob is from where its threat was last seen.</summary>
+    private float ThreatDistance(EntityUid uid)
+    {
+        var own = _transform.GetMapCoordinates(uid);
+        return _senses.TryGetThreatPosition(uid, out var at) && at.MapId == own.MapId
+            ? (at.Position - own.Position).Length()
+            : float.MaxValue;
+    }
+
+    /// <summary>The target the mob claimed aggro on to fight.</summary>
+    private EntityUid? FightTarget(EntityUid uid)
+    {
+        _targets.Clear();
+        _aggro.GetTargets(uid, WaryAggro, _targets);
+        return _targets.Count > 0 ? _targets[0] : null;
     }
 
     /// <summary>Returns the mob to calm and drops the aggro it took.</summary>
@@ -274,7 +317,6 @@ public sealed partial class MobWarySystem : EntitySystem
             return;
 
         _aggro.ReleaseAll(uid, WaryAggro);
-        wary.Aggroed = null;
         wary.State = MobWaryState.Calm;
         wary.StateSince = _timing.CurTime;
     }
@@ -302,28 +344,25 @@ public sealed partial class MobWarySystem : EntitySystem
         Set(ent, now < ent.Comp.CorneredUntil ? MobWaryState.Hold : MobWaryState.Flee, now, spread);
     }
 
-    /// <summary>Changes the wary state, swaps aggro and spreads the change to allies when asked.</summary>
+    /// <summary>Changes the wary state, swaps aggro and warns allies through the senses when asked.</summary>
     private void Set(Entity<MobWaryComponent> ent, MobWaryState state, TimeSpan now, bool spread)
     {
         var wary = ent.Comp;
         if (wary.State == state)
             return;
 
-        if (wary.Aggroed is { } old)
-        {
-            _aggro.Release(ent.Owner, old, WaryAggro);
-            _senses.Forget(ent, old);
-            wary.Aggroed = null;
-        }
+        // Without the claim the target is no hostile of its faction, so the senses hold it and the fight ends.
+        if (wary.State == MobWaryState.Fight)
+            _aggro.ReleaseAll(ent.Owner, WaryAggro);
 
         wary.State = state;
         wary.StateSince = now;
-        _ai.Log(ent, MobDecisionKind.Wary, _ai.ToMap(wary.ThreatPosition), (float) state);
+        _ai.Log(ent, MobDecisionKind.Wary, _senses.TryGetThreatPosition(ent, out var at) ? at : null, (float) state);
 
         switch (state)
         {
             case MobWaryState.Calm:
-                wary.Threat = null;
+                _senses.ClearThreat(ent);
                 if (wary.Reaction == MobWaryReaction.Flee)
                     _senses.ClearAlert(ent);
 
@@ -336,39 +375,13 @@ public sealed partial class MobWarySystem : EntitySystem
 
                 break;
             case MobWaryState.Fight:
-                if (wary.Threat is { } threat && Exists(threat))
-                {
+                if (CurrentThreat(ent, now) is { } threat)
                     _aggro.Claim(ent.Owner, threat, WaryAggro);
-                    wary.Aggroed = threat;
-                }
 
                 break;
         }
 
         if (spread)
-            Spread(ent);
-    }
-
-    /// <summary>Startles allies in alert range that can see the mob and are in a calmer state.</summary>
-    private void Spread(Entity<MobWaryComponent> ent)
-    {
-        if (!TryComp<MobSensesComponent>(ent, out var senses) || senses.AlertRange <= 0f)
-            return;
-
-        var own = _transform.GetMapCoordinates(ent);
-        var react = ent.Comp.State != MobWaryState.Uneasy;
-        _allies.Clear();
-        _lookup.GetEntitiesInRange(own, senses.AlertRange, _allies);
-        foreach (var ally in _allies)
-        {
-            if (ally.Owner == ent.Owner
-                || ally.Comp.State >= ent.Comp.State
-                || !_mobState.IsAlive(ally)
-                || !_ai.IsAlly(ent.Owner, ally.Owner)
-                || !_senses.CanSee(_transform.GetMapCoordinates(ally), own))
-                continue;
-
-            Startle(ally, ent.Comp.Threat, _ai.ToMap(ent.Comp.ThreatPosition), react, false);
-        }
+            _senses.WarnAllies(ent, state != MobWaryState.Uneasy);
     }
 }

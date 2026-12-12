@@ -9,11 +9,16 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
-/// <summary>Picks the random path inside the leash that ends in the area visited longest ago.</summary>
+/// <summary>
+/// Picks the patrol point a module gives (<see cref="MobPatrolPointsEvent"/>), else the random path inside the leash
+/// that ends in the area visited longest ago.
+/// </summary>
 [NumobRequires(typeof(MobPatrolComponent))]
 public sealed partial class MobPickPatrolOperator : MobPointOperator
 {
     [Dependency] private IGameTiming _timing = default!;
+
+    private readonly List<EntityCoordinates> _points = new();
 
     /// <summary>How many random paths to try.</summary>
     [DataField]
@@ -27,6 +32,12 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        _points.Clear();
+        var given = new MobPatrolPointsEvent(_points);
+        EntManager.EventBus.RaiseLocalEvent(owner, ref given);
+        if (given.Handled)
+            return _points.Count == 0 ? (false, null) : Target(_points[0]);
+
         var patrol = EntManager.GetComponent<MobPatrolComponent>(owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
@@ -75,8 +86,12 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!EntManager.TryGetComponent<MobPatrolComponent>(owner, out var patrol)
-            || !blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var target, EntManager)
-            || !Tactics.TryGetArea(patrol, target, out var area))
+            || !blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var target, EntManager))
+            return;
+
+        var picked = new MobPatrolPickedEvent(target);
+        EntManager.EventBus.RaiseLocalEvent(owner, ref picked);
+        if (!Tactics.TryGetArea(patrol, target, out var area))
             return;
 
         var now = _timing.CurTime;

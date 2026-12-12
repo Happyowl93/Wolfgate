@@ -11,8 +11,10 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// The crew's rules of engagement over numob's senses: which hostiles a crewman fights, which he only covers and which
-/// he leaves be (<see cref="Assess"/>, applied in <see cref="WGCrewNumobSystem"/>). Numob notices, sees, tracks and
-/// picks the target; the crew's reads of it (<see cref="PickTarget"/>, <see cref="HasLiveThreat"/>) come from there.
+/// he leaves be (<see cref="Assess"/>, numob's <see cref="MobJudgeHostileEvent"/> answered in
+/// <see cref="WGCrewNumobSystem"/>). Rules of other modules, such as a boarding party's hold-fire (NpcIntents) or the
+/// Boss (ShipCommand), answer that event themselves. Numob notices, sees, tracks and picks the target; the crew's reads
+/// of it (<see cref="PickTarget"/>, <see cref="HasLiveThreat"/>) come from there.
 /// </summary>
 public sealed partial class WGCrewWeaponSystem
 {
@@ -20,9 +22,9 @@ public sealed partial class WGCrewWeaponSystem
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private Content.Server.Atmos.EntitySystems.AtmosphereSystem _atmos = default!;
     [Dependency] private SharedMapSystem _maps = default!;
-    [Dependency] private WGCrewEvaSystem _eva = default!;
+    [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private WGCrewStealthSystem _stealth = default!;
-    [Dependency] private WGCrewMusterSystem _muster = default!;
+    [Dependency] private MobSquadSystem _squads = default!;
     [Dependency] private Robust.Shared.Timing.IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _xformSystem = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -68,15 +70,18 @@ public sealed partial class WGCrewWeaponSystem
     /// <summary>Crew defend their assigned ship without pursuing targets across docking connections.</summary>
     public bool CanEngage(EntityUid uid, EntityUid target) => Assess(uid, target) == WGCrewEngage.Engage;
 
-    /// <summary>Whether the crewman fights a hostile, covers the approach to it unseen, or leaves it be.</summary>
+    /// <summary>
+    /// Whether the crewman fights a hostile, covers the approach to it unseen, or leaves it be, by the crew's own rules.
+    /// Other modules' rules come on top through <see cref="MobJudgeHostileEvent"/>.
+    /// </summary>
     public WGCrewEngage Assess(EntityUid uid, EntityUid target)
     {
         // Numob's rule: one who is down, out cold or has given up is no longer fought.
         if (TerminatingOrDeleted(target) || !_senses.IsFighting(target) || Transform(uid).GridUid is not { } grid)
             return WGCrewEngage.No;
 
-        // Someone it has finished with, or a boarding party's mark that has not hit it (NpcIntents).
-        if (_factions.IsIgnored(uid, target) || EntityManager.System<Content.Server._WG.NpcIntents.WGNpcIntentSystem>().HoldsFireOn(uid, target))
+        // Someone it has finished with.
+        if (_factions.IsIgnored(uid, target))
             return WGCrewEngage.No;
 
         if (HasComp<WGCrewNonLethalComponent>(uid) && CompOrNull<Content.Shared.Cuffs.Components.CuffableComponent>(target)?.CuffedHandCount > 0)
@@ -102,35 +107,39 @@ public sealed partial class WGCrewWeaponSystem
         if (away)
             return WGCrewEngage.No;
 
-        // Out of sight. Who of the crew goes looking is numob's squad's (MobSquadComponent.Hunters); the rest keep
-        // track of it and brace where they are. Nobody leaves good air to follow anyone into a spaced compartment,
-        // and nobody walks into a grenade's blast.
-        if (!attacked && !EntityManager.System<WGCrewCommsSystem>().Knows(uid, target))
+        // Out of sight. Only a hostile numob's memory holds (his own sighting, his squad's, a radio report) is followed.
+        // Who of the crew goes looking is numob's squad's (MobSquadComponent.Hunters); the rest keep track of it and
+        // brace where they are. Nobody leaves good air to follow anyone into a spaced compartment, and nobody walks
+        // into a grenade's blast.
+        if (!attacked && _senses.GetKnown(uid, target) == null)
             return WGCrewEngage.No;
         var hold = crew != null && MayBrace(uid, crew, target) ? WGCrewEngage.Brace : WGCrewEngage.No;
         // A mustered crew holds as one whatever each man's skill, and goes after the hostile only on the push.
-        var muster = _muster.Posture(uid);
-        if (muster != WGCrewMusterPosture.None)
+        var muster = _squads.GetRally(uid);
+        if (muster != MobSquadRallyPosture.None)
             hold = WGCrewEngage.Brace;
         if (crew is { Pursues: false } || HasAir(uid) && !HasAir(target) || _grenades.BlastHeld(target))
             return hold;
-        if (muster != WGCrewMusterPosture.None)
-            return muster == WGCrewMusterPosture.Push ? WGCrewEngage.Engage : hold;
+        if (muster != MobSquadRallyPosture.None)
+            return muster == MobSquadRallyPosture.Push ? WGCrewEngage.Engage : hold;
         // While his crew is mustered, a crewman outside the muster, at the helm or a gun, leaves the hunting to it.
-        if (crew != null && _muster.Stands(grid, crew.Group))
+        if (crew != null && _squads.IsRallying(new MobGroupKey(grid, WGCrewNumobSystem.GroupPrefix + crew.Group)))
             return RecentlyAttackedBy(uid, target) ? WGCrewEngage.Engage : hold;
 
         return WGCrewEngage.Engage;
     }
 
-    /// <summary>How long after an attack a crewman goes after an attacker he cannot see, whatever his crew's hunters.</summary>
-    private static readonly TimeSpan PursuitWindow = TimeSpan.FromSeconds(10);
-
-    /// <summary>Whether the target struck this crewman himself within the pursuit window; a crewmate's attack does not count.</summary>
+    /// <summary>
+    /// Whether the target struck this crewman himself lately, by numob's memory: his last attacker within its threat
+    /// memory, or a known hostile whose damage to him has not yet faded. A crewmate's attack does not count.
+    /// </summary>
     private bool RecentlyAttackedBy(EntityUid uid, EntityUid target)
     {
-        return TryComp<WGCrewComponent>(uid, out var crew) && crew.Struck.TryGetValue(target, out var at)
-               && _timing.CurTime < at + PursuitWindow;
+        if (_senses.Sense(uid) is not { } senses)
+            return false;
+
+        return senses.Threat == target && _timing.CurTime < senses.ThreatUntil
+               || _senses.GetKnown(uid, target) is { Damage: > 0f };
     }
 
     /// <summary>
@@ -186,7 +195,7 @@ public sealed partial class WGCrewWeaponSystem
             return false;
 
         var air = _atmos.GetTileMixture(grid, xform.MapUid, _maps.LocalToTile(grid, map, xform.Coordinates));
-        return air != null && WGCrewPlannerSystem.IsBreathable(air, air.Pressure);
+        return air != null && MobEvaSystem.IsBreathable(air, air.Pressure);
     }
 
     /// <summary>Station operators leave their job only to defend themselves against a personal attacker.</summary>

@@ -12,7 +12,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Works out each mob's morale and the state it leads to: steady, cover, regroup or flee.</summary>
+/// <summary>
+/// Works out each mob's morale and the state it leads to: steady, cover, regroup or flee. It owns fleeing: a squad rout,
+/// a hive withdrawal and a wary mob's flight (<see cref="MobWarySystem.IsFleeing"/>) all send the mob through its flee state.
+/// </summary>
 public sealed partial class MobMoraleSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -24,6 +27,8 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobHiveSystem _hive = default!;
+    [Dependency] private MobWarySystem _wary = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -34,9 +39,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     private const string SurrenderEmote = "WGNumobSurrender";
 
     private readonly HashSet<Entity<MobMoraleComponent>> _nearby = new();
-    private readonly HashSet<Entity<MobLeaderComponent>> _leaders = new();
     private float _deathRange;
-    private float _leaderRange;
 
     public override void Initialize()
     {
@@ -44,12 +47,14 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
         SubscribeLocalEvent<MobMoraleComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<MobLeaderComponent, ComponentStartup>(OnLeaderStartup);
+        SubscribeLocalEvent<MobLeaderComponent, ComponentShutdown>(OnLeaderShutdown);
         SubscribeLocalEvent<MobMoraleComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobMoraleComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobMoraleComponent, MobNearMissEvent>(OnNearMiss);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
 
         UpdatesAfter.Add(typeof(MobSensesSystem));
+        UpdatesAfter.Add(typeof(MobWarySystem));
     }
 
     /// <summary>Reassesses each awake mob's morale on its own clock, so preconditions only read the state.</summary>
@@ -70,9 +75,15 @@ public sealed partial class MobMoraleSystem : EntitySystem
         }
     }
 
+    /// <summary>Tracks a leader in its group, where the members it steadies look for it.</summary>
     private void OnLeaderStartup(Entity<MobLeaderComponent> ent, ref ComponentStartup args)
     {
-        _leaderRange = MathF.Max(_leaderRange, ent.Comp.Range);
+        _groups.Track(ent);
+    }
+
+    private void OnLeaderShutdown(Entity<MobLeaderComponent> ent, ref ComponentShutdown args)
+    {
+        _groups.Untrack(ent);
     }
 
     private void OnStartup(Entity<MobMoraleComponent> ent, ref ComponentStartup args)
@@ -91,7 +102,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             return;
 
         AddSuppression(ent.Comp, ent.Comp.DamageGain);
-        if (ent.Comp.State >= MobMoraleState.Flee && !ent.Comp.LastStand)
+        if (ent.Comp.State >= MobMoraleState.Flee && !ent.Comp.LastStand && ent.Comp.LastStandHits > 0)
             CountLastStandHit(ent);
     }
 
@@ -237,29 +248,29 @@ public sealed partial class MobMoraleSystem : EntitySystem
         return morale.DeathPenalty * Math.Clamp(left, 0f, 1f);
     }
 
-    /// <summary>The largest steady bonus of a living friendly leader in range.</summary>
+    /// <summary>The largest steady bonus of a living leader of the mob's group in range.</summary>
     private float GetSteady(EntityUid uid)
     {
-        if (_leaderRange <= 0f)
+        if (!_groups.TryGetKey(uid, out var key))
             return 0f;
 
         var steady = 0f;
         var own = _transform.GetMapCoordinates(uid);
-        _leaders.Clear();
-        _lookup.GetEntitiesInRange(own, _leaderRange, _leaders);
-        foreach (var (other, leader) in _leaders)
+        foreach (var other in _groups.Members(key))
         {
             if (other == uid
+                || !TryComp<MobLeaderComponent>(other, out var leader)
                 || leader.Steady <= steady
-                || (_transform.GetMapCoordinates(other).Position - own.Position).Length() > leader.Range
-                || !_mobState.IsAlive(other)
-                || !_ai.IsAlly(uid, other))
+                || !_mobState.IsAlive(other))
+                continue;
+
+            var at = _transform.GetMapCoordinates(other);
+            if (at.MapId != own.MapId || (at.Position - own.Position).Length() > leader.Range)
                 continue;
 
             steady = leader.Steady;
         }
 
-        _leaders.Clear();
         return steady;
     }
 
@@ -371,7 +382,8 @@ public sealed partial class MobMoraleSystem : EntitySystem
         else if (now >= morale.RallyUntil
             && (morale.FleeBelow > 0f && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
                 || _squad.IsRouting(uid)
-                || _hive.WantsWithdraw(uid)))
+                || _hive.WantsWithdraw(uid)
+                || _wary.IsFleeing(uid)))
             desired = MobMoraleState.Flee;
         else if (allies > 0
             && morale.RegroupBelow > 0f

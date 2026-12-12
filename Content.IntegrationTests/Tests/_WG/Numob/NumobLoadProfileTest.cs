@@ -46,6 +46,8 @@ public sealed class NumobLoadProfileTest
     [TestCase(25, true)]
     [TestCase(50, true)]
     [TestCase(100, true)]
+    [TestCase(200, false)]
+    [TestCase(200, true)]
     public async Task ProfileMobs(int count, bool fight)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
@@ -77,12 +79,14 @@ public sealed class NumobLoadProfileTest
             godmode.EnableGodmode(player);
             server.PlayerMan.SetAttachedEntity(pair.Player!, player);
 
-            // Two blocks five abreast, 16 tiles apart: in sight of each other when they fight.
+            // Two blocks 16 tiles apart, in sight of each other when they fight; ten abreast past 100 mobs, so every mob
+            // stays on the deck and within the player's wake range.
+            var abreast = count > 100 ? 10 : 5;
             for (var i = 0; i < count; i++)
             {
                 var side = i % 2;
                 var rank = i / 2;
-                var tile = new Vector2(side == 0 ? -8 - rank % 5 : 8 + rank % 5, rank / 5 * 2 - Height / 2 + 2);
+                var tile = new Vector2(side == 0 ? -8 - rank % abreast : 8 + rank % abreast, rank / abreast * 2 - Height / 2 + 2);
                 var mob = entMan.SpawnEntity(Mob, new EntityCoordinates(map.Grid, tile + new Vector2(0.5f, 0.5f)));
                 entMan.AddComponent<NumobComponent>(mob);
                 if (fight)

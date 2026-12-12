@@ -3,9 +3,10 @@
 Numob replaces simple mob behaviour with a modular system. A mob with `Numob` runs its family's root task, by default
 `WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
 flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
-`wg.npc.numob_convert` (off by default) converts simple mobs of a family marked `convert` as they spawn. Admins read
-a mob with `numob <uid>` and the `wg.npc.numob_overlay` client cvar. The guide and glossary are in
-`Docs/_WG/Numob/README.md`. `MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises
+`wg.npc.numob_convert` (on by default, the kill switch) converts simple mobs of a family marked `convert` as they
+spawn; `wg.npc.numob` is read at spawn only, and families with `always` (Crew, Traders) run numob either way. A mob's
+family is picked again when its factions change (`NpcFactionsChangedEvent`). Admins read a mob with `numob <uid>`
+and the `wg.npc.numob_overlay` client cvar. The guide and glossary are in `Docs/_WG/Numob/README.md`. `MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises
 `MobGunHeardEvent` broadcast, which the Remade director listens to, since only one system may subscribe to it. Fauna
 projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent` (`Content.Server/_WG/Fauna`),
 which numob cancels when an ally is in the line. Animals and humanoids stay off hazard tiles (the `mobHazardSet`
@@ -19,9 +20,14 @@ weapon now smash obstacles too. Developers edit the trees and family roots in th
 local editor `Tools/_WG/Numob/editor/serve.py`, which also opens every other module's HTN trees. The errand nodes
 (`HTN/PrimitiveTasks/Operators/Errands`, `MobErrandSystem`: find a thing, pick it up, use it on something, sit, vend,
 eat, wait) are for any NPC; ship crews build their breaks and tidying from them. Directors and other systems command
-a numob mob through `MobCommandSystem` (move, retreat, hold, follow, attack, stand down), each command with an issuer
-and an optional time limit; roots read it with `MobCommandPrecondition`. Ship crews are numob mobs of the `Crew`
-family on their own root, fighting through the shared `WGNumobCombatCompound`. Points a mob remembers are stored
+an HTN mob through `MobCommandSystem` (move, retreat, hold, follow, attack, stand down), each command with an issuer
+and an optional time limit, if its root carries the command branches (`TakesCommands`); roots read it with
+`MobCommandPrecondition`. A mob's knowledge of hostiles is its senses' `Known`: other modules tell it of one only
+through `MobSensesSystem.Report`, and judge its candidates through the broadcast `MobJudgeHostileEvent` on a mob with
+`MobRules` (Engage, Hold or Ignore, the strictest wins); families also feud through `hostileTo`, `alliedWith` and
+`spares`. Ship crews are numob mobs of the `Crew` family on their own root, fighting through the shared
+`WGNumobCombatCompound`, with numob's draw and holster, overwatch, EVA, calm treatment and rally retreat; killable
+traders are the `Traders` family, run off by numob's wary and morale states. Points a mob remembers are stored
 relative to the grid under them (`NumobSystem.Anchor`), so they move and turn with a ship without any per-tick update.
 
 Ported from the `numob` branch of Wayfarer (wayfarer-14) by TheSlapper. The branch was never published, so it has no
@@ -41,7 +47,6 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobAdvanceAllowedPrecondition.cs`](HTN/Preconditions/MobAdvanceAllowedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobChancePrecondition.cs`](HTN/Preconditions/MobChancePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobCommandPrecondition.cs`](HTN/Preconditions/MobCommandPrecondition.cs)
-- [`Content.Server/_WG/Numob/HTN/Preconditions/MobCooldownPrecondition.cs`](HTN/Preconditions/MobCooldownPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobDormantPrecondition.cs`](HTN/Preconditions/MobDormantPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobFireBlockedPrecondition.cs`](HTN/Preconditions/MobFireBlockedPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobGunReadyPrecondition.cs`](HTN/Preconditions/MobGunReadyPrecondition.cs)
@@ -63,6 +68,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobNeedsCoverPrecondition.cs`](HTN/Preconditions/MobNeedsCoverPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobOnGuardPrecondition.cs`](HTN/Preconditions/MobOnGuardPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobPackPrecondition.cs`](HTN/Preconditions/MobPackPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobRallyPrecondition.cs`](HTN/Preconditions/MobRallyPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobRefillPrecondition.cs`](HTN/Preconditions/MobRefillPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobReloadPrecondition.cs`](HTN/Preconditions/MobReloadPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobSearchPrecondition.cs`](HTN/Preconditions/MobSearchPrecondition.cs)
@@ -89,23 +95,26 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobWaitOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobWaitOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs`](HTN/PrimitiveTasks/Operators/MeleeFootworkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/MobClaimAdvanceOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobConjureTreatOperator.cs`](HTN/PrimitiveTasks/Operators/MobConjureTreatOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobDrawWeaponOperator.cs`](HTN/PrimitiveTasks/Operators/MobDrawWeaponOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindAmmoOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemBaseOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemBaseOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs`](HTN/PrimitiveTasks/Operators/MobGrenadeOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobHolsterWeaponOperator.cs`](HTN/PrimitiveTasks/Operators/MobHolsterWeaponOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobInjectSelfOperator.cs`](HTN/PrimitiveTasks/Operators/MobInjectSelfOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobJobStepOperator.cs`](HTN/PrimitiveTasks/Operators/MobJobStepOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs`](HTN/PrimitiveTasks/Operators/MobJoinSearchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobOperator.cs`](HTN/PrimitiveTasks/Operators/MobOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobOverwatchOperator.cs`](HTN/PrimitiveTasks/Operators/MobOverwatchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobPickTargetOperator.cs`](HTN/PrimitiveTasks/Operators/MobPickTargetOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobRefillOperator.cs`](HTN/PrimitiveTasks/Operators/MobRefillOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobReloadOperator.cs`](HTN/PrimitiveTasks/Operators/MobReloadOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobResistFireOperator.cs`](HTN/PrimitiveTasks/Operators/MobResistFireOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobShadowOperator.cs`](HTN/PrimitiveTasks/Operators/MobShadowOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobStandFireOperator.cs`](HTN/PrimitiveTasks/Operators/MobStandFireOperator.cs)
-- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobStartCooldownOperator.cs`](HTN/PrimitiveTasks/Operators/MobStartCooldownOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobStowGunOperator.cs`](HTN/PrimitiveTasks/Operators/MobStowGunOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobSuppressOperator.cs`](HTN/PrimitiveTasks/Operators/MobSuppressOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs)
@@ -113,7 +122,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs`](HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobWaitSlotOperator.cs`](HTN/PrimitiveTasks/Operators/MobWaitSlotOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobCoverPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobCoverPointOperator.cs)
-- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobFacingOperators.cs`](HTN/PrimitiveTasks/Operators/Points/MobFacingOperators.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobFaceOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobFaceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickAdvanceOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickAdvanceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickBoltOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickBoltOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickCommandPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickCommandPointOperator.cs)
@@ -124,8 +133,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickJobGoalOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickJobGoalOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickLurkOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickLurkOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickPatrolOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickPatrolOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickRallyPlaceOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickRallyPlaceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs)
-- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickReturnOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickReturnOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickSearchOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickSearchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs)
@@ -151,6 +160,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobDormantSystem.cs`](MobDormantSystem.cs)
 - [`Content.Server/_WG/Numob/MobEngageRangeComponent.cs`](MobEngageRangeComponent.cs)
 - [`Content.Server/_WG/Numob/MobErrandSystem.cs`](MobErrandSystem.cs)
+- [`Content.Server/_WG/Numob/MobEvaComponent.cs`](MobEvaComponent.cs)
+- [`Content.Server/_WG/Numob/MobEvaSystem.cs`](MobEvaSystem.cs)
 - [`Content.Server/_WG/Numob/MobFamilyPrototype.cs`](MobFamilyPrototype.cs)
 - [`Content.Server/_WG/Numob/MobFamilySystem.cs`](MobFamilySystem.cs)
 - [`Content.Server/_WG/Numob/MobFlankComponent.cs`](MobFlankComponent.cs)
@@ -169,6 +180,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobHiveSystem.cs`](MobHiveSystem.cs)
 - [`Content.Server/_WG/Numob/MobInventoryComponent.cs`](MobInventoryComponent.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.cs`](MobInventorySystem.cs)
+- [`Content.Server/_WG/Numob/MobInventorySystem.Draw.cs`](MobInventorySystem.Draw.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Guns.cs`](MobInventorySystem.Guns.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Hands.cs`](MobInventorySystem.Hands.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Kit.cs`](MobInventorySystem.Kit.cs)
@@ -184,9 +196,13 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobMeleeFootworkComponent.cs`](MobMeleeFootworkComponent.cs)
 - [`Content.Server/_WG/Numob/MobMoraleComponent.cs`](MobMoraleComponent.cs)
 - [`Content.Server/_WG/Numob/MobMoraleSystem.cs`](MobMoraleSystem.cs)
+- [`Content.Server/_WG/Numob/MobOverwatchComponent.cs`](MobOverwatchComponent.cs)
+- [`Content.Server/_WG/Numob/MobOverwatchSystem.cs`](MobOverwatchSystem.cs)
 - [`Content.Server/_WG/Numob/MobPackComponent.cs`](MobPackComponent.cs)
 - [`Content.Server/_WG/Numob/MobPackSystem.cs`](MobPackSystem.cs)
 - [`Content.Server/_WG/Numob/MobPatrolComponent.cs`](MobPatrolComponent.cs)
+- [`Content.Server/_WG/Numob/MobPatrolEvents.cs`](MobPatrolEvents.cs)
+- [`Content.Server/_WG/Numob/MobRulesComponent.cs`](MobRulesComponent.cs)
 - [`Content.Server/_WG/Numob/MobSearchComponent.cs`](MobSearchComponent.cs)
 - [`Content.Server/_WG/Numob/MobSearchSystem.cs`](MobSearchSystem.cs)
 - [`Content.Server/_WG/Numob/MobSensesComponent.cs`](MobSensesComponent.cs)
@@ -200,15 +216,19 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobSquadSystem.cs`](MobSquadSystem.cs)
 - [`Content.Server/_WG/Numob/MobSquadSystem.Groups.cs`](MobSquadSystem.Groups.cs)
 - [`Content.Server/_WG/Numob/MobSquadSystem.Orders.cs`](MobSquadSystem.Orders.cs)
+- [`Content.Server/_WG/Numob/MobSquadSystem.Rally.cs`](MobSquadSystem.Rally.cs)
 - [`Content.Server/_WG/Numob/MobTacticsSystem.Cover.cs`](MobTacticsSystem.Cover.cs)
 - [`Content.Server/_WG/Numob/MobTacticsSystem.cs`](MobTacticsSystem.cs)
 - [`Content.Server/_WG/Numob/MobTraitPrototype.cs`](MobTraitPrototype.cs)
+- [`Content.Server/_WG/Numob/MobUtilityConsideration.cs`](MobUtilityConsideration.cs)
 - [`Content.Server/_WG/Numob/MobWaryComponent.cs`](MobWaryComponent.cs)
 - [`Content.Server/_WG/Numob/MobWarySystem.cs`](MobWarySystem.cs)
 - [`Content.Server/_WG/Numob/MobWeaponKitPrototype.cs`](MobWeaponKitPrototype.cs)
 - [`Content.Server/_WG/Numob/MobWindowCareComponent.cs`](MobWindowCareComponent.cs)
 - [`Content.Server/_WG/Numob/MobWindowCareSystem.cs`](MobWindowCareSystem.cs)
 - [`Content.Server/_WG/Numob/NPCCombatSystem.Numob.cs`](NPCCombatSystem.Numob.cs)
+- [`Content.Server/_WG/Numob/NPCStayAwakeEvent.cs`](NPCStayAwakeEvent.cs)
+- [`Content.Server/_WG/Numob/NPCSystem.Sleep.cs`](NPCSystem.Sleep.cs)
 - [`Content.Server/_WG/Numob/NumobCommand.cs`](NumobCommand.cs)
 - [`Content.Server/_WG/Numob/NumobComponent.cs`](NumobComponent.cs)
 - [`Content.Server/_WG/Numob/NumobConvertMapComponent.cs`](NumobConvertMapComponent.cs)
@@ -234,6 +254,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.Shared/_WG/Numob/MobFootstepEvent.cs`](../../../Content.Shared/_WG/Numob/MobFootstepEvent.cs)
 - [`Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs`](../../../Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs)
+- [`Content.Shared/_WG/Numob/NpcFactionsChangedEvent.cs`](../../../Content.Shared/_WG/Numob/NpcFactionsChangedEvent.cs)
 - [`Content.Shared/_WG/Numob/NumobDebugEvents.cs`](../../../Content.Shared/_WG/Numob/NumobDebugEvents.cs)
 
 ### Client
@@ -246,11 +267,14 @@ source commit or PR. Code AGPL-3.0, no assets.
 
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobAggroTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobAggroTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobCommandTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/MobJobGoalTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobJobGoalTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/MobJobTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobAnchorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobAnchorTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobBehaviourTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobBehaviourTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobCommsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobCommsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobCoverTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobCoverTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobFamilyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobFamilyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobGroupTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGroupTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobHazardTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobHazardTest.cs)
@@ -261,6 +285,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobLoadProfileTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobMoraleTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobReachTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobRejoinTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobRejoinTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSchemaTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSensesTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobSquadTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobSquadTest.cs)
@@ -353,9 +378,12 @@ source commit or PR. Code AGPL-3.0, no assets.
   - attack with the weapon the component is on, a held one failed the owner check
   - mobs with window care don't smash a window that would vent the room
   - attack with the weapon the component is on
+- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs): a module, such as a ship crew with work, or a helm on autopilot keeps the NPC thinking with no player near.
+- [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): a module's own considerations score themselves
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): mobs hear sprinting footsteps
 - [`Content.Shared/NPC/PathfindingBreadcrumb.cs`](../../../Content.Shared/NPC/PathfindingBreadcrumb.cs)
   - a hazard tile is still open floor, only numob's routes avoid it
   - an anchored hazard such as lava stands here; it costs more only for paths that ask to avoid it.
+- [`Content.Shared/NPC/Systems/NpcFactionSystem.cs`](../../../Content.Shared/NPC/Systems/NpcFactionSystem.cs): lets numob pick a mob's family again when its factions change
 
 <!-- WOLFGATE-GENERATED END -->

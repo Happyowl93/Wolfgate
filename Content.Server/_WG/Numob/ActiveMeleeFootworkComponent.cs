@@ -11,4 +11,8 @@ public sealed partial class ActiveMeleeFootworkComponent : Component
     /// <summary>When the mob next picks a side to circle.</summary>
     [ViewVariables]
     public TimeSpan NextFlip;
+
+    /// <summary>The mob stands facing its target after a swing until this time.</summary>
+    [ViewVariables]
+    public TimeSpan HoldUntil;
 }

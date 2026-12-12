@@ -22,13 +22,11 @@ public sealed partial class WGCrewComponent : Component
     public Dictionary<string, TimeSpan> SpokenActions = new();
     public TimeSpan NextReport;
     public TimeSpan NextPatrol;
-    public Dictionary<EntityUid, TimeSpan> RadioSightings = new();
 
-    /// <summary>Where and when each of <see cref="RadioSightings"/> was seen by the crewman who reported it.</summary>
-    [ViewVariables]
-    public Dictionary<EntityUid, (EntityCoordinates At, TimeSpan When)> RadioSightingsAt = new();
-
-    /// <summary>When each attacker last struck this crewman himself; only a fresh blow sends him after someone unseen.</summary>
+    /// <summary>
+    /// When each attacker last struck this crewman himself, kept a short while for kill credit, campaigns and a
+    /// bartender's grudge. His AI reads attackers from numob's memory (<c>MobSensesComponent</c>), never from here.
+    /// </summary>
     [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> Struck = new();
 

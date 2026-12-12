@@ -6,7 +6,7 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobPackComponent : Component
 {
-    /// <summary>Allies that must be in their slots before the pack attacks.</summary>
+    /// <summary>Pack members of the mob's group that must be in their slots before the pack attacks.</summary>
     [DataField]
     public int MinAllies = 2;
 

@@ -2,8 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
-using Content.Server._WG.NpcCrew.Systems;
-using Content.Server._WG.Waypoints;
+using Content.Server._WG.Numob;
 using Content.Shared.Ghost;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
@@ -16,9 +15,6 @@ namespace Content.Server.NPC.Systems;
 
 public sealed partial class NPCSystem
 {
-    [Dependency] private WGCrewSleepSystem _wgCrewSleep = default!;
-    [Dependency] private WGWaypointSystem _wgWaypoints = default!;
-
     // Window over which one sleep/wake pass is spread (30 tps x 2 s).
     private const int SleepPassTicks = 60;
     private const float SleepStatsLogInterval = 10f;
@@ -96,6 +92,17 @@ public sealed partial class NPCSystem
         }
     }
 
+    /// <summary>
+    /// Whether the NPC must keep thinking whatever the distance to the nearest player: a module answers
+    /// <see cref="NPCStayAwakeEvent"/>, as a crew with work or a helm on autopilot does.
+    /// </summary>
+    private bool WgStaysAwake(EntityUid npcUid, HTNComponent htn)
+    {
+        var ev = new NPCStayAwakeEvent(htn);
+        RaiseLocalEvent(npcUid, ref ev);
+        return ev.StaysAwake;
+    }
+
     private void WgCheckSleep(EntityUid npcUid)
     {
         if (!TryComp<HTNComponent>(npcUid, out var htn) || !TryComp(npcUid, out TransformComponent? npcTransform))
@@ -108,8 +115,7 @@ public sealed partial class NPCSystem
         if (_mobState.IsIncapacitated(npcUid))
             return;
 
-        var hasNearbyPlayer = _wgCrewSleep.StaysAwake(npcUid);
-        hasNearbyPlayer |= _wgWaypoints.AutopilotEngaged(npcUid, htn);
+        var hasNearbyPlayer = WgStaysAwake(npcUid, htn);
 
         var minDistance = htn.SleepPlayerCheckRangeOverride ?? _playerPauseDistance;
         if (htn.SleepMaxGridSpeed is { } ms

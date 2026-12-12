@@ -1,5 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -11,13 +12,13 @@ namespace Content.Server._WG.NpcCrew.HTN;
 [NumobRequires(typeof(WGCrewComponent))]
 public sealed partial class WGCrewStationsOperator : HTNOperator
 {
-    private WGCrewWeaponSystem _weapons = default!;
+    private MobInventorySystem _inventory = default!;
     private WGCrewReadinessSystem _readiness = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _weapons = sysManager.GetEntitySystem<WGCrewWeaponSystem>();
+        _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
         _readiness = sysManager.GetEntitySystem<WGCrewReadinessSystem>();
     }
 
@@ -25,9 +26,9 @@ public sealed partial class WGCrewStationsOperator : HTNOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (_readiness.StandsToArms(owner))
-            _weapons.TryDraw(owner);
+            _inventory.TryDraw(owner);
         else
-            _weapons.TryHolster(owner);
+            _inventory.TryHolster(owner);
         return HTNOperatorStatus.Finished;
     }
 }

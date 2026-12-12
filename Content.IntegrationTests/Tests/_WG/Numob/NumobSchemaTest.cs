@@ -39,10 +39,7 @@ public sealed class NumobSchemaTest
     // Operators that fill their key fields rather than read them, by name prefix.
     private static readonly string[] Writers =
     {
-        "Pick", "MobPick", "MobFace", "MobFind", "Set", "Add", "Random", "MobStartCooldown",
-
-        // Suppression under an order starts its own timer under its key.
-        "MobSuppress",
+        "Pick", "MobPick", "MobFace", "MobFind", "Set", "Add", "Random",
     };
 
     [Test]

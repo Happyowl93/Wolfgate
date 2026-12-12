@@ -186,7 +186,7 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public TimeSpan GuardUntil;
 
-    /// <summary>How long the mob keeps tracking an unseen hostile's real position.</summary>
+    /// <summary>How long after it last sensed a hostile itself the mob keeps tracking its real position.</summary>
     [DataField]
     public TimeSpan Intuition = TimeSpan.FromSeconds(3);
 
@@ -258,11 +258,11 @@ public sealed partial class MobSensesComponent : Component
     [ViewVariables]
     public bool LostCalled;
 
-    /// <summary>Who last attacked the mob.</summary>
+    /// <summary>Who last attacked the mob, or for a wary mob what it watches or runs from; null for a bare position.</summary>
     [ViewVariables]
     public EntityUid? Threat;
 
-    /// <summary>Where the last attacker was when it attacked.</summary>
+    /// <summary>Where the threat was when it attacked, or when the wary mob last saw it.</summary>
     [ViewVariables]
     public EntityCoordinates ThreatPosition = EntityCoordinates.Invalid;
 
@@ -380,6 +380,9 @@ public sealed class MobKnownHostile
 
     /// <summary>When the hostile was last seen. Zero if never.</summary>
     public TimeSpan LastSeen;
+
+    /// <summary>When the mob itself last sensed the hostile, by seeing it or being struck by it. Zero if never.</summary>
+    public TimeSpan SensedAt;
 
     /// <summary>When the mob first knew of the hostile.</summary>
     public TimeSpan NoticedAt;

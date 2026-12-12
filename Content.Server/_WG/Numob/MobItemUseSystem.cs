@@ -17,6 +17,9 @@ using Content.Server.Medical.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Atmos.Components;
+using Content.Server.Medical;
+using Content.Shared._Onyx.Wounds;
+using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -27,6 +30,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private HealingSystem _healing = default!;
+    [Dependency] private WoundHealingSystem _woundHealing = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobErrandSystem _errands = default!;
@@ -37,6 +42,9 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly HashSet<Entity<ItemComponent>> _items = new();
+
+    /// <summary>One of each conjured medicine, kept off the map (<see cref="MobItemUseComponent.ConjureTreatment"/>).</summary>
+    private readonly Dictionary<EntProtoId, EntityUid> _conjured = new();
 
     public override void Initialize()
     {
@@ -259,11 +267,47 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return TryComp<MobItemUseComponent>(uid, out var comp) && comp.Treats && _timing.CurTime >= comp.NextTreat;
     }
 
-    /// <summary>Starts the mob's treat gap after it treated its own wounds.</summary>
-    public void Treated(EntityUid uid)
+    /// <summary>Whether the mob may treat its own wounds out of a fight now: it does so and its calm gap has passed.</summary>
+    public bool MayTreatCalm(EntityUid uid)
     {
-        if (TryComp<MobItemUseComponent>(uid, out var comp))
+        return TryComp<MobItemUseComponent>(uid, out var comp) && comp.TreatsCalm && _timing.CurTime >= comp.NextCalmTreat;
+    }
+
+    /// <summary>Starts the mob's treat gap after it treated its own wounds, or its calm gap for a calm treatment.</summary>
+    public void Treated(EntityUid uid, bool calm = false)
+    {
+        if (!TryComp<MobItemUseComponent>(uid, out var comp))
+            return;
+
+        if (calm)
+            comp.NextCalmTreat = _timing.CurTime + comp.CalmTreatGap;
+        else
             comp.NextTreat = _timing.CurTime + comp.TreatGap;
+    }
+
+    /// <summary>
+    /// The conjure cheat (<see cref="MobItemUseComponent.ConjureTreatment"/>): treats the mob's wounds with the first
+    /// conjured medicine that helps, and starts its calm gap. False when none helped.
+    /// </summary>
+    public bool ConjureTreatment(EntityUid uid)
+    {
+        if (!TryComp<MobItemUseComponent>(uid, out var comp) || !TryComp<DamageableComponent>(uid, out var damageable))
+            return false;
+
+        Treated(uid, calm: true);
+        foreach (var id in comp.ConjureTreatment)
+        {
+            if (!_conjured.TryGetValue(id, out var supply) || TerminatingOrDeleted(supply))
+                _conjured[id] = supply = Spawn(id, MapCoordinates.Nullspace);
+
+            if (!TryComp<HealingComponent>(supply, out var healing) || !_healing.IsWoundDamaged((uid, damageable), healing, null))
+                continue;
+
+            _woundHealing.TryApplyHealing(uid, null, (supply, healing), uid, out _, out _);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Makes the mob skip the item for its reject time.</summary>

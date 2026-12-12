@@ -64,7 +64,7 @@ only couplings, and they are events.
  Crew core ──selects──> Pilot duty ──raises WGHelm*/WGOrders* events──> Radio duty
      │                      ▲                                            ▲
      ├──alert events───> Crew alert (optional)      Ship events (dock, FTL, hull hits, crew down)
-     └──fight branch──> Weapons (draw, reload, holster)
+     └──fight branch──> Numob (senses, rules, combat, draw, reload, holster)
  Access & doors: a marked pathfinding edit, used by everything that walks.
 ```
 
@@ -74,23 +74,25 @@ only couplings, and they are events.
 return to, usually a map marker), `Group` (string; everyone on a ship with the same group is one crew), `Role` (for
 radio lines and events: Captain, Pilot, RadioOperator, Deckhand...), `Engagement`:
 
-- `OnSight`: fights anyone its faction is hostile to or that the crew alert hands it. Deckhands and marines.
+- `OnSight`: fights anyone its faction is hostile to or that its numob senses know of and its rules allow.
+  Deckhands and marines.
 - `WhenAttacked`: fights only whoever damages it. The fight branch is gated by `WGCrewMayFightPrecondition`, which
   for these crew is true only while `NPCRetaliation` still remembers an attack, and the crew alert skips them. The
   faction stays whatever the ship's is, so friendly turrets stay friendly; a neutral faction would have made every
-  default-hostile faction shoot the pilot. `attackMemoryLength` is 60 s rather than Frontier's 10 so a fight is
-  finished, not flickered. Pilots and radio operators.
+  default-hostile faction shoot the pilot. `attackMemoryLength` is Frontier's 10 s for most crew and 60 s for the
+  medics and the bartender. Pilots and radio operators.
 
 `WGCrewSystem` writes the blackboard keys on map init and when they change, raises `WGCrewDutyChangedEvent`, and on
 `MobStateChangedEvent` raises `WGCrewMemberDownEvent(group, role, dead)` for anyone who cares (the radio operator, the
-alert system, RES).
+crew's rally, campaigns, RES).
 
-HTN root `WGCrewCompound`:
+HTN root `WGCrewCompound`, in numob's layer order (see 2):
 
-1. Fight: `WGDrawWeaponOperator`, then `RangedCombatCompound`, then `MeleeCombatCompound` (unchanged upstream).
-2. One branch per duty, each gated by `KeyEqualsPrecondition WGCrewDuty == <Duty>`, whose first task is
-   `WGHolsterWeaponOperator` (a no-op when nothing is drawn), then that duty's compound.
-3. `IdleCompound`, with `IdleRange` small so idle crew drift around their post rather than the ship.
+1. Fight: numob's hazard and command layers, rearming, then `MobDrawWeaponOperator` and numob's
+   `WGNumobCombatCompound`; then a command's move or hold, the squad's rally and overwatch on a held hostile.
+2. One branch per duty (the medic, kit, jobs, battle stations, breaks, the way back, then `WGCrewDutyCompound` by
+   `WGCrewDuty`), whose first task is `MobHolsterWeaponOperator` (a no-op when nothing is drawn).
+3. Idle at the post, from the duty compound.
 
 Rules every duty compound follows: its operators' `Shutdown` undoes whatever the operator holds (helm, a UI, an
 anchor), it must be restartable from any state (Jeff might be anywhere when combat ends), and it never sets the
@@ -109,34 +111,58 @@ mob cleanup only removes mobs far from any grid and player, so bodies aboard are
 nobody else's; RES counts crew losses toward "derelict". Critical is the same as dead for everything above except the
 event flag; a downed crewman is out of the fight and, without someone treating him, dies within minutes.
 
-### 2. Weapons and loadouts
+### 2. Weapons, loadouts and combat
 
 Crew spawn with a real `Loadout` (`StartingGear`): uniform, armour if any, a holstered sidearm in the belt or suit
-storage slot, a longarm on the back for the roles that have one, and two or three magazines or a box of rounds in the
-pockets or belt. The convention that keeps this tractable, and that upstream's `TODO` comments were asking for:
-weapons and ammo live in equipment slots and pockets, never inside a bag. `WGCrewWeaponComponent` on the mob records
-`Drawn` (the entity in hand) and `HolsterSlot` (where it came from).
+storage slot, a longarm on the back for the roles that have one, and magazines in the pockets or in webbing on the
+belt. The convention that keeps this tractable: weapons and ammo live in equipment slots, pockets and webbing, never
+loose in a bag.
 
-- `WGDrawWeaponOperator` (first task of the fight branch): pick the best weapon across equipment slots (longarm,
-  then sidearm, then anything with `MeleeWeapon`), `TryPickupAnyHand` straight out of the slot (unequip first if the
-  containers refuse), then `TrySelect` that hand so the combat compounds shoot with it, and record the slot. Finishes
-  even when nothing is found, which lets the melee compound fight bare-handed. Trap: `TrySelectEmptyHand` asks
-  `IsHolding` about a null entity and is always false here; never build on it.
-- `WGReloadOperator`: when `GunAmmoPrecondition` fails and the gun has an ammo provider, find a compatible magazine or
-  round stack in pockets or belt, swap to a free hand, `InteractUsing` it on the gun (that is exactly what a player
-  does), and go back to shooting. No ammo left: holster the empty gun and draw the next weapon, down to melee. This
-  is the one genuinely new piece of combat behaviour and the one most likely to need polish.
-- `WGHolsterWeaponOperator` (first task of every duty branch, and the fight branch's shutdown): `TryEquip` the drawn
-  weapon back into `HolsterSlot`; if the slot is gone, keep holding it. Idempotent.
+The crew fight entirely through numob (`Docs/_WG/Numob/README.md`). Every crewman is a numob mob of the `Crew`
+family (`CrewBody`, `Soldier`, `Radio`, plus his skill's trait), added by `WGCrewNumobSystem`. Crew code configures
+numob through trait values, events and jobs, and never picks targets, writes combat components or branches in
+steering (`WGCrewTest.CrewCodeLeavesCombatAndSteeringToNumob`).
+
+- **Knowledge.** One source: the crewman's numob senses (`MobSensesComponent.Known`), filled by his own sight and
+  hearing, his squad's memory and numob's radio. `WGCrewCommsSystem` only passes a report between working crew
+  headsets on the intercom (`MobCommsDeliverEvent`) and has the caller say his line (`MobCommsSentEvent`). Crew code
+  that names a hostile, such as a rally on a ship's tamperer, tells numob through `MobSensesSystem.Report`. A reported
+  place stays where it was reported: numob tracks a hidden hostile's real position only within its intuition of
+  sensing it itself.
+- **Rules of engagement.** Crew carry `MobRules`, and `WGCrewWeaponSystem.Assess` answers numob's
+  `MobJudgeHostileEvent`: Engage, Hold (known and covered, never the target) or Ignore. It weighs the engagement
+  rule and duty, whether the hostile is aboard his post's ship, sight, whether it struck him and numob's memory: out
+  of sight he follows only a hostile numob knows, and as many go as the squad's `Hunters` while the rest hold it.
+  Nobody follows anyone out of good air into bad or into a grenade's blast. NpcIntents (a boarding party's
+  hold-fire) and ShipCommand (the Boss, never gone after) answer the same event; the strictest verdict wins. An
+  attack command's target is never judged.
+- **Fighting.** The fight branches run numob's rearming (`WGNumobRearmCompound`), then `MobDrawWeaponOperator` and
+  `WGNumobCombatCompound` (cover, flanking, fire in turns, reloads, grenades, medicine), gated by
+  `WGCrewMayFightPrecondition` (the engagement rule) and `MobCommandPrecondition` `fight: true`, so a stand-down
+  keeps him at work but out of every fight.
+- **Draw, reload, holster.** Numob's: `CrewBody`'s draw slots (back, suit storage, belt, pockets), `MobReloadOperator`
+  from slots and webbing, and numob's stow, which holsters a dry gun and draws the next weapon down to melee or
+  fists. A crewman with nothing in hand or slot picks up a loaded gun, else a melee weapon. `InfiniteAmmo` is numob's
+  `MobInventory.Bottomless`. The crew only call the draw and the empty gun aloud.
+- **Skill.** A tuning trait per level (`Resources/Prototypes/_WG/NpcCrew/skills.yml`, added through
+  `MobCollectTraitsEvent`): miss chances, morale base, treating wounds mid-fight, the hunt party, overwatch and
+  leading a rally. Gunnery, helm, damage and grenades stay in `WGCrewSkills`. A spawner that changes skill or
+  `InfiniteAmmo` reapplies the traits (`NumobSystem.ReapplyTraits`). `MobDifficulty` is the one scale over all of it.
+- **Brace and muster.** Bracing is numob's overwatch (`MobOverwatch`, from Regular; the crew keep the helm, the guns
+  and the unprovoked out of it). The muster is the squad's rally retreat (`CrewBody` sets `retreatMode: Rally`), with
+  the rally point and who joins from `WGCrewMusterSystem`. `CrewBody` zeroes morale's flee and the squad's waves
+  retreat and rout, so no crewman runs or gives up alone.
+- **Attackers.** A blow is remembered as upstream retaliation does and claimed as numob's alert aggro
+  (`WGCrewSystem.Remember`); numob's memory (`MobSensesComponent.Threat`, a known hostile's `Damage`) is what the
+  rules read. A downed crewman or a tampered ship turns the whole crew on the culprit (`WGCrewRallySystem`, through
+  `Report`).
+- **Also numob's.** EVA (`MobEva`; the crew's void kits and canister refills answer `MobEvaCheckEvent`), calm
+  treatment (`MobItemUse.TreatsCalm`), patrol points (`MobPatrolPointsEvent`, answered by the crew's routine), staying
+  awake (`NPCStayAwakeEvent`) and allies (`MobAllyCheckEvent`: those the crew's own weapons spare).
 
 Trade-off accepted: Frontier's built-in infinite gun never runs dry and needs none of this. Real loadouts mean a crew
 that fights too long ends up in melee, and that a boarding party is paid in rifles and magazines. Brackets and
 rosters should be written knowing that the loadout is the loot table.
-
-As built: `WGReloadOperator` follows drawing in the fight branch. It reloads detachable magazines through the
-ordinary slot and interaction APIs, cycles the bolt, and selects the gun again. Compatible spare magazines are
-taken from equipment slots; an empty gun without usable ammunition is holstered in favor of a loaded backup,
-melee weapon or bare hands. Loose rounds and bag management remain outside the current crew loadouts.
 
 ### 3. Pilot duty (First Officer Jeff)
 
@@ -279,28 +305,15 @@ with these departures:
   vessel threats and shared alerts also reach the radio; repeated activity extends the current episode.
 - Crew with an empty group count as one crew per grid, so marker-placed crew of different ships don't share a radio.
 
-### 5. Crew alert (optional, shared awareness)
+### 5. Crew alert (ship alerts)
 
-`WGCrewAlertSystem`: once a second, for each `Group` on a grid, look at members' blackboards for a `Target`. When one
-appears, raise `WGCrewAlertEvent(group, hostiles)` and for every `OnSight` member: `AggroEntity(member, hostile)`,
-raise `AggroVisionRadius` to cover the ship, `Replan`. The alert decays `AlertDecay` (60 s) after the last member lost
-its target, restoring vision and raising `WGCrewAlertClearedEvent`. `WhenAttacked` members are left alone. Without
-this system the crew still fights, one NPC at a time, as it sees things; with it the deckhands converge on a boarder,
-which is what a ship's crew should do.
-
-As built (`WGCrewAlertSystem`): alerts are scoped to `(grid, group)`, including empty groups. Only living,
-non-player, enabled `OnSight` crew with `ShareAlerts` enabled report and receive targets. Reports must be living
-mobs on the same grid. The system polls once a second and emits `WGCrewAlertEvent` for newly reported targets,
-then one `WGCrewAlertClearedEvent` after 60 seconds without a valid target (or when the group has no eligible crew).
-Both events carry the grid and group for captain behavior. External ship threats share the alert lifetime but are
-kept separate from infantry targets. `ReportShipThreat` is the encounter-facing entry point.
-
-Both normal and aggro vision extend to at least the ship's bounding-box diagonal: the upstream target search uses
-normal vision until a target is acquired. Existing combat selection, line-of-sight and pathfinding still apply;
-sharing a target does not let crew see through walls. The system never assigns the combat `Target` key.
-Original vision overrides are restored on clearing, leaving the group/grid, changing engagement, disabling
-sharing, death or player takeover. Only hostility added by the alert is removed, preserving existing hostility and
-unexpired personal retaliation. The radio officer's independent attack-episode reporting is unchanged.
+`WGCrewAlertSystem` keeps a ship's alert, scoped to `(grid, group)`: the vessels firing on it, zone intruders,
+docking threats and stray hits. `ReportShipThreat` is the encounter-facing entry point. A crew is also alerted while
+the numob senses of its living, non-player, on-sight crew aboard with `ShareAlerts` know a hostile there, until 60 s
+after they know none. It raises `WGCrewAlertEvent` and then `WGCrewAlertClearedEvent`, both with the grid and group,
+for the captain and other duties. The alert only reads numob: it gives nobody hostility, vision or targets. Shared
+awareness between crewmen is numob's own, through squad memory and radio (see 2), so sharing a target never lets crew
+see through walls. The radio officer's independent attack-episode reporting is unchanged.
 
 ### 6. Access and doors
 
@@ -340,8 +353,8 @@ sealed and custom lists continue to enforce their normal rules.
   "First Officer Jeff Marlow".
 - `wg_crew` admin command: `spawn <role> [post]`, `orders <npc> hold|goto x y|loiter x y r|follow <grid>|dock <grid>|
   undock`, `duty <npc> <duty>`, `list [grid]`. An admin verb "Orders..." on a crew NPC opens the same choices.
-- Everything on `WGCrewComponent`, `WGPilotDutyComponent`, `WGCrewWeaponComponent` and `WGRadioOperatorComponent` is
-  editable in VV.
+- Everything on `WGCrewComponent`, `WGPilotDutyComponent` and `WGRadioOperatorComponent`, and on the crewman's numob
+  components, is editable in VV.
 
 ### 8. Crew setup tool (admin)
 
@@ -407,8 +420,8 @@ project), anyone who needs to manage a bag.
 
 ## Risks
 
-- **Reloading.** The one new combat behaviour. If `WGReloadOperator` misbehaves, the fallback is already in the
-  design (holster, draw the next weapon, melee), so a broken reload degrades to a short fight, not a frozen NPC.
+- **Reloading.** Numob's `MobReloadOperator` now. If it misbehaves, the fallback is already in the design (holster,
+  draw the next weapon, melee), so a broken reload degrades to a short fight, not a frozen NPC.
 - **Docking by hand.** Depends on each hull creeping straight at 1.5 m/s. Build it against two or three freighter hulls
   before promising it for any ship; the FTL fallback stays behind a cvar for the ones that can't.
 - **Sleep.** NPC HTNs pause with no player within 32 tiles. Steering, docking phases and radio are system-driven and
@@ -446,7 +459,8 @@ No `Destructive` pool settings.
 
 ## Decisions taken
 
-- Pilots and radio operators fight only when attacked; deckhands and marines fight on sight and take crew alerts.
+- Pilots and radio operators fight only when attacked; deckhands and marines fight on sight and share what they
+  see through numob.
 - Real loadouts, holstered outside a fight, drawn for it, reloaded from pockets; the loadout is the loot.
 - Docking is done by hand, in three phases on top of the FTL-dock maths; the FTL hop is a cvar fallback, off.
 - The radio reports events only (docking, jumps, mayday, boarded, captain down, helm down, all clear). No sitreps.

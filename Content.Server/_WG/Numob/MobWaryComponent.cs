@@ -1,11 +1,13 @@
 using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Audio;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Makes the mob grow uneasy, hold, flee or fight as hostiles or feared mobs come near.</summary>
+/// <summary>
+/// Makes the mob grow uneasy, hold, flee or fight as hostiles or feared mobs come near. What it sees, and the threat it
+/// watches, are its senses' (<see cref="MobSensesComponent.Threat"/>); fleeing is its morale's flee state.
+/// </summary>
 [RegisterComponent]
 public sealed partial class MobWaryComponent : Component
 {
@@ -13,7 +15,7 @@ public sealed partial class MobWaryComponent : Component
     [DataField]
     public MobWaryReaction Reaction;
 
-    /// <summary>Factions whose members the mob treats as threats.</summary>
+    /// <summary>Factions whose members the mob's senses notice as threats, though its faction is not hostile to them.</summary>
     [DataField]
     public List<ProtoId<NpcFactionPrototype>> Fears = new();
 
@@ -45,7 +47,7 @@ public sealed partial class MobWaryComponent : Component
     [DataField]
     public TimeSpan FightTime = TimeSpan.FromSeconds(6);
 
-    /// <summary>React range multiplier while the threat charges the mob.</summary>
+    /// <summary>React range multiplier while a hostile charges the mob (<see cref="MobSensesSystem.IsRushed"/>).</summary>
     [DataField]
     public float RushScale = 1.5f;
 
@@ -60,30 +62,6 @@ public sealed partial class MobWaryComponent : Component
     /// <summary>When the mob entered its wary state.</summary>
     [ViewVariables]
     public TimeSpan StateSince;
-
-    /// <summary>The threat the mob is wary of.</summary>
-    [ViewVariables]
-    public EntityUid? Threat;
-
-    /// <summary>Where the threat was last seen.</summary>
-    [ViewVariables]
-    public EntityCoordinates ThreatPosition = EntityCoordinates.Invalid;
-
-    /// <summary>When the threat was last seen.</summary>
-    [ViewVariables]
-    public TimeSpan LastSeen;
-
-    /// <summary>Threat distance at the last sample, to tell whether it charges.</summary>
-    [ViewVariables]
-    public float SampleDistance;
-
-    /// <summary>When <see cref="SampleDistance"/> was taken.</summary>
-    [ViewVariables]
-    public TimeSpan SampleAt;
-
-    /// <summary>The threat the mob fights, claimed as aggro under <see cref="MobWarySystem.WaryAggro"/>.</summary>
-    [ViewVariables]
-    public EntityUid? Aggroed;
 
     /// <summary>Until then a cornered mob holds instead of fleeing.</summary>
     [ViewVariables]

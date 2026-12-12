@@ -2,6 +2,7 @@ using Content.Server._WG.NpcDialogue.Systems;
 using System.Globalization;
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Chat.Systems;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Shuttles.Components;
@@ -63,6 +64,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     [Dependency] private WGNpcRadioSystem _npcRadio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGCrewSecuritySystem _security = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
 
     /// <summary>How many transmissions <see cref="WGRadioOperatorComponent.Sent"/> keeps.</summary>
     private const int SentKept = 20;
@@ -139,8 +141,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
             {
                 if (Transform(hostile).GridUid != grid
                     || !_security.IsBoardingCandidate(hostile)
-                    || !(EntityManager.System<WGCrewWeaponSystem>().CanSee(op, hostile)
-                         || EntityManager.System<WGCrewCommsSystem>().Knows(op, hostile))
+                    || !(EntityManager.System<WGCrewWeaponSystem>().CanSee(op, hostile) || Knows(op, hostile))
                     || InCrew(hostile, GroupOf(op), HomeGridOf(op)))
                 {
                     continue;
@@ -260,7 +261,7 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
         {
             if (GroupOf(op) == args.Group && (EntityManager.System<WGCrewAlertSystem>().IsVessel(args.Hostiles[0])
                 || EntityManager.System<WGCrewWeaponSystem>().CanSee(op, args.Hostiles[0])
-                || EntityManager.System<WGCrewCommsSystem>().Knows(op, args.Hostiles[0])))
+                || Knows(op, args.Hostiles[0])))
                 HostileAct(op, args.Hostiles[0]);
         }
     }
@@ -377,9 +378,9 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     {
         foreach (var op in OperatorsOn(args.Grid))
         {
-            if (GroupOf(op) != args.Group || !args.Docking
+            if (GroupOf(op) != args.Group || !args.Docking && op.Owner != args.Witness
                 && !EntityManager.System<WGCrewWeaponSystem>().CanSee(op, args.Visitor)
-                && !EntityManager.System<WGCrewCommsSystem>().Knows(op, args.Visitor))
+                && !Knows(op, args.Visitor))
                 continue;
             // One warning a visitor: the crew turning on him later is not said again on the air.
             var warned = op.Comp.Warned;
@@ -546,6 +547,9 @@ public sealed partial class WGRadioOperatorSystem : EntitySystem
     /// <summary>
     /// Whether the entity belongs to the crew of this home grid and group.
     /// </summary>
+    /// <summary>Whether the officer's numob senses know the hostile, from a crewmate, the radio or his own sighting.</summary>
+    private bool Knows(EntityUid op, EntityUid hostile) => _senses.GetKnown(op, hostile) != null;
+
     private bool InCrew(EntityUid uid, string group, EntityUid? homeGrid)
     {
         return TryComp<WGCrewComponent>(uid, out var crew)

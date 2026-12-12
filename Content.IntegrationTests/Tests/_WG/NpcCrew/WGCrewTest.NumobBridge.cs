@@ -104,7 +104,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A radio sighting that came with a place is known there, not where the hostile stands now.</summary>
+    /// <summary>A report that came with a place (<see cref="MobSensesSystem.Report"/>) is known there, not where the hostile stands now.</summary>
     [Test]
     public async Task CrewRecallRadioSightingWherePlaced()
     {
@@ -116,11 +116,10 @@ public sealed partial class WGCrewTest
             var hostile = Closet(deck);
             var place = new EntityCoordinates(deck, new Vector2(7.5f, 7.5f));
             var now = Server.ResolveDependency<IGameTiming>().CurTime;
-            var crew = SEntMan.GetComponent<WGCrewComponent>(hand);
             var numob = Server.System<NumobSystem>();
             var xforms = Server.System<SharedTransformSystem>();
-            crew.RadioSightings[hostile] = now + TimeSpan.FromSeconds(30);
-            crew.RadioSightingsAt[hostile] = (numob.Anchor(xforms.ToMapCoordinates(place)), now - TimeSpan.FromSeconds(1));
+            Server.System<MobSensesSystem>().Report(hand, hostile, numob.Anchor(xforms.ToMapCoordinates(place)),
+                now - TimeSpan.FromSeconds(1), now + TimeSpan.FromSeconds(30));
 
             var senses = SEntMan.GetComponent<MobSensesComponent>(hand);
             Server.System<MobSensesSystem>().Refresh(hand, senses);
@@ -128,7 +127,7 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>A shared alert hostile one crewman saw is known to a crewmate where the squad last saw it.</summary>
+    /// <summary>A hostile one crewman saw is known to a crewmate where the squad last saw it.</summary>
     [Test]
     public async Task CrewRecallSharedSightingWhereSeen()
     {
@@ -141,15 +140,11 @@ public sealed partial class WGCrewTest
             spotter = SleepingCrewman(deck, group, new Vector2(1.5f, 1.5f));
             mate = SleepingCrewman(deck, group, new Vector2(3.5f, 1.5f));
             hostile = Closet(deck);
-            SEntMan.GetComponent<HTNComponent>(spotter).Blackboard.SetValue("Target", hostile);
         });
 
         await RunTicks(Ticks(1.5f));
         await Server.WaitAssertion(() =>
         {
-            var alerts = Server.System<WGCrewAlertSystem>();
-            Assert.That(alerts.IsSharedHostile(deck, group, hostile), Is.True, "Precondition: the crew shares the hostile.");
-
             var place = new EntityCoordinates(deck, new Vector2(7.5f, 7.5f));
             var numob = Server.System<NumobSystem>();
             Assert.That(Server.System<MobSquadSystem>().TryGetGroup(spotter, out var squad), Is.True, "Precondition: the crew is a squad.");
@@ -163,7 +158,6 @@ public sealed partial class WGCrewTest
 
             // The mate was struck by it, so his crew's rules let him go after it unseen.
             var now = Server.ResolveDependency<IGameTiming>().CurTime;
-            SEntMan.GetComponent<WGCrewComponent>(mate).Struck[hostile] = now;
 #pragma warning disable RA0002 // The test stands in for the hit that would record it.
             SEntMan.EnsureComponent<NPCRetaliationComponent>(mate).AttackMemories[hostile] = now + TimeSpan.FromSeconds(10);
 #pragma warning restore RA0002

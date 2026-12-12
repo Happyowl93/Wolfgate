@@ -8,22 +8,127 @@ namespace Content.Server._WG.Numob;
 /// <summary>The sense pass: what each mob knows, sees and picks as its hostile.</summary>
 public sealed partial class MobSensesSystem
 {
+    [Dependency] private MobCommandSystem _commands = default!;
+    [Dependency] private MobFamilySystem _family = default!;
+
+    private readonly HashSet<Entity<NumobComponent>> _kin = new();
+    private readonly Dictionary<EntityUid, MobVerdict> _verdicts = new();
+
+    /// <summary>Adds the mobs in sight range whose family the mob's own is hostile to (<see cref="MobFamilyPrototype.HostileTo"/>).</summary>
+    private void AddFamilyHostiles(EntityUid uid, MapCoordinates own, float vision,
+        IReadOnlyDictionary<string, MobFamilyRelation> relations)
+    {
+        _kin.Clear();
+        _lookup.GetEntitiesInRange(own, vision, _kin);
+        foreach (var other in _kin)
+        {
+            if (other.Owner != uid
+                && other.Comp.ActiveFamily is { } family
+                && relations.GetValueOrDefault(family.Id) == MobFamilyRelation.Hostile
+                && !_hostiles.Contains(other.Owner))
+                _hostiles.Add(other.Owner);
+        }
+    }
+
+    /// <summary>
+    /// Drops or holds this pass's candidates and the mob's known hostiles by its family's relations and, for a mob with
+    /// <see cref="MobRulesComponent"/>, the rules modules give through <see cref="MobJudgeHostileEvent"/>. Each hostile
+    /// is judged once a pass; a commanded attack target is fought whatever they say.
+    /// </summary>
+    private void Judge(EntityUid uid, MobSensesComponent senses, IReadOnlyDictionary<string, MobFamilyRelation>? relations,
+        TimeSpan now)
+    {
+        var rules = HasComp<MobRulesComponent>(uid);
+        if (relations == null && !rules)
+            return;
+
+        _verdicts.Clear();
+        var attack = _commands.AttackTarget(uid);
+        for (var i = _hostiles.Count - 1; i >= 0; i--)
+        {
+            var target = _hostiles[i];
+            switch (Verdict(uid, senses, target, attack, relations, rules, now))
+            {
+                case MobVerdict.Ignore:
+                    _hostiles.RemoveAt(i);
+                    break;
+                case MobVerdict.Hold:
+                    _held.Add(target);
+                    break;
+            }
+        }
+
+        var known = senses.Known;
+        for (var i = known.Count - 1; i >= 0; i--)
+        {
+            var target = known[i].Uid;
+            switch (Verdict(uid, senses, target, attack, relations, rules, now))
+            {
+                case MobVerdict.Ignore:
+                    known.RemoveAt(i);
+                    break;
+                case MobVerdict.Hold:
+                    _held.Add(target);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>One hostile's verdict this pass: the family's relation first, then the modules' rules.</summary>
+    private MobVerdict Verdict(EntityUid uid, MobSensesComponent senses, EntityUid target, EntityUid? attack,
+        IReadOnlyDictionary<string, MobFamilyRelation>? relations, bool rules, TimeSpan now)
+    {
+        if (target == attack)
+            return MobVerdict.Engage;
+
+        if (_verdicts.TryGetValue(target, out var verdict))
+            return verdict;
+
+        verdict = MobVerdict.Engage;
+        switch (relations == null ? MobFamilyRelation.None : _family.Relation(relations, target))
+        {
+            case MobFamilyRelation.Allied:
+                verdict = MobVerdict.Ignore;
+                break;
+            // A spared family is left be until it hurts the mob.
+            case MobFamilyRelation.Spared:
+                var struck = senses.Threat == target && now < senses.ThreatUntil
+                    || Find(senses.Known, target) is { Damage: > 0f };
+                if (!struck)
+                    verdict = MobVerdict.Ignore;
+                break;
+        }
+
+        if (rules && verdict != MobVerdict.Ignore)
+        {
+            var ev = new MobJudgeHostileEvent(uid, target);
+            ev.Rule(verdict);
+            RaiseLocalEvent(ref ev);
+            verdict = ev.Verdict;
+        }
+
+        _verdicts[target] = verdict;
+        return verdict;
+    }
+
     /// <summary>
     /// Makes a hostile known at a point someone else saw it, as placed there at <paramref name="seenAt"/>. The mob's
     /// own sighting this pass, or a newer placing, wins; a point the mob can see empty is dropped as any other.
+    /// <paramref name="held"/> sets whether it is held; null leaves a known one as it was.
     /// </summary>
     public void Recall(Entity<MobSensesComponent> ent, EntityUid hostile, EntityCoordinates at, TimeSpan seenAt, TimeSpan now,
-        bool held = false)
+        bool? held = null)
     {
         var entry = Find(ent.Comp.Known, hostile);
         if (entry == null)
         {
-            entry = new MobKnownHostile { Uid = hostile, Weapon = GetWeapon(hostile), NoticedAt = now, Held = held };
+            entry = new MobKnownHostile { Uid = hostile, Weapon = GetWeapon(hostile), NoticedAt = now, Held = held ?? false };
             ent.Comp.Known.Add(entry);
         }
         else
         {
-            entry.Held = held;
+            if (held is { } hold)
+                entry.Held = hold;
             if (entry.Visible || entry.PositionAt >= seenAt)
                 return;
         }
@@ -64,20 +169,36 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>
-    /// Keeps a hostile in the mob's memory until at least the given time, for a module whose own grudge outlasts numob's
-    /// memory of it: one it already knows stays where it was last placed, one it doesn't is placed where it stands now.
+    /// The one way a module outside numob tells a mob of a hostile, as a radio report, a shared alert or a grudge does.
+    /// The hostile is known at <paramref name="at"/> (where it stands now when null) as placed at
+    /// <paramref name="seenAt"/> (now when null), and kept in memory at least until <paramref name="keepUntil"/>.
+    /// <paramref name="alert"/> also gives the mob a contact alert there. The next sense pass filters it as any other.
     /// </summary>
-    public void KeepKnown(Entity<MobSensesComponent> ent, EntityUid hostile, TimeSpan until)
+    public void Report(EntityUid mob, EntityUid hostile, EntityCoordinates? at = null, TimeSpan? seenAt = null,
+        TimeSpan? keepUntil = null, bool? held = null, bool alert = false)
     {
-        var now = _timing.CurTime;
-        if (Find(ent.Comp.Known, hostile) is not { } entry)
-        {
-            Recall(ent, hostile, Transform(hostile).Coordinates, now, now);
-            entry = Find(ent.Comp.Known, hostile);
-        }
+        if (!TryComp<MobSensesComponent>(mob, out var senses) || TerminatingOrDeleted(hostile))
+            return;
 
-        if (entry != null && entry.KnownUntil < until)
+        var now = _timing.CurTime;
+        var entry = Find(senses.Known, hostile);
+        // With no place given, one it already knows stays where it was last placed, so a report is no wallhack.
+        if (at != null || entry == null)
+        {
+            Recall((mob, senses), hostile, at ?? Transform(hostile).Coordinates, seenAt ?? now, now, held);
+            entry = Find(senses.Known, hostile);
+        }
+        else if (held is { } hold)
+            entry.Held = hold;
+
+        if (entry == null)
+            return;
+
+        if (keepUntil is { } until && entry.KnownUntil < until)
             entry.KnownUntil = until;
+
+        if (alert)
+            SetAlert(senses, _transform.ToMapCoordinates(entry.Position), now, MobAlertKind.Contact);
     }
 
     /// <summary>
@@ -91,9 +212,12 @@ public sealed partial class MobSensesSystem
             ? senses.ContactSenseInterval
             : senses.SenseInterval;
         senses.NextSense = now + interval * _random.NextFloat(0.9f, 1.1f);
-        _firstSeen.Clear();
-
         var own = _transform.GetMapCoordinates(uid);
+        // A mob in nullspace, such as one inside a container being moved, has no parent to look from.
+        if (own.MapId == MapId.Nullspace)
+            return;
+
+        _firstSeen.Clear();
         var vision = Vision(uid);
         var previous = senses.Hostile;
         var threat = now < senses.ThreatUntil ? senses.Threat : null;
@@ -114,8 +238,13 @@ public sealed partial class MobSensesSystem
         _hostiles.Clear();
         _held.Clear();
         _faction.GetNearbyHostiles(uid, vision, _hostiles);
+        var relations = _family.Relations(uid);
+        if (relations != null)
+            AddFamilyHostiles(uid, own, vision, relations);
+
         var candidates = new MobSenseHostilesEvent(_hostiles, known, _held);
         RaiseLocalEvent(uid, ref candidates);
+        Judge(uid, senses, relations, now);
         foreach (var entry in known)
         {
             entry.Held = _held.Contains(entry.Uid);
@@ -146,7 +275,9 @@ public sealed partial class MobSensesSystem
             }
 
             entry.Near = true;
-            var anchored = visible || now - entry.PositionAt <= senses.Intuition ? _ai.Anchor(position) : entry.Position;
+            // Intuition runs from the mob's own last sense of it: a place it was told of stays where it was placed.
+            var intuited = entry.SensedAt > TimeSpan.Zero && now - entry.SensedAt <= senses.Intuition;
+            var anchored = visible || intuited ? _ai.Anchor(position) : entry.Position;
             entry.Position = anchored;
 
             if (!visible)
@@ -159,6 +290,7 @@ public sealed partial class MobSensesSystem
                 _firstSeen.Add(hostile);
 
             entry.LastSeen = now;
+            entry.SensedAt = now;
             entry.SeenPosition = anchored;
             entry.Velocity = TryComp<PhysicsComponent>(hostile, out var moving)
                 ? _ai.AnchorDirection(anchored, moving.LinearVelocity)

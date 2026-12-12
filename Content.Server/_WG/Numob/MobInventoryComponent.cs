@@ -73,6 +73,25 @@ public sealed partial class MobInventoryComponent : Component
     [DataField]
     public float ReloadAnyway = 2.5f;
 
+    /// <summary>
+    /// Equipment slots the mob draws a weapon from and holsters it back into, the preferred one first: a gun there
+    /// beats a gun elsewhere. Empty for a mob that only fights with what it holds.
+    /// </summary>
+    [DataField]
+    public List<string> DrawSlots = new();
+
+    /// <summary>An unarmed mob looks for a gun before a melee weapon, even one that never had a gun.</summary>
+    [DataField]
+    public bool PrefersGuns;
+
+    /// <summary>The weapon the mob drew and holds, until it is holstered or leaves its hands.</summary>
+    [ViewVariables]
+    public EntityUid? Drawn;
+
+    /// <summary>The slot <see cref="Drawn"/> came from, or null for a weapon drawn where it was held.</summary>
+    [ViewVariables]
+    public string? HolsterSlot;
+
     /// <summary>When the held gun ran empty, or zero while it has rounds.</summary>
     [ViewVariables]
     public TimeSpan EmptySince;

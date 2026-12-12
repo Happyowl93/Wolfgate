@@ -267,6 +267,33 @@ public sealed class MobCommandTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A mob numob doesn't run takes commands too, when its tree carries the command branches.</summary>
+    [Test]
+    public async Task TreeWithCommandBranchesTakesCommandsTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var commands = entMan.System<MobCommandSystem>();
+            // A cavern person: a stock HTN tree with the numob command subtrees, and a family that never converts.
+            var person = entMan.SpawnEntity("WGMobLostSurveyor", map.GridCoords);
+            var point = new EntityCoordinates(map.MapUid, new Vector2(6f, 0f));
+
+            Assert.That(entMan.HasComponent<NumobComponent>(person), Is.False, "Precondition: numob doesn't run him.");
+            Assert.That(commands.Command(person, MobCommand.MoveTo(point, fight: false, issuer: "test")),
+                "a tree with the command branches refused a move");
+            Assert.That(commands.Kind(person), Is.EqualTo(MobCommandKind.Move));
+            Assert.That(commands.TakesCommands("SimpleHostileCompound"), Is.False,
+                "a stock root without the command branches takes commands");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task MobNotRunningNumobRefusesTest()
     {
@@ -284,7 +311,7 @@ public sealed class MobCommandTest
                 var mob = entMan.SpawnEntity(Mob, map.GridCoords);
                 Assert.That(entMan.EnsureComponent<NumobComponent>(mob).Live, Is.False, "Precondition: numob is off for cows.");
                 Assert.That(entMan.System<MobCommandSystem>().Command(mob, MobCommand.StandDown()), Is.False,
-                    "a mob numob doesn't run took a command its tree can't follow");
+                    "a mob on its stock root, which has no command branches, took a command it can't follow");
             }
             finally
             {

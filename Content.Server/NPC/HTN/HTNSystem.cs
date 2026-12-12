@@ -437,8 +437,14 @@ public sealed partial class HTNSystem : EntitySystem
                     ShutdownTask(currentOperator, blackboard, status);
                     // WOLFGATE(Numob) START: tells plan shutdown a step failed, as opposed to a better plan or a forced replan cutting it off
                     blackboard.SetValue(NumobBlackboard.PlanFailed, true);
-                    ShutdownPlan(component);
-                    blackboard.Remove<bool>(NumobBlackboard.PlanFailed);
+                    try
+                    {
+                        ShutdownPlan(component);
+                    }
+                    finally
+                    {
+                        blackboard.Remove<bool>(NumobBlackboard.PlanFailed);
+                    }
                     // WOLFGATE END
                     break;
                 // Operator completed so go to the next one.

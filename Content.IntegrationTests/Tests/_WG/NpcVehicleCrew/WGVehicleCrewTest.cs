@@ -300,7 +300,8 @@ public sealed class WGVehicleCrewTest
             entMan.SpawnEntity("MobCarp", new EntityCoordinates(rig.Map.Grid.Owner, VehicleSpot + new Vector2(8f, 0f)));
         });
 
-        await pair.RunTicksSync(pair.SecondsToTicks(6));
+        // The crew's faction leaves carp be until one attacks, and a lone carp shadows its prey for numob's pack ShadowTime first.
+        await pair.RunTicksSync(pair.SecondsToTicks(30));
 
         await server.WaitAssertion(() =>
         {

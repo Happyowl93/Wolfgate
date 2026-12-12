@@ -3,14 +3,19 @@ using Content.Server.NPC.Components;
 using Content.Server.NPC.Events;
 using Content.Server.NPC.Systems;
 using Content.Server.Weapons.Melee;
+using Content.Shared.Movement.Components;
 using Content.Shared.NPC;
+using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Steers a melee mob around its target between swings and leads a moving target it can't reach.</summary>
+/// <summary>
+/// Steers a melee mob around its target between swings, turning in to face it as the weapon comes ready, and leads a
+/// moving target it can't reach.
+/// </summary>
 public sealed partial class MeleeFootworkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -28,9 +33,31 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
 
         SubscribeLocalEvent<ActiveMeleeFootworkComponent, NPCSteeringEvent>(OnSteering);
+        SubscribeLocalEvent<ActiveMeleeFootworkComponent, MeleeAttackEvent>(OnMeleeAttack);
     }
 
-    /// <summary>Circles the target at hold distance while the weapon recharges, leads it when out of reach.</summary>
+    /// <summary>Faces the target on a swing and stops this tick's step, which would turn the mob the way it moves.</summary>
+    private void OnMeleeAttack(Entity<ActiveMeleeFootworkComponent> ent, ref MeleeAttackEvent args)
+    {
+        if (!TryComp<MobMeleeFootworkComponent>(ent, out var config)
+            || !_meleeQuery.TryGetComponent(ent, out var melee)
+            || !TryComp<TransformComponent>(melee.Target, out var targetXform))
+            return;
+
+        var toTarget = _transform.GetWorldPosition(targetXform) - _transform.GetWorldPosition(ent);
+        if (toTarget.LengthSquared() <= 0f)
+            return;
+
+        ent.Comp.HoldUntil = _timing.CurTime + config.StrikeHold;
+        _transform.SetWorldRotation(ent, toTarget.ToWorldAngle());
+        if (TryComp<InputMoverComponent>(ent, out var mover))
+            mover.CurTickSprintMovement = Vector2.Zero;
+    }
+
+    /// <summary>
+    /// Circles the target at hold distance while the weapon recharges, squares up to swing and leads it when out of
+    /// reach.
+    /// </summary>
     private void OnSteering(Entity<ActiveMeleeFootworkComponent> ent, ref NPCSteeringEvent args)
     {
         if (!TryComp<MobMeleeFootworkComponent>(ent, out var config) ||
@@ -48,8 +75,21 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
             return;
         }
 
-        if (weapon.NextAttack <= now || distance == 0f)
+        if (distance == 0f)
             return;
+
+        // Squares up as the weapon comes ready, and holds after a swing: stands still facing the target.
+        if (weapon.NextAttack - config.SquareUp <= now || now < ent.Comp.HoldUntil)
+        {
+            for (var i = 0; i < SharedNPCSteeringSystem.InterestDirections; i++)
+            {
+                args.Steering.Interest[i] = 0f;
+            }
+
+            args.Steering.CanSeek = false;
+            _transform.SetWorldRotation(ent, toTarget.ToWorldAngle());
+            return;
+        }
 
         if (_physicsQuery.TryGetComponent(melee.Target, out var targetPhysics) &&
             Vector2.Dot(targetPhysics.LinearVelocity, toTarget) > 0f)

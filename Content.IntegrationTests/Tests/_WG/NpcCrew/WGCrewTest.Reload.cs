@@ -30,8 +30,8 @@ public sealed partial class WGCrewTest
     private bool NumobReload(EntityUid crew)
     {
         var inventory = Server.System<MobInventorySystem>();
-        var weapons = Server.System<WGCrewWeaponSystem>();
-        var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+        var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
+        var gun = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
         if (inventory.TryFindAmmo(crew, gun, out var item))
         {
             return (item == gun || inventory.Load((crew, SEntMan.GetComponent<MobInventoryComponent>(crew)), gun, item))
@@ -54,9 +54,9 @@ public sealed partial class WGCrewTest
             var mob = Server.System<WGCrewSystem>().SpawnCrewman(marine ? WGCrewRoles.Marine : WGCrewRoles.Deckhand,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "chamber")!.Value;
             SEntMan.GetComponent<HTNComponent>(mob).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             weapons.TryDraw(mob);
-            var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(mob).Drawn!.Value;
+            var gun = SEntMan.GetComponent<MobInventoryComponent>(mob).Drawn!.Value;
             var slots = Server.System<ItemSlotsSystem>();
             if (slots.TryEject(gun, "gun_chamber", null, out var round))
                 SEntMan.DeleteEntity(round.Value);
@@ -79,10 +79,10 @@ public sealed partial class WGCrewTest
             var mob = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Marine,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "spent")!.Value;
             SEntMan.GetComponent<HTNComponent>(mob).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             var guns = Server.System<MobInventorySystem>();
             Assert.That(weapons.TryDraw(mob), Is.True);
-            var gun = SEntMan.GetComponent<WGCrewWeaponComponent>(mob).Drawn!.Value;
+            var gun = SEntMan.GetComponent<MobInventoryComponent>(mob).Drawn!.Value;
             Assert.That(Server.System<ItemSlotsSystem>().TryGetSlot(gun, "gun_chamber", out var chamber) && chamber.Item is { },
                 Is.True, "Precondition: a round in the chamber.");
             var count = new GetAmmoCountEvent();
@@ -113,11 +113,11 @@ public sealed partial class WGCrewTest
             var crew = Server.System<WGCrewSystem>().SpawnCrewman(marine ? WGCrewRoles.Marine : WGCrewRoles.Deckhand,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "reload")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             var slots = Server.System<ItemSlotsSystem>();
             var inventory = Server.System<InventorySystem>();
             Assert.That(weapons.TryDraw(crew), Is.True);
-            var original = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+            var original = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
             if (slots.TryEject(original, "gun_magazine", null, out var magazine))
                 SEntMan.DeleteEntity(magazine.Value);
             if (slots.TryEject(original, "gun_chamber", null, out var cartridge))
@@ -133,7 +133,7 @@ public sealed partial class WGCrewTest
                 }
             }
             var loaded = NumobReload(crew);
-            var drawn = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn;
+            var drawn = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn;
             if (spare)
             {
                 Assert.That(loaded, Is.True);
@@ -162,12 +162,12 @@ public sealed partial class WGCrewTest
             Assert.That(Server.System<WGCrewSetupSystem>().TrySpawn(deck, posts, mission, false, out var spawned), Is.True);
             var crew = spawned[0];
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             var slots = Server.System<ItemSlotsSystem>();
             var inventory = Server.System<InventorySystem>();
 
             Assert.That(weapons.TryDraw(crew), Is.True);
-            var rifle = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+            var rifle = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "Precondition: the rifle is wielded.");
             Assert.That(slots.TryGetSlot(rifle, "gun_magazine", out var slot) && slot.Item is { }, Is.True);
             SEntMan.DeleteEntity(slot!.Item!.Value);
@@ -182,7 +182,7 @@ public sealed partial class WGCrewTest
             Assert.That(NumobReload(crew), Is.True);
             Assert.That(slot.Item, Is.EqualTo(spare));
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
-            Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
+            Assert.That(SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
             Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(spent), Is.True,
                 "The spent magazine is put away, not dropped.");
@@ -200,7 +200,7 @@ public sealed partial class WGCrewTest
             var crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Marine,
                 new EntityCoordinates(deck, new Vector2(2.5f)), "webbing")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            var weapons = Server.System<WGCrewWeaponSystem>();
+            var weapons = Server.System<Content.Server._WG.Numob.MobInventorySystem>();
             var slots = Server.System<ItemSlotsSystem>();
             var inventory = Server.System<InventorySystem>();
 
@@ -208,7 +208,7 @@ public sealed partial class WGCrewTest
             var stowed = SEntMan.GetComponent<StorageComponent>(rig!.Value).Container;
 
             Assert.That(weapons.TryDraw(crew), Is.True);
-            var rifle = SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn!.Value;
+            var rifle = SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn!.Value;
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "Precondition: the rifle is wielded.");
             Assert.That(slots.TryGetSlot(rifle, "gun_magazine", out var slot) && slot.Item is { }, Is.True);
             SEntMan.DeleteEntity(slot!.Item!.Value);
@@ -225,7 +225,7 @@ public sealed partial class WGCrewTest
 
             Assert.That(NumobReload(crew), Is.True);
             Assert.That(Server.System<MobInventorySystem>().GetAmmo(rifle), Is.GreaterThan(0));
-            Assert.That(SEntMan.GetComponent<WGCrewWeaponComponent>(crew).Drawn, Is.EqualTo(rifle));
+            Assert.That(SEntMan.GetComponent<MobInventoryComponent>(crew).Drawn, Is.EqualTo(rifle));
             Assert.That(SEntMan.GetComponent<WieldableComponent>(rifle).Wielded, Is.True, "The rifle stays wielded.");
             Assert.That(Loaded(), Is.EqualTo(before - 1), "One magazine left the webbing.");
             Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(spent), Is.True,

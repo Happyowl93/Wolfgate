@@ -1,3 +1,6 @@
+using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
+
 namespace Content.Server._WG.Numob;
 
 /// <summary>Raised on a mob when a hostile's projectile flies past it.</summary>
@@ -22,11 +25,52 @@ public record struct MobItemCandidateEvent(EntityUid User, MobItemQuery Query, b
 public readonly record struct MobSenseHostilesEvent(List<EntityUid> Hostiles, List<MobKnownHostile> Known, HashSet<EntityUid> Held);
 
 /// <summary>
-/// Raised on a mob once numob has put its traits' components on it, so a module can set per-mob values on them, such
-/// as a skill's miss chances.
+/// Raised on a mob once numob has put its traits' components on it, and again by
+/// <see cref="NumobSystem.ReapplyTraits"/>, so a module can set per-mob values on them that no trait holds, such as
+/// ammunition that never runs out.
 /// </summary>
 [ByRefEvent]
 public readonly record struct MobTraitsAppliedEvent;
+
+/// <summary>
+/// Raised on a mob as numob plans its traits, so a module can add traits that depend on the mob, such as a crewman's
+/// skill. They merge after the family's traits and before those named on its <see cref="NumobComponent"/>. A module
+/// whose answer changes calls <see cref="NumobSystem.ReapplyTraits"/>.
+/// </summary>
+[ByRefEvent]
+public readonly record struct MobCollectTraitsEvent(List<ProtoId<MobTraitPrototype>> Traits);
+
+/// <summary>What a rule makes of a candidate hostile. Higher is stricter, and the strictest given wins.</summary>
+public enum MobVerdict : byte
+{
+    /// <summary>Fought as numob would.</summary>
+    Engage,
+
+    /// <summary>Known and watched, but never picked as the mob's hostile (<see cref="MobSenseHostilesEvent.Held"/>).</summary>
+    Hold,
+
+    /// <summary>Left be: dropped from the pass and from the mob's known hostiles.</summary>
+    Ignore,
+}
+
+/// <summary>
+/// Raised broadcast once a sense pass for each hostile a mob with <see cref="MobRulesComponent"/> could fight, so any
+/// module can add a rule of engagement without owning an event on the mob. A handler calls <see cref="Rule"/>; the
+/// strictest verdict wins. A commanded attack target is never judged.
+/// </summary>
+[ByRefEvent]
+public record struct MobJudgeHostileEvent(EntityUid Mob, EntityUid Target)
+{
+    /// <summary>The strictest verdict given so far.</summary>
+    public MobVerdict Verdict { get; private set; }
+
+    /// <summary>Gives a verdict, which counts only if it is stricter than the one so far.</summary>
+    public void Rule(MobVerdict verdict)
+    {
+        if (verdict > Verdict)
+            Verdict = verdict;
+    }
+}
 
 /// <summary>
 /// Raised on a mob whose gun is dry, to put it away somewhere of the module's own, such as the equipment slot it was
@@ -39,3 +83,17 @@ public record struct MobStowGunEvent(EntityUid Gun, bool Execute, bool Handled =
 /// crewman whose headset is off.</summary>
 [ByRefEvent]
 public record struct MobCommsDeliverEvent(EntityUid Caller, MobCommsKind Kind, bool Cancelled = false);
+
+/// <summary>
+/// Raised on a mob after its report of a hostile went out over its comms, with the number of allies it reached,
+/// so a module can voice it, as the crew say a radio line.
+/// </summary>
+[ByRefEvent]
+public readonly record struct MobCommsSentEvent(EntityUid Hostile, MapCoordinates Position, MobCommsKind Kind, int Reached);
+
+/// <summary>
+/// Raised on a hostile with no mob state when numob asks whether it is worth fighting. A module sets
+/// <see cref="Live"/> for a thing that stands for living foes, such as a vehicle with its crew inside.
+/// </summary>
+[ByRefEvent]
+public record struct MobLiveTargetEvent(bool Live = false);

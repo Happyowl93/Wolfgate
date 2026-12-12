@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Runs numob on a mob: applies its family and traits and swaps its HTN root while the system is on.</summary>
+/// <summary>Runs numob on a mob: applies its family and traits and swaps its HTN root, if numob was on as it spawned.</summary>
 [RegisterComponent]
 public sealed partial class NumobComponent : Component
 {
@@ -16,11 +16,11 @@ public sealed partial class NumobComponent : Component
     [DataField]
     public ProtoId<MobFamilyPrototype>? Family;
 
-    /// <summary>The HTN root task the mob runs while numob is on. Null runs its family's root.</summary>
+    /// <summary>The HTN root task the mob runs under numob. Null runs its family's root.</summary>
     [DataField]
     public ProtoId<HTNCompoundPrototype>? Root;
 
-    /// <summary>The HTN root task the mob runs, from <see cref="Root"/>, its family or the default.</summary>
+    /// <summary>The HTN root task the mob runs, from <see cref="Root"/>, its family or the default. Null while numob doesn't run it.</summary>
     [ViewVariables]
     public ProtoId<HTNCompoundPrototype>? ActiveRoot;
 
@@ -40,33 +40,16 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public List<string> AddedComponents = new();
 
-    /// <summary>Names of the prototype components the traits overrode, put back from the prototype with the traits.</summary>
+    /// <summary>
+    /// Names of the prototype components the traits overrode, put back from the prototype with the traits, so a mob that
+    /// changes family doesn't keep its old family's values.
+    /// </summary>
     [ViewVariables]
     public List<string> ReplacedComponents = new();
-
-    /// <summary>Whether the traits set the blackboard's NavInteract, so removing them restores it.</summary>
-    [ViewVariables]
-    public bool NavInteractSet;
-
-    /// <summary>The blackboard's own NavInteract before the traits set it. Null when the key was unset.</summary>
-    [ViewVariables]
-    public bool? OriginalNavInteract;
 
     /// <summary>Whether the mob is alive and active, and so counted in <c>NumobSystem.Count</c>.</summary>
     [ViewVariables]
     public bool Live;
-
-    /// <summary>The HTN root the mob had before numob, restored when numob turns off. Null while off.</summary>
-    [ViewVariables]
-    public string? OriginalRoot;
-
-    /// <summary>The blackboard vision radius before numob, restored when numob turns off.</summary>
-    [ViewVariables]
-    public float? OriginalVision;
-
-    /// <summary>The blackboard aggro vision radius before numob, restored when numob turns off.</summary>
-    [ViewVariables]
-    public float? OriginalAggroVision;
 
     /// <summary>Ring buffer of the mob's latest decisions.</summary>
     [ViewVariables]

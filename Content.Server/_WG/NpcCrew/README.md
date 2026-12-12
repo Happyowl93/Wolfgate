@@ -55,8 +55,9 @@ cockpit), or a hull with no air at all, is manned from open deck instead, and a 
 spawned in a void kit (`WGCrewVoidKit`, gear `WGCrewVoidKitGear`): a pressure suit, helmet and mask over whatever
 his loadout wore there, and a tank that is topped up for as long as he wears it. Crew with `WGCrewSuitUp` (the pirate
 profile) get the same kit when they first stand on a tile with bad air, and the pirate profile is also immune to
-pressure and breathing. `WGCrewEvaSystem.IsImmune` treats such crew as always ready for EVA: they never shout "air",
-drop a job over an empty tank, or sleep-wake for bad air.
+pressure and breathing. Numob's `MobEvaSystem.IsImmune` treats such crew as always ready for EVA: they never shout
+"air", drop a job over an empty tank, or sleep-wake for bad air. Going on and off internals is numob's (`MobEva` on
+`CrewBody`); void kits, low tanks and canister refills are `WGCrewEvaSystem`'s, on numob's `MobEvaCheckEvent`.
 
 An attacking ship presents its guns. Every 30 s `WGPilotDutySystem.GunBearings` counts, for 16 bearings round the
 hull, the guns with a clear line of fire past their own ship (fire control's own test); inside 1.5 times its attack
@@ -79,8 +80,9 @@ or fires a gun is seen for 60 s, and a ship reported attacking for 120 s. A thef
 A Warn crew gives a stranger it notices aboard `WarnTime` (30 s) to leave; if he stays, or strikes any crewman, the
 crew's fighters (on-sight crew, marines, the captain and radio officer; not the helm or the guns) take him on as
 their own attacker, by the usual rules: in sight, and as many as the skill's hunt party going after him unseen (numob's squad `Hunters`). A when-attacked hand answers only
-his own attacker, and an attacker is remembered while he is aboard and seen or reported, then for 30 s more. Only a
-blow to a crewman himself sends him straight after someone he cannot see. Crew who never fight, including the
+his own attacker, remembered for the crew's retaliation memory after each blow; out of sight, numob's memory of him
+(his own sighting, his squad's or a radio report) is all a crewman follows. Only a blow to a crewman himself sends
+him straight after someone he cannot see. Crew who never fight, including the
 cowards a profile's `cowards` chance makes (half the hauler deckhands), drop their work, run for the bridge and lie
 on the deck there until the alarm is over. Off their post's grid crew answer an attacker in sight only when sent
 there, on a job or a raid, or when he is their faction's enemy anyway (a raider carried off); a crewman who only
@@ -89,8 +91,8 @@ monitoring console lists players rather than every NPC in the sector; a player w
 
 Foot boarders must be seen within normal sight range through an unobstructed view before security reacts.
 Personal AI devices, loose silicon brains and station AI cores/remote eyes are equipment, not boarders; physical
-cyborg chassis and hostile NPC bodies still qualify. Crew relay sightings through their equipped Shortband
-headsets; switched-off, removed or blocked radios do not share
+cyborg chassis and hostile NPC bodies still qualify. Crew relay sightings through numob's radio, only between
+working crew headsets on the crew intercom (`WGCrewCommsSystem`); switched-off, removed or blocked radios do not share
 contacts. Boarding alerts go to both the local and alert channels. Action chatter has a fifteen-second speaker
 cooldown and a one-minute repeat cooldown. Deckhands and marines select safe deck patrol stops 45–90 seconds
 apart, unless `WGCrewPatrolOrdersComponent` gives them a route to walk or, with none, keeps them at their post; other
@@ -183,7 +185,10 @@ An explicit hostile-docking response overrides faction friendship for that visit
 automatic departure preserve the intended next order and its destination beyond the temporary undocking maneuver.
 
 Crew AI stays awake away from player bodies (`KeepActive`, default true; opt out in VV for intentionally dormant
-crew). Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.
+crew), answering numob's `NPCStayAwakeEvent` (`WGCrewSleepSystem`). With `wg.crew.sleep_idle` an idle crewman
+sleeps; pest hunts and new dishes start only for awake crew (`WGCrewSystem.IsAwake`), since an asleep one would hold
+the claim unworked. Boarding detection, conduct, alerts, shelter, objectives and medic care keep running for sleepers:
+they wake the crew, act without the HTN, or keep long-lived state. Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.
 Captains evade external ship threats using their profile's attack orbit and restore the interrupted course after all-clear;
 onboard-only threats still cause a hold. Pilots use Mono projectile avoidance outside docking.
 The final docking approach aligns the ship early and enters the prechecked port corridor without the destination's
@@ -206,7 +211,7 @@ to assign crew membership and ship credentials. Crew Setup and gunner markers us
 the officer loadout and operates a powered gunnery console against reported hostile ships.
 
 Built so far: the crew core (`WGCrewSystem`, `WGCrewComponent`, the `WGCrewCompound` HTN root with fight, duty and
-idle branches), weapons (`WGCrewWeaponSystem` with the draw and holster operators), the planner (`WGCrewPlannerSystem`:
+idle branches), weapons (numob's draw and holster, with `WGCrewWeaponSystem` holding the rules of engagement), the planner (`WGCrewPlannerSystem`:
 markers win, else a pilot and radio officer beside the helm, a deckhand inside each airlock and the rest on open
 deck), role prototypes (`wgCrewRole`) for deckhand, marine, pilot, radio operator, captain and gunner, the pilot duty and the
 command. The pilot (`WGPilotDutySystem`, `WGPilotDutyComponent` on every officer) walks to the nearest powered helm,
@@ -224,10 +229,13 @@ two minutes after the last hostile activity on Broadband (and a faction channel 
 goes quiet when he is down. Crew retaliation catches incoming damage before Wolfmed routes it through body parts, using upstream faction checks
 and attack memory so officers fight back when hit. Captains evade external threats or hold for boarders, then resume the remaining
 route afterward; newer orders, death, player takeover, or leaving the crew cancel that saved course.
-Shared alerts (`WGCrewAlertSystem`) let living on-sight crew aboard the same ship and group share targets once a
-second. Awareness expands across the ship until 60 seconds without a target; crew leaving the group or switching
-to when-attacked engagement recover their original awareness. `ShareAlerts` on the crew component opts out.
-Officers are excluded, and `WGCrewAlertEvent` / `WGCrewAlertClearedEvent` expose transitions for future duties.
+Ship alerts (`WGCrewAlertSystem`) track the vessels firing on a ship, zone intruders, docking threats and stray hits.
+A crew is also alerted while the numob senses of its living on-sight crew aboard know a hostile there, until 60 seconds
+after they know none; the alert reads numob and gives nobody hostility or vision. What a crewman sees reaches his
+crewmates through numob's squad memory and radio (the Crew family's `Radio` trait); `WGCrewCommsSystem` only lets a
+report pass through a working crew headset on the intercom and has its sender say his line. `ShareAlerts` on the crew
+component opts out of both. Officers are excluded, and `WGCrewAlertEvent` / `WGCrewAlertClearedEvent` expose
+transitions for other duties.
 Crew use normal access readers before trying to pry a door. On ShipAccess-managed grids, `SpawnCrewman` equips
 and registers an ordinary ID card through `WGCrewAccessSystem`; removing the card or revoking its allow-list entry
 removes that access. Movement and duty changes never enroll crew on another ship. Unmanaged doors use the crew's
@@ -242,33 +250,43 @@ Reloading is numob's (`MobReloadOperator`): real compatible magazines from equip
 one, loose rounds or ammo lying near, through normal item interaction and in numob's reload time. Fighting crews carry
 a magazine in a pocket and three to six more in webbing on the belt, with the sidearm in the other pocket; a
 freighter's crew keeps its one or two magazines. A dry gun is stowed through numob's `MobStowGunEvent`, which the crew
-answer by holstering it and drawing a loaded sidearm, a melee weapon or nothing; no ammunition is created, unless the
+answer only by calling it aloud: numob holsters it in its slot and draws a loaded sidearm, a melee weapon or nothing; no ammunition is created, unless the
 crewman has `InfiniteAmmo` (a commanded ship's roster sets it, as numob's `MobInventory.Bottomless`), when his
 magazine refills in place. Two-handed guns are wielded when drawn and after a reload, for their wielded spread.
-Which slots, when and whose gun are the crew's (`WGCrewWeaponSystem`); the gun mechanics are numob's
+Drawing and holstering are numob's too (`MobInventorySystem.Draw.cs`, the `CrewBody` trait's `drawSlots`: back, suit
+storage, belt, pockets); the crew only call the draw and the empty gun aloud. The gun mechanics are numob's
 `MobInventorySystem` primitives: `GetAmmo` counts rounds (spent pump shells and a bolt-action's spent chambered case
 don't count), `Rack` cycles a pump gun or works the bolt, `ClearSpent` empties spent shells before an `InfiniteAmmo`
 top-up, and `Wield`/`Unwield` take the second hand and free it on the same tick. Crew carry numob's `MobInventory`
 and `MobItemUse` (the `CrewBody` trait; no marker slots, so no numob weapon kit arms them). Mid-fight, veterans and
 elites treat their own wounds with carried or nearby medicine at most once a minute (`MobItemUse.Treats`/`TreatGap`,
-set from the skill), and any crewman picks a grenade up to throw. A crewman with no weapon in hand or slot
-(`WGCrewArmedPrecondition`) picks up a loaded gun, else a melee weapon; a weapon he picked up is drawn where it is held
+set from the skill), and any crewman picks a grenade up to throw. A crewman with no weapon in hand or slot picks up
+a loaded gun, else a melee weapon (numob's `WGNumobRearmCompound`); a weapon he picked up is drawn where it is held
 and holstered in the first slot that takes it, else a bag, else the floor.
 
-`WGCrewRallySystem` turns a whole crew on whoever downs one of them, and on the hostiles its alert knows aboard: every
-crewman who may fight, pilot and gunners included, leaves his station for it. A stranger aboard who damages, cuts into
-(a construction tool step) or unbolts any part of the ship is treated the same way, unless he is of the ship's crew or
-company or the ship forgives him, and `WGCrewShipTamperedEvent` tells the campaigns.
+`WGCrewRallySystem` turns a whole crew on whoever downs one of them (the blow's wielder, else the downed man's
+numob threat), and on a stranger aboard who damages, cuts into (a construction tool step) or unbolts any part of the
+ship, unless he is of the ship's crew or company or the ship forgives him: every crewman who may fight, pilot and
+gunners included, is told of him through numob (`MobSensesSystem.Report`, with an alert) and remembers him as an
+attacker. `WGCrewShipTamperedEvent` tells the campaigns. A crewman merely hit needs no rally: numob's ally alerts and
+radio pass his attacker on, and numob's memory (`MobSensesComponent.Threat`, a known hostile's `Damage`) is what his
+rules read for who struck him.
 
-Skill (`WGCrewSkills`) sets how crew fight as well as how well. The crew's skill is the baseline; a profile's
+Skill sets how crew fight as well as how well. The crew's skill is the baseline; a profile's
 `skillOffsets` raise or lower it per loadout (reaver hands a tier below, officers a tier above), clamped to
-Green..Elite. Every level fires the moment its gun is up: the shoot and re-acquire delays are zero, the skill alone
+Green..Elite. What numob reads (miss chances, morale, treating wounds, hunt parties, whether he covers held hostiles
+and can lead a rally) is each level's tuning trait in `Resources/Prototypes/_WG/NpcCrew/skills.yml`, which
+`WGCrewNumobSystem` adds for the crewman's effective skill through `MobCollectTraitsEvent`; the rest (gunnery, helm,
+damage, grenades) is `WGCrewSkills`. `MobDifficulty` scales the traits like any mob's. A spawner that changes skill, offset or
+`InfiniteAmmo` after the crewman spawned does so before `WGCrewSystem.Apply` or the setup's mission, which reapply
+numob's traits (`NumobSystem.ReapplyTraits`). Every level fires the moment its gun is up: the shoot and re-acquire delays are zero, the skill alone
 sets the delay (the `CrewBody` trait's `MobAim` adds no reaction). Misses are numob's `MobAim` (focus building over a
-fight, penalties for a moving target, moving himself and suppression); the skill sets its miss chances unfocused and
-at full focus as each fight starts, from 0.8/0.45 for Green to 0.2/0 for Elite. A hit drops
+fight, penalties for a moving target, moving himself and suppression); the skill trait sets its miss chances unfocused and
+at full focus, from 0.8/0.45 for Green to 0.2/0 for Elite. A hit drops
 the crewman's cached threat check and replans him on the spot (`WGCrewSystem.OnBeforeCrewDamage`). From Regular up, a crewman who knows of
 a hostile aboard but may not hunt it braces: weapon drawn and loaded, facing its way, for up to 90 s without sight of
-it (`WGCrewWeaponSystem.Brace.cs`). Regulars and up also throw a grenade they carry (any slot item with a use timer;
+it. That is numob's overwatch (`MobOverwatch`, on from Regular by the skill trait); `WGCrewWeaponSystem.Brace.cs`
+holds the hostile for him and keeps the helm, the guns and a crewman not provoked out of it. Regulars and up also throw a grenade they carry (any slot item with a use timer;
 reaver riflemen carry one `ExGrenade`), in a fight their rules allow (`WGCrewMayFightPrecondition`), at a known hostile
 out of sight for 2 to 15 seconds, within nine tiles and last seen at least six off (the grenade branch and tunables of
 `WGNumobCombatCompound`): shouted
@@ -283,29 +301,31 @@ another spot, or holds on while the fuse allows. Veterans and
 elites hunt in pairs (the squad's `Hunters`); wounded, they take numob's cover when suppressed and treat themselves
 when no longer under fire.
 
-A crew that is losing a boarding fight musters (`WGCrewMusterSystem`). With two of its own down inside two minutes
-(critical, dead, or on the floor conscious under Wolfmed while the mob state still says alive), three fighters still on
-their feet and a regular or better aboard to lead (an officer a tier above a green crew counts; so does a captain at
-his station), the leader calls it aloud and the fighters stop hunting: they pull back to the crew post nearest to them
-that no hostile is within five tiles of or has a line of sight to and that has a place for each of them (failing that,
-the nearest with room for two, and the rest cover from where they stand), take places up to two tiles round it, the
-back of the room first, and hold with weapons up, whatever each man's own skill (`Assess` gives `Brace` to every
-follower, and the muster branch of the HTN root walks him to his place). They still shoot what they see and throw
-grenades round the corner. The pilot, gunners, captain and radio operator stay out of the muster and, while it stands,
-go after nobody they cannot see unless he has just struck them. Once most are in place and nobody has seen a hostile
-for ten seconds, or after 45 s regardless, the leader calls the push and every follower goes after the hostile at
-once, hunt party or not, for 30 s and for as long as they keep seeing him; then they fall back to a fresh rally point.
-The muster keeps the followers' attack memory alive while it stands. It ends when its leader is down with nobody to
-take over, fewer than two fighters stand, no hostile has been aboard for 20 s or none has been seen for 90 s; a new one
-takes two fresh losses, and a crewman already counted is not counted again for going down further. Green crews without
-an officer never muster.
+A crew that is losing a boarding fight musters: numob's rally retreat (`CrewBody` sets `retreatMode: Rally`), its
+rally point picked by `WGCrewMusterSystem`. With two of its own down inside two minutes, three fighters still on their
+feet and a squad member who can lead a rally (a regular or better; an officer a tier above a green crew counts), the
+leader calls it aloud and the fighters stop hunting: they pull back to the crew post nearest to them that no hostile
+is within five tiles of or has a line of sight to and that has a place for each of them (failing that, the nearest
+with room for two, and the rest cover from where they stand), take places up to two tiles round it, the back of the
+room first, and hold with weapons up, whatever each man's own skill (`Assess` holds every unseen hostile for a
+follower, and numob's `WGNumobRallyCompound` walks him to his place). They still shoot what they see and throw
+grenades round the corner. The pilot, gunners, captain and radio operator stay out of the muster
+(`MobSquadRallyJoinEvent`) and, while it stands, go after nobody they cannot see unless he has just struck them. Once
+most are in place and nobody has seen a hostile for ten seconds, or after 45 s regardless, the leader calls the push
+and every follower goes after the hostile at once, hunt party or not, for at least 30 s and until ten seconds out of
+sight of him; then they fall back to a fresh rally point. While the muster stands, the squad keeps its hostiles in
+every follower's numob memory and the crew keep the followers' attack memory alive. It ends when nobody is left to
+lead it, fewer than two fighters stand, no hostile has been known for 20 s or none has been seen for 90 s; a new one
+takes two fresh losses, and a crewman already counted is not counted again for going down further. Green crews
+without an officer never muster.
 
 Since the Lupercal's first playtest: a crewman who sees a trespasser on a Warn ship names him and the zone aloud,
 points him out (`PointingSystem.TryNpcPoint`) and gives him his time, gives a last warning ten seconds before it runs
 out and says he is engaging when the fighters turn (`WGCrewSecuritySystem.Challenge.cs`). A player seen pulling or
 carrying one of the crew's downed or dead is told to put him down and has ten seconds (`WGCrewConductSystem.Bodies.cs`).
-Crew out of a fight patch their own wounds, one item every eight seconds, and anyone hurt past 40 damage counts as
-calling for a medic (`WGCrewMedicSystem.SelfCare.cs`). Out of a fight, numob's steering hooks keep them, as any numob mob, short of a tile that would hurt them
+Crew out of a fight patch their own wounds, one item every eight seconds (numob's calm treatment,
+`MobItemUse.TreatsCalm` on `CrewBody`), and anyone hurt past 40 damage counts as calling for a medic
+(`WGCrewMedicSystem.SelfCare.cs`). Out of a fight, numob's steering hooks keep them, as any numob mob, short of a tile that would hurt them
 (`NPCSteeringSystem.Hazard.cs`, from `MobHazard`), walking rather than running past a puddle a run would slip them on
 (`NPCSteeringSystem.Walk.cs`), and, when stuck, short of a spot an ally holds or stepping aside off the line they were stuck on, since a repath from the same spot runs back into the same body (`NPCSteeringSystem.Unstick.cs`). A guard's next patrol point passes over points another crewman stands on or is headed for, and a crewman at his post walks back only once he strays past `PostLeaveRange` (2.5), wider than `PostRange`, so a crewmate's nudge doesn't send him back and forth. Medics carry the people they take in (`WGCrewMedicSystem.Carry.cs`, through `CarryingSystem.TryCrewCarry`) and pull only when a carry fails. A downed crewman stops bumping doors open, a dead one's card comes off his ship's allow list and out of
 its zone keys, and both come back on revival with the door lists it was on (`WGShipAccessServerSystem.SuspendEntry`); a card
@@ -313,8 +333,8 @@ swapped while he was down replaces the old one. Janitors (`WGCrewJanitor`, duty 
 (`WGCrewShipPuddles`, scored by `WGTargetOnHomeGridCon`) and wash dirt off the floor across it with their own hands, as a cleanbot does, and wait at their post when it's clean.
 A puddle another crewman's plan holds is left to him (`WGTargetUnclaimedCon`, claimed by `MobClaimOperator` in `MobErrandSystem`), as is a dirty tile
 another cleaner is headed for, so several janitors spread out. Every two minutes a janitor may go after a mouse or a
-roach loose on his ship (`WGCrewPestHunterComponent` on the role, `WGCrewPestSystem`, `WGCrewPestOperator`), one
-hunter to a pest, for up to 45 s. He bins loose rubbish (anything tagged Trash, the medics' spent medipens included)
+roach loose on his ship (`WGCrewPestHunterComponent` on the role, `WGCrewPestSystem`), one hunter to a pest by numob's
+errand claim, for up to 45 s: the pest is a numob attack command, so numob's combat runs it down. He bins loose rubbish (anything tagged Trash, the medics' spent medipens included)
 in the nearest disposal unit, one piece at a time and one janitor to a piece (the tidy branches of
 `WGCrewJanitorCompound`, built from Numob's errand nodes), and his wash reaches 60 tiles and takes footprints, blood and dirt off the floor and Wolfmed's
 blood splats off the walls (`WGPickDirtyTileOperator` and `WGCleanTileOperator` with `stains`).
@@ -364,18 +384,18 @@ job that takes too long. A step that finishes ends the plan and the next plan pi
 crewman interrupted halfway goes on from where the job stands.
 
 Every crewman is a Numob mob of the `Crew` family (`WGCrewNumobSystem` adds `Numob` with `WGCrew`). His root stays
-`WGCrewCompound`. Numob's senses track only the hostiles `WGCrewWeaponSystem.Assess` says he fights, his own marks,
-shared hostiles and radio sightings among them. Each goes into numob's memory where it stands, seen or not, so he
-takes it up as soon as the crew's rules do rather than after numob's own noticing. Once his weapon is drawn, he fights them with Numob's combat (`WGNumobCombatCompound`: cover, flanking, keeping
+`WGCrewCompound`. Numob's senses track only the hostiles `WGCrewWeaponSystem.Assess` says he fights, his own marks
+among them; out of sight he follows only one numob's memory holds (his own sighting, his squad's or a radio report). Once his weapon is drawn, he fights them with Numob's combat (`WGNumobCombatCompound`: cover, flanking, keeping
 distance, fire in turns, squad suppress and advance), which also hunts a hostile nobody aboard can see. How many set
-out after an unseen hostile is the squad's `Hunters`; numob holds it for the rest, so they brace. The Crew family has
+out after an unseen hostile is the squad's `Hunters`; numob holds it for the rest, so they cover it (numob's
+overwatch). The Crew family has
 `always: true`, so crew keep numob with `wg.npc.numob` off: they have no other fight. Numob's hazard layer comes first
 in his root (`WGNumobHazardCompound`, from `MobHazard` on the `CrewBody` trait): burning on a safe tile he rolls, in fire
 or bad air he walks out. His numob morale, its base from his skill, moves his cover and suppression; `CrewBody` zeroes regroup, flee and the
-squad's retreat and rout, so numob never makes him run or give up: a losing crew musters instead. Directors command crew as they do any Numob mob, through `MobCommandSystem`, with
+squad's waves retreat and rout, so numob never makes him run or give up: a losing crew musters (numob's rally) instead. Directors command crew as they do any Numob mob, through `MobCommandSystem`, with
 numob's command layers (`WGNumobMoveNoFightCompound`, `WGNumobCommandGoalCompound`). A move or retreat without a fight
 comes right after hazards. A stand down keeps him at work but grabs nobody, starts no
-fight and joins no muster or brace. An attack sends him after a
+fight and joins no muster or overwatch. An attack sends him after a
 target his own rules would leave alone: numob keeps that target whatever the crew's rules say. Like numob, crew
 leave a hostile that is down, out cold or has surrendered. Other moves and holds come after the fight. Ship surrender
 (`WGShipSurrenderSystem`) stands down the crew and every Numob mob aboard on their side, and takes it back when the
@@ -524,29 +544,21 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewSurrenderedComponent.cs`](Components/WGCrewSurrenderedComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewVirtualShipComponent.cs`](Components/WGCrewVirtualShipComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewVoidKitComponent.cs`](Components/WGCrewVoidKitComponent.cs)
-- [`Content.Server/_WG/NpcCrew/Components/WGCrewWeaponComponent.cs`](Components/WGCrewWeaponComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGGunnerDutyComponent.cs`](Components/WGGunnerDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGGunnerPolicyComponent.cs`](Components/WGGunnerPolicyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGHoldFireComponent.cs`](Components/WGHoldFireComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewArmedPrecondition.cs`](HTN/WGCrewArmedPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBraceOperator.cs`](HTN/WGCrewBraceOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewBreakNodes.cs`](HTN/WGCrewBreakNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewMayFightPrecondition.cs`](HTN/WGCrewMayFightPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewMusterOperator.cs`](HTN/WGCrewMusterOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewPestOperator.cs`](HTN/WGCrewPestOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewReturnOperator.cs`](HTN/WGCrewReturnOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewStationsOperator.cs`](HTN/WGCrewStationsOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGDrawWeaponOperator.cs`](HTN/WGDrawWeaponOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGHolsterWeaponOperator.cs`](HTN/WGHolsterWeaponOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickConsoleOperator.cs`](HTN/WGPickConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTakeConsoleOperator.cs`](HTN/WGTakeConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTargetOnHomeGridCon.cs`](HTN/WGTargetOnHomeGridCon.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTargetUnclaimedCon.cs`](HTN/WGTargetUnclaimedCon.cs)
-- [`Content.Server/_WG/NpcCrew/NPCSystem.Sleep.cs`](NPCSystem.Sleep.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/CarryingSystem.Crew.cs`](Systems/CarryingSystem.Crew.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/FireControlSystem.Crew.cs`](Systems/FireControlSystem.Crew.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/IWGCrewConsoleDuty.cs`](Systems/IWGCrewConsoleDuty.cs)
@@ -745,6 +757,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Resources/Prototypes/_WG/NpcCrew/navigation.yml`](../../../Resources/Prototypes/_WG/NpcCrew/navigation.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/profiles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/profiles.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/roles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/roles.yml)
+- [`Resources/Prototypes/_WG/NpcCrew/skills.yml`](../../../Resources/Prototypes/_WG/NpcCrew/skills.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/stores.yml`](../../../Resources/Prototypes/_WG/NpcCrew/stores.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/wardrobe.yml`](../../../Resources/Prototypes/_WG/NpcCrew/wardrobe.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/work.yml`](../../../Resources/Prototypes/_WG/NpcCrew/work.yml)
@@ -793,10 +806,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
   - attribute crew bursts without changing the muzzle.
 - [`Content.Server/_Mono/SpaceArtillery/SpaceArtillerySystem.cs`](../../_Mono/SpaceArtillery/SpaceArtillerySystem.cs): notify crew of damaging impacts from other ships.
 - [`Content.Server/NPC/Systems/NPCRetaliationSystem.cs`](../../NPC/Systems/NPCRetaliationSystem.cs): a crewman's ship may let an attacker off, such as its Boss
-- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs)
-  - a mob someone plays, such as a possessing admin, has no AI to wake
-  - ship crews with something to do must work even without nearby player bodies.
-- [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): crew keep their chores on the ship they serve, one crewman to each
+- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs): a mob someone plays, such as a possessing admin, has no AI to wake
 - [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs): crews take a ramming for an attack
 - [`Content.Server/Verbs/VerbSystem.cs`](../../Verbs/VerbSystem.cs): opt-in tracing for missing menu replies after ghosting.
 - [`Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs`](../../../Content.Shared/_Onyx/Wounds/WoundDamageRoutingSystem.cs): Lets crew damage scaling skip the routed inner passes.

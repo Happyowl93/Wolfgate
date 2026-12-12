@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._WG.Administration.Systems;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Shared._Mono.Company;
@@ -39,6 +40,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
     [Dependency] private WGCrewWorkSystem _work = default!;
     [Dependency] private WGPilotDutySystem _pilots = default!;
     [Dependency] private WGRadioOperatorSystem _radio = default!;
+    [Dependency] private NumobSystem _numob = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -425,6 +427,9 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
             radio.FactionChannel = mission.Faction == "PirateNF" ? null : WGCrewCommsSystem.FactionChannel(mission.Company);
             radio.CallsForHelp = mission.CallsForHelp;
         }
+
+        // His skill, and a spawner's loadout offset set just before, are numob traits.
+        _numob.ReapplyTraits(mob);
     }
 
     /// <summary>Updates crew settings and issues the selected immediate flight order.</summary>

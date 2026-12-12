@@ -18,8 +18,10 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
-/// Turns a whole crew on whoever downs one of them or tampers with their ship. Every crewman aboard who may fight,
-/// pilot and gunners included, leaves his station for it.
+/// Turns a whole crew on whoever downs one of them or tampers with their ship, however far off the rest are. Every
+/// crewman aboard who may fight, pilot and gunners included, is told of him through numob
+/// (<see cref="MobSensesSystem.Report"/>) and remembers him as an attacker. A crewman merely hit needs nothing here:
+/// numob's ally alerts and radio pass his attacker on.
 /// </summary>
 public sealed partial class WGCrewRallySystem : EntitySystem
 {
@@ -29,7 +31,6 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     [Dependency] private NPCRetaliationSystem _retaliation = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private WGCrewSystem _crew = default!;
-    [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -37,14 +38,10 @@ public sealed partial class WGCrewRallySystem : EntitySystem
     /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a rally gives a crewman with no attack memory.</summary>
     public const string AggroOwner = "crew-rally";
 
-    /// <summary>How recently a crewman must have been hit for his attacker to be taken for the one who downed him.</summary>
-    private static readonly TimeSpan StruckWindow = TimeSpan.FromSeconds(10);
-
     /// <summary>How long one person tampering with one ship counts as one act.</summary>
     private static readonly TimeSpan TamperSpacing = TimeSpan.FromSeconds(2);
 
     private readonly Dictionary<(EntityUid Grid, EntityUid Culprit), TimeSpan> _tampered = new();
-    private readonly List<EntityUid> _hostiles = new();
     private readonly List<string> _groups = new();
     private readonly List<(EntityUid Grid, EntityUid Culprit)> _stale = new();
 
@@ -57,6 +54,7 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _tampered.Clear());
     }
 
+    /// <summary>A crewman downed: his crew turns on whoever did it, or on whoever last hurt him (numob's threat).</summary>
     private void OnCrewDown(ref WGCrewMemberDownEvent args)
     {
         if (!TryComp<WGCrewComponent>(args.Mob, out var crew) || HasComp<ActorComponent>(args.Mob)
@@ -64,8 +62,8 @@ public sealed partial class WGCrewRallySystem : EntitySystem
             return;
 
         EntityUid? culprit = args.Origin is { } origin && !TerminatingOrDeleted(origin) ? _crew.Wielder(origin) : null;
-        // A body the consciousness system drives goes down with no origin: the last to hit him did it.
-        culprit ??= LastStriker(crew);
+        if (culprit == null && _senses.Sense(args.Mob) is { } senses && _timing.CurTime < senses.ThreatUntil)
+            culprit = senses.Threat;
         if (culprit is { } who && (who == args.Mob || !HasComp<MobStateComponent>(who) || _crew.SameCrew(args.Mob, who)))
             culprit = null;
 
@@ -129,84 +127,41 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         RaiseLocalEvent(ref ev);
     }
 
-    /// <summary>
-    /// Turns every crewman of a ship who may fight on the culprit, and those the shared alert does not arm, such as the
-    /// pilot and gunners, on the hostiles it knows aboard as well.
-    /// </summary>
+    /// <summary>Tells every crewman of a ship who may fight of the culprit, with an alert where he stands.</summary>
     public void Rally(EntityUid grid, string group, EntityUid? culprit)
     {
-        _hostiles.Clear();
-        EntityUid? named = culprit is { } who && !TerminatingOrDeleted(who) && _mobs.IsAlive(who) ? who : null;
-        foreach (var hostile in _alerts.GetSharedHostiles(grid, group))
-        {
-            if (hostile != named)
-                _hostiles.Add(hostile);
-        }
-
-        if (named == null && _hostiles.Count == 0)
+        if (culprit is not { } target || TerminatingOrDeleted(target) || !_mobs.IsAlive(target))
             return;
 
         var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out var crew, out var htn))
         {
-            if (crew.Group != group || crew.Engagement == WGCrewEngagement.Never || HasComp<ActorComponent>(uid)
-                || !_mobs.IsAlive(uid) || _crew.HomeGrid(uid, crew) != grid)
+            if (uid == target || crew.Group != group || crew.Engagement == WGCrewEngagement.Never
+                || HasComp<ActorComponent>(uid) || !_mobs.IsAlive(uid) || _crew.HomeGrid(uid, crew) != grid)
                 continue;
 
-            if (named is { } target)
-                Turn(uid, target);
-
-            // The alert already arms on-sight crew with its hostiles, and takes them back when it ends. Station crew
-            // engage only an attacker they remember, so they are given the memory.
-            if (!crew.ShareAlerts || crew.Engagement != WGCrewEngagement.OnSight || _weapons.IsStationCrew(uid))
-            {
-                foreach (var hostile in _hostiles)
-                    Turn(uid, hostile);
-            }
-
+            _senses.Report(uid, target, alert: true);
+            Remember(uid, target);
             _weapons.ForgetThreat(uid);
             _htn.Replan(htn);
         }
     }
 
-    /// <summary>Has a crewman remember a hostile as his own attacker, and tells his senses where it is now.</summary>
-    private void Turn(EntityUid uid, EntityUid hostile)
+    /// <summary>
+    /// Has a crewman remember the culprit as his own attacker, so station crew, who answer only their attackers, go
+    /// after him too.
+    /// </summary>
+    private void Remember(EntityUid uid, EntityUid culprit)
     {
-        if (hostile == uid)
-            return;
-
-        if (TryComp<MobSensesComponent>(uid, out var senses))
-        {
-            var now = _timing.CurTime;
-            _senses.Recall((uid, senses), hostile, Transform(hostile).Coordinates, now, now);
-        }
-
         if (TryComp<NPCRetaliationComponent>(uid, out var retaliation))
         {
             // Upstream never remembers a friendly-faction attacker; the crew still answers him.
-            if (!_retaliation.TryRetaliate((uid, retaliation), hostile) && HasComp<MobStateComponent>(hostile)
-                && !_crew.SameCrew(uid, hostile) && !_crew.Forgives(uid, hostile))
-                _crew.Remember(uid, retaliation, hostile);
+            if (!_retaliation.TryRetaliate((uid, retaliation), culprit) && HasComp<MobStateComponent>(culprit)
+                && !_crew.SameCrew(uid, culprit) && !_crew.Forgives(uid, culprit))
+                _crew.Remember(uid, retaliation, culprit);
         }
-        else if (!_factions.IsEntityFriendly(uid, hostile))
-            _aggro.Claim(uid, hostile, AggroOwner);
-    }
-
-    /// <summary>Whoever hit a crewman last, within <see cref="StruckWindow"/>.</summary>
-    private EntityUid? LastStriker(WGCrewComponent crew)
-    {
-        EntityUid? last = null;
-        var when = _timing.CurTime - StruckWindow;
-        foreach (var (attacker, at) in crew.Struck)
-        {
-            if (at < when || TerminatingOrDeleted(attacker))
-                continue;
-
-            when = at;
-            last = attacker;
-        }
-
-        return last;
+        else if (!_factions.IsEntityFriendly(uid, culprit))
+            _aggro.Claim(uid, culprit, AggroOwner);
     }
 
     private void Prune(TimeSpan now)

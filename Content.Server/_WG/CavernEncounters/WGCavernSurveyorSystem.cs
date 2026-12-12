@@ -1,3 +1,4 @@
+using Content.Server.NPC.HTN;
 using Content.Server._WG.Numob;
 using System.Numerics;
 using Content.Server.Chat.Systems;
@@ -47,7 +48,7 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem, IMobJob
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StackSystem _stack = default!;
-    [Dependency] private WGCavernWalkerSystem _walker = default!;
+    [Dependency] private HTNSystem _htn = default!;
 
     /// <summary>Whoever is paid must stand within this many tiles of him.</summary>
     private const float PayRange = 10f;
@@ -120,7 +121,7 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem, IMobJob
             return;
 
         ent.Comp.Leader = leader;
-        _walker.Replan(ent);
+        Replan(ent);
         _popup.PopupEntity(Loc.GetString("wg-cavern-surveyor-follows", ("surveyor", ent.Owner)), ent, leader);
         _chat.TrySendInGameICMessage(ent, Loc.GetString("wg-cavern-surveyor-led"), InGameICChatType.Speak,
             hideChat: false, hideLog: true, ignoreActionBlocker: true);
@@ -180,7 +181,7 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem, IMobJob
             return;
 
         _transform.SetMapCoordinates(ent, new MapCoordinates(leaderPosition, leaderXform.MapID));
-        _walker.Replan(ent);
+        Replan(ent);
     }
 
     /// <summary>Pays his leader, or the nearest player if the leader isn't by him, once he is on the surface.</summary>
@@ -224,7 +225,14 @@ public sealed partial class WGCavernSurveyorSystem : EntitySystem, IMobJob
 
         var angle = _random.NextFloat(MathF.Tau);
         ent.Comp.LeaveTo = xform.Coordinates.Offset(new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 15f);
-        _walker.Replan(ent);
+        Replan(ent);
+    }
+
+    /// <summary>Has the NPC plan again now, as what this system has it doing changed.</summary>
+    private void Replan(EntityUid uid)
+    {
+        if (TryComp<HTNComponent>(uid, out var htn))
+            _htn.Replan(htn);
     }
 }
 

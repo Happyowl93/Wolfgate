@@ -8,8 +8,8 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
 /// <summary>
 /// Paths to the hostile. Planning only reports what it found (<see cref="MobSensesSystem.ReportAdvancePath"/>): the
-/// senses' next update forgets an unseen hostile it found no path to, and remembers the spot of a seen one so the mob
-/// does not retry it.
+/// senses' next update forgets an unseen hostile it only heard or was told of and found no path to, and remembers the
+/// spot of any other so the mob does not retry it.
 /// </summary>
 [NumobRequires(typeof(MobSensesComponent))]
 public sealed partial class MobPickAdvanceOperator : MobPointOperator

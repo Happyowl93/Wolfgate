@@ -4,7 +4,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>The side a mob fights for and the grid it serves. Squads, hives, grenade cooldowns and comms nets group by it.</summary>
+/// <summary>
+/// The side a mob fights for and the grid it serves. Squads, hives, packs, herds, lurkers, leaders, grenade cooldowns
+/// and comms nets group by it.
+/// </summary>
 /// <param name="Grid">The mob's home grid, or <see cref="EntityUid.Invalid"/> off any grid.</param>
 /// <param name="Name">The side: the mob's lowest faction ID, unless its family names another.</param>
 public readonly record struct MobGroupKey(EntityUid Grid, string Name);
@@ -22,7 +25,8 @@ public readonly record struct MobGroupChangedEvent(MobGroupKey? Old, MobGroupKey
 
 /// <summary>
 /// The one group registry. Resolves each mob's <see cref="MobGroupKey"/> through <see cref="MobGroupKeyEvent"/> and
-/// keeps the tracked mobs (squad members and hive bodies) indexed by it. Keys are re-derived every second, as no event
+/// keeps the tracked mobs (squad members, hive bodies, pack, herd and lurk members, and leaders) indexed by it, so who
+/// counts as one's own group is asked here, never of faction friendliness, which only decides who to spare and alert. Keys are re-derived every second, as no event
 /// tells of a faction change, and at once on <see cref="Refresh"/>; a mob whose key changed gets <see cref="MobGroupChangedEvent"/>.
 /// </summary>
 public sealed class MobGroupSystem : EntitySystem
@@ -47,6 +51,24 @@ public sealed class MobGroupSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+
+        // These modules ask only who of their group is near, so the registry tracks their members itself.
+        SubscribeLocalEvent<MobPackComponent, ComponentStartup>(OnMemberStartup);
+        SubscribeLocalEvent<MobPackComponent, ComponentShutdown>(OnMemberShutdown);
+        SubscribeLocalEvent<MobHerdComponent, ComponentStartup>(OnMemberStartup);
+        SubscribeLocalEvent<MobHerdComponent, ComponentShutdown>(OnMemberShutdown);
+        SubscribeLocalEvent<MobLurkComponent, ComponentStartup>(OnMemberStartup);
+        SubscribeLocalEvent<MobLurkComponent, ComponentShutdown>(OnMemberShutdown);
+    }
+
+    private void OnMemberStartup(EntityUid uid, IComponent comp, ComponentStartup args)
+    {
+        Track(uid);
+    }
+
+    private void OnMemberShutdown(EntityUid uid, IComponent comp, ComponentShutdown args)
+    {
+        Untrack(uid);
     }
 
     /// <summary>The mob's group key: its tracked key, else resolved now. False for a mob in no group.</summary>
@@ -162,7 +184,7 @@ public sealed class MobGroupSystem : EntitySystem
         {
             foreach (var faction in member.Factions)
             {
-                if (name.Length == 0 || string.Compare(faction.Id, name, StringComparison.CurrentCulture) < 0)
+                if (name.Length == 0 || string.CompareOrdinal(faction.Id, name) < 0)
                     name = faction.Id;
             }
         }

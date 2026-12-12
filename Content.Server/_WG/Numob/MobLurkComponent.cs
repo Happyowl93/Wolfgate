@@ -6,7 +6,7 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent]
 public sealed partial class MobLurkComponent : Component
 {
-    /// <summary>The mob commits when it or a living ally is this close to the target.</summary>
+    /// <summary>The mob commits when it or a living member of its group is this close to the target.</summary>
     [DataField]
     public float Range = 5f;
 

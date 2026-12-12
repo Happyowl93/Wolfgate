@@ -158,8 +158,7 @@ public sealed class MobGrenadeSystem : EntitySystem
 
     /// <summary>
     /// Whether the mob may throw at all now, what its family says about the throw, and the group whose throws share a
-    /// cooldown: its <see cref="MobGroupKey"/>, under the name the family gave if it named one. A mob in no group
-    /// is a group of its own.
+    /// cooldown: its <see cref="MobGroupKey"/>. A mob in no group is a group of its own.
     /// </summary>
     private bool MayThrow(EntityUid uid, out MobGrenadeAttemptEvent attempt, out MobGroupKey group)
     {
@@ -173,8 +172,6 @@ public sealed class MobGrenadeSystem : EntitySystem
         group = _groups.TryGetKey(uid, out var key)
             ? key
             : new MobGroupKey(Transform(uid).GridUid ?? EntityUid.Invalid, uid.ToString());
-        if (attempt.Group is { } name)
-            group = group with { Name = name };
 
         return !attempt.Cancelled;
     }

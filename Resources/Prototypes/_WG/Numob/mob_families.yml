@@ -25,9 +25,29 @@
   always: true
   # NpcCrew spawns and owns its crews; the numob demo leaves them be.
   demoKeep: true
+  # Radio: numob's reports run the crew's intercom; WGCrewCommsSystem gates them on a working headset.
   traits:
   - CrewBody
   - Soldier
+  - Radio
+
+- type: mobFamily
+  id: Traders
+  desc: Killable traders. Never fight; run from monsters and from whoever hurts or frightens them, then go back to their stall.
+  # Outranks every family that matches a human by faction or parent; NPC crew who trade stay Crew.
+  priority: 150
+  whitelist:
+    components:
+    - Trader
+  roots:
+  - WGTraderCompound
+  root: WGTraderCompound
+  convert: true
+  # Numob is the only thing that runs a trader off, so it converts them whatever the cvars say.
+  always: true
+  traits:
+  - WGTraderBody
+  - WGTraderWary
 
 - type: mobFamily
   id: Bosses
@@ -156,7 +176,7 @@
   - Humanoid
   - Soldier
   - SoldierMorale
-  - RealWeapons
+  - RealWeaponsMercenary
   - Radio
   - SoldierBarks
 
@@ -201,7 +221,7 @@
   - Humanoid
   - Soldier
   - SoldierMorale
-  - RealWeaponsNoBundle
+  - RealWeapons
   - Radio
   - SoldierBarks
 
@@ -216,7 +236,7 @@
   - Humanoid
   - Soldier
   - SoldierMorale
-  - RealWeaponsNoBundle
+  - RealWeapons
   - Radio
   - SoldierBarks
 
@@ -324,17 +344,6 @@
   - HiveStrike
 
 - type: mobFamily
-  id: Dinosaurs
-  desc: Expedition dinosaurs. With allies near they take places around their prey and rush together, alone they circle first.
-  priority: 50
-  factions:
-  - DinosaursNF
-  convert: true
-  traits:
-  - Animal
-  - Pack
-
-- type: mobFamily
   id: DinosaurBosses
   desc: The tyrannosaurus. Never backs off, and raises the morale of dinosaurs near it.
   priority: 110
@@ -348,9 +357,10 @@
 
 - type: mobFamily
   id: FaunaPacks
-  desc: Fauna that hunt in numbers, such as giant spiders, termites, diyaab and shantak, ringing their prey and rushing together.
+  desc: Fauna that hunt in numbers, such as expedition dinosaurs, giant spiders, termites, diyaab and shantak, ringing their prey and rushing together; alone they circle first.
   priority: 50
   factions:
+  - DinosaursNF
   - SojournDiyaab
   - SojournShantak
   - SojournTengo
@@ -364,9 +374,10 @@
 
 - type: mobFamily
   id: FaunaPredators
-  desc: Fauna that hunt alone, such as samak, renders, panthers and basilisks, and break off only when badly hurt.
+  desc: Fauna and cats that hunt alone, such as samak, renders, panthers, basilisks and cats stalking mice, and break off only when badly hurt.
   priority: 50
   factions:
+  - Cat
   - FaunaHunter
   - SojournSamak
   - SojournPond
@@ -393,17 +404,6 @@
   traits:
   - Animal
   - Territorial
-
-- type: mobFamily
-  id: Cats
-  desc: Cats that stalk mice alone and slink off when hurt.
-  priority: 50
-  factions:
-  - Cat
-  convert: true
-  traits:
-  - Animal
-  - Predator
 
 - type: mobFamily
   id: Outlaws

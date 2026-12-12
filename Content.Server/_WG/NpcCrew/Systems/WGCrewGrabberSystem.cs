@@ -114,7 +114,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedMeleeWeaponSystem _melee = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private WGCrewWorkSystem _work = default!;
 
     /// <summary>How close a grabber must stand to act.</summary>
@@ -167,7 +167,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
 
         RemComp<WGCrewGrabberComponent>(mob);
         _combat.SetInCombatMode(mob, false);
-        _weapons.TryHolster(mob);
+        _mobInventory.TryHolster(mob);
         PocketCuffs(mob);
     }
 
@@ -238,7 +238,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
         if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber))
             return;
 
-        _weapons.TryHolster(mob);
+        _mobInventory.TryHolster(mob);
         _pulling.TryStartPull(mob, grabber.Target);
     }
 
@@ -268,7 +268,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
     /// <summary>One baton swing at the target, weapon drawn.</summary>
     public void Swing(EntityUid mob)
     {
-        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !_weapons.TryDraw(mob)
+        if (!TryComp<WGCrewGrabberComponent>(mob, out var grabber) || !_mobInventory.TryDraw(mob)
             || _hands.GetActiveItem(mob) is not { } held || !TryComp<MeleeWeaponComponent>(held, out var melee))
             return;
 
@@ -326,7 +326,7 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
             if (!_inventory.TryUnequip(mob, slot, silent: true, force: true))
                 continue;
 
-            _weapons.TryHolster(mob);
+            _mobInventory.TryHolster(mob);
             if (_hands.TryPickupAnyHand(mob, item.Value, checkActionBlocker: false, animateUser: false, animate: false))
                 return item;
 

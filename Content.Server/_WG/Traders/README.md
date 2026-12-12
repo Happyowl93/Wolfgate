@@ -19,11 +19,13 @@ so only the cash pays for them: a short counter is refused and nothing is taken.
 Every living trader wears a question mark status icon in the SSD indicator's spot (`TraderIconSystem`, client).
 Station traders are invulnerable and rooted. A killable trader (the wanderers, `killable: true`) keeps the body
 that dies and runs: the wound system ignores damage totals, so it only kills through blood, breath and the organs,
-and `MakeInert` leaves those alone for him. He has an HTN (`WGTraderCompound`) that never fights. `TraderFleeSystem`
-notes whoever hurts him (`TraderFleeComponent`), ends any conversation, refuses to trade with them again and sends
-him, through `WGTraderFleeCompound` (`HTN/TraderNodes.cs`), to the safe tile of his own ship farthest from them. He keeps away
-while they stay near and calms down once they are far off or gone. He looks for that tile within 48 tiles of himself,
-so a trader on a planet's ground grid doesn't search the whole world.
+and `MakeInert` leaves those alone for him. He has an HTN (`WGTraderCompound`) that never fights, and numob runs it:
+the `Traders` family (`Resources/Prototypes/_WG/Numob/mob_families.yml`, `always: true`) converts every HTN mob with a
+`Trader` component and gives him `WGTraderBody` and `WGTraderWary` (`Resources/Prototypes/_WG/Traders/numob.yml`). He is
+wary of monsters, and `TraderFleeSystem` spooks him at whoever hurts him: it notes them (`TraderFleeComponent`), ends
+any conversation, refuses to trade with them again and startles his wary state (`MobWarySystem.Startle`), even at
+someone of his own faction. Numob's morale flee state runs him off, he holds and watches, then walks back to his
+stall. `TraderFleeSystem.Spook` is also how Cowardice runs him from a drawn gun.
 
 The planet roadside traders add three services. `TraderVehicleRepairSystem` (the mechanic, `RepairVehicle`) quotes the
 nearest damaged vehicle parked within 16 m by its missing integrity times a share of its appraised value, and makes
@@ -113,6 +115,7 @@ so they resell for no more, and each sale is recorded as service use.
 - [`Resources/Prototypes/_WG/Traders/flatpack_trader.yml`](../../../Resources/Prototypes/_WG/Traders/flatpack_trader.yml)
 - [`Resources/Prototypes/_WG/Traders/fuel_technician.yml`](../../../Resources/Prototypes/_WG/Traders/fuel_technician.yml)
 - [`Resources/Prototypes/_WG/Traders/htn.yml`](../../../Resources/Prototypes/_WG/Traders/htn.yml)
+- [`Resources/Prototypes/_WG/Traders/numob.yml`](../../../Resources/Prototypes/_WG/Traders/numob.yml)
 - [`Resources/Prototypes/_WG/Traders/parcel.yml`](../../../Resources/Prototypes/_WG/Traders/parcel.yml)
 - [`Resources/Prototypes/_WG/Traders/salvage_trader.yml`](../../../Resources/Prototypes/_WG/Traders/salvage_trader.yml)
 - [`Resources/Prototypes/_WG/Traders/shipyard_dealer.yml`](../../../Resources/Prototypes/_WG/Traders/shipyard_dealer.yml)

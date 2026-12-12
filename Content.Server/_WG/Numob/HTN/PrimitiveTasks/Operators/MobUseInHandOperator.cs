@@ -35,6 +35,10 @@ public sealed partial class MobUseInHandOperator : MobOperator
     [DataField]
     public bool Treat;
 
+    /// <summary>With <see cref="Treat"/>, the treatment is out of a fight and starts the calm gap instead.</summary>
+    [DataField]
+    public bool Calm;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -87,7 +91,7 @@ public sealed partial class MobUseInHandOperator : MobOperator
     private HTNOperatorStatus Finish(EntityUid owner)
     {
         if (Treat)
-            _items.Treated(owner);
+            _items.Treated(owner, Calm);
         return HTNOperatorStatus.Finished;
     }
 

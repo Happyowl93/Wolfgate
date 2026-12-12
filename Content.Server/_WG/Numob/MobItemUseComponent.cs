@@ -1,3 +1,5 @@
+using Robust.Shared.Prototypes;
+
 namespace Content.Server._WG.Numob;
 
 /// <summary>Lets a mob find, take, use and throw items.</summary>
@@ -24,9 +26,28 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public TimeSpan TreatGap;
 
+    /// <summary>Whether the mob treats its own wounds out of a fight, with medicine it carries.</summary>
+    [DataField]
+    public bool TreatsCalm;
+
+    /// <summary>The least time from one treatment of its own wounds out of a fight to the next.</summary>
+    [DataField]
+    public TimeSpan CalmTreatGap = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// A cheat for mobs whose balance counts on healing for free: out of a fight, with no medicine of its own that
+    /// helps, the mob is treated with the first of these that heals its wounds, from supplies kept off the map.
+    /// </summary>
+    [DataField]
+    public List<EntProtoId> ConjureTreatment = new();
+
     /// <summary>When the mob may next treat its own wounds.</summary>
     [ViewVariables]
     public TimeSpan NextTreat;
+
+    /// <summary>When the mob may next treat its own wounds out of a fight.</summary>
+    [ViewVariables]
+    public TimeSpan NextCalmTreat;
 }
 
 /// <summary>Where an item search looks, checked in this order.</summary>

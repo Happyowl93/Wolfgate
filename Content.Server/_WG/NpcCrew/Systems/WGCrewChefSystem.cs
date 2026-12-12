@@ -6,7 +6,6 @@ using Content.Server.Chat.Systems;
 using Content.Server.Kitchen.Components;
 using Content.Server.Kitchen.EntitySystems;
 using Content.Server.NPC.HTN;
-using Content.Server.NPC.Systems;
 using Content.Server.Power.Components;
 using Content.Server.Storage.Components;
 using Content.Server.Storage.EntitySystems;
@@ -85,12 +84,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     [Dependency] private EntityStorageSystem _storage = default!;
     [Dependency] private MicrowaveSystem _microwave = default!;
     [Dependency] private MobStateSystem _mobs = default!;
-    [Dependency] private NPCSystem _npc = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGCrewShelterSystem _shelter = default!;
+    [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
 
     /// <summary>How often an idle chef looks over the counter.</summary>
@@ -139,7 +138,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             if (!TryComp<WGCrewComponent>(uid, out var crew) || !CanWork(uid, crew, Transform(uid)))
                 Abort(uid, job, false);
             // An NPC asleep for want of a player nearby has not given up; his time stands still with him.
-            else if (!Awake(uid))
+            else if (!_crew.IsAwake(uid))
                 job.Deadline += elapsed;
             else if (now > job.Deadline)
                 Abort(uid, job, true);
@@ -162,7 +161,8 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
             var post = crew.Post ?? xform.Coordinates;
             Greet((uid, chef), post, grid, now);
-            if (_jobs.ContainsKey(uid) || now < chef.NextCook)
+            // An asleep chef would only hold the job unworked.
+            if (_jobs.ContainsKey(uid) || now < chef.NextCook || !_crew.IsAwake(uid))
                 continue;
 
             chef.NextCook = now + CheckInterval;
@@ -176,11 +176,6 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return crew.Duty == WGCrewDuties.Chef && _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid)
                && xform.GridUid is { } grid && (crew.Post?.EntityId ?? grid) == grid
                && !_weapons.HasLiveThreat(uid) && !_shelter.IsSheltering(uid);
-    }
-
-    private bool Awake(EntityUid uid)
-    {
-        return TryComp<HTNComponent>(uid, out var htn) && htn.Enabled && _npc.IsAwake(uid, htn);
     }
 
     /// <summary>Gives a chef the dish most short on the counter that he has an appliance and the ingredients for.</summary>

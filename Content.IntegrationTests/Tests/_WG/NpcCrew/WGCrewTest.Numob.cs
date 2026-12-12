@@ -69,53 +69,49 @@ public sealed partial class WGCrewTest
             var outside = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(near, new Vector2(1.5f, 0.5f)));
             Assert.That(weapons.CanEngage(hand, outside), Is.False, "Precondition: a crew starts nothing off its ship.");
 
-            (List<EntityUid> Hostiles, List<MobKnownHostile> Known) Sense()
+            // The crew's rules answer numob's judgement of each hostile; the pass drops what they ignore.
+            MobVerdict Judge()
             {
-                var args = new MobSenseHostilesEvent(new List<EntityUid> { outside },
-                    new List<MobKnownHostile> { new() { Uid = outside } }, new HashSet<EntityUid>());
-                SEntMan.EventBus.RaiseLocalEvent(hand, ref args);
-                return (args.Hostiles, args.Known);
+                var ev = new MobJudgeHostileEvent(hand, outside);
+                SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+                return ev.Verdict;
             }
 
-            var (hostiles, known) = Sense();
-            Assert.That(hostiles, Does.Not.Contain(outside), "senses notice a hostile the crewman won't fight");
-            Assert.That(known, Is.Empty, "senses keep tracking a hostile the crewman won't fight");
+            Assert.That(Judge(), Is.EqualTo(MobVerdict.Ignore), "the crew's rules let him fight a hostile off his ship");
 
             SEntMan.EnsureComponent<WGCrewOnSightComponent>(home);
             Assert.That(weapons.CanEngage(hand, outside), Is.True, "Precondition: an on-sight hand fires on an enemy he sees.");
-            (hostiles, known) = Sense();
-            Assert.That(hostiles, Does.Contain(outside), "senses drop a hostile the crewman fights");
-            Assert.That(known, Has.Count.EqualTo(1));
+            Assert.That(Judge(), Is.EqualTo(MobVerdict.Engage), "the crew's rules drop a hostile the crewman fights");
 
+            // An attack command's target joins the pass and is never judged.
             SEntMan.RemoveComponent<WGCrewOnSightComponent>(home);
             var commands = Server.System<MobCommandSystem>();
             Assert.That(commands.Command(hand, MobCommand.Attack(outside)), Is.True, "the attack command was refused");
-            (hostiles, known) = Sense();
-            Assert.That(hostiles, Does.Contain(outside), "senses drop the target of an attack command");
-            Assert.That(known, Has.Count.EqualTo(1));
+            var args = new MobSenseHostilesEvent(new List<EntityUid>(), new List<MobKnownHostile>(), new HashSet<EntityUid>());
+            SEntMan.EventBus.RaiseLocalEvent(hand, ref args);
+            Assert.That(args.Hostiles, Does.Contain(outside), "the pass leaves out the target of an attack command");
             commands.Clear(hand);
         });
     }
 
-    /// <summary>Crew keep numob with the cvar off, as they have no other fight; other mobs go back to their own root.</summary>
+    /// <summary>Crew spawned with the cvar off still get numob, as they have no other fight; other mobs spawned then are not converted.</summary>
     [Test]
     public async Task CrewKeepNumobWhenItIsOff()
     {
         var deck = await CreateDeck(new Vector2(160, 0), 5, gravity: true);
         await Server.WaitAssertion(() =>
         {
-            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "reavers", new Vector2(1.5f));
-            var cow = SEntMan.SpawnAtPosition("MobCow", new EntityCoordinates(deck, new Vector2(3.5f)));
-            var cowNumob = SEntMan.EnsureComponent<NumobComponent>(cow);
-            Assert.That(cowNumob.ActiveFamily?.Id, Is.EqualTo("Livestock"), "Precondition: the cow runs numob");
-
+            // The switch is read as a mob spawns, so both spawn after it is turned off.
             var cfg = Server.ResolveDependency<IConfigurationManager>();
             cfg.SetCVar(NumobCVars.NumobEnabled, false);
             try
             {
+                var hand = ConvoyCrew(deck, "WGCrewDeckhand", "reavers", new Vector2(1.5f));
+                var cow = SEntMan.SpawnAtPosition("MobCow", new EntityCoordinates(deck, new Vector2(3.5f)));
                 Assert.That(SEntMan.GetComponent<NumobComponent>(hand).ActiveFamily?.Id, Is.EqualTo("Crew"), "the crewman left numob");
                 Assert.That(SEntMan.HasComponent<MobSensesComponent>(hand), Is.True, "the crewman lost his numob senses");
-                Assert.That(cowNumob.ActiveFamily, Is.Null, "the cow kept numob with it off");
+                Assert.That(SEntMan.TryGetComponent<NumobComponent>(cow, out var cowNumob) ? cowNumob.ActiveFamily : null,
+                    Is.Null, "the cow got numob with it off");
                 Assert.That(Server.System<NumobSystem>().Running, Is.True, "numob stopped running for the crew");
             }
             finally
@@ -425,12 +421,18 @@ public sealed partial class WGCrewTest
         await Server.WaitAssertion(() =>
         {
             var hand = ConvoyCrew(deck, "WGCrewDeckhand", "aim", new Vector2(1.5f));
+            var senses = SEntMan.GetComponent<MobSensesComponent>(hand);
+            var stranger = SEntMan.SpawnAtPosition(Hostile, new Robust.Shared.Map.EntityCoordinates(deck, new Vector2(3.5f)));
+            Server.System<MobSensesSystem>().Report(hand, stranger, keepUntil: STiming.CurTime + TimeSpan.FromSeconds(60));
             SEntMan.GetComponent<WGCrewComponent>(hand).Skill = WGCrewSkill.Green;
-            Server.System<MobSensesSystem>().Refresh(hand, SEntMan.GetComponent<MobSensesComponent>(hand));
+            Server.System<NumobSystem>().ReapplyTraits(hand);
             var aim = SEntMan.GetComponent<MobAimComponent>(hand);
-            var green = WGCrewSkills.Of(WGCrewSkill.Green);
+            var green = SkillTrait<MobAimComponent>(WGCrewSkill.Green);
             Assert.That(aim.MissStart, Is.EqualTo(green.MissStart));
             Assert.That(aim.MissEnd, Is.EqualTo(green.MissEnd));
+            Assert.That(SEntMan.GetComponent<NumobComponent>(hand).ActiveTraits, Does.Contain(WGCrewSkills.Of(WGCrewSkill.Green).Trait));
+            Assert.That(SEntMan.GetComponent<MobSensesComponent>(hand), Is.SameAs(senses), "A new skill retunes his senses in place.");
+            Assert.That(Server.System<MobSensesSystem>().GetKnown(hand, stranger), Is.Not.Null, "and he still knows of the stranger.");
         });
     }
 }
