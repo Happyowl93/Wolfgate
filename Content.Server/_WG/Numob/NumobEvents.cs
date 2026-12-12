@@ -22,7 +22,14 @@ public record struct MobItemCandidateEvent(EntityUid User, MobItemQuery Query, b
 /// knows and watches it but never picks it as its hostile.
 /// </summary>
 [ByRefEvent]
-public readonly record struct MobSenseHostilesEvent(List<EntityUid> Hostiles, List<MobKnownHostile> Known, HashSet<EntityUid> Held);
+public record struct MobSenseHostilesEvent(List<EntityUid> Hostiles, List<MobKnownHostile> Known, HashSet<EntityUid> Held)
+{
+    /// <summary>
+    /// Set above zero to hold every hostile the pass doesn't see within this range, judged from the pass's own sight
+    /// once it has looked, as a follower of a holding rally covers the way in.
+    /// </summary>
+    public float HoldUnseenRange;
+}
 
 /// <summary>
 /// Raised on a mob once numob has put its traits' components on it, and again by
@@ -31,6 +38,24 @@ public readonly record struct MobSenseHostilesEvent(List<EntityUid> Hostiles, Li
 /// </summary>
 [ByRefEvent]
 public readonly record struct MobTraitsAppliedEvent;
+
+/// <summary>Raised on a mob just before numob takes its traits' components off, so modules drop what they hold for it.</summary>
+[ByRefEvent]
+public readonly record struct MobTraitsRemovedEvent;
+
+/// <summary>
+/// Raised on a mob each time numob starts running it: as it spawns, rises or rejoins. <see cref="First"/> is set the
+/// first time, when a kit mob draws its kit.
+/// </summary>
+[ByRefEvent]
+public readonly record struct MobActivatedEvent(bool First);
+
+/// <summary>
+/// Raised on a mob numob runs as it dies. It keeps its traits, and what it learned, to rise with; modules drop its fight
+/// here: hostiles, threats, alerts, claims and flight.
+/// </summary>
+[ByRefEvent]
+public readonly record struct MobStandDownEvent;
 
 /// <summary>
 /// Raised on a mob as numob plans its traits, so a module can add traits that depend on the mob, such as a crewman's
@@ -80,9 +105,10 @@ public record struct MobJudgeHostileEvent(EntityUid Mob, EntityUid Target)
 public record struct MobStowGunEvent(EntityUid Gun, bool Execute, bool Handled = false);
 
 /// <summary>Raised on a listener before a report on the net reaches it; cancel when the listener can't receive it, such as a
-/// crewman whose headset is off.</summary>
+/// crewman whose headset is off. Names the reported hostile and where it was.</summary>
 [ByRefEvent]
-public record struct MobCommsDeliverEvent(EntityUid Caller, MobCommsKind Kind, bool Cancelled = false);
+public record struct MobCommsDeliverEvent(EntityUid Caller, MobCommsKind Kind, EntityUid Hostile, MapCoordinates Position,
+    bool Cancelled = false);
 
 /// <summary>
 /// Raised on a mob after its report of a hostile went out over its comms, with the number of allies it reached,

@@ -29,12 +29,14 @@ public sealed class TraderDevourSystem : EntitySystem, IMobJob
 
     int IMobJob.Priority => 30;
     string IMobJob.JobName => "TraderDevour";
+    MobJobCategory IMobJob.Category => MobJobCategory.Needs;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<TraderDevourComponent>(mob)?.Meal?.Id ?? 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
-        range = null;
+        range = CompOrNull<TraderDevourComponent>(mob)?.Reach;
         return Goal(mob, out goal);
     }
 

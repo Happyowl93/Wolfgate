@@ -1,4 +1,5 @@
 using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
@@ -12,6 +13,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobPackSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -24,6 +26,7 @@ public sealed partial class MobPackSystem : EntitySystem
     private const int SlotShrinkSteps = 2;
 
     private readonly List<Entity<MobPackComponent>> _members = new();
+    private readonly HashSet<Entity<MobPackComponent>> _nearby = new();
     private readonly List<(float Side, EntityUid Uid)> _sides = new();
     private readonly List<float> _offsets = new();
 
@@ -32,6 +35,25 @@ public sealed partial class MobPackSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<MobPackComponent, DamageChangedEvent>(OnDamageChanged);
+
+        // Decides on what the sense pass just saw, before the NPCs plan on it.
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+        UpdatesBefore.Add(typeof(NPCSystem));
+    }
+
+    /// <summary>Re-decides each awake pack mob's shadowing once per sense interval, so the precondition only reads it.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobPackComponent, ActiveNPCComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out var pack, out _, out var ai))
+        {
+            if (ai.Live && now >= pack.NextCheck)
+                Reassess((uid, pack), now);
+        }
     }
 
     private void OnDamageChanged(Entity<MobPackComponent> ent, ref DamageChangedEvent args)
@@ -40,20 +62,24 @@ public sealed partial class MobPackSystem : EntitySystem
             ent.Comp.HurtUntil = _timing.CurTime + ent.Comp.ShadowTime;
     }
 
-    /// <summary>Whether the mob shadows its hostile, re-checked once per sense interval.</summary>
+    /// <summary>Whether the mob shadows its hostile, as the update last decided. Reading it changes nothing.</summary>
     public bool ShouldShadow(EntityUid uid)
     {
-        if (!TryComp<MobPackComponent>(uid, out var pack))
-            return false;
+        return TryComp<MobPackComponent>(uid, out var pack) && pack.Shadowing;
+    }
 
-        var now = _timing.CurTime;
-        if (now < pack.NextCheck)
-            return pack.Shadowing;
+    /// <summary>Decides now whether the mob shadows, placing its slot or committing it, and returns the answer.</summary>
+    public bool Reassess(EntityUid uid)
+    {
+        return TryComp<MobPackComponent>(uid, out var pack) && Reassess((uid, pack), _timing.CurTime);
+    }
 
-        var senses = _senses.Sense(uid);
-        pack.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
-        pack.Shadowing = Evaluate((uid, pack), senses, now);
-        return pack.Shadowing;
+    private bool Reassess(Entity<MobPackComponent> ent, TimeSpan now)
+    {
+        var senses = _senses.Sense(ent);
+        ent.Comp.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+        ent.Comp.Shadowing = Evaluate(ent, senses, now);
+        return ent.Comp.Shadowing;
     }
 
     /// <summary>Gets the shadowing mob's slot and its hostile's position.</summary>
@@ -123,13 +149,17 @@ public sealed partial class MobPackSystem : EntitySystem
         _members.Clear();
         if (_groups.TryGetKey(uid, out var key))
         {
+            // Pack mobs near the hostile, not the whole group: every planet mob of one faction is one group.
             var reach = pack.ShadowRange * 2f + pack.SlotTolerance;
-            foreach (var other in _groups.Members(key))
+            _nearby.Clear();
+            _lookup.GetEntitiesInRange(centre, reach, _nearby);
+            foreach (var (other, theirs) in _nearby)
             {
                 if (other == uid
-                    || !TryComp<MobPackComponent>(other, out var theirs)
                     || theirs.Target != target
-                    || !_mobState.IsAlive(other))
+                    || !_mobState.IsAlive(other)
+                    || !_groups.TryGetKey(other, out var otherKey)
+                    || otherKey != key)
                     continue;
 
                 var at = _transform.GetMapCoordinates(other);

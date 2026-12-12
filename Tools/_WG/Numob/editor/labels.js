@@ -73,8 +73,6 @@ export const LABELS = {
   TargetInRangePrecondition: "{targetKey} is within {rangeKey}",
   TargetReachablePrecondition: "it can reach {targetKey}{allowLineOfSight? or sees it}",
   WGCrewAtStationsPrecondition: "battle stations and no console duty",
-  WGCrewBreakDuePrecondition: "break due and duties clear",
-  WGCrewOnBreakPrecondition: "it is on a break",
 
   // ---------- actions ----------
   AddFloatOperator: "Add {amount} to {targetKey}",
@@ -184,11 +182,7 @@ export const LABELS = {
   UtilityOperator: "Set {key} to the best {proto} match",
   WaitOperator: "Wait for {key}",
   WGCleanTileOperator: "Clean the tile at {targetKey}",
-  WGCrewEndBreakOperator: "End the break",
   WGCrewFindKitOperator: "Locate missing gear",
-  WGCrewReturnOperator: "Return to its ship",
-  WGCrewStartBreakOperator: "Go on a break",
-  WGCrewStationsOperator: "Draw or stow weapon",
   WGCrewWearOperator: "Put {key} back on",
   WGPickConsoleOperator: "Find {any?any|assigned} {console} console{seat? with a seat}",
   WGPickDirtyTileOperator: "Pick a dirty tile within {range}",

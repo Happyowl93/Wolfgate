@@ -6,6 +6,8 @@ namespace Content.Server._WG.Numob;
 /// <summary>Alert state, forgetting, herd cohesion and glances.</summary>
 public sealed partial class MobSensesSystem
 {
+    private readonly HashSet<Entity<MobHerdComponent>> _herd = new();
+
     /// <summary>Sets the alert unless a stronger one is still running, or always when forced.</summary>
     private void SetAlert(EntityUid uid, MobSensesComponent senses, MapCoordinates position, TimeSpan now, MobAlertKind kind,
         bool force = false)
@@ -102,11 +104,17 @@ public sealed partial class MobSensesSystem
         if (!TryComp<MobHerdComponent>(uid, out var herd) || herd.Cohesion <= 0f || !_groups.TryGetKey(uid, out var key))
             return false;
 
+        // Herd mobs in range, not the whole group: every planet mob of one faction is one group.
         var own = _transform.GetMapCoordinates(uid);
         var count = 0;
-        foreach (var other in _groups.Members(key))
+        _herd.Clear();
+        _lookup.GetEntitiesInRange(own, herd.Range, _herd);
+        foreach (var other in _herd)
         {
-            if (other == uid || !HasComp<MobHerdComponent>(other) || !_mobState.IsAlive(other))
+            if (other.Owner == uid
+                || !_mobState.IsAlive(other)
+                || !_groups.TryGetKey(other, out var theirs)
+                || theirs != key)
                 continue;
 
             var at = _transform.GetMapCoordinates(other);

@@ -551,7 +551,7 @@ public sealed partial class MobSquadSystem
         foreach (var member in group.Members)
         {
             hurt += Hurt(member);
-            if (_ai.HasGun(member) && !_ai.HasEmptyGun(member))
+            if (_combat.HasGun(member) && !_combat.HasEmptyGun(member))
                 guns++;
 
             if (TryComp<MobMoraleComponent>(member, out var morale) && !morale.LastStand)

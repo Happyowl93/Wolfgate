@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Checks whether the worker is between shifts.</summary>
+/// <summary>Checks whether the worker is on a break (<see cref="MobWorkBoardSystem"/>, the one break scheduler).</summary>
 [NumobRequires(typeof(MobWorkerComponent))]
 public sealed partial class MobOffDutyPrecondition : HTNPrecondition
 {

@@ -37,6 +37,7 @@ public sealed partial class MobTacticsSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobErrandSystem _errands = default!;
@@ -220,7 +221,7 @@ public sealed partial class MobTacticsSystem
         var candidates = search.Candidates;
         TryComp<MobSquadComponent>(owner, out var squad);
         var fire = mode == CoverPointMode.Fire;
-        var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _ai.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
+        var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _combat.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
         var centre = fire ? _map.LocalToTile(gridUid, grid, _transform.ToCoordinates(gridUid, threat)) : ownTile;
         var stride = fire ? cover.FireStride : 1;
         var maxRays = fire ? cover.FireRays : cover.Rays;
@@ -279,6 +280,10 @@ public sealed partial class MobTacticsSystem
                     {
                         case CoverPointMode.Flank:
                             if (threatDistance < cover.MinThreatDistance || threatDistance > ownThreatDistance + flank!.MaxRetreat)
+                                continue;
+
+                            // A tile on the threat, or a mob standing on it, has no bearing to score.
+                            if (threatDistance <= 0.001f || ownThreatDistance <= 0.001f)
                                 continue;
 
                             var cos = Vector2.Dot(-toThreat, ownBearing) / (threatDistance * ownThreatDistance);
@@ -705,12 +710,12 @@ public sealed partial class MobTacticsSystem
     {
         if (threatDistance > radius
             || _senses.Sense(owner) is not { Hostile: { } hostile, HostileVisible: true }
-            || !_ai.HasClearShot(owner, hostile)
+            || !_combat.HasClearShot(owner, hostile)
             || !_cover.IsExposed(threat, own))
             return false;
 
         if (TryComp<MobKeepDistanceComponent>(owner, out var keep)
-            && threatDistance < _ai.KeepDistance(owner, keep))
+            && threatDistance < _combat.KeepDistance(owner, keep))
             return false;
 
         return !TryComp<MobAimComponent>(owner, out var aim)

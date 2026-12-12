@@ -40,40 +40,30 @@ public static class WGCrewSkills
 
         /// <summary>Multiplier on damage the crewman does to anyone who is not NPC crew.</summary>
         public float DamageDealt { get; init; }
-
-        /// <summary>Whether he throws the grenades he carries.</summary>
-        public bool Throws { get; init; }
-
-        /// <summary>Seconds he holds an armed grenade before throwing it.</summary>
-        public float CookTime { get; init; }
     }
 
     private static readonly Profile Green = new()
     {
         Trait = "WGCrewSkillGreen", GunneryError = 30f, Leading = 0.3f, Handling = 0.7f,
         Evasion = 0.4f, DodgesFire = false, DamageTaken = 1.3f, DamageDealt = 0.35f,
-        Throws = false, CookTime = 0f,
     };
 
     private static readonly Profile Regular = new()
     {
         Trait = "WGCrewSkillRegular", GunneryError = 14f, Leading = 0.7f, Handling = 0.9f,
         Evasion = 0.75f, DodgesFire = true, DamageTaken = 1.15f, DamageDealt = 0.46f,
-        Throws = true, CookTime = 0f,
     };
 
     private static readonly Profile Veteran = new()
     {
         Trait = "WGCrewSkillVeteran", GunneryError = 5f, Leading = 1f, Handling = 1f,
         Evasion = 1f, DodgesFire = true, DamageTaken = 1f, DamageDealt = 0.63f,
-        Throws = true, CookTime = 1f,
     };
 
     private static readonly Profile Elite = new()
     {
         Trait = "WGCrewSkillElite", GunneryError = 0f, Leading = 1f, Handling = 1.1f,
         Evasion = 1.25f, DodgesFire = true, DamageTaken = 1f, DamageDealt = 0.86f,
-        Throws = true, CookTime = 1.3f,
     };
 
     public static Profile Of(WGCrewSkill skill)

@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
@@ -10,6 +11,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
 using Content.Shared.Shuttles.Components;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -23,6 +25,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 public sealed partial class WGCrewRoutineSystem : EntitySystem
 {
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
@@ -111,7 +115,6 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
     /// </summary>
     public EntityCoordinates? NextPatrolPoint(EntityUid uid, EntityUid grid, TransformComponent xform)
     {
-        var taken = TakenPoints(uid, grid);
         if (TryComp<WGCrewPatrolOrdersComponent>(uid, out var orders))
         {
             if (orders.Route.Count == 0)
@@ -122,51 +125,43 @@ public sealed partial class WGCrewRoutineSystem : EntitySystem
             for (var i = 0; i < orders.Route.Count; i++)
             {
                 var index = (start + i) % orders.Route.Count;
-                if (IsTaken(orders.Route[index], taken))
+                if (IsTaken(uid, grid, orders.Route[index]))
                     continue;
 
                 orders.Next = index + 1;
-                return orders.Route[index];
+                return ClaimPoint(uid, grid, orders.Route[index]);
             }
 
             // Every point is held: the round still turns.
             orders.Next = start + 1;
-            return orders.Route[start];
+            return ClaimPoint(uid, grid, orders.Route[start]);
         }
 
         var posts = _planner.DeckPosts(grid)
-            .Where(post => !_transform.InRange(post.Coordinates, xform.Coordinates, 3f) && !IsTaken(post.Coordinates, taken))
+            .Where(post => !_transform.InRange(post.Coordinates, xform.Coordinates, 3f) && !IsTaken(uid, grid, post.Coordinates))
             .ToList();
-        return posts.Count == 0 ? null : _random.Pick(posts).Coordinates;
+        return posts.Count == 0 ? null : ClaimPoint(uid, grid, _random.Pick(posts).Coordinates);
     }
 
-    /// <summary>Where the other living crew on a grid stand and where they are headed.</summary>
-    private List<EntityCoordinates> TakenPoints(EntityUid uid, EntityUid grid)
+    /// <summary>How long a guard holds the patrol point he picked, walking there and standing at it.</summary>
+    private static readonly TimeSpan PatrolHold = TimeSpan.FromSeconds(60);
+
+    private readonly List<Vector2> _nearClaims = new();
+
+    /// <summary>Whether another mob holds a tile within patrol spacing of the point (MobErrandSystem tile claims).</summary>
+    private bool IsTaken(EntityUid uid, EntityUid grid, EntityCoordinates point)
     {
-        var taken = new List<EntityCoordinates>();
-        var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent, TransformComponent>();
-        while (query.MoveNext(out var other, out _, out var htn, out var xform))
-        {
-            if (other == uid || xform.GridUid != grid || !_mobs.IsAlive(other))
-                continue;
-
-            taken.Add(xform.Coordinates);
-            if (htn.Blackboard.TryGetValue<EntityCoordinates>(WGCrewSystem.PostKey, out var post, EntityManager))
-                taken.Add(post);
-        }
-
-        return taken;
+        _nearClaims.Clear();
+        _errands.AddOtherTileClaims(uid, grid, _transform.WithEntityId(point, grid).Position, PatrolSpacing, _nearClaims);
+        return _nearClaims.Count > 0;
     }
 
-    private bool IsTaken(EntityCoordinates point, List<EntityCoordinates> taken)
+    /// <summary>Claims the point's tile for the guard, so other guards pass it over, and returns the point.</summary>
+    private EntityCoordinates ClaimPoint(EntityUid uid, EntityUid grid, EntityCoordinates point)
     {
-        foreach (var other in taken)
-        {
-            if (_transform.InRange(point, other, PatrolSpacing))
-                return true;
-        }
-
-        return false;
+        if (TryComp<MapGridComponent>(grid, out var gridComp))
+            _errands.TryClaimTile(uid, grid, _map.TileIndicesFor(grid, gridComp, point), PatrolHold);
+        return point;
     }
 
     /// <summary>When each crewman found lying in a bed was first seen there.</summary>

@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -17,6 +18,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private NPCSteeringSystem _steering = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -44,7 +46,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
 
     /// <summary>Blackboard key set when the target is reached by moving straight at it, off a grid.</summary>
     [DataField]
-    public string DirectMoveKey = "DirectMoveTarget";
+    public string DirectMoveKey = NumobBlackboard.DirectMoveTarget;
 
     /// <summary>Ends the move once the mob sees its target.</summary>
     [DataField]
@@ -66,6 +68,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _steering = sysManager.GetEntitySystem<NPCSteeringSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
@@ -127,7 +130,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
         if (_timing.CurTime >= blackboard.GetValueOrDefault<TimeSpan>(TimerKey, _entManager))
             return HTNOperatorStatus.Failed;
 
-        var armed = _ai.HasGun(owner) && !_ai.HasEmptyGun(owner);
+        var armed = _combat.HasGun(owner) && !_combat.HasEmptyGun(owner);
         if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
             && senses.Hostile is { } hostile
             && senses.HostileVisible

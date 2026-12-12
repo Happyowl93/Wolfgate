@@ -14,6 +14,12 @@ public abstract partial class MobReservationOperator : MobOperator
     protected virtual bool Reserve => true;
     protected virtual TimeSpan? Duration => null;
 
+    /// <summary>What the claim is for, so readers such as a medic's care check can tell it apart.</summary>
+    protected virtual MobClaimPurpose Purpose => MobClaimPurpose.None;
+
+    /// <summary>The priority the claim holds at: a higher claim by another mob takes it over.</summary>
+    protected virtual int ClaimPriority => 0;
+
     private string _claimedKey = string.Empty;
 
     public override void Initialize(IEntitySystemManager sysManager)
@@ -27,7 +33,7 @@ public abstract partial class MobReservationOperator : MobOperator
     {
         base.Startup(blackboard);
         if (Reserve && blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntManager)
-            && Errands.TryClaim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, Duration))
+            && Errands.TryClaim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), target, Purpose, ClaimPriority, Duration))
             blackboard.SetValue(_claimedKey, target);
     }
 

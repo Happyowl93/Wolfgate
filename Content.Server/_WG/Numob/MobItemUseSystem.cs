@@ -69,13 +69,33 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return Search((uid, CompOrNull<MobItemUseComponent>(uid)), new MobItemQuery(whitelist, MobItemSources.Carried), out _);
     }
 
+    /// <summary>Skips a healing item that would treat nothing the mob has, as burn ointment on a brute wound.</summary>
     private void OnHealingCandidate(Entity<HealingComponent> ent, ref MobItemCandidateEvent args)
     {
-        if (ent.Comp.DamageContainers is { } containers
-            && TryComp<DamageableComponent>(args.User, out var damageable)
-            && damageable.DamageContainerID is { } container
-            && !containers.Contains(container))
+        if (TryComp<DamageableComponent>(args.User, out var damageable) && !Treats(ent.Comp, (args.User, damageable)))
             args.Cancelled = true;
+    }
+
+    /// <summary>
+    /// Whether the item would treat the body: a wound host by the healing system's own wound check, any other body by
+    /// its damage container and a damage type the item heals that the body has.
+    /// </summary>
+    private bool Treats(HealingComponent healing, Entity<DamageableComponent> body)
+    {
+        if (HasComp<WoundHostComponent>(body))
+            return _healing.IsWoundDamaged(body, healing, null);
+
+        if (healing.DamageContainers is { } containers && body.Comp.DamageContainerID is { } container
+            && !containers.Contains(container))
+            return false;
+
+        foreach (var (type, amount) in healing.Damage.DamageDict)
+        {
+            if (amount < 0 && body.Comp.Damage.DamageDict.TryGetValue(type, out var has) && has > 0)
+                return true;
+        }
+
+        return healing.ModifyBloodLevel > 0;
     }
 
     private void OnHyposprayCandidate(Entity<HyposprayComponent> ent, ref MobItemCandidateEvent args)
@@ -239,14 +259,17 @@ public sealed partial class MobItemUseSystem : EntitySystem
         return found;
     }
 
-    /// <summary>Checks the entity, then its containers down to the given depth.</summary>
+    /// <summary>
+    /// Checks the entity, then its containers down to the given depth. A gun's own slots are never searched, so a
+    /// reload never strips the magazine, chamber or cell out of a holstered backup gun.
+    /// </summary>
     private bool TryFindInside(Entity<MobItemUseComponent?> ent, MobItemQuery query, EntityUid uid, int depth, out EntityUid item)
     {
         item = uid;
         if (IsCandidate(ent, query, uid))
             return true;
 
-        if (depth <= 0 || !TryComp<ContainerManagerComponent>(uid, out var manager))
+        if (depth <= 0 || HasComp<GunComponent>(uid) || !TryComp<ContainerManagerComponent>(uid, out var manager))
             return false;
 
         foreach (var container in _container.GetAllContainers(uid, manager))
@@ -317,6 +340,13 @@ public sealed partial class MobItemUseSystem : EntitySystem
             _errands.Reject(uid, item, comp.RejectTime);
     }
 
+    /// <summary>Whether the item sits in a gun's own slot, such as a magazine loaded in it.</summary>
+    public bool InGun(EntityUid item)
+    {
+        return _container.TryGetContainingContainer((item, null, null), out var container)
+               && HasComp<GunComponent>(container.Owner);
+    }
+
     /// <summary>True when the item's outermost container belongs to the mob.</summary>
     public bool IsCarried(EntityUid uid, EntityUid item)
     {
@@ -329,7 +359,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// </summary>
     private bool IsCandidate(Entity<MobItemUseComponent?> ent, MobItemQuery query, EntityUid item)
     {
-        if (_errands.RejectedFor(ent, item) || !_whitelist.IsWhitelistPass(query.Whitelist, item))
+        if (_errands.RejectedFor(ent, item) || !_whitelist.IsWhitelistPass(query.Whitelist, item) || InGun(item))
             return false;
 
         if (!query.CheckUse)

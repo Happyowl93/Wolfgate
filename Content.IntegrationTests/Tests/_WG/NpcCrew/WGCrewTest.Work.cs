@@ -119,7 +119,7 @@ public sealed partial class WGCrewTest
                 Assert.That(work.Advance(deck, "repair", WGCrewObjectiveKind.Repair, default), Is.EqualTo("working"));
             });
             await WaitUntil(() => SEntMan.GetComponent<DamageableComponent>(target).TotalDamage == 0, 900,
-                () => $"The crew should walk over and repair the wall. {Describe(crew)}");
+                () => $"The crew should walk over and repair the wall. stage={work.Stage(crew)} goal={work.Goal(crew, out _)} eva={Server.System<Content.Server._WG.Numob.MobEvaSystem>().OnErrand(crew)} {Describe(crew)}");
             await Server.WaitAssertion(() =>
             {
                 WGCrewTree.Step(SEntMan, crew, "WGCrewWorkCompound");

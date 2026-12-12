@@ -16,7 +16,9 @@
   - type: Numob
     family: WGCivilians
   - type: MobWorker
-    skills: [ Clerk ]
+  - type: MobCapabilities
+    skills:
+      Clerk: 1
 
 - type: startingGear
   id: WGCivilianGear
@@ -24,12 +26,16 @@
     jumpsuit: ClothingUniformJumpsuitColorGrey
     shoes: ClothingShoesColorBlack
 
+# A clerk's desk: each visit ends with the form filed, which shows.
 - type: entity
   id: WGCivilianDesk
   parent: Table
   components:
   - type: MobWorkPost
     skill: Clerk
+    emote: wg-numob-work-desk-done
+  - type: MobWorkOutput
+    spawn: Paper
 
 - type: mobPlaceKind
   id: WGPlaceWork
@@ -59,6 +65,9 @@
   - type: MobHazard
   - type: MobRules
     engagement: Never
+  # Treats its own wounds out of a fight, with what a medical store sells.
+  - type: MobItemUse
+    treatsCalm: true
 
 # Meet basic needs and make rounds at local workstations.
 - type: htnCompound
@@ -80,31 +89,68 @@
     - !type:HTNCompoundTask
       task: WGNumobQuietCompound
 
-# Dispose of litter, buy food or drinks, and rest between shifts.
+# The one needs and break tree, for civilians and crew alike: eat what is in hand, bin the rubbish, treat a wound from
+# a medical store, buy food or drink when hungry or thirsty, and on a break (MobWorkBoardSystem, the one scheduler) a
+# snack, a drink or a sit-down.
 - type: htnCompound
   id: WGNumobNeedsCompound
   branches:
-  - tasks:
+  # Holding the meal he bought, say after something cut him off: he eats it in a free seat, then sees to the rubbish.
+  - preconditions:
+    - !type:MobHoldingPrecondition
+      key: Meal
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobSitCompound
     - !type:HTNPrimitiveTask
-      operator: !type:MobFindItemOperator
-        sources: Held
-        checkUse: false
-        rejectUntaken: false
-        whitelist:
-          tags: [ Trash ]
-        key: Rubbish
+      operator: !type:MobConsumeOperator
+        key: Meal
+    - !type:HTNCompoundTask
+      task: WGNumobBinCompound
+  # No seat free: standing.
+  - preconditions:
+    - !type:MobHoldingPrecondition
+      key: Meal
+    tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobFindPlaceOperator
-        kind: WGPlaceBin
+      operator: !type:MobConsumeOperator
+        key: Meal
+    - !type:HTNCompoundTask
+      task: WGNumobBinCompound
+  # Left with only the wrapper or the empty: to a bin.
+  - preconditions:
+    - !type:MobHoldingPrecondition
+      whitelist:
+        tags: [ Trash ]
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobBinCompound
+  # Hurt, out of a fight, with nothing to treat it: a healing item from the nearest medical store (WGPlaceMedical).
+  - preconditions:
+    - !type:MobInContactPrecondition
+      sensedOnly: true
+      invert: true
+    - !type:MobHurtPrecondition
+      above: 0.2
+    - !type:MobMayTreatPrecondition
+      calm: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Medicine
+        place: WGPlaceMedical
+        claim: true
+        retry: 30
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: PlaceCoordinates
+        targetKey: VendorCoordinates
         rangeKey: InteractRange
     - !type:HTNPrimitiveTask
-      operator: !type:MobUseOnOperator
-        key: Rubbish
-        targetKey: Place
-        reject: 60
+      operator: !type:MobVendOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MobUseInHandOperator
+        treat: true
+        calm: true
   - preconditions:
     - !type:ThirstyPrecondition
       minThirstState: Thirsty
@@ -112,6 +158,7 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Drink
+        place: WGPlaceVendor
         claim: true
     - !type:HTNCompoundTask
       task: WGNumobBuyMealCompound
@@ -122,26 +169,64 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobFindVendorOperator
         sells: Snack
+        place: WGPlaceVendor
         claim: true
     - !type:HTNCompoundTask
       task: WGNumobBuyMealCompound
+  # A break: now and then a snack from a machine, eaten by the branches above,
+  - preconditions:
+    - !type:MobOffDutyPrecondition
+    - !type:MobChancePrecondition
+      chance: 0.35
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Snack
+        place: WGPlaceVendor
+        claim: true
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: VendorCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobVendOperator
+        key: Meal
+  # or a drink,
+  - preconditions:
+    - !type:MobOffDutyPrecondition
+    - !type:MobChancePrecondition
+      chance: 0.54
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Drink
+        place: WGPlaceVendor
+        claim: true
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: VendorCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobVendOperator
+        key: Meal
+  # or just a sit-down.
+  - preconditions:
+    - !type:MobOffDutyPrecondition
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobSitCompound
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 20
+        max: 60
+    - !type:HTNPrimitiveTask
+      operator: !type:MobEndBreakOperator
+  # On a break with nothing left to do on it: over.
   - preconditions:
     - !type:MobOffDutyPrecondition
     tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobFindSeatOperator
-        blacklist:
-          components: [ HealOnBuckle, WGMedicalBed, OperatingTable ]
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: SeatCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobSitOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MobWaitOperator
-        min: 10
-        max: 20
+      operator: !type:MobEndBreakOperator
 
 # Walk to the chosen vendor, collect the purchase and consume it.
 - type: htnCompound
@@ -158,3 +243,48 @@
     - !type:HTNPrimitiveTask
       operator: !type:MobConsumeOperator
         key: Meal
+
+# Sit down in a free seat: the one place the break seat rules live. WGPlaceSeat leaves beds and operating tables out;
+# a seat at a helm or a gun console is a pilot's or a gunner's, whose seat claims outrank a sitter's.
+- type: htnCompound
+  id: WGNumobSitCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindSeatOperator
+        place: WGPlaceSeat
+        avoidNear:
+          components: [ ShuttleConsole, FireControlConsole ]
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: SeatCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobSitOperator
+
+# Rubbish in hand into the nearest bin, up out of the seat first; that ends a break. With no bin, the break ends anyway.
+- type: htnCompound
+  id: WGNumobBinCompound
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindPlaceOperator
+        kind: WGPlaceBin
+    - !type:HTNPrimitiveTask
+      operator: !type:UnbuckleOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: PlaceCoordinates
+        rangeKey: InteractRange
+    - !type:HTNPrimitiveTask
+      operator: !type:MobUseOnOperator
+        key: Meal
+        anyHeld: true
+        targetKey: Place
+        optional: true
+        reject: 60
+    - !type:HTNPrimitiveTask
+      operator: !type:MobEndBreakOperator
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobEndBreakOperator

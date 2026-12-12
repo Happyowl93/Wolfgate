@@ -27,15 +27,6 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
     private readonly Dictionary<(EntityUid Grid, string Group, WGRadioLine? Kind, EntityUid Subject), TimeSpan> _incidents = new();
     private readonly List<(EntityUid Grid, string Group, WGRadioLine? Kind, EntityUid Subject)> _stale = new();
 
-    /// <summary>Numob reports that reached a crewman this tick, whose senders say their line on the next update.</summary>
-    private readonly List<(EntityUid Sender, EntityUid Hostile)> _sent = new();
-
-    /// <summary>Crewmen a numob report is being delivered to, until its sent event names the hostile.</summary>
-    private readonly List<(EntityUid Caller, EntityUid Receiver)> _delivered = new();
-
-    /// <summary>Crewmen a numob report reached this tick, who tell their security of the hostile on the next update.</summary>
-    private readonly List<(EntityUid Receiver, EntityUid Hostile)> _sightings = new();
-
     /// <summary>The crews' own channel: what they tell each other stays off the channels players listen to.</summary>
     public const string Intercom = "WGCrewIntercom";
 
@@ -62,7 +53,7 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
 
     /// <summary>
     /// A numob radio report passes between crew only from and to a working headset on the crew intercom, and only
-    /// within crews that share their alerts.
+    /// within crews that share their alerts. A crewman it reaches tells his crew's boarding rule of the hostile.
     /// </summary>
     private void OnDeliver(Entity<WGCrewComponent> ent, ref MobCommsDeliverEvent args)
     {
@@ -72,32 +63,20 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         var caller = CompOrNull<WGCrewComponent>(args.Caller);
         if (!ent.Comp.ShareAlerts || Headset(ent) == null
             || caller != null && (!caller.ShareAlerts || Headset(args.Caller) == null))
-            args.Cancelled = true;
-        else
-            _delivered.Add((args.Caller, ent.Owner));
-    }
-
-    /// <summary>
-    /// After numob's delivery loop: every crewman the report reached tells his crew's boarding rule of the hostile, and
-    /// the sender says his line.
-    /// </summary>
-    private void OnSent(Entity<WGCrewComponent> ent, ref MobCommsSentEvent args)
-    {
-        if (args.Kind != MobCommsKind.Radio)
-            return;
-
-        for (var i = _delivered.Count - 1; i >= 0; i--)
         {
-            var (caller, receiver) = _delivered[i];
-            if (caller != ent.Owner)
-                continue;
-
-            _delivered.RemoveAt(i);
-            _sightings.Add((receiver, args.Hostile));
+            args.Cancelled = true;
+            return;
         }
 
-        if (args.Reached > 0)
-            _sent.Add((ent.Owner, args.Hostile));
+        if (!TerminatingOrDeleted(args.Hostile))
+            EntityManager.System<WGCrewSecuritySystem>().ReceiveSighting(ent, args.Hostile);
+    }
+
+    /// <summary>A report that reached anyone: the sender says his line once on the intercom.</summary>
+    private void OnSent(Entity<WGCrewComponent> ent, ref MobCommsSentEvent args)
+    {
+        if (args.Kind == MobCommsKind.Radio && args.Reached > 0 && !TerminatingOrDeleted(args.Hostile))
+            Say(ent, args.Hostile, null, forward: false);
     }
 
     /// <summary>The crew headset the crewman wears, if it is on and tuned to the crew intercom.</summary>
@@ -181,38 +160,6 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
 
         foreach (var key in _stale)
             _incidents.Remove(key);
-    }
-
-    /// <summary>
-    /// Passes this tick's numob reports to their receivers' security, and has their senders say their lines: the one
-    /// radio message per report.
-    /// </summary>
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        _delivered.Clear();
-        if (_sightings.Count > 0)
-        {
-            var security = EntityManager.System<WGCrewSecuritySystem>();
-            foreach (var (receiver, hostile) in _sightings)
-            {
-                if (!TerminatingOrDeleted(receiver) && !TerminatingOrDeleted(hostile))
-                    security.ReceiveSighting(receiver, hostile);
-            }
-
-            _sightings.Clear();
-        }
-
-        if (_sent.Count == 0)
-            return;
-
-        foreach (var (sender, hostile) in _sent)
-        {
-            if (!TerminatingOrDeleted(sender) && !TerminatingOrDeleted(hostile))
-                Say(sender, hostile, null, forward: false);
-        }
-
-        _sent.Clear();
     }
 
     private void OnReceive(Entity<WGCrewRadioComponent> ent, ref RadioReceiveEvent args)

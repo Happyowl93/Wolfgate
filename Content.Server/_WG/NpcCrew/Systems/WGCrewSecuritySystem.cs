@@ -40,7 +40,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
     private readonly HashSet<(EntityUid Crew, EntityUid Visitor)> _present = new();
     private readonly HashSet<(EntityUid Grid, string Group, EntityUid Visitor)> _strangers = new();
     private readonly HashSet<(EntityUid Grid, string Group, EntityUid Visitor)> _seen = new();
-    private readonly List<(EntityUid Uid, EntityUid Grid, string Group, WGCrewSecurityComponent Rules)> _guards = new();
+    private readonly List<(EntityUid Uid, EntityUid Grid, WGCrewComponent Member, WGCrewSecurityComponent Rules)> _guards = new();
     private readonly Dictionary<EntityUid, List<EntityUid>> _people = new();
     private readonly Stack<List<EntityUid>> _peopleLists = new();
     private readonly List<KeyValuePair<(EntityUid Grid, string Group, EntityUid Visitor), TimeSpan>> _dockScratch = new();
@@ -147,7 +147,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
         // as he is seen.
         if (boarding != WGCrewSecurityResponse.Ignore
             && (HasComp<ActorComponent>(visitor) || HasComp<HumanoidAppearanceComponent>(visitor)))
-            EntityManager.System<WGCrewShelterSystem>().Shelter(grid, crew.Group);
+            _crews.Panic(grid, crew.Group, visitor);
         if (_boarders.Add((uid, visitor)) && HasComp<WGRadioOperatorComponent>(uid))
             Respond(grid, crew.Group, visitor, boarding, docking: false, witness: uid);
     }
@@ -275,6 +275,8 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
                     _hostileDocks.Remove(key);
             }
         }
+        var conduct = EntityManager.System<WGCrewConductSystem>();
+        conduct.BeginSweep();
         var present = _present;
         var strangers = _strangers;
         var seen = _seen;
@@ -289,7 +291,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
             if (xform.GridUid is not { } grid || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid)
                 || crew.Post is { } post && post.EntityId != grid)
                 continue;
-            guards.Add((uid, grid, crew.Group, rules));
+            guards.Add((uid, grid, crew, rules));
         }
         // Visitors are bucketed by grid once, and only on grids that some crew guards.
         var people = _people;
@@ -315,15 +317,26 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
                     aboard.Add(person);
             }
             var crews = _crews;
-            foreach (var (uid, grid, group, rules) in guards)
+            foreach (var (uid, grid, member, rules) in guards)
             {
+                var group = member.Group;
                 foreach (var visitor in people[grid])
                 {
-                    if (visitor == uid || IsFauna(uid, visitor) || IsAuthorized(uid, visitor) || crews.SameCrew(uid, visitor))
+                    if (visitor == uid)
+                        continue;
+                    // One sight check per pair serves both the boarding rule and conduct (guns out aboard).
+                    var boarding = !IsFauna(uid, visitor) && !IsAuthorized(uid, visitor) && !crews.SameCrew(uid, visitor);
+                    var watched = conduct.Watches(uid, member, rules, grid, visitor);
+                    if (!boarding && !watched)
+                        continue;
+                    var visible = _weapons.CanSee(uid, visitor);
+                    if (watched)
+                        conduct.Note(uid, grid, group, visitor, visible);
+                    if (!boarding)
                         continue;
                     present.Add((uid, visitor));
                     strangers.Add((grid, group, visitor));
-                    if (!_weapons.CanSee(uid, visitor))
+                    if (!visible)
                         continue;
                     seen.Add((grid, group, visitor));
                     ReceiveSighting(uid, visitor, aiRemotes);
@@ -332,6 +345,7 @@ public sealed partial class WGCrewSecuritySystem : EntitySystem
                 }
             }
         }
+        conduct.EndSweep();
         LastWarnings(seen);
         CheckWarnings(strangers, seen);
         // A visitor no longer aboard, or a crewman no longer on guard, ends the rule's hostility.

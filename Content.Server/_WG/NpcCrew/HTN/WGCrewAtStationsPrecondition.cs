@@ -12,8 +12,14 @@ public sealed partial class WGCrewAtStationsPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
 
+    /// <summary>Also requires that he stands to arms, weapon out (an on-sight hand).</summary>
+    [DataField]
+    public bool Arms;
+
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        return _entManager.System<WGCrewReadinessSystem>().AtStations(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        var readiness = _entManager.System<WGCrewReadinessSystem>();
+        return readiness.AtStations(owner) && (!Arms || readiness.StandsToArms(owner));
     }
 }

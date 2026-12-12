@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC.HTN;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
@@ -10,6 +11,14 @@ public sealed partial class MobSensesSystem
 {
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobFamilySystem _family = default!;
+    [Dependency] private MobSearchSystem _search = default!;
+    [Dependency] private MobSquadSystem _squad = default!;
+
+    /// <summary>Most known hostiles one pass checks the line of fire to, best scored first.</summary>
+    private const int FireLineChecks = 3;
+
+    /// <summary>Most wall rays those checks cast in one pass; past it an ally counts as in the line.</summary>
+    private const int FireLineRays = 12;
 
     private readonly HashSet<Entity<NumobComponent>> _kin = new();
     private readonly Dictionary<EntityUid, MobVerdict> _verdicts = new();
@@ -124,6 +133,7 @@ public sealed partial class MobSensesSystem
         {
             entry = new MobKnownHostile { Uid = hostile, Weapon = GetWeapon(hostile), NoticedAt = now, Held = held ?? false };
             ent.Comp.Known.Add(entry);
+            RaiseContact(ent.Owner, hostile, _ai.ToMap(at));
         }
         else
         {
@@ -140,18 +150,25 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>
-    /// Holds the unseen hostiles enough of the mob's group already go after (<see cref="MobSquadComponent.Hunters"/>),
+    /// Holds the unseen hostiles enough of the mob's squad already go after (<see cref="MobSquadComponent.Hunters"/>),
     /// so the rest watch for them instead of all setting out. A hostile that hurt the mob, or its own target, is never held.
     /// </summary>
     private void HoldHunted(EntityUid uid, List<MobKnownHostile> known, EntityUid? own)
     {
         if (known.Count == 0
             || !TryComp<MobSquadComponent>(uid, out var squad)
-            || squad.Hunters <= 0
-            || !_groups.TryGetKey(uid, out var key))
+            || squad.Hunters <= 0)
             return;
 
-        var members = _groups.Members(key);
+        // The squad, not the whole group: every planet mob of one faction is one group. A mob not yet put in a squad
+        // (squads form on the squad update) counts its group meanwhile.
+        IReadOnlyList<EntityUid> members;
+        if (_squad.TryGetGroup(uid, out var group))
+            members = group.Members;
+        else if (_groups.TryGetKey(uid, out var key))
+            members = _groups.Members(key);
+        else
+            return;
         foreach (var entry in known)
         {
             if (entry.Held || entry.Visible || entry.Damage > 0f || entry.Uid == own)
@@ -212,6 +229,7 @@ public sealed partial class MobSensesSystem
         try
         {
             RunPass(uid, senses);
+            UpdateAlertLevel(uid, senses, _timing.CurTime);
         }
         finally
         {
@@ -222,13 +240,18 @@ public sealed partial class MobSensesSystem
     private void RunPass(EntityUid uid, MobSensesComponent senses)
     {
         var now = _timing.CurTime;
+        var own = _transform.GetMapCoordinates(uid);
+        // A mob far from every player senses less often while nothing troubles it; one in contact never does.
+        senses.Far = !InContact(senses, now)
+            && own.MapId != MapId.Nullspace
+            && TryComp<NumobComponent>(uid, out var ai)
+            && _ai.IsFarFromPlayers(ai, own);
         var interval = senses.Hostile != null || now < senses.AlertUntil || now < senses.BracedUntil
             ? senses.ContactSenseInterval
-            : senses.SenseInterval;
+            : senses.SenseInterval * (senses.Far ? MathF.Max(1f, senses.FarIntervalScale) : 1f);
         senses.NextSense = now + interval * _random.NextFloat(0.9f, 1.1f);
         senses.Passes++;
         _passSight.Clear();
-        var own = _transform.GetMapCoordinates(uid);
         // A mob in nullspace, such as one inside a container being moved, has no parent to look from.
         if (own.MapId == MapId.Nullspace)
             return;
@@ -262,6 +285,9 @@ public sealed partial class MobSensesSystem
         RaiseLocalEvent(uid, ref candidates);
         // Before judging, so the rules can ask what the mob sees (SeenThisPass) and their own sight tests hit the cache.
         ComputeSight(uid, senses, own, vision, previous, now);
+        if (candidates.HoldUnseenRange > 0f)
+            HoldUnseen(known, candidates.HoldUnseenRange);
+
         Judge(uid, senses, relations, now);
         foreach (var entry in known)
         {
@@ -284,6 +310,7 @@ public sealed partial class MobSensesSystem
 
                 entry = new MobKnownHostile { Uid = hostile, NoticedAt = now, Held = _held.Contains(hostile) };
                 known.Add(entry);
+                RaiseContact(uid, hostile, position);
             }
 
             entry.Near = true;
@@ -450,24 +477,14 @@ public sealed partial class MobSensesSystem
                 + senses.DamageWeight * MathF.Min(1f, entry.Damage / senses.DamageScale)
                 - senses.CrowdWeight * _crowd.GetValueOrDefault(entry.Uid)
                 + (entry.Uid == previous ? senses.StickWeight : 0f);
-
-            if (aim != null && (entry.Uid == previous ? stuck : entry.Visible && AllyInFireLine(uid,
-                    own,
-                    position,
-                    aim.FireLineRange,
-                    aim.FireLineSpread,
-                    aim.FireLineBody,
-                    aim.FireLineLead,
-                    aim.FireLineContact,
-                    0f,
-                    aim.FireLineMelee)))
-                entry.Score -= senses.BlockedWeight;
-
-            if (best == null || entry.Score > best.Score)
-                best = entry;
         }
 
         known.Sort(static (a, b) => b.Score.CompareTo(a.Score));
+        if (aim != null)
+            ScoreFireLines(uid, senses, aim, known, own, previous, stuck);
+
+        if (known.Count > 0 && known[0].Score > float.MinValue)
+            best = known[0];
 
         if (best == null)
         {
@@ -503,10 +520,13 @@ public sealed partial class MobSensesSystem
             senses.LastSeenPosition = best.SeenPosition;
         }
 
-        if (best.Uid != previous
-            && TryComp<HTNComponent>(uid, out var htn)
-            && htn.Blackboard.ContainsKey(TargetKey))
-            htn.Blackboard.SetValue(TargetKey, best.Uid);
+        // The senses keep their hostile under their own key, and retarget the plan's only while it fights.
+        if (best.Uid != previous && TryComp<HTNComponent>(uid, out var htn))
+        {
+            htn.Blackboard.SetValue(NumobBlackboard.Hostile, best.Uid);
+            if (htn.Blackboard.ContainsKey(TargetKey) && RetargetsFight(htn))
+                htn.Blackboard.SetValue(TargetKey, best.Uid);
+        }
 
         if (best.Visible && now >= senses.CalloutAt)
             AlertAllies((uid, senses), _ai.ToMap(best.Position), null, now, best.Uid);
@@ -540,6 +560,114 @@ public sealed partial class MobSensesSystem
 
         if (now - senses.VisibilityChangedAt >= senses.VisibilityHold)
             Rethink(uid, senses);
+    }
+
+    /// <summary>
+    /// Takes a mob gunner's score off the best known hostiles it sees with an ally in its line of fire, checking at
+    /// most <see cref="FireLineChecks"/> of them and <see cref="FireLineRays"/> wall rays, then sorts them again. Its
+    /// current hostile counts as blocked while its fire has stayed held (<paramref name="stuck"/>).
+    /// </summary>
+    private void ScoreFireLines(EntityUid uid, MobSensesComponent senses, MobAimComponent aim, List<MobKnownHostile> known,
+        MapCoordinates own, EntityUid? previous, bool stuck)
+    {
+        var checks = 0;
+        var changed = false;
+        _fireLineRays = FireLineRays;
+        try
+        {
+            foreach (var entry in known)
+            {
+                if (entry.Score == float.MinValue)
+                    continue;
+
+                bool blocked;
+                if (entry.Uid == previous)
+                    blocked = stuck;
+                else if (!entry.Visible || checks >= FireLineChecks)
+                    continue;
+                else
+                {
+                    checks++;
+                    blocked = AllyInFireLine(uid,
+                        own,
+                        _ai.ToMap(entry.Position),
+                        aim.FireLineRange,
+                        aim.FireLineSpread,
+                        aim.FireLineBody,
+                        aim.FireLineLead,
+                        aim.FireLineContact,
+                        0f,
+                        aim.FireLineMelee);
+                }
+
+                if (!blocked)
+                    continue;
+
+                entry.Score -= senses.BlockedWeight;
+                changed = true;
+            }
+        }
+        finally
+        {
+            _fireLineRays = -1;
+        }
+
+        if (changed)
+            known.Sort(static (a, b) => b.Score.CompareTo(a.Score));
+    }
+
+    /// <summary>
+    /// Holds every candidate and known hostile the pass didn't see within the range, for a module that asked
+    /// (<see cref="MobSenseHostilesEvent.HoldUnseenRange"/>), from the pass's own sight rather than new rays.
+    /// </summary>
+    private void HoldUnseen(List<MobKnownHostile> known, float range)
+    {
+        foreach (var hostile in _hostiles)
+        {
+            if (!(_passSight.TryGetValue(hostile, out var sight) && sight.Visible && sight.Distance <= range))
+                _held.Add(hostile);
+        }
+
+        foreach (var entry in known)
+        {
+            if (!(_passSight.TryGetValue(entry.Uid, out var sight) && sight.Visible && sight.Distance <= range))
+                _held.Add(entry.Uid);
+        }
+    }
+
+    /// <summary>
+    /// Works out the mob's one <see cref="MobAlertLevel"/> from the states that make it alert. The only place it is
+    /// derived; everything else reads <see cref="MobSensesComponent.AlertLevel"/>.
+    /// </summary>
+    private void UpdateAlertLevel(EntityUid uid, MobSensesComponent senses, TimeSpan now)
+    {
+        senses.AlertLevel = AlertLevelOf(uid, senses, now);
+    }
+
+    private MobAlertLevel AlertLevelOf(EntityUid uid, MobSensesComponent senses, TimeSpan now)
+    {
+        if (senses.Hostile != null)
+            return MobAlertLevel.Engaged;
+
+        var alert = now < senses.AlertUntil;
+        if (now < senses.ThreatUntil || alert && senses.AlertKind >= MobAlertKind.Loud)
+            return MobAlertLevel.Alerted;
+
+        if (alert || TryComp<MobSearchComponent>(uid, out var search) && _search.TryGetSearch((uid, search), out _))
+            return MobAlertLevel.Searching;
+
+        if (now < senses.BracedUntil
+            || now < senses.GuardUntil
+            || _wary.GetState(uid) is MobWaryState.Uneasy or MobWaryState.Hold)
+            return MobAlertLevel.Uneasy;
+
+        foreach (var awareness in senses.Awareness.Values)
+        {
+            if (awareness >= senses.SuspectAt)
+                return MobAlertLevel.Uneasy;
+        }
+
+        return MobAlertLevel.Calm;
     }
 
     /// <summary>

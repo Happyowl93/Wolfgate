@@ -18,6 +18,9 @@ public sealed class MobAggroSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
 
+    /// <summary>The owner of a mob's timed grudges on those who attacked it or its own (<see cref="Grudge"/>).</summary>
+    public const string GrudgeAggro = "numob-grudge";
+
     private EntityQuery<FactionExceptionComponent> _exceptions;
     private EntityQuery<MobAggroComponent> _ledgers;
     private EntityQuery<NPCRetaliationComponent> _retaliation;
@@ -33,6 +36,8 @@ public sealed class MobAggroSystem : EntitySystem
         _exceptions = GetEntityQuery<FactionExceptionComponent>();
         _ledgers = GetEntityQuery<MobAggroComponent>();
         _retaliation = GetEntityQuery<NPCRetaliationComponent>();
+        SubscribeLocalEvent<MobAggroComponent, MobTraitsRemovedEvent>(OnTraitsRemoved);
+        SubscribeLocalEvent<MobAggroComponent, MobStandDownEvent>(OnStandDown);
 
         // Upstream drops expired grudges on its lapse ticks; claims are put back right after, on the same tick.
         UpdatesAfter.Add(typeof(NPCRetaliationSystem));
@@ -59,6 +64,48 @@ public sealed class MobAggroSystem : EntitySystem
             _faction.AggroEntity(mob, target);
     }
 
+    /// <summary>
+    /// Holds a grudge on the attacker until the time, or for good when null: the mob is hostile to him meanwhile. A
+    /// grudge already held keeps the later time. Expired grudges go with the mob's other claims.
+    /// </summary>
+    public void Grudge(EntityUid mob, EntityUid attacker, TimeSpan? until)
+    {
+        if (_ledgers.TryComp(mob, out var ledger) && ledger.Targets.TryGetValue(attacker, out var entry)
+            && entry.Claims.TryGetValue(GrudgeAggro, out var held)
+            && (held == TimeSpan.Zero || until is { } time && held >= time))
+            return;
+
+        Claim(mob, attacker, GrudgeAggro, until);
+    }
+
+    /// <summary>Whether the mob holds an unexpired grudge on the attacker.</summary>
+    public bool HasGrudge(EntityUid mob, EntityUid attacker)
+    {
+        return _ledgers.TryComp(mob, out var ledger) && ledger.Targets.TryGetValue(attacker, out var entry)
+            && entry.Claims.TryGetValue(GrudgeAggro, out var until) && Live(until);
+    }
+
+    /// <summary>Whether the mob holds an unexpired grudge on anyone.</summary>
+    public bool HasAnyGrudge(EntityUid mob)
+    {
+        if (!_ledgers.TryComp(mob, out var ledger))
+            return false;
+
+        foreach (var entry in ledger.Targets.Values)
+        {
+            if (entry.Claims.TryGetValue(GrudgeAggro, out var until) && Live(until))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a claim's time, zero for none, has not run out.</summary>
+    private bool Live(TimeSpan until)
+    {
+        return until == TimeSpan.Zero || _timing.CurTime < until;
+    }
+
     /// <summary>Drops the owner's claim on the target, and the hostility if no claim is left.</summary>
     public void Release(EntityUid mob, EntityUid target, string owner)
     {
@@ -68,6 +115,18 @@ public sealed class MobAggroSystem : EntitySystem
 
         ledger.Targets.Remove(target);
         Drop(mob, target, entry);
+    }
+
+    /// <summary>A mob losing its traits drops the hostility its group's alerts gave it.</summary>
+    private void OnTraitsRemoved(Entity<MobAggroComponent> ent, ref MobTraitsRemovedEvent args)
+    {
+        ReleaseAll(ent, MobSensesSystem.AlertAggro);
+    }
+
+    /// <summary>A dead mob drops the hostility its group's alerts gave it; grudges and other claims stay.</summary>
+    private void OnStandDown(Entity<MobAggroComponent> ent, ref MobStandDownEvent args)
+    {
+        ReleaseAll(ent, MobSensesSystem.AlertAggro);
     }
 
     /// <summary>Drops every claim the owner holds for the mob.</summary>

@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
@@ -34,6 +35,17 @@ public abstract partial class MobFindOperator : MobReservationOperator
     [DataField]
     public TimeSpan ClaimTime = TimeSpan.FromMinutes(3);
 
+    /// <summary>What the claim is for.</summary>
+    [DataField]
+    public MobClaimPurpose ClaimPurpose = MobClaimPurpose.None;
+
+    /// <summary>
+    /// A kind of known place (<see cref="MobPlacesSystem"/>) to take candidates from, out of its cached list for the
+    /// grid, instead of a lookup around the mob. Null: the node's own lookup.
+    /// </summary>
+    [DataField]
+    public ProtoId<MobPlaceKindPrototype>? Place;
+
     /// <summary>How long the mob waits to look again after it found nothing, held back per find node.</summary>
     [DataField]
     public TimeSpan Retry = TimeSpan.FromSeconds(2);
@@ -49,12 +61,15 @@ public abstract partial class MobFindOperator : MobReservationOperator
     protected override string TargetKey => Key;
     protected override bool Reserve => Claim;
     protected override TimeSpan? Duration => ClaimTime;
+    protected override MobClaimPurpose Purpose => ClaimPurpose;
+    private MobPlacesSystem _places = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
         Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
+        _places = sysManager.GetEntitySystem<MobPlacesSystem>();
     }
 
     /// <summary>Lookup flags that find things with the placement and skip what can't have it.</summary>
@@ -115,7 +130,8 @@ public abstract partial class MobFindOperator : MobReservationOperator
         }
         else
         {
-            foreach (var candidate in Candidates(owner, xform, origin))
+            var candidates = Place is { } place ? _places.PlacesFor(owner, place) : Candidates(owner, xform, origin);
+            foreach (var candidate in candidates)
             {
                 if (!Usable(owner, candidate, xform, origin, distance, out var squared))
                     continue;

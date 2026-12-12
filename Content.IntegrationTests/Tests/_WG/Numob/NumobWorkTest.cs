@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
@@ -97,12 +98,21 @@ public sealed class NumobWorkTest
                 clerk = em.SpawnAttachedTo("WGMobCivilian", NumobTestKit.Tile(map, 1, 2));
                 Assert.That(em.GetComponent<NumobComponent>(clerk).ActiveRoot?.Id, Is.EqualTo("WGCivilianCompound"));
             });
-            await server.WaitRunTicks(15 * timing.TickRate);
+            // Path requests share a time budget with the other tests' servers, so the walk is waited out, not timed.
+            for (var second = 0; second < 30 && em.GetComponent<MobWorkPostComponent>(desk).Completed == 0; second++)
+                await server.WaitRunTicks(timing.TickRate);
+            await server.WaitRunTicks(timing.TickRate);
             await server.WaitAssertion(() =>
             {
                 Assert.That(em.GetComponent<MobWorkPostComponent>(desk).Due, Is.GreaterThan(timing.CurTime),
                     em.System<NumobDebugSystem>().Describe((clerk, em.GetComponent<NumobComponent>(clerk))));
                 Assert.That(em.System<MobErrandSystem>().Claimant(desk), Is.Null);
+                var post = em.GetComponent<MobWorkPostComponent>(desk);
+                Assert.That(post.Completed, Is.GreaterThanOrEqualTo(1), "The finished visit was not counted.");
+                Assert.That(post.LastWorker, Is.EqualTo(clerk));
+                var papers = em.System<EntityLookupSystem>().GetEntitiesInRange(em.GetComponent<TransformComponent>(desk).Coordinates, 0.75f)
+                    .Count(uid => em.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == "Paper");
+                Assert.That(papers, Is.GreaterThanOrEqualTo(1), "The desk made no paper for the finished visit.");
             });
         });
         await pair.CleanReturnAsync();

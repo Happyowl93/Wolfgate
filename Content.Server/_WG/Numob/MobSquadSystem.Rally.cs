@@ -500,23 +500,13 @@ public sealed partial class MobSquadSystem
 
     /// <summary>
     /// Holds every hostile a follower of a holding rally can't see right now, so it covers the way in instead of going
-    /// looking.
+    /// looking. The sense pass works out which from its own sight rays, within the squad range.
     /// </summary>
     private void HoldForRally(Entity<MobSquadComponent> ent, ref MobSenseHostilesEvent args)
     {
         if (GetRally(ent) != MobSquadRallyPosture.Hold)
             return;
 
-        foreach (var hostile in args.Hostiles)
-        {
-            if (!_senses.CanSeeEntity(ent, hostile, ent.Comp.SquadRange))
-                args.Held.Add(hostile);
-        }
-
-        foreach (var entry in args.Known)
-        {
-            if (!_senses.CanSeeEntity(ent, entry.Uid, ent.Comp.SquadRange))
-                args.Held.Add(entry.Uid);
-        }
+        args.HoldUnseenRange = MathF.Max(args.HoldUnseenRange, ent.Comp.SquadRange);
     }
 }

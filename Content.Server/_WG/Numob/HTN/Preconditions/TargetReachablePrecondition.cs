@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 
@@ -14,7 +15,7 @@ public sealed partial class TargetReachablePrecondition : HTNPrecondition
 
     /// <summary>Blackboard key of the target.</summary>
     [DataField]
-    public string TargetKey = "Target";
+    public string TargetKey = NumobBlackboard.Target;
 
     /// <summary>Also met when the target is out of reach but in sight within vision range.</summary>
     [DataField]

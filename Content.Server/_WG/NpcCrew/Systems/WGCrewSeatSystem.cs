@@ -50,6 +50,10 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
     /// <summary>The reject list of chairs he set out for and never reached, only passed over when he walks to one.</summary>
     private const string UnreachableKind = "WGCrewSeatWalk";
 
+    /// <summary>Sitting-claim priorities: a pilot's chair outranks a gunner's, and both outrank a crewman sitting out a break.</summary>
+    public const int PilotSeatPriority = 30;
+    public const int GunnerSeatPriority = 20;
+
     private readonly HashSet<Entity<StrapComponent>> _straps = new();
 
     public override void Initialize()
@@ -74,6 +78,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             if (HasComp<ActorComponent>(uid))
             {
                 comp.Seat = null;
+                _errands.Release(uid, seat);
                 continue;
             }
 
@@ -81,6 +86,7 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             {
                 comp.Seat = null;
                 comp.SitAgainAfter = now + UnbuckledRetry;
+                _errands.Release(uid, seat);
                 continue;
             }
 
@@ -145,23 +151,33 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         if (!TryFindSeat(uid, console, false, buckle.Range, out var seat))
             return false;
 
-        // Only a gunner can still sit there now (SeatFree), and he gets up for the pilot and works his guns standing.
+        // Only a gunner or a crewman on a break can still sit there now (SeatFree): the claim tells a break sitter's
+        // plan it is over, and either gets up; a gunner works his guns standing.
+        _errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid));
         if (TryComp<StrapComponent>(seat, out var strap))
         {
             foreach (var other in strap.BuckledEntities.ToArray())
             {
-                if (other != uid)
+                if (other == uid)
+                    continue;
+                if (CompOrNull<WGCrewSeatComponent>(other)?.Seat == seat)
                     Unseat(other);
+                else if (!HasComp<ActorComponent>(other))
+                    _buckle.Unbuckle(other, other);
             }
         }
 
         if (!_buckle.TryBuckle(uid, uid, seat, buckle, popup: false))
+        {
+            _errands.Release(uid, seat);
             return false;
+        }
 
         // The chair was picked for its reach, but a buckle offset or a wall corner can still put the console out of it.
         if (!_interaction.InRangeUnobstructed(uid, console))
         {
             _buckle.Unbuckle((uid, buckle), uid);
+            _errands.Release(uid, seat);
             _errands.Reject(uid, seat, AvoidTime);
             return false;
         }
@@ -177,14 +193,16 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             return;
 
         ent.Comp.Seat = null;
+        _errands.Release(ent.Owner, seat);
         if (CompOrNull<BuckleComponent>(ent)?.BuckledTo == seat)
             _buckle.Unbuckle(ent.Owner, ent.Owner);
     }
 
-    /// <summary>Records the chair a crewman sets out for; one he never reaches is passed over for a while.</summary>
+    /// <summary>Records and claims the chair a crewman sets out for; one he never reaches is passed over for a while.</summary>
     public void StartWalk(EntityUid uid, EntityUid seat)
     {
         EnsureComp<WGCrewSeatComponent>(uid).Walking = seat;
+        _errands.TryClaim(uid, seat, MobClaimPurpose.Sitting, SeatPriority(uid), AvoidTime);
     }
 
     /// <summary>
@@ -197,6 +215,8 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
             return;
 
         _errands.Reject(uid, missed, AvoidTime, UnreachableKind);
+        if (comp.Seat != missed)
+            _errands.Release(uid, missed);
         comp.Walking = null;
     }
 
@@ -256,18 +276,22 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
     }
 
     /// <summary>
-    /// Nobody else sits in it or is headed for it, or for a pilot, only a crew gunner, who gives it up to him;
-    /// <paramref name="bump"/> says so.
+    /// Nobody else sits in it, is headed for it or holds a claim on it as high as his, or only someone who gives it up
+    /// to him: a crew gunner to a pilot, or a crewman sitting out a break; <paramref name="bump"/> says so.
     /// </summary>
     private bool SeatFree(EntityUid uid, EntityUid seat, StrapComponent strap, out bool bump)
     {
         bump = false;
         var pilot = Pilots(uid);
+        var priority = SeatPriority(uid);
+        if (_errands.ClaimedByOther(uid, seat, priority))
+            return false;
+
         foreach (var buckled in strap.BuckledEntities)
         {
             if (buckled == uid)
                 continue;
-            if (!pilot || !Yields(buckled, seat))
+            if (!(pilot && Yields(buckled, seat)) && !Sitter(buckled, seat))
                 return false;
             bump = true;
         }
@@ -283,6 +307,23 @@ public sealed partial class WGCrewSeatSystem : EntitySystem
         }
 
         return true;
+    }
+
+    /// <summary>The priority of the crewman's claim on a chair at his post.</summary>
+    private int SeatPriority(EntityUid uid)
+    {
+        return Pilots(uid) ? PilotSeatPriority : GunnerSeatPriority;
+    }
+
+    /// <summary>
+    /// An NPC sitting in the chair on a lower Sitting claim, such as a crewman on a break: he gets up for a post.
+    /// Anyone else buckled there, a captive or a player, keeps it.
+    /// </summary>
+    private bool Sitter(EntityUid buckled, EntityUid seat)
+    {
+        return !HasComp<ActorComponent>(buckled)
+               && _errands.TryGetClaim(seat, out var owner, out var purpose, out var priority)
+               && owner == buckled && purpose == MobClaimPurpose.Sitting && priority < GunnerSeatPriority;
     }
 
     /// <summary>Whether the crewman flies the ship or is meant to: the helm comes first for a chair.</summary>

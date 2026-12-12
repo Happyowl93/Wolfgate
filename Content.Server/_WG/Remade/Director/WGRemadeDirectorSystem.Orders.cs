@@ -19,8 +19,14 @@ public sealed partial class WGRemadeDirectorSystem : IMobJob
 
     int IMobJob.Priority => 70;
     string IMobJob.JobName => "Remade";
+    MobJobCategory IMobJob.Category => MobJobCategory.Duty;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Order(mob).ToString();
+
+    // A new mode or target is a new order: a plan made for the old one is dropped.
+    int IMobJob.Revision(EntityUid mob) => TryComp<WGRemadeBehaviourComponent>(mob, out var behaviour)
+        ? HashCode.Combine(behaviour.Mode, behaviour.Target)
+        : 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
         => Goal(mob, out goal, out range);

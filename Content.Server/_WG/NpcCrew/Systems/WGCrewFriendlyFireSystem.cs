@@ -40,7 +40,8 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<DamageableComponent, BeforeDamageChangedEvent>(OnDamage,
-            before: [typeof(WoundDamageRoutingSystem), typeof(InventorySystem), typeof(WGCrewSystem), typeof(WGRadioOperatorSystem)]);
+            before: [typeof(WoundDamageRoutingSystem), typeof(InventorySystem), typeof(WGCrewSystem), typeof(WGRadioOperatorSystem),
+                typeof(Content.Server._WG.Traders.TraderFleeSystem)]);
         SubscribeLocalEvent<DamageableComponent, DamageModifyEvent>(OnDamageModify);
         SubscribeLocalEvent<DamageableComponent, PreventCollideEvent>(OnCollision);
         SubscribeLocalEvent<WGCrewShipFireComponent, ShotAttemptedEvent>(OnShotAttempt);
@@ -261,12 +262,8 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
     /// <summary>Whether the target attacked this crewman or its crew, or was declared a hostile boarder.</summary>
     private bool Attacked(EntityUid shooter, WGCrewComponent crew, EntityUid? home, EntityUid target)
     {
-        if (TryComp<NPCRetaliationComponent>(shooter, out var retaliation))
-        {
-            var memories = retaliation.AttackMemories;
-            if (memories.TryGetValue(target, out var until) && _timing.CurTime < until)
-                return true;
-        }
+        if (_crew.HasGrudge(shooter, target))
+            return true;
         return home is { } grid && _alerts.IsSharedHostile(grid, crew.Group, target)
             || _security.IsHostileVisitor(shooter, target);
     }

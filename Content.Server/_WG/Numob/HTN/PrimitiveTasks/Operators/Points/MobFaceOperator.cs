@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Robust.Shared.Map;
@@ -46,7 +47,7 @@ public sealed partial class MobFaceOperator : MobOperator, INumobRequirements
 
     /// <summary>Blackboard key of the angle to face.</summary>
     [DataField]
-    public string RotateKey = "RotateTarget";
+    public string RotateKey = NumobBlackboard.RotateTarget;
 
     /// <summary>With <see cref="MobFace.Guard"/>, the most degrees the facing is off the last seen position.</summary>
     [DataField]

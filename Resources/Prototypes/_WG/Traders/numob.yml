@@ -18,16 +18,10 @@
 # sends him to; nothing else in his morale moves it.
 - type: mobTrait
   id: WGTraderWary
+  parent: WGFearsMonsters
   layer: Doctrine
   components:
   - type: MobWary
-    fears:
-    - SimpleHostile
-    - Xeno
-    - Dragon
-    - Zombie
-    - DinosaursNF
-    - AberrantFleshExpeditionNF
     noticeRange: 10
     reactRange: 6
     panicRange: 2

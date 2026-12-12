@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Shared.Whitelist;
@@ -27,15 +28,19 @@ public sealed partial class MobFindPlaceOperator : MobReservationOperator
 
     /// <summary>Blackboard key the place goes in.</summary>
     [DataField, NumobKey(true)]
-    public string Key = "Place";
+    public string Key = NumobBlackboard.Place;
 
     /// <summary>Blackboard key the place's coordinates go in.</summary>
     [DataField, NumobKey(true)]
-    public string CoordinatesKey = "PlaceCoordinates";
+    public string CoordinatesKey = NumobBlackboard.PlaceCoordinates;
 
     /// <summary>Whether other mobs leave the place alone while the plan runs.</summary>
     [DataField]
     public bool Claim = true;
+
+    /// <summary>What the claim is for.</summary>
+    [DataField]
+    public MobClaimPurpose ClaimPurpose = MobClaimPurpose.None;
 
     /// <summary>Seconds before looking again after finding nothing.</summary>
     [DataField]
@@ -43,6 +48,7 @@ public sealed partial class MobFindPlaceOperator : MobReservationOperator
 
     protected override string TargetKey => Key;
     protected override bool Reserve => Claim;
+    protected override MobClaimPurpose Purpose => ClaimPurpose;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

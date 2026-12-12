@@ -68,6 +68,7 @@
     "MeleeMissChance",
     "MeleeRange",
     "MinimumIdleTime",
+    "MobMeleeSwingRange",
     "MovementPathfind",
     "MovementRange",
     "MovementRangeClose",
@@ -105,6 +106,8 @@
     "WGCrewKit",
     "WGCrewKitCoordinates",
     "WGCrewKitSlot",
+    "WGHostile",
+    "WGPlanFailed",
     "WGVerdaFleeRange",
     "WGVerdaMinFleeRange",
     "WGVerdaStartleRange",
@@ -164,12 +167,10 @@
     "FaunaHostileFleeDyingCompound",
     "FaunaHostileFleeWhenHurtCompound",
     "FaunaInnateRangedCombatCompound",
-    "FaunaItemEaterCompound",
     "FaunaKiteCompound",
     "FaunaLurkCompound",
     "FaunaLurkCorpseEaterCompound",
     "FaunaMaulCompound",
-    "FaunaRangedCorpseEaterCompound",
     "FaunaRangedFleeWhenHurtCompound",
     "FaunaRangedKiteCompound",
     "FaunaTimidFleeCompound",
@@ -254,8 +255,6 @@
     "WGCivilianCompound",
     "WGCleanNearbyDecalsCompound",
     "WGCrewBartenderCompound",
-    "WGCrewBreakBinCompound",
-    "WGCrewBreakCompound",
     "WGCrewChefCompound",
     "WGCrewCompound",
     "WGCrewDutyCompound",
@@ -265,11 +264,13 @@
     "WGCrewJanitorCompound",
     "WGCrewMedicCompound",
     "WGCrewPilotCompound",
+    "WGCrewStationsArmsCompound",
     "WGCrewStationsCompound",
     "WGCrewWorkCompound",
     "WGIntentCompound",
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
+    "WGNumobBinCompound",
     "WGNumobBoltCompound",
     "WGNumobBuyMealCompound",
     "WGNumobCalmTreatCompound",
@@ -301,17 +302,24 @@
     "WGNumobInjectCompound",
     "WGNumobInvestigateCompound",
     "WGNumobJobCompound",
+    "WGNumobJobDutyCompound",
+    "WGNumobJobEmergencyCompound",
+    "WGNumobJobNeedsCompound",
+    "WGNumobJobRoutineCompound",
+    "WGNumobJobStepsCompound",
     "WGNumobKeepDistanceCompound",
     "WGNumobLivestockCompound",
     "WGNumobLurkCompound",
     "WGNumobMeleeAttackCompound",
     "WGNumobMeleeCombatCompound",
+    "WGNumobMeleeFootworkCompound",
     "WGNumobMoveNoFightCompound",
     "WGNumobNeedsCompound",
     "WGNumobOpeningCompound",
     "WGNumobPointBlankCompound",
     "WGNumobQuietCompound",
     "WGNumobRallyCompound",
+    "WGNumobRallyHoldCompound",
     "WGNumobRangedCombatCompound",
     "WGNumobRearmCompound",
     "WGNumobRefillCompound",
@@ -321,6 +329,11 @@
     "WGNumobSearchCompound",
     "WGNumobShadowCompound",
     "WGNumobShootCompound",
+    "WGNumobSitCompound",
+    "WGNumobSlotCombat",
+    "WGNumobSlotDuty",
+    "WGNumobSlotIdle",
+    "WGNumobSlotReflex",
     "WGNumobStandDownCompound",
     "WGNumobSurrenderCompound",
     "WGNumobWaitCompound",
@@ -341,6 +354,7 @@
     "WGRemadeSkirmishCompound",
     "WGRemadeSkirmishHuntCompound",
     "WGRemadeWallCompound",
+    "WGTestNumobSlotSubtree",
     "WGTraderCompound",
     "WGVerdaSkittishCompound",
     "WGWildSlimeCompound",
@@ -1146,6 +1160,43 @@
       "keys": [],
       "requires": []
     },
+    "MobAlertLevelPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobAlertLevelPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "min",
+          "member": "Min",
+          "type": "enum",
+          "values": [
+            "Calm",
+            "Uneasy",
+            "Searching",
+            "Alerted",
+            "Engaged"
+          ],
+          "default": "Calm"
+        },
+        {
+          "name": "max",
+          "member": "Max",
+          "type": "enum",
+          "values": [
+            "Calm",
+            "Uneasy",
+            "Searching",
+            "Alerted",
+            "Engaged"
+          ],
+          "default": "Engaged"
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobSenses"
+      ]
+    },
     "MobChancePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobChancePrecondition",
@@ -1325,6 +1376,14 @@
       "requires": [
         "MobInventory"
       ]
+    },
+    "MobEndBreakOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobEndBreakOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
     },
     "MobFaceOperator": {
       "kind": "operator",
@@ -1581,6 +1640,30 @@
           "member": "ClaimTime",
           "type": "timespan",
           "default": 180
+        },
+        {
+          "name": "claimPurpose",
+          "member": "ClaimPurpose",
+          "type": "enum",
+          "values": [
+            "None",
+            "Treatment",
+            "Sitting",
+            "Workplace",
+            "Cooking",
+            "Transport",
+            "Occupancy",
+            "Patrol",
+            "Hunt"
+          ],
+          "default": "None"
+        },
+        {
+          "name": "place",
+          "member": "Place",
+          "nullable": true,
+          "type": "string",
+          "default": null
         },
         {
           "name": "retry",
@@ -2004,6 +2087,23 @@
           "default": true
         },
         {
+          "name": "claimPurpose",
+          "member": "ClaimPurpose",
+          "type": "enum",
+          "values": [
+            "None",
+            "Treatment",
+            "Sitting",
+            "Workplace",
+            "Cooking",
+            "Transport",
+            "Occupancy",
+            "Patrol",
+            "Hunt"
+          ],
+          "default": "None"
+        },
+        {
           "name": "retry",
           "member": "Retry",
           "type": "float",
@@ -2058,6 +2158,30 @@
           "default": 180
         },
         {
+          "name": "claimPurpose",
+          "member": "ClaimPurpose",
+          "type": "enum",
+          "values": [
+            "None",
+            "Treatment",
+            "Sitting",
+            "Workplace",
+            "Cooking",
+            "Transport",
+            "Occupancy",
+            "Patrol",
+            "Hunt"
+          ],
+          "default": "Sitting"
+        },
+        {
+          "name": "place",
+          "member": "Place",
+          "nullable": true,
+          "type": "string",
+          "default": null
+        },
+        {
           "name": "retry",
           "member": "Retry",
           "type": "timespan",
@@ -2080,6 +2204,18 @@
           "member": "Blacklist",
           "type": "other",
           "clr": "EntityWhitelist"
+        },
+        {
+          "name": "avoidNear",
+          "member": "AvoidNear",
+          "type": "other",
+          "clr": "EntityWhitelist"
+        },
+        {
+          "name": "avoidRange",
+          "member": "AvoidRange",
+          "type": "float",
+          "default": 1.5
         }
       ],
       "keys": [
@@ -2134,6 +2270,30 @@
           "default": 180
         },
         {
+          "name": "claimPurpose",
+          "member": "ClaimPurpose",
+          "type": "enum",
+          "values": [
+            "None",
+            "Treatment",
+            "Sitting",
+            "Workplace",
+            "Cooking",
+            "Transport",
+            "Occupancy",
+            "Patrol",
+            "Hunt"
+          ],
+          "default": "None"
+        },
+        {
+          "name": "place",
+          "member": "Place",
+          "nullable": true,
+          "type": "string",
+          "default": null
+        },
+        {
           "name": "retry",
           "member": "Retry",
           "type": "timespan",
@@ -2157,7 +2317,8 @@
           "type": "enum",
           "values": [
             "Snack",
-            "Drink"
+            "Drink",
+            "Medicine"
           ],
           "default": "Snack"
         },
@@ -2765,6 +2926,35 @@
       ],
       "requires": []
     },
+    "MobJobFilterOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobJobFilterOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "jobs",
+          "member": "Jobs",
+          "type": "list",
+          "item": "string",
+          "default": []
+        },
+        {
+          "name": "categories",
+          "member": "Categories",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Routine",
+            "Needs",
+            "Duty",
+            "Emergency"
+          ],
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
     "MobJobPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobJobPrecondition",
@@ -2775,6 +2965,26 @@
           "member": "Job",
           "type": "string",
           "default": ""
+        },
+        {
+          "name": "jobs",
+          "member": "Jobs",
+          "type": "list",
+          "item": "string",
+          "default": []
+        },
+        {
+          "name": "categories",
+          "member": "Categories",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Routine",
+            "Needs",
+            "Duty",
+            "Emergency"
+          ],
+          "default": []
         },
         {
           "name": "stages",
@@ -2797,6 +3007,26 @@
           "member": "Job",
           "type": "string",
           "default": ""
+        },
+        {
+          "name": "jobs",
+          "member": "Jobs",
+          "type": "list",
+          "item": "string",
+          "default": []
+        },
+        {
+          "name": "categories",
+          "member": "Categories",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Routine",
+            "Needs",
+            "Duty",
+            "Emergency"
+          ],
+          "default": []
         },
         {
           "name": "interval",
@@ -3604,6 +3834,12 @@
           "member": "Returning",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "offGrid",
+          "member": "OffGrid",
+          "type": "bool",
+          "default": false
         }
       ],
       "keys": [
@@ -3622,7 +3858,8 @@
       "requiresWhen": [
         {
           "when": {
-            "returning": false
+            "returning": false,
+            "offGrid": false
           },
           "requires": [
             "MobLeash"
@@ -3630,7 +3867,26 @@
         },
         {
           "when": {
-            "returning": true
+            "returning": true,
+            "offGrid": false
+          },
+          "requires": [
+            "MobDormant"
+          ]
+        },
+        {
+          "when": {
+            "returning": false,
+            "offGrid": true
+          },
+          "requires": [
+            "MobLeash"
+          ]
+        },
+        {
+          "when": {
+            "returning": true,
+            "offGrid": true
           },
           "requires": [
             "MobDormant"
@@ -3692,6 +3948,26 @@
           "member": "Job",
           "type": "string",
           "default": ""
+        },
+        {
+          "name": "jobs",
+          "member": "Jobs",
+          "type": "list",
+          "item": "string",
+          "default": []
+        },
+        {
+          "name": "categories",
+          "member": "Categories",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Routine",
+            "Needs",
+            "Duty",
+            "Emergency"
+          ],
+          "default": []
         },
         {
           "name": "rangeKey",
@@ -6288,7 +6564,7 @@
       "keys": [
         {
           "field": "key",
-          "role": "read"
+          "role": "write"
         }
       ]
     },
@@ -6328,25 +6604,22 @@
       "kind": "precondition",
       "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewAtStationsPrecondition",
       "numob": false,
-      "fields": [],
+      "fields": [
+        {
+          "name": "arms",
+          "member": "Arms",
+          "type": "bool",
+          "default": false
+        }
+      ],
       "keys": [],
       "requires": [
         "WGCrew"
       ]
     },
-    "WGCrewBreakDuePrecondition": {
-      "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewBreakDuePrecondition",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewEndBreakOperator": {
+    "WGCrewCowerOperator": {
       "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewEndBreakOperator",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewCowerOperator",
       "numob": false,
       "fields": [],
       "keys": [],
@@ -6396,41 +6669,27 @@
         "WGCrew"
       ]
     },
-    "WGCrewOnBreakPrecondition": {
+    "WGCrewWaryPrecondition": {
       "kind": "precondition",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewOnBreakPrecondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewWaryPrecondition",
       "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewReturnOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewReturnOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewStartBreakOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewStartBreakOperator",
-      "numob": false,
-      "fields": [],
-      "keys": [],
-      "requires": [
-        "WGCrew"
-      ]
-    },
-    "WGCrewStationsOperator": {
-      "kind": "operator",
-      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewStationsOperator",
-      "numob": false,
-      "fields": [],
+      "fields": [
+        {
+          "name": "states",
+          "member": "States",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Calm",
+            "Uneasy",
+            "Hold",
+            "Flee",
+            "Fight"
+          ],
+          "required": true,
+          "default": []
+        }
+      ],
       "keys": [],
       "requires": [
         "WGCrew"
@@ -6593,11 +6852,11 @@
       "keys": [
         {
           "field": "targetKey",
-          "role": "read"
+          "role": "write"
         },
         {
           "field": "coordinatesKey",
-          "role": "read"
+          "role": "write"
         }
       ],
       "requires": []
@@ -6632,15 +6891,15 @@
       "keys": [
         {
           "field": "targetKey",
-          "role": "read"
+          "role": "write"
         },
         {
           "field": "coordinatesKey",
-          "role": "read"
+          "role": "write"
         },
         {
           "field": "rangeKey",
-          "role": "read"
+          "role": "write"
         }
       ],
       "requires": [
@@ -6703,11 +6962,11 @@
       "keys": [
         {
           "field": "coordinatesKey",
-          "role": "read"
+          "role": "write"
         },
         {
           "field": "rangeKey",
-          "role": "read"
+          "role": "write"
         }
       ],
       "requires": [

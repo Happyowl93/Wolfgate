@@ -15,7 +15,10 @@ using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Stealth;
+using Content.Server._WG.Numob.HTN;
+using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Ranged;
 using Content.Server.NPC.Systems;
@@ -97,7 +100,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     /// <summary>What advance paths planned since the last update found, applied by the update.</summary>
     private readonly List<(EntityUid Mob, EntityUid? Hostile, EntityCoordinates Target, bool Visible, bool Found)> _advancePaths = new();
-    private const string TargetKey = "Target";
+    private const string TargetKey = NumobBlackboard.Target;
     private const float MovingSpeed = 0.5f;
     private const float MaxHearing = 30f;
     private const int LeadSteps = 2;
@@ -109,6 +112,7 @@ public sealed partial class MobSensesSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<MobSensesComponent, DamageChangedEvent>(OnDamageChanged);
+        SubscribeLocalEvent<MobSensesComponent, MobStandDownEvent>(OnStandDown);
         SubscribeLocalEvent<FlyBySoundComponent, StartCollideEvent>(OnFlyBy);
         SubscribeLocalEvent<GunComponent, GunShotEvent>(OnGunShot);
         InitializePerception();
@@ -297,12 +301,15 @@ public sealed partial class MobSensesSystem : EntitySystem
 
     /// <summary>
     /// Asks for a fresh sense pass and a replan on it. The pass is brought forward by a small per-mob offset, so mobs
-    /// asked at once, as by one gunshot, sense and replan over a few ticks rather than all in one.
+    /// asked at once, as by one gunshot, sense and replan over a few ticks rather than all in one. A numob mob without
+    /// senses replans at once.
     /// </summary>
     public void Rethink(EntityUid uid)
     {
         if (TryComp<MobSensesComponent>(uid, out var senses))
             Rethink(uid, senses);
+        else if (TryComp<NumobComponent>(uid, out var ai))
+            ai.Rethink = true;
     }
 
     private void Rethink(EntityUid uid, MobSensesComponent senses)
@@ -368,6 +375,15 @@ public sealed partial class MobSensesSystem : EntitySystem
         return CompOrNull<MobSensesComponent>(uid);
     }
 
+    /// <summary>Whether the mob has a hostile, a threat, an alert or a brace running: never slowed for distance.</summary>
+    public static bool InContact(MobSensesComponent senses, TimeSpan now)
+    {
+        return senses.Hostile != null
+            || now < senses.AlertUntil
+            || now < senses.BracedUntil
+            || now < senses.ThreatUntil;
+    }
+
     /// <summary>Marks the senses as planned on, for the visibility hold: called when a replan takes them in.</summary>
     public static void MarkPlanned(MobSensesComponent senses)
     {
@@ -376,14 +392,46 @@ public sealed partial class MobSensesSystem : EntitySystem
         senses.VisibilityChangedAt = TimeSpan.Zero;
     }
 
+    /// <summary>
+    /// Whether the mob's plan fights the senses' hostile, so they may retarget its <see cref="NumobBlackboard.Target"/>:
+    /// it is swinging or firing, or it took its target from them (<see cref="MobPickTargetOperator"/>). An errand's
+    /// target, such as a puddle, is never touched.
+    /// </summary>
+    private static bool RetargetsFight(HTNComponent htn)
+    {
+        if (htn.Plan is not { } plan)
+            return false;
+
+        if (IsFightOperator(plan.CurrentOperator))
+            return true;
+
+        foreach (var task in plan.Tasks)
+        {
+            if (task.Operator is MobPickTargetOperator { Key: NumobBlackboard.Target })
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsFightOperator(HTNOperator op)
+    {
+        return op is MeleeOperator or GunOperator or MobStandFireOperator;
+    }
+
     private void ClearHostile(EntityUid uid, MobSensesComponent senses, float vision)
     {
         if (senses.Hostile is { } previous)
         {
-            // A lower-priority idle plan cannot interrupt an attack. Invalidate its target instead.
-            if (TryComp<HTNComponent>(uid, out var htn) && htn.Plan?.CurrentOperator is MeleeOperator or GunOperator
-                && htn.Blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntityManager) && target == previous)
-                htn.Blackboard.Remove<EntityUid>(TargetKey);
+            if (TryComp<HTNComponent>(uid, out var htn))
+            {
+                htn.Blackboard.Remove<EntityUid>(NumobBlackboard.Hostile);
+
+                // A lower-priority idle plan cannot interrupt an attack. Invalidate its target instead.
+                if (htn.Plan?.CurrentOperator is { } op && IsFightOperator(op)
+                    && htn.Blackboard.TryGetValue<EntityUid>(TargetKey, out var target, EntityManager) && target == previous)
+                    htn.Blackboard.Remove<EntityUid>(TargetKey);
+            }
 
             Rethink(uid, senses);
         }
@@ -392,6 +440,28 @@ public sealed partial class MobSensesSystem : EntitySystem
         senses.HostileVisible = false;
         senses.HostileDistance = vision;
         senses.HostileWeapon = MobThreatWeapon.None;
+    }
+
+    /// <summary>A mob that died drops its fight: what it knew, its threat, alerts and target. It keeps its senses' tuning.</summary>
+    private void OnStandDown(Entity<MobSensesComponent> ent, ref MobStandDownEvent args)
+    {
+        var senses = ent.Comp;
+        ClearHostile(ent, senses, Vision(ent));
+        senses.Known.Clear();
+        senses.Awareness.Clear();
+        senses.Hostiles = 0;
+        senses.Guns = 0;
+        senses.ThreatUntil = TimeSpan.Zero;
+        senses.AlertUntil = TimeSpan.Zero;
+        senses.BracedUntil = TimeSpan.Zero;
+        senses.GuardUntil = TimeSpan.Zero;
+        senses.RushedUntil = TimeSpan.Zero;
+        senses.LoudUntil = TimeSpan.Zero;
+        senses.NoPath = null;
+        senses.AlertLevel = MobAlertLevel.Calm;
+        senses.Rethink = true;
+        if (TryComp<HTNComponent>(ent, out var htn))
+            htn.Blackboard.Remove<EntityUid>(TargetKey);
     }
 
     private static MobKnownHostile? Find(List<MobKnownHostile> known, EntityUid uid)

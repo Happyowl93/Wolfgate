@@ -26,17 +26,25 @@ export function buildState(schema, docs, files) {
   return state;
 }
 
+/** The component names a trait gives, its parents' included, as prototype inheritance merges them. */
+export function traitComponents(state, traitId, components = new Set(), seen = new Set()) {
+  if (seen.has(traitId)) return components;
+  seen.add(traitId);
+  const trait = state.traits.get(traitId);
+  if (!trait) return components;
+  for (const parent of [trait.parent || []].flat()) traitComponents(state, parent, components, seen);
+  for (const entry of trait.components || []) {
+    if (entry && entry.type) components.add(entry.type);
+  }
+  return components;
+}
+
 /** The component names a family's traits give its mobs. */
 export function familyComponents(state, familyId) {
   const family = state.families.get(familyId);
   const components = new Set();
   if (!family) return components;
-  for (const traitId of family.data.traits || []) {
-    const trait = state.traits.get(traitId);
-    for (const entry of (trait && trait.components) || []) {
-      if (entry && entry.type) components.add(entry.type);
-    }
-  }
+  for (const traitId of family.data.traits || []) traitComponents(state, traitId, components);
   // A family matched by a whitelist of components can count on its members having them.
   for (const name of (family.data.whitelist && family.data.whitelist.components) || []) components.add(name);
   return components;
@@ -133,7 +141,7 @@ export function keyUses(state) {
 
 /** The traits whose components include the component. */
 export function traitsGiving(state, component) {
-  return [...state.traits.values()].filter((t) => (t.components || []).some((c) => c && c.type === component)).map((t) => t.id).sort();
+  return [...state.traits.values()].filter((t) => !t.abstract && traitComponents(state, t.id).has(component)).map((t) => t.id).sort();
 }
 
 /**
@@ -261,7 +269,9 @@ export function validate(state) {
   const keys = knownKeys(state);
   for (const compound of state.compounds.values()) {
     const branches = compound.data.branches || [];
-    if (!branches.length) problems.push({ level: "error", compound: compound.id, branch: null, message: "has no branches" });
+    // An explicit `branches: []` is a slot the traits' `slots` fill at runtime (MobTraitSlotSystem).
+    if (!branches.length && !Array.isArray(compound.data.branches))
+      problems.push({ level: "error", compound: compound.id, branch: null, message: "has no branches" });
     for (const [b, branch] of branches.entries()) {
       const report = (level, message) => problems.push({ level, compound: compound.id, branch: b, message });
       if (!(branch.tasks || []).length) report("error", "has no tasks");
@@ -298,6 +308,17 @@ export function validate(state) {
     for (const [b, branch] of (state.compounds.get(family.root).data.branches || []).entries()) {
       const why = whyDead(state, branch, components, live);
       if (why) problems.push({ level: "error", family: family.id, compound: family.root, branch: b, message: `${family.id} can never run this branch: ${why}` });
+    }
+  }
+  for (const trait of state.traits.values()) {
+    for (const [slot, subtrees] of Object.entries(trait.slots || {})) {
+      const report = (message) => problems.push({ level: "error", compound: slot, branch: null, message });
+      const target = state.compounds.get(slot);
+      if (!target) report(`trait ${trait.id} fills a slot that doesn't exist`);
+      else if ((target.data.branches || []).length) report(`trait ${trait.id} fills it, but it is not an empty slot`);
+      for (const subtree of subtrees || []) {
+        if (!state.compounds.has(subtree)) report(`trait ${trait.id} adds ${subtree}, which doesn't exist`);
+      }
     }
   }
   return problems;

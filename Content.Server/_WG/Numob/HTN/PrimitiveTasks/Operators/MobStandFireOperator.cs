@@ -18,6 +18,7 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private SharedTransformSystem _transform = default!;
 
     /// <summary>When the mob stops firing.</summary>
@@ -40,6 +41,7 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
@@ -93,7 +95,7 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
             return HTNOperatorStatus.Finished;
 
         if (_entManager.TryGetComponent<MobStateComponent>(target, out var state) && state.CurrentState > MobState.Alive
-            || _ai.HasEmptyGun(owner))
+            || _combat.HasEmptyGun(owner))
             return HTNOperatorStatus.Finished;
 
         if (combat.Status != CombatStatus.Normal && combat.Status != CombatStatus.NotInSight)

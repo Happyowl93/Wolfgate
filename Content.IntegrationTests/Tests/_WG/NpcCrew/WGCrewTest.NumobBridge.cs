@@ -158,9 +158,7 @@ public sealed partial class WGCrewTest
 
             // The mate was struck by it, so his crew's rules let him go after it unseen.
             var now = Server.ResolveDependency<IGameTiming>().CurTime;
-#pragma warning disable RA0002 // The test stands in for the hit that would record it.
-            SEntMan.EnsureComponent<NPCRetaliationComponent>(mate).AttackMemories[hostile] = now + TimeSpan.FromSeconds(10);
-#pragma warning restore RA0002
+            Server.System<MobAggroSystem>().Grudge(mate, hostile, now + TimeSpan.FromSeconds(10));
 
             var senses = SEntMan.GetComponent<MobSensesComponent>(mate);
             Server.System<MobSensesSystem>().Refresh(mate, senses);

@@ -204,6 +204,10 @@ public sealed partial class WGCrewMedicComponent : Component
     [ViewVariables]
     public EntityUid? Patient;
 
+    /// <summary>Counts the patients he has been given, so a plan made for an earlier one is dropped.</summary>
+    [ViewVariables]
+    public int Revision;
+
     /// <summary>The bed, morgue or autodoc a medic is taking his patient to.</summary>
     [ViewVariables]
     public EntityUid? Destination;

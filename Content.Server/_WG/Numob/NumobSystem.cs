@@ -7,19 +7,12 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Zombies;
-using Content.Shared.Containers.ItemSlots;
-using Content.Shared.Explosion.Components;
-using Content.Shared.Interaction;
-using Content.Shared.Physics;
-using Content.Shared.Projectiles;
-using Content.Shared.Weapons.Ranged.Components;
-using Content.Shared.Wieldable.Components;
-using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Content.Server.NPC;
+using Content.Server.NPC.Systems;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
 using Robust.Shared.Serialization.Manager;
@@ -29,7 +22,7 @@ using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Takes mobs onto numob as they spawn, applies mob traits and holds helpers for guns, reach and the leash.</summary>
+/// <summary>Takes mobs onto numob as they spawn, applies mob traits and holds helpers for reach and the leash.</summary>
 public sealed partial class NumobSystem : EntitySystem
 {
     [Dependency] private IComponentFactory _factory = default!;
@@ -39,23 +32,17 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private MobNavigationSystem _navigation = default!;
     [Dependency] private HTNSystem _htn = default!;
-    [Dependency] private ItemSlotsSystem _itemSlots = default!;
-    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobFamilySystem _family = default!;
-    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobState = default!;
-    [Dependency] private MobSensesSystem _senses = default!;
-    [Dependency] private MobWarySystem _wary = default!;
-    [Dependency] private SharedGunSystem _gun = default!;
-    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private NPCSystem _npc = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     /// <summary>The HTN root task a mob runs when neither it nor its family names one.</summary>
     public static readonly ProtoId<HTNCompoundPrototype> DefaultRoot = "WGNumobCompound";
 
-    private const string VisionKey = "VisionRadius";
-    private const string AggroVisionKey = "AggroVisionRadius";
+    private const string VisionKey = NumobBlackboard.VisionRadius;
+    private const string AggroVisionKey = NumobBlackboard.AggroVisionRadius;
     private const int MaxHolderDepth = 3;
 
     private readonly Dictionary<string, TraitPlan> _plans = new();
@@ -75,13 +62,7 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>A rethink whose sense pass hasn't come by then replans anyway.</summary>
     private static readonly TimeSpan RethinkWait = TimeSpan.FromSeconds(0.5);
 
-    private readonly Dictionary<(EntityUid Owner, EntityUid Target), bool> _clearShots = new();
-    private GameTick _clearShotsTick;
-    private const double CloseSpread = 20;
-    private const double LongSpread = 8;
-
-    private readonly Dictionary<(string Gun, string Round), MobGunClass> _gunClasses = new();
-    private readonly List<EntityUid> _died = new();
+    private EntityQuery<MobSensesComponent> _sensesQuery;
 
     /// <summary>How many living mobs run numob.</summary>
     public int Count { get; private set; }
@@ -107,7 +88,9 @@ public sealed partial class NumobSystem : EntitySystem
 
         // Rethinks from this tick's sense passes replan before the NPCs plan.
         UpdatesAfter.Add(typeof(MobSensesSystem));
-        UpdatesBefore.Add(typeof(Content.Server.NPC.Systems.NPCSystem));
+        UpdatesBefore.Add(typeof(NPCSystem));
+
+        _sensesQuery = GetEntityQuery<MobSensesComponent>();
     }
 
     /// <summary>A mob that loses Numob drops its traits and goes back to its prototype's root task.</summary>
@@ -135,7 +118,6 @@ public sealed partial class NumobSystem : EntitySystem
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         _plans.Clear();
-        _gunClasses.Clear();
 
         if (args.WasModified<MobFamilyPrototype>())
             Reroot();
@@ -147,8 +129,8 @@ public sealed partial class NumobSystem : EntitySystem
         var query = EntityQueryEnumerator<NumobComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out var numob, out var htn))
         {
-            // A dead mob has no family until it rises, and takes its root then.
-            if (numob.ActiveRoot is not { } active || !numob.TraitsApplied)
+            // A dead mob takes its root as it rises.
+            if (numob.ActiveRoot is not { } active || !numob.TraitsApplied || !numob.Live)
                 continue;
 
             var root = ResolveRoot(numob);
@@ -197,14 +179,30 @@ public sealed partial class NumobSystem : EntitySystem
                 return;
 
             SetLive(ent, false);
-            _died.Add(ent);
+            StandDown(ent);
         }
         // Numob took the mob as it spawned, so it runs it again on rising whatever the cvar says now.
         else if (args.OldMobState == MobState.Dead && ent.Comp.ActiveRoot != null)
         {
-            _died.Remove(ent);
+            // One whose factions changed while it lay dead rises into its new family.
+            if (ent.Comp.TraitsApplied && FindFamily(ent)?.ID != ent.Comp.ActiveFamily?.Id)
+                RemoveTraits(ent);
+
             Activate(ent);
         }
+    }
+
+    /// <summary>
+    /// A dead mob keeps its traits, and with them its squad, memory and morale, so it rises as it fell. Its fight is
+    /// dropped: the modules answer <see cref="MobStandDownEvent"/>. The NPC sleeps while dead, so it senses nothing.
+    /// </summary>
+    private void StandDown(Entity<NumobComponent> ent)
+    {
+        if (!ent.Comp.TraitsApplied)
+            return;
+
+        var ev = new MobStandDownEvent();
+        RaiseLocalEvent(ent, ref ev);
     }
 
     /// <summary>A zombie drops a family or traits named on its Numob for the family its new faction matches.</summary>
@@ -234,7 +232,7 @@ public sealed partial class NumobSystem : EntitySystem
             return;
         }
 
-        // A dead mob has no traits on; it takes the new family's as it rises.
+        // A dead mob drops its old family's traits now and takes the new family's as it rises.
         if (ent.Comp.TraitsApplied && FindFamily(ent)?.ID != ent.Comp.ActiveFamily?.Id)
             RemoveTraits(ent);
 
@@ -257,8 +255,8 @@ public sealed partial class NumobSystem : EntitySystem
         if (!ent.Comp.TraitsApplied)
             return;
 
-        _wary.Reset(ent.Owner);
-        _aggro.ReleaseAll(ent.Owner, MobSensesSystem.AlertAggro);
+        var removed = new MobTraitsRemovedEvent();
+        RaiseLocalEvent(ent, ref removed);
 
         // Works from what was recorded when the traits went on, which a prototype reload since can't change.
         var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
@@ -295,8 +293,8 @@ public sealed partial class NumobSystem : EntitySystem
     }
 
     /// <summary>
-    /// Applies traits, sets the leash home and switches the mob's HTN root and vision to numob's. The first time it
-    /// also rearms a kit mob.
+    /// Applies traits, sets the leash home and switches the mob's HTN root and vision to numob's, then raises
+    /// <see cref="MobActivatedEvent"/>.
     /// </summary>
     private void Activate(Entity<NumobComponent> ent)
     {
@@ -315,10 +313,10 @@ public sealed partial class NumobSystem : EntitySystem
 
         htn.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
         htn.Blackboard.SetValue(NumobBlackboard.MeleeSwingRange,
-            htn.Blackboard.GetValueOrDefault<float>("MeleeRange", EntityManager) + MeleeSwingMargin);
+            htn.Blackboard.GetValueOrDefault<float>(NumobBlackboard.MeleeRange, EntityManager) + MeleeSwingMargin);
 
-        if (ent.Comp.ActiveRoot == null && TryComp<MobInventoryComponent>(ent, out var inventory))
-            _inventory.Rearm((ent, inventory));
+        var activated = new MobActivatedEvent(ent.Comp.ActiveRoot == null);
+        RaiseLocalEvent(ent, ref activated);
 
         SyncVision(ent, htn);
 
@@ -382,7 +380,7 @@ public sealed partial class NumobSystem : EntitySystem
     /// crewman given a new skill, and raises <see cref="MobTraitsAppliedEvent"/> again. New traits that keep the same
     /// components, such as a tuning swapped for another, put their values on the components in place, which keep what
     /// they hold, such as known hostiles; any other change takes the old traits off and puts the new on. Difficulty is
-    /// scaled afresh either way. A dead mob, or one numob doesn't run yet, plans its traits as it activates.
+    /// scaled afresh either way. A mob numob doesn't run yet plans its traits as it activates.
     /// </summary>
     public void ReapplyTraits(EntityUid uid)
     {
@@ -715,45 +713,84 @@ public sealed partial class NumobSystem : EntitySystem
         return new EntityPrototype.ComponentRegistryEntry(component);
     }
 
-    /// <summary>Removes traits from dead mobs, replans on sense changes and hurries idle alerted mobs.</summary>
+    /// <summary>
+    /// Replans mobs asked to rethink, hurries idle alerted mobs and slows the planning of mobs far from every player.
+    /// Every awake numob mob with an HTN takes part; one without senses rethinks at once and is never hurried.
+    /// </summary>
     public override void Update(float frameTime)
     {
-        foreach (var uid in _died)
-        {
-            if (TryComp<NumobComponent>(uid, out var ai) && _mobState.IsDead(uid))
-                RemoveTraits((uid, ai));
-        }
-
-        _died.Clear();
-
         if (!Running)
             return;
 
         var now = _timing.CurTime;
         var rethinks = 0;
-        var query = EntityQueryEnumerator<MobSensesComponent, HTNComponent, ActiveNPCComponent>();
-        while (query.MoveNext(out var uid, out var senses, out var htn, out _))
+        var query = EntityQueryEnumerator<NumobComponent, HTNComponent, ActiveNPCComponent>();
+        while (query.MoveNext(out var uid, out var ai, out var htn, out _))
         {
-            if (senses.Rethink)
+            _sensesQuery.TryComp(uid, out var senses);
+            if (senses?.Rethink ?? ai.Rethink)
             {
                 // The replan plans on fresh senses: it waits for the staggered pass MobSensesSystem.Rethink brought
                 // forward, unless the mob senses no passes or the pass is overdue.
-                var fresh = senses.LastSense >= senses.RethinkAt
+                var fresh = senses == null
+                    || senses.LastSense >= senses.RethinkAt
                     || now - senses.RethinkAt >= RethinkWait
-                    || !TryComp<NumobComponent>(uid, out var ai)
                     || !ai.Live;
-                if (!fresh || rethinks >= MaxRethinks)
-                    continue;
+                if (fresh && rethinks < MaxRethinks)
+                {
+                    rethinks++;
+                    ai.Rethink = false;
+                    if (senses != null)
+                        MobSensesSystem.MarkPlanned(senses);
 
-                rethinks++;
-                MobSensesSystem.MarkPlanned(senses);
-                _htn.Replan(htn);
+                    _htn.Replan(htn);
+                }
             }
-            else if (htn.Plan == null && htn.PlanningJob == null && (senses.Hostile != null || now < senses.AlertUntil))
+            else if (senses != null
+                && htn.Plan == null
+                && htn.PlanningJob == null
+                && (senses.Hostile != null || now < senses.AlertUntil))
             {
                 htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, IdleReplan);
             }
+
+            StretchPlanning(uid, ai, htn, senses, now);
         }
+    }
+
+    /// <summary>
+    /// Once per plan, pushes the next replan of a mob far from every player and out of contact back by
+    /// <see cref="NumobComponent.FarPlanScale"/> of its plan cooldown.
+    /// </summary>
+    private void StretchPlanning(EntityUid uid, NumobComponent ai, HTNComponent htn, MobSensesComponent? senses, TimeSpan now)
+    {
+        // The accumulator holds while the plan job runs, so the push is made then, once.
+        if (htn.PlanningJob == null)
+        {
+            ai.PlanStretched = false;
+            return;
+        }
+
+        if (ai.PlanStretched || ai.FarPlanScale <= 1f)
+            return;
+
+        ai.PlanStretched = true;
+        var far = senses != null
+            ? senses.Far && !MobSensesSystem.InContact(senses, now)
+            : IsFarFromPlayers(ai, _transform.GetMapCoordinates(uid));
+        if (far)
+            htn.PlanAccumulator = MathF.Max(htn.PlanAccumulator, htn.PlanCooldown * ai.FarPlanScale);
+    }
+
+    /// <summary>
+    /// Whether the point lies beyond the mob's <see cref="NumobComponent.FarRange"/> of every living player on its map,
+    /// by the NPC sleep pass's snapshot. A map with no player on it is never far, so empty maps and tests run as before.
+    /// </summary>
+    public bool IsFarFromPlayers(NumobComponent ai, MapCoordinates point)
+    {
+        return ai.FarRange > 0f
+            && _npc.WgNearestPlayerDistanceSquared(point) is { } distance
+            && distance > ai.FarRange * ai.FarRange;
     }
 
     /// <summary>The names of the components a family's traits put on every member.</summary>
@@ -792,139 +829,6 @@ public sealed partial class NumobSystem : EntitySystem
         ai.Counts[kind] = ai.Counts.GetValueOrDefault(kind) + 1;
     }
 
-    /// <summary>Whether the mob has a gun to fire.</summary>
-    public bool HasGun(EntityUid uid)
-    {
-        return _gun.TryGetGun(uid, out _);
-    }
-
-    /// <summary>
-    /// Whether nothing solid lies between the mob and the target, the line the NPC gun check uses. Cached per pair for
-    /// the tick, as several preconditions and operators ask it of the same pair.
-    /// </summary>
-    public bool HasClearShot(EntityUid uid, EntityUid target)
-    {
-        if (!Exists(target))
-            return false;
-
-        var tick = _timing.CurTick;
-        if (tick != _clearShotsTick)
-        {
-            _clearShots.Clear();
-            _clearShotsTick = tick;
-        }
-
-        if (_clearShots.TryGetValue((uid, target), out var clear))
-            return clear;
-
-        var distance = (_transform.GetWorldPosition(target) - _transform.GetWorldPosition(uid)).Length();
-        clear = _interaction.InRangeUnobstructed(uid, target, distance + 0.1f,
-            CollisionGroup.Impassable | CollisionGroup.InteractImpassable);
-        _clearShots[(uid, target)] = clear;
-        return clear;
-    }
-
-    /// <summary>True while a visible hostile is within the stand distance and the mob's gun has rounds.</summary>
-    public bool StandsAndFires(EntityUid uid)
-    {
-        return TryComp<MobKeepDistanceComponent>(uid, out var keep)
-            && keep.StandDistance > 0f
-            && _senses.Sense(uid) is { Hostile: not null, HostileVisible: true } senses
-            && senses.HostileDistance <= keep.StandDistance
-            && HasGun(uid)
-            && !HasEmptyGun(uid);
-    }
-
-    /// <summary>Sorts a gun by the range it is meant for, from its spread, wielding and the round it fires.</summary>
-    public MobGunClass GetGunClass(EntityUid gun)
-    {
-        if (!TryComp<GunComponent>(gun, out var comp))
-            return MobGunClass.None;
-
-        // Cached per gun and round, since the class depends on what is loaded. A gun with no round isn't cached.
-        var round = TryGetRound(gun);
-        var id = MetaData(gun).EntityPrototype?.ID;
-        (string, string)? key = id != null && round is { } loaded ? (id, loaded.Id) : null;
-        if (key is { } cachedKey && _gunClasses.TryGetValue(cachedKey, out var cached))
-            return cached;
-
-        var result = MobGunClass.Medium;
-        if (round != null && _proto.TryIndex(round.Value, out var cartridge))
-        {
-            if (cartridge.TryGetComponent<ProjectileSpreadComponent>(out var spread, _factory) && spread.Count > 1)
-                result = MobGunClass.Close;
-            else if (cartridge.TryGetComponent<CartridgeAmmoComponent>(out var ammo, _factory)
-                && _proto.TryIndex(ammo.Prototype, out var projectile)
-                && projectile.TryGetComponent<ExplosiveComponent>(out _, _factory))
-                result = MobGunClass.Explosive;
-        }
-
-        if (result == MobGunClass.Medium)
-        {
-            if (comp.MaxAngle.Degrees >= CloseSpread)
-                result = MobGunClass.Close;
-            else if (HasComp<WieldableComponent>(gun) && comp.MaxAngle.Degrees <= LongSpread)
-                result = MobGunClass.Long;
-        }
-
-        if (key is { } newKey)
-            _gunClasses[newKey] = result;
-
-        return result;
-    }
-
-    private EntProtoId? TryGetRound(EntityUid gun)
-    {
-        if (TryComp<BallisticAmmoProviderComponent>(gun, out var ballistic) && ballistic.Proto is { } own)
-            return own;
-
-        if (_itemSlots.TryGetSlot(gun, "gun_magazine", out var slot)
-            && TryComp<BallisticAmmoProviderComponent>(slot.Item, out var magazine))
-            return magazine.Proto;
-
-        return TryComp<RevolverAmmoProviderComponent>(gun, out var revolver) ? revolver.FillPrototype : null;
-    }
-
-    /// <summary>The distance the mob backs off to from a hostile, for the gun it holds.</summary>
-    public float KeepDistance(EntityUid uid, MobKeepDistanceComponent keep)
-    {
-        if (!TryComp<MobEngageRangeComponent>(uid, out var engage) || !_gun.TryGetGun(uid, out var gun))
-            return keep.Distance;
-
-        var scale = keep.Distance / 3f;
-        return scale * GetGunClass(gun) switch
-        {
-            MobGunClass.Close => engage.CloseMin,
-            MobGunClass.Long => engage.LongMin,
-            MobGunClass.Explosive => engage.ExplosiveMin,
-            _ => engage.MediumMin,
-        };
-    }
-
-    /// <summary>How far out from the hostile the mob looks for cover to fire from, for the gun it holds.</summary>
-    public float FireBand(EntityUid uid, float fallback)
-    {
-        if (!TryComp<MobEngageRangeComponent>(uid, out var engage) || !_gun.TryGetGun(uid, out var gun))
-            return fallback;
-
-        return GetGunClass(gun) switch
-        {
-            MobGunClass.Close => engage.CloseBand,
-            MobGunClass.Long => engage.LongBand,
-            MobGunClass.Explosive => engage.ExplosiveBand,
-            _ => engage.MediumBand,
-        };
-    }
-
-    /// <summary>Whether the mob's gun has no rounds or needs racking.</summary>
-    public bool HasEmptyGun(EntityUid uid)
-    {
-        if (!_gun.TryGetGun(uid, out var gun))
-            return false;
-
-        return _inventory.IsEmpty(gun);
-    }
-
     /// <summary>Whether the mob can fly, swims through space or uses a jetpack.</summary>
     public bool CanMoveInSpace(EntityUid uid)
     {
@@ -950,7 +854,11 @@ public sealed partial class NumobSystem : EntitySystem
             if (HasComp<MobStateComponent>(uid))
                 return uid;
 
-            var parent = Transform(uid).ParentUid;
+            // A shooter deleted while its round was in flight has no transform left.
+            if (!TryComp(uid, out TransformComponent? xform))
+                break;
+
+            var parent = xform.ParentUid;
             if (!parent.IsValid() || HasComp<MapGridComponent>(parent) || HasComp<MapComponent>(parent))
                 break;
 

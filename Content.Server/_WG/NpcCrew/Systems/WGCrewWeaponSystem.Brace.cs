@@ -1,8 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
-using Content.Shared._WG.NpcCrew;
 using Content.Shared.NPC.Components;
 
 namespace Content.Server._WG.NpcCrew.Systems;
@@ -28,6 +26,8 @@ public enum WGCrewEngage : byte
 public sealed partial class WGCrewWeaponSystem
 {
     [Dependency] private MobOverwatchSystem _overwatch = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private WGCrewSystem _crew = default!;
 
     /// <summary>
     /// Whether this crewman braces for a hostile instead of letting it be: he is provoked, holds no station, and
@@ -50,36 +50,25 @@ public sealed partial class WGCrewWeaponSystem
 
     /// <summary>
     /// Whether the crewman's engagement rule lets him take part in a fight now: never for Never, always for on-sight
-    /// crew, and for when-attacked crew only while they remember an attack.
+    /// crew, and for when-attacked crew only while they hold a grudge (<see cref="MobAggroSystem.HasAnyGrudge"/>).
     /// </summary>
     public bool Provoked(EntityUid uid)
     {
-        if (!TryComp<WGCrewComponent>(uid, out var crew))
-            return true;
-        if (crew.Engagement == WGCrewEngagement.Never)
-            return false;
-        if (crew.Engagement == WGCrewEngagement.OnSight)
+        if (!HasComp<WGCrewComponent>(uid))
             return true;
 
-        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation) && retaliation.AttackMemoryLength != null)
+        return _crew.GetEngagement(uid) switch
         {
-            foreach (var expiry in retaliation.AttackMemories.Values)
-            {
-                if (_timing.CurTime < expiry)
-                    return true;
-            }
-
-            return false;
-        }
-
-        // No memory window: provoked for as long as someone is on the aggro list.
-        return TryComp<FactionExceptionComponent>(uid, out var exceptions) && exceptions.Hostiles.Count > 0;
+            MobEngagement.Never => false,
+            MobEngagement.OnSight => true,
+            _ => _aggro.HasAnyGrudge(uid),
+        };
     }
 
-    /// <summary>Whether a mob is this crewman's enemy: hostile to his faction, or someone he remembers attacking him.</summary>
+    /// <summary>Whether a mob is this crewman's enemy: hostile to his faction, or someone who struck him himself.</summary>
     public bool IsEnemy(EntityUid uid, EntityUid target)
     {
-        return IsHostile(uid, CompOrNull<NpcFactionMemberComponent>(uid), target) || RecentlyAttackedBy(uid, target);
+        return IsHostile(uid, CompOrNull<NpcFactionMemberComponent>(uid), target) || _crew.StruckBy(uid, target);
     }
 
     /// <summary>How long the crewman has known of a hostile without seeing it, by numob's memory of it.</summary>

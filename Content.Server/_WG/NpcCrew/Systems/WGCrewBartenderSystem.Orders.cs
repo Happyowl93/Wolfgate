@@ -135,6 +135,7 @@ public sealed partial class WGCrewBartenderSystem
 
         var ahead = comp.Queue.Count + current;
         comp.Queue.Add(new WGCrewDrinkOrder { Customer = customer, Drink = drinkId, Placed = _timing.CurTime });
+        EnsureCurrent(ent);
         if (ahead == 0)
             SayVariant(ent, "wg-bartender-ack", ("drink", DrinkName(drink)), ("name", name));
         else

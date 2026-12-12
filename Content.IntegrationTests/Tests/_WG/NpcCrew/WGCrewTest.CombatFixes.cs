@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server._WG.ShipShields;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
@@ -207,13 +208,11 @@ public sealed partial class WGCrewTest
             var victim = ConvoyCrew(deck, "WGCrewDeckhand", "stripped", new Vector2(1.5f));
             var guard = ConvoyCrew(deck, "WGCrewMarine", "stripped", new Vector2(3.5f, 1.5f));
             var thief = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(deck, new Vector2(2.5f)));
-            var before = SEntMan.GetComponent<NPCRetaliationComponent>(guard).AttackMemories;
-            Assert.That(before.ContainsKey(thief), Is.False);
+            var crew = Server.System<WGCrewSystem>();
+            Assert.That(crew.HasGrudge(guard, thief), Is.False);
             Server.System<Content.Shared.Strip.SharedStrippableSystem>().GetStripTimeModifiers(thief, victim, null, TimeSpan.FromSeconds(1));
-            var victimMemories = SEntMan.GetComponent<NPCRetaliationComponent>(victim).AttackMemories;
-            var guardMemories = SEntMan.GetComponent<NPCRetaliationComponent>(guard).AttackMemories;
-            Assert.That(victimMemories.ContainsKey(thief), Is.True, "The crewman takes the thief for an attacker.");
-            Assert.That(guardMemories.ContainsKey(thief), Is.True, "And so do his crew's fighters.");
+            Assert.That(crew.HasGrudge(victim, thief), Is.True, "The crewman takes the thief for an attacker.");
+            Assert.That(crew.HasGrudge(guard, thief), Is.True, "And so do his crew's fighters.");
             SEntMan.DeleteEntity(thief);
         });
     }
@@ -465,31 +464,26 @@ public sealed partial class WGCrewTest
         });
     }
 
-    /// <summary>An expired attack memory is pruned and no longer strips hostility a boarding rule still owns.</summary>
+    /// <summary>An expired grudge no longer strips hostility a boarding rule still owns.</summary>
     [Test]
     public async Task ExpiredRetaliationKeepsBoardingHostility()
     {
         var deck = await CreateDeck(new Vector2(6, 0), 5, gravity: true);
         EntityUid guard = default, boarder = default;
-        var memory = 0.0;
         await Server.WaitAssertion(() =>
         {
             guard = ConvoyCrew(deck, "WGCrewDeckhand", "keepers", new Vector2(1.5f));
             boarder = ConvoyCrew(deck, "WGCrewDeckhand", "raiders", new Vector2(2.5f));
             Server.System<NpcFactionSystem>().ClearFactions(boarder);
             SEntMan.EnsureComponent<WGCrewSecurityComponent>(guard).Boarding = WGCrewSecurityResponse.Hostile;
-            var retaliation = SEntMan.GetComponent<NPCRetaliationComponent>(guard);
-            Assert.That(Server.System<NPCRetaliationSystem>().TryRetaliate((guard, retaliation), boarder), Is.True);
-            memory = retaliation.AttackMemoryLength!.Value.TotalSeconds;
-            // A boarder in sight is not forgotten by himself, so the memory is ended by hand.
-            var held = retaliation.AttackMemories;
-            held[boarder] = Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
+            // A short grudge stands in for an attack memory that ran its course.
+            var now = Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime;
+            Server.System<MobAggroSystem>().Grudge(guard, boarder, now + TimeSpan.FromSeconds(0.1));
         });
         await RunTicks(Ticks(2));
         await Server.WaitAssertion(() =>
         {
-            var memories = SEntMan.GetComponent<NPCRetaliationComponent>(guard).AttackMemories;
-            Assert.That(memories.ContainsKey(boarder), Is.False, "Expired attack memories are pruned.");
+            Assert.That(Server.System<MobAggroSystem>().HasGrudge(guard, boarder), Is.False, "An expired grudge is dropped.");
             Assert.That(Server.System<WGCrewSecuritySystem>().IsHostileVisitor(guard, boarder), Is.True);
             Assert.That(Server.System<NpcFactionSystem>().GetHostiles(guard), Does.Contain(boarder),
                 "The boarding rule's hostility survives the memory's expiry.");

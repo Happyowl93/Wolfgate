@@ -29,6 +29,10 @@
   title: wg-crew-role-chef
   order: 46
   components:
+  # The role's capabilities (numob's one skill list), which work posts and crew job eligibility read.
+  - type: MobCapabilities
+    skills:
+      Cooking: 2
   - type: WGCrewChef
     menu:
     - recipe: RecipePlainBurger
@@ -40,37 +44,19 @@
     - recipe: RecipeLoadedBakedPotato
       stock: 2
 
-# Restock the counter with freshly cooked meals.
+# Restock the counter with freshly cooked meals: numob's shared job steps, for the Chef job. To where the step is
+# done, and WGCrewChefSystem's Act there: the next ingredient taken out of the stores (Fetch), the ingredients put in
+# the appliance, which starts once they are all in (Load), standing by it while it runs (Cook), the dish picked up
+# where it left it (Collect), and out to the counter with it (Serve).
 - type: htnCompound
   id: WGCrewChefCompound
   branches:
-  # To where the step is done, and the step (WGCrewChefSystem's Act): the next ingredient taken out of the stores
-  # (Fetch), the ingredients put in the appliance, which starts once they are all in (Load), standing by it while it
-  # runs (Cook), the dish picked up where it left it (Collect), and out to the counter with it (Serve).
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Chef
-      stages:
-      - Serve
-      - Collect
-      - Cook
-      - Load
-      - Fetch
-    tasks:
+  - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Chef
-        targetKey: WGCrewChefDestination
-        # The move paths in planning, and walks a goal across a dock straight.
-        checkPath: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewChefDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MobJobStepOperator
-        job: Chef
+      operator: !type:MobJobFilterOperator
+        jobs: [ Chef ]
+    - !type:HTNCompoundTask
+      task: WGNumobJobStepsCompound
   - tasks:
     - !type:HTNCompoundTask
       task: WGCrewIdleCompound

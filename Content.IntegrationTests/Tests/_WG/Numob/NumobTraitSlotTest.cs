@@ -1,0 +1,71 @@
+#nullable enable
+using System.Linq;
+using Content.Server._WG.Numob;
+using Content.Server.NPC.HTN;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._WG.Numob;
+
+/// <summary>A trait's <c>slots</c> put its subtrees into the shared layers' slot compounds, once each.</summary>
+[TestFixture]
+[TestOf(typeof(MobTraitSlotSystem))]
+public sealed class NumobTraitSlotTest
+{
+    private const string Slot = "WGNumobSlotIdle";
+    private const string Subtree = "WGTestNumobSlotSubtree";
+
+    // The subtree never runs (chance 0), so filling the real slot changes no mob in other tests.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: htnCompound
+  id: WGTestNumobSlotSubtree
+  branches:
+  - preconditions:
+    - !type:MobChancePrecondition
+      chance: 0
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 1
+        max: 1
+
+- type: mobTrait
+  id: WGTestNumobSlotTrait
+  layer: Ability
+  slots:
+    WGNumobSlotIdle: [ WGTestNumobSlotSubtree ]
+
+- type: mobTrait
+  id: WGTestNumobSlotTraitTwin
+  layer: Ability
+  slots:
+    WGNumobSlotIdle: [ WGTestNumobSlotSubtree ]
+";
+
+    [Test]
+    public async Task TraitFillsSlotOnce()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var proto = server.ResolveDependency<IPrototypeManager>();
+        var slots = server.System<MobTraitSlotSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Count(proto), Is.EqualTo(1), "Two traits naming the same subtree fill the slot once.");
+
+            // Filling again, as a prototype reload does, takes the old branches out first.
+            slots.Fill();
+            Assert.That(Count(proto), Is.EqualTo(1));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    private static int Count(IPrototypeManager proto)
+    {
+        return proto.Index<HTNCompoundPrototype>(Slot).Branches.Count(branch =>
+            branch.Tasks.Count == 1 && branch.Tasks[0] is HTNCompoundTask { Task: Subtree });
+    }
+}

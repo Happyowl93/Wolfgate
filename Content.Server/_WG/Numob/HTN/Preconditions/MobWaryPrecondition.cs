@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Checks the current alert state.</summary>
+/// <summary>Checks the wary state the mob acts on (<see cref="MobWarySystem.GetActingState"/>).</summary>
 public sealed partial class MobWaryPrecondition : HTNPrecondition, INumobRequirements
 {
     private MobWarySystem _wary = default!;
@@ -19,7 +19,7 @@ public sealed partial class MobWaryPrecondition : HTNPrecondition, INumobRequire
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        return States.Contains(_wary.GetState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)));
+        return States.Contains(_wary.GetActingState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)));
     }
 
     public void GetRequirements(List<Type> required)

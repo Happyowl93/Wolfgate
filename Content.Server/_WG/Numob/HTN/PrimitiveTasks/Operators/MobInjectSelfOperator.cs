@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -16,7 +17,7 @@ public sealed partial class MobInjectSelfOperator : MobOperator
 
     /// <summary>Blackboard key of the hypospray.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

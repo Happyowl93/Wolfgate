@@ -82,12 +82,14 @@ plain view is still noticed.
 A Warn crew gives a stranger it notices aboard `WarnTime` (30 s) to leave; if he stays, or strikes any crewman, the
 crew's fighters (on-sight crew, marines, the captain and radio officer; not the helm or the guns) take him on as
 their own attacker, by the usual rules: in sight, and as many as the skill's hunt party going after him unseen (numob's squad `Hunters`). A when-attacked hand answers only
-his own attacker, remembered for the crew's retaliation memory after each blow, and until then neither fights nor
+his own attacker, held as a numob grudge (`MobAggroSystem.Grudge`, `WGCrewSystem.Grudge`) after each blow, and until then neither fights nor
 covers anyone, but keeps working; out of sight, numob's memory of him
 (his own sighting, his squad's or a radio report) is all a crewman follows. Only a blow to a crewman himself sends
 him straight after someone he cannot see. Crew who never fight, including the
-cowards a profile's `cowards` chance makes (half the hauler deckhands), drop their work, run for the bridge and lie
-on the deck there until the alarm is over. Off their post's grid crew answer an attacker in sight only when sent
+cowards a profile's `cowards` chance makes (half the hauler deckhands), panic through numob: the `WGCrewShelter`
+trait (`shelter.yml`) makes them wary, an alarm, a stranger or an attack startles them (`WGCrewSystem.Panic`), and
+they run from the threat crying out (morale's flee and its bark), then lie on the deck until the hold wears off
+(`WGCrewCowerOperator`). Off their post's grid crew answer an attacker in sight only when sent
 there, on a job or a raid, or when he is their faction's enemy anyway (a raider carried off); a crewman who only
 defends his ship goes home. Crew never show the SSD sleep icon, and spawn with their suit sensors off, so the crew
 monitoring console lists players rather than every NPC in the sector; a player who takes the suit can turn them on.
@@ -189,7 +191,7 @@ automatic departure preserve the intended next order and its destination beyond 
 Crew AI stays awake away from player bodies (`KeepActive`, default true; opt out in VV for intentionally dormant
 crew), answering numob's `NPCStayAwakeEvent` (`WGCrewSleepSystem`). With `wg.crew.sleep_idle` an idle crewman
 sleeps; pest hunts and new dishes start only for awake crew (`WGCrewSystem.IsAwake`), since an asleep one would hold
-the claim unworked. Boarding detection, conduct, alerts, shelter, objectives and medic care keep running for sleepers:
+the claim unworked. Boarding detection, conduct, alerts, objectives and medic care keep running for sleepers:
 they wake the crew, act without the HTN, or keep long-lived state. Loaded guns close their bolt/chamber a round before fighting, and ammunition checks continue during combat.
 Captains evade external ship threats using their profile's attack orbit and restore the interrupted course after all-clear;
 onboard-only threats still cause a hold. Pilots use Mono projectile avoidance outside docking.
@@ -267,11 +269,12 @@ set from the skill), and any crewman picks a grenade up to throw. A crewman with
 a loaded gun, else a melee weapon (numob's `WGNumobRearmCompound`); a weapon he picked up is drawn where it is held
 and holstered in the first slot that takes it, else a bag, else the floor.
 
-`WGCrewRallySystem` turns a whole crew on whoever downs one of them (the blow's wielder, else the downed man's
+`WGCrewRallySystem` turns a whole crew on whoever downs one of them, through `WGCrewSystem.AnswerAttack` with
+`stations: true` (the blow's wielder, else the downed man's
 numob threat), and on a stranger aboard who damages, cuts into (a construction tool step) or unbolts any part of the
 ship, unless he is of the ship's crew or company or the ship forgives him: every crewman who may fight, pilot and
-gunners included, is told of him through numob (`MobSensesSystem.Report`, with an alert) and remembers him as an
-attacker. `WGCrewShipTamperedEvent` tells the campaigns. A crewman merely hit needs no rally: numob's ally alerts and
+gunners included, is told of him through numob (`MobSensesSystem.Report`, with an alert) and holds a grudge on him;
+those who never fight panic instead. `WGCrewShipTamperedEvent` tells the campaigns. A crewman merely hit needs no rally: numob's ally alerts and
 radio pass his attacker on, and numob's memory (`MobSensesComponent.Threat`, a known hostile's `Damage`) is what his
 rules read for who struck him.
 
@@ -358,23 +361,23 @@ authorized and always answered as hostile, whatever the ship's command or zone s
 Readiness (`WGCrewReadinessSystem`) follows the ship's PA (ShipPa): general quarters, Code Red or Black is Battle, Code
 Yellow is Alert. At Battle every crewman but the helm and the guns goes to his post and holds there
 (`WGCrewAtStationsPrecondition`, `WGCrewStationsCompound`); on-sight hands keep their weapons out
-(`WGCrewStationsOperator`, and the auto-holster leaves them be); patrols stop. Any change of readiness ends breaks,
+(`WGCrewStationsArmsCompound`, and the auto-holster leaves them be); patrols stop. Any change of readiness ends breaks,
 replans the crew and gets a bark (`stations`, `alert`, `stand-down`).
 
-Breaks (`WGCrewDowntimeSystem`, `WGCrewDowntimeComponent`, given to roster crew other than the helm and the guns when
-staffed): every 8 to 16 minutes at Code Green, with no fight, job, patient or pest on, a crewman buys a snack or a
-drink from a vending machine aboard (`TryEjectVendorItem`), picks it up, eats or drinks it in a free chair through the
-normal use-in-hand, puts the wrapper or the empty in a disposal unit, or just sits down a while. A break gives up after
-five minutes, and only one crewman of a role on a ship is away at a time. The system only says when a break is due and
-calls one off; what he does on it is `WGCrewBreakCompound`.
+Breaks run on numob's work board, the one break scheduler. `WGCrewDowntimeSystem` gives roster crew other than the
+helm and the guns a `MobWorker` when staffed (8 to 16 minutes between breaks, no civilian rounds) and answers
+`MobBreakAttemptEvent`: no break unless it is Code Green with no fight, job, patient or pest on, and only one crewman
+of a role on a ship away at a time. On `MobBreakStartedEvent` a crewman may buy a snack or a drink from a vending
+machine aboard (`TryEjectVendorItem`); the break itself is numob's `WGNumobNeedsCompound`: eat or drink what is in
+hand in a free chair, put the wrapper or the empty in a disposal unit, or just sit down a while. A break gives up
+after five minutes.
 
 Errands are trees, not scripts. Every crew job with steps is an `htnCompound` whose branches are the steps, so it
 opens, reads and reorders in the Numob behaviour editor:
 
-- A break (`WGCrewBreakCompound`), a janitor's tidying (in `WGCrewJanitorCompound`) and getting dressed again are
+- A break (`WGNumobNeedsCompound`), a janitor's tidying (in `WGCrewJanitorCompound`) and getting dressed again are
   built from find, move and act nodes: Numob's errand nodes
-  (`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands`) and the crew's own in `WGCrewBreakNodes.cs` and
-  `WGCrewRedressNodes.cs`. Each branch is gated by what the crewman holds.
+  (`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands`) and the crew's own in `WGCrewRedressNodes.cs`. Each branch is gated by what the crewman holds.
 - A grab (`WGCrewGrabCompound`), the chef's dish (`WGCrewChefCompound`), the bartender's order
   (`WGCrewBartenderCompound`), a deckhand's or engineer's job (`WGCrewWorkCompound`, in `work.yml`) and a medic's patient
   (`WGCrewMedicCompound`, in `medics.yml`) keep their job in their system, which says what step it is at (`Stage`),
@@ -524,7 +527,6 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefPantryComponent.cs`](Components/WGCrewChefPantryComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefServeSpotComponent.cs`](Components/WGCrewChefServeSpotComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewComponent.cs`](Components/WGCrewComponent.cs)
-- [`Content.Server/_WG/NpcCrew/Components/WGCrewDowntimeComponent.cs`](Components/WGCrewDowntimeComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewEngineerComponent.cs`](Components/WGCrewEngineerComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewGrabberComponent.cs`](Components/WGCrewGrabberComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewHuntedHullComponent.cs`](Components/WGCrewHuntedHullComponent.cs)
@@ -553,10 +555,9 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewBreakNodes.cs`](HTN/WGCrewBreakNodes.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewCowerOperator.cs`](HTN/WGCrewCowerOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewReturnOperator.cs`](HTN/WGCrewReturnOperator.cs)
-- [`Content.Server/_WG/NpcCrew/HTN/WGCrewStationsOperator.cs`](HTN/WGCrewStationsOperator.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewWaryPrecondition.cs`](HTN/WGCrewWaryPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickConsoleOperator.cs`](HTN/WGPickConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTakeConsoleOperator.cs`](HTN/WGTakeConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTargetOnHomeGridCon.cs`](HTN/WGTargetOnHomeGridCon.cs)
@@ -606,13 +607,13 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSecuritySystem.Challenge.cs`](Systems/WGCrewSecuritySystem.Challenge.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSecuritySystem.cs`](Systems/WGCrewSecuritySystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSetupSystem.cs`](Systems/WGCrewSetupSystem.cs)
-- [`Content.Server/_WG/NpcCrew/Systems/WGCrewShelterSystem.cs`](Systems/WGCrewShelterSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewShieldProtectionSystem.cs`](Systems/WGCrewShieldProtectionSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewShipStatusSystem.cs`](Systems/WGCrewShipStatusSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSleepSystem.cs`](Systems/WGCrewSleepSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSparedSystem.cs`](Systems/WGCrewSparedSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewStealthSystem.cs`](Systems/WGCrewStealthSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewSystem.cs`](Systems/WGCrewSystem.cs)
+- [`Content.Server/_WG/NpcCrew/Systems/WGCrewSystem.Panic.cs`](Systems/WGCrewSystem.Panic.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewUiDiagnosticsSystem.cs`](Systems/WGCrewUiDiagnosticsSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWeaponSystem.Brace.cs`](Systems/WGCrewWeaponSystem.Brace.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWeaponSystem.cs`](Systems/WGCrewWeaponSystem.cs)
@@ -708,6 +709,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Objectives.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OnSight.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.OwnKind.cs)
+- [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Panic.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.Panic.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.PirateAir.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.PirateAir.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.PryGiveUp.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.PryGiveUp.cs)
 - [`Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.RadioSecurity.cs`](../../../Content.IntegrationTests/Tests/_WG/NpcCrew/WGCrewTest.RadioSecurity.cs)
@@ -757,6 +759,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Resources/Prototypes/_WG/NpcCrew/navigation.yml`](../../../Resources/Prototypes/_WG/NpcCrew/navigation.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/profiles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/profiles.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/roles.yml`](../../../Resources/Prototypes/_WG/NpcCrew/roles.yml)
+- [`Resources/Prototypes/_WG/NpcCrew/shelter.yml`](../../../Resources/Prototypes/_WG/NpcCrew/shelter.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/skills.yml`](../../../Resources/Prototypes/_WG/NpcCrew/skills.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/stores.yml`](../../../Resources/Prototypes/_WG/NpcCrew/stores.yml)
 - [`Resources/Prototypes/_WG/NpcCrew/wardrobe.yml`](../../../Resources/Prototypes/_WG/NpcCrew/wardrobe.yml)
@@ -773,6 +776,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Resources/Locale/en-US/_WG/NpcCrew/navigation.ftl`](../../../Resources/Locale/en-US/_WG/NpcCrew/navigation.ftl)
 - [`Resources/Locale/en-US/_WG/NpcCrew/radio-reports.ftl`](../../../Resources/Locale/en-US/_WG/NpcCrew/radio-reports.ftl)
 - [`Resources/Locale/en-US/_WG/NpcCrew/setup.ftl`](../../../Resources/Locale/en-US/_WG/NpcCrew/setup.ftl)
+- [`Resources/Locale/en-US/_WG/NpcCrew/shelter-barks.ftl`](../../../Resources/Locale/en-US/_WG/NpcCrew/shelter-barks.ftl)
 
 ### Tools
 

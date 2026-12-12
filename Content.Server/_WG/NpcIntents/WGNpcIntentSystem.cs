@@ -1,7 +1,5 @@
 using Content.Server._WG.Numob;
 using System.Numerics;
-using Content.Server._WG.NpcCrew.Components;
-using Content.Server._WG.NpcCrew.Systems;
 using Content.Server.Chat.Systems;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -41,8 +39,12 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
 
     int IMobJob.Priority => 100;
     string IMobJob.JobName => "Intent";
+    MobJobCategory IMobJob.Category => MobJobCategory.Emergency;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => TreeStage(mob).ToString();
+
+    // A new target is a new errand: a walk planned for the old one is dropped.
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGNpcIntentComponent>(mob)?.Target?.Id ?? 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
@@ -108,7 +110,8 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     [Dependency] private SharedCombatModeSystem _combat = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private WGCrewSystem _crew = default!;
+    [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private WoundDamageRoutingSystem _wounds = default!;
 
     /// <summary>How often the engagements are checked.</summary>
@@ -186,17 +189,7 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
     private bool Judged(EntityUid npc) => HasComp<MobSensesComponent>(npc);
 
     /// <summary>Whether a body is down: not alive, or not on its feet in the medical sense.</summary>
-    public bool IsDowned(EntityUid body)
-    {
-        if (TerminatingOrDeleted(body))
-            return true;
-
-        if (TryComp(body, out MobStateComponent? mob) && mob.CurrentState != MobState.Alive)
-            return true;
-
-        return TryComp(body, out WolfmedConsciousnessComponent? consciousness)
-               && consciousness.State != WolfmedConsciousness.Up;
-    }
+    public bool IsDowned(EntityUid body) => _numob.IsDowned(body);
 
     /// <summary>
     /// The phase as the intent tree's job: None for a brain without the tree, in the fight itself and once the walk off
@@ -294,17 +287,18 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         return comp.Boarder && IsBoarding(npc) && !HasGrudge(npc, target);
     }
 
+    /// <summary>Whether the NPC stands off its group's home grid, aboard someone else's.</summary>
     private bool IsBoarding(EntityUid npc)
     {
-        if (!TryComp(npc, out WGCrewComponent? crew) || Transform(npc).GridUid is not { } grid)
+        if (!_groups.TryGetKey(npc, out var key) || Transform(npc).GridUid is not { } grid)
             return false;
 
-        return crew.Post is { } post && post.EntityId != grid;
+        return key.Grid.IsValid() && key.Grid != grid;
     }
 
     private bool HasGrudge(EntityUid npc, EntityUid target)
     {
-        if (!TryComp(npc, out WGCrewComponent? crew) || !_grudges.TryGetValue(crew.Group, out var group))
+        if (!_groups.TryGetKey(npc, out var key) || !_grudges.TryGetValue(key.Name, out var group))
             return false;
 
         return group.TryGetValue(target, out var until) && _timing.CurTime < until;
@@ -319,11 +313,11 @@ public sealed partial class WGNpcIntentSystem : EntitySystem, IMobJob
         if (args.Origin is not { } source || source == ent.Owner || TerminatingOrDeleted(source))
             return;
 
-        var attacker = _crew.Wielder(source);
-        if (ent.Comp.Boarder && TryComp(ent, out WGCrewComponent? crew))
+        var attacker = _numob.Attacker(source);
+        if (ent.Comp.Boarder && _groups.TryGetKey(ent, out var key))
         {
-            if (!_grudges.TryGetValue(crew.Group, out var group))
-                _grudges[crew.Group] = group = new Dictionary<EntityUid, TimeSpan>();
+            if (!_grudges.TryGetValue(key.Name, out var group))
+                _grudges[key.Name] = group = new Dictionary<EntityUid, TimeSpan>();
             group[attacker] = _timing.CurTime + GrudgeTime;
         }
 

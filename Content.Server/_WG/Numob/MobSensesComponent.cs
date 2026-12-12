@@ -369,6 +369,54 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Until when the mob notices hostiles at once, after a report it wasn't sent on.</summary>
     [ViewVariables]
     public TimeSpan BracedUntil;
+
+    /// <summary>
+    /// How many sense intervals a mob beyond its <see cref="NumobComponent.FarRange"/> of every player waits between
+    /// passes while it has no hostile, threat, alert or brace. One or less keeps its interval.
+    /// </summary>
+    [DataField]
+    public float FarIntervalScale = 3f;
+
+    /// <summary>
+    /// For a mob without <see cref="MobAimComponent"/>, such as a spitter: until when a built-in shot's line to
+    /// <see cref="FireLineClearTarget"/> counts as clear of allies without a new check.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan FireLineClearUntil;
+
+    /// <summary>The target the built-in shot's clear line was checked against.</summary>
+    [ViewVariables]
+    public EntityUid? FireLineClearTarget;
+
+    /// <summary>Whether the last sense pass found the mob far from every player and out of contact.</summary>
+    [ViewVariables]
+    public bool Far;
+
+    /// <summary>
+    /// How alert the mob is, worked out once each sense pass (<c>MobSensesSystem.UpdateAlertLevel</c>) from its hostile,
+    /// threat, alerts, brace, guard, search, wariness and awareness. Read it rather than those states.
+    /// </summary>
+    [ViewVariables]
+    public MobAlertLevel AlertLevel;
+}
+
+/// <summary>How alert a mob is, calmest first. Each level holds when any of its causes does and no higher one's.</summary>
+public enum MobAlertLevel : byte
+{
+    /// <summary>Nothing troubles it.</summary>
+    Calm,
+
+    /// <summary>Braced, on guard after a fight, wary of something, or half-noticing a hostile.</summary>
+    Uneasy,
+
+    /// <summary>A quiet alert runs, or it searches for a lost hostile.</summary>
+    Searching,
+
+    /// <summary>A loud or contact alert runs, or something it watches or that hurt it is still remembered.</summary>
+    Alerted,
+
+    /// <summary>It has a hostile.</summary>
+    Engaged,
 }
 
 /// <summary>What a mob knows of one hostile.</summary>

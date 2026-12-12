@@ -16,6 +16,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobCoverSystem _cover = default!;
     private MobSquadSystem _squad = default!;
     private MobSensesSystem _senses = default!;
@@ -52,6 +53,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
         _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
@@ -103,7 +105,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
             || !_gun.TryGetGun(owner, out var gunEnt))
             return HTNOperatorStatus.Failed;
 
-        if (Blocked && senses.Hostile is { } hostile && _ai.HasClearShot(owner, hostile))
+        if (Blocked && senses.Hostile is { } hostile && _combat.HasClearShot(owner, hostile))
             return HTNOperatorStatus.Finished;
 
         var gunUid = gunEnt.Owner;
@@ -151,7 +153,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
     private bool CanBreakThrough(EntityUid owner)
     {
         if (_senses.Sense(owner) is not { Hostile: { } hostile, HostileVisible: true } senses
-            || _ai.HasClearShot(owner, hostile))
+            || _combat.HasClearShot(owner, hostile))
             return false;
 
         return !_windowCare.Cares(owner)

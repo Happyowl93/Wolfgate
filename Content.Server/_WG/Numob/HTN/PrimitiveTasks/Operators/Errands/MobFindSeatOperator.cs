@@ -4,7 +4,7 @@ using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Find the nearest empty, fixed seat.</summary>
+/// <summary>Find the nearest empty, fixed seat, from the <c>WGPlaceSeat</c> list when <c>place</c> names it.</summary>
 [NumobRequires]
 public sealed partial class MobFindSeatOperator : MobFindOperator
 {
@@ -14,11 +14,22 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
     [DataField]
     public EntityWhitelist? Blacklist;
 
+    /// <summary>Seats with something that passes this close by are left out, such as a helm's or a gun's seat.</summary>
+    [DataField]
+    public EntityWhitelist? AvoidNear;
+
+    /// <summary>How close to the seat <see cref="AvoidNear"/> counts.</summary>
+    [DataField]
+    public float AvoidRange = 1.5f;
+
+    private readonly HashSet<EntityUid> _near = new();
+
     public MobFindSeatOperator()
     {
         Key = NumobBlackboard.Seat;
         CoordinatesKey = NumobBlackboard.SeatCoordinates;
         Claim = true;
+        ClaimPurpose = MobClaimPurpose.Sitting;
     }
 
     public override void Initialize(IEntitySystemManager sysManager)
@@ -44,6 +55,20 @@ public sealed partial class MobFindSeatOperator : MobFindOperator
                 return false;
         }
 
-        return true;
+        return AvoidNear == null || !Near(candidate, xform);
+    }
+
+    /// <summary>Whether something <see cref="AvoidNear"/> names stands within <see cref="AvoidRange"/> of the seat.</summary>
+    private bool Near(EntityUid seat, TransformComponent xform)
+    {
+        _near.Clear();
+        Lookup.GetEntitiesInRange(xform.Coordinates, AvoidRange, _near, LookupFlags.Static | LookupFlags.Approximate);
+        foreach (var near in _near)
+        {
+            if (near != seat && _whitelist.IsWhitelistPass(AvoidNear, near))
+                return true;
+        }
+
+        return false;
     }
 }

@@ -79,6 +79,7 @@ public sealed class NumobCommsTest
             await server.WaitAssertion(() =>
             {
                 var comms = entMan.GetComponent<MobCommsComponent>(allies[0]);
+                Assert.That(comms.Pending, Is.Null, "the report stayed pending after it went out");
                 Assert.That(Responding(hostile), Is.EqualTo(comms.Responders), "the report sent other than its responders");
                 Assert.That(entMan.GetComponent<MobCommsComponent>(allies[1]).RespondingTo, Is.EqualTo(hostile),
                     "the nearest ally was not sent");

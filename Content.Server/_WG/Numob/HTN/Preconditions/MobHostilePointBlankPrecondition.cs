@@ -7,16 +7,16 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 [NumobRequires(typeof(MobKeepDistanceComponent), typeof(MobSensesComponent))]
 public sealed partial class MobHostilePointBlankPrecondition : HTNPrecondition
 {
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        return _ai.StandsAndFires(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        return _combat.StandsAndFires(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
     }
 }

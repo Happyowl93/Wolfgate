@@ -14,8 +14,8 @@ using Robust.Shared.GameObjects;
 namespace Content.IntegrationTests.Tests._WG.Numob;
 
 /// <summary>
-/// <c>wg.npc.numob</c> is read as a mob spawns, a death takes the traits off, zombifying on death and a faction change
-/// move the mob to its new family.
+/// <c>wg.npc.numob</c> is read as a mob spawns, a death keeps the traits but drops the fight, zombifying on death and a
+/// faction change move the mob to its new family.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(NumobSystem))]
@@ -72,19 +72,29 @@ public sealed class NumobLifecycleTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// A dead mob keeps its traits and what they hold, so it rises as it fell, but drops its fight: what it knew of
+    /// hostiles, its threat and its alert. It counts as live again once it rises.
+    /// </summary>
     [Test]
-    public async Task DeathRemovesTraitsTest()
+    public async Task DeathKeepsTraitsAndDropsFightTest()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var map = await pair.CreateTestMap();
         EntityUid mob = default;
+        MobSensesComponent senses = default!;
 
         await server.WaitPost(() =>
         {
             var entMan = server.EntMan;
             mob = entMan.SpawnEntity(Mob, map.GridCoords);
             entMan.AddComponent<NumobComponent>(mob);
+            senses = entMan.GetComponent<MobSensesComponent>(mob);
+            var hostile = entMan.SpawnEntity("MobHuman", map.GridCoords);
+            var sensing = entMan.System<MobSensesSystem>();
+            sensing.Report(mob, hostile, alert: true);
+            Assert.That(senses.Known, Is.Not.Empty, "Precondition: the report made the hostile known");
             entMan.System<MobStateSystem>().ChangeMobState(mob, MobState.Dead);
         });
 
@@ -92,13 +102,28 @@ public sealed class NumobLifecycleTest
 
         await server.WaitAssertion(() =>
         {
-            var ai = server.EntMan.GetComponent<NumobComponent>(mob);
+            var entMan = server.EntMan;
+            var ai = entMan.GetComponent<NumobComponent>(mob);
             Assert.Multiple(() =>
             {
-                Assert.That(ai.TraitsApplied, Is.False, "the dead mob kept its traits");
-                Assert.That(server.EntMan.HasComponent<MobDoorUseComponent>(mob), Is.False, "the dead mob kept a trait component");
+                Assert.That(ai.TraitsApplied, Is.True, "the dead mob lost its traits");
+                Assert.That(entMan.HasComponent<MobDoorUseComponent>(mob), Is.True, "the dead mob lost a trait component");
+                Assert.That(entMan.GetComponent<MobSensesComponent>(mob), Is.SameAs(senses), "the dead mob's senses were replaced");
                 Assert.That(ai.Live, Is.False, "the dead mob counts as live");
-                AssertNavInteract(server.EntMan.GetComponent<HTNComponent>(mob));
+                Assert.That(senses.Known, Is.Empty, "the dead mob kept its known hostiles");
+                Assert.That(senses.Hostile, Is.Null, "the dead mob kept its hostile");
+                Assert.That(senses.AlertUntil, Is.EqualTo(TimeSpan.Zero), "the dead mob kept its alert");
+                AssertNavInteract(entMan.GetComponent<HTNComponent>(mob));
+            });
+
+            entMan.System<MobStateSystem>().ChangeMobState(mob, MobState.Alive);
+            Assert.Multiple(() =>
+            {
+                Assert.That(ai.Live, Is.True, "the risen mob did not run numob again");
+                Assert.That(ai.TraitsApplied, Is.True, "the risen mob has no traits");
+                Assert.That(entMan.GetComponent<MobSensesComponent>(mob), Is.SameAs(senses), "the risen mob's senses were replaced");
+                Assert.That(entMan.GetComponent<HTNComponent>(mob).RootTask.Task, Is.EqualTo(ai.ActiveRoot?.Id),
+                    "the risen mob lost its root");
             });
         });
 

@@ -7,10 +7,13 @@ using Content.Server.NPC.Pathfinding;
 using Content.Server.Temperature.Components;
 using Content.Server.Tiles;
 using Content.Shared.Atmos;
+using Content.Shared._Shitmed.Body.Components;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.GameTicking;
+using Content.Shared.Inventory;
+using Content.Shared.Temperature;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -27,6 +30,8 @@ public sealed partial class MobHazardSystem : EntitySystem
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private BarotraumaSystem _barotrauma = default!;
     [Dependency] private FlammableSystem _flammable = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private SharedInternalsSystem _internals = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -42,8 +47,13 @@ public sealed partial class MobHazardSystem : EntitySystem
     /// <summary>Other gases, in kPa, past which air is foul for a mob with no <see cref="MobEvaComponent"/> of its own.</summary>
     private const float DefaultFoulAir = 1f;
 
+    /// <summary>The share of heat or fire that clothing may let through and still count as protection against it.</summary>
+    private const float Insulated = 0.2f;
+
     private readonly ConcurrentDictionary<ProtoId<MobHazardSetPrototype>, ComponentRegistration[]> _sets = new();
-    private readonly Dictionary<EntityUid, Dictionary<Vector2i, TimeSpan>> _learned = new();
+
+    /// <summary>Tiles mobs were hurt on with no attacker, per grid: until when, and what hurt there.</summary>
+    private readonly Dictionary<EntityUid, Dictionary<Vector2i, (TimeSpan Until, MobHurtKind Kinds)>> _learned = new();
     private readonly List<EntityUid> _emptyGrids = new();
     private readonly List<Vector2i> _expired = new();
     private TimeSpan _nextSweep;
@@ -91,9 +101,9 @@ public sealed partial class MobHazardSystem : EntitySystem
         foreach (var (grid, tiles) in _learned)
         {
             _expired.Clear();
-            foreach (var (tile, until) in tiles)
+            foreach (var (tile, learned) in tiles)
             {
-                if (now >= until)
+                if (now >= learned.Until)
                     _expired.Add(tile);
             }
 
@@ -137,15 +147,87 @@ public sealed partial class MobHazardSystem : EntitySystem
         return hazard;
     }
 
-    /// <summary>Learned hurt, a hazard entity anchored on the tile, or harmful air.</summary>
+    /// <summary>Learned hurt the mob is not protected against, a hazard entity anchored on the tile, or harmful air.</summary>
     private bool TileHurts(Entity<MobHazardComponent> mob, EntityUid grid, MapGridComponent gridComp, Vector2i tile)
     {
         if (_learned.TryGetValue(grid, out var tiles)
-            && tiles.TryGetValue(tile, out var until)
-            && _timing.CurTime < until)
+            && tiles.TryGetValue(tile, out var learned)
+            && _timing.CurTime < learned.Until
+            && !Protected(mob, learned.Kinds, grid, tile))
             return true;
 
         return HasHazardEntity(grid, gridComp, tile, mob.Comp.Set) || HarmfulAir(mob, grid, tile);
+    }
+
+    /// <summary>
+    /// Whether the mob is protected against every kind of hurt learned on the tile, so it need not avoid it: a suit
+    /// against pressure, insulation or immunity against heat and cold, internals or not breathing against foul air.
+    /// Hurt of another kind holds for every mob.
+    /// </summary>
+    public bool Protected(EntityUid mob, MobHurtKind kinds, EntityUid grid, Vector2i tile)
+    {
+        if (kinds == MobHurtKind.None || (kinds & MobHurtKind.Other) != 0)
+            return false;
+
+        if ((kinds & MobHurtKind.Pressure) != 0 && TryComp<BarotraumaComponent>(mob, out var barotrauma)
+            && !HasComp<PressureImmunityComponent>(mob)
+            && HurtsAt(mob, barotrauma, _atmos.GetTileMixture(grid, null, tile)?.Pressure ?? 0f))
+            return false;
+
+        var temperature = HasComp<TemperatureComponent>(mob);
+        if ((kinds & MobHurtKind.Heat) != 0 && temperature && !Insulates(mob, 1f))
+            return false;
+
+        if ((kinds & MobHurtKind.Cold) != 0 && temperature && !Insulates(mob, -1f))
+            return false;
+
+        if ((kinds & MobHurtKind.Fire) != 0 && HasComp<FlammableComponent>(mob) && !FireProof(mob))
+            return false;
+
+        return (kinds & MobHurtKind.ToxicAir) == 0
+               || !HasComp<RespiratorComponent>(mob)
+               || HasComp<BreathingImmunityComponent>(mob)
+               || _internals.AreInternalsWorking(mob);
+    }
+
+    /// <summary>Whether the mob's body and clothing keep out most heat flowing the way of <paramref name="sign"/>.</summary>
+    private bool Insulates(EntityUid mob, float sign)
+    {
+        var ev = new ModifyChangedTemperatureEvent(sign);
+        RaiseLocalEvent(mob, ev);
+        return MathF.Abs(ev.TemperatureDelta) <= Insulated;
+    }
+
+    /// <summary>Whether the mob's clothing keeps off most of a fire's burns.</summary>
+    private bool FireProof(EntityUid mob)
+    {
+        var ev = new GetFireProtectionEvent();
+        RaiseLocalEvent(mob, ref ev);
+        if (TryComp<InventoryComponent>(mob, out var inventory))
+            _inventory.RelayEvent((mob, inventory), ref ev);
+        return ev.Multiplier <= Insulated;
+    }
+
+    /// <summary>What the damage that hurt the mob on its tile was, by the hurt types it counts.</summary>
+    private MobHurtKind Classify(EntityUid mob, MobHazardComponent comp, DamageSpecifier delta, EntityUid grid, Vector2i tile)
+    {
+        var kinds = MobHurtKind.None;
+        foreach (var type in comp.HurtTypes)
+        {
+            if (!delta.DamageDict.TryGetValue(type, out var amount) || amount <= 0)
+                continue;
+
+            kinds |= type.Id switch
+            {
+                "Heat" => _atmos.IsHotspotActive(grid, tile) ? MobHurtKind.Fire : MobHurtKind.Heat,
+                "Cold" => MobHurtKind.Cold,
+                "Blunt" when CompOrNull<BarotraumaComponent>(mob)?.TakingDamage == true => MobHurtKind.Pressure,
+                "Poison" or "Asphyxiation" => MobHurtKind.ToxicAir,
+                _ => MobHurtKind.Other,
+            };
+        }
+
+        return kinds;
     }
 
     /// <summary>Whether an entity of the set is anchored on the tile.</summary>
@@ -229,7 +311,21 @@ public sealed partial class MobHazardSystem : EntitySystem
             yield break;
 
         var origin = _map.CoordinatesToTile(grid, gridComp, xform.Coordinates);
-        for (var ring = 1; ring <= mob.Comp.EscapeRange; ring++)
+        foreach (var tile in TilesOutward(origin, mob.Comp.EscapeRange))
+        {
+            var coordinates = _map.GridTileToLocal(grid, gridComp, tile);
+            if (pathfinding.GetPoly(coordinates) is not { Data.IsFreeSpace: true }
+                || IsHazard((mob, mob.Comp), grid, tile))
+                continue;
+
+            yield return coordinates;
+        }
+    }
+
+    /// <summary>The tiles round the origin ring by ring out to <paramref name="range"/>, the origin left out: nearest first.</summary>
+    public static IEnumerable<Vector2i> TilesOutward(Vector2i origin, int range)
+    {
+        for (var ring = 1; ring <= range; ring++)
         {
             for (var x = -ring; x <= ring; x++)
             {
@@ -238,13 +334,7 @@ public sealed partial class MobHazardSystem : EntitySystem
                     if (Math.Abs(x) != ring && Math.Abs(y) != ring)
                         continue;
 
-                    var tile = origin + new Vector2i(x, y);
-                    var coordinates = _map.GridTileToLocal(grid, gridComp, tile);
-                    if (pathfinding.GetPoly(coordinates) is not { Data.IsFreeSpace: true }
-                        || IsHazard((mob, mob.Comp), grid, tile))
-                        continue;
-
-                    yield return coordinates;
+                    yield return origin + new Vector2i(x, y);
                 }
             }
         }
@@ -289,12 +379,15 @@ public sealed partial class MobHazardSystem : EntitySystem
 
         mob.Comp.HurtUntil = now + mob.Comp.HurtMemory;
         if (!_learned.TryGetValue(grid, out var tiles))
-            _learned[grid] = tiles = new Dictionary<Vector2i, TimeSpan>();
+            _learned[grid] = tiles = new Dictionary<Vector2i, (TimeSpan Until, MobHurtKind Kinds)>();
 
-        if (!tiles.ContainsKey(tile) && tiles.Count >= LearnedCap)
+        var kinds = Classify(mob, mob.Comp, delta, grid, tile);
+        if (tiles.TryGetValue(tile, out var known) && now < known.Until)
+            kinds |= known.Kinds;
+        else if (!tiles.ContainsKey(tile) && tiles.Count >= LearnedCap)
             tiles.Remove(Oldest(tiles));
 
-        tiles[tile] = now + LearnedMemory;
+        tiles[tile] = (now + LearnedMemory, kinds);
         _tileCache.Clear();
     }
 
@@ -346,16 +439,16 @@ public sealed partial class MobHazardSystem : EntitySystem
         return false;
     }
 
-    private static Vector2i Oldest(Dictionary<Vector2i, TimeSpan> tiles)
+    private static Vector2i Oldest(Dictionary<Vector2i, (TimeSpan Until, MobHurtKind Kinds)> tiles)
     {
         var oldest = default(Vector2i);
         var earliest = TimeSpan.MaxValue;
-        foreach (var (tile, until) in tiles)
+        foreach (var (tile, learned) in tiles)
         {
-            if (until >= earliest)
+            if (learned.Until >= earliest)
                 continue;
 
-            earliest = until;
+            earliest = learned.Until;
             oldest = tile;
         }
 
@@ -383,12 +476,14 @@ public sealed partial class MobHazardSystem : EntitySystem
 
         // Air a breathing mob off internals can't breathe, low on oxygen or foul, is fled as bad pressure is: once it
         // is suffocating, or from breathable air, or every tile of a vented ship would be a hazard.
+        // Judged by the gas this body breathes, so oxygen is foul to a vox.
         if (TryComp<RespiratorComponent>(mob, out var respirator) && !_internals.AreInternalsWorking(mob))
         {
             var foul = CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? DefaultFoulAir;
-            if (!MobEvaSystem.IsBreathable(air, air.Pressure, foul)
+            var lungs = _eva.Breath(mob);
+            if (!MobEvaSystem.IsBreathable(lungs, air, air.Pressure, foul)
                 && (respirator.SuffocationCycles > 0
-                    || OwnAir(mob) is { } breath && MobEvaSystem.IsBreathable(breath, breath.Pressure, foul)))
+                    || OwnAir(mob) is { } breath && MobEvaSystem.IsBreathable(lungs, breath, breath.Pressure, foul)))
                 return true;
         }
 
@@ -396,8 +491,10 @@ public sealed partial class MobHazardSystem : EntitySystem
             return false;
 
         var pressure = air.Pressure;
+        // Felt through the mob's suit: a suited mob already hurting is not driven off every vacuum tile.
         if (barotrauma.TakingDamage)
-            return pressure <= Atmospherics.WarningLowPressure || pressure >= Atmospherics.WarningHighPressure;
+            return _barotrauma.GetFeltLowPressure(mob, barotrauma, pressure) <= Atmospherics.WarningLowPressure
+                || _barotrauma.GetFeltHighPressure(mob, barotrauma, pressure) >= Atmospherics.WarningHighPressure;
 
         // Only a mob in good air avoids bad pressure, or on a vacuum rock every tile would be a hazard.
         return HurtsAt(mob, barotrauma, pressure)
@@ -474,4 +571,29 @@ public sealed partial class MobHazardSystem : EntitySystem
         _ownAir.Clear();
         _cacheUntil = TimeSpan.Zero;
     }
+}
+
+/// <summary>What hurt a mob on a tile it learned, so a mob protected against it does not avoid the tile.</summary>
+[Flags]
+public enum MobHurtKind : byte
+{
+    None = 0,
+
+    /// <summary>Too high or too low pressure.</summary>
+    Pressure = 1 << 0,
+
+    /// <summary>Hot air.</summary>
+    Heat = 1 << 1,
+
+    /// <summary>Cold air.</summary>
+    Cold = 1 << 2,
+
+    /// <summary>Air that poisons or suffocates.</summary>
+    ToxicAir = 1 << 3,
+
+    /// <summary>A fire on the tile.</summary>
+    Fire = 1 << 4,
+
+    /// <summary>Anything else, such as a shock, acid or radiation: avoided by every mob.</summary>
+    Other = 1 << 5,
 }

@@ -126,8 +126,8 @@ crew and ship shield integration cases passed; module `--check` and `--pr-check 
   loadout from his role's pool, one skill for the crew, and may make roles passive. A profile's body is bare: it
   gets `WGCrewKit` by inheritance and its role's kit (`wgCrewRole.kit`) by `AddComponents`, so role kits can't be
   abstract. A mob that inherits a kit lists it first, because the first parent wins a shared component.
-- `Never` engagement crew don't fight. On an alert or a boarding incident they run for the pilot's post
-  (`WGCrewShelterSystem`) and go back a minute after the last alarm.
+- `Never` engagement crew don't fight. The `WGCrewShelter` trait makes them wary; an alarm, a stranger or an attack
+  startles them (`WGCrewSystem.Panic`) and numob's flee and hide take them to shelter.
 - With no captain aboard, or once the captain is down, the pilot evades attackers on their own
   (`WGPilotDutyComponent.ReactToAttacks`). Evasion re-targets every second and always ends in the saved course or,
   if its target is gone, a hold.

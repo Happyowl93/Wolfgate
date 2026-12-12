@@ -3,7 +3,7 @@ using Content.Server.NPC.HTN.Preconditions;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Checks the current morale state.</summary>
+/// <summary>Checks the morale state the mob acts on (<see cref="MobMoraleSystem.GetActingState"/>).</summary>
 public sealed partial class MobMoralePrecondition : HTNPrecondition, INumobRequirements
 {
     private MobMoraleSystem _morale = default!;
@@ -28,7 +28,7 @@ public sealed partial class MobMoralePrecondition : HTNPrecondition, INumobRequi
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        var state = _morale.GetState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
+        var state = _morale.GetActingState(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
         var met = OrWorse ? state >= State : state == State;
         return met != Invert;
     }

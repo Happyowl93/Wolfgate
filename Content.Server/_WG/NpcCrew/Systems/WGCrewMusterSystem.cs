@@ -68,7 +68,7 @@ public sealed class WGCrewMusterSystem : EntitySystem
     private void OnRallyJoin(Entity<WGCrewComponent> ent, ref MobSquadRallyJoinEvent args)
     {
         var (uid, crew) = ent;
-        if (crew.Engagement == WGCrewEngagement.Never || !WGCrewSystem.IsFighter(crew) || _weapons.IsStationCrew(uid)
+        if (!_crew.IsFighter(uid, crew) || _weapons.IsStationCrew(uid)
             || _crew.HomeGrid(uid, crew) is not { } home || Transform(uid).GridUid != home)
             args.Cancelled = true;
     }
@@ -104,12 +104,12 @@ public sealed class WGCrewMusterSystem : EntitySystem
     /// </summary>
     private void OnRally(Entity<WGCrewComponent> ent, ref MobSquadRallyEvent args)
     {
-        if (args.Posture != MobSquadRallyPosture.None && TryComp<NPCRetaliationComponent>(ent, out var retaliation))
+        if (args.Posture != MobSquadRallyPosture.None)
         {
             foreach (var hostile in args.Hostiles)
             {
                 if (!TerminatingOrDeleted(hostile) && !_factions.IsIgnored(ent.Owner, hostile))
-                    _crew.Remember(ent, retaliation, hostile);
+                    _crew.Grudge(ent, hostile);
             }
         }
 

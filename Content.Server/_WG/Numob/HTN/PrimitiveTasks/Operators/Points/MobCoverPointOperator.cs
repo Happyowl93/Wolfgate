@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Random;
@@ -20,6 +21,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
 
     /// <summary>Set on the plan when the point is a new pick, so it is remembered only if the plan runs.</summary>
     private const string PickedKey = "NumobCoverPicked";
+    private const string RefusedKey = "NumobCoverRefused";
 
     /// <summary>Score lost per path tile a squad mate is already walking.</summary>
     [DataField]
@@ -75,7 +77,13 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
         if (picked)
             Tactics.Remember((owner, cover), Mode, target);
 
-        _errands.ClaimTile(owner, gridUid, _map.LocalToTile(gridUid, grid, target), cover.ClaimTime);
+        // Another mob holds the tile: this point is not ours, and Update fails the plan so it picks again.
+        if (!_errands.TryClaimTile(owner, gridUid, _map.LocalToTile(gridUid, grid, target), cover.ClaimTime))
+        {
+            blackboard.SetValue(RefusedKey, true);
+            return;
+        }
+
         if (Mode is CoverPointMode.Flank or CoverPointMode.Approach)
             _squad.RequestSupport(owner);
 
@@ -90,6 +98,11 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
             flank.NextFlank = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat(flank.CooldownMin, flank.CooldownMax));
             _bark.TryBark(owner, MobBarkKind.Flank);
         }
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        return blackboard.Remove<bool>(RefusedKey) ? HTNOperatorStatus.Failed : base.Update(blackboard, frameTime);
     }
 }
 

@@ -2,7 +2,6 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Doors.Components;
 using Content.Server.Shuttles.Components;
 using Content.Shared._WG.NpcCrew;
@@ -44,9 +43,9 @@ public sealed partial class WGCrewPlannerSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
-    [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private TagSystem _tags = default!;
+    [Dependency] private MobEvaSystem _eva = default!;
 
     private static readonly ProtoId<TagPrototype> WallTag = "Wall";
     private static readonly ProtoId<TagPrototype> WindowTag = "Window";
@@ -403,17 +402,8 @@ public sealed partial class WGCrewPlannerSystem : EntitySystem
         return IsStandable(grid, tile, gridComp) && HasSafeAir(grid, tile);
     }
 
-    /// <summary>Whether the air over a tile can be stood in without a suit.</summary>
-    private bool HasSafeAir(EntityUid grid, Vector2i tile) => HasBreathableAir(grid, tile, 0.1f);
-
-    /// <summary>Whether the air over a tile is breathable with at most <paramref name="contaminants"/> kPa of other gases.</summary>
-    public bool HasBreathableAir(EntityUid grid, Vector2i tile, float contaminants)
-    {
-        var air = _atmos.GetTileMixture(grid, Transform(grid).MapUid, tile);
-        if (air == null || !_atmos.IsMixtureProbablySafe(air) || !float.IsFinite(air.Pressure))
-            return false;
-        return MobEvaSystem.IsBreathable(air, air.Pressure, contaminants);
-    }
+    /// <summary>Whether the air over a tile can be stood in without a suit, by numob's EVA.</summary>
+    private bool HasSafeAir(EntityUid grid, Vector2i tile) => _eva.BreathableAt(grid, tile, 0.1f);
 
     /// <summary>The free untaken tile nearest to a console within <see cref="StandRadius"/>, the orthogonal ones first.</summary>
     private static bool TryNear(Vector2i tile, HashSet<Vector2i> free, HashSet<Vector2i> taken, out Vector2i found)

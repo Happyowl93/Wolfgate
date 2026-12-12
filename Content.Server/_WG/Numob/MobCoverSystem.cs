@@ -4,6 +4,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using System.Numerics;
@@ -47,6 +48,7 @@ public sealed partial class MobCoverSystem : EntitySystem
     private GameTick _exposedTick;
     private readonly HashSet<Entity<MobCoverComponent>> _allies = new();
     private readonly HashSet<Entity<MobSensesComponent>> _shooters = new();
+    private readonly HashSet<Entity<ActorComponent>> _players = new();
     private EntityQuery<MobStateComponent> _mobQuery;
     private EntityQuery<RequireProjectileTargetComponent> _passQuery;
     private SharedInteractionSystem.Ignored _ignored = default!;
@@ -171,7 +173,10 @@ public sealed partial class MobCoverSystem : EntitySystem
             : now;
     }
 
-    /// <summary>Fills the list with positions of living allies and other mobs' claimed tiles in range.</summary>
+    /// <summary>
+    /// Fills the list with positions of living allies, the allied players among them, and other mobs' claimed tiles in
+    /// range, so a mob never takes cover on top of a player fighting beside it.
+    /// </summary>
     public void GetAvoid(EntityUid owner, EntityUid grid, MapCoordinates own, float range, List<Vector2> into)
     {
         into.Clear();
@@ -183,10 +188,14 @@ public sealed partial class MobCoverSystem : EntitySystem
                 into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(ally)).Position);
         }
 
+        AddAlliedPlayers(owner, grid, own, range, into, armed: false);
         _errands.AddOtherTileClaims(owner, grid, _transform.ToCoordinates(grid, own).Position, range, into);
     }
 
-    /// <summary>Fills the list with grid positions of living allies within range that see a hostile.</summary>
+    /// <summary>
+    /// Fills the list with grid positions of living allies within range that see a hostile, and of allied players
+    /// holding a gun, whose line of fire the mob keeps out of.
+    /// </summary>
     public void GetShooters(EntityUid owner, EntityUid grid, MapCoordinates own, float range, List<Vector2> into)
     {
         into.Clear();
@@ -199,6 +208,29 @@ public sealed partial class MobCoverSystem : EntitySystem
                 && _mobState.IsAlive(ally)
                 && _ai.IsAlly(owner, ally.Owner))
                 into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(ally)).Position);
+        }
+
+        AddAlliedPlayers(owner, grid, own, range, into, armed: true);
+    }
+
+    /// <summary>
+    /// Adds the grid positions of living allied players in range, only those holding a gun when <paramref name="armed"/>.
+    /// A player in a body numob already lists is skipped.
+    /// </summary>
+    private void AddAlliedPlayers(EntityUid owner, EntityUid grid, MapCoordinates own, float range, List<Vector2> into, bool armed)
+    {
+        _players.Clear();
+        _lookup.GetEntitiesInRange(own, range, _players);
+        foreach (var player in _players)
+        {
+            if (player.Owner == owner
+                || (armed ? HasComp<MobSensesComponent>(player) : HasComp<MobCoverComponent>(player))
+                || !_mobState.IsAlive(player)
+                || armed && !_gun.TryGetGun(player, out _)
+                || !_ai.IsAlly(owner, player.Owner))
+                continue;
+
+            into.Add(_transform.ToCoordinates(grid, _transform.GetMapCoordinates(player)).Position);
         }
     }
 

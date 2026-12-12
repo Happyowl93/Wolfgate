@@ -93,6 +93,26 @@ public sealed partial class NPCSystem
     }
 
     /// <summary>
+    /// The squared distance from the point to the nearest living player on its map, by the last sleep pass's snapshot.
+    /// Null when no player stands on that map, or the sleep pass is off.
+    /// </summary>
+    public float? WgNearestPlayerDistanceSquared(MapCoordinates point)
+    {
+        if (!_sleepPlayers.TryGetValue(point.MapId, out var players) || players.Count == 0)
+            return null;
+
+        var nearest = float.MaxValue;
+        foreach (var pos in players)
+        {
+            var distance = (pos - point.Position).LengthSquared();
+            if (distance < nearest)
+                nearest = distance;
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
     /// Whether the NPC must keep thinking whatever the distance to the nearest player: a module answers
     /// <see cref="NPCStayAwakeEvent"/>, as a crew with work or a helm on autopilot does.
     /// </summary>

@@ -31,20 +31,35 @@ public sealed partial class MobCommsSystem : EntitySystem
     private readonly List<EntityUid> _net = new();
     private readonly List<(EntityCoordinates At, float Range)> _jammers = new();
 
+    /// <summary>The tick <see cref="_jammers"/> was gathered on; every send that tick reuses it.</summary>
+    private GameTick _jammersTick = GameTick.Zero;
+
+    /// <summary>Mobs with a report waiting for its delay, so the update skips every other mob.</summary>
+    private readonly HashSet<EntityUid> _pending = new();
+    private readonly List<EntityUid> _due = new();
+
     public override void Update(float frameTime)
     {
-        if (!_ai.Running)
+        if (!_ai.Running || _pending.Count == 0)
             return;
 
         var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<MobCommsComponent, MobSensesComponent>();
-        while (query.MoveNext(out var uid, out var comms, out var senses))
+        _due.Clear();
+        foreach (var uid in _pending)
         {
-            if (comms.Pending is not { } report || now < report.At)
+            if (!TryComp<MobCommsComponent>(uid, out var comms) || comms.Pending is not { } report || now >= report.At)
+                _due.Add(uid);
+        }
+
+        // Sent after the loop, as a send may start another report.
+        foreach (var uid in _due)
+        {
+            _pending.Remove(uid);
+            if (!TryComp<MobCommsComponent>(uid, out var comms) || comms.Pending is not { } report)
                 continue;
 
             comms.Pending = null;
-            if (!_senses.IsFighting(uid))
+            if (!TryComp<MobSensesComponent>(uid, out var senses) || !_senses.IsFighting(uid))
                 continue;
 
             Send((uid, comms), senses, report, now);
@@ -80,7 +95,10 @@ public sealed partial class MobCommsSystem : EntitySystem
         if (comms.Delay <= TimeSpan.Zero)
             Send((ent, comms), ent.Comp, report, now);
         else
+        {
             comms.Pending = report;
+            _pending.Add(ent);
+        }
     }
 
     /// <summary>Whether the mob was sent by a report and is still on its way or fighting that hostile.</summary>
@@ -100,8 +118,7 @@ public sealed partial class MobCommsSystem : EntitySystem
         if (hostile == null || position.MapId == MapId.Nullspace || !_groups.TryGetKey(ent, out var net))
             return;
 
-        // The active jammers are gathered once for the caller and every listener.
-        _jammers.Clear();
+        // The active jammers are gathered once a tick, for every caller and listener.
         if (ent.Comp.Jammable)
         {
             CollectJammers();
@@ -142,7 +159,7 @@ public sealed partial class MobCommsSystem : EntitySystem
             if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
                 continue;
 
-            var deliver = new MobCommsDeliverEvent(ent.Owner, ent.Comp.Kind);
+            var deliver = new MobCommsDeliverEvent(ent.Owner, ent.Comp.Kind, hostile.Value, position);
             RaiseLocalEvent(uid, ref deliver);
             if (deliver.Cancelled)
                 continue;
@@ -185,9 +202,14 @@ public sealed partial class MobCommsSystem : EntitySystem
             || morale.State is not (MobMoraleState.Flee or MobMoraleState.Surrender);
     }
 
-    /// <summary>Gathers the active radio jammers and their ranges for this send.</summary>
+    /// <summary>Gathers the active radio jammers and their ranges, once a tick.</summary>
     private void CollectJammers()
     {
+        if (_jammersTick == _timing.CurTick)
+            return;
+
+        _jammersTick = _timing.CurTick;
+        _jammers.Clear();
         var query = EntityQueryEnumerator<ActiveRadioJammerComponent, RadioJammerComponent, TransformComponent>();
         while (query.MoveNext(out var jammerUid, out _, out var jammer, out var xform))
         {

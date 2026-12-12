@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -14,7 +15,7 @@ public sealed partial class MobRefillOperator : MobOperator
 
     /// <summary>Blackboard key of the ammo box.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key of the time until the next round goes in.</summary>
     [DataField]

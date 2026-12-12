@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -18,7 +19,7 @@ public sealed partial class MobReloadOperator : MobOperator
 
     /// <summary>Blackboard key of the ammo to load.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

@@ -122,7 +122,7 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
             if (member.Group != ship.Group || _crew.HomeGrid(uid, member) != ship.Grid)
                 continue;
 
-            member.Engagement = held.Engagement;
+            _crew.SetEngagement((uid, member), held.Engagement);
             if (held.Duty != member.Duty)
                 _crew.SetDuty((uid, member), held.Duty);
             if (held.Pacified)
@@ -162,10 +162,10 @@ public sealed partial class WGShipSurrenderSystem : EntitySystem
                 continue;
 
             var held = EnsureComp<WGSurrenderedCrewComponent>(uid);
-            held.Engagement = member.Engagement;
+            held.Engagement = (WGCrewEngagement) _crew.GetEngagement(uid);
             held.Duty = member.Duty;
             held.Pacified = !HasComp<PacifiedComponent>(uid);
-            member.Engagement = WGCrewEngagement.Never;
+            _crew.SetEngagement((uid, member), MobEngagement.Never);
             if (member.Duty == WGCrewDuties.Gunnery)
                 _crew.SetDuty((uid, member), WGCrewDuties.Guard);
             EnsureComp<PacifiedComponent>(uid);

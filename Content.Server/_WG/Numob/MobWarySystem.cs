@@ -21,6 +21,7 @@ public sealed partial class MobWarySystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
@@ -42,6 +43,8 @@ public sealed partial class MobWarySystem : EntitySystem
         SubscribeLocalEvent<MobWaryComponent, DamageChangedEvent>(OnDamageChanged);
         SubscribeLocalEvent<MobWaryComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<MobWaryComponent, MobSenseHostilesEvent>(OnSenseHostiles);
+        SubscribeLocalEvent<MobWaryComponent, MobTraitsRemovedEvent>(OnTraitsRemoved);
+        SubscribeLocalEvent<MobWaryComponent, MobStandDownEvent>(OnStandDown);
 
         // Steps on what the sense pass just saw.
         UpdatesAfter.Add(typeof(MobSensesSystem));
@@ -130,6 +133,18 @@ public sealed partial class MobWarySystem : EntitySystem
     public MobWaryState GetState(EntityUid uid)
     {
         return CompOrNull<MobWaryComponent>(uid)?.State ?? MobWaryState.Calm;
+    }
+
+    /// <summary>
+    /// The wary state the mob's tree acts on: an attack command outranks watching and backing off, so it reads calm then,
+    /// and a fight stays a fight. Changes nothing.
+    /// </summary>
+    public MobWaryState GetActingState(EntityUid uid)
+    {
+        var state = GetState(uid);
+        return state is MobWaryState.Uneasy or MobWaryState.Hold && _commands.Kind(uid) == MobCommandKind.Attack
+            ? MobWaryState.Calm
+            : state;
     }
 
     /// <summary>Whether the wary mob is running from its threat: its morale flees while this holds.</summary>
@@ -308,6 +323,16 @@ public sealed partial class MobWarySystem : EntitySystem
         _targets.Clear();
         _aggro.GetTargets(uid, WaryAggro, _targets);
         return _targets.Count > 0 ? _targets[0] : null;
+    }
+
+    private void OnTraitsRemoved(Entity<MobWaryComponent> ent, ref MobTraitsRemovedEvent args)
+    {
+        Reset(ent);
+    }
+
+    private void OnStandDown(Entity<MobWaryComponent> ent, ref MobStandDownEvent args)
+    {
+        Reset(ent);
     }
 
     /// <summary>Returns the mob to calm and drops the aggro it took.</summary>

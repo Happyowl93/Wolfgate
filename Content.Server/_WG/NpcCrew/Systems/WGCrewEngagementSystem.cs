@@ -1,12 +1,14 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Shared._WG.NpcCrew;
+using Robust.Shared.Player;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// The crew's answers to numob's engagement questions: whether a crewman may start a fight
-/// (<see cref="MobMayFightEvent"/>) and whether his ship lets an attacker off (<see cref="MobForgiveAttackerEvent"/>).
+/// (<see cref="MobMayFightEvent"/>), whether his ship lets an attacker off (<see cref="MobForgiveAttackerEvent"/>) and
+/// who keeps his grudge: numob's (<see cref="WGCrewSystem.Remember"/>), never upstream retaliation's memory
+/// (<see cref="MobRetaliateEvent"/>).
 /// </summary>
 public sealed class WGCrewEngagementSystem : EntitySystem
 {
@@ -20,15 +22,16 @@ public sealed class WGCrewEngagementSystem : EntitySystem
 
         SubscribeLocalEvent<MobMayFightEvent>(OnMayFight);
         SubscribeLocalEvent<MobForgiveAttackerEvent>(OnForgive);
+        SubscribeLocalEvent<MobRetaliateEvent>(OnRetaliate);
     }
 
     /// <summary>Never-crew never fight; the rest only at a live threat that security flagged or that provoked him.</summary>
     private void OnMayFight(ref MobMayFightEvent ev)
     {
-        if (!TryComp<WGCrewComponent>(ev.Mob, out var crew))
+        if (!HasComp<WGCrewComponent>(ev.Mob))
             return;
 
-        ev.Allowed = crew.Engagement != WGCrewEngagement.Never
+        ev.Allowed = _crew.GetEngagement(ev.Mob) != MobEngagement.Never
                      && _weapons.HasLiveThreat(ev.Mob)
                      && (_security.HasThreat(ev.Mob) || _weapons.Provoked(ev.Mob));
     }
@@ -37,5 +40,15 @@ public sealed class WGCrewEngagementSystem : EntitySystem
     {
         if (!ev.Forgiven && HasComp<WGCrewComponent>(ev.Mob) && _crew.Forgives(ev.Mob, ev.Attacker))
             ev.Forgiven = true;
+    }
+
+    /// <summary>A crewman run by the AI holds his grudge in numob, whoever hurt or disarmed him.</summary>
+    private void OnRetaliate(ref MobRetaliateEvent ev)
+    {
+        if (ev.Handled || !HasComp<WGCrewComponent>(ev.Mob) || HasComp<ActorComponent>(ev.Mob))
+            return;
+
+        _crew.Remember(ev.Mob, ev.Attacker);
+        ev.Handled = true;
     }
 }

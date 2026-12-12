@@ -7,7 +7,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobHostileClosePrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobSensesSystem _senses = default!;
 
     /// <summary>Met instead when no hostile is that close.</summary>
@@ -17,7 +17,7 @@ public sealed partial class MobHostileClosePrecondition : HTNPrecondition, INumo
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
@@ -26,7 +26,7 @@ public sealed partial class MobHostileClosePrecondition : HTNPrecondition, INumo
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var met = _entManager.TryGetComponent<MobKeepDistanceComponent>(owner, out var keep)
             && _senses.Sense(owner) is { Hostile: not null } senses
-            && senses.HostileDistance <= _ai.KeepDistance(owner, keep);
+            && senses.HostileDistance <= _combat.KeepDistance(owner, keep);
         return met != Invert;
     }
 

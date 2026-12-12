@@ -112,6 +112,9 @@ public sealed partial class MobSensesSystem
 
     private const float WallEdge = 0.35f;
 
+    /// <summary>Wall rays the running sense pass may still cast for its fire line checks; below zero outside one.</summary>
+    private int _fireLineRays = -1;
+
     /// <summary>Whether an ally blocks a shot, with the mob's aim settings, or the defaults when it has none.</summary>
     public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f)
     {
@@ -224,9 +227,18 @@ public sealed partial class MobSensesSystem
         return WallOnRay(uid, from, offset + side) && WallOnRay(uid, from, offset - side);
     }
 
-    /// <summary>Whether something other than a creature or an active low cover piece blocks the ray.</summary>
+    /// <summary>
+    /// Whether something other than a creature or an active low cover piece blocks the ray. With a sense pass's ray
+    /// budget spent it casts none and finds no wall, so the ally counts as exposed.
+    /// </summary>
     private bool WallOnRay(EntityUid uid, MapCoordinates from, Vector2 offset)
     {
+        if (_fireLineRays == 0)
+            return false;
+
+        if (_fireLineRays > 0)
+            _fireLineRays--;
+
         var distance = offset.Length();
         var ray = new CollisionRay(from.Position, offset / distance, (int) CollisionGroup.BulletImpassable);
         foreach (var hit in _physics.IntersectRay(from.MapId, ray, distance, uid, false))

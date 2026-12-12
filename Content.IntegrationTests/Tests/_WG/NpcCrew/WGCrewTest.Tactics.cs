@@ -48,21 +48,22 @@ public sealed partial class WGCrewTest
             Assert.That(WGCrewSkills.Of(WGCrewSkill.Veteran).DamageTaken, Is.EqualTo(1f));
             Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).DamageTaken, Is.EqualTo(1f));
 
-            var green = WGCrewSkills.Of(WGCrewSkill.Green);
-            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Green).Enabled || green.Throws
+            // Grenades are each level's MobGrenade trait values.
+            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Green).Enabled
+                || SkillTrait<MobGrenadeComponent>(WGCrewSkill.Green).Enabled
                 || SkillTrait<MobItemUseComponent>(WGCrewSkill.Green).Treats, Is.False,
                 "Greens fight as before.");
-            var regular = WGCrewSkills.Of(WGCrewSkill.Regular);
-            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Regular).Enabled && regular.Throws, Is.True);
+            var regular = SkillTrait<MobGrenadeComponent>(WGCrewSkill.Regular);
+            Assert.That(SkillTrait<MobOverwatchComponent>(WGCrewSkill.Regular).Enabled && regular.Enabled, Is.True);
             Assert.That(regular.CookTime, Is.Zero);
             Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Regular).Hunters, Is.EqualTo(1));
-            var veteran = WGCrewSkills.Of(WGCrewSkill.Veteran);
+            var veteran = SkillTrait<MobGrenadeComponent>(WGCrewSkill.Veteran);
             Assert.That(SkillTrait<MobItemUseComponent>(WGCrewSkill.Veteran).Treats, Is.True);
             Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Veteran).Hunters, Is.EqualTo(2));
             Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Green).Rallies, Is.False);
             Assert.That(SkillTrait<MobSquadComponent>(WGCrewSkill.Regular).Rallies && SkillTrait<MobSquadComponent>(WGCrewSkill.Veteran).Rallies
                 && SkillTrait<MobSquadComponent>(WGCrewSkill.Elite).Rallies, Is.True);
-            Assert.That(WGCrewSkills.Of(WGCrewSkill.Elite).CookTime, Is.GreaterThan(veteran.CookTime));
+            Assert.That(SkillTrait<MobGrenadeComponent>(WGCrewSkill.Elite).CookTime, Is.GreaterThan(veteran.CookTime));
 
             var crew = new WGCrewComponent { Skill = WGCrewSkill.Green, SkillOffset = -1 };
             Assert.That(WGCrewSkills.Effective(crew), Is.EqualTo(WGCrewSkill.Green));
@@ -72,7 +73,7 @@ public sealed partial class WGCrewTest
             crew.Skill = WGCrewSkill.Regular;
             crew.SkillOffset = 1;
             Assert.That(WGCrewSkills.Effective(crew), Is.EqualTo(WGCrewSkill.Veteran));
-            Assert.That(WGCrewSkills.Of(crew), Is.EqualTo(veteran));
+            Assert.That(WGCrewSkills.Of(crew), Is.EqualTo(WGCrewSkills.Of(WGCrewSkill.Veteran)));
         });
         await Task.CompletedTask;
     }

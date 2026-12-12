@@ -41,7 +41,8 @@ public record struct MobGrenadeTargetsEvent(MobGrenadeRules Rules, EntityUid? Pr
 
 /// <summary>
 /// Raised on a thrower for each living mob near a throw, to ask whether the blast must spare it. Unhandled, it spares
-/// everyone not hostile to the thrower.
+/// everyone not hostile to the thrower. Either way a mob already down is not spared by a thrower whose
+/// <see cref="MobGrenadeComponent.SpareDowned"/> is off.
 /// </summary>
 [ByRefEvent]
 public record struct MobGrenadeSpareEvent(EntityUid Other, bool Spare = false, bool Handled = false);

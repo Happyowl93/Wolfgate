@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Mobs.Systems;
@@ -368,7 +369,7 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
                 continue;
             }
             if (xform.GridUid != grid || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid)
-                || crew.Engagement == WGCrewEngagement.Never
+                || _crew.GetEngagement(uid) == MobEngagement.Never
                 || !TryComp<HTNComponent>(uid, out var htn) || !htn.Enabled)
                 continue;
 

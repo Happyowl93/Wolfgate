@@ -9,6 +9,7 @@ using Content.Server._WG.Encounters.Components;
 using Content.Server._WG.Encounters.Systems;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.NpcDialogue;
 using Content.Server._WG.NpcDialogue.Components;
 using Content.Server._WG.NpcDialogue.Systems;
@@ -226,7 +227,7 @@ public sealed class WGNpcDialogueTest : InteractionTest
             Assert.That(crew, Is.Not.Empty);
             foreach (var (uid, member) in crew)
             {
-                Assert.That(member.Engagement, Is.EqualTo(WGCrewEngagement.Never), $"{SEntMan.ToPrettyString(uid)} stands down.");
+                Assert.That(Server.System<WGCrewSystem>().GetEngagement(uid), Is.EqualTo(MobEngagement.Never), $"{SEntMan.ToPrettyString(uid)} stands down.");
                 Assert.That(member.Duty, Is.Not.EqualTo(WGCrewDuties.Gunnery), "Nobody stays on the guns.");
                 Assert.That(SEntMan.HasComponent<PacifiedComponent>(uid), Is.True);
                 Assert.That(commands.Kind(uid), Is.EqualTo(MobCommandKind.StandDown), $"{SEntMan.ToPrettyString(uid)} has no stand-down order.");
@@ -251,7 +252,7 @@ public sealed class WGNpcDialogueTest : InteractionTest
             Assert.That(SEntMan.HasComponent<WGCrewSurrenderedComponent>(ship.Grid), Is.False);
             foreach (var (uid, member) in Crew(ship))
             {
-                Assert.That(member.Engagement, Is.Not.EqualTo(WGCrewEngagement.Never), $"{SEntMan.ToPrettyString(uid)} fights again.");
+                Assert.That(Server.System<WGCrewSystem>().GetEngagement(uid), Is.Not.EqualTo(MobEngagement.Never), $"{SEntMan.ToPrettyString(uid)} fights again.");
                 Assert.That(SEntMan.HasComponent<PacifiedComponent>(uid), Is.False);
                 Assert.That(SEntMan.HasComponent<WGSurrenderedCrewComponent>(uid), Is.False);
                 Assert.That(Server.System<MobCommandSystem>().Kind(uid), Is.EqualTo(MobCommandKind.None), "the stand-down order outlived the surrender");

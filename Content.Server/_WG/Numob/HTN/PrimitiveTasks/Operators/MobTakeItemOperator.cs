@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Shared.Hands.EntitySystems;
@@ -18,7 +19,7 @@ public sealed partial class MobTakeItemOperator : MobOperator
 
     /// <summary>Blackboard key of the item to take.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>How close, in tiles, the mob has to stand to an item it doesn't carry.</summary>
     [DataField]

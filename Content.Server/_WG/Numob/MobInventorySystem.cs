@@ -75,12 +75,20 @@ public sealed partial class MobInventorySystem : EntitySystem
 
         SubscribeLocalEvent<MobInventoryComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<MobInventoryComponent, MobStateChangedEvent>(OnMobStateChanged);
+        SubscribeLocalEvent<MobInventoryComponent, MobActivatedEvent>(OnActivated);
         SubscribeLocalEvent<CartridgeAmmoComponent, MobItemCandidateEvent>(OnCartridgeCandidate);
         SubscribeLocalEvent<BallisticAmmoProviderComponent, MobItemCandidateEvent>(OnBallisticCandidate);
         SubscribeLocalEvent<GunComponent, MobItemCandidateEvent>(OnGunCandidate);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
 
         LoadKits();
+    }
+
+    /// <summary>A kit mob numob takes for the first time swaps its built-in gun for its kit gun.</summary>
+    private void OnActivated(Entity<MobInventoryComponent> ent, ref MobActivatedEvent args)
+    {
+        if (args.First)
+            Rearm(ent);
     }
 
     public override void Update(float frameTime)

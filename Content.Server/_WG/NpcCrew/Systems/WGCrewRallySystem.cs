@@ -2,38 +2,28 @@ using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
-using Content.Server.NPC.Components;
-using Content.Server.NPC.HTN;
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Construction.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.NPC.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
-/// Turns a whole crew on whoever downs one of them or tampers with their ship, however far off the rest are. Every
-/// crewman aboard who may fight, pilot and gunners included, is told of him through numob
-/// (<see cref="MobSensesSystem.Report"/>) and remembers him as an attacker. A crewman merely hit needs nothing here:
-/// numob's ally alerts and radio pass his attacker on.
+/// Turns a whole crew on whoever downs one of them or tampers with their ship, however far off the rest are: the crew's
+/// alarm (<see cref="WGCrewSystem.AnswerAttack"/>) with the helm and the guns included.
 /// </summary>
 public sealed partial class WGCrewRallySystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobStateSystem _mobs = default!;
-    [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewSystem _crew = default!;
-    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private NumobSystem _numob = default!;
-
-    /// <summary>The <see cref="MobAggroSystem"/> owner of the hostility a rally gives a crewman with no attack memory.</summary>
-    public const string AggroOwner = "crew-rally";
 
     /// <summary>How long one person tampering with one ship counts as one act.</summary>
     private static readonly TimeSpan TamperSpacing = TimeSpan.FromSeconds(2);
@@ -64,7 +54,8 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         if (culprit is { } who && (who == args.Mob || !HasComp<MobStateComponent>(who) || _crew.SameCrew(args.Mob, who)))
             culprit = null;
 
-        Rally(grid, crew.Group, culprit);
+        if (culprit is { } target)
+            _crew.AnswerAttack(grid, crew.Group, target, stations: true);
     }
 
     private void OnToolUse(EntityUid uid, ConstructionComponent component, ConstructionToolUseStartedEvent args)
@@ -118,41 +109,10 @@ public sealed partial class WGCrewRallySystem : EntitySystem
         Prune(now);
         _tampered[key] = now + TamperSpacing;
         foreach (var group in _groups)
-            Rally(grid, group, culprit);
+            _crew.AnswerAttack(grid, group, culprit, stations: true);
 
         var ev = new WGCrewShipTamperedEvent(grid, culprit);
         RaiseLocalEvent(ref ev);
-    }
-
-    /// <summary>Tells every crewman of a ship who may fight of the culprit, with an alert where he stands.</summary>
-    public void Rally(EntityUid grid, string group, EntityUid? culprit)
-    {
-        if (culprit is not { } target || TerminatingOrDeleted(target) || !_mobs.IsAlive(target))
-            return;
-
-        var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
-        while (query.MoveNext(out var uid, out var crew, out _))
-        {
-            if (uid == target || crew.Group != group || crew.Engagement == WGCrewEngagement.Never
-                || HasComp<ActorComponent>(uid) || !_mobs.IsAlive(uid) || _crew.HomeGrid(uid, crew) != grid)
-                continue;
-
-            _senses.Report(uid, target, alert: true);
-            Remember(uid, target);
-            _senses.Rethink(uid);
-        }
-    }
-
-    /// <summary>
-    /// Has a crewman remember the culprit as his own attacker, so station crew, who answer only their attackers, go
-    /// after him too.
-    /// </summary>
-    private void Remember(EntityUid uid, EntityUid culprit)
-    {
-        if (HasComp<NPCRetaliationComponent>(uid))
-            _crew.Remember(uid, culprit);
-        else if (!_factions.IsEntityFriendly(uid, culprit))
-            _aggro.Claim(uid, culprit, AggroOwner);
     }
 
     private void Prune(TimeSpan now)

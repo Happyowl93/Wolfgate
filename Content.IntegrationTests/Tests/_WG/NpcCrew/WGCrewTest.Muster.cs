@@ -54,7 +54,7 @@ public sealed partial class WGCrewTest
             foreach (var member in standing.Concat(lost).Append(pilot))
                 SetSkill(member, skill);
 
-            Server.System<WGCrewRallySystem>().Rally(deck, group, hostile);
+            Server.System<WGCrewSystem>().AnswerAttack(deck, group, hostile, stations: true);
             var weapons = Server.System<WGCrewWeaponSystem>();
             foreach (var member in standing.Append(pilot))
             {

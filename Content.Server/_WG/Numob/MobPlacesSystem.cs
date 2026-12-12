@@ -92,6 +92,17 @@ public sealed class MobPlacesSystem : EntitySystem
         return place.IsValid();
     }
 
+    /// <summary>Every place of the kind on the mob's grid, or else its leash's home grid, from the cached list.</summary>
+    public IReadOnlyList<EntityUid> PlacesFor(EntityUid mob, ProtoId<MobPlaceKindPrototype> kind)
+    {
+        var grid = Transform(mob).GridUid ?? CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
+        if (grid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var gridComp)
+            || !_proto.TryIndex(kind, out var prototype))
+            return Array.Empty<EntityUid>();
+
+        return Places((gridUid, gridComp), prototype);
+    }
+
     /// <summary>Every place of the kind on the grid, from the cached list.</summary>
     public IReadOnlyList<EntityUid> Places(Entity<MapGridComponent> grid, MobPlaceKindPrototype kind)
     {
@@ -107,10 +118,11 @@ public sealed class MobPlacesSystem : EntitySystem
         if (kind.Whitelist != null)
         {
             _found.Clear();
-            _lookup.GetLocalEntitiesIntersecting(grid.Owner, grid.Comp.LocalAABB, _found, LookupFlags.Static);
+            _lookup.GetLocalEntitiesIntersecting(grid.Owner, grid.Comp.LocalAABB, _found,
+                kind.Loose ? LookupFlags.Static | LookupFlags.Dynamic : LookupFlags.Static);
             foreach (var uid in _found)
             {
-                if (_whitelist.IsValid(kind.Whitelist, uid))
+                if (_whitelist.IsValid(kind.Whitelist, uid) && !_whitelist.IsWhitelistPass(kind.Blacklist, uid))
                     list.Entities.Add(uid);
             }
         }
@@ -118,7 +130,8 @@ public sealed class MobPlacesSystem : EntitySystem
         var marked = EntityQueryEnumerator<MobPlaceComponent, TransformComponent>();
         while (marked.MoveNext(out var uid, out var mark, out var xform))
         {
-            if (xform.GridUid == grid.Owner && mark.Kinds.Contains(kind.ID) && !list.Entities.Contains(uid))
+            if (xform.GridUid == grid.Owner && mark.Kinds.Contains(kind.ID) && !list.Entities.Contains(uid)
+                && !_whitelist.IsWhitelistPass(kind.Blacklist, uid))
                 list.Entities.Add(uid);
         }
 

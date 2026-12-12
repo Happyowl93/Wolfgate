@@ -71,13 +71,21 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public bool? OriginalNavInteract;
 
-    /// <summary>Until when a built-in shot's line to <see cref="FireLineClearTarget"/> counts as clear of allies.</summary>
+    /// <summary>Set when a mob without senses should replan at once (<c>MobSensesSystem.Rethink</c>); a mob with senses keeps its own.</summary>
     [ViewVariables]
-    public TimeSpan FireLineClearUntil;
+    public bool Rethink;
 
-    /// <summary>The target the clear line was checked against.</summary>
+    /// <summary>Beyond this distance from every living player on its map the mob plans and senses less often. Zero or less turns it off.</summary>
+    [DataField]
+    public float FarRange = 20f;
+
+    /// <summary>How many plan cooldowns a mob beyond <see cref="FarRange"/> and out of contact waits between replans.</summary>
+    [DataField]
+    public float FarPlanScale = 2f;
+
+    /// <summary>Whether the running plan job's replan wait was already looked at for <see cref="FarPlanScale"/>.</summary>
     [ViewVariables]
-    public EntityUid? FireLineClearTarget;
+    public bool PlanStretched;
 
     /// <summary>Ring buffer of the mob's latest decisions.</summary>
     [ViewVariables]

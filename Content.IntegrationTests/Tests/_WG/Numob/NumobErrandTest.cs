@@ -87,7 +87,9 @@ public sealed class NumobErrandTest
             var grid = map.Grid.Owner;
             var tile = new Vector2i(2, 0);
 
-            errands.ClaimTile(first, grid, tile, TimeSpan.FromSeconds(6));
+            Assert.That(errands.TryClaimTile(first, grid, tile, TimeSpan.FromSeconds(6)));
+            Assert.That(errands.TryClaimTile(second, grid, tile, TimeSpan.FromSeconds(6)), Is.False,
+                "a live tile claim was taken over");
             Assert.That(errands.TileClaimedByOther(second, grid, tile), "another mob's cover tile read as free");
             Assert.That(errands.TileClaimedByOther(first, grid, tile), Is.False, "a mob was kept off its own tile");
 
@@ -110,6 +112,48 @@ public sealed class NumobErrandTest
             numob.Log(first, MobDecisionKind.Patrol);
             Assert.That(ai.Counts.GetValueOrDefault("WGTestDecision"), Is.EqualTo(1), "a named decision was not counted");
             Assert.That(ai.Counts.GetValueOrDefault(nameof(MobDecisionKind.Patrol)), Is.EqualTo(1));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A claim carries its purpose, priority and revision: a higher priority takes a thing over, an equal or lower one
+    /// is refused, a lookup by another purpose sees nothing, and a release for an older revision leaves a newer claim.
+    /// </summary>
+    [Test]
+    public async Task ClaimPurposePriorityAndRevisionTest()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.EntMan;
+            var errands = entMan.System<MobErrandSystem>();
+            var sitter = entMan.SpawnEntity("MobCow", map.GridCoords);
+            var pilot = entMan.SpawnEntity("MobCow", map.GridCoords);
+            var chair = entMan.SpawnEntity("Chair", map.GridCoords);
+
+            Assert.That(errands.TryClaim(sitter, chair, MobClaimPurpose.Sitting, 0, revision: 1));
+            Assert.That(errands.Claimant(chair, MobClaimPurpose.Sitting), Is.EqualTo(sitter));
+            Assert.That(errands.Claimant(chair, MobClaimPurpose.Treatment), Is.Null, "a claim answered for another purpose");
+            Assert.That(errands.ClaimedByOther(pilot, chair, 30), Is.False, "a lower claim held off a higher one");
+
+            Assert.That(errands.TryClaim(pilot, chair, MobClaimPurpose.Sitting, 30, revision: 2));
+            Assert.That(errands.Claimant(chair), Is.EqualTo(pilot), "a higher priority did not take the chair over");
+            Assert.That(errands.TryClaim(sitter, chair, MobClaimPurpose.Sitting, 30), Is.False,
+                "an equal priority took a live claim over");
+
+            errands.Release(pilot, chair, 1);
+            Assert.That(errands.Claimant(chair), Is.EqualTo(pilot), "a release for an older revision dropped the newer claim");
+            errands.Release(pilot, chair, 2);
+            Assert.That(errands.Claimant(chair), Is.Null);
+
+            errands.TryClaim(sitter, chair, MobClaimPurpose.Sitting);
+            entMan.DeleteEntity(sitter);
+            Assert.That(errands.Claimant(chair), Is.Null, "a deleted mob's claim still stood");
         });
 
         await pair.CleanReturnAsync();

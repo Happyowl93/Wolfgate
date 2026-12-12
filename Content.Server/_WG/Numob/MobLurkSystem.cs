@@ -1,5 +1,8 @@
+using Content.Server.NPC.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -10,6 +13,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobLurkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobSensesSystem _senses = default!;
@@ -18,11 +22,32 @@ public sealed partial class MobLurkSystem : EntitySystem
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
 
+    private readonly HashSet<Entity<MobStateComponent>> _nearby = new();
+
     public override void Initialize()
     {
         base.Initialize();
 
         SubscribeLocalEvent<MobLurkComponent, DamageChangedEvent>(OnDamageChanged);
+
+        // Decides on what the sense pass just saw, before the NPCs plan on it.
+        UpdatesAfter.Add(typeof(MobSensesSystem));
+        UpdatesBefore.Add(typeof(NPCSystem));
+    }
+
+    /// <summary>Re-decides each awake lurker's lurk once per sense interval, so the precondition only reads it.</summary>
+    public override void Update(float frameTime)
+    {
+        if (!_ai.Running)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<MobLurkComponent, ActiveNPCComponent, NumobComponent>();
+        while (query.MoveNext(out var uid, out var lurk, out _, out var ai))
+        {
+            if (ai.Live && now >= lurk.NextCheck)
+                Reassess((uid, lurk), now);
+        }
     }
 
     private void OnDamageChanged(Entity<MobLurkComponent> ent, ref DamageChangedEvent args)
@@ -31,20 +56,24 @@ public sealed partial class MobLurkSystem : EntitySystem
             ent.Comp.HurtUntil = _timing.CurTime + ent.Comp.Patience;
     }
 
-    /// <summary>Whether the mob lurks, re-checked once per sense interval.</summary>
+    /// <summary>Whether the mob lurks, as the update last decided. Reading it changes nothing.</summary>
     public bool ShouldLurk(EntityUid uid)
     {
-        if (!TryComp<MobLurkComponent>(uid, out var lurk))
-            return false;
+        return TryComp<MobLurkComponent>(uid, out var lurk) && lurk.Lurking;
+    }
 
-        var now = _timing.CurTime;
-        if (now < lurk.NextCheck)
-            return lurk.Lurking;
+    /// <summary>Decides now whether the mob keeps lurking, committing it when a limit is hit, and returns the answer.</summary>
+    public bool Reassess(EntityUid uid)
+    {
+        return TryComp<MobLurkComponent>(uid, out var lurk) && Reassess((uid, lurk), _timing.CurTime);
+    }
 
-        var senses = _senses.Sense(uid);
-        lurk.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
-        lurk.Lurking = Evaluate((uid, lurk), senses, now);
-        return lurk.Lurking;
+    private bool Reassess(Entity<MobLurkComponent> ent, TimeSpan now)
+    {
+        var senses = _senses.Sense(ent);
+        ent.Comp.NextCheck = now + (senses?.SenseInterval ?? DefaultInterval);
+        ent.Comp.Lurking = Evaluate(ent, senses, now);
+        return ent.Comp.Lurking;
     }
 
     /// <summary>Gets the position the mob lurks from, when it lurks.</summary>
@@ -138,13 +167,15 @@ public sealed partial class MobLurkSystem : EntitySystem
         if (!_groups.TryGetKey(uid, out var key))
             return false;
 
-        foreach (var other in _groups.Members(key))
+        // Mobs near the target, not the whole group: every planet mob of one faction is one group.
+        _nearby.Clear();
+        _lookup.GetEntitiesInRange(target, range, _nearby);
+        foreach (var other in _nearby)
         {
-            if (other == uid || !_mobState.IsAlive(other))
-                continue;
-
-            var at = _transform.GetMapCoordinates(other);
-            if (at.MapId == target.MapId && (at.Position - target.Position).Length() <= range)
+            if (other.Owner != uid
+                && _mobState.IsAlive(other, other.Comp)
+                && _groups.TryGetKey(other, out var theirs)
+                && theirs == key)
                 return true;
         }
 

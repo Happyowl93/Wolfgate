@@ -21,6 +21,7 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
 {
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewFriendlyFireSystem _friendlyFire = default!;
+    [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
 
     private EntityQuery<WGCrewComponent> _crewQuery;
@@ -41,17 +42,26 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
         SubscribeLocalEvent<MobJudgeHostileEvent>(OnJudgeHostile);
     }
 
-    /// <summary>The crewman's effective skill is one of numob's tuning traits.</summary>
+    /// <summary>
+    /// The crewman's effective skill is one of numob's tuning traits; one who never fights also panics at an alarm
+    /// (<see cref="WGCrewSystem.ShelterTrait"/>).
+    /// </summary>
     private void OnCollectTraits(Entity<WGCrewComponent> ent, ref MobCollectTraitsEvent args)
     {
         args.Traits.Add(WGCrewSkills.Of(ent.Comp).Trait);
+        if (_crew.GetEngagement(ent) == MobEngagement.Never)
+            args.Traits.Add(WGCrewSystem.ShelterTrait);
     }
 
-    /// <summary>Ammunition that never runs out (<see cref="WGCrewComponent.InfiniteAmmo"/>) is his kit, not a trait.</summary>
+    /// <summary>
+    /// Ammunition that never runs out (<see cref="WGCrewComponent.InfiniteAmmo"/>) is his kit, not a trait. His post is
+    /// his leash home again, as new traits may have replaced the leash.
+    /// </summary>
     private void OnTraitsApplied(Entity<WGCrewComponent> ent, ref MobTraitsAppliedEvent args)
     {
         if (TryComp<MobInventoryComponent>(ent, out var inventory))
             inventory.Bottomless = ent.Comp.InfiniteAmmo;
+        _crew.SyncHome(ent, ent.Comp);
     }
 
     /// <summary>Prefix that keeps a crew's group name apart from the faction names other mobs group by.</summary>

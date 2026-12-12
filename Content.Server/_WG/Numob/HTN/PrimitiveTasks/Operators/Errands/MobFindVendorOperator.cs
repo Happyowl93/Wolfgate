@@ -1,3 +1,4 @@
+using Content.Server.Medical.Components;
 using Content.Server.Nutrition.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.VendingMachines;
@@ -15,6 +16,9 @@ public enum MobVendKind : byte
     /// <summary>Food that needs no utensil.</summary>
     Snack,
     Drink,
+
+    /// <summary>Something that heals, from a medical store.</summary>
+    Medicine,
 }
 
 /// <summary>Find a working vending machine and pick an item in stock.</summary>
@@ -87,6 +91,7 @@ public sealed partial class MobFindVendorOperator : MobFindOperator
         {
             MobVendKind.Snack => proto.TryGetComponent<FoodComponent>(out var food, _factory) && !food.UtensilRequired,
             MobVendKind.Drink => proto.TryGetComponent<DrinkComponent>(out _, _factory),
+            MobVendKind.Medicine => proto.TryGetComponent<HealingComponent>(out _, _factory),
             _ => false,
         };
     }

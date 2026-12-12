@@ -1,7 +1,9 @@
 using System.Linq;
 using System.Text;
 using Content.Server.Administration.Managers;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared._WG.Numob;
 using Content.Shared.Administration;
 using Content.Shared.NPC;
@@ -16,7 +18,7 @@ namespace Content.Server._WG.Numob;
 
 /// <summary>
 /// Builds the one text readout of a mob's AI state, and sends subscribed admins the readout of each mob near them. The
-/// <c>numob</c> command prints the same readout.
+/// <c>numob</c> command prints the same readout, and with <c>why</c> records how the plans of one mob are chosen and end.
 /// </summary>
 public sealed partial class NumobDebugSystem : EntitySystem
 {
@@ -32,12 +34,16 @@ public sealed partial class NumobDebugSystem : EntitySystem
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobMoraleSystem _moraleSystem = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSquadSystem _squadSystem = default!;
     [Dependency] private SharedGunSystem _gun = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobEvaSystem _eva = default!;
+    [Dependency] private MobHazardSystem _hazard = default!;
 
     private const float Range = 20f;
     private const int Lines = 5;
+    private const int WatchRecords = 8;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.5);
 
     private readonly HashSet<ICommonSession> _subscribers = new();
@@ -45,7 +51,21 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private readonly HashSet<Entity<NumobComponent>> _mobs = new();
     private readonly StringBuilder _text = new();
     private readonly List<string> _path = new();
+    private readonly StringBuilder _why = new();
+    private readonly StringBuilder _record = new();
+    private readonly Dictionary<EntityUid, PlanWatch> _watched = new();
+    private readonly List<EntityUid> _unwatch = new();
+    private readonly List<(string Compound, int Branch)> _running = new();
+    private readonly List<(string Compound, int Branch, int Parent)> _nodes = new();
+    private readonly Queue<(HTNTask Task, int Parent)> _queue = new();
     private TimeSpan _next;
+
+    /// <summary>A mob whose plans are recorded, the plan last seen and what was recorded, newest last.</summary>
+    private sealed class PlanWatch
+    {
+        public HTNPlan? Plan;
+        public readonly List<string> Records = new();
+    }
 
     public override void Initialize()
     {
@@ -63,6 +83,9 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
     public override void Update(float frameTime)
     {
+        if (_watched.Count > 0)
+            WatchPlans();
+
         if (_subscribers.Count == 0 || _timing.CurTime < _next)
             return;
 
@@ -161,8 +184,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 AppendLine(Loc.GetString("numob-debug-no-path"));
         }
 
-        if (_jobs.TryGetActiveJob(mob, out var job, out var stage))
-            AppendLine(Loc.GetString("numob-debug-job", ("job", job.JobName), ("stage", stage), ("priority", job.Priority)));
+        AppendJob(mob);
 
         if (_board.OnBreak(mob))
             AppendLine(Loc.GetString("numob-debug-break"));
@@ -227,7 +249,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 ("name", Name(gun.Owner)),
                 ("count", count.Count),
                 ("capacity", count.Capacity),
-                ("class", _ai.GetGunClass(gun.Owner).ToString())));
+                ("class", _combat.GetGunClass(gun.Owner).ToString())));
 
             if (_inventory.IsDry(mob, false))
                 _text.Append(' ').Append(Loc.GetString("numob-debug-dry"));
@@ -235,6 +257,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
             if (_aim.IsBlocked(mob))
                 _text.Append(' ').Append(Loc.GetString("numob-debug-blocked"));
         }
+
+        AppendBody(mob, now);
 
         if (TryComp<MobCoverComponent>(mob, out var cover))
         {
@@ -287,7 +311,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
     }
 
     /// <summary>
-    /// Appends the path of compound tasks the mob's plan runs through, down to its current operator, or its root task
+    /// Appends the path of compound tasks the mob's running task sits under, down to its operator, or its root task
     /// while it has no plan.
     /// </summary>
     private void AppendPlan(EntityUid mob)
@@ -295,38 +319,346 @@ public sealed partial class NumobDebugSystem : EntitySystem
         if (!TryComp<HTNComponent>(mob, out var htn))
             return;
 
-        _path.Clear();
-        var compound = htn.RootTask.Task;
-        if (htn.Plan is not { } plan)
+        if (htn.Plan is not { } plan || plan.Index >= plan.Tasks.Count)
         {
-            AppendLine(Loc.GetString("numob-debug-doing", ("task", Short(compound))));
+            AppendLine(Loc.GetString("numob-debug-doing", ("task", Short(htn.RootTask.Task))));
             return;
         }
 
-        foreach (var index in plan.BranchTraversalRecord)
+        // The root is the family's own; the path starts below it.
+        _path.Clear();
+        if (RunningPath(htn, plan))
         {
-            if (!_proto.TryIndex<HTNCompoundPrototype>(compound, out var proto) || index >= proto.Branches.Count)
-                break;
-
-            string? next = null;
-            foreach (var task in proto.Branches[index].Tasks)
+            for (var i = 1; i < _running.Count; i++)
             {
-                if (task is not HTNCompoundTask nested)
-                    continue;
-
-                next = nested.Task;
-                break;
+                _path.Add(Short(_running[i].Compound));
             }
-
-            if (next == null)
-                break;
-
-            _path.Add(Short(next));
-            compound = next;
         }
 
-        _path.Add(plan.CurrentOperator.GetType().Name.Replace("Operator", string.Empty));
+        _path.Add(OperatorName(plan.CurrentOperator));
         AppendLine(Loc.GetString("numob-debug-doing", ("task", string.Join(" > ", _path))));
+    }
+
+    /// <summary>
+    /// Fills <see cref="_running"/> with the compounds from the root down to the plan's running task and the branch
+    /// taken in each, by replaying the planner's decomposition from the plan's branch record. False when the replay
+    /// doesn't match the plan, as after the trees were reloaded.
+    /// </summary>
+    private bool RunningPath(HTNComponent htn, HTNPlan plan)
+    {
+        _running.Clear();
+        _nodes.Clear();
+        _queue.Clear();
+        _queue.Enqueue((htn.RootTask, -1));
+        var record = 0;
+        var primitive = 0;
+        var running = -1;
+
+        while (_queue.TryDequeue(out var entry))
+        {
+            if (entry.Task is HTNCompoundTask compound)
+            {
+                if (record >= plan.BranchTraversalRecord.Count
+                    || !_proto.TryIndex<HTNCompoundPrototype>(compound.Task, out var proto)
+                    || plan.BranchTraversalRecord[record] >= proto.Branches.Count)
+                    return false;
+
+                var branch = plan.BranchTraversalRecord[record++];
+                _nodes.Add((compound.Task, branch, entry.Parent));
+                foreach (var task in proto.Branches[branch].Tasks)
+                {
+                    _queue.Enqueue((task, _nodes.Count - 1));
+                }
+            }
+            else if (entry.Task is HTNPrimitiveTask)
+            {
+                if (primitive >= plan.Tasks.Count || !ReferenceEquals(entry.Task, plan.Tasks[primitive]))
+                    return false;
+
+                if (primitive == plan.Index)
+                    running = entry.Parent;
+
+                primitive++;
+            }
+        }
+
+        if (primitive != plan.Tasks.Count || running < 0)
+            return false;
+
+        for (var node = running; node >= 0; node = _nodes[node].Parent)
+        {
+            _running.Add((_nodes[node].Compound, _nodes[node].Branch));
+        }
+
+        _running.Reverse();
+        return true;
+    }
+
+    /// <summary>
+    /// Appends the job the running plan works for, read from its steps' effects, else the mob's highest job under way
+    /// marked as not in the plan.
+    /// </summary>
+    private void AppendJob(EntityUid mob)
+    {
+        string? name = null;
+        string? planned = null;
+        if (TryComp<HTNComponent>(mob, out var htn) && htn.Plan is { } plan)
+        {
+            // MobPickJobGoalOperator and MobJobStepOperator put the job and its step in their effects.
+            foreach (var effects in plan.Effects)
+            {
+                if (effects == null)
+                    continue;
+
+                foreach (var (key, value) in effects)
+                {
+                    if (value is not string text || !key.StartsWith("MobJob", StringComparison.Ordinal))
+                        continue;
+
+                    if (key.EndsWith("Job", StringComparison.Ordinal))
+                        name ??= text;
+                    else if (key.Contains("Stage", StringComparison.Ordinal))
+                        planned ??= text;
+                }
+            }
+        }
+
+        var active = _jobs.TryGetActiveJob(mob, out var top, out var topStage);
+        if (name != null && _jobs.TryGet(name, out var job))
+        {
+            var stage = job.Stage(mob);
+            AppendLine(Loc.GetString("numob-debug-job", ("job", name), ("stage", planned ?? stage), ("priority", job.Priority)));
+            if (planned != null && planned != stage)
+                _text.Append(' ').Append(Loc.GetString("numob-debug-job-moved", ("stage", stage)));
+
+            if (active && !ReferenceEquals(top, job))
+                AppendLine(Loc.GetString("numob-debug-job-other", ("job", top.JobName), ("stage", topStage)));
+        }
+        else if (active)
+        {
+            AppendLine(Loc.GetString("numob-debug-job-waiting", ("job", top.JobName), ("stage", topStage), ("priority", top.Priority)));
+        }
+    }
+
+    /// <summary>Appends the engagement rule, air, hazard, overwatch and drawn weapon state, where they differ from idle.</summary>
+    private void AppendBody(EntityUid mob, TimeSpan now)
+    {
+        if (TryComp<MobRulesComponent>(mob, out var rules) && rules.Engagement != MobEngagement.OnSight)
+            AppendLine(Loc.GetString("numob-debug-rules", ("engagement", rules.Engagement.ToString())));
+
+        if (TryComp<MobEvaComponent>(mob, out var eva))
+        {
+            if (_eva.IsImmune(mob))
+                AppendLine(Loc.GetString("numob-debug-eva-immune"));
+            else if (now < eva.PreparedUntil)
+                AppendLine(Loc.GetString("numob-debug-eva-internals"));
+
+            if (!_eva.IsImmune(mob) && _eva.LowTank((mob, eva)))
+                AppendLine(Loc.GetString("numob-debug-eva-low"));
+        }
+
+        if (TryComp<MobHazardComponent>(mob, out var hazard))
+        {
+            if (now < hazard.HurtUntil)
+            {
+                AppendLine(Loc.GetString("numob-debug-hazard-hurt",
+                    ("seconds", (hazard.HurtUntil - now).TotalSeconds.ToString("F1"))));
+            }
+            else if (_hazard.InHazard((mob, hazard)))
+                AppendLine(Loc.GetString("numob-debug-hazard-on"));
+
+            if (now < hazard.AreaHurtUntil)
+            {
+                AppendLine(Loc.GetString("numob-debug-hazard-area",
+                    ("seconds", (hazard.AreaHurtUntil - now).TotalSeconds.ToString("F0"))));
+            }
+        }
+
+        if (TryComp<MobOverwatchComponent>(mob, out var overwatch) && overwatch.Target is { } covered
+            && Exists(covered) && now < overwatch.Until)
+        {
+            AppendLine(Loc.GetString("numob-debug-overwatch",
+                ("name", Name(covered)),
+                ("seconds", (now - overwatch.Since).TotalSeconds.ToString("F0"))));
+        }
+
+        if (TryComp<MobInventoryComponent>(mob, out var inventory))
+        {
+            if (inventory.Drawn is { } drawn && Exists(drawn))
+            {
+                AppendLine(Loc.GetString("numob-debug-drawn",
+                    ("name", Name(drawn)),
+                    ("slot", inventory.HolsterSlot ?? Loc.GetString("numob-debug-drawn-hand"))));
+            }
+
+            if (now < inventory.ReloadAt)
+            {
+                AppendLine(Loc.GetString("numob-debug-reloading",
+                    ("seconds", (inventory.ReloadAt - now).TotalSeconds.ToString("F1"))));
+            }
+            else if (inventory.EmptySince > TimeSpan.Zero)
+            {
+                AppendLine(Loc.GetString("numob-debug-empty",
+                    ("seconds", (now - inventory.EmptySince).TotalSeconds.ToString("F1"))));
+            }
+        }
+    }
+
+    /// <summary>Whether the mob's plans are being recorded.</summary>
+    public bool IsWatched(EntityUid mob)
+    {
+        return _watched.ContainsKey(mob);
+    }
+
+    /// <summary>Starts or stops recording how the mob's plans are chosen and end. Off for every mob by default.</summary>
+    public void Watch(EntityUid mob, bool watch)
+    {
+        if (!watch)
+            _watched.Remove(mob);
+        else if (!_watched.ContainsKey(mob))
+            _watched[mob] = new PlanWatch { Plan = CompOrNull<HTNComponent>(mob)?.Plan };
+    }
+
+    /// <summary>
+    /// Explains the mob's choice: on the path to its running task, each branch tried before the one taken and the first
+    /// condition that holds it back, checked now against its blackboard; then what was recorded while watched.
+    /// </summary>
+    public string Explain(EntityUid mob)
+    {
+        _why.Clear();
+        if (!TryComp<HTNComponent>(mob, out var htn))
+            return _why.ToString();
+
+        _why.Append(Loc.GetString("numob-debug-why-header"));
+        AppendRejected(_why, htn);
+        if (_watched.TryGetValue(mob, out var watch) && watch.Records.Count > 0)
+        {
+            _why.Append('\n').Append(Loc.GetString("numob-debug-why-recorded"));
+            foreach (var record in watch.Records)
+            {
+                _why.Append('\n').Append(record);
+            }
+        }
+
+        return _why.ToString();
+    }
+
+    /// <summary>Records each watched mob's plan as it changes: how the last one ended, and what the new one passed over.</summary>
+    private void WatchPlans()
+    {
+        foreach (var (uid, watch) in _watched)
+        {
+            if (!TryComp<HTNComponent>(uid, out var htn))
+            {
+                _unwatch.Add(uid);
+                continue;
+            }
+
+            if (htn.Plan == watch.Plan)
+                continue;
+
+            var time = _timing.CurTime.TotalSeconds.ToString("F1");
+            if (watch.Plan is { Tasks.Count: > 0 } ended)
+            {
+                // A plan ran past its last task, gave way to a better one in the same update, or was dropped: a step
+                // failed or something cut it off without a plan to replace it.
+                var reason = ended.Index >= ended.Tasks.Count ? "numob-debug-why-finished"
+                    : htn.Plan != null ? "numob-debug-why-replaced"
+                    : "numob-debug-why-dropped";
+                var at = OperatorName(ended.Tasks[Math.Min(ended.Index, ended.Tasks.Count - 1)].Operator);
+                Record(watch, Loc.GetString(reason, ("time", time), ("task", at)));
+            }
+
+            watch.Plan = htn.Plan;
+            if (htn.Plan == null)
+                continue;
+
+            _record.Clear();
+            _record.Append(Loc.GetString("numob-debug-why-new", ("time", time)));
+            AppendRejected(_record, htn);
+            Record(watch, _record.ToString());
+        }
+
+        foreach (var uid in _unwatch)
+        {
+            _watched.Remove(uid);
+        }
+
+        _unwatch.Clear();
+    }
+
+    private static void Record(PlanWatch watch, string text)
+    {
+        watch.Records.Add(text);
+        if (watch.Records.Count > WatchRecords)
+            watch.Records.RemoveAt(0);
+    }
+
+    /// <summary>
+    /// Appends, for each compound on the path to the running task, the branches before the one taken and why each was
+    /// passed over; with no plan, every branch of the root.
+    /// </summary>
+    private void AppendRejected(StringBuilder text, HTNComponent htn)
+    {
+        if (htn.Plan is not { } plan || plan.Index >= plan.Tasks.Count || !RunningPath(htn, plan))
+        {
+            AppendBranches(text, htn.Blackboard, htn.RootTask.Task, -1);
+            return;
+        }
+
+        foreach (var (compound, branch) in _running)
+        {
+            AppendBranches(text, htn.Blackboard, compound, branch);
+        }
+    }
+
+    /// <summary>Appends why each branch of the compound before <paramref name="chosen"/> was passed over; all of them when it is negative.</summary>
+    private void AppendBranches(StringBuilder text, NPCBlackboard blackboard, string compound, int chosen)
+    {
+        if (!_proto.TryIndex<HTNCompoundPrototype>(compound, out var proto))
+            return;
+
+        var end = chosen < 0 ? proto.Branches.Count : Math.Min(chosen, proto.Branches.Count);
+        for (var i = 0; i < end; i++)
+        {
+            var unmet = FirstUnmet(proto.Branches[i], blackboard);
+            text.Append('\n').Append(unmet == null
+                ? Loc.GetString("numob-debug-why-unplanned", ("compound", Short(compound)), ("branch", i + 1))
+                : Loc.GetString("numob-debug-why-unmet", ("compound", Short(compound)), ("branch", i + 1), ("condition", unmet)));
+        }
+
+        if (chosen >= 0)
+            text.Append('\n').Append(Loc.GetString("numob-debug-why-took", ("compound", Short(compound)), ("branch", chosen + 1)));
+    }
+
+    /// <summary>The first of the branch's own conditions that doesn't hold on the blackboard, by node name, or null.</summary>
+    private string? FirstUnmet(HTNBranch branch, NPCBlackboard blackboard)
+    {
+        foreach (var condition in branch.Preconditions)
+        {
+            var name = condition.GetType().Name.Replace("Precondition", string.Empty);
+            bool met;
+            try
+            {
+                met = condition.IsMet(blackboard);
+            }
+            catch (Exception e)
+            {
+                // Checked outside the planner, a condition may expect planner state; the readout must not break.
+                Log.Debug($"{name} threw outside planning: {e.Message}");
+                met = false;
+            }
+
+            if (!met)
+                return name;
+        }
+
+        return null;
+    }
+
+    private static string OperatorName(HTNOperator op)
+    {
+        return op.GetType().Name.Replace("Operator", string.Empty);
     }
 
     private static string Short(string compound)

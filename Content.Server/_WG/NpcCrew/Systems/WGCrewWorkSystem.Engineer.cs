@@ -122,7 +122,6 @@ public sealed partial class WGCrewWorkSystem
 
         _nextTend = _timing.CurTime + TendInterval;
         ChargeLoops();
-        var shelter = EntityManager.System<WGCrewShelterSystem>();
         var watched = new HashSet<EntityUid>();
         var query = EntityQueryEnumerator<WGCrewEngineerComponent, WGCrewComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out var crew, out var xform))
@@ -135,7 +134,7 @@ public sealed partial class WGCrewWorkSystem
             if (watched.Add(grid))
                 WatchReactors(grid);
 
-            if (_jobs.ContainsKey(uid) || _weapons.HasLiveThreat(uid) || shelter.IsSheltering(uid))
+            if (_jobs.ContainsKey(uid) || _weapons.HasLiveThreat(uid) || _mobJobs.Unsettled(uid))
                 continue;
 
             if (!FindPlantWork(grid, uid, out var machine, out var fuel))
@@ -143,11 +142,11 @@ public sealed partial class WGCrewWorkSystem
 
             // With fuel to fetch the job starts at the stores; a plant that only wants switching on is walked to at once.
             var home = crew.Post ?? xform.Coordinates;
-            _jobs[uid] = new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null, _timing.CurTime)
+            Assign(uid, new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null, _timing.CurTime)
             {
                 Deliver = machine,
                 Returning = fuel == null,
-            };
+            });
         }
     }
 

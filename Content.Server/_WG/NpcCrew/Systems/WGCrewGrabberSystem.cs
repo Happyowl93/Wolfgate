@@ -57,12 +57,14 @@ public sealed partial class WGCrewGrabberSystem : EntitySystem, IMobJob
 
     int IMobJob.Priority => 90;
     string IMobJob.JobName => "Grab";
+    MobJobCategory IMobJob.Category => MobJobCategory.Duty;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => State(mob).ToString();
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGCrewGrabberComponent>(mob)?.Target.Id ?? 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
-        range = null;
+        range = GrabRange;
         return Goal(mob, State(mob) == WGCrewGrabState.Towing, out goal);
     }
 

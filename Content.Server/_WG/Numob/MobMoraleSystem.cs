@@ -24,6 +24,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -328,6 +329,26 @@ public sealed partial class MobMoraleSystem : EntitySystem
     public MobMoraleState GetState(EntityUid uid)
     {
         return TryComp<MobMoraleComponent>(uid, out var morale) ? morale.State : MobMoraleState.Steady;
+    }
+
+    /// <summary>
+    /// The morale state the mob's tree acts on, after the modes that outrank it: an attack command overrides regroup and
+    /// flee, a wary flight's included, and a squad falling back owns the retreat, so regroup leaves it to the squad role.
+    /// Surrender always holds. Changes nothing.
+    /// </summary>
+    public MobMoraleState GetActingState(EntityUid uid)
+    {
+        var state = GetState(uid);
+        if (state is not (MobMoraleState.Regroup or MobMoraleState.Flee))
+            return state;
+
+        if (_commands.Kind(uid) == MobCommandKind.Attack)
+            return MobMoraleState.Steady;
+
+        if (state == MobMoraleState.Regroup && _squad.TryGetGroup(uid, out var group) && group.Retreating)
+            return MobMoraleState.Steady;
+
+        return state;
     }
 
     /// <summary>Recomputes the mob's morale and returns its state, held for at least its minimum time.</summary>

@@ -8,20 +8,20 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobMeleeAllowedPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobSensesSystem _senses = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!_entManager.TryGetComponent<MobKeepDistanceComponent>(owner, out var keep) || !_ai.HasGun(owner))
+        if (!_entManager.TryGetComponent<MobKeepDistanceComponent>(owner, out var keep) || !_combat.HasGun(owner))
             return true;
 
         return _senses.Sense(owner) is { Hostile: not null } senses && senses.HostileDistance <= keep.Distance;

@@ -176,12 +176,8 @@ public sealed partial class WGShipCommandSystem
     /// <summary>Whether the visitor attacked this crewman lately, or is one of its crew's shared alert targets.</summary>
     private bool Attacked(EntityUid crew, EntityUid visitor)
     {
-        if (TryComp<NPCRetaliationComponent>(crew, out var retaliation))
-        {
-            var memories = retaliation.AttackMemories;
-            if (memories.TryGetValue(visitor, out var until) && _timing.CurTime < until)
-                return true;
-        }
+        if (_crew.HasGrudge(crew, visitor))
+            return true;
 
         return TryComp<WGCrewComponent>(crew, out var member)
                && _crew.HomeGrid(crew, member) is { } home

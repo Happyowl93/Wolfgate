@@ -1,22 +1,61 @@
 using System.Numerics;
 using Content.Shared.GameTicking;
+using Content.Shared.Mobs.Systems;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
+/// <summary>What a mob claims a thing for, so a reader can tell care from a passing errand.</summary>
+public enum MobClaimPurpose : byte
+{
+    /// <summary>An errand with no named purpose: a find, a pickup, a haunt spot.</summary>
+    None,
+
+    /// <summary>A patient a medic treats or takes to a bed.</summary>
+    Treatment,
+
+    /// <summary>A seat a mob sits in or walks to.</summary>
+    Sitting,
+
+    /// <summary>A work post or desk a worker serves.</summary>
+    Workplace,
+
+    /// <summary>An appliance, ingredient or dish a cook works with.</summary>
+    Cooking,
+
+    /// <summary>Cargo, loot or fuel a worker carries.</summary>
+    Transport,
+
+    /// <summary>A thing a mob stands at or occupies, such as a console.</summary>
+    Occupancy,
+
+    /// <summary>A patrol point a guard stands at.</summary>
+    Patrol,
+
+    /// <summary>A pest or target a hunter goes after.</summary>
+    Hunt,
+}
+
+/// <summary>Raised on a mob whose claim another mob's higher-priority claim took over, so its plan can be dropped.</summary>
+[ByRefEvent]
+public readonly record struct MobClaimBumpedEvent(EntityUid Target, MobClaimPurpose Purpose, EntityUid By);
+
 /// <summary>
-/// The one claim, reject and retry store for mobs. A thing or a grid tile one mob's plan is going for is claimed; a
-/// thing a mob could not take or use is left alone for a while, by that mob or by every mob; and a search or node that
-/// found nothing is held back for a while per mob. Errand nodes, item searches, cover points, <c>MobOperator</c>
-/// retries and crew chores (seats, puddles, outfits) read and write it.
+/// The one claim, reject and retry store for mobs. A thing or a grid tile one mob's plan is going for is claimed, with
+/// a purpose, a priority a higher claim may take it over at and the assignment revision it was made for; a thing a mob
+/// could not take or use is left alone for a while, by that mob or by every mob; and a search or node that found
+/// nothing is held back for a while per mob. A claim stops counting once its owner is dead, critical, gone or played.
+/// Errand nodes, item searches, cover points, <c>MobOperator</c> retries, jobs and crew chores read and write it.
 /// </summary>
 public sealed class MobErrandSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
 
     private static readonly TimeSpan PruneGap = TimeSpan.FromSeconds(5);
 
-    private readonly Dictionary<EntityUid, (EntityUid Mob, TimeSpan Until)> _claims = new();
+    private readonly Dictionary<EntityUid, ClaimEntry> _claims = new();
     private readonly Dictionary<(EntityUid Grid, Vector2i Tile), (EntityUid Mob, TimeSpan Until)> _tiles = new();
     private readonly Dictionary<EntityUid, TimeSpan> _rejected = new();
     private readonly Dictionary<(EntityUid Mob, EntityUid Target, string Kind), TimeSpan> _rejectedFor = new();
@@ -26,6 +65,9 @@ public sealed class MobErrandSystem : EntitySystem
     private readonly List<(EntityUid, object)> _staleHolds = new();
     private readonly List<(EntityUid, Vector2i)> _staleTiles = new();
     private TimeSpan _nextPrune;
+
+    /// <summary>One mob's claim on a thing.</summary>
+    private readonly record struct ClaimEntry(EntityUid Mob, TimeSpan Until, MobClaimPurpose Purpose, int Priority, int Revision);
 
     public override void Initialize()
     {
@@ -45,16 +87,50 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>Whether another mob's claim on the target still stands.</summary>
     public bool ClaimedByOther(EntityUid mob, EntityUid target)
     {
-        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && _timing.CurTime < claim.Until;
+        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && Live(claim);
+    }
+
+    /// <summary>Whether another mob's claim on the target stands that a claim at <paramref name="priority"/> could not take over.</summary>
+    public bool ClaimedByOther(EntityUid mob, EntityUid target, int priority)
+    {
+        return _claims.TryGetValue(target, out var claim) && claim.Mob != mob && Live(claim) && claim.Priority >= priority;
     }
 
     /// <summary>Claims the target for the mob, unless another mob's claim on it still stands.</summary>
     public bool TryClaim(EntityUid mob, EntityUid target, TimeSpan? time = null)
     {
-        if (TerminatingOrDeleted(target) || ClaimedByOther(mob, target))
+        return TryClaim(mob, target, MobClaimPurpose.None, 0, time);
+    }
+
+    /// <summary>
+    /// Claims the target for the mob for a purpose. Another mob's live claim at a lower priority is taken over, and its
+    /// owner gets <see cref="MobClaimBumpedEvent"/>; one at the same or a higher priority refuses the claim. The
+    /// <paramref name="revision"/> is the assignment the claim serves, so a release for an older one leaves it.
+    /// </summary>
+    public bool TryClaim(EntityUid mob, EntityUid target, MobClaimPurpose purpose, int priority = 0, TimeSpan? time = null,
+        int revision = 0)
+    {
+        if (TerminatingOrDeleted(target))
             return false;
 
-        _claims[target] = (mob, time == null ? TimeSpan.MaxValue : _timing.CurTime + time.Value);
+        EntityUid? bumped = null;
+        if (_claims.TryGetValue(target, out var old) && old.Mob != mob && Live(old))
+        {
+            if (old.Priority >= priority)
+                return false;
+
+            bumped = old.Mob;
+        }
+
+        _claims[target] = new ClaimEntry(mob, time == null ? TimeSpan.MaxValue : _timing.CurTime + time.Value, purpose,
+            priority, revision);
+
+        if (bumped is { } other)
+        {
+            var ev = new MobClaimBumpedEvent(target, old.Purpose, mob);
+            RaiseLocalEvent(other, ref ev);
+        }
+
         return true;
     }
 
@@ -70,7 +146,30 @@ public sealed class MobErrandSystem : EntitySystem
     /// <summary>The mob whose claim on the target still stands, if any.</summary>
     public EntityUid? Claimant(EntityUid target)
     {
-        return _claims.TryGetValue(target, out var claim) && _timing.CurTime < claim.Until ? claim.Mob : null;
+        return _claims.TryGetValue(target, out var claim) && Live(claim) ? claim.Mob : null;
+    }
+
+    /// <summary>The mob whose claim on the target for this purpose still stands, if any.</summary>
+    public EntityUid? Claimant(EntityUid target, MobClaimPurpose purpose)
+    {
+        return _claims.TryGetValue(target, out var claim) && claim.Purpose == purpose && Live(claim) ? claim.Mob : null;
+    }
+
+    /// <summary>The purpose and priority of the claim on the target that still stands. False with none.</summary>
+    public bool TryGetClaim(EntityUid target, out EntityUid mob, out MobClaimPurpose purpose, out int priority)
+    {
+        if (_claims.TryGetValue(target, out var claim) && Live(claim))
+        {
+            mob = claim.Mob;
+            purpose = claim.Purpose;
+            priority = claim.Priority;
+            return true;
+        }
+
+        mob = EntityUid.Invalid;
+        purpose = MobClaimPurpose.None;
+        priority = 0;
+        return false;
     }
 
     /// <summary>Drops the mob's claim on the target.</summary>
@@ -80,16 +179,76 @@ public sealed class MobErrandSystem : EntitySystem
             _claims.Remove(target);
     }
 
+    /// <summary>Drops the mob's claim on the target only if it was made for that assignment revision.</summary>
+    public void Release(EntityUid mob, EntityUid target, int revision)
+    {
+        if (_claims.TryGetValue(target, out var claim) && claim.Mob == mob && claim.Revision == revision)
+            _claims.Remove(target);
+    }
+
+    /// <summary>Drops every claim the mob holds for the purpose; with <see cref="MobClaimPurpose.None"/> and all, every one.</summary>
+    public void ReleaseAll(EntityUid mob, MobClaimPurpose purpose, bool all = false)
+    {
+        _stale.Clear();
+        foreach (var (target, claim) in _claims)
+        {
+            if (claim.Mob == mob && (all || claim.Purpose == purpose))
+                _stale.Add(target);
+        }
+
+        foreach (var target in _stale)
+        {
+            _claims.Remove(target);
+        }
+    }
+
+    /// <summary>Adds the targets the mob holds a live claim on for the purpose.</summary>
+    public void ClaimsOf(EntityUid mob, MobClaimPurpose purpose, List<EntityUid> into)
+    {
+        foreach (var (target, claim) in _claims)
+        {
+            if (claim.Mob == mob && claim.Purpose == purpose && Live(claim))
+                into.Add(target);
+        }
+    }
+
+    /// <summary>Adds the targets other mobs hold a live claim on for the purpose.</summary>
+    public void OthersClaims(EntityUid mob, MobClaimPurpose purpose, HashSet<EntityUid> into)
+    {
+        foreach (var (target, claim) in _claims)
+        {
+            if (claim.Mob != mob && claim.Purpose == purpose && Live(claim))
+                into.Add(target);
+        }
+    }
+
+    /// <summary>Whether a claim still counts: not run out, and its owner is still here, conscious and nobody's puppet.</summary>
+    private bool Live(ClaimEntry claim)
+    {
+        return _timing.CurTime < claim.Until && OwnerFit(claim.Mob);
+    }
+
+    /// <summary>Whether a mob can still hold a claim: here, not dead or critical, and not taken over by a player.</summary>
+    private bool OwnerFit(EntityUid mob)
+    {
+        return !TerminatingOrDeleted(mob) && !_mobState.IsIncapacitated(mob) && !HasComp<ActorComponent>(mob);
+    }
+
     /// <summary>Whether another mob's claim on the grid tile still stands.</summary>
     public bool TileClaimedByOther(EntityUid mob, EntityUid grid, Vector2i tile)
     {
-        return _tiles.TryGetValue((grid, tile), out var claim) && claim.Mob != mob && _timing.CurTime < claim.Until;
+        return _tiles.TryGetValue((grid, tile), out var claim) && claim.Mob != mob && _timing.CurTime < claim.Until
+               && OwnerFit(claim.Mob);
     }
 
-    /// <summary>Claims the grid tile for the mob, taking it over from any earlier claim.</summary>
-    public void ClaimTile(EntityUid mob, EntityUid grid, Vector2i tile, TimeSpan time)
+    /// <summary>Claims the grid tile for the mob, unless another mob's claim on it still stands.</summary>
+    public bool TryClaimTile(EntityUid mob, EntityUid grid, Vector2i tile, TimeSpan time)
     {
+        if (TileClaimedByOther(mob, grid, tile))
+            return false;
+
         _tiles[(grid, tile)] = (mob, _timing.CurTime + time);
+        return true;
     }
 
     /// <summary>Adds the centres of the grid's tiles other mobs claim within range of the local position.</summary>
@@ -170,7 +329,8 @@ public sealed class MobErrandSystem : EntitySystem
         _stale.Clear();
         foreach (var (target, claim) in _claims)
         {
-            if (now >= claim.Until || TerminatingOrDeleted(target) || TerminatingOrDeleted(claim.Mob))
+            // A claim whose owner died, went critical or was taken over by a player is released here.
+            if (!Live(claim) || TerminatingOrDeleted(target))
                 _stale.Add(target);
         }
 
@@ -206,7 +366,7 @@ public sealed class MobErrandSystem : EntitySystem
         _staleTiles.Clear();
         foreach (var (key, claim) in _tiles)
         {
-            if (now >= claim.Until || TerminatingOrDeleted(key.Grid) || TerminatingOrDeleted(claim.Mob))
+            if (now >= claim.Until || TerminatingOrDeleted(key.Grid) || !OwnerFit(claim.Mob))
                 _staleTiles.Add(key);
         }
 

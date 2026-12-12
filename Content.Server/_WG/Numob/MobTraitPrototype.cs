@@ -24,6 +24,13 @@ public sealed partial class MobTraitPrototype : IPrototype, IInheritingPrototype
     /// <summary>The components the trait adds or changes.</summary>
     [DataField]
     public ComponentRegistry Components = new();
+
+    /// <summary>
+    /// Subtrees the trait adds to slot compounds of the shared layers (<c>WGNumobSlot*</c> in numob.yml), by slot, so
+    /// a family on the default root gets the behaviour without a root of its own (<see cref="MobTraitSlotSystem"/>).
+    /// </summary>
+    [DataField]
+    public Dictionary<string, List<string>> Slots = new();
 }
 
 /// <summary>Where a trait sits in the merge order. Later layers override earlier ones.</summary>

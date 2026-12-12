@@ -7,6 +7,7 @@ using Content.Shared.Mind.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -59,6 +60,13 @@ public sealed class MobCommandSystem : EntitySystem
 
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         SubscribeLocalEvent<MobCommandComponent, NPCStayAwakeEvent>(OnStayAwake);
+        SubscribeLocalEvent<MobCommandComponent, MindAddedMessage>(OnMindAdded);
+    }
+
+    /// <summary>A player who takes the mob takes it out of every command, held ones too.</summary>
+    private void OnMindAdded(Entity<MobCommandComponent> ent, ref MindAddedMessage args)
+    {
+        Clear(ent);
     }
 
     private void OnStayAwake(Entity<MobCommandComponent> ent, ref NPCStayAwakeEvent args)
@@ -79,10 +87,11 @@ public sealed class MobCommandSystem : EntitySystem
             _commandRoots.Clear();
     }
 
-    /// <summary>Whether the mob takes commands: it is alive and its HTN root task reads them.</summary>
+    /// <summary>Whether the mob takes commands: it is alive, nobody plays it and its HTN root task reads them.</summary>
     public bool CanCommand(EntityUid mob)
     {
-        return TryComp<HTNComponent>(mob, out var htn) && TakesCommands(htn.RootTask.Task) && _mobState.IsAlive(mob);
+        return TryComp<HTNComponent>(mob, out var htn) && TakesCommands(htn.RootTask.Task) && _mobState.IsAlive(mob)
+            && !HasComp<ActorComponent>(mob) && CompOrNull<MindContainerComponent>(mob)?.HasMind != true;
     }
 
     /// <summary>

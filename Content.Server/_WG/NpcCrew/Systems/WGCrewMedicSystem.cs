@@ -66,13 +66,22 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
     int IMobJob.Priority => 80;
     string IMobJob.JobName => "Medic";
+    MobJobCategory IMobJob.Category => MobJobCategory.Emergency;
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGCrewMedicComponent>(mob)?.Revision ?? 0;
 
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
-        range = null;
+        range = Reach;
         return Goal(mob, out goal);
+    }
+
+    /// <summary>No way to the patient or the bed: he gives the patient up for a while.</summary>
+    void IMobJob.GoalUnreachable(EntityUid mob, MobJobFailure failure)
+    {
+        if (TryComp<WGCrewMedicComponent>(mob, out var medic) && medic.Patient is { } patient)
+            GiveUp((mob, medic), patient);
     }
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
@@ -314,13 +323,15 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Gives a medic a patient, taking them from any other medic. What was done for the patient before stands.</summary>
     public void Assign(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        if (_errands.Claimant(patient) is { } other && other != medic.Owner && TryComp<WGCrewMedicComponent>(other, out var otherMedic))
+        if (_errands.Claimant(patient, MobClaimPurpose.Treatment) is { } other && other != medic.Owner
+            && TryComp<WGCrewMedicComponent>(other, out var otherMedic))
             Release((other, otherMedic));
 
         Release(medic);
         medic.Comp.Patient = patient;
         medic.Comp.Operations = 0;
-        _errands.ClaimUntilReleased(medic, patient);
+        medic.Comp.Revision++;
+        _errands.TryClaim(medic, patient, MobClaimPurpose.Treatment, revision: medic.Comp.Revision);
     }
 
     /// <summary>Lets the patient go: drops any treatment under way, lets go of them if dragging, and frees the claim.</summary>
@@ -339,7 +350,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         {
             LetGo(medic.Owner, patient);
 
-            _errands.Release(medic, patient);
+            _errands.Release(medic, patient, medic.Comp.Revision);
         }
 
         medic.Comp.Patient = null;
@@ -1102,12 +1113,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             return false;
 
         // Nobody who attacked him lately.
-        if (TryComp<NPCRetaliationComponent>(medic, out var retaliation))
-        {
-            var memories = retaliation.AttackMemories;
-            if (memories.TryGetValue(patient, out var until) && _timing.CurTime < until)
-                return false;
-        }
+        if (_crew.HasGrudge(medic.Owner, patient))
+            return false;
 
         var ev = new WGCrewMayTreatEvent(medic, patient);
         RaiseLocalEvent(home, ref ev);
@@ -1166,7 +1173,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     public bool IsDown(EntityUid patient) => Down(patient);
 
     /// <summary>Whether a medic has this patient on his hands.</summary>
-    public bool UnderCare(EntityUid patient) => _errands.Claimant(patient) != null;
+    public bool UnderCare(EntityUid patient) => _errands.Claimant(patient, MobClaimPurpose.Treatment) != null;
 
     private bool Down(EntityUid patient)
     {

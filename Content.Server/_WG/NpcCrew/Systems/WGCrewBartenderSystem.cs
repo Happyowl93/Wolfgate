@@ -46,9 +46,11 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
 
+    int IMobJob.Revision(EntityUid mob) => CompOrNull<WGCrewBartenderComponent>(mob)?.Revision ?? 0;
+
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
-        range = null;
+        range = SharedInteractionSystem.InteractionRange;
         return Goal(mob, out goal);
     }
 
@@ -164,7 +166,13 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
                 comp.NextCollectScan = now + CollectScanGap;
                 comp.Collect = FindEmptyGlass(ent);
                 comp.StepSince = now;
+                if (comp.Collect != null)
+                    comp.Revision++;
             }
+
+            // The next order is started here, not in planning, and the dispenser it needs is looked up for the tree.
+            EnsureCurrent(ent);
+            RefreshSource(ent);
         }
     }
 
@@ -236,7 +244,24 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
             comp.Poured.Clear();
             comp.Collect = null;
             comp.StepSince = _timing.CurTime;
+            comp.Revision++;
+            RefreshSource(ent);
         }
+    }
+
+    /// <summary>Looks up the dispenser the order under way needs next, so the step and the walk read it cheaply.</summary>
+    private void RefreshSource(Entity<WGCrewBartenderComponent> ent)
+    {
+        var comp = ent.Comp;
+        comp.Source = comp.Current is { } order && _prototypes.TryIndex(order.Drink, out var drink)
+            ? NextSource(ent, drink)
+            : null;
+    }
+
+    /// <summary>The dispenser looked up for the order under way, if it is still there.</summary>
+    private static EntityUid? Source(WGCrewBartenderComponent comp, IEntityManager entMan)
+    {
+        return comp.Source is { } source && !entMan.Deleted(source) ? source : null;
     }
 
     #region HTN
@@ -255,12 +280,8 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         if (comp.Pouring is { } pouring && _doAfter.IsRunning(pouring))
             return WGCrewBartenderStage.Mix;
 
-        if (comp.Current is { } order)
-        {
-            return _prototypes.TryIndex(order.Drink, out var drink) && NextSource(ent, drink) != null
-                ? WGCrewBartenderStage.Mix
-                : WGCrewBartenderStage.Serve;
-        }
+        if (comp.Current != null)
+            return Source(comp, EntityManager) != null ? WGCrewBartenderStage.Mix : WGCrewBartenderStage.Serve;
 
         // An order waiting its turn is started by the walk to its first dispenser.
         if (comp.Queue.Count > 0)
@@ -273,7 +294,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// Where he walks next: a dispenser for the order under way, the counter to serve it at, or an empty glass to
-    /// collect. Starts the next order waiting when none is under way.
+    /// collect. Read-only: the next order waiting is started by <see cref="Update"/> and by the order itself.
     /// </summary>
     public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
@@ -281,11 +302,10 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         if (!TryComp<WGCrewBartenderComponent>(mob, out var comp) || !CanWork(mob))
             return false;
 
-        var ent = (mob, comp);
-        EnsureCurrent(ent);
-        if (comp.Current is { } order && _prototypes.TryIndex(order.Drink, out var drink))
+        Entity<WGCrewBartenderComponent> ent = (mob, comp);
+        if (comp.Current is { } order && _prototypes.TryIndex(order.Drink, out _))
         {
-            if (NextSource(ent, drink) is { } source)
+            if (Source(comp, EntityManager) is { } source)
             {
                 coordinates = Transform(source).Coordinates;
                 return true;
@@ -345,6 +365,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         }
 
         EnsureCurrent(ent);
+        RefreshSource(ent);
         if (comp.Current is not { } order || !_prototypes.TryIndex(order.Drink, out var drink) || GlassLost(ent))
             return true;
 
@@ -590,6 +611,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         }
 
         comp.StepSince = _timing.CurTime;
+        RefreshSource(ent);
     }
 
     #endregion
@@ -681,6 +703,7 @@ public sealed partial class WGCrewBartenderSystem : EntitySystem, IMobJob
         ent.Comp.Glass = null;
         ent.Comp.Poured.Clear();
         ent.Comp.StepSince = _timing.CurTime;
+        EnsureCurrent(ent);
     }
 
     /// <summary>Gives the order under way up with a word to its customer; a glass in hand is poured away and goes back on the rack.</summary>

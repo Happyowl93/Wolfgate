@@ -14,6 +14,7 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
     [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private NumobSystem _numob = default!;
+    [Dependency] private MobTraitSlotSystem _slots = default!;
 
     private readonly List<Type> _required = new();
 
@@ -21,7 +22,10 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded, after: new[] { typeof(NumobSystem) });
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded,
+            after: new[] { typeof(NumobSystem), typeof(MobTraitSlotSystem) });
+        // The slots may not be filled yet at startup; filling again is harmless.
+        _slots.Fill();
         Report();
     }
 
@@ -54,10 +58,38 @@ public sealed partial class NumobRequirementsSystem : EntitySystem
             var components = _numob.TraitComponents(family);
             if (family.Whitelist?.Components is { } names)
                 components.UnionWith(names);
+            AddParentComponents(family, components);
             CheckRoot(root, components, problems, $"Mob family {family.ID}");
         }
 
         return problems;
+    }
+
+    /// <summary>
+    /// Adds the components every member gets from its own prototype: those a family matched by parent prototypes has
+    /// on each of them, since every member inherits one.
+    /// </summary>
+    private void AddParentComponents(MobFamilyPrototype family, HashSet<string> components)
+    {
+        // A family that also matches by faction or whitelist has members that inherit none of its parents.
+        if (family.Factions.Count > 0 || family.Whitelist != null)
+            return;
+
+        HashSet<string>? shared = null;
+        foreach (var parent in family.Parents)
+        {
+            if (!_proto.TryIndex<EntityPrototype>(parent, out var prototype))
+                continue;
+
+            var names = new HashSet<string>(prototype.Components.Keys);
+            if (shared == null)
+                shared = names;
+            else
+                shared.IntersectWith(names);
+        }
+
+        if (shared != null)
+            components.UnionWith(shared);
     }
 
     /// <summary>Adds a message for each branch of the root that a mob with only these components can never run.</summary>

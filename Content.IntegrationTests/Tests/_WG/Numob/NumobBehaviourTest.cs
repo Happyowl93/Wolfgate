@@ -164,7 +164,7 @@ public sealed class NumobBehaviourTest
                 lurk.Patience = TimeSpan.FromSeconds(20);
                 lurk.MaxAllies = 0;
                 NumobTestKit.Freeze(entMan, timing, mob, hostile);
-                Assert.That(lurks.ShouldLurk(mob), Is.True, "a lone mob with a hostile in notice range did not lurk");
+                Assert.That(lurks.Reassess(mob), Is.True, "a lone mob with a hostile in notice range did not lurk");
                 Assert.That(lurk.Aware, Is.True);
                 return (mob, hostile, lurk);
             }
@@ -193,7 +193,7 @@ public sealed class NumobBehaviourTest
                              (joined, MobLurkCommit.Allies),
                          })
                 {
-                    Assert.That(lurks.ShouldLurk(lurker.Mob), Is.False, $"the lurker kept lurking ({reason})");
+                    Assert.That(lurks.Reassess(lurker.Mob), Is.False, $"the lurker kept lurking ({reason})");
                     Assert.That(lurker.Lurk.Committed, Is.True, $"the lurker did not commit ({reason})");
                     Assert.That(Count(entMan, lurker.Mob, MobDecisionKind.Lurk), Is.EqualTo(1), $"the commit was not logged once ({reason})");
                     Assert.That(Last(entMan, lurker.Mob, MobDecisionKind.Lurk).Score, Is.EqualTo((float) reason), "the commit was logged with another reason");
@@ -229,7 +229,7 @@ public sealed class NumobBehaviourTest
 
             Assert.Multiple(() =>
             {
-                Assert.That(packs.ShouldShadow(shadow), Is.True, "a pack mob alone at range did not shadow");
+                Assert.That(packs.Reassess(shadow), Is.True, "a pack mob alone at range did not shadow");
                 Assert.That(shadowPack.Target, Is.EqualTo(hostile));
                 Assert.That(shadowPack.Slot.IsValid(entMan), Is.True, "the shadowing mob got no slot");
                 Assert.That(Count(entMan, shadow, MobDecisionKind.Pack), Is.Zero);
@@ -237,13 +237,13 @@ public sealed class NumobBehaviourTest
 
             // The other closes in past its commit range and commits; the first follows.
             entMan.GetComponent<MobSensesComponent>(rusher).HostileDistance = rusherPack.CommitRange / 2f;
-            Assert.That(packs.ShouldShadow(rusher), Is.False, "a pack mob within its commit range kept shadowing");
+            Assert.That(packs.Reassess(rusher), Is.False, "a pack mob within its commit range kept shadowing");
             Assert.That(Last(entMan, rusher, MobDecisionKind.Pack).Score, Is.EqualTo((float) MobPackCommit.Close));
 
             shadowPack.NextCheck = TimeSpan.Zero;
             Assert.Multiple(() =>
             {
-                Assert.That(packs.ShouldShadow(shadow), Is.False, "the pack mob kept shadowing after its packmate committed");
+                Assert.That(packs.Reassess(shadow), Is.False, "the pack mob kept shadowing after its packmate committed");
                 Assert.That(shadowPack.Committed, Is.True);
                 Assert.That(Last(entMan, shadow, MobDecisionKind.Pack).Score, Is.EqualTo((float) MobPackCommit.Ally), "the commit was not put down to the packmate");
             });
@@ -357,7 +357,7 @@ public sealed class NumobBehaviourTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>Only an awake mob barks; its own cooldown holds all but urgent kinds, and a kind once spoken holds the grid.</summary>
+    /// <summary>Only an awake mob barks; its own cooldown holds all but urgent kinds, and a kind once spoken holds its side.</summary>
     [Test]
     public async Task BarkCooldownsTest()
     {
@@ -397,6 +397,16 @@ public sealed class NumobBehaviourTest
 
             Assert.That(barks.TryBark(second, MobBarkKind.Contact), Is.False, "a kind just spoken on the grid was spoken again");
             Assert.That(barks.TryBark(second, MobBarkKind.Hit), Is.True, "another mob could not bark another kind");
+
+            // A kind spoken holds only the speaker's own side: the other side on the grid still calls it.
+            var other = NumobTestKit.Mob(entMan, NumobTestKit.Merc, NumobTestKit.Tile(map, 6, 3), awake: true);
+            Barker(other);
+            var factions = entMan.System<NpcFactionSystem>();
+            factions.ClearFactions(other, false);
+            factions.AddFaction(other, "Syndicate");
+            entMan.System<MobGroupSystem>().Refresh(other);
+            Assert.That(entMan.System<MobGroupSystem>().SameGroup(first, other), Is.False, "Precondition: the two sides are one group.");
+            Assert.That(barks.TryBark(other, MobBarkKind.Contact), Is.True, "one side's bark silenced the other side's");
         });
 
         await pair.CleanReturnAsync();

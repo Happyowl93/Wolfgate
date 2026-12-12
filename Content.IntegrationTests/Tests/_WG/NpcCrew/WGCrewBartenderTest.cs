@@ -140,7 +140,8 @@ public sealed class WGCrewBartenderTest
             tonicBefore = InBottles(entMan, scene.Soda, "TonicWater");
             glassesBefore = scene.Bartender.Comp.Glasses;
             Assert.That(bartenders.TryOrder(scene.Bartender, scene.Customer, "WGDrinkGinTonic"), Is.True, "The order is taken.");
-            Assert.That(scene.Bartender.Comp.Queue, Has.Count.EqualTo(1));
+            Assert.That(scene.Bartender.Comp.Current?.Customer, Is.EqualTo(scene.Customer), "The only order is started at once.");
+            Assert.That(scene.Bartender.Comp.Queue, Is.Empty);
         });
 
         await Work(scene, () => HeldDrink(entMan, scene.Customer) != null);

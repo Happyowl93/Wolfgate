@@ -1,6 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
-using Content.Server.NPC.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Systems;
@@ -66,7 +65,7 @@ public sealed partial class WGCrewWeaponSystem
         if (Transform(target).GridUid != grid)
             return WGCrewEngage.No;
 
-        var attacked = WasAttackedBy(uid, target);
+        var attacked = _crew.HasGrudge(uid, target);
         // Off his post's grid a crewman starts nothing. He answers whoever attacked him, in sight, only when sent
         // there on a job or a raid, or when the attacker is his faction's enemy anyway, as for a raider carried off;
         // one who only defends his ship goes home instead of following anyone off it.
@@ -97,22 +96,9 @@ public sealed partial class WGCrewWeaponSystem
             return muster == MobSquadRallyPosture.Push ? WGCrewEngage.Engage : hold;
         // While his crew is mustered, a crewman outside the muster, at the helm or a gun, leaves the hunting to it.
         if (_groups.TryGetKey(uid, out var group) && _squads.IsRallying(group))
-            return RecentlyAttackedBy(uid, target) ? WGCrewEngage.Engage : hold;
+            return _crew.StruckBy(uid, target) ? WGCrewEngage.Engage : hold;
 
         return WGCrewEngage.Engage;
-    }
-
-    /// <summary>
-    /// Whether the target struck this crewman himself lately, by numob's memory: his last attacker within its threat
-    /// memory, or a known hostile whose damage to him has not yet faded. A crewmate's attack does not count.
-    /// </summary>
-    private bool RecentlyAttackedBy(EntityUid uid, EntityUid target)
-    {
-        if (_senses.Sense(uid) is not { } senses)
-            return false;
-
-        return senses.Threat == target && _timing.CurTime < senses.ThreatUntil
-               || _senses.GetKnown(uid, target) is { Damage: > 0f };
     }
 
     /// <summary>
@@ -161,16 +147,13 @@ public sealed partial class WGCrewWeaponSystem
     /// <summary>Whether a mob needs no air, or stands in air numob's EVA would breathe without internals.</summary>
     private bool HasAir(EntityUid mob)
     {
-        return _eva.IsImmune(mob) || _eva.InBreathableAir(Transform(mob), CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? 1f);
+        return _eva.IsImmune(mob) || _eva.InBreathableAir(mob, CompOrNull<MobEvaComponent>(mob)?.FoulAir ?? 1f);
     }
 
     /// <summary>Station operators leave their job only to defend themselves against a personal attacker.</summary>
     public bool IsStationCrew(EntityUid uid) => TryComp<WGCrewComponent>(uid, out var crew)
         && (crew.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery
             || crew.Role == WGCrewRoles.Captain || crew.Role == WGCrewRoles.RadioOperator);
-
-    private bool WasAttackedBy(EntityUid uid, EntityUid target) => TryComp<NPCRetaliationComponent>(uid, out var retaliation)
-        && retaliation.AttackMemories.Any(memory => memory.Key == target && _timing.CurTime < memory.Value);
 
     /// <summary>
     /// Whether the crewman sees the target: numob's sight test within his normal vision. A mob numob counts as

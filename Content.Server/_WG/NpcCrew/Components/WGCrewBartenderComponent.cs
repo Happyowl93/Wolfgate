@@ -102,6 +102,14 @@ public sealed partial class WGCrewBartenderComponent : Component
     [ViewVariables]
     public EntityUid? Collect;
 
+    /// <summary>The dispenser the order under way needs next, looked up by the system so planning reads it cheaply.</summary>
+    [ViewVariables]
+    public EntityUid? Source;
+
+    /// <summary>Bumped with each new order or glass to collect, so a plan for an old one can tell.</summary>
+    [ViewVariables]
+    public int Revision;
+
     [ViewVariables]
     public TimeSpan NextCollectScan;
 

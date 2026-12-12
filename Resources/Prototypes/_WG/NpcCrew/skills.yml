@@ -1,7 +1,7 @@
 # What a crew skill level (WGCrewSkills) means to numob. WGCrewNumobSystem adds the trait of a crewman's effective
 # skill as numob plans his traits, so it merges over CrewBody and Soldier; spawners that change his skill reapply it.
-# Whether he covers held hostiles (MobOverwatch) and rallies a losing crew (MobSquad rallies) is here too; the
-# level's crew-only numbers (gunnery, helm, damage, grenades) stay in WGCrewSkills.
+# Whether he covers held hostiles (MobOverwatch), rallies a losing crew (MobSquad rallies) and throws and cooks
+# grenades (MobGrenade) is here too; the level's crew-only numbers (gunnery, helm, damage) stay in WGCrewSkills.
 # Treating his own wounds mid-fight comes at most once a minute.
 
 - type: mobTrait
@@ -21,6 +21,8 @@
     rallies: false
   - type: MobOverwatch
     enabled: false
+  - type: MobGrenade
+    enabled: false
 
 - type: mobTrait
   id: WGCrewSkillRegular
@@ -39,6 +41,9 @@
     rallies: true
   - type: MobOverwatch
     enabled: true
+  - type: MobGrenade
+    enabled: true
+    cookTime: 0
 
 - type: mobTrait
   id: WGCrewSkillVeteran
@@ -57,6 +62,9 @@
     rallies: true
   - type: MobOverwatch
     enabled: true
+  - type: MobGrenade
+    enabled: true
+    cookTime: 1
 
 - type: mobTrait
   id: WGCrewSkillElite
@@ -75,3 +83,6 @@
     rallies: true
   - type: MobOverwatch
     enabled: true
+  - type: MobGrenade
+    enabled: true
+    cookTime: 1.3

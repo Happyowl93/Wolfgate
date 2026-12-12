@@ -7,8 +7,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._WG.NpcCrew.Components;
 
 /// <summary>
-/// An NPC crewman: works its duty at its post and fights by its engagement rule. Mirrored to the HTN blackboard
-/// by <c>WGCrewSystem</c>.
+/// An NPC crewman: works its duty at its post and fights by its engagement rule, numob's
+/// <c>MobRulesComponent.Engagement</c>. Mirrored to the HTN blackboard by <c>WGCrewSystem</c>.
 /// </summary>
 [RegisterComponent]
 public sealed partial class WGCrewComponent : Component
@@ -42,9 +42,6 @@ public sealed partial class WGCrewComponent : Component
     /// <summary>Duty branch of the crew HTN root worked when not fighting.</summary>
     [DataField]
     public string Duty = WGCrewDuties.Guard;
-
-    [DataField]
-    public WGCrewEngagement Engagement = WGCrewEngagement.OnSight;
 
     /// <summary>Whether on-sight crew share targets with their group aboard this ship.</summary>
     [DataField]
@@ -86,7 +83,10 @@ public sealed partial class WGCrewComponent : Component
     [DataField]
     public float DisengageRange = 500f;
 
-    /// <summary>Where the duty is worked and where the crewman returns to. Grid-relative.</summary>
+    /// <summary>
+    /// Where the duty is worked and where the crewman returns to, his numob leash home
+    /// (<c>WGCrewSystem.SyncHome</c>). Grid-relative.
+    /// </summary>
     [DataField]
     public EntityCoordinates? Post;
 

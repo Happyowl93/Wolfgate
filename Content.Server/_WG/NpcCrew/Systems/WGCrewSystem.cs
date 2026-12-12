@@ -36,7 +36,6 @@ public sealed partial class WGCrewSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private WGCrewAccessSystem _crewAccess = default!;
-    [Dependency] private NPCRetaliationSystem _retaliation = default!;
     [Dependency] private HTNSystem _htn = default!;
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -51,6 +50,9 @@ public sealed partial class WGCrewSystem : EntitySystem
 
     private readonly List<EntityUid> _expired = new();
     private TimeSpan _nextKeep;
+
+    /// <summary>How long a crewman with no attack memory length of his own holds a grudge.</summary>
+    public static readonly TimeSpan DefaultGrudge = TimeSpan.FromSeconds(60);
 
     /// <summary>How long a blow is kept in <see cref="WGCrewComponent.Struck"/>.</summary>
     private static readonly TimeSpan StruckKept = TimeSpan.FromSeconds(30);
@@ -113,8 +115,8 @@ public sealed partial class WGCrewSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, EntityZombifiedEvent>(OnZombified, before: [typeof(NumobSystem)]);
         SubscribeLocalEvent<NPCRetaliationComponent, BeforeDamageChangedEvent>(OnBeforeCrewDamage,
             before: [typeof(Content.Shared._Onyx.Wounds.WoundDamageRoutingSystem)]);
-        // Upstream de-aggroes expired memories without removing them; prune right after it runs, on the same tick.
-        UpdatesAfter.Add(typeof(NPCRetaliationSystem));
+        SubscribeLocalEvent<WGCrewComponent, MobCommandEndedEvent>(OnCommandEnded);
+        InitializePanic();
     }
 
     /// <summary>The grid a crewman serves: its post's grid, or the grid it stands on without a post.</summary>
@@ -209,11 +211,10 @@ public sealed partial class WGCrewSystem : EntitySystem
     }
 
     /// <summary>
-    /// The one way a crewman takes a grudge against someone who attacked or robbed him or his crew: upstream
-    /// retaliation's memory and aggro when it will (<see cref="NPCRetaliationSystem.TryRetaliate"/>), else, for an
-    /// attacker of a friendly faction, the same memory claimed as numob's alert aggro. A blow on him himself
-    /// (<paramref name="struck"/>) is also noted in <see cref="WGCrewComponent.Struck"/>. False, and nothing remembered,
-    /// for no mob, himself, his own crew or someone his ship forgives.
+    /// The one way a crewman takes a grudge against someone who attacked or robbed him or his crew: numob's timed
+    /// grudge (<see cref="Grudge"/>), whatever the attacker's faction. A blow on him himself (<paramref name="struck"/>)
+    /// is also noted in <see cref="WGCrewComponent.Struck"/>. False, and nothing remembered, for no mob, himself, his own
+    /// crew or someone his ship forgives.
     /// </summary>
     public bool Remember(EntityUid uid, EntityUid attacker, bool struck = false)
     {
@@ -221,64 +222,87 @@ public sealed partial class WGCrewSystem : EntitySystem
             || SameCrew(uid, attacker) || Forgives(uid, attacker))
             return false;
 
-        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation) && !_retaliation.TryRetaliate((uid, retaliation), attacker))
-            Remember(uid, retaliation, attacker);
-
+        Grudge(uid, attacker);
         if (struck && TryComp<WGCrewComponent>(uid, out var crew))
             crew.Struck[attacker] = _timing.CurTime;
         return true;
     }
 
     /// <summary>
-    /// Makes a crewman hostile to an attacker for his memory's length, as numob's alert aggro, and remembers the attack
-    /// where upstream retaliation and numob read it, whatever the attacker's faction.
+    /// Makes a crewman hostile to an attacker of him or his crew for his attack memory's length
+    /// (<see cref="NPCRetaliationComponent.AttackMemoryLength"/>, else <see cref="DefaultGrudge"/>), as numob's grudge.
     /// </summary>
-    public void Remember(EntityUid uid, NPCRetaliationComponent retaliation, EntityUid attacker)
+    public void Grudge(EntityUid uid, EntityUid attacker)
     {
-        if (retaliation.AttackMemoryLength is not { } length)
-        {
-            _aggro.Claim(uid, attacker, MobSensesSystem.AlertAggro);
-            return;
-        }
+        var length = CompOrNull<NPCRetaliationComponent>(uid)?.AttackMemoryLength ?? DefaultGrudge;
+        _aggro.Grudge(uid, attacker, _timing.CurTime + length);
+    }
 
-        var memories = retaliation.AttackMemories;
-        var until = _timing.CurTime + length;
-        if (!memories.TryGetValue(attacker, out var known) || known < until)
-            memories[attacker] = until;
-        _aggro.Claim(uid, attacker, MobSensesSystem.AlertAggro, memories[attacker]);
+    /// <summary>Whether the crewman holds a grudge on the target: it attacked him or his crew lately.</summary>
+    public bool HasGrudge(EntityUid uid, EntityUid target) => _aggro.HasGrudge(uid, target);
+
+    /// <summary>
+    /// Whether the target struck this crewman himself lately, by numob's memory: his last attacker within its threat
+    /// memory, or a known hostile whose damage to him has not yet faded. A crewmate's attack does not count.
+    /// </summary>
+    public bool StruckBy(EntityUid uid, EntityUid target)
+    {
+        if (_senses.Sense(uid) is not { } senses)
+            return false;
+
+        return senses.Threat == target && _timing.CurTime < senses.ThreatUntil
+               || _senses.GetKnown(uid, target) is { Damage: > 0f };
+    }
+
+    /// <summary>The crewman's rule of engagement, numob's <see cref="MobRulesComponent.Engagement"/>.</summary>
+    public MobEngagement GetEngagement(EntityUid uid)
+    {
+        return CompOrNull<MobRulesComponent>(uid)?.Engagement ?? MobEngagement.OnSight;
     }
 
     /// <summary>
     /// Whether a crewman takes on whoever attacks his crew or will not leave his ship: everyone but the cowards, who
-    /// take shelter instead, and the hands at the helm and the guns, which stay manned.
+    /// panic instead, and the hands at the helm and the guns, which stay manned.
     /// </summary>
-    public static bool IsFighter(WGCrewComponent crew)
+    public bool IsFighter(EntityUid uid, WGCrewComponent crew)
     {
-        return crew.Engagement != WGCrewEngagement.Never
+        return GetEngagement(uid) != MobEngagement.Never
                && crew.Duty != WGCrewDuties.Pilot && crew.Duty != WGCrewDuties.Gunnery;
     }
 
     /// <summary>
-    /// An attack on one crewman, or a stranger who would not leave, is the whole crew's business: its fighters
-    /// remember him as their own attacker and its non-combatants take shelter.
+    /// The crew's one ship-wide alarm, for an attack on a crewman, a theft, a stranger who would not leave, a crewman
+    /// downed or the ship tampered with. Every crewman aboard who fights is told of the culprit through numob
+    /// (<see cref="MobSensesSystem.Report"/>) and holds a grudge on him, the helm and the guns too when
+    /// <paramref name="stations"/>; those who never fight panic. The culprit is revealed and his ship is wanted.
     /// </summary>
-    public void AnswerAttack(EntityUid grid, string group, EntityUid attacker)
+    public void AnswerAttack(EntityUid grid, string group, EntityUid attacker, bool stations = false)
     {
-        if (TerminatingOrDeleted(attacker) || !HasComp<MobStateComponent>(attacker))
+        if (TerminatingOrDeleted(attacker) || !HasComp<MobStateComponent>(attacker) || !_mobs.IsAlive(attacker))
             return;
 
-        var query = EntityQueryEnumerator<WGCrewComponent, NPCRetaliationComponent>();
-        while (query.MoveNext(out var uid, out var member, out var retaliation))
+        var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
+        while (query.MoveNext(out var uid, out var member, out _))
         {
-            if (uid == attacker || member.Group != group || !IsFighter(member) || HomeGrid(uid, member) != grid
+            if (uid == attacker || member.Group != group || HomeGrid(uid, member) != grid
                 || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || SameCrew(uid, attacker))
                 continue;
 
-            Remember(uid, retaliation, attacker);
+            if (GetEngagement(uid) == MobEngagement.Never)
+            {
+                Panic(uid, attacker);
+                continue;
+            }
+
+            if (!stations && !IsFighter(uid, member))
+                continue;
+
+            _senses.Report(uid, attacker, alert: true);
+            Grudge(uid, attacker);
+            _senses.Rethink(uid);
         }
 
         EntityManager.System<WGCrewStealthSystem>().Reveal(attacker);
-        EntityManager.System<WGCrewShelterSystem>().Shelter(grid, group);
         if (!_wanted.TryGetValue((grid, group), out var wanted))
             _wanted[(grid, group)] = wanted = new Dictionary<EntityUid, TimeSpan>();
         wanted[attacker] = _timing.CurTime + WantedTime;
@@ -333,45 +357,26 @@ public sealed partial class WGCrewSystem : EntitySystem
     {
         base.Update(frameTime);
         var now = _timing.CurTime;
-        // Once a second, wanted ships are reported again and the strike ledger is pruned.
-        var keep = now >= _nextKeep;
-        if (keep)
-        {
-            _nextKeep = now + TimeSpan.FromSeconds(1);
-            UpdateWanted(now);
-        }
-        // A memory pruned on any other tick would be gone before upstream dropped its hostility.
-        var prune = NPCRetaliationSystem.WGLapseTick(_timing);
-        if (!keep && !prune)
+        // Once a second, wanted ships are reported again and the strike ledger is pruned. Grudges lapse in MobAggro.
+        if (now < _nextKeep)
             return;
 
-        var query = EntityQueryEnumerator<WGCrewComponent, NPCRetaliationComponent>();
-        while (query.MoveNext(out var uid, out var crew, out var retaliation))
+        _nextKeep = now + TimeSpan.FromSeconds(1);
+        UpdateWanted(now);
+        var query = EntityQueryEnumerator<WGCrewComponent>();
+        while (query.MoveNext(out _, out var crew))
         {
-            if (keep && crew.Struck.Count > 0)
-            {
-                _expired.Clear();
-                foreach (var (attacker, at) in crew.Struck)
-                {
-                    if (now >= at + StruckKept || TerminatingOrDeleted(attacker))
-                        _expired.Add(attacker);
-                }
-                foreach (var attacker in _expired)
-                    crew.Struck.Remove(attacker);
-            }
-
-            var memories = retaliation.AttackMemories;
-            if (memories.Count == 0 || !prune)
+            if (crew.Struck.Count == 0)
                 continue;
+
             _expired.Clear();
-            foreach (var (attacker, until) in memories)
+            foreach (var (attacker, at) in crew.Struck)
             {
-                if (now >= until || TerminatingOrDeleted(attacker))
+                if (now >= at + StruckKept || TerminatingOrDeleted(attacker))
                     _expired.Add(attacker);
             }
-            // Hostility another claim still holds, such as a boarding rule's, is put back by MobAggroSystem.
             foreach (var attacker in _expired)
-                memories.Remove(attacker);
+                crew.Struck.Remove(attacker);
         }
     }
 
@@ -495,7 +500,7 @@ public sealed partial class WGCrewSystem : EntitySystem
         crew.Role = roleId;
         crew.Profile = profile;
         crew.Duty = role.Duty;
-        crew.Engagement = role.Engagement;
+        EnsureComp<MobRulesComponent>(uid).Engagement = (MobEngagement) role.Engagement;
         crew.Group = group;
         crew.Post = post;
         EntityManager.System<WGCrewEvaSystem>().FitSuitHelmet(uid);
@@ -558,7 +563,8 @@ public sealed partial class WGCrewSystem : EntitySystem
     /// <summary>
     /// Gives a crewman his standing post, or none, and applies it. The one writer of <see cref="WGCrewComponent.Post"/>
     /// after spawning: the post decides which ship is his and where his duty is worked, so it is an assignment and not
-    /// a numob command. Duty, engagement and the like set beforehand are applied with it.
+    /// a numob command. It is his numob leash home (<see cref="SyncHome"/>), which his tree walks back to through the
+    /// docks. Duty, engagement and the like set beforehand are applied with it.
     /// </summary>
     public void SetPost(Entity<WGCrewComponent?> ent, EntityCoordinates? post)
     {
@@ -569,13 +575,36 @@ public sealed partial class WGCrewSystem : EntitySystem
         Apply((ent, ent.Comp));
     }
 
-    public void SetEngagement(Entity<WGCrewComponent?> ent, WGCrewEngagement engagement)
+    /// <summary>Sets the crewman's rule of engagement on numob's rules and applies it.</summary>
+    public void SetEngagement(Entity<WGCrewComponent?> ent, MobEngagement engagement)
     {
         if (!Resolve(ent, ref ent.Comp))
             return;
 
-        ent.Comp.Engagement = engagement;
+        EnsureComp<MobRulesComponent>(ent).Engagement = engagement;
         Apply((ent, ent.Comp));
+    }
+
+    /// <summary>Sets a rule of engagement given by a crew prototype or the setup window.</summary>
+    public void SetEngagement(Entity<WGCrewComponent?> ent, WGCrewEngagement engagement)
+    {
+        SetEngagement(ent, (MobEngagement) engagement);
+    }
+
+    /// <summary>Makes the crewman's post his numob leash home, which his tree walks back to.</summary>
+    public void SyncHome(EntityUid uid, WGCrewComponent crew)
+    {
+        if (crew.Post is not { } post || !post.IsValid(EntityManager) || !TryComp<MobLeashComponent>(uid, out var leash))
+            return;
+
+        leash.Home = post;
+        leash.HomeGrid = _transform.GetGrid(post);
+    }
+
+    /// <summary>A command over, his post is home again: a move's point was home only while it lasted.</summary>
+    private void OnCommandEnded(Entity<WGCrewComponent> ent, ref MobCommandEndedEvent args)
+    {
+        SyncHome(ent, ent.Comp);
     }
 
     /// <summary>Writes the component to the blackboard, replans, and titles the name once.</summary>
@@ -599,8 +628,9 @@ public sealed partial class WGCrewSystem : EntitySystem
         EntityManager.System<WGCrewEscortSystem>().Invalidate();
         // His crew and post make his numob group key; move him to it now rather than at the next refresh.
         _groups.Refresh(uid);
-        // His skill and kit, which a spawner may have just set, are numob traits and values.
+        // His skill, kit and engagement, which a spawner may have just set, are numob traits and values.
         _numob.ReapplyTraits(uid);
+        SyncHome(uid, crew);
 
         if (TryComp<HTNComponent>(uid, out var htn))
         {

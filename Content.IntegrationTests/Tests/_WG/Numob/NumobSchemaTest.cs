@@ -39,7 +39,13 @@ public sealed class NumobSchemaTest
     // Operators that fill their key fields rather than read them, by name prefix.
     private static readonly string[] Writers =
     {
-        "Pick", "MobPick", "MobFace", "MobFind", "Set", "Add", "Random",
+        "Pick", "MobPick", "MobFace", "MobFind", "WGPick", "Set", "Add", "Random", "Utility",
+    };
+
+    // Writers that also store the range they pick, where every other writer reads its rangeKey.
+    private static readonly HashSet<string> RangeWriters = new()
+    {
+        "WGPickCoverOperator", "WGPickWallOperator",
     };
 
     [Test]
@@ -77,7 +83,8 @@ public sealed class NumobSchemaTest
             nodes.Add(type.Name, Node(type, factory, known));
         }
 
-        foreach (var field in typeof(NPCBlackboard).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var field in typeof(NPCBlackboard).GetFields(BindingFlags.Public | BindingFlags.Static)
+                     .Concat(typeof(NumobBlackboard).GetFields(BindingFlags.Public | BindingFlags.Static)))
         {
             if (field.IsLiteral && field.GetRawConstantValue() is string key)
                 known.Add(key);
@@ -144,7 +151,7 @@ public sealed class NumobSchemaTest
             // A node says so itself where its name doesn't: a find that also reads a key, an action that sets one.
             var writes = member.GetCustomAttribute<NumobKeyAttribute>() is { } declared
                 ? declared.Writes
-                : writer && name != "rangeKey";
+                : writer && (name != "rangeKey" || RangeWriters.Contains(type.Name));
             keys.Add(new JsonObject
             {
                 ["field"] = name,

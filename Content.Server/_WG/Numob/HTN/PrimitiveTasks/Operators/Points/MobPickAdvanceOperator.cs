@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
@@ -12,7 +13,7 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
 {
     /// <summary>Blackboard key that tells the move to go straight at the point, for a mob moving off a grid.</summary>
     [DataField]
-    public string DirectMoveKey = "DirectMoveTarget";
+    public string DirectMoveKey = NumobBlackboard.DirectMoveTarget;
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)

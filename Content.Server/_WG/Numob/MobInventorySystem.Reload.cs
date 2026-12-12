@@ -1,4 +1,9 @@
 using System.Linq;
+using Content.Server.Power.EntitySystems;
+using Content.Server.PowerCell;
+using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Power.Components;
+using Content.Shared.PowerCell.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Whitelist;
@@ -8,6 +13,9 @@ namespace Content.Server._WG.Numob;
 
 public sealed partial class MobInventorySystem
 {
+    [Dependency] private BatterySystem _battery = default!;
+    [Dependency] private PowerCellSystem _powerCell = default!;
+
     private void OnCartridgeCandidate(Entity<CartridgeAmmoComponent> ent, ref MobItemCandidateEvent args)
     {
         if (ent.Comp.Spent)
@@ -49,27 +57,27 @@ public sealed partial class MobInventorySystem
     public bool TryFindAmmo(EntityUid uid, EntityUid gun, out EntityUid item, bool remember = true)
     {
         item = default;
-        if (!TryGetAmmoWhitelist(gun, out var whitelist, out var magazine) || !TryComp<MobItemUseComponent>(uid, out var use))
-            return false;
-
-        if (magazine
-            && TryComp<MobInventoryComponent>(uid, out var comp)
-            && comp.EarlyReload > 0f
-            && _errands.MayRetry(uid, whitelist))
+        if (TryGetAmmoWhitelist(gun, out var whitelist, out var magazine) && TryComp<MobItemUseComponent>(uid, out var use))
         {
-            var count = new GetAmmoCountEvent();
-            RaiseLocalEvent(gun, ref count);
-            var fuller = new MobItemQuery(whitelist, MinRounds: (int) (count.Capacity * comp.EarlyReload));
-            if (_items.TryFindItem((uid, use), fuller, out item, remember))
-                return true;
+            if (magazine
+                && TryComp<MobInventoryComponent>(uid, out var comp)
+                && comp.EarlyReload > 0f
+                && _errands.MayRetry(uid, whitelist))
+            {
+                var count = new GetAmmoCountEvent();
+                RaiseLocalEvent(gun, ref count);
+                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (count.Capacity * comp.EarlyReload));
+                if (_items.TryFindItem((uid, use), fuller, out item, remember))
+                    return true;
 
-            _errands.ClearRetry(uid, whitelist);
+                _errands.ClearRetry(uid, whitelist);
+            }
+
+            if (_items.TryFindItem((uid, use), whitelist, true, out item, remember))
+                return true;
         }
 
-        if (_items.TryFindItem((uid, use), whitelist, true, out item, remember))
-            return true;
-
-        // A bottomless mob's own gun is its ammo: the reload fills it back up.
+        // A bottomless mob's own gun is its ammo, a battery gun's too: the reload fills it back up.
         if (IsBottomless(uid, gun))
         {
             item = gun;
@@ -85,38 +93,202 @@ public sealed partial class MobInventorySystem
         return TryGetAmmoWhitelist(gun, out var whitelist, out _) && _items.Carries(uid, whitelist) || IsBottomless(uid, gun);
     }
 
-    /// <summary>Whether the mob never runs dry and the gun has a ballistic store to fill.</summary>
+    /// <summary>
+    /// Whether the mob never runs dry and the gun has a store a refill can fill: its own rounds, a revolver's
+    /// cylinder, a battery or cell, the container it fires from, or its magazine slot, loaded or not.
+    /// </summary>
     public bool IsBottomless(EntityUid uid, EntityUid gun)
     {
-        return CompOrNull<MobInventoryComponent>(uid)?.Bottomless == true && BottomlessHolder(gun) != null;
+        if (CompOrNull<MobInventoryComponent>(uid)?.Bottomless != true)
+            return false;
+
+        if (HasComp<BallisticAmmoProviderComponent>(gun)
+            || TryComp<RevolverAmmoProviderComponent>(gun, out var revolver) && revolver.FillPrototype != null)
+            return true;
+
+        if (FiresCharge(gun))
+            return CanRecharge(gun);
+
+        if (TryComp<ContainerAmmoProviderComponent>(gun, out var provider))
+            return ContainerFill(uid, provider.ProviderUid ?? gun, provider) != null;
+
+        if (!TryGetSlot(gun, MagazineSlot, out var slot))
+            return false;
+
+        return slot.Item is { } magazine
+            ? HasComp<BallisticAmmoProviderComponent>(magazine) || CanRecharge(magazine)
+            : FreshMagazine(uid, slot) != null;
     }
 
-    /// <summary>Fills a bottomless mob's empty gun back to capacity. False when nothing went in.</summary>
+    /// <summary>
+    /// Fills a bottomless mob's empty gun back to capacity: its own rounds or cylinder, its battery or cell, the
+    /// container it fires from, or its magazine, a fresh one when the slot is empty. False when nothing went in.
+    /// </summary>
     public bool RefillBottomless(EntityUid uid, EntityUid gun)
     {
-        if (!IsBottomless(uid, gun)
-            || BottomlessHolder(gun) is not { } holder
-            || !TryComp<BallisticAmmoProviderComponent>(holder, out var ammo))
+        if (!IsBottomless(uid, gun))
             return false;
 
-        // Spent shells still fill a pump gun's tube until they are racked out.
+        // Spent shells still fill a pump gun's tube until they are racked out, and spent casings a revolver's chambers.
         ClearSpent(uid, gun);
-        var missing = ammo.Capacity - ammo.Container.ContainedEntities.Count;
-        if (missing <= 0)
+        if (TryComp<BallisticAmmoProviderComponent>(gun, out var ballistic))
+            return FillBallistic((gun, ballistic));
+
+        if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
+            return FillRevolver(gun, revolver);
+
+        if (FiresCharge(gun))
+            return Recharge(gun);
+
+        if (TryComp<ContainerAmmoProviderComponent>(gun, out var provider))
+            return FillContainer(uid, gun, provider);
+
+        if (!TryGetSlot(gun, MagazineSlot, out var slot))
             return false;
 
-        _gun.SetBallisticUnspawned((holder, ammo), missing);
+        if (slot.Item is { } loaded)
+            return FillMagazine(loaded);
+
+        if (FreshMagazine(uid, slot) is not { } proto)
+            return false;
+
+        var magazine = Spawn(proto, Transform(gun).Coordinates);
+        if (!_slots.TryInsert(gun, slot, magazine, null))
+        {
+            Del(magazine);
+            return false;
+        }
+
+        FillMagazine(magazine);
         return true;
     }
 
-    /// <summary>What a bottomless refill tops up: the gun's own ballistic store, else the magazine in it.</summary>
-    private EntityUid? BottomlessHolder(EntityUid gun)
+    /// <summary>Tops up a magazine: its rounds, or the charge of a battery magazine.</summary>
+    private bool FillMagazine(EntityUid magazine)
     {
-        if (HasComp<BallisticAmmoProviderComponent>(gun))
-            return gun;
+        return TryComp<BallisticAmmoProviderComponent>(magazine, out var ballistic)
+            ? FillBallistic((magazine, ballistic))
+            : Recharge(magazine);
+    }
 
-        return TryGetSlot(gun, MagazineSlot, out var slot) && slot.Item is { } magazine
-            && HasComp<BallisticAmmoProviderComponent>(magazine) ? magazine : null;
+    private bool FillBallistic(Entity<BallisticAmmoProviderComponent> holder)
+    {
+        var missing = holder.Comp.Capacity - holder.Comp.Container.ContainedEntities.Count;
+        if (missing <= 0)
+            return false;
+
+        _gun.SetBallisticUnspawned(holder, missing);
+        return true;
+    }
+
+    /// <summary>Loads every empty chamber of the cylinder with the revolver's own round, spawned when fired.</summary>
+    private bool FillRevolver(EntityUid gun, RevolverAmmoProviderComponent revolver)
+    {
+        if (revolver.FillPrototype == null)
+            return false;
+
+        var filled = false;
+        for (var i = 0; i < revolver.Capacity && i < revolver.Chambers.Length && i < revolver.AmmoSlots.Count; i++)
+        {
+            if (revolver.AmmoSlots[i] != null || revolver.Chambers[i] == true)
+                continue;
+
+            revolver.Chambers[i] = true;
+            filled = true;
+        }
+
+        if (filled)
+            Dirty(gun, revolver);
+        return filled;
+    }
+
+    /// <summary>Puts one of what the gun fires back into its empty source container.</summary>
+    private bool FillContainer(EntityUid uid, EntityUid gun, ContainerAmmoProviderComponent provider)
+    {
+        var owner = provider.ProviderUid ?? gun;
+        if (!_container.TryGetContainer(owner, provider.Container, out var container)
+            || container.ContainedEntities.Count > 0
+            || ContainerFill(uid, owner, provider) is not { } proto)
+            return false;
+
+        var round = Spawn(proto, Transform(owner).Coordinates);
+        if (_container.Insert(round, container))
+            return true;
+
+        Del(round);
+        return false;
+    }
+
+    /// <summary>What refills a container the gun fires from: its slot's starting item, else the mob's kit ammo.</summary>
+    private string? ContainerFill(EntityUid uid, EntityUid owner, ContainerAmmoProviderComponent provider)
+    {
+        return TryGetSlot(owner, provider.Container, out var slot) && slot.StartingItem is { } start ? start : KitAmmo(uid);
+    }
+
+    /// <summary>The magazine an empty slot takes: the one the gun came loaded with, else the mob's kit ammo.</summary>
+    private string? FreshMagazine(EntityUid uid, ItemSlot slot)
+    {
+        return slot.StartingItem ?? KitAmmo(uid);
+    }
+
+    private string? KitAmmo(EntityUid uid)
+    {
+        return CompOrNull<MobInventoryComponent>(uid)?.Kit is { } kit && _proto.TryIndex(kit, out var proto)
+            ? proto.Ammo?.Id
+            : null;
+    }
+
+    /// <summary>Whether the gun fires charge from a battery or cell.</summary>
+    private bool FiresCharge(EntityUid gun)
+    {
+        return HasComp<HitscanBatteryAmmoProviderComponent>(gun) || HasComp<ProjectileBatteryAmmoProviderComponent>(gun);
+    }
+
+    /// <summary>Whether the entity has a battery of its own, or a cell slot holding one or able to take its own.</summary>
+    private bool CanRecharge(EntityUid uid)
+    {
+        if (HasComp<BatteryComponent>(uid))
+            return true;
+
+        return TryComp<PowerCellSlotComponent>(uid, out var cellSlot)
+            && (_powerCell.TryGetBatteryFromSlot(uid, out _, cellSlot)
+                || TryGetSlot(uid, cellSlot.CellSlotId, out var slot) && !slot.HasItem && slot.StartingItem != null);
+    }
+
+    /// <summary>Charges the entity's battery, or the cell in its slot, to full; an empty cell slot gets its own cell.</summary>
+    private bool Recharge(EntityUid uid)
+    {
+        if (TryComp<BatteryComponent>(uid, out var battery))
+            return ChargeFull(uid, battery);
+
+        if (!TryComp<PowerCellSlotComponent>(uid, out var cellSlot))
+            return false;
+
+        if (_powerCell.TryGetBatteryFromSlot(uid, out var cell, out var cellBattery, cellSlot))
+            return ChargeFull(cell.Value, cellBattery);
+
+        if (!TryGetSlot(uid, cellSlot.CellSlotId, out var slot) || slot.HasItem || slot.StartingItem is not { } proto)
+            return false;
+
+        var fresh = Spawn(proto, Transform(uid).Coordinates);
+        if (_slots.TryInsert(uid, slot, fresh, null))
+        {
+            if (TryComp<BatteryComponent>(fresh, out var freshBattery))
+                ChargeFull(fresh, freshBattery);
+            return true;
+        }
+
+        Del(fresh);
+        return false;
+    }
+
+    private bool ChargeFull(EntityUid uid, BatteryComponent battery)
+    {
+        if (battery.CurrentCharge >= battery.MaxCharge)
+            return false;
+
+        _battery.SetCharge(uid, battery.MaxCharge, battery);
+        return true;
     }
 
     /// <summary>True when the held gun isn't dry and is out of the active hand or can be wielded but isn't.</summary>

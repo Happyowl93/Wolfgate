@@ -222,14 +222,10 @@ public sealed partial class HTNSystem : EntitySystem
             {
                 if (comp.PlanningJob.Exception != null)
                 {
-                    // WOLFGATE(Traders) START: log and drop this NPC's brain instead of rethrowing, which ended the loop for every NPC.
+                    // WOLFGATE(Traders) START: log once and back off instead of rethrowing, which ended the loop for every NPC.
                     // Log.Fatal($"Received exception on planning job for {uid}!");
-                    Log.Error($"Received exception on planning job for {ToPrettyString(uid)}, removing its HTN: {comp.PlanningJob.Exception}");
-                    _npc.SleepNPC(uid);
                     // var exc = comp.PlanningJob.Exception;
-                    comp.PlanningJob = null;
-                    comp.PlanningToken = null;
-                    RemComp<HTNComponent>(uid);
+                    WgPlanFailed(uid, comp, comp.PlanningJob.Exception);
                     // throw exc;
                     continue;
                     // WOLFGATE END

@@ -32,7 +32,9 @@ public sealed partial class WGCrewTest
             Assert.That(weapons.CanEngage(crew, attacker), Is.False, "Off his post he starts nothing.");
 
             var retaliation = SEntMan.GetComponent<NPCRetaliationComponent>(crew);
-            Assert.That(Server.System<NPCRetaliationSystem>().TryRetaliate((crew, retaliation), attacker), Is.True);
+            // The crew hold the attack as numob's grudge, so upstream retaliation reports it handled elsewhere.
+            Server.System<NPCRetaliationSystem>().TryRetaliate((crew, retaliation), attacker);
+            Assert.That(Server.System<WGCrewSystem>().HasGrudge(crew, attacker), Is.True, "He holds the attack against him.");
             Assert.That(weapons.CanEngage(crew, attacker), Is.True, "He answers the one who attacked him.");
             Assert.That(weapons.CanEngage(crew, bystander), Is.False, "Only that one.");
         });
@@ -55,9 +57,8 @@ public sealed partial class WGCrewTest
 
             var beam = new DamageSpecifier { DamageDict = { ["Heat"] = 5 } };
             Server.System<DamageableSystem>().TryChangeDamage(crew, beam, ignoreResistances: true, origin: gun);
-            var memories = SEntMan.GetComponent<NPCRetaliationComponent>(crew).AttackMemories;
-            Assert.That(memories.ContainsKey(attacker), Is.True, "Whoever held the gun is the attacker.");
-            Assert.That(memories.ContainsKey(gun), Is.False);
+            Assert.That(crews.HasGrudge(crew, attacker), Is.True, "Whoever held the gun is the attacker.");
+            Assert.That(crews.HasGrudge(crew, gun), Is.False);
         });
     }
 

@@ -1,0 +1,18 @@
+# A crewman who never fights (WGCrewSystem.ShelterTrait): an alarm, a stranger or a close hostile startles him, he runs
+# from the threat (WGNumobFleeCompound), then cowers on the deck (WGCrewCowerOperator) until the hold wears off.
+- type: mobTrait
+  id: WGCrewShelter
+  layer: Ability
+  components:
+  - type: MobWary
+    reaction: Flee
+    noticeRange: 9
+    reactRange: 7
+    runDistance: 12
+    holdTime: 30
+  - type: MobBark
+    sets:
+    - wgcrewshelter
+    events:
+      Flee:
+        urgent: true

@@ -11,6 +11,7 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobAimSystem _aim = default!;
     private MobCoverSystem _cover = default!;
     private MobInventorySystem _inventory = default!;
@@ -21,6 +22,7 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _aim = sysManager.GetEntitySystem<MobAimSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
@@ -34,19 +36,19 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
         if (!_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover))
             return false;
 
-        if (!_ai.HasGun(owner) && (_timing.CurTime < cover.NoCoverUntil || !ChargeHopeless(owner, cover)))
+        if (!_combat.HasGun(owner) && (_timing.CurTime < cover.NoCoverUntil || !ChargeHopeless(owner, cover)))
             return false;
 
         if (_morale.GetState(owner) >= MobMoraleState.Cover)
             return true;
 
-        if (_senses.Sense(owner) is not { Hostile: not null } senses || _senses.IsRushed(owner) || _ai.StandsAndFires(owner))
+        if (_senses.Sense(owner) is not { Hostile: not null } senses || _senses.IsRushed(owner) || _combat.StandsAndFires(owner))
             return false;
 
         if (senses.Threat is { } threat
             && _timing.CurTime < senses.ThreatUntil
-            && _ai.HasGun(threat)
-            && !_ai.HasClearShot(owner, threat))
+            && _combat.HasGun(threat)
+            && !_combat.HasClearShot(owner, threat))
             return true;
 
         if (senses.Guns > 0
@@ -57,7 +59,7 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
             return true;
 
         return _cover.WantsCover((owner, cover), senses)
-            || cover.WhenGunEmpty && (_ai.HasEmptyGun(owner) && !_inventory.CanReload(owner) || _inventory.NeedsCoverToReload(owner));
+            || cover.WhenGunEmpty && (_combat.HasEmptyGun(owner) && !_inventory.CanReload(owner) || _inventory.NeedsCoverToReload(owner));
     }
 
     /// <summary>Whether a mob with no gun is too far from an armed target to charge it.</summary>

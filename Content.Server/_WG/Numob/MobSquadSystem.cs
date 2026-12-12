@@ -17,6 +17,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
 

@@ -11,6 +11,10 @@ public sealed partial class MobPickHomeOperator : MobPointOperator, INumobRequir
     [DataField]
     public bool Returning;
 
+    /// <summary>Only off the home grid: walks back aboard, through docks, wherever it stands on the grid.</summary>
+    [DataField]
+    public bool OffGrid;
+
     public void GetRequirements(List<Type> required)
     {
         required.Add(Returning ? typeof(MobDormantComponent) : typeof(MobLeashComponent));
@@ -20,7 +24,13 @@ public sealed partial class MobPickHomeOperator : MobPointOperator, INumobRequir
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (!Returning)
+        if (OffGrid)
+        {
+            var leash = EntManager.GetComponent<MobLeashComponent>(owner);
+            if (leash.HomeGrid is not { } homeGrid || EntManager.GetComponent<TransformComponent>(owner).GridUid == homeGrid)
+                return (false, null);
+        }
+        else if (!Returning)
         {
             var xform = EntManager.GetComponent<TransformComponent>(owner);
             if (Ai.IsInsideLeash(owner, xform.GridUid, TransformSystem.GetMapCoordinates(owner, xform)))

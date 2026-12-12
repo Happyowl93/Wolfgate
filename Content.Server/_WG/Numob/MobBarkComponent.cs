@@ -18,7 +18,7 @@ public sealed partial class MobBarkComponent : Component
     [DataField]
     public TimeSpan Cooldown = TimeSpan.FromSeconds(6);
 
-    /// <summary>How long a bark kind stays quiet on the mob's grid once any mob there says it.</summary>
+    /// <summary>How long a bark kind stays quiet for the mob's side (its group) once any mob of it says it.</summary>
     [DataField]
     public TimeSpan KindCooldown = TimeSpan.FromSeconds(4);
 
@@ -38,7 +38,7 @@ public sealed partial class MobBarkComponent : Component
     [DataField]
     public bool HideChat = true;
 
-    /// <summary>Earliest time of this mob's next bark that is not urgent.</summary>
+    /// <summary>Earliest time of this mob's next bark that is not urgent, its replies included.</summary>
     [ViewVariables]
     public TimeSpan NextBark;
 }

@@ -108,6 +108,16 @@ public sealed partial class MobSensesSystem
         Hear(_transform.GetMapCoordinates(user), user, quiet ? QuietSound : GunshotSound, !quiet);
     }
 
+    /// <summary>Tells modules the mob's group learned of a hostile (<see cref="MobGroupContactEvent"/>).</summary>
+    private void RaiseContact(EntityUid mob, EntityUid hostile, MapCoordinates at)
+    {
+        if (!_groups.TryGetKey(mob, out var key))
+            return;
+
+        var ev = new MobGroupContactEvent(key, mob, hostile, at);
+        RaiseLocalEvent(ref ev);
+    }
+
     /// <summary>Records an attacker as a threat, raises a loud alert and alerts allies.</summary>
     public void RecordThreat(Entity<MobSensesComponent> ent, EntityUid threat, float damage = 0f)
     {
@@ -124,6 +134,7 @@ public sealed partial class MobSensesSystem
             {
                 entry = new MobKnownHostile { Uid = threat, Weapon = GetWeapon(threat) };
                 ent.Comp.Known.Add(entry);
+                RaiseContact(ent.Owner, threat, position);
             }
 
             entry.Position = anchored;

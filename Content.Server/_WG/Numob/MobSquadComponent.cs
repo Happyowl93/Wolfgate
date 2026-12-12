@@ -224,7 +224,7 @@ public sealed partial class MobSquadComponent : Component
     public int Advancers = 2;
 
     /// <summary>
-    /// Most members of the mob's group after one hostile none of them can see, the mob included; the rest keep track
+    /// Most members of the mob's squad after one hostile none of them can see, the mob included; the rest keep track
     /// of it but leave it be. Zero for no limit. A hostile that has hurt the mob lately is always its own to go after.
     /// </summary>
     [DataField]

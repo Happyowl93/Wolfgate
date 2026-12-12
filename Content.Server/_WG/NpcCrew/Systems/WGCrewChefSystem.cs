@@ -48,10 +48,19 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     IReadOnlyCollection<string> IMobJob.Stages => JobStages;
     string IMobJob.Stage(EntityUid mob) => Stage(mob).ToString();
 
+    int IMobJob.Revision(EntityUid mob) => _jobs.TryGetValue(mob, out var job) ? job.Id : 0;
+
     bool IMobJob.Goal(EntityUid mob, out EntityCoordinates goal, out float? range)
     {
-        range = null;
+        range = SharedInteractionSystem.InteractionRange;
         return Goal(mob, out goal);
+    }
+
+    // No way to where the dish's step is done: the dish is given up and tried again later.
+    void IMobJob.GoalUnreachable(EntityUid mob, MobJobFailure failure)
+    {
+        if (failure == MobJobFailure.NoPath && _jobs.TryGetValue(mob, out var job))
+            Abort(mob, job, true);
     }
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
@@ -89,9 +98,10 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private WGCrewShelterSystem _shelter = default!;
+    [Dependency] private MobJobSystem _mobJobs = default!;
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
 
     /// <summary>How often an idle chef looks over the counter.</summary>
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
@@ -138,6 +148,9 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         {
             if (!TryComp<WGCrewComponent>(uid, out var crew) || !CanWork(uid, crew, Transform(uid)))
                 Abort(uid, job, false);
+            // A dish whose step has fallen through (an ingredient gone, the appliance lost) is given up here, not in planning.
+            else if (Target(uid, job) == null)
+                Abort(uid, job, true);
             // An NPC asleep for want of a player nearby has not given up; his time stands still with him.
             else if (!_crew.IsAwake(uid))
                 job.Deadline += elapsed;
@@ -176,7 +189,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     {
         return crew.Duty == WGCrewDuties.Chef && _mobs.IsAlive(uid) && !HasComp<ActorComponent>(uid)
                && xform.GridUid is { } grid && (crew.Post?.EntityId ?? grid) == grid
-               && !_weapons.HasLiveThreat(uid) && !_shelter.IsSheltering(uid);
+               && !_weapons.HasLiveThreat(uid) && !_mobJobs.Unsettled(uid);
     }
 
     /// <summary>Gives a chef the dish most short on the counter that he has an appliance and the ingredients for.</summary>
@@ -192,12 +205,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         // A dish of his left by an appliance, say when a fight took him off it, goes out before anything new is cooked.
         if (StrayDish(chef.Comp, kitchen, stocked) is { } stray)
         {
-            _jobs[chef.Owner] = new Job(grid, stray.Recipe, stray.Appliance, new List<EntityUid>())
+            Begin(chef, new Job(grid, stray.Recipe, stray.Appliance, new List<EntityUid>())
             {
                 Stage = WGCrewChefStage.Collect,
                 Meal = stray.Dish,
                 Deadline = _timing.CurTime + StepTime,
-            };
+            });
             return;
         }
 
@@ -218,9 +231,23 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
                 || FindIngredients(kitchen, recipe, stocked) is not { } ingredients)
                 continue;
 
-            _jobs[chef.Owner] = new Job(grid, recipe, appliance, ingredients) { Deadline = _timing.CurTime + StepTime };
+            Begin(chef, new Job(grid, recipe, appliance, ingredients) { Deadline = _timing.CurTime + StepTime });
             return;
         }
+    }
+
+    /// <summary>Gives the chef the dish and claims what it uses (MobErrandSystem, Cooking), so no other cook takes it.</summary>
+    private void Begin(EntityUid chef, Job job)
+    {
+        _jobs[chef] = job;
+        _errands.TryClaim(chef, job.Appliance, MobClaimPurpose.Cooking);
+        foreach (var item in job.Fetch)
+        {
+            _errands.TryClaim(chef, item, MobClaimPurpose.Cooking);
+        }
+
+        if (job.Meal is { } meal)
+            _errands.TryClaim(chef, meal, MobClaimPurpose.Cooking);
     }
 
     /// <summary>A menu recipe he can cook: one with solid ingredients only.</summary>
@@ -454,9 +481,9 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// Whether an item is the galley's to cook with: lying about, or stowed in an unlocked crate, locker or smart fridge.
     /// Not in anyone's hands or pockets, in a machine, or claimed by another job.
     /// </summary>
-    private bool Loose(EntityUid uid, Job? own)
+    private bool Loose(EntityUid uid, EntityUid? chef)
     {
-        if (!HasComp<ItemComponent>(uid) || Claimed(uid, own))
+        if (!HasComp<ItemComponent>(uid) || Claimed(uid, chef))
             return false;
         if (!_containers.TryGetContainingContainer(uid, out var container))
             return !Transform(uid).Anchored;
@@ -484,16 +511,10 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
                || TryComp<WeldableComponent>(uid, out var weld) && weld.IsWelded;
     }
 
-    /// <summary>Whether another job than <paramref name="own"/> has an item or appliance.</summary>
-    private bool Claimed(EntityUid uid, Job? own)
+    /// <summary>Whether another cook than <paramref name="chef"/> has claimed an item or appliance for a dish.</summary>
+    private bool Claimed(EntityUid uid, EntityUid? chef)
     {
-        foreach (var job in _jobs.Values)
-        {
-            if (job != own && (job.Appliance == uid || job.Meal == uid || job.Fetch.Contains(uid) || job.Held.Contains(uid)))
-                return true;
-        }
-
-        return false;
+        return _errands.Claimant(uid, MobClaimPurpose.Cooking) is { } claimant && claimant != chef;
     }
 
     /// <summary>The crate, locker or fridge an item is stowed in.</summary>
@@ -508,18 +529,15 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         return _jobs.TryGetValue(chef, out var job) ? job.Stage : WGCrewChefStage.None;
     }
 
-    /// <summary>Where the chef walks for the step his dish is at, aborting a dish that can no longer be made.</summary>
+    /// <summary>
+    /// Where the chef walks for the step his dish is at. Read-only: a dish that can no longer be made is given up by
+    /// <see cref="Update"/>.
+    /// </summary>
     public bool Goal(EntityUid mob, out EntityCoordinates coordinates)
     {
         coordinates = default;
-        if (!_jobs.TryGetValue(mob, out var job))
+        if (!_jobs.TryGetValue(mob, out var job) || Target(mob, job) is not { } target)
             return false;
-
-        if (Target(mob, job) is not { } target)
-        {
-            Abort(mob, job, true);
-            return false;
-        }
 
         coordinates = Transform(target).Coordinates;
         if (job.Stage == WGCrewChefStage.Serve)
@@ -540,7 +558,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         {
             case WGCrewChefStage.Fetch:
                 var next = job.Fetch[0];
-                if (TerminatingOrDeleted(next) || TerminatingOrDeleted(job.Appliance) || !Loose(next, job))
+                if (TerminatingOrDeleted(next) || TerminatingOrDeleted(job.Appliance) || !Loose(next, mob))
                     return null;
                 return Holder(next) ?? next;
             case WGCrewChefStage.Load:
@@ -653,7 +671,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
         // The appliance empties itself when it is done.
         job.Loaded = false;
-        if (FindMeal(job) is not { } meal)
+        if (FindMeal(mob, job) is not { } meal)
         {
             Say(mob, Loc.GetString("wg-crew-chef-ruined"));
             Abort(mob, job, true);
@@ -661,6 +679,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         }
 
         job.Meal = meal;
+        _errands.TryClaim(mob, meal, MobClaimPurpose.Cooking);
         job.Stage = WGCrewChefStage.Collect;
         job.Deadline = _timing.CurTime + StepTime;
         return true;
@@ -683,11 +702,11 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     }
 
     /// <summary>The dish the appliance turned out, lying where it came out.</summary>
-    private EntityUid? FindMeal(Job job)
+    private EntityUid? FindMeal(EntityUid mob, Job job)
     {
         foreach (var uid in _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(job.Appliance), SpotRadius, LookupFlags.Uncontained))
         {
-            if (MetaData(uid).EntityPrototype?.ID == job.Recipe.Result && !Claimed(uid, job))
+            if (MetaData(uid).EntityPrototype?.ID == job.Recipe.Result && !Claimed(uid, mob))
                 return uid;
         }
 
@@ -752,6 +771,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     private void End(EntityUid mob, Job job)
     {
         _jobs.Remove(mob);
+        _errands.ReleaseAll(mob, MobClaimPurpose.Cooking);
         if (TerminatingOrDeleted(mob))
             return;
 
@@ -905,6 +925,11 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// <summary>One dish under way.</summary>
     private sealed class Job(EntityUid grid, FoodRecipePrototype recipe, EntityUid appliance, List<EntityUid> fetch)
     {
+        private static int _nextId;
+
+        /// <summary>This dish's own number: the job's assignment revision.</summary>
+        public readonly int Id = ++_nextId;
+
         public readonly EntityUid Grid = grid;
         public readonly FoodRecipePrototype Recipe = recipe;
         public readonly EntityUid Appliance = appliance;

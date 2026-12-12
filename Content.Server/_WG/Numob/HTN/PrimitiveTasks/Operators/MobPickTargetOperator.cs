@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Robust.Shared.Map;
@@ -16,11 +17,11 @@ public sealed partial class MobPickTargetOperator : MobOperator
 
     /// <summary>Blackboard key the hostile goes in.</summary>
     [DataField]
-    public string Key = "Target";
+    public string Key = NumobBlackboard.Target;
 
     /// <summary>Blackboard key the hostile's position goes in.</summary>
     [DataField]
-    public string KeyCoordinates = "TargetCoordinates";
+    public string KeyCoordinates = NumobBlackboard.TargetCoordinates;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {

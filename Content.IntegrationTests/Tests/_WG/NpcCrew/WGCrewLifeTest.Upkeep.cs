@@ -157,19 +157,22 @@ public sealed partial class WGCrewLifeTest
         await scene.Pair.Server.WaitAssertion(() =>
         {
             var downtime = entMan.System<WGCrewDowntimeSystem>();
+            var board = entMan.System<MobWorkBoardSystem>();
             var deckhand = Crewman(entMan, scene, "WGCrewDeckhand");
             var chair = entMan.SpawnEntity("Chair", scene.Origin.Offset(new System.Numerics.Vector2(1, 0)));
             if (!entMan.GetComponent<TransformComponent>(chair).Anchored)
                 entMan.System<SharedTransformSystem>().AnchorEntity(chair);
-            var comp = entMan.EnsureComponent<WGCrewDowntimeComponent>(deckhand);
-            comp.NextBreak = System.TimeSpan.Zero;
-            Assert.That(downtime.Due(deckhand), Is.True, "Precondition: with nothing on, his break is due.");
+            var worker = entMan.EnsureComponent<MobWorkerComponent>(deckhand);
 
-            // No machine aboard, so the snack and the drink are out: he sits down a while. The sit-down waits.
-            Assert.That(WGCrewTree.RunBranch<MobWaitOperator>(entMan, deckhand, "WGCrewBreakCompound"), Is.EqualTo(HTNOperatorStatus.Continuing));
+            // Breaks come from the work board, the same scheduler civilians use; the crew module only vetoes them.
+            Assert.That(board.TryStartBreak((deckhand, worker)), Is.True, "With nothing on, his break may start.");
             Assert.That(downtime.OnBreak(deckhand), Is.True, "He is on his break.");
+            Assert.That(board.TryStartBreak((deckhand, worker)), Is.False, "One break at a time.");
+
+            // No machine aboard, so the snack and the drink are out: he sits down in the free chair a while.
+            Assert.That(WGCrewTree.RunBranch<MobSitOperator>(entMan, deckhand, "WGNumobSitCompound"), Is.EqualTo(HTNOperatorStatus.Finished));
             Assert.That(entMan.GetComponent<BuckleComponent>(deckhand).BuckledTo, Is.EqualTo(chair), "In the free chair.");
-            Assert.That(downtime.Due(deckhand), Is.False, "One break at a time.");
+            Assert.That(WGCrewTree.RunBranch<MobWaitOperator>(entMan, deckhand, "WGNumobNeedsCompound"), Is.EqualTo(HTNOperatorStatus.Continuing));
 
             downtime.EndBreak(deckhand);
             Assert.That(downtime.OnBreak(deckhand), Is.False, "Called off, the break is over.");

@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
@@ -22,7 +23,7 @@ public abstract partial class MobFindItemBaseOperator : MobOperator
 
     /// <summary>Blackboard key the found item goes in.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key the item's position goes in.</summary>
     [DataField]

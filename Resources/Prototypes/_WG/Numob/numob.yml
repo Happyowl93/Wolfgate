@@ -11,6 +11,38 @@
 #    WGNumobJobCompound (whatever IMobJob the mob has).
 # 6. Idle: WGNumobQuietCompound (treating its own wounds, investigate, search, return, guard, glance and idle).
 # WGNumobClosingCompound runs 4, the holster, the job and 6, for a root with no work of its own.
+#
+# Who wins when modes disagree, highest first. Each mode has one owner, so no two branches fight over the mob:
+# 1. Hazards, then a command that forbids the fight (stand down, a move or retreat without a fight).
+# 2. Dormancy.
+# 3. Surrender, which nothing overrides.
+# 4. An attack command. It is not a branch here: MobMoralePrecondition and MobWaryPrecondition read the acting state
+#    (MobMoraleSystem.GetActingState, MobWarySystem.GetActingState), which turns morale regroup and flee, a wary
+#    flight included, and wary watching and backing off to steady and calm while the command lasts.
+# 5. Retreat posture: a squad that falls back owns it, so morale regroup gives way to the squad role; otherwise
+#    morale flee, then regroup, decide.
+# 6. Wariness, then the fight, duty, work and idle.
+# Alertness is read from one place, MobSensesComponent.AlertLevel (MobAlertLevelPrecondition), worked out each sense
+# pass from the hostile, threat, alerts, brace, guard, search, wariness and awareness.
+
+# Slots: empty compounds the shared layers run, filled at load with the subtrees traits list under `slots`
+# (MobTraitSlotSystem). A slot branch runs only for a mob with the components its nodes need, so a trait adds behaviour
+# to every root built from these layers without a family writing a root of its own.
+- type: htnCompound
+  id: WGNumobSlotReflex
+  branches: []
+
+- type: htnCompound
+  id: WGNumobSlotCombat
+  branches: []
+
+- type: htnCompound
+  id: WGNumobSlotDuty
+  branches: []
+
+- type: htnCompound
+  id: WGNumobSlotIdle
+  branches: []
 
 # Handle danger and orders first, then work or idle.
 - type: htnCompound
@@ -118,6 +150,10 @@
         - !type:HTNCompoundTask
           task: WGNumobMoveNoFightCompound
 
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSlotReflex
+
 # Leave dangerous ground or put out a fire.
 - type: htnCompound
   id: WGNumobHazardCompound
@@ -146,6 +182,10 @@
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobMoveNoFightCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSlotReflex
 
 # Stay put and avoid combat.
 - type: htnCompound
@@ -215,9 +255,81 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobOverwatchOperator
 
-# Run the highest-priority job. Walk first if the step has a destination.
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSlotDuty
+
+# Run the mob's jobs a category at a time (MobJobCategory): emergencies, duty, its own needs, then routine work;
+# priority orders jobs within a category. A root that wants a category in another slot lists that category's compound
+# there instead of this one.
 - type: htnCompound
   id: WGNumobJobCompound
+  branches:
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobJobEmergencyCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobJobDutyCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobJobNeedsCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobJobRoutineCompound
+
+# A patient, a hold-up: work that can't wait.
+- type: htnCompound
+  id: WGNumobJobEmergencyCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobFilterOperator
+            categories: [ Emergency ]
+        - !type:HTNCompoundTask
+          task: WGNumobJobStepsCompound
+
+# Repairs, cargo, orders, an arrest.
+- type: htnCompound
+  id: WGNumobJobDutyCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobFilterOperator
+            categories: [ Duty ]
+        - !type:HTNCompoundTask
+          task: WGNumobJobStepsCompound
+
+# A job for the mob's own needs, such as eating.
+- type: htnCompound
+  id: WGNumobJobNeedsCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobFilterOperator
+            categories: [ Needs ]
+        - !type:HTNCompoundTask
+          task: WGNumobJobStepsCompound
+
+# Rounds, cooking, serving.
+- type: htnCompound
+  id: WGNumobJobRoutineCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobJobFilterOperator
+            categories: [ Routine ]
+        - !type:HTNCompoundTask
+          task: WGNumobJobStepsCompound
+
+# The steps of the highest-priority job the MobJobFilterOperator before it lets through, shared by every job tree. Walk
+# first if the step has a destination: the goal is path-checked in planning, so a job hears of one with no way to it
+# (IMobJob.GoalUnreachable) and can pick another, and a goal across a dock is walked straight. Then the step.
+- type: htnCompound
+  id: WGNumobJobStepsCompound
   branches:
     - preconditions:
         - !type:MobJobPrecondition
@@ -226,8 +338,6 @@
           operator: !type:MobPickJobGoalOperator
             targetKey: JobDestination
             rangeKey: JobRange
-            # The move paths in planning: it alone walks a goal across a dock straight.
-            checkPath: false
 
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -272,23 +382,18 @@
             pathfindInPlanning: false
             targetKey: RallyCoordinates
             rangeKey: RallyRange
+        - !type:HTNCompoundTask
+          task: WGNumobRallyHoldCompound
+
+# At the rally position: cover the way in, else wait a moment.
+- type: htnCompound
+  id: WGNumobRallyHoldCompound
+  branches:
+    - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobOverwatchOperator
 
-    - preconditions:
-        - !type:MobRallyPrecondition
-      tasks:
-        - !type:HTNPrimitiveTask
-          operator: !type:MobPickRallyPlaceOperator
-            targetKey: RallyCoordinates
-        - !type:HTNPrimitiveTask
-          operator: !type:MobDrawWeaponOperator
-            ready: true
-        - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
-            targetKey: RallyCoordinates
-            rangeKey: RallyRange
+    - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobWaitOperator
             min: 1
@@ -412,6 +517,10 @@
 
     - tasks:
         - !type:HTNCompoundTask
+          task: WGNumobSlotIdle
+
+    - tasks:
+        - !type:HTNCompoundTask
           task: WGNumobGlanceCompound
 
     - tasks:
@@ -428,6 +537,10 @@
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobFallBackCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobSlotCombat
 
     - preconditions:
         - !type:MobHostilePointBlankPrecondition
@@ -1611,13 +1724,14 @@
             targetKey: Target
             requireLOS: true
 
+    # Numob's own search, so a gun another mob claimed or this one rejected, or one with no ammo, is passed over.
     - preconditions:
         - !type:MobHasGunPrecondition
           invert: true
         - !type:ActiveHandFreePrecondition
       tasks:
         - !type:HTNCompoundTask
-          task: PickupGunCompound
+          task: WGNumobFindGunCompound
 
 # Approach the target and engage at close range.
 - type: htnCompound
@@ -1695,9 +1809,6 @@
     - preconditions:
         - !type:KeyExistsPrecondition
           key: Target
-        - !type:MobHasComponentPrecondition
-          components:
-            - type: MobMeleeFootwork
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MoveToOperator
@@ -1708,8 +1819,8 @@
             targetKey: TargetCoordinates
             pathfindKey: TargetPathfind
             rangeKey: MeleeRange
-        - !type:HTNPrimitiveTask
-          operator: !type:MeleeFootworkOperator
+        - !type:HTNCompoundTask
+          task: WGNumobMeleeFootworkCompound
         - !type:HTNPrimitiveTask
           operator: !type:MeleeOperator
             targetKey: Target
@@ -1721,26 +1832,18 @@
               # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
               rangeKey: MobMeleeSwingRange
 
+# Footwork before the swing, for a mob that has it.
+- type: htnCompound
+  id: WGNumobMeleeFootworkCompound
+  branches:
     - preconditions:
-        - !type:KeyExistsPrecondition
-          key: Target
+        - !type:MobHasComponentPrecondition
+          components:
+            - type: MobMeleeFootwork
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            shutdownState: PlanFinished
-            pathfindInPlanning: true
-            removeKeyOnFinish: false
-            brakeMaxVelocity: null
-            targetKey: TargetCoordinates
-            pathfindKey: TargetPathfind
-            rangeKey: MeleeRange
+          operator: !type:MeleeFootworkOperator
+
+    - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:MeleeOperator
-            targetKey: Target
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: Target
-            - !type:TargetInRangePrecondition
-              targetKey: Target
-              # A little past MeleeRange: this check is strict, and the walk stops at MeleeRange.
-              rangeKey: MobMeleeSwingRange
+          operator: !type:NoOperator

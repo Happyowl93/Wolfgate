@@ -7,7 +7,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 [NumobRequires]
 public sealed partial class MobHasGunPrecondition : HTNPrecondition
 {
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
 
     /// <summary>Met when the mob has no gun instead.</summary>
     [DataField]
@@ -16,11 +16,11 @@ public sealed partial class MobHasGunPrecondition : HTNPrecondition
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
     }
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        return _ai.HasGun(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)) != Invert;
+        return _combat.HasGun(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)) != Invert;
     }
 }

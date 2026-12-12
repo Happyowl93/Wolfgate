@@ -136,6 +136,7 @@
   - type: WGCrew
     role: WGCrewGunner
     duty: Gunnery
+  - type: MobRules
     engagement: WhenAttacked
   - type: WGGunnerDuty
 

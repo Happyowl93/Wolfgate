@@ -102,8 +102,8 @@ public sealed partial class MobDormantSystem : EntitySystem
 
         if (dormant.Awake)
         {
-            if (senses is { Hostile: not null }
-                || senses != null && (now < senses.ThreatUntil || now < senses.AlertUntil))
+            // Anything from a running search up keeps it awake.
+            if (senses is { AlertLevel: >= MobAlertLevel.Searching })
             {
                 dormant.QuietSince = now;
                 dormant.Returning = false;

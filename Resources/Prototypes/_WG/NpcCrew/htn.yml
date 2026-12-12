@@ -8,6 +8,24 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobWorkOpeningCompound
+  # A crewman who never fights (WGCrewSystem.ShelterTrait) panics through numob's wariness: an alarm or a stranger
+  # sends him running from the threat (morale's flee), then he cowers on the deck until the hold wears off.
+  - preconditions:
+    - !type:WGCrewWaryPrecondition
+      states:
+      - Flee
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHolsterWeaponOperator
+    - !type:HTNCompoundTask
+      task: WGNumobFleeCompound
+  - preconditions:
+    - !type:WGCrewWaryPrecondition
+      states:
+      - Hold
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:WGCrewCowerOperator
   # Sent to take someone alive: that comes before any other fight.
   - preconditions:
     - !type:MobCommandPrecondition
@@ -87,17 +105,20 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobHolsterCompound
-  # A break: a snack or a drink from a machine, a seat, and the rubbish in a bin.
+  # Numob's needs and breaks (WGNumobNeedsCompound): the meal in hand eaten in a free seat, the rubbish in a bin, and on a
+  # break (numob's one scheduler; WGCrewDowntimeSystem only vetoes) a snack or a drink from a machine, or a sit-down.
   - tasks:
     - !type:HTNCompoundTask
-      task: WGCrewBreakCompound
+      task: WGNumobNeedsCompound
+  # Off his ship: back aboard to his post, which WGCrewSystem.SyncHome keeps as his leash home, through docks.
   - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:WGCrewReturnOperator
+      operator: !type:MobPickHomeOperator
+        offGrid: true
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: WGCrewReturn
-        rangeKey: WGCrewPostRange
+        pathfindInPlanning: false
+        targetKey: TacticalCoordinates
   # His duty.
   - tasks:
     - !type:HTNCompoundTask
@@ -189,155 +210,6 @@
       operator: !type:MobJobStepOperator
         job: Grab
 
-# Get a snack, a drink or a seat between duties.
-- type: htnCompound
-  id: WGCrewBreakCompound
-  branches:
-  # Holding what he bought: he eats or drinks it in a free seat, then sees to the rubbish.
-  - preconditions:
-    - !type:WGCrewOnBreakPrecondition
-    - !type:MobHoldingPrecondition
-      key: WGCrewBreakItem
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindSeatOperator
-        blacklist:
-          components:
-          - HealOnBuckle
-          - WGMedicalBed
-          - OperatingTable
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: SeatCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobSitOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MobConsumeOperator
-        key: WGCrewBreakItem
-    - !type:HTNCompoundTask
-      task: WGCrewBreakBinCompound
-  # No seat free: standing.
-  - preconditions:
-    - !type:WGCrewOnBreakPrecondition
-    - !type:MobHoldingPrecondition
-      key: WGCrewBreakItem
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobConsumeOperator
-        key: WGCrewBreakItem
-    - !type:HTNCompoundTask
-      task: WGCrewBreakBinCompound
-  # Left with only the wrapper or the empty: to a bin.
-  - preconditions:
-    - !type:WGCrewOnBreakPrecondition
-    - !type:MobHoldingPrecondition
-      whitelist:
-        tags:
-        - Trash
-    tasks:
-    - !type:HTNCompoundTask
-      task: WGCrewBreakBinCompound
-  # A break is due: a snack from a machine aboard,
-  - preconditions:
-    - !type:WGCrewBreakDuePrecondition
-    - !type:MobChancePrecondition
-      chance: 0.35
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindVendorOperator
-        sells: Snack
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewStartBreakOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: VendorCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobVendOperator
-        key: WGCrewBreakItem
-  # or a drink,
-  - preconditions:
-    - !type:WGCrewBreakDuePrecondition
-    - !type:MobChancePrecondition
-      chance: 0.54
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindVendorOperator
-        sells: Drink
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewStartBreakOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: VendorCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobVendOperator
-        key: WGCrewBreakItem
-  # or just a sit-down.
-  - preconditions:
-    - !type:WGCrewBreakDuePrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindSeatOperator
-        blacklist:
-          components:
-          - HealOnBuckle
-          - WGMedicalBed
-          - OperatingTable
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewStartBreakOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: SeatCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobSitOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MobWaitOperator
-        min: 40
-        max: 120
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewEndBreakOperator
-  # On a break with nothing left to do on it: over.
-  - preconditions:
-    - !type:WGCrewOnBreakPrecondition
-    tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewEndBreakOperator
-
-# Dispose of wrappers and empty containers before returning to work.
-- type: htnCompound
-  id: WGCrewBreakBinCompound
-  branches:
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindEntityOperator
-        whitelist:
-          components:
-          - DisposalUnit
-        placement: Anchored
-        key: Bin
-        coordinatesKey: BinCoordinates
-    - !type:HTNPrimitiveTask
-      operator: !type:UnbuckleOperator
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: BinCoordinates
-        rangeKey: InteractRange
-    - !type:HTNPrimitiveTask
-      operator: !type:MobUseOnOperator
-        key: WGCrewBreakItem
-        anyHeld: true
-        targetKey: Bin
-        optional: true
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewEndBreakOperator
-  # No disposal unit aboard: he is done where he sits.
-  - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewEndBreakOperator
-
 # Take an available gunnery console, preferably seated.
 - type: htnCompound
   id: WGCrewGunneryCompound
@@ -415,6 +287,8 @@
         coordinatesKey: RubbishCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MobFindEntityOperator
+        # Disposal units come from the grid's known bins (WGPlaceBin), not a lookup.
+        place: WGPlaceBin
         whitelist:
           components:
           - DisposalUnit
@@ -448,6 +322,8 @@
         coordinatesKey: RubbishCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MobFindEntityOperator
+        # Disposal units come from the grid's known bins (WGPlaceBin), not a lookup.
+        place: WGPlaceBin
         whitelist:
           components:
           - DisposalUnit
@@ -544,20 +420,34 @@
       targetKey: WGCrewPost
       rangeKey: WGCrewPostLeaveRange
     tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewStationsOperator
+    - !type:HTNCompoundTask
+      task: WGCrewStationsArmsCompound
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: WGCrewPost
         rangeKey: WGCrewPostRange
         removeKeyOnFinish: false
   - tasks:
-    - !type:HTNPrimitiveTask
-      operator: !type:WGCrewStationsOperator
+    - !type:HTNCompoundTask
+      task: WGCrewStationsArmsCompound
     - !type:HTNPrimitiveTask
       operator: !type:MobWaitOperator
         minKey: MinimumIdleTime
         maxKey: MaximumIdleTime
+
+# At battle stations the on-sight hands draw (WGCrewReadinessSystem.StandsToArms); the rest keep weapons stowed.
+- type: htnCompound
+  id: WGCrewStationsArmsCompound
+  branches:
+  - preconditions:
+    - !type:WGCrewAtStationsPrecondition
+      arms: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobDrawWeaponOperator
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHolsterWeaponOperator
 
 # Wait or patrol near the assigned post.
 - type: htnCompound

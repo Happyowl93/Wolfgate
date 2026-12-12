@@ -157,8 +157,14 @@
     retreatMode: Rally
   # Covers a hostile aboard he may not hunt; whether he does is his skill trait's (enabled).
   - type: MobOverwatch
-  # Internals in bad air; void kits and canister refills stay the crew's (WGCrewEvaSystem).
+  # Internals in bad air, and the walks to safe air, a spare tank or an air supply (the MobEva job); void kits, which
+  # supplies are the crew's and who keeps his post stay the crew's (WGCrewEvaSystem).
   - type: MobEva
+  # Throws only with a weapon of his own, and a crewmate already down holds no throw back, or a boarder standing over
+  # the fallen would be safe from every grenade. Whether he throws and his cook time are his skill trait's.
+  - type: MobGrenade
+    needsWeapon: true
+    spareDowned: false
   # A guard's round, its points from WGCrewRoutineSystem.
   - type: MobPatrol
   - type: MobWindowCare
@@ -295,8 +301,25 @@
   - type: MobPack
   - type: MobHerd
 
+# What a wary mob fears, for traits to build on (parent). Monsters: hostile mobs, xenos, dragons, zombies and the like.
 - type: mobTrait
-  id: Prey
+  id: WGFearsMonsters
+  abstract: true
+  layer: Doctrine
+  components:
+  - type: MobWary
+    fears:
+    - SimpleHostile
+    - Xeno
+    - Dragon
+    - Zombie
+    - DinosaursNF
+    - AberrantFleshExpeditionNF
+
+# Monsters, people and their pets: a wild animal's fears.
+- type: mobTrait
+  id: WGFearsEveryone
+  abstract: true
   layer: Doctrine
   components:
   - type: MobWary
@@ -314,6 +337,13 @@
     - Zombie
     - DinosaursNF
     - AberrantFleshExpeditionNF
+
+- type: mobTrait
+  id: Prey
+  parent: WGFearsEveryone
+  layer: Doctrine
+  components:
+  - type: MobWary
     noticeRange: 11
     reactRange: 7
     panicRange: 2.5
@@ -329,16 +359,10 @@
 
 - type: mobTrait
   id: Herd
+  parent: WGFearsMonsters
   layer: Doctrine
   components:
   - type: MobWary
-    fears:
-    - SimpleHostile
-    - Xeno
-    - Dragon
-    - Zombie
-    - DinosaursNF
-    - AberrantFleshExpeditionNF
   # Flight is morale's flee state, which the wary bolt sends it to; nothing else in its morale moves it.
   - type: MobMorale
     coverAbove: 0
@@ -350,24 +374,11 @@
 
 - type: mobTrait
   id: Territorial
+  parent: WGFearsEveryone
   layer: Doctrine
   components:
   - type: MobWary
     reaction: Fight
-    fears:
-    - NanoTrasen
-    - Syndicate
-    - SyndicateNF
-    - PirateNF
-    - PetsNT
-    - Cat
-    - Pibble
-    - SimpleHostile
-    - Xeno
-    - Dragon
-    - Zombie
-    - DinosaursNF
-    - AberrantFleshExpeditionNF
     noticeRange: 12
     holdTime: 8
   - type: MobLeash

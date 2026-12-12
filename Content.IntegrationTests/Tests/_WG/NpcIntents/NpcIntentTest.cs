@@ -6,6 +6,7 @@ using Content.IntegrationTests.Tests._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
 using Content.Server._WG.NpcIntents;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcIntents;
@@ -633,6 +634,10 @@ public sealed class NpcIntentTest
             var homeIntent = entMan.AddComponent<WGNpcIntentComponent>(home);
             homeIntent.Set = "WGIntentsReaver";
             homeIntent.Boarder = true;
+
+            // A crewman's post makes his numob group key; the crew re-derive it when they set one (WGCrewSystem.Apply).
+            foreach (var uid in new[] { boarder, mate, home })
+                server.System<MobGroupSystem>().Refresh(uid);
         });
         await server.WaitRunTicks(5);
 

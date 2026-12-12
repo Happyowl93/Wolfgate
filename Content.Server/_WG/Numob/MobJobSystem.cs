@@ -1,7 +1,11 @@
+using System.Linq;
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -18,11 +22,59 @@ public enum MobJobEnd : byte
     Interrupted,
 }
 
+/// <summary>Where a job sits in a tree: the tree places each category, and priority orders jobs within one.</summary>
+public enum MobJobCategory : byte
+{
+    /// <summary>Everyday work: rounds, cooking, serving.</summary>
+    Routine,
+
+    /// <summary>The mob's own needs, such as eating.</summary>
+    Needs,
+
+    /// <summary>Assigned duty: repairs, cargo, orders, an arrest.</summary>
+    Duty,
+
+    /// <summary>Work that can't wait: a patient, a hold-up.</summary>
+    Emergency,
+}
+
+/// <summary>Why a job's target could not be reached or worked.</summary>
+public enum MobJobFailure : byte
+{
+    /// <summary>The way is there but blocked for now: try again soon.</summary>
+    Blocked,
+
+    /// <summary>No way there at all: leave it a long while.</summary>
+    NoPath,
+
+    /// <summary>The worker made no progress toward it.</summary>
+    Stalled,
+}
+
+/// <summary>Which jobs a tree node takes: by name and by category. An empty list takes any.</summary>
+public readonly record struct MobJobFilter(IReadOnlyCollection<string>? Jobs, IReadOnlyCollection<MobJobCategory>? Categories)
+{
+    /// <summary>Whether the filter takes every job.</summary>
+    public bool Any => (Jobs == null || Jobs.Count == 0) && (Categories == null || Categories.Count == 0);
+
+    /// <summary>Whether the job passes the filter.</summary>
+    public bool Matches(IMobJob job)
+    {
+        return (Jobs == null || Jobs.Count == 0 || Jobs.Contains(job.JobName))
+               && (Categories == null || Categories.Count == 0 || Categories.Contains(job.Category));
+    }
+}
+
 /// <summary>
 /// A job a mob does in steps, kept by its own entity system: which step it is at, where that step is done and what
 /// doing it is. Trees read it with <c>MobJobPrecondition</c>, walk with <c>MobPickJobGoalOperator</c> and act with
 /// <c>MobJobStepOperator</c>, so one branch serves every step done the same way. An entity system that implements
 /// this is found by <see cref="MobJobSystem"/> without registering.
+/// <para>
+/// Planning reads <see cref="Stage"/>, <see cref="Goal"/> and <see cref="Revision"/> many times a second and for plans
+/// that never run, so they must be cheap and change nothing. A job commits to an assignment in its own update, in
+/// <see cref="GoalStarted"/> or in <see cref="Act"/>.
+/// </para>
 /// </summary>
 public interface IMobJob
 {
@@ -32,14 +84,29 @@ public interface IMobJob
     /// <summary>Which job a tree that names none takes when the mob has more than one under way: the highest.</summary>
     int Priority => 0;
 
+    /// <summary>The tree slot the job runs in.</summary>
+    MobJobCategory Category => MobJobCategory.Routine;
+
     /// <summary>Every step the job has, by name.</summary>
     IReadOnlyCollection<string> Stages { get; }
 
-    /// <summary>The step the mob is at; <see cref="MobJobSystem.Idle"/> with nothing under way.</summary>
+    /// <summary>The step the mob is at; <see cref="MobJobSystem.Idle"/> with nothing under way. Cheap and read-only.</summary>
     string Stage(EntityUid mob);
 
-    /// <summary>Where the mob walks for its step, and how close counts as there if the job says. False with nowhere to go.</summary>
+    /// <summary>
+    /// Where the mob walks for its step, and how close counts as there if the job says. False with nowhere to go.
+    /// Read-only: planning calls it for plans that never run.
+    /// </summary>
     bool Goal(EntityUid mob, out EntityCoordinates goal, out float? range);
+
+    /// <summary>
+    /// Which assignment the mob is on: it changes whenever the job gives the mob a new target, so a plan made for an
+    /// old one fails and its end can't release the new one. Read-only.
+    /// </summary>
+    int Revision(EntityUid mob)
+    {
+        return 0;
+    }
 
     /// <summary>
     /// Does the step the plan was made for, where the mob stands: Finished when it is over, Continuing while the mob
@@ -50,27 +117,65 @@ public interface IMobJob
         return HTNOperatorStatus.Finished;
     }
 
-    /// <summary>The walk to the goal starts.</summary>
+    /// <summary>The walk to the goal starts: the job may commit to the assignment here.</summary>
     void GoalStarted(EntityUid mob)
     {
     }
 
-    /// <summary>The plan with the walk ends, and how.</summary>
+    /// <summary>The plan with the walk ends, and how. Not called once the assignment it was made for has changed.</summary>
     void GoalEnded(EntityUid mob, MobJobEnd end)
+    {
+    }
+
+    /// <summary>Planning found no way to the goal of the current assignment; the job may release it and pick another.</summary>
+    void GoalUnreachable(EntityUid mob, MobJobFailure failure)
     {
     }
 }
 
-/// <summary>The jobs mobs do in steps, by the name trees call them: every entity system that implements <see cref="IMobJob"/>.</summary>
+/// <summary>
+/// The jobs mobs do in steps, by the name trees call them: every entity system that implements <see cref="IMobJob"/>.
+/// Also the shared recovery every job uses: per-worker cooldowns on targets it could not reach, progress tracking that
+/// tells a stalled walk, and a watch that drops a walk whose assignment changed.
+/// </summary>
 public sealed class MobJobSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private HTNSystem _htn = default!;
+    [Dependency] private MobErrandSystem _errands = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private MobWarySystem _wary = default!;
+    [Dependency] private MobMoraleSystem _morale = default!;
+
     /// <summary>The step of a job with nothing under way.</summary>
     public const string Idle = "None";
+
+    /// <summary>The reject list of targets a worker could not reach, only read through <see cref="Avoids"/>.</summary>
+    public const string UnreachableKind = "MobJobUnreachable";
+
+    private static readonly TimeSpan BlockedCooldown = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan NoPathCooldown = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan StalledCooldown = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WatchGap = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>How much nearer a worker must get to count as progress.</summary>
+    private const float ProgressStep = 0.5f;
 
     private readonly Dictionary<string, IMobJob> _jobs = new();
 
     /// <summary>Every job, highest priority first, then by name.</summary>
     private readonly List<IMobJob> _byPriority = new();
+
+    /// <summary>Each mob's jobs under way and their steps, worked out once per tick.</summary>
+    private readonly Dictionary<EntityUid, ActiveJobs> _active = new();
+
+    /// <summary>The job walks under way and the assignment each was planned for.</summary>
+    private readonly Dictionary<EntityUid, (IMobJob Job, int Revision)> _walks = new();
+
+    private readonly Dictionary<(EntityUid Mob, string Job), Progress> _progress = new();
+    private readonly List<EntityUid> _staleMobs = new();
+    private readonly List<(EntityUid, string)> _staleProgress = new();
+    private TimeSpan _nextWatch;
 
     public override void Initialize()
     {
@@ -89,6 +194,8 @@ public sealed class MobJobSystem : EntitySystem
         _byPriority.Sort((a, b) => a.Priority != b.Priority
             ? b.Priority.CompareTo(a.Priority)
             : string.CompareOrdinal(a.JobName, b.JobName));
+
+        SubscribeLocalEvent<HTNComponent, MobClaimBumpedEvent>(OnClaimBumped);
     }
 
     /// <summary>Every job, by name.</summary>
@@ -103,13 +210,19 @@ public sealed class MobJobSystem : EntitySystem
     /// <summary>The mob's job under way with the highest priority, and the step it is at. False with none under way.</summary>
     public bool TryGetActiveJob(EntityUid mob, out IMobJob job, out string stage)
     {
-        foreach (var candidate in _byPriority)
+        return TryGetActiveJob(mob, default, out job, out stage);
+    }
+
+    /// <summary>The mob's job under way with the highest priority that passes the filter, and its step.</summary>
+    public bool TryGetActiveJob(EntityUid mob, MobJobFilter filter, out IMobJob job, out string stage)
+    {
+        foreach (var (candidate, candidateStage) in Active(mob))
         {
-            stage = candidate.Stage(mob);
-            if (stage == Idle)
+            if (!filter.Matches(candidate))
                 continue;
 
             job = candidate;
+            stage = candidateStage;
             return true;
         }
 
@@ -121,7 +234,59 @@ public sealed class MobJobSystem : EntitySystem
     /// <summary>The job of the name, or with an empty name the mob's job under way with the highest priority.</summary>
     public bool TryResolve(EntityUid mob, string name, out IMobJob job)
     {
-        return name.Length > 0 ? TryGet(name, out job) : TryGetActiveJob(mob, out job, out _);
+        return TryResolve(mob, name, default, out job, out _);
+    }
+
+    /// <summary>
+    /// The job of the name, or with an empty name the mob's highest job under way that passes the filter (from this
+    /// tick's cache); and the step it is at.
+    /// </summary>
+    public bool TryResolve(EntityUid mob, string name, MobJobFilter filter, out IMobJob job, out string stage)
+    {
+        if (name.Length == 0)
+            return TryGetActiveJob(mob, filter, out job, out stage);
+
+        if (!TryGet(name, out job))
+        {
+            stage = Idle;
+            return false;
+        }
+
+        stage = StageOf(mob, job);
+        return true;
+    }
+
+    /// <summary>The step the mob is at in the job, asked of the job itself so a change earlier in the tick counts.</summary>
+    public string StageOf(EntityUid mob, IMobJob job)
+    {
+        return job.Stage(mob);
+    }
+
+    /// <summary>Forgets the mob's cached jobs, after a step that may have changed them.</summary>
+    public void Invalidate(EntityUid mob)
+    {
+        _active.Remove(mob);
+    }
+
+    /// <summary>The mob's jobs under way, highest priority first, asked of each job at most once a tick.</summary>
+    private List<(IMobJob Job, string Stage)> Active(EntityUid mob)
+    {
+        var tick = _timing.CurTick;
+        if (!_active.TryGetValue(mob, out var active))
+            _active[mob] = active = new ActiveJobs();
+        else if (active.Tick == tick)
+            return active.Jobs;
+
+        active.Tick = tick;
+        active.Jobs.Clear();
+        foreach (var candidate in _byPriority)
+        {
+            var stage = candidate.Stage(mob);
+            if (stage != Idle)
+                active.Jobs.Add((candidate, stage));
+        }
+
+        return active.Jobs;
     }
 
     /// <summary>The names of an enum's values, as a job's stages.</summary>
@@ -148,5 +313,195 @@ public sealed class MobJobSystem : EntitySystem
         return TryComp<HTNComponent>(mob, out var htn) && htn.Plan is { } plan && plan.Index >= plan.Tasks.Count
             ? MobJobEnd.Finished
             : MobJobEnd.Interrupted;
+    }
+
+    #region Walk watch
+
+    /// <summary>A job walk started for this assignment; it is dropped if the assignment changes before it ends.</summary>
+    public void WalkStarted(EntityUid mob, IMobJob job, int revision)
+    {
+        _walks[mob] = (job, revision);
+        Invalidate(mob);
+    }
+
+    /// <summary>Whether the mob's running plan is a walk for this job.</summary>
+    public bool IsWalking(EntityUid mob, IMobJob job)
+    {
+        return _walks.TryGetValue(mob, out var walk) && walk.Job == job;
+    }
+
+    /// <summary>The mob's job walk ended.</summary>
+    public void WalkEnded(EntityUid mob)
+    {
+        _walks.Remove(mob);
+        Invalidate(mob);
+    }
+
+    /// <summary>Drops the mob's plan and any plan being made, then has it plan again.</summary>
+    public void DropPlan(EntityUid mob)
+    {
+        if (TerminatingOrDeleted(mob) || !TryComp<HTNComponent>(mob, out var htn))
+            return;
+
+        htn.PlanningToken?.Cancel();
+        htn.PlanningToken = null;
+        htn.PlanningJob = null;
+        if (htn.Plan is { } plan)
+        {
+            _htn.ShutdownTask(plan.CurrentOperator, htn.Blackboard, HTNOperatorStatus.Failed);
+            _htn.ShutdownPlan(htn);
+        }
+
+        _htn.Replan(htn);
+    }
+
+    private void OnClaimBumped(Entity<HTNComponent> ent, ref MobClaimBumpedEvent args)
+    {
+        DropPlan(ent);
+    }
+
+    #endregion
+
+    #region Recovery
+
+    /// <summary>How long a worker leaves a target alone after this failure.</summary>
+    public static TimeSpan Cooldown(MobJobFailure failure)
+    {
+        return failure switch
+        {
+            MobJobFailure.Blocked => BlockedCooldown,
+            MobJobFailure.NoPath => NoPathCooldown,
+            _ => StalledCooldown,
+        };
+    }
+
+    /// <summary>The failure a path result means: a partial path is blocked for now, none is no way at all.</summary>
+    public static MobJobFailure FailureOf(PathResult result)
+    {
+        return result == PathResult.PartialPath ? MobJobFailure.Blocked : MobJobFailure.NoPath;
+    }
+
+    /// <summary>Has the worker leave a target alone for the failure's cooldown, so its job picks the next candidate.</summary>
+    public void Unreachable(EntityUid mob, EntityUid target, MobJobFailure failure)
+    {
+        _errands.Reject(mob, target, Cooldown(failure), UnreachableKind);
+    }
+
+    /// <summary>Whether the mob is wary, fleeing or giving up, and so not free for routine work.</summary>
+    public bool Unsettled(EntityUid mob)
+    {
+        return _wary.GetActingState(mob) is not MobWaryState.Calm
+               || _morale.GetActingState(mob) is MobMoraleState.Flee or MobMoraleState.Surrender;
+    }
+
+    /// <summary>Whether the mob gave the target up as out of reach and the cooldown still holds.</summary>
+    public bool Avoids(EntityUid mob, EntityUid target)
+    {
+        return _errands.RejectedFor(mob, target, UnreachableKind);
+    }
+
+    /// <summary>
+    /// Tracks a worker's walk to a goal for a job and says whether it has stalled: no nearer, by distance or by path
+    /// left, for <paramref name="window"/>. A new goal, being <paramref name="working"/> at it or kept off it for a
+    /// good reason resets the clock.
+    /// </summary>
+    public bool Stalled(EntityUid mob, string job, EntityCoordinates goal, TimeSpan window, bool working = false)
+    {
+        var now = _timing.CurTime;
+        var key = (mob, job);
+        if (!_progress.TryGetValue(key, out var progress))
+            _progress[key] = progress = new Progress { Since = now };
+
+        var at = _transform.GetMapCoordinates(mob);
+        var to = _transform.ToMapCoordinates(goal);
+        var distance = at.MapId == to.MapId ? (to.Position - at.Position).Length() : float.MaxValue;
+        var steps = TryComp<NPCSteeringComponent>(mob, out var steering) && SamePlace(steering.Coordinates, goal)
+            ? steering.CurrentPath.Count
+            : -1;
+        var newGoal = progress.Goal is not { } last || !SamePlace(last, goal);
+        if (newGoal || working || distance < progress.Best - ProgressStep
+            || steps >= 0 && progress.Steps >= 0 && steps < progress.Steps)
+        {
+            progress.Since = now;
+            progress.Best = newGoal ? distance : MathF.Min(progress.Best, distance);
+        }
+
+        progress.Goal = goal;
+        progress.Steps = steps;
+        return now - progress.Since >= window;
+    }
+
+    /// <summary>Forgets a worker's progress on a job, when the job ends.</summary>
+    public void ClearProgress(EntityUid mob, string job)
+    {
+        _progress.Remove((mob, job));
+    }
+
+    /// <summary>Two points on the same parent within half a metre of each other.</summary>
+    public static bool SamePlace(EntityCoordinates a, EntityCoordinates b)
+    {
+        return a.EntityId == b.EntityId && (a.Position - b.Position).LengthSquared() <= 0.25f;
+    }
+
+    #endregion
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        var now = _timing.CurTime;
+        if (now < _nextWatch)
+            return;
+
+        _nextWatch = now + WatchGap;
+        _staleMobs.Clear();
+        foreach (var (mob, walk) in _walks)
+        {
+            if (TerminatingOrDeleted(mob) || walk.Job.Revision(mob) != walk.Revision)
+                _staleMobs.Add(mob);
+        }
+
+        foreach (var mob in _staleMobs)
+        {
+            _walks.Remove(mob);
+            DropPlan(mob);
+        }
+
+        _staleMobs.Clear();
+        foreach (var mob in _active.Keys)
+        {
+            if (TerminatingOrDeleted(mob))
+                _staleMobs.Add(mob);
+        }
+
+        foreach (var mob in _staleMobs)
+        {
+            _active.Remove(mob);
+        }
+
+        _staleProgress.Clear();
+        foreach (var key in _progress.Keys)
+        {
+            if (TerminatingOrDeleted(key.Mob))
+                _staleProgress.Add(key);
+        }
+
+        foreach (var key in _staleProgress)
+        {
+            _progress.Remove(key);
+        }
+    }
+
+    private sealed class ActiveJobs
+    {
+        public GameTick Tick;
+        public readonly List<(IMobJob Job, string Stage)> Jobs = new();
+    }
+
+    private sealed class Progress
+    {
+        public EntityCoordinates? Goal;
+        public float Best = float.MaxValue;
+        public int Steps = -1;
+        public TimeSpan Since;
     }
 }

@@ -1,8 +1,9 @@
 """Serves the numob behaviour editor on localhost and reads and writes the behaviour prototypes for it: every numob
-prototype, and the HTN compounds of every other Wolfgate module.
+prototype, and the HTN compounds, traits and families of every other Wolfgate module.
 
     python Tools/_WG/Numob/editor/serve.py          # then open the printed address
     python Tools/_WG/Numob/editor/serve.py --check  # re-emits every prototype it edits and reports any that change
+    python Tools/_WG/Numob/editor/serve.py --dump   # prints the data the page loads, for validate.mjs
 """
 
 import argparse
@@ -24,7 +25,7 @@ NUMOB = "Numob"
 SCHEMA = REPO / "Tools" / "_WG" / "Numob" / "numob_nodes.json"
 SOURCES = [REPO / "Content.Server"]
 KINDS = {"htnCompound", "mobFamily", "mobTrait"}
-_COMPOUND = re.compile(rb"^- type:[ \t]*htnCompound[ \t]*\r?$", re.MULTILINE)
+_KIND_LINE = re.compile(rb"^- type:[ \t]*(?:htnCompound|mobTrait|mobFamily)[ \t]*\r?$", re.MULTILINE)
 STATIC = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 
 _CLASS = re.compile(r"((?:[ \t]*///[^\n]*\n)+)(?:[ \t]*\[[^\n]*\n)*[ \t]*public[^\n{]*\bclass\s+(\w+)")
@@ -133,10 +134,10 @@ def _owner(text, position):
 
 
 def prototype_paths():
-    """Every numob prototype file, and every other Wolfgate prototype file that holds an HTN compound."""
+    """Every numob prototype file, and every other Wolfgate prototype file that holds a compound, trait or family."""
     paths = []
     for path in sorted(PROTOTYPES.rglob("*.yml")):
-        if path.relative_to(PROTOTYPES).parts[0] == NUMOB or _COMPOUND.search(path.read_bytes()):
+        if path.relative_to(PROTOTYPES).parts[0] == NUMOB or _KIND_LINE.search(path.read_bytes()):
             paths.append(path)
     return paths
 
@@ -147,19 +148,31 @@ def load_files():
 
 _KEY_SET = re.compile(r'(?:SetBlackboard\([^,()]+,\s*|SetValue\(|\{\s*)"([A-Za-z]\w*)"\s*,')
 _KEY_CONST = re.compile(r'const\s+string\s+\w*Key\s*=\s*"([A-Za-z]\w*)"')
+_ANY_CONST = re.compile(r'const\s+string\s+\w+\s*=\s*"([A-Za-z]\w*)"')
 
 
 def read_keys():
-    """Blackboard keys the C# sets by name: a system through SetBlackboard, a node through SetValue or its plan effects."""
+    """
+    Blackboard keys the C# sets by name: a system through SetBlackboard, a node through SetValue or its plan effects,
+    a key constant (often declared apart from the code that sets it) and every constant of a blackboard key list.
+    """
     keys = set()
     for root in SOURCES:
         for path in (root / "_WG").rglob("*.cs"):
             text = path.read_text(encoding="utf-8", errors="replace")
-            if "lackboard" not in text:
-                continue
-            keys.update(_KEY_SET.findall(text))
             keys.update(_KEY_CONST.findall(text))
+            if "Blackboard" in path.stem:
+                keys.update(_ANY_CONST.findall(text))
+            if "lackboard" in text:
+                keys.update(_KEY_SET.findall(text))
     return keys
+
+
+def page_data(with_docs=True):
+    """What the page loads from /api/data: the schema with the keys the C# sets, node help and the files."""
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    schema["knownKeys"] = sorted(set(schema["knownKeys"]) | read_keys())
+    return {"schema": schema, "docs": read_docs(schema) if with_docs else {}, "files": snapshot(load_files())}
 
 
 def snapshot(files):
@@ -291,6 +304,7 @@ def main():
     parser.add_argument("--port", type=int, default=8417)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--check", action="store_true", help="check that every prototype it edits re-emits unchanged")
+    parser.add_argument("--dump", action="store_true", help="print the data the page loads as JSON, without node help")
     parser.add_argument("--prototypes", type=Path, help="edit another copy of Resources/Prototypes/_WG")
     args = parser.parse_args()
 
@@ -307,9 +321,13 @@ def main():
         print("numob_yaml: OK." if not problems else f"numob_yaml: {len(problems)} prototype(s) change.")
         return 1 if problems else 0
 
-    Handler.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-    Handler.schema["knownKeys"] = sorted(set(Handler.schema["knownKeys"]) | read_keys())
-    Handler.docs = read_docs(Handler.schema)
+    if args.dump:
+        sys.stdout.write(json.dumps(page_data(with_docs=False)))
+        return 0
+
+    data = page_data()
+    Handler.schema = data["schema"]
+    Handler.docs = data["docs"]
     try:
         server = Server(("127.0.0.1", args.port), Handler)
     except OSError:

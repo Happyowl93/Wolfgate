@@ -277,8 +277,8 @@ public sealed partial class MobSquadSystem
             || now < ally.Comp.NextOrder
             || !TryComp<MobSensesComponent>(ally, out var senses)
             || senses.Hostile == null
-            || !_ai.HasGun(ally)
-            || _ai.HasEmptyGun(ally))
+            || !_combat.HasGun(ally)
+            || _combat.HasEmptyGun(ally))
             return false;
 
         var lastSeen = _ai.ToMap(senses.LastSeenPosition);

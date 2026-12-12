@@ -7,14 +7,14 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 [NumobRequires]
 public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
 {
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobSquadSystem _squad = default!;
     private MobSensesSystem _senses = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _squad = sysManager.GetEntitySystem<MobSquadSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
@@ -22,7 +22,7 @@ public sealed partial class MobAdvanceAllowedPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_senses.Sense(owner) is not { HostileVisible: false } || !_ai.HasGun(owner))
+        if (_senses.Sense(owner) is not { HostileVisible: false } || !_combat.HasGun(owner))
             return true;
 
         return _squad.CanAdvance(owner);

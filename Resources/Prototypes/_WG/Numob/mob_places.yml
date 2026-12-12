@@ -1,11 +1,16 @@
 # Kinds of place mobs know on their grid (MobPlacesSystem) and go to when in need, through MobFindPlaceOperator. An
 # anchored entity that passes a kind's whitelist is one; MobPlace marks any other entity with the kinds it serves.
 
+# A seat to sit in: beds and operating tables are not seats (a medical bed heals on buckle).
 - type: mobPlaceKind
   id: WGPlaceSeat
   whitelist:
     components:
     - Strap
+  blacklist:
+    components:
+    - HealOnBuckle
+    - OperatingTable
 
 - type: mobPlaceKind
   id: WGPlaceVendor
@@ -21,11 +26,13 @@
 
 - type: mobPlaceKind
   id: WGPlaceAirSupply
+  loose: true
   whitelist:
     components:
     - GasCanister
 
-# Marked places only: an armory, a medical cabinet or an ammunition store a mapper or module marks with MobPlace.
+# Marked places only: an armory, a medical store or an ammunition store a mapper or module marks with MobPlace.
+# Gun safes are armories, and NanoMed vendors medical stores, which hurt mobs fetch healing from (WGNumobNeedsCompound).
 - type: mobPlaceKind
   id: WGPlaceArmory
 

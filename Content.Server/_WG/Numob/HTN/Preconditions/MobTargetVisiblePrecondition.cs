@@ -6,7 +6,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 /// <summary>Checks visibility and optionally requires a clear shot.</summary>
 public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INumobRequirements
 {
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobSensesSystem _senses = default!;
 
     /// <summary>Met when the target is not visible instead.</summary>
@@ -20,7 +20,7 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INum
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
 
@@ -35,7 +35,7 @@ public sealed partial class MobTargetVisiblePrecondition : HTNPrecondition, INum
         if (_senses.Sense(owner) is not { HostileVisible: true, Hostile: { } hostile })
             return false;
 
-        return !ClearShot || _ai.HasClearShot(owner, hostile);
+        return !ClearShot || _combat.HasClearShot(owner, hostile);
     }
 
     public void GetRequirements(List<Type> required)

@@ -33,8 +33,9 @@ namespace Content.Server._WG.Numob;
 /// hostile is but cannot see it throws a grenade it carries to a spot it can reach that has a clear line to the
 /// hostile, shouting first so a player can react. It cooks it for the time its family gives, but never so long that
 /// less than the rules' fuse is left when it lands, never throws with anyone it spares in the way or the blast,
-/// looks again before letting go, and keeps the hunt off the hostile until it has gone off. Families set who throws,
-/// at whom and whom it spares through <see cref="MobGrenadeAttemptEvent"/>, <see cref="MobGrenadeTargetsEvent"/> and
+/// looks again before letting go, and keeps the hunt off the hostile until it has gone off. Traits set whether it
+/// throws, its cook time and whether a downed ally holds a throw back (<see cref="MobGrenadeComponent"/>); modules add
+/// rules of their own through <see cref="MobGrenadeAttemptEvent"/>, <see cref="MobGrenadeTargetsEvent"/> and
 /// <see cref="MobGrenadeSpareEvent"/>.
 /// </summary>
 public sealed class MobGrenadeSystem : EntitySystem
@@ -52,6 +53,7 @@ public sealed class MobGrenadeSystem : EntitySystem
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private MobWindowCareSystem _windowCare = default!;
     [Dependency] private NPCCombatSystem _npcCombat = default!;
+    [Dependency] private MobOverwatchSystem _overwatch = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedMapSystem _maps = default!;
@@ -141,7 +143,7 @@ public sealed class MobGrenadeSystem : EntitySystem
         var ev = new MobGrenadeTargetsEvent(rules, preferred, _targets);
         RaiseLocalEvent(uid, ref ev);
         if (!ev.Handled)
-            DefaultTargets(uid, rules, now);
+            DefaultTargets(uid, rules, preferred, now);
 
         foreach (var candidate in _targets)
         {
@@ -157,8 +159,8 @@ public sealed class MobGrenadeSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the mob may throw at all now, what its family says about the throw, and the group whose throws share a
-    /// cooldown: its <see cref="MobGroupKey"/>. A mob in no group is a group of its own.
+    /// Whether the mob may throw at all now, what its traits and modules say about the throw, and the group whose
+    /// throws share a cooldown: its <see cref="MobGroupKey"/>. A mob in no group is a group of its own.
     /// </summary>
     private bool MayThrow(EntityUid uid, out MobGrenadeAttemptEvent attempt, out MobGroupKey group)
     {
@@ -167,6 +169,14 @@ public sealed class MobGrenadeSystem : EntitySystem
         if (HasComp<ActorComponent>(uid) || HasComp<MobArmedGrenadeComponent>(uid) || !_mobs.IsAlive(uid)
             || !_npcCombat.CanNpcShoot(uid))
             return false;
+
+        if (TryComp<MobGrenadeComponent>(uid, out var config))
+        {
+            if (!config.Enabled || config.NeedsWeapon && !_mobInventory.HasWeapon(uid))
+                return false;
+
+            attempt.CookTime = config.CookTime;
+        }
 
         RaiseLocalEvent(uid, ref attempt);
         group = _groups.TryGetKey(uid, out var key)
@@ -182,18 +192,43 @@ public sealed class MobGrenadeSystem : EntitySystem
     }
 
     /// <summary>
-    /// Numob's own pick: a mob that uses items throws at its hostile once it has been out of sight for the rules'
-    /// time, at the spot it was last seen.
+    /// Numob's own pick, for a mob that uses items: its hostile, or the one the plan names, then the held hostile it
+    /// covers under overwatch, each once it has been out of sight for the rules' time, at the spot it was last seen.
     /// </summary>
-    private void DefaultTargets(EntityUid uid, MobGrenadeRules rules, TimeSpan now)
+    private void DefaultTargets(EntityUid uid, MobGrenadeRules rules, EntityUid? preferred, TimeSpan now)
     {
-        if (!HasComp<MobItemUseComponent>(uid)
-            || _senses.Sense(uid) is not { Hostile: { } hostile, HostileVisible: false } senses
-            || senses.LastSeen <= TimeSpan.Zero
-            || (now - senses.LastSeen).TotalSeconds < rules.MinUnseen)
+        if (!HasComp<MobItemUseComponent>(uid) || _senses.Sense(uid) is not { } senses)
             return;
 
-        _targets.Add(new MobGrenadeTarget(hostile, _ai.ToMap(senses.LastSeenPosition)));
+        if (preferred is { } named && named != senses.Hostile)
+            AddUnseen(uid, named, rules, now);
+        else if (senses is { Hostile: { } hostile, HostileVisible: false }
+                 && senses.LastSeen > TimeSpan.Zero
+                 && (now - senses.LastSeen).TotalSeconds >= rules.MinUnseen)
+            _targets.Add(new MobGrenadeTarget(hostile, _ai.ToMap(senses.LastSeenPosition)));
+
+        if ((_overwatch.Covering(uid) ?? _overwatch.PickTarget(uid)) is { } held)
+            AddUnseen(uid, held, rules, now);
+    }
+
+    /// <summary>Adds a hostile the mob knows but has not seen, or noticed, for the rules' time, where it last saw it.</summary>
+    private void AddUnseen(EntityUid uid, EntityUid hostile, MobGrenadeRules rules, TimeSpan now)
+    {
+        foreach (var listed in _targets)
+        {
+            if (listed.Uid == hostile)
+                return;
+        }
+
+        if (_senses.GetKnown(uid, hostile) is not { Visible: false } known)
+            return;
+
+        var since = known.LastSeen > known.NoticedAt ? known.LastSeen : known.NoticedAt;
+        var at = known.SeenPosition.IsValid(EntityManager) ? known.SeenPosition : known.Position;
+        if (since <= TimeSpan.Zero || (now - since).TotalSeconds < rules.MinUnseen || !at.IsValid(EntityManager))
+            return;
+
+        _targets.Add(new MobGrenadeTarget(hostile, _xform.ToMapCoordinates(at)));
     }
 
     /// <summary>Whether a hostile is worth a grenade: on the thrower's grid, near, standing and no grenade on its way.</summary>
@@ -286,6 +321,7 @@ public sealed class MobGrenadeSystem : EntitySystem
     /// <summary>Collects where everyone stands that a throw from here must not hurt.</summary>
     private void Spared(EntityUid uid, EntityUid hostile, MapCoordinates from, MobGrenadeRules rules)
     {
+        var spareDowned = CompOrNull<MobGrenadeComponent>(uid)?.SpareDowned;
         _spared.Clear();
         _mobsNear.Clear();
         _lookup.GetEntitiesInRange(from, rules.ThrowRange + rules.BlastRadius, _mobsNear);
@@ -296,10 +332,17 @@ public sealed class MobGrenadeSystem : EntitySystem
 
             var ev = new MobGrenadeSpareEvent(mob.Owner);
             RaiseLocalEvent(uid, ref ev);
-            var spare = ev.Handled ? ev.Spare : !_senses.IsHostileTo(uid, mob.Owner);
+            var spare = (ev.Handled ? ev.Spare : !_senses.IsHostileTo(uid, mob.Owner))
+                        && (spareDowned != false || !Downed(mob.Owner));
             if (spare)
                 _spared.Add(_xform.GetWorldPosition(mob.Owner));
         }
+    }
+
+    /// <summary>Whether a mob is an NPC already down: dead, or past going down by numob's measure. A player's body never is.</summary>
+    private bool Downed(EntityUid mob)
+    {
+        return !HasComp<ActorComponent>(mob) && _ai.IsDowned(mob);
     }
 
     /// <summary>Whether nobody in <see cref="_spared"/> is in the blast or in the grenade's way.</summary>

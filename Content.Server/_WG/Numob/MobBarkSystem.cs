@@ -9,22 +9,27 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Makes mobs say bark lines, with cooldowns per mob and per grid and delayed replies from allies.</summary>
+/// <summary>Makes mobs say bark lines, with cooldowns per mob and per side (<see cref="MobGroupKey"/>) and delayed replies from allies.</summary>
 public sealed partial class MobBarkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     private const int SweepAt = 64;
     private const string Prefix = "numob-bark-";
 
-    private readonly Dictionary<(EntityUid Area, MobBarkKind Kind), TimeSpan> _spoken = new();
-    private readonly List<(EntityUid Area, MobBarkKind Kind)> _expired = new();
+    private readonly Dictionary<(MobGroupKey Side, EntityUid Loner, MobBarkKind Kind), TimeSpan> _spoken = new();
+    private readonly List<(MobGroupKey Side, EntityUid Loner, MobBarkKind Kind)> _expired = new();
     private readonly Dictionary<string, List<int>> _decks = new();
-    private readonly List<(TimeSpan At, EntityUid Uid, MobBarkKind Kind)> _replies = new();
+    private readonly List<(TimeSpan At, EntityUid Uid, EntityUid Caller, float Range, MobBarkKind Kind)> _replies = new();
+
+    /// <summary>The lines each set has for an event, found once by probing the Fluent keys.</summary>
+    private readonly Dictionary<(string Set, MobBarkKind Kind, bool Reply), (string Prefix, int Count)> _lines = new();
 
     public override void Initialize()
     {
@@ -56,8 +61,8 @@ public sealed partial class MobBarkSystem : EntitySystem
         var timing = bark.Events.GetValueOrDefault(kind);
 
         var now = _timing.CurTime;
-        var xform = Transform(uid);
-        var key = (xform.GridUid ?? xform.MapUid ?? uid, kind);
+        // A kind spoken holds the speaker's own side, so one side's call never silences the other's.
+        var key = _groups.TryGetKey(uid, out var side) ? (side, EntityUid.Invalid, kind) : (default(MobGroupKey), uid, kind);
         if (timing?.Urgent != true && now < bark.NextBark || _spoken.TryGetValue(key, out var until) && now < until)
             return false;
 
@@ -82,9 +87,32 @@ public sealed partial class MobBarkSystem : EntitySystem
         if (TryComp<MobSensesComponent>(uid, out var senses)
             && senses.NearestAlly is { } ally
             && HasComp<MobBarkComponent>(ally))
-            _replies.Add((now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax)), ally, kind));
+        {
+            var at = now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax));
+            _replies.Add((at, ally, uid, senses.AllyRange, kind));
+        }
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether the ally may reply as it comes due: awake, alive, off its own cooldown unless the kind is urgent for it,
+    /// and still within the range it was in of the caller.
+    /// </summary>
+    private bool CanReply(EntityUid uid, MobBarkComponent bark, EntityUid caller, float range, MobBarkKind kind, TimeSpan now)
+    {
+        if (!HasComp<ActiveNPCComponent>(uid) || !_mobState.IsAlive(uid))
+            return false;
+
+        if (bark.Events.GetValueOrDefault(kind)?.Urgent != true && now < bark.NextBark)
+            return false;
+
+        if (TerminatingOrDeleted(caller))
+            return false;
+
+        var own = _transform.GetMapCoordinates(uid);
+        var theirs = _transform.GetMapCoordinates(caller);
+        return own.MapId == theirs.MapId && (own.Position - theirs.Position).LengthSquared() <= range * range;
     }
 
     public override void Update(float frameTime)
@@ -97,14 +125,13 @@ public sealed partial class MobBarkSystem : EntitySystem
         var now = _timing.CurTime;
         for (var i = _replies.Count - 1; i >= 0; i--)
         {
-            var (at, uid, kind) = _replies[i];
+            var (at, uid, caller, range, kind) = _replies[i];
             if (now < at)
                 continue;
 
             _replies.RemoveAt(i);
             if (TryComp<MobBarkComponent>(uid, out var bark)
-                && HasComp<ActiveNPCComponent>(uid)
-                && _mobState.IsAlive(uid)
+                && CanReply(uid, bark, caller, range, kind, now)
                 && FindLines(bark, kind, true) is { } lines)
                 Speak((uid, bark), lines, 0);
         }
@@ -113,21 +140,32 @@ public sealed partial class MobBarkSystem : EntitySystem
     /// <summary>The key prefix and line count of the first of the mob's sets with lines for an event.</summary>
     private (string Prefix, int Count)? FindLines(MobBarkComponent bark, MobBarkKind kind, bool reply)
     {
-        var name = Key(kind);
         foreach (var set in bark.Sets)
         {
-            var prefix = reply ? $"{Prefix}{set}-{name}-reply-" : $"{Prefix}{set}-{name}-";
-            var count = 0;
-            while (Loc.HasString($"{prefix}{count + 1}"))
-            {
-                count++;
-            }
-
-            if (count > 0)
-                return (prefix, count);
+            var lines = SetLines(set, kind, reply);
+            if (lines.Count > 0)
+                return lines;
         }
 
         return null;
+    }
+
+    /// <summary>One set's lines for an event, counted once and cached; a count of zero when it has none.</summary>
+    private (string Prefix, int Count) SetLines(string set, MobBarkKind kind, bool reply)
+    {
+        if (_lines.TryGetValue((set, kind, reply), out var cached))
+            return cached;
+
+        var name = Key(kind);
+        var prefix = reply ? $"{Prefix}{set}-{name}-reply-" : $"{Prefix}{set}-{name}-";
+        var count = 0;
+        while (Loc.HasString($"{prefix}{count + 1}"))
+        {
+            count++;
+        }
+
+        _lines[(set, kind, reply)] = (prefix, count);
+        return (prefix, count);
     }
 
     /// <summary>The Fluent key part of an event, kebab case.</summary>
@@ -195,5 +233,6 @@ public sealed partial class MobBarkSystem : EntitySystem
         _spoken.Clear();
         _replies.Clear();
         _decks.Clear();
+        _lines.Clear();
     }
 }

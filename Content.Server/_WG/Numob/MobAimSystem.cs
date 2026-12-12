@@ -17,6 +17,7 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobWindowCareSystem _windowCare = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -65,7 +66,8 @@ public sealed partial class MobAimSystem : EntitySystem
 
         var gun = args.Used.Comp;
         var now = _timing.CurTime;
-        if (IsHeldClear(ent.Comp.FireLineClearUntil, ent.Comp.FireLineClearTarget, gun, now))
+        var held = CompOrNull<MobSensesComponent>(ent);
+        if (held != null && IsHeldClear(held.FireLineClearUntil, held.FireLineClearTarget, gun, now))
             return;
 
         var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees, gun.MaxAngleModified.Degrees) / 2;
@@ -79,12 +81,17 @@ public sealed partial class MobAimSystem : EntitySystem
                 gun.ProjectileSpeedModified,
                 (float) cone))
         {
-            ent.Comp.FireLineClearUntil = now + ClearHold;
-            ent.Comp.FireLineClearTarget = gun.Target;
+            if (held != null)
+            {
+                held.FireLineClearUntil = now + ClearHold;
+                held.FireLineClearTarget = gun.Target;
+            }
+
             return;
         }
 
-        ent.Comp.FireLineClearUntil = TimeSpan.Zero;
+        if (held != null)
+            held.FireLineClearUntil = TimeSpan.Zero;
         HoldFire(args.Used, now + BuiltInHold);
         args.Cancel();
     }
@@ -121,7 +128,7 @@ public sealed partial class MobAimSystem : EntitySystem
         var gun = args.Used.Comp;
         if (TryComp<MobEngageRangeComponent>(ent, out var engage)
             && gun.ShootCoordinates is { } aimed
-            && _ai.GetGunClass(args.Used) == MobGunClass.Explosive
+            && _combat.GetGunClass(args.Used) == MobGunClass.Explosive
             && (_transform.ToMapCoordinates(aimed).Position - _transform.GetMapCoordinates(ent).Position).Length() < engage.ExplosiveMin)
         {
             HoldFire(args.Used, now + aim.UpdateInterval);

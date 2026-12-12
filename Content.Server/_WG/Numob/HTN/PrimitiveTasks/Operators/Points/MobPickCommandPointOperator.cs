@@ -11,16 +11,6 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 public sealed partial class MobPickCommandPointOperator : MobPointOperator
 {
     private MobCommandSystem _commands = default!;
-    private MobNavigationSystem _navigation = default!;
-
-    /// <summary>How far past the other grid's port a leg through a dock ends.</summary>
-    private const float WaypointReach = 1f;
-
-    /// <summary>How close to a port or past it counts as there.</summary>
-    private const float WaypointRange = 0.6f;
-
-    /// <summary>MoveToOperator's blackboard key for a walk straight at the point, without a path.</summary>
-    private const string DirectMoveKey = "DirectMoveTarget";
 
     /// <summary>Blackboard key the range that counts as there goes in.</summary>
     [DataField, NumobKey(true)]
@@ -35,7 +25,6 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
     {
         base.Initialize(sysManager);
         _commands = sysManager.GetEntitySystem<MobCommandSystem>();
-        _navigation = sysManager.GetEntitySystem<MobNavigationSystem>();
     }
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
@@ -56,7 +45,7 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         var fixedPoint = kind is MobCommandKind.Move or MobCommandKind.Retreat or MobCommandKind.Hold;
 
         // A point on a grid docked to the mob's is walked to leg by leg through the ports, each leg pathed below.
-        if (_navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint))
+        if (Navigation.CrossesDock(owner, goal, WaypointReach, out var waypoint))
         {
             goal = waypoint;
             effects[TargetKey] = goal;
@@ -68,7 +57,7 @@ public sealed partial class MobPickCommandPointOperator : MobPointOperator
         // A point off the mob's grid, across a dock or with none between, is walked to directly, as MoveToOperator does
         // when it plans; the command's progress watchdog fails it if the mob stops getting closer.
         if (fixedPoint && (xform.GridUid is not { } here || TransformSystem.GetGrid(goal) != here))
-            effects[DirectMoveKey] = true;
+            effects[DockDirectKey] = true;
 
         // A follow or attack chases a target that moves.
         if (!fixedPoint

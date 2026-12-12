@@ -1,5 +1,4 @@
 using Content.Server._WG.Numob;
-using Content.Server._WG.NpcCrew.Systems;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Traders;
 using Content.Shared.Damage;
@@ -24,11 +23,10 @@ public sealed partial class TraderFleeSystem : EntitySystem
     {
         base.Initialize();
 
-        // Before the wound system cancels the hit and loses who threw it, and after crew friendly fire has
-        // had its say on whether the hit lands at all.
+        // Before the wound system cancels the hit and loses who threw it. Crew friendly fire orders itself before
+        // this, so a hit it cancels never spooks him.
         SubscribeLocalEvent<TraderComponent, BeforeDamageChangedEvent>(OnBeforeDamage,
-            before: [typeof(WoundDamageRoutingSystem)],
-            after: [typeof(WGCrewFriendlyFireSystem)]);
+            before: [typeof(WoundDamageRoutingSystem)]);
     }
 
     private void OnBeforeDamage(Entity<TraderComponent> ent, ref BeforeDamageChangedEvent args)

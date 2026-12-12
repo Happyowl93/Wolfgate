@@ -1,33 +1,12 @@
-# Carry out the next repair, supply or salvage task.
+# Carry out the next repair, supply or salvage task: numob's shared job steps, for the Work job. Each step is a walk
+# to where WGCrewWorkSystem says and its work there: a repair (FetchTool, Mend, Rebuild); cargo carried home or fuel
+# fed to a machine (Take, Unload, Feed). Low air is numob's MobEva job, which outranks this one.
 - type: htnCompound
   id: WGCrewWorkCompound
   branches:
-  # Each step is a walk to where the system says and its work there: low on air (Safety), to safe air or a spare tank
-  # before anything else; a repair (FetchTool, Mend, Rebuild); cargo carried home or fuel fed to a machine (Take,
-  # Unload, Feed).
-  - preconditions:
-    - !type:MobJobPrecondition
-      job: Work
-      stages:
-      - Safety
-      - FetchTool
-      - Mend
-      - Rebuild
-      - Take
-      - Unload
-      - Feed
-    tasks:
+  - tasks:
     - !type:HTNPrimitiveTask
-      operator: !type:MobPickJobGoalOperator
-        job: Work
-        targetKey: WGCrewWorkDestination
-        # The move paths in planning, and walks a goal across a dock straight.
-        checkPath: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MoveToOperator
-        targetKey: WGCrewWorkDestination
-        rangeKey: InteractRange
-        removeKeyOnFinish: false
-    - !type:HTNPrimitiveTask
-      operator: !type:MobJobStepOperator
-        job: Work
+      operator: !type:MobJobFilterOperator
+        jobs: [ Work ]
+    - !type:HTNCompoundTask
+      task: WGNumobJobStepsCompound

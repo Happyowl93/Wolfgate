@@ -24,6 +24,7 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
     [Dependency] private WGCrewWorkSystem _work = default!;
     [Dependency] private MobEvaSystem _eva = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -77,12 +78,12 @@ public sealed partial class WGCrewSleepSystem : EntitySystem
         if (_alerts.IsAlerted(home, crew.Group) || _security.HasThreat(uid) || _work.HomeGrid(uid) != null)
             return true;
 
-        if (TryComp<NPCRetaliationComponent>(uid, out var retaliation) && retaliation.AttackMemories.Count > 0)
+        if (_aggro.HasAnyGrudge(uid))
             return true;
 
         // Bad air has to be walked out of, except by a crewman kitted out or immune to stand in it.
         if (HasComp<WGCrewVoidKitComponent>(uid) || _eva.IsImmune(uid))
             return false;
-        return !_eva.InBreathableAir(xform, CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f);
+        return !_eva.InBreathableAir(uid, CompOrNull<MobEvaComponent>(uid)?.FoulAir ?? 1f, xform);
     }
 }

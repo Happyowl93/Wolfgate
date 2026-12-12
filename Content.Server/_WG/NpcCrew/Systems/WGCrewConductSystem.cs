@@ -16,7 +16,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// How an NPC crew takes a visitor's conduct aboard its ship. A player seen with a gun in hand is told to put it away
 /// and has <see cref="BrandishTime"/> to do it before the crew turn on him; a player seen by one of its fighters picking
 /// up something of the ship's is a thief and is fought at once. Crews already hostile to strangers are left to that,
-/// and anyone the ship's command forgives or welcomes where he stands may carry a gun aboard.
+/// and anyone the ship's command forgives or welcomes where he stands may carry a gun aboard. Who sees whom comes from
+/// the crew's security scan (<see cref="WGCrewSecuritySystem"/>), one pass over guards and visitors for both.
 /// </summary>
 public sealed partial class WGCrewConductSystem : EntitySystem
 {
@@ -32,6 +33,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
     /// <summary>How long a player told to put his gun away has to do it.</summary>
     public static readonly TimeSpan BrandishTime = TimeSpan.FromSeconds(10);
 
+    /// <summary>How often hauling is checked.</summary>
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.5);
 
     private TimeSpan _next;
@@ -43,6 +45,9 @@ public sealed partial class WGCrewConductSystem : EntitySystem
 
     private readonly HashSet<(EntityUid Grid, string Group, EntityUid Player)> _armed = new();
     private readonly Dictionary<(EntityUid Grid, string Group, EntityUid Player), EntityUid> _seen = new();
+
+    /// <summary>Whether each player met this sweep holds a gun.</summary>
+    private readonly Dictionary<EntityUid, bool> _guns = new();
 
     public override void Initialize()
     {
@@ -86,44 +91,45 @@ public sealed partial class WGCrewConductSystem : EntitySystem
 
         _next = now + Interval;
         UpdateHauling(now);
+    }
+
+    /// <summary>Starts a sweep of the guards' visitors; the crew's security scan runs it once a second.</summary>
+    public void BeginSweep()
+    {
         _armed.Clear();
         _seen.Clear();
+        _guns.Clear();
+    }
 
-        // Players holding a gun, by the ship they stand on.
-        var armed = new Dictionary<EntityUid, List<EntityUid>>();
-        var players = EntityQueryEnumerator<ActorComponent, TransformComponent>();
-        while (players.MoveNext(out var player, out _, out var xform))
-        {
-            if (xform.GridUid is not { } grid || !_mobs.IsAlive(player) || !HoldsGun(player))
-                continue;
+    /// <summary>
+    /// Whether a guard minds this visitor's conduct: a player holding a gun, not his own crew, that his crew minds
+    /// (<see cref="Minds"/>) and his ship's command doesn't let carry one.
+    /// </summary>
+    public bool Watches(EntityUid guard, WGCrewComponent member, WGCrewSecurityComponent rules, EntityUid grid, EntityUid visitor)
+    {
+        if (!HasComp<ActorComponent>(visitor))
+            return false;
 
-            if (!armed.TryGetValue(grid, out var list))
-                armed[grid] = list = new List<EntityUid>();
-            list.Add(player);
-        }
+        if (!_guns.TryGetValue(visitor, out var armed))
+            _guns[visitor] = armed = HoldsGun(visitor);
 
-        if (armed.Count > 0)
-        {
-            var crew = EntityQueryEnumerator<WGCrewComponent, WGCrewSecurityComponent, TransformComponent>();
-            while (crew.MoveNext(out var uid, out var member, out var rules, out var xform))
-            {
-                if (xform.GridUid is not { } grid || !armed.TryGetValue(grid, out var list) || !_mobs.IsAlive(uid)
-                    || HasComp<ActorComponent>(uid) || _crew.HomeGrid(uid, member) != grid)
-                    continue;
+        return armed && !_crew.SameCrew(guard, visitor) && Minds(grid, member.Group, rules, visitor)
+               && !Commanded(guard, visitor);
+    }
 
-                foreach (var player in list)
-                {
-                    if (_crew.SameCrew(uid, player) || !Minds(grid, member.Group, rules, player) || Commanded(uid, player))
-                        continue;
+    /// <summary>Notes an armed visitor a guard watches, and whether he sees him.</summary>
+    public void Note(EntityUid guard, EntityUid grid, string group, EntityUid visitor, bool seen)
+    {
+        var key = (grid, group, visitor);
+        _armed.Add(key);
+        if (seen)
+            _seen.TryAdd(key, guard);
+    }
 
-                    var key = (grid, member.Group, player);
-                    _armed.Add(key);
-                    if (_weapons.CanSee(uid, player))
-                        _seen.TryAdd(key, uid);
-                }
-            }
-        }
-
+    /// <summary>Ends a sweep: warns whoever was newly seen armed, notes who complied and turns on who did not in time.</summary>
+    public void EndSweep()
+    {
+        var now = _timing.CurTime;
         foreach (var (key, speaker) in _seen)
         {
             if (_warned.ContainsKey(key))
@@ -175,7 +181,7 @@ public sealed partial class WGCrewConductSystem : EntitySystem
         var crew = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
         while (crew.MoveNext(out var uid, out var member, out var xform))
         {
-            if (member.Group != ent.Comp.Group || xform.GridUid != grid || !WGCrewSystem.IsFighter(member)
+            if (member.Group != ent.Comp.Group || xform.GridUid != grid || !_crew.IsFighter(uid, member)
                 || !_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || _crew.SameCrew(uid, thief)
                 || _crew.Forgives(uid, thief) || !_weapons.CanSee(uid, thief, ignoreStealth: true))
                 continue;

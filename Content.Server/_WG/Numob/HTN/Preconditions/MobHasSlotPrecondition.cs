@@ -7,7 +7,7 @@ namespace Content.Server._WG.Numob.HTN.Preconditions;
 public sealed partial class MobHasSlotPrecondition : HTNPrecondition, INumobRequirements
 {
     [Dependency] private IEntityManager _entManager = default!;
-    private NumobSystem _ai = default!;
+    private MobCombatSystem _combat = default!;
     private MobSensesSystem _senses = default!;
     private MobSquadSystem _squad = default!;
 
@@ -18,7 +18,7 @@ public sealed partial class MobHasSlotPrecondition : HTNPrecondition, INumobRequ
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
         _squad = sysManager.GetEntitySystem<MobSquadSystem>();
     }
@@ -31,7 +31,7 @@ public sealed partial class MobHasSlotPrecondition : HTNPrecondition, INumobRequ
             || _senses.IsRushed(owner)
             || (squad.Melee
                 ? senses.HostileDistance > squad.CloseRange || _squad.Holds((owner, squad), target)
-                : senses.HostileDistance <= squad.CloseRange || !_ai.HasGun(owner) || _squad.CanHold((owner, squad), target));
+                : senses.HostileDistance <= squad.CloseRange || !_combat.HasGun(owner) || _squad.CanHold((owner, squad), target));
         return met != Invert;
     }
 

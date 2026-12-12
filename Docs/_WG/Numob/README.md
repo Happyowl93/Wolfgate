@@ -38,7 +38,9 @@ events, commands and jobs; numob never refers to them.
 - **Known hostiles** - everything the mob knows of hostiles: one list on its senses (`MobSensesComponent.Known`),
   filled by its own sight, hearing and hits, its allies' alerts, its squad's memory and radio reports. A module
   outside numob tells a mob of a hostile only through `MobSensesSystem.Report`.
-- **Target** - the one hostile the mob has picked to fight.
+- **Target** - the one hostile the mob has picked to fight. The senses keep the hostile they judge best under the
+  blackboard key `WGHostile` (`NumobBlackboard.Hostile`) and move `Target` only while the mob runs a fight, so a chore
+  that keeps its own thing in `Target` is never turned onto a hostile.
 - **Held hostile** - one the mob knows and tracks but never picks as its target: a module's rule only lets it cover
   the hostile (`MobOverwatch`), enough of its squad already go after it unseen (`MobSquad.hunters`), or a wary mob
   only fears it.
@@ -57,6 +59,8 @@ events, commands and jobs; numob never refers to them.
 - **Awareness** - how far a mob is from noticing a hostile it can see or hear, from 0 to 1. At 1 the hostile is known.
 - **Difficulty** - one multiplier from `MobDifficulty` or a cvar, scaling the numbers a mob's traits set. 1 is
   normal, higher is harder.
+- **Alert level** - one value per mob (`MobSensesComponent.AlertLevel`: Calm, Uneasy, Searching, Alerted, Engaged),
+  worked out in one place each sense pass from the states below; `MobAlertLevelPrecondition` reads it.
 - **Alert** - a position the mob has not seen a hostile at itself. Contact: an ally sees a hostile there. Loud: a
   gunshot or a hit came from there. Quiet: the target was lost there.
 - **Asleep** - paused because no player is in range (`npc.pause_when_no_players_in_range`). Every NPC does this.
@@ -107,6 +111,13 @@ events, commands and jobs; numob never refers to them.
    every trait. Difficulty then scales the result once, each time the traits go on.
 5. The mob's root task is swapped to its family's `root`, or to `WGNumobCompound` when the family names none. Each
    branch needs components, so a mob only does what its traits gave it.
+6. A trait can add behaviour without a root of its own: its `slots` put subtrees into the empty slot compounds the
+   shared layers run (`WGNumobSlotReflex`, `WGNumobSlotCombat`, `WGNumobSlotDuty`, `WGNumobSlotIdle`;
+   `MobTraitSlotSystem`). A slot subtree runs only for mobs with the components its nodes need, so give it the trait's
+   own components.
+
+A dead mob keeps its traits: death drops what it knew and its fight (`MobStandDownEvent`), and a revived mob carries on
+with its squad, morale and kit. Its traits come off only when its family changes.
 
 Code never checks which family a mob is in. If two families must differ, they differ in a value, or in the
 relation lists below.
@@ -128,8 +139,9 @@ contact alert there. The next sense pass judges it like any other. NpcCrew's ral
 holding squad rally use it. A mob tracks a hidden hostile's real position only within its `intuition` of sensing it
 itself, so a reported place stays where it was reported.
 
-Run `numob <uid>` in the console to see what a live mob got: Family, traits, root task, whether it is asleep, and a
-count of its recent decisions.
+Run `numob <uid>` in the console to see what a live mob got: Family, traits, root task, whether it is asleep, its
+running plan path and job, its state lines and a count of its recent decisions. `numob <uid> why` also explains its
+branch choices and records how its next plans are chosen and end, until `numob <uid> why off`.
 
 ## Families that exist
 
@@ -717,7 +729,7 @@ A single mob can take more traits than its family's, listed under `traits` on it
   seen or hidden, its alert, its awareness, its gun with rounds and `dry` or `blocked by ally`, ducking or no cover
   found, its squad with role and confidence, its attack slot and its order. The last lines are its 5 newest
   decisions with score and age in seconds.
-- `numob <uid>` - what a mob got and what it decided lately.
+- `numob <uid> [why|why off]` - what a mob got, what it runs and what it decided lately; `why` traces its plans.
 - `numobdemo [seed] [vessel] [event] [family]` - builds a vgroid on a new map with convert on, puts a ship beside it
   and moves you onto the ship. Takes about 3 minutes. Arguments go in any order. The defaults are a random seed,
   Guppy, `BluespaceDungeonBasalt` and the vgroid's own mobs. A family swaps every vgroid mob for a random arena spawner
@@ -789,9 +801,12 @@ the `wg.npc.numob_convert` kill switch off.
     never makes it the mob's target. Out of sight a crewman follows only a hostile numob's memory holds. How many go
     after an unseen hostile is the squad's `Hunters`, set from the crewman's skill; the rest hold it, and numob's
     overwatch (`MobOverwatch`) has them cover its way in for up to 90 s.
-  - A crewman's attackers are remembered as upstream retaliation does, claimed under `numob-alert`
-    (`WGCrewSystem.Remember`), and numob's own memory (`MobSensesComponent.Threat`, a known hostile's `Damage`) is
-    what his rules read for who struck him.
+  - A crewman's attackers are one record: a timed grudge in `MobAggroSystem` (`Grudge`, `HasGrudge`, under
+    `numob-grudge`), read through `WGCrewSystem.HasGrudge` and `StruckBy`. The crew answer `MobRetaliateEvent`, so
+    upstream retaliation keeps no memory of its own for them, and numob's senses (`Threat`, a known hostile's
+    `Damage`) are what his rules read for who struck him. An attack on a crewman raises one ship-wide alarm
+    (`WGCrewSystem.AnswerAttack`, which also takes a crewman down or a tamperer), told to numob through
+    `MobSensesSystem.Report`; the crew's alert reads `MobGroupContactEvent` instead of polling senses.
   - Skill is a tuning trait per level (`WGCrewSkillGreen` to `WGCrewSkillElite` in
     `Resources/Prototypes/_WG/NpcCrew/skills.yml`), added through `MobCollectTraitsEvent` for the crewman's
     effective skill: `MobAim` miss chances, `MobMorale` base, whether and how often `MobItemUse` treats his own wounds
@@ -814,12 +829,18 @@ the `wg.npc.numob_convert` kill switch off.
     (`MobEva`; void kits, low tanks and canister refills answer `MobEvaCheckEvent` in `WGCrewEvaSystem`), a guard's
     round comes through `MobPatrolPointsEvent` and a crew with work stays awake through `NPCStayAwakeEvent`.
   - Their allies (`MobAllyCheckEvent`) are those their own weapons spare (`WGCrewFriendlyFireSystem.IsCrewAlly`), so
-    they hold fire for an authorized visitor and shoot a hostile one whatever his faction. Kit, jobs, the medic and
-    shelter for crew who never fight stay the crew's.
+    they hold fire for an authorized visitor and shoot a hostile one whatever his faction. Kit and jobs stay the
+    crew's.
+  - Engagement is `MobRules.Engagement`, read and written through `WGCrewSystem.GetEngagement`/`SetEngagement`. A
+    crewman's post is mirrored into `MobLeash.Home`, so he walks back with `MobPickHomeOperator` (`offGrid: true`),
+    leg by leg through docking ports like every point a `MobPointOperator` picks.
+  - Crew who never fight shelter through numob: the `WGCrewShelter` trait (`NpcCrew/shelter.yml`) gives them a wary
+    flight, and `WGCrewSystem.Panic` startles them on an alarm or a security incident, so they flee and cower
+    (`WGCrewCowerOperator`) without crew code moving their post.
 - A crewman who turns zombie stops being crew: `WGCrewSystem` takes off every NpcCrew component before numob picks
   his family, so he becomes a Zombie, or a plain upstream zombie when numob doesn't run that family.
 - Every system that makes a mob hostile to someone claims it in `MobAggroSystem` under its own key (`numob-alert`,
-  `numob-wary`, `numob-command`, `crew-security`, `crew-rally`, `crew-breaking`, `npc-intent`, `judgeline`), with an
+  `numob-wary`, `numob-command`, `numob-grudge`, `crew-security`, `crew-breaking`, `npc-intent`, `judgeline`), with an
   optional expiry. The hostility lasts while any claim does, so the numob alert running out doesn't end what
   boarding security or a rally still holds. Hostility from before the first
   claim, or an unexpired retaliation memory, is never taken away; hostility something untracked dropped while claims
@@ -840,11 +861,13 @@ HTN mob takes commands whose root task carries the command branches, numob or no
 calls.
 
 - `Command(mob, MobCommand)` takes one of `MobCommand.MoveTo`, `Retreat`, `Hold`, `Follow`, `Attack` or `StandDown`,
-  and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next
-  update. Repeating an order from the same issuer refreshes its duration and priority. A different issuer
-  goes through the normal priority check, even for an identical order. Commands require a living mob, an HTN
-  root with command branches (`TakesCommands`) and a valid target or destination. Losing any of these ends
-  the command.
+  and `CommandAll` takes a group. A command replaces the one before it, and the mob drops its plan on the next update.
+  Repeating an order from the same issuer refreshes its duration and priority. A different issuer goes through the
+  normal priority check, even for an identical order. Commands require a living mob, an HTN root with command branches
+  (`TakesCommands`) and a valid target or destination. Losing any of these ends the command. A mob a player has taken
+  (an actor or a mind) refuses commands, and one taken mid-command drops it. An attack command outranks morale: while
+  it lasts, the mob's acting morale and wariness read steady and calm (`MobMoraleSystem.GetActingState`), so it
+  neither flees nor regroups; only surrender holds.
 - `fight` says whether the mob fights on the way (a retreat doesn't). `duration` ends the command after that long,
   and `issuer` names who gave it, so `Clear(mob, issuer)` only clears that issuer's own command.
 - A move or retreat ends once the mob is there, and the point becomes its leash home, so it stays instead of
@@ -959,9 +982,14 @@ A find fails to plan when nothing fits, so its branch is skipped, and that find 
 seconds; each find in the tree is throttled on its own. Any `MobOperator` can hold itself back the same way with
 `HoldRetry` (per mob and node; `MobPickBoltOperator` shares one key across every bolt), and tell a failed plan from
 an interrupted one in `PlanShutdown` with `PlanFailed`.
-Claims on things and on grid tiles, rejects (for every mob or for one), retry holds and item search holds are all
-kept by `MobErrandSystem`; cover points claim their tile there, and the crew's chairs, puddles, outfits and medics'
-patients use it too. A data field that names a blackboard key is drawn by
+Claims on things and on grid tiles, rejects (for every mob or for one), retry holds and item search holds are all kept
+by `MobErrandSystem`, the one claim store: cover points and guards' patrol points claim their tile there
+(`TryClaimTile` refuses a tile another mob holds), and seats, work posts, medics' patients, a cook's appliance and
+ingredients, carried cargo and pest hunts claim their thing. A claim has a purpose (`MobClaimPurpose`: Treatment,
+Sitting, Workplace, Cooking, Transport, Occupancy, Patrol, Hunt), a priority and the assignment revision it was made
+for. A higher-priority claim takes the thing over and raises `MobClaimBumpedEvent` on the mob that held it, as a pilot
+walking to his seat bumps a crewman on a break; an old plan can only release the claim of its own revision. Claims of
+a mob that dies, goes down or is taken by a player stop counting. A data field that names a blackboard key is drawn by
 the editor as read or set from its name; mark it `[NumobKey(writes)]` where the name misleads.
 
 A module's own utility consideration derives from `MobUtilityConsideration` and scores itself (`GetScore`), so it
@@ -979,39 +1007,53 @@ command; otherwise as a module answers the broadcast `MobMayFightEvent`, else by
 `WhenAttacked`: only while it remembers being hurt, or `Never`). A module that lets an attacker off before upstream
 retaliation remembers him answers `MobForgiveAttackerEvent`. The crew answer both in `WGCrewEngagementSystem`.
 
-**Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's meal, a Remade's order)
-implements `IMobJob`: a name, its steps, the step a mob is at, and where that step is done. `MobJobSystem` finds every
-system that implements it. One branch serves every step that is walked to: `MobJobPrecondition` (`job`, `stages`),
-then `MobPickJobGoalOperator` (`job`, `targetKey`, and `rangeKey`, filled with the job's range or `defaultRangeKey`),
-a `MoveToOperator`, then `MobJobStepOperator` (`job`, optional `interval`), which calls the job's `Act` for the step
-the plan was made for. A step done without a walk gets its own branch. When the plan ends, the job's `GoalEnded` hears
+**Jobs.** A job kept by its own system (a chef's dish, a medic's patient, a trader's meal, a Remade's order, a
+worker's rounds, numob's own `MobEva` walk to air) implements `IMobJob`: a name, a category (`Emergency`, `Duty`,
+`Needs`, `Routine`), its steps, the step a mob is at, where that step is done and an assignment `Revision`.
+`MobJobSystem` finds every system that implements it. `Stage` and `Goal` only read: they run while HTN plans, for
+plans that are thrown away. A job commits in `GoalStarted` and `Act`, and its own update. One branch serves every step
+that is walked to: `MobJobPrecondition` (`job`, or `jobs` and `categories` as a filter, and `stages`), then
+`MobPickJobGoalOperator` (`targetKey`, and `rangeKey`, filled with the job's range or `defaultRangeKey`), a
+`MoveToOperator`, then `MobJobStepOperator` (optional `interval`), which calls the job's `Act` for the step the plan
+was made for. A walk or step whose job revision changed under it fails, so a medic sent from one patient to another
+never acts on the first, and its `GoalEnded` is skipped. `MobJobFilterOperator` sets a filter the later job nodes
+read, so a root lists one shared job compound behind a filter instead of a copy per job. `WGNumobJobCompound` runs the
+mob's jobs a category at a time, highest priority first within each. When the plan ends, the job's `GoalEnded` hears
 whether it finished, failed or was interrupted by a better plan. `MobJobTest` fails a tree that names a job or step no
-system has. `MobPickJobGoalOperator` paths to the goal while planning (`checkPath`, on by default); a goal with no path
-fails to plan and isn't tried again for `retry` (2 s). Before a `MoveToOperator` that paths in planning itself, give it
-`checkPath: false` rather than turning the move's planning off: only a move that plans walks a goal on a docked grid
-straight across. With no `job` named, these nodes take the mob's job under way with the highest `IMobJob.Priority`
-(`MobJobSystem.TryGetActiveJob`): `WGNumobJobCompound` is that generic slot, walking to a step's goal and doing it, or
-doing a step with no goal where the mob stands. The fallback uses `inPlace: true` and only accepts a step
-without a destination. A failed walk cannot run the step remotely. The walk records the job and stage so a
-different step cannot inherit it. Equal priorities sort by job name. Named branches keep their tree order.
-Jobs report `None` while idle.
+system has. `MobPickJobGoalOperator` paths to the goal while planning (`checkPath`, on by default); a goal with no
+path fails to plan, tells the job (`GoalUnreachable`, blocked or no path) and isn't tried again for `retry` (2 s).
+Before a `MoveToOperator` that paths in planning itself, give it `checkPath: false` rather than turning the move's
+planning off: only a move that plans walks a goal on a docked grid straight across. The resolved job is cached per mob
+and tick.
 
-**Civilian workers.** Spawn `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. Inspect the
-worker with `numob <uid>`. No maps spawn them automatically. Add chairs, bins and stocked food and drink vendors
-to exercise the needs tree in `civilians.yml`.
+Recovery is shared: `MobJobSystem.Unreachable` and `Avoids` keep a per-worker cooldown on a target it couldn't reach
+(short when blocked, longer with no path), so the job moves on to its next candidate, and `Stalled` watches progress
+toward a goal for every job. `MobJobSystem.Unsettled` says whether a mob is too frightened to work.
 
-- `MobWorker.skills` lists the work a mob can do. The default shift lasts five minutes with a 45-second break.
-- Add `MobWorkPost` to an anchored object. Set `skill` to restrict who can work there. Workers choose higher
-  priority posts first, then the closest free post. The shared claim prevents two workers taking the same post.
+**Civilian workers.** Spawn `WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. Inspect the worker with
+`numob <uid>`. No maps spawn them automatically. Add chairs, bins and stocked food and drink vendors to exercise the
+needs tree in `civilians.yml`.
+
+- `MobCapabilities.skills` is the one skill list (skill name to level). Work posts and crew job eligibility read it,
+  and crew roles grant theirs in `roles.yml` (Maintenance, Repair, Cooking, Medicine...), so a worker can cover for a
+  missing specialist. A crewman's combat skill tier stays separate (`WGCrewSkills`).
+- `MobWorker` sets the shift (five minutes, with up to a minute of `shiftJitter` so workers spawned together don't
+  break at once) and the 45-second break. The work board is the one break scheduler, crew included: a module vetoes a
+  break through `MobBreakAttemptEvent`, as the crew do while there is work or a fight, and the break itself runs the
+  shared `WGNumobNeedsCompound` (bin rubbish, drink, eat, finish what is in hand, sit).
+- Add `MobWorkPost` to an anchored object. Set `skill` to restrict who can work there. Workers choose higher priority
+  posts first, then the closest free post. The shared claim prevents two workers taking the same post.
 - The `Rounds` job walks to the post and stays for `duration` (eight seconds by default). Completion raises
-  `MobWorkCompletedEvent` on the post. A module can handle it to do the actual work. The next visit is due
-  after `interval` (two minutes by default).
-- Commands, breaks and interrupted plans release the post. A failed visit puts that post on cooldown for the
-  worker so another worker can try.
+  `MobWorkCompletedEvent` on the post; `MobWorkOutput` makes something there (a desk files paper). The next visit is
+  due after `interval` (two minutes by default).
+- Commands, breaks and interrupted plans release the post. An unreachable post is released at once and set aside for
+  that worker, and the board assigns the next one.
+- Crew maintenance runs up to three jobs per crew at once, each with its own worker and target.
 
 **Places, offers and taming.** `MobPlacesSystem` keeps, per grid, the places mobs know by kind (`mobPlaceKind` in
 `mob_places.yml`: seats, vending machines, bins, air supplies, and marked-only armories, medical stores and
-ammunition): an anchored entity that passes the kind's whitelist, or any entity marked with `MobPlace`.
+ammunition): an anchored entity that passes the kind's whitelist (loose ones too for a `loose` kind, as air
+supplies), or any entity marked with `MobPlace`.
 `MobFindPlaceOperator` (`kind`, `range`, `key`, `coordinatesKey`) picks the nearest free one and claims it while the
 plan runs. A player who uses what they hold on a numob mob offers it: modules answer the broadcast `MobOfferEvent`
 (payment, a hire, food), and numob answers it for a mob with `MobTame`, which eats food it likes from the hand and
@@ -1058,7 +1100,8 @@ is still fleeing, heading home, lurking or shadowing, and gives that up as it st
 The page reads `Tools/_WG/Numob/numob_nodes.json`, built from the C# nodes by `NumobSchemaTest`. That test fails when
 a node or field changes until the file is regenerated: set `WG_NUMOB_SCHEMA=write` and run
 `Tools/_WG/Testing/test.ps1 -Test NumobSchemaTest`. `serve.py --check` re-emits every tree the editor opens and
-reports any that would change.
+reports any that would change. `node Tools/_WG/Numob/editor/validate.mjs` runs the problems list without a browser
+and fails on any problem; CI runs it in `wg-modules.yml`.
 
 ## Rules for changing the root task
 
@@ -1119,16 +1162,16 @@ These are local measurements. Compare runs on the same machine and check the awa
   with them yet. Whether they should replace faction relations for numob mobs is still open.
 - Explore a director system that manages a grid or area. It should only cover the places, mobs and groups where it
   makes sense: two groups of mobs on two different grids don't need to be balanced against each other.
-- Use the known places: `MobFindPlaceOperator` finds an armory, medical store or ammunition marked with `MobPlace`,
-  but no family's tree goes to one when it needs it yet.
+- Use more known places: civilians find bins and the EVA job finds air supplies through `MobPlacesSystem`, but no
+  family's tree goes to an armory, medical store or ammunition when it needs one yet.
 - Consider "Warn" and "Merciful" behaviours for intelligent mobs, each one switchable. Warn makes intelligent
   humanoids territorial. Merciful lets them spare players who stop attacking or run away, but they don't forgive a
   player who takes advantage of that mercy.
 - Consider hive adaptation: hive bodies grow resistant to the damage type the hive takes most, until the player
   switches weapons.
-- Finish grenades (research gap 9): mobs throw one they carry or find at a hidden hostile (`MobGrenadeSystem`), but
-  no kit outside the crew's gives any, nobody moves away from a live grenade, and only the crew's hunt checks
-  `BlastHeld`.
+- Finish grenades (research gap 9): mobs throw one they carry or find at a hidden hostile (`MobGrenadeSystem`, which
+  checks `BlastHeld` for every thrower), but no kit outside the crew's gives any and nobody moves away from a live
+  grenade.
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids
   too, or at least a framework that lets devs add emotes and species sounds as barks.
 - Consider changing barks in vacuum: the Speech module turns them into whispers that carry about 2 tiles, so a fight

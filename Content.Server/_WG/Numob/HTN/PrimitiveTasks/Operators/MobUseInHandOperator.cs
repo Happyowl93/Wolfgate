@@ -1,3 +1,4 @@
+using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -17,7 +18,7 @@ public sealed partial class MobUseInHandOperator : MobOperator
 
     /// <summary>Blackboard key of the item to use.</summary>
     [DataField]
-    public string Key = "Item";
+    public string Key = NumobBlackboard.Item;
 
     /// <summary>Blackboard key of the do-after the use started.</summary>
     [DataField]

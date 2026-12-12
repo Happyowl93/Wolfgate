@@ -1,5 +1,6 @@
 using Content.Server._WG.CrewBarks;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared._WG.ShipPa;
@@ -73,7 +74,7 @@ public sealed class WGCrewReadinessSystem : EntitySystem
     /// <summary>Whether he stands at his station with his weapon out: at stations, and one who fights on sight.</summary>
     public bool StandsToArms(EntityUid uid)
     {
-        return AtStations(uid) && TryComp<WGCrewComponent>(uid, out var crew) && crew.Engagement == WGCrewEngagement.OnSight;
+        return AtStations(uid) && _crew.GetEngagement(uid) == MobEngagement.OnSight;
     }
 
     private void OnQuarters(ref ShipGeneralQuartersChangedEvent ev)

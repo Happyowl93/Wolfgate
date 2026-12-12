@@ -1,6 +1,7 @@
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Server._WG.Vehicles.Core;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
@@ -338,9 +339,9 @@ public sealed partial class WGVehicleCrewSystem : EntitySystem
             // Mounted, the vehicle's brain acts for him; KeepActive would let the NPC pause check wake his own.
             crewman.KeepActive = false;
             if (profile != null && profile.Engagement.TryGetValue(role, out var manner))
-                crewman.Engagement = manner;
+                EnsureComp<MobRulesComponent>(mob).Engagement = (MobEngagement) manner;
             if (profile != null && profile.Cowards.TryGetValue(role, out var chance) && _random.Prob(Math.Clamp(chance, 0f, 1f)))
-                crewman.Engagement = WGCrewEngagement.Never;
+                EnsureComp<MobRulesComponent>(mob).Engagement = MobEngagement.Never;
             _crew.Apply((mob, crewman));
         }
 
