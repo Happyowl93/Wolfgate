@@ -206,9 +206,13 @@ ent-WGBoxSurvivalMoyo = abyssal survival kit
 
 # The abyssal hardsuit (Entities/Clothing/hardsuit.yml).
 ent-WGClothingOuterHardsuitAbyss = abyssal hardsuit
-    .desc = A light hardsuit cut for a Moyo. It holds a pressure seal but little armour, and no insulation, so the body inside can still shed its heat. A water vapour tank in its tank storage keeps a Moyo's membrane wet. Made in the Abyss.
+    .desc = A hardsuit for a Moyo. It protects as a basic hardsuit does, but it lets your body heat out. Connect a water vapor tank to your internals, and the suit gives a Moyo water and stops the heat outside. Made in the Abyss.
 ent-WGClothingHeadHelmetHardsuitAbyss = abyssal hardsuit helmet
     .desc = The abyssal hardsuit's helmet, with sleeves for the antennae.
+
+# Its life support (WGMoyoWaterFeedSystem).
+wg-moyo-suit-water-on = Water from the tank cools your suit.
+wg-moyo-suit-water-off = Your suit gets no water. It cannot stop heat.
 
 # The laminar cartel blade (Entities/Objects/Weapons/laminar_blade.yml).
 ent-WGMoyoLaminarBlade = laminar cartel blade

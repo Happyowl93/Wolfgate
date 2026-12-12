@@ -80,16 +80,24 @@ Three additions of 2026-12-09:
   place of the plantigrade ones and leaves them unreshaped. Kiki's ruling of 2026-12-01 stands: no taller shoe map,
   so the Abyss thigh-highs are cut at the knee on these legs.
 - **The abyssal hardsuit** (`Entities/Clothing/hardsuit.yml`, Kiki's art from `aseprite/moyo_armor_1.png` and
-  `moyo_helmet_1.png`, packed by `outfits_to_rsi.py`). A hardsuit with its helmet at half the basic hardsuit's
-  protection (every coefficient halfway to 1) and no thermal insulation (`TemperatureProtection` at 1), so the vent
-  and the skin shed heat through it as through no suit: the one hardsuit that does not cook a Moyo. It keeps the
-  pressure seal, so the membrane stays open inside it. `WGMoyoWaterFeedSystem` (`WGMoyoWaterFeedComponent` on the
-  suit) waters a Moyo wearing it from the water vapour tanks it holds, its SuitTank grid first, then the suit storage
-  slot: once a second it tops thirst up to the Okay line, at most 2 thirst a second, at 144 thirst a mole (a mole of
-  water is 18 u, and a unit drunk is 8 thirst). It feeds only a body with the sealed membrane. The tanks are DeltaV's
-  `WaterVaporTank` family (the Feroxi's), sold by the tank dispenser; a filled standard tank holds 2.05 mol, about 295
-  thirst, which is over an hour of a Moyo's ordinary thirst. `WGLoadoutMoyoAbyssHardsuit` sits beside the basic
-  hardsuit in every group that offers it, for every species, behind the same `ContractorT1` gate.
+  `moyo_helmet_1.png`, packed by `outfits_to_rsi.py`). Since 2026-12-11 a child of the basic hardsuit and helmet, so
+  its armour, speed and prices are theirs; before that it had half their protection. `WGLoadoutMoyoAbyssHardsuit` sits
+  beside the basic hardsuit in every group that offers it, for every species, behind the same `ContractorT1` gate.
+  It has no insulation of its own (`TemperatureProtection` at 1). `WGMoyoWaterFeedSystem` (`WGMoyoWaterFeedComponent`
+  on the suit) does that work instead:
+  - Heat out: all that a body has over its normal temperature, so the suit does not cook a Moyo, and a thousandth of
+    the rest, so space does not freeze one. It holds pressure, so the membrane stays open inside; before 2026-12-11 the
+    cold came straight in, and putting the helmet on in space (as internals need) took the skin from 310 to 209 K in
+    five seconds.
+  - Water: while a Moyo's internals draw on a tank with water vapour in it, wherever that tank is, the suit tops thirst
+    up to the Okay line, at most 2 thirst a second, at 144 thirst a mole (a mole of water is 18 u, and a unit drunk is
+    8 thirst). A tank that is not connected is left alone. Any other gas does nothing for a Moyo.
+  - Cooling: while that water flows, a thousandth of the heat outside gets in, the body is cooled to 1 K over normal
+    (6 kW at most, 0.0014 mol a kilojoule, the vent's own price), an overheated core follows, and running sheds its
+    heat as steam (`WGMoyoExertionSystem` asks `IsCooled`). Measured in the air of Fervidus, at 100 C and in its
+    caverns at 140 C: the skin holds at 311.2 K, against 373 K without.
+  The tanks are DeltaV's `WaterVaporTank` family (the Feroxi's), sold by the tank dispenser. A filled standard tank
+  holds 2.05 mol: about 49 minutes standing on Fervidus, 12 of running without a stop there, or an hour in station air.
 - **The laminar cartel blade** (`Entities/Objects/Weapons/laminar_blade.yml`, `WGMoyoLaminarBlade`; the art project's
   sword handover of 2026-12-09, after Nemonian's `LMR_CBlade`). The machete's numbers (Slash 32, `DisarmMalus`, back or
   suit storage), wieldable with no wield bonus, so it is a sidegrade. Its glow is a greyscale `-glow-c1` partner of
@@ -198,7 +206,9 @@ skips `BaseMobSpeciesOrganic` so it never gets a Respirator, and copies the orga
 - **Macrochondria** (`WGOrganMoyoMacrochondria`, marker `WGMoyoMacrochondria`). The heart's Wolfmed data at 35
   health (five torso organs now share the hits and this one stands for three of them),
   a metabolizer with the heart's groups, the liver's `Alcohol` at 0.1 and `removeEmpty` over three reagents
-  a tick, the Moyo metabolizer type, a glow, a 9000 price and a 30 u plasma `fuel` solution for the grinder.
+  a tick, the Moyo metabolizer type, a glow, a 9000 price and a 30 u plasma `fuel` solution for the grinder. It sits in
+  the `heart` slot, so every heart augment blacklists `WGMoyo` (`_WG/Augments/augments.yml`, since 2026-12-11): one took
+  the membrane's seal and the plasma diet with no warning. Surgery in a round can still swap it.
 - **Vent** (`WGOrganMoyoVent`, `WGMoyoVentComponent`, `WGMoyoVentSystem`). Torso slot `vent`, 20 organ health,
   internal bleeding when destroyed. Clears 0.5 systemic Radiation a second, half that impaired, nothing failed
   or disabled, in any torso with a `vent` slot, which only the Moyo torso declares. It is the clearing organ too
@@ -518,14 +528,15 @@ human none, then spawns both as prisoners and checks the Moyo's two bottles of w
 for plasma ore as well as sheets. `MoyoDigitigradeTest` loads a digitigrade profile on a client and checks that the
 legs and feet are drawn from `digitigrade_moyo.rsi`, that the knee rings and stockings fade come from the redrawn set
 with no displacement, no leg mask and still unshaded, and that all of it goes back on plantigrade legs; it also checks
-that each of the fourteen leg and foot marking states has its redrawn twin. `MoyoHardsuitTest` puts a Moyo at the
-Thirsty line into the abyssal hardsuit with a filled water vapour tank in its tank storage and, again, in the suit
-storage slot, and checks 14 to 23 thirst and 0.10 to 0.17 mol of vapour in ten seconds; that a Moyo at the Okay line
-stays there for under 0.02 mol; that an open window on a closed tank shows the pressure left after the suit draws
-(the gas tank system only refreshes connected or venting tanks, so the feed refreshes its own); that an empty tank
-gives nothing and a human gets nothing; that every armour
-coefficient of the suit and helmet lets more through than the basic pair's; and that a Moyo in the pair loses the
-whole of a probe of its heat, as in no suit.
+that each of the fourteen leg and foot marking states has its redrawn twin. `MoyoHardsuitTest` dresses a Moyo in the
+abyssal hardsuit and helmet with a tank on its internals and checks: from the Thirsty line, 14 to 23 thirst and 0.10 to
+0.17 mol of vapour in ten seconds, from the tank storage and from the suit storage slot; that a Moyo at the Okay line
+stays there for under 0.02 mol; that an empty tank, and a full one that is not connected, give nothing, and a human gets
+nothing; that two minutes at 100 and at 140 C, half of them at a run, leave skin and core under the vent's line and no
+heat damage, while the same suit with its tank closed heats up; that a minute in space, on oxygen or water, freezes
+neither a Moyo nor a human; that the same minute with no tank is as harmless with the helmet on or off, Parched or not,
+and with or without a macrochondria; that armour, explosion resistance and speed are the basic suit's; and that a warm Moyo's
+heat all gets out and a cool one's does not.
 
 <!-- WOLFGATE-GENERATED START -->
 <!-- Generated by python Tools/_WG/Ci/modules.py --write. Don't edit by hand. -->

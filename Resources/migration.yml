@@ -4103,9 +4103,9 @@ WFPoiFuelTrader: WGPoiFuelTrader
 WFPoiInnkeeper: WGPoiInnkeeper
 WFPoiMechanic: WGPoiMechanic
 WFPoiSignal: WGPoiSignal
-WFPoolCue: WGPoolCue
-WFPoolTableFlatpack: WGPoolTableFlatpack
-WFPoolTableKit: WGPoolTableKit
+WFPoolCue: WGBilliardsCue
+WFPoolTableFlatpack: WGBilliardsTableFlatpack
+WFPoolTableKit: WGBilliardsTableKit
 WFPowderLine: WGPowderLine
 WFPowerCordClampHV: WGPowerCordClampHV
 WFPowerCordClampLV: WGPowerCordClampLV
@@ -4872,7 +4872,6 @@ WFShipSquatter: WGShipSquatter
 WFShipVoucherFoxtrotII: WGShipVoucherFoxtrotII
 WFShipVoucherJudge: WGShipVoucherJudge
 WFShipVoucherMedicalResponder: WGShipVoucherMedicalResponder
-WFShipVoucherRoswell: WGShipVoucherRoswell
 WFShower: WGShower
 WFShowerFrame: WGShowerFrame
 WFShuttleCamera: WGShuttleCamera
@@ -5265,6 +5264,11 @@ WFXenoWeedsWild: WGXenoWeedsWild
 WFXenobiologyBountyConsoleFlatpack: WGXenobiologyBountyConsoleFlatpack
 # WOLFGATE END
 
+# WOLFGATE(Cooking) START: Mono's kettle gives way to ours, the only one that brews
+# 2026-11-20
+Kettle: WGCookKettle
+# WOLFGATE END
+
 # WOLFGATE(SpecialistKits) START: the specialist kits became Marine, Navy and Ottoman jobs, each a case the uplink also sells
 WGKitTsfBreacher: WGKitTsfAssaultman
 WGKitCrateTsfBreacher: WGKitTsfAssaultman
@@ -5295,6 +5299,12 @@ WGKitPdvAkinciRaider: WGKitPdvAkinci
 WGKitCratePdvAkinciRaider: WGKitPdvAkinci
 WGKitPdvTopcu: null
 WGKitCratePdvTopcu: null
+# WOLFGATE END
+
+# WOLFGATE(Billiards) START: the Pool module gave way to Billiards
+WGPoolCue: WGBilliardsCue
+WGPoolTableFlatpack: WGBilliardsTableFlatpack
+WGPoolTableKit: WGBilliardsTableKit
 # WOLFGATE END
 
 # WOLFGATE(EnergyShield) START: suit-integrated shields gave way to worn energy shield emitters

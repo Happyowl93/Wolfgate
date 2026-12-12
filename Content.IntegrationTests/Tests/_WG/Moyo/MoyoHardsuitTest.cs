@@ -2,10 +2,22 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Tests._WG.Wolfmed;
 using Content.Server._WG.Moyo;
+using Content.Server._WG.Wolfmed.Life;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Body.Components;
+using Content.Server.Body.Systems;
+using Content.Server.Temperature.Components;
+using Content.Server.Temperature.Systems;
+using Content.Shared._WG.Moyo;
 using Content.Shared.Armor;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Body.Systems;
+using Content.Shared.Clothing;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Explosion.Components;
+using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
@@ -16,9 +28,9 @@ using Robust.Shared.GameObjects;
 namespace Content.IntegrationTests.Tests._WG.Moyo;
 
 /// <summary>
-/// The abyssal hardsuit (2026-12-09): a water vapour tank in its tank storage or its suit storage slot keeps a Moyo
-/// wearing it watered, up to the Okay line, for as long as the tank holds vapour; it feeds no one else. It is lighter
-/// than the basic hardsuit and lets the body's heat through.
+/// The abyssal hardsuit: it protects like the basic one; a Moyo whose internals draw on a water vapour tank is watered
+/// up to the Okay line and kept cool in any heat, a closed tank does nothing, and neither the suit's own heat nor
+/// space harms the Moyo inside.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(WGMoyoWaterFeedSystem))]
@@ -26,7 +38,8 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
 {
     private const string Suit = "WGClothingOuterHardsuitAbyss";
     private const string Helmet = "WGClothingHeadHelmetHardsuitAbyss";
-    private const string Tank = "WaterVaporTankFilled";
+    private const string WaterTank = "WaterVaporTankFilled";
+    private const string OxygenTank = "OxygenTankFilled";
 
     /// <summary>From the Thirsty line, ten seconds at up to 2 thirst a second, less the body's own slow decay.</summary>
     [TestCase(true)]
@@ -34,22 +47,13 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
     public async Task WaterTankWatersTheMoyoTest(bool inTankStorage)
     {
         var (moyo, tank) = await Dress("WGMobMoyo", inTankStorage);
-        var server = Pair.Server;
-        var thirstBefore = 0f;
-        var vapourBefore = 0f;
-        await server.WaitAssertion(() =>
-        {
-            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
-            server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Thirsty]);
-            thirstBefore = thirst.CurrentThirst;
-            vapourBefore = Vapour(tank);
-        });
+        var (thirst, vapour) = await MakeThirsty(moyo, tank);
 
         await Pair.RunSeconds(10);
-        await server.WaitAssertion(() =>
+        await Server.WaitAssertion(() =>
         {
-            var gained = SEntMan.GetComponent<ThirstComponent>(moyo).CurrentThirst - thirstBefore;
-            var used = vapourBefore - Vapour(tank);
+            var gained = SEntMan.GetComponent<ThirstComponent>(moyo).CurrentThirst - thirst;
+            var used = vapour - Vapour(tank);
             Assert.Multiple(() =>
             {
                 Assert.That(gained, Is.InRange(14f, 23f), $"Ten seconds in the suit gave {gained} thirst; it should give up to 2 a second.");
@@ -58,32 +62,21 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
         });
     }
 
-    /// <summary>
-    /// An open tank window follows the water the suit draws. The gas tank system only refreshes it for a tank that is
-    /// connected or venting, and a water tank in the suit is usually neither.
-    /// </summary>
+    /// <summary>A tank the internals don't draw on keeps its water (playtest of 2026-12-11: a closed tank drained).</summary>
     [Test]
-    public async Task OpenTankWindowShowsTheDrawTest()
+    public async Task ClosedTankKeepsItsWaterTest()
     {
-        var (moyo, tank) = await Dress("WGMobMoyo", false);
-        var server = Pair.Server;
-        var ui = server.System<SharedUserInterfaceSystem>();
-        await server.WaitAssertion(() =>
-        {
-            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
-            server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Thirsty]);
-            var gas = SEntMan.GetComponent<GasTankComponent>(tank);
-            Assert.That(gas.IsConnected || gas.IsValveOpen, Is.False, "Precondition: the tank is closed and not connected.");
-            ui.OpenUi(tank, SharedGasTankUiKey.Key, moyo);
-            server.System<GasTankSystem>().UpdateUserInterface((tank, gas));
-        });
+        var (moyo, tank) = await Dress("WGMobMoyo", true, connect: false);
+        var (thirst, vapour) = await MakeThirsty(moyo, tank);
 
         await Pair.RunSeconds(5);
-        await server.WaitAssertion(() =>
+        await Server.WaitAssertion(() =>
         {
-            var pressure = SEntMan.GetComponent<GasTankComponent>(tank).Air.Pressure;
-            Assert.That(ui.TryGetUiState<GasTankBoundUserInterfaceState>(tank, SharedGasTankUiKey.Key, out var state), "The tank window has no state.");
-            Assert.That(state!.TankPressure, Is.EqualTo(pressure).Within(0.01f), "The open tank window kept the pressure from before the suit drew water.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Vapour(tank), Is.EqualTo(vapour), "The suit drew on a closed tank.");
+                Assert.That(SEntMan.GetComponent<ThirstComponent>(moyo).CurrentThirst, Is.LessThanOrEqualTo(thirst), "A closed tank watered the Moyo.");
+            });
         });
     }
 
@@ -92,20 +85,19 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
     public async Task WateredMoyoDrawsLittleTest()
     {
         var (moyo, tank) = await Dress("WGMobMoyo", true);
-        var server = Pair.Server;
-        var vapourBefore = 0f;
-        await server.WaitAssertion(() =>
+        var vapour = 0f;
+        await Server.WaitAssertion(() =>
         {
             var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
-            server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Okay]);
-            vapourBefore = Vapour(tank);
+            Server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Okay]);
+            vapour = Vapour(tank);
         });
 
         await Pair.RunSeconds(10);
-        await server.WaitAssertion(() =>
+        await Server.WaitAssertion(() =>
         {
             var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
-            var used = vapourBefore - Vapour(tank);
+            var used = vapour - Vapour(tank);
             Assert.Multiple(() =>
             {
                 Assert.That(thirst.CurrentThirst, Is.GreaterThan(thirst.ThirstThresholds[ThirstThreshold.Okay] - 1f),
@@ -119,19 +111,12 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
     public async Task EmptyTankWatersNothingTest()
     {
         var (moyo, tank) = await Dress("WGMobMoyo", true);
-        var server = Pair.Server;
-        var thirstBefore = 0f;
-        await server.WaitAssertion(() =>
-        {
-            SEntMan.GetComponent<GasTankComponent>(tank).Air.SetMoles(Gas.WaterVapor, 0f);
-            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
-            server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Thirsty]);
-            thirstBefore = thirst.CurrentThirst;
-        });
+        await Server.WaitPost(() => SEntMan.GetComponent<GasTankComponent>(tank).Air.SetMoles(Gas.WaterVapor, 0f));
+        var (thirst, _) = await MakeThirsty(moyo, tank);
 
         await Pair.RunSeconds(5);
-        await server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<ThirstComponent>(moyo).CurrentThirst, Is.LessThanOrEqualTo(thirstBefore),
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<ThirstComponent>(moyo).CurrentThirst, Is.LessThanOrEqualTo(thirst),
                 "An empty tank watered the Moyo."));
     }
 
@@ -140,35 +125,149 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
     public async Task OnlyAMoyoIsWateredTest()
     {
         var (human, tank) = await Dress("MobHuman", true);
-        var server = Pair.Server;
-        var vapourBefore = 0f;
-        await server.WaitAssertion(() =>
+        var thirst = 0f;
+        await Server.WaitAssertion(() =>
         {
-            var thirst = SEntMan.GetComponent<ThirstComponent>(human);
-            server.System<ThirstSystem>().SetThirst(human, thirst, thirst.ThirstThresholds[ThirstThreshold.Thirsty]);
-            vapourBefore = Vapour(tank);
+            var comp = SEntMan.GetComponent<ThirstComponent>(human);
+            Server.System<ThirstSystem>().SetThirst(human, comp, comp.ThirstThresholds[ThirstThreshold.Thirsty]);
+            thirst = comp.CurrentThirst;
         });
 
         await Pair.RunSeconds(5);
-        await server.WaitAssertion(() =>
-            Assert.That(Vapour(tank), Is.EqualTo(vapourBefore), "The suit watered a human from the tank."));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<ThirstComponent>(human).CurrentThirst, Is.LessThanOrEqualTo(thirst), "The suit watered a human."));
     }
 
     /// <summary>
-    /// Every armour coefficient of the abyssal suit and helmet lets more through than the basic hardsuit's, and the pair
-    /// insulates nothing: the heat a Moyo's vent and skin read through what it wears all gets out.
+    /// The surface of Fervidus (100 C) and its caverns (140 C): two minutes in the suit on a water vapour tank, half of
+    /// them at a run, leave a Moyo as it is in station air.
+    /// </summary>
+    [TestCase(373.15f)]
+    [TestCase(413.15f)]
+    public async Task WaterKeepsAMoyoCoolOnLavalandTest(float kelvin)
+    {
+        var (moyo, tank) = await Dress("WGMobMoyo", true, air: HotAir(kelvin));
+        var exertion = Server.System<WGMoyoExertionSystem>();
+        var hottest = 0f;
+        // A body starts at a random thirst, and filling that up would be most of what the tank loses.
+        await Server.WaitPost(() =>
+        {
+            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
+            Server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Okay]);
+        });
+        for (var i = 0; i < 120; i++)
+        {
+            await Pair.RunSeconds(1);
+            await Server.WaitPost(() =>
+            {
+                if (i >= 60)
+                    exertion.Exert((moyo, SEntMan.GetComponent<WGMoyoExertionComponent>(moyo)), 1f);
+                hottest = MathF.Max(hottest, Skin(moyo));
+            });
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            var normal = SEntMan.GetComponent<ThermalRegulatorComponent>(moyo).NormalBodyTemperature;
+            var vent = new WGMoyoVentComponent().ExhaustAbove;
+            Assert.Multiple(() =>
+            {
+                Assert.That(hottest, Is.LessThan(normal + vent), $"The Moyo reached {hottest} K in {kelvin} K air.");
+                Assert.That(Core(moyo), Is.LessThan(normal + vent), $"The Moyo's core reached {Core(moyo)} K.");
+                Assert.That(Damage(moyo, "Heat"), Is.EqualTo(FixedPoint2.Zero), "The heat burned the Moyo.");
+                Assert.That(Vapour(tank), Is.GreaterThan(1.7f), $"Two minutes left {Vapour(tank)} mol in the tank.");
+            });
+        });
+    }
+
+    /// <summary>Without a connected water vapour tank the suit stops no heat.</summary>
+    [Test]
+    public async Task ClosedTankCoolsNothingTest()
+    {
+        var (moyo, _) = await Dress("WGMobMoyo", true, connect: false, air: HotAir(373.15f));
+        await Pair.RunSeconds(20);
+        await Server.WaitAssertion(() =>
+            Assert.That(Skin(moyo), Is.GreaterThan(330f), $"A Moyo with its tank closed is {Skin(moyo)} K after 20 s on lavaland."));
+    }
+
+    /// <summary>
+    /// A minute in space with the helmet on: the suit holds pressure, so the membrane stays open, and the suit has to
+    /// keep the cold out itself (playtest of 2026-12-11: turning an oxygen tank on froze the Moyo). A human too.
+    /// </summary>
+    [TestCase("WGMobMoyo", OxygenTank)]
+    [TestCase("WGMobMoyo", WaterTank)]
+    [TestCase("MobHuman", OxygenTank)]
+    public async Task SpaceFreezesNoOneTest(string body, string tankId)
+    {
+        var (mob, _) = await Dress(body, true, tankId: tankId, vacuum: true);
+        await Pair.RunSeconds(60);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(Skin(mob), Is.GreaterThan(300f), $"{body} is {Skin(mob)} K after a minute in space.");
+                Assert.That(Damage(mob, "Cold"), Is.EqualTo(FixedPoint2.Zero), $"{body} took cold damage in the suit.");
+            });
+        });
+    }
+
+    /// <summary>
+    /// A Moyo in its own hardsuit stays spaceworthy whatever its membrane does, for a minute in space with no tank:
+    /// helmet on (the suit holds pressure and the membrane stays open) or off (the membrane seals), Parched (a sealed
+    /// membrane fails), or with no macrochondria, as a heart augment leaves it (the membrane never seals).
     /// </summary>
     [Test]
-    public async Task LighterAndUninsulatedTest()
+    public async Task SuitIsSpaceworthyWhateverTheMembraneDoesTest([Values] bool helmet, [Values] bool parched, [Values] bool macrochondria)
     {
-        var server = Pair.Server;
-        await server.WaitIdleAsync();
-        var map = await CreateTestMap();
-        var inventory = server.System<InventorySystem>();
-        var pieces = new Dictionary<string, EntityUid>();
-
-        await server.WaitAssertion(() =>
+        await Server.WaitIdleAsync();
+        var map = await CreateVacuumTestMap();
+        EntityUid moyo = default;
+        await Server.WaitAssertion(() =>
         {
+            var inventory = Server.System<InventorySystem>();
+            moyo = SEntMan.SpawnEntity("WGMobMoyo", map.GridCoords);
+            Assert.That(inventory.TryEquip(moyo, SEntMan.SpawnEntity(Suit, map.GridCoords), "outerClothing", force: true), "Could not put the suit on.");
+            if (helmet)
+                Assert.That(inventory.TryEquip(moyo, SEntMan.SpawnEntity(Helmet, map.GridCoords), "head", force: true), "Could not put the helmet on.");
+
+            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
+            Server.System<ThirstSystem>().SetThirst(moyo, thirst,
+                parched ? thirst.ThirstThresholds[ThirstThreshold.Parched] - 10f : thirst.ThirstThresholds[ThirstThreshold.Okay]);
+
+            if (macrochondria)
+                return;
+
+            foreach (var (organ, _) in Server.System<SharedBodySystem>().GetBodyOrgans(moyo))
+                SEntMan.RemoveComponent<WGMoyoMacrochondriaComponent>(organ);
+        });
+
+        await Pair.RunSeconds(60);
+        await Server.WaitAssertion(() =>
+        {
+            var membrane = SEntMan.GetComponent<WGSealedMembraneComponent>(moyo);
+            Assert.Multiple(() =>
+            {
+                Assert.That(membrane.Sealed, Is.EqualTo(!helmet && macrochondria), "The membrane isn't as this case means it to be.");
+                Assert.That(Skin(moyo), Is.GreaterThan(305f), $"The Moyo is {Skin(moyo)} K after a minute in space in its own hardsuit.");
+                Assert.That(Damage(moyo, "Cold"), Is.EqualTo(FixedPoint2.Zero), "The Moyo took cold damage in its own hardsuit.");
+            });
+        });
+    }
+
+    /// <summary>
+    /// The suit and helmet protect like the basic hardsuit's. The suit lets out the heat a Moyo has over normal, all of
+    /// it, and none once the Moyo is no warmer than that.
+    /// </summary>
+    [Test]
+    public async Task BasicProtectionAndOpenToOwnHeatTest()
+    {
+        await Server.WaitIdleAsync();
+        var map = await CreateTestMap();
+        var inventory = Server.System<InventorySystem>();
+
+        await Server.WaitAssertion(() =>
+        {
+            var pieces = new Dictionary<string, EntityUid>();
             foreach (var id in new[] { Suit, Helmet, "ClothingOuterHardsuitBasic", "ClothingHeadHelmetHardsuitBasic" })
                 pieces[id] = SEntMan.SpawnEntity(id, map.GridCoords);
 
@@ -176,54 +275,100 @@ public sealed class MoyoHardsuitTest : WolfmedGameTest
             {
                 foreach (var (abyss, basic) in new[] { (Suit, "ClothingOuterHardsuitBasic"), (Helmet, "ClothingHeadHelmetHardsuitBasic") })
                 {
-                    var ours = SEntMan.GetComponent<ArmorComponent>(pieces[abyss]).Modifiers.Coefficients;
-                    var theirs = SEntMan.GetComponent<ArmorComponent>(pieces[basic]).Modifiers.Coefficients;
-                    foreach (var (type, coefficient) in theirs)
-                    {
-                        Assert.That(ours.GetValueOrDefault(type, 1f), Is.GreaterThan(coefficient),
-                            $"{abyss} stops as much {type} as {basic}, or more.");
-                    }
+                    Assert.That(SEntMan.GetComponent<ArmorComponent>(pieces[abyss]).Modifiers.Coefficients,
+                        Is.EquivalentTo(SEntMan.GetComponent<ArmorComponent>(pieces[basic]).Modifiers.Coefficients), $"{abyss} armours unlike {basic}.");
                 }
 
-                var moyo = SEntMan.SpawnEntity("WGMobMoyo", map.GridCoords);
-                Assert.That(inventory.TryEquip(moyo, pieces[Suit], "outerClothing", force: true), "Could not put the suit on.");
-                Assert.That(inventory.TryEquip(moyo, pieces[Helmet], "head", force: true), "Could not put the helmet on.");
-                var probe = new ModifyChangedTemperatureEvent(-1f);
-                SEntMan.EventBus.RaiseLocalEvent(moyo, probe);
-                Assert.That(probe.TemperatureDelta, Is.EqualTo(-1f).Within(1e-4f), "The abyssal hardsuit holds a Moyo's heat in.");
+                Assert.That(SEntMan.GetComponent<ExplosionResistanceComponent>(pieces[Suit]).DamageCoefficient,
+                    Is.EqualTo(SEntMan.GetComponent<ExplosionResistanceComponent>(pieces["ClothingOuterHardsuitBasic"]).DamageCoefficient));
+                Assert.That(SEntMan.GetComponent<ClothingSpeedModifierComponent>(pieces[Suit]).SprintModifier,
+                    Is.EqualTo(SEntMan.GetComponent<ClothingSpeedModifierComponent>(pieces["ClothingOuterHardsuitBasic"]).SprintModifier));
+            });
+
+            var moyo = SEntMan.SpawnEntity("WGMobMoyo", map.GridCoords);
+            Assert.That(inventory.TryEquip(moyo, pieces[Suit], "outerClothing", force: true), "Could not put the suit on.");
+            Assert.That(inventory.TryEquip(moyo, pieces[Helmet], "head", force: true), "Could not put the helmet on.");
+
+            var normal = SEntMan.GetComponent<ThermalRegulatorComponent>(moyo).NormalBodyTemperature;
+            Assert.Multiple(() =>
+            {
+                Assert.That(HeatOut(moyo, normal + 1f), Is.EqualTo(1f).Within(1e-4f), "The suit holds a warm Moyo's heat in.");
+                Assert.That(HeatOut(moyo, normal - 1f), Is.LessThan(0.01f), "The suit lets a cool Moyo's heat out.");
             });
         });
     }
 
-    /// <summary>A body in the abyssal hardsuit, with a filled water vapour tank in its tank storage or suit storage slot.</summary>
-    private async Task<(EntityUid Body, EntityUid Tank)> Dress(string body, bool inTankStorage)
+    /// <summary>The joules that get out of a body at this temperature for each joule it would lose bare.</summary>
+    private float HeatOut(EntityUid body, float kelvin)
     {
-        var server = Pair.Server;
-        await server.WaitIdleAsync();
-        var map = await CreateTestMap();
-        var inventory = server.System<InventorySystem>();
+        Server.System<TemperatureSystem>().ForceChangeTemperature(body, kelvin);
+        var probe = new ModifyChangedTemperatureEvent(-1f);
+        SEntMan.EventBus.RaiseLocalEvent(body, probe);
+        return -probe.TemperatureDelta;
+    }
 
-        EntityUid mob = default, suit = default, tank = default;
-        await server.WaitPost(() =>
+    /// <summary>A body in the abyssal hardsuit and helmet, with a filled tank in the suit's tank storage or suit storage slot.</summary>
+    private async Task<(EntityUid Body, EntityUid Tank)> Dress(string body, bool inTankStorage, bool connect = true,
+        string tankId = WaterTank, GasMixture? air = null, bool vacuum = false)
+    {
+        await Server.WaitIdleAsync();
+        var map = vacuum ? await CreateVacuumTestMap() : await CreateTestMap();
+        var inventory = Server.System<InventorySystem>();
+
+        EntityUid mob = default, suit = default, helmet = default, tank = default;
+        await Server.WaitPost(() =>
         {
+            if (air != null)
+                Server.System<AtmosphereSystem>().SetMapAtmosphere(map.MapUid, false, air);
+
             mob = SEntMan.SpawnEntity(body, map.GridCoords);
             suit = SEntMan.SpawnEntity(Suit, map.GridCoords);
-            tank = SEntMan.SpawnEntity(Tank, map.GridCoords);
+            helmet = SEntMan.SpawnEntity(Helmet, map.GridCoords);
+            tank = SEntMan.SpawnEntity(tankId, map.GridCoords);
         });
-        await server.WaitAssertion(() =>
+        await Server.WaitAssertion(() =>
         {
             Assert.That(inventory.TryEquip(mob, suit, "outerClothing", force: true), "Could not put the suit on.");
+            Assert.That(inventory.TryEquip(mob, helmet, "head", force: true), "Could not put the helmet on.");
             Assert.That(inTankStorage
-                ? server.System<SharedStorageSystem>().Insert(suit, tank, out _, playSound: false)
-                : inventory.TryEquip(mob, tank, "suitstorage", force: true), "The water vapour tank does not go in.");
-            Assert.That(Vapour(tank), Is.GreaterThan(1f), "The filled tank holds no water vapour.");
+                ? Server.System<SharedStorageSystem>().Insert(suit, tank, out _, playSound: false)
+                : inventory.TryEquip(mob, tank, "suitstorage", force: true), "The tank does not go in.");
+            if (connect)
+                Server.System<InternalsSystem>().ToggleInternals(mob, mob, true);
+            Assert.That(SEntMan.GetComponent<GasTankComponent>(tank).IsConnected, Is.EqualTo(connect), "The tank isn't on the internals as it should be.");
         });
         await Pair.RunTicksSync(5);
         return (mob, tank);
     }
 
-    private float Vapour(EntityUid tank)
+    /// <summary>Takes a Moyo's thirst down to the Thirsty line; returns it and the vapour in the tank.</summary>
+    private async Task<(float Thirst, float Vapour)> MakeThirsty(EntityUid moyo, EntityUid tank)
     {
-        return SEntMan.GetComponent<GasTankComponent>(tank).Air.GetMoles(Gas.WaterVapor);
+        var before = (0f, 0f);
+        await Server.WaitPost(() =>
+        {
+            var thirst = SEntMan.GetComponent<ThirstComponent>(moyo);
+            Server.System<ThirstSystem>().SetThirst(moyo, thirst, thirst.ThirstThresholds[ThirstThreshold.Thirsty]);
+            before = (thirst.CurrentThirst, Vapour(tank));
+        });
+        return before;
     }
+
+    /// <summary>The air of Fervidus at this temperature (Resources/Prototypes/_WG/Planets/kyphrus_planets.yml).</summary>
+    private static GasMixture HotAir(float kelvin)
+    {
+        var air = new GasMixture(2500f) { Temperature = kelvin };
+        air.SetMoles(Gas.Nitrogen, 75f);
+        air.SetMoles(Gas.CarbonDioxide, 25f);
+        return air;
+    }
+
+    private float Skin(EntityUid body) => SEntMan.GetComponent<TemperatureComponent>(body).CurrentTemperature;
+
+    private float Core(EntityUid body) => Server.System<WolfmedBodyTemperatureSystem>().GetCore(body) ?? Skin(body);
+
+    private FixedPoint2 Damage(EntityUid body, string type) =>
+        SEntMan.GetComponent<DamageableComponent>(body).Damage.DamageDict.GetValueOrDefault(type);
+
+    private float Vapour(EntityUid tank) => SEntMan.GetComponent<GasTankComponent>(tank).Air.GetMoles(Gas.WaterVapor);
 }

@@ -38,7 +38,11 @@ jumpsuit map of its own), run it, and add a style.
   Dream shoe map Reptilians already had, which is the one Starlight ships.
 - Jumpsuits and outer clothing (hardsuits, coats) use the leg rows of the White Dream jumpsuit map, mended per paw
   shape so no leg pixel is left bare under cloth that covers a human's legs. Starlight's legs take Starlight's own
-  outer clothing map, mended the same way. A species whose own map
+  outer clothing map, mended the same way. The foot rows of every map made from the White Dream one are then fitted to
+  the two feet (`port.py --feet`, which needs no checkout): that map was drawn for jumpsuits without boots and samples
+  straight through between the feet, so a hardsuit seen from the side smeared its boots into one long foot (reported
+  2026-12-11; `LegStyleSuitMapTest`). From the side each foot now wears a whole boot, fitted from the pixels every
+  stock hardsuit draws, and nothing is drawn between the feet from any side. A species whose own map
   fits the upper body (the human female chest, Thaven, Synth, female Reptilians) gets a map with its own rows above
   the hip and those leg rows, or untouched leg rows for a plantigrade option, below.
 
@@ -85,6 +89,7 @@ reorder by direction, so a marking that draws its whole limb on the far side als
 - [`Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleMarkingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleMarkingTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LegStyle/LegStylePreviewTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LegStyle/LegStylePreviewTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleRulesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleRulesTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleSuitMapTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleSuitMapTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleVulpMarkingTest.cs`](../../../Content.IntegrationTests/Tests/_WG/LegStyle/LegStyleVulpMarkingTest.cs)
 
 ### Prototypes

@@ -1856,10 +1856,6 @@ Skipped ("dirty-disposed").
   - runs on the IPC's fluid so the pack, IV and autodoc refill it
   - shock already short-circuits the chassis; the Cellular side effect had no repair
   - M4, OD16: Synth is mechanical. A wound host on the machine ladder (plan 3.11, 9.3): the ccu is its
-- [`Resources/Prototypes/_Mono/Body/Organs/hydra.yml`](../../../Resources/Prototypes/_Mono/Body/Organs/hydra.yml)
-  - Wolfmed stomach data, so the organ can be hurt, scanned and treated
-  - Wolfmed liver data, so the organ can be hurt, scanned and treated
-  - M4: OD16 parity, Wolfmed lung data (plan 9.2 group A-prime)
 - [`Resources/Prototypes/_Mono/Body/Organs/protogen.yml`](../../../Resources/Prototypes/_Mono/Body/Organs/protogen.yml)
   - M4: OD16 parity, brain clock (plan 9.2 group C)
   - Wolfmed eyes data, so the organ can be hurt, scanned and treated
@@ -1904,6 +1900,7 @@ Skipped ("dirty-disposed").
 - [`Resources/Prototypes/_NF/Body/Organs/goblin_organs.yml`](../../../Resources/Prototypes/_NF/Body/Organs/goblin_organs.yml)
   - M4: OD16 parity, Wolfmed lung data (plan 9.2 group A-prime)
   - in the lungs slot; BaseHumanOrgan leaves it blank, so surgery and the analyzer missed it
+- [`Resources/Prototypes/_NF/Catalog/Bounties/medical_bounties.yml`](../../../Resources/Prototypes/_NF/Catalog/Bounties/medical_bounties.yml)
 - [`Resources/Prototypes/_NF/Catalog/Fills/Backpacks/duffelbag.yml`](../../../Resources/Prototypes/_NF/Catalog/Fills/Backpacks/duffelbag.yml)
   - i suppose we're doing Fluent now, name and desc change for LARP
   - field surgery duffel sprites

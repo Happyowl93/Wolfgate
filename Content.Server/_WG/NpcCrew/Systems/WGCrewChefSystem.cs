@@ -1,6 +1,7 @@
 using Content.Server._WG.Numob;
 using System.Linq;
 using System.Numerics;
+using Content.Server._WG.Cooking;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server.Chat.Systems;
 using Content.Server.Kitchen.Components;
@@ -34,7 +35,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// The chef's work: each dish on his menu that is short on the serving counter is cooked again in one of the galley's
-/// own appliances. He takes the recipe's ingredients from the stores in reach (a crate, a locker or the smart fridge,
+/// own appliances: a machine that cooks like a microwave (the food-o-mat), or a hearth's oven (the microwave and the
+/// range cook by hand now), where he lays the ingredients out, puts them together and bakes the dish. He takes the recipe's ingredients from the stores in reach (a crate, a locker or the smart fridge,
 /// or lying loose), puts them in a free appliance that cooks that kind of recipe, starts it with its real recipe
 /// timer, takes out what comes of it and puts it on the counter. Nothing is made from nothing: without ingredients he
 /// waits, and the only new ones are a pantry's slow restock while he is alive and at work.
@@ -97,9 +99,11 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedStackSystem _stacks = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobJobSystem _mobJobs = default!;
     [Dependency] private WGCrewSystem _crew = default!;
+    [Dependency] private WGCookingSystem _cooking = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private MobErrandSystem _errands = default!;
 
@@ -200,6 +204,14 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         if (spots.Count == 0)
             return;
 
+        // A bake he was called off went on without him: once it is done he lifts it out, and it goes to the counter
+        // below as any dish left by an appliance does.
+        foreach (var uid in kitchen)
+        {
+            if (_cooking.HasOven(uid))
+                _cooking.TakeFromOven(uid, chef.Owner, bakedOnly: true);
+        }
+
         var stock = Stock(chef.Comp, kitchen, spots, out var stocked);
 
         // A dish of his left by an appliance, say when a fight took him off it, goes out before anything new is cooked.
@@ -239,15 +251,18 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// <summary>Gives the chef the dish and claims what it uses (MobErrandSystem, Cooking), so no other cook takes it.</summary>
     private void Begin(EntityUid chef, Job job)
     {
-        _jobs[chef] = job;
-        _errands.TryClaim(chef, job.Appliance, MobClaimPurpose.Cooking);
-        foreach (var item in job.Fetch)
+        bool Take(EntityUid target) =>
+            _errands.TryClaim(chef, target, MobClaimPurpose.Cooking, revision: job.Id);
+
+        if (!Take(job.Appliance) || job.Fetch.Any(item => !Take(item))
+            || job.Meal is { } meal && !Take(meal))
         {
-            _errands.TryClaim(chef, item, MobClaimPurpose.Cooking);
+            _errands.ReleaseAll(chef, MobClaimPurpose.Cooking);
+            return;
         }
 
-        if (job.Meal is { } meal)
-            _errands.TryClaim(chef, meal, MobClaimPurpose.Cooking);
+        _jobs[chef] = job;
+        _mobJobs.Invalidate(chef);
     }
 
     /// <summary>A menu recipe he can cook: one with solid ingredients only.</summary>
@@ -291,7 +306,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         foreach (var uid in kitchen)
         {
             var xform = Transform(uid);
-            if (!HasComp<PlaceableSurfaceComponent>(uid) || !xform.Anchored || HasComp<MicrowaveComponent>(uid)
+            if (!HasComp<PlaceableSurfaceComponent>(uid) || !xform.Anchored || HasComp<MicrowaveComponent>(uid) || HasComp<WGHearthComponent>(uid)
                 || !_transform.InRange(xform.Coordinates, post, chef.CounterRange) || MachineOn(uid, xform.Coordinates, kitchen))
                 continue;
 
@@ -387,7 +402,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     private (EntityUid Dish, FoodRecipePrototype Recipe, EntityUid Appliance)? StrayDish(WGCrewChefComponent chef,
         HashSet<EntityUid> kitchen, HashSet<EntityUid> stocked)
     {
-        var appliances = kitchen.Where(uid => HasComp<MicrowaveComponent>(uid)).ToList();
+        var appliances = kitchen.Where(uid => HasComp<MicrowaveComponent>(uid) || _cooking.HasOven(uid)).ToList();
         if (appliances.Count == 0)
             return null;
 
@@ -423,10 +438,21 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         var bestDistance = float.MaxValue;
         foreach (var uid in kitchen)
         {
-            if (!TryComp<MicrowaveComponent>(uid, out var oven) || oven.Broken || (oven.ValidRecipeTypes & recipe.RecipeType) == 0
-                || oven.Capacity < size || oven.Storage.ContainedEntities.Count > 0 || HasComp<ActiveMicrowaveComponent>(uid)
-                || !(TryComp<ApcPowerReceiverComponent>(uid, out var power) && power.Powered) || Claimed(uid, null))
+            if (Claimed(uid, null))
                 continue;
+
+            // A hearth's oven, lit and empty, bakes anything that takes heat; a machine cooks what its own kind does.
+            if (_cooking.HasOven(uid))
+            {
+                if (!_cooking.OvenReady(uid, recipe))
+                    continue;
+            }
+            else if (!TryComp<MicrowaveComponent>(uid, out var oven) || oven.Broken || (oven.ValidRecipeTypes & recipe.RecipeType) == 0
+                     || oven.Capacity < size || oven.Storage.ContainedEntities.Count > 0 || HasComp<ActiveMicrowaveComponent>(uid)
+                     || !(TryComp<ApcPowerReceiverComponent>(uid, out var power) && power.Powered))
+            {
+                continue;
+            }
 
             var distance = (_transform.GetMapCoordinates(uid).Position - from).LengthSquared();
             if (distance >= bestDistance)
@@ -616,6 +642,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         if (Ready(mob, WGCrewChefStage.Load) is not { } job)
             return;
 
+        if (_cooking.HasOven(job.Appliance))
+        {
+            LoadHearth(mob, job, _timing.CurTime);
+            return;
+        }
+
         // Power can go while he fetches: then the dish is given up and what he holds is dropped where he stands, not
         // put into a dead oven.
         if (!TryComp<MicrowaveComponent>(job.Appliance, out var oven) || oven.Broken || HasComp<ActiveMicrowaveComponent>(job.Appliance)
@@ -661,6 +693,85 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
         job.Deadline = now + TimeSpan.FromSeconds(job.Recipe.CookTime * oven.FinalCookTimeMultiplier) + CookGrace;
     }
 
+    /// <summary>
+    /// At a hearth: lays what he carries out beside it; with every ingredient there, puts them together and slides the
+    /// unbaked dish into the oven.
+    /// </summary>
+    private void LoadHearth(EntityUid mob, Job job, TimeSpan now)
+    {
+        // The fire can go out, or someone can fill the oven, while he fetches: then the dish is given up.
+        if (!_cooking.OvenReady(job.Appliance, job.Recipe))
+        {
+            Abort(mob, job, true);
+            return;
+        }
+
+        foreach (var item in job.Held.ToArray())
+        {
+            if (!_hands.TryDrop(mob, item, Transform(job.Appliance).Coordinates))
+            {
+                Abort(mob, job, true);
+                return;
+            }
+
+            job.Held.Remove(item);
+            job.Laid.Add(item);
+        }
+
+        job.Deadline = now + StepTime;
+        if (job.Fetch.Count > 0)
+        {
+            job.Stage = WGCrewChefStage.Fetch;
+            return;
+        }
+
+        // Every ingredient must still be lying there, enough of each, before any is used.
+        foreach (var (solid, amount) in job.Recipe.IngredientsSolids)
+        {
+            if (job.Laid.Where(i => !TerminatingOrDeleted(i) && IngredientId(i) == solid && Loose(i, mob)).Sum(Units) < amount.Int())
+            {
+                Abort(mob, job, true);
+                return;
+            }
+        }
+
+        if (_cooking.BakeFrom(job.Appliance, job.Recipe, job.Laid, mob) is not { } unbaked)
+        {
+            Abort(mob, job, true);
+            return;
+        }
+
+        // A stack gives only what the recipe takes; anything else is used up whole.
+        foreach (var (solid, amount) in job.Recipe.IngredientsSolids)
+        {
+            var needed = amount.Int();
+            foreach (var item in job.Laid)
+            {
+                if (needed <= 0)
+                    break;
+                if (TerminatingOrDeleted(item) || IngredientId(item) != solid)
+                    continue;
+
+                if (TryComp<StackComponent>(item, out var stack))
+                {
+                    var take = Math.Min(needed, stack.Count);
+                    _stacks.Use(item, take, stack);
+                    needed -= take;
+                }
+                else
+                {
+                    QueueDel(item);
+                    needed--;
+                }
+            }
+        }
+
+        job.Laid.Clear();
+        job.Baking = unbaked;
+        job.Stage = WGCrewChefStage.Cook;
+        job.Deadline = now + TimeSpan.FromSeconds(_cooking.BakeSeconds(job.Appliance, job.Recipe)) + CookGrace;
+    }
+
     /// <summary>Stands by the appliance while it cooks, then finds the dish it turned out. False while it is still cooking.</summary>
     public bool Cook(EntityUid mob)
     {
@@ -668,6 +779,17 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             return true;
         if (HasComp<ActiveMicrowaveComponent>(job.Appliance))
             return false;
+
+        // A hearth's oven keeps what it baked, and burns it if it stays: he lifts it out the moment it is done.
+        if (job.Baking is { } unbaked)
+        {
+            if (!TerminatingOrDeleted(unbaked))
+                return false;
+
+            // Only his own dish: what a player slid in beside it stays in.
+            job.Baking = null;
+            _cooking.TakeFromOven(job.Appliance, mob);
+        }
 
         // The appliance empties itself when it is done.
         job.Loaded = false;
@@ -678,8 +800,13 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             return true;
         }
 
+        if (!_errands.TryClaim(mob, meal, MobClaimPurpose.Cooking, revision: job.Id))
+        {
+            Abort(mob, job, true);
+            return true;
+        }
+
         job.Meal = meal;
-        _errands.TryClaim(mob, meal, MobClaimPurpose.Cooking);
         job.Stage = WGCrewChefStage.Collect;
         job.Deadline = _timing.CurTime + StepTime;
         return true;
@@ -770,7 +897,11 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
     /// <summary>The single exit for a dish: whatever of it he still holds is put down where he stands.</summary>
     private void End(EntityUid mob, Job job)
     {
+        if (!_jobs.TryGetValue(mob, out var current) || job != current)
+            return;
+
         _jobs.Remove(mob);
+        _mobJobs.Invalidate(mob);
         _errands.ReleaseAll(mob, MobClaimPurpose.Cooking);
         if (TerminatingOrDeleted(mob))
             return;
@@ -786,7 +917,7 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
     /// <summary>
     /// Gives a dish up: what he holds goes down, and what he had put in an appliance that never started comes back
-    /// out, so the ingredients stay in the galley for the next try.
+    /// out, so the ingredients stay in the galley for the next try. A dish already baking in a hearth bakes on.
     /// </summary>
     private void Abort(EntityUid mob, Job job, bool failed)
     {
@@ -797,6 +928,9 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
             _containers.EmptyContainer(oven.Storage);
             _microwave.UpdateUserInterfaceState(job.Appliance, oven);
         }
+
+        // A dish left baking stays in: its ingredients are already used, it keeps once baked, and TryStart lifts it
+        // out and serves it when he is back at work.
 
         if (failed && TryComp<WGCrewChefComponent>(mob, out var chef))
             chef.NextCook = _timing.CurTime + RetryAfter;
@@ -939,6 +1073,12 @@ public sealed class WGCrewChefSystem : EntitySystem, IMobJob
 
         /// <summary>Ingredients in his hands on the way to the appliance.</summary>
         public readonly List<EntityUid> Held = new();
+
+        /// <summary>Ingredients laid out beside a hearth, waiting for the rest before they are put together.</summary>
+        public readonly List<EntityUid> Laid = new();
+
+        /// <summary>The unbaked dish in a hearth's oven; gone once it has baked.</summary>
+        public EntityUid? Baking;
 
         public WGCrewChefStage Stage = WGCrewChefStage.Fetch;
 

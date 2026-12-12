@@ -1,30 +1,46 @@
-using Content.Server.Atmos.EntitySystems;
-using Content.Shared._WG.SuitTank;
+using Content.Server._WG.Wolfmed.Life;
+using Content.Server.Body.Components;
+using Content.Server.Body.Systems;
+using Content.Server.Temperature.Components;
+using Content.Server.Temperature.Systems;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Body.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Popups;
+using Content.Shared.Temperature;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Moyo;
 
 /// <summary>
-/// Waters a Moyo from the water vapour tanks in the suit it wears (<see cref="WGMoyoWaterFeedComponent"/>).
+/// Runs a suit's life support (<see cref="WGMoyoWaterFeedComponent"/>): it keeps the cold out for anyone, and waters
+/// and cools a Moyo from the tank of water vapour its internals draw on.
 /// </summary>
-public sealed class WGMoyoWaterFeedSystem : EntitySystem
+public sealed partial class WGMoyoWaterFeedSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private GasTankSystem _gasTank = default!;
+    [Dependency] private InternalsSystem _internals = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private TemperatureSystem _temperature = default!;
     [Dependency] private ThirstSystem _thirst = default!;
-    [Dependency] private SharedUserInterfaceSystem _ui = default!;
-    [Dependency] private WGSuitTankStorageSystem _suitTanks = default!;
+    [Dependency] private WolfmedBodyTemperatureSystem _bodyTemperature = default!;
 
     private const string SuitSlot = "outerClothing";
-    private const string SuitStorageSlot = "suitstorage";
+
+    /// <summary>With less vapour than this the tank counts as empty.</summary>
+    private const float EmptyMoles = 0.0001f;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGMoyoWaterFeedComponent, InventoryRelayedEvent<ModifyChangedTemperatureEvent>>(OnModifyTemperature);
+    }
 
     public override void Update(float frameTime)
     {
@@ -42,55 +58,122 @@ public sealed class WGMoyoWaterFeedSystem : EntitySystem
         }
     }
 
+    /// <summary>Whether a suit's water is cooling this body now.</summary>
+    public bool IsCooled(EntityUid wearer)
+    {
+        return _inventory.TryGetSlotEntity(wearer, SuitSlot, out var suit)
+            && HasComp<WGMoyoWaterFeedComponent>(suit)
+            && TryGetWater(wearer, out _);
+    }
+
+    /// <summary>
+    /// Heat coming in stops at the water while it flows. Heat going out is only what the body has over normal, so the
+    /// suit neither cooks a Moyo nor lets space freeze it: it holds pressure, so the membrane inside stays open.
+    /// </summary>
+    private void OnModifyTemperature(Entity<WGMoyoWaterFeedComponent> suit,
+        ref InventoryRelayedEvent<ModifyChangedTemperatureEvent> args)
+    {
+        var wearer = Transform(suit).ParentUid;
+        var change = args.Args;
+        if (change.TemperatureDelta > 0f)
+        {
+            if (TryGetWater(wearer, out _))
+                change.TemperatureDelta *= suit.Comp.CooledHeatShare;
+
+            return;
+        }
+
+        if (!TryComp(wearer, out TemperatureComponent? temperature) ||
+            !TryComp(wearer, out ThermalRegulatorComponent? regulator))
+            return;
+
+        var normal = regulator.NormalBodyTemperature;
+        var spare = (temperature.CurrentTemperature - normal) * _temperature.GetHeatCapacity(wearer, temperature);
+        // The vent reads its way out with a joule, and an overheated core needs it when the skin is already cool.
+        if (_bodyTemperature.GetCore(wearer) is { } core && core > normal)
+            spare = MathF.Max(spare, 1f);
+
+        var wanted = -change.TemperatureDelta;
+        var free = Math.Clamp(spare, 0f, wanted);
+        change.TemperatureDelta = -(free + (wanted - free) * suit.Comp.ColdLeakShare);
+    }
+
     private void Feed(Entity<WGMoyoWaterFeedComponent> suit)
     {
         var wearer = Transform(suit).ParentUid;
-        if (!_inventory.TryGetSlotEntity(wearer, SuitSlot, out var worn)
-            || worn != suit.Owner
-            || !HasComp<WGSealedMembraneComponent>(wearer)
-            || !TryComp<ThirstComponent>(wearer, out var thirst)
-            || _mobState.IsDead(wearer))
+        var worn = _inventory.TryGetSlotEntity(wearer, SuitSlot, out var item) && item == suit.Owner;
+        Entity<GasTankComponent> tank = default;
+        var flowing = worn && TryGetWater(wearer, out tank);
+        if (flowing != suit.Comp.Flowing)
         {
-            return;
+            suit.Comp.Flowing = flowing;
+            if (worn && !_mobState.IsDead(wearer))
+            {
+                var message = flowing ? "wg-moyo-suit-water-on" : "wg-moyo-suit-water-off";
+                _popup.PopupEntity(Loc.GetString(message), wearer, wearer, flowing ? PopupType.Medium : PopupType.MediumCaution);
+            }
         }
 
-        var need = MathF.Min(thirst.ThirstThresholds[ThirstThreshold.Okay] - thirst.CurrentThirst,
-            suit.Comp.ThirstPerSecond * (float) suit.Comp.Interval.TotalSeconds);
-        if (need <= 0f)
+        if (!flowing)
             return;
 
-        var wanted = need / suit.Comp.ThirstPerMole;
-        var left = wanted;
-        foreach (var tank in Tanks(suit, wearer))
-        {
-            var take = MathF.Min(tank.Comp.Air.GetMoles(Gas.WaterVapor), left);
-            if (take <= 0f)
-                continue;
-
-            tank.Comp.Air.AdjustMoles(Gas.WaterVapor, -take);
-            // The gas tank system only refreshes an open window for a connected or venting tank.
-            if (_ui.IsUiOpen(tank.Owner, SharedGasTankUiKey.Key))
-                _gasTank.UpdateUserInterface(tank);
-            left -= take;
-            if (left <= 0f)
-                break;
-        }
-
-        var drawn = wanted - left;
-        if (drawn > 0f)
-            _thirst.ModifyThirst(wearer, thirst, drawn * suit.Comp.ThirstPerMole);
+        var seconds = (float) suit.Comp.Interval.TotalSeconds;
+        Water(suit, wearer, tank, seconds);
+        Cool(suit, wearer, tank, seconds);
     }
 
-    /// <summary>The tanks the suit holds in its tank storage, then the one in the wearer's suit storage slot.</summary>
-    private IEnumerable<Entity<GasTankComponent>> Tanks(EntityUid suit, EntityUid wearer)
+    /// <summary>Tops the wearer's thirst up to the Okay line.</summary>
+    private void Water(Entity<WGMoyoWaterFeedComponent> suit, EntityUid wearer, Entity<GasTankComponent> tank, float seconds)
     {
-        foreach (var tank in _suitTanks.GetTanks(suit))
-            yield return tank;
+        if (!TryComp(wearer, out ThirstComponent? thirst))
+            return;
 
-        if (_inventory.TryGetSlotEntity(wearer, SuitStorageSlot, out var stored)
-            && TryComp<GasTankComponent>(stored, out var gas))
+        var need = MathF.Min(thirst.ThirstThresholds[ThirstThreshold.Okay] - thirst.CurrentThirst,
+            suit.Comp.ThirstPerSecond * seconds);
+        var drawn = MathF.Min(need / suit.Comp.ThirstPerMole, tank.Comp.Air.GetMoles(Gas.WaterVapor));
+        if (drawn <= 0f)
+            return;
+
+        tank.Comp.Air.AdjustMoles(Gas.WaterVapor, -drawn);
+        _thirst.ModifyThirst(wearer, thirst, drawn * suit.Comp.ThirstPerMole);
+    }
+
+    /// <summary>Takes out the heat the wearer has over the cooling line, and pulls an overheated core down after it.</summary>
+    private void Cool(Entity<WGMoyoWaterFeedComponent> suit, EntityUid wearer, Entity<GasTankComponent> tank, float seconds)
+    {
+        if (!TryComp(wearer, out TemperatureComponent? temperature) ||
+            !TryComp(wearer, out ThermalRegulatorComponent? regulator))
+            return;
+
+        var line = regulator.NormalBodyTemperature + suit.Comp.CoolAbove;
+        var excess = (temperature.CurrentTemperature - line) * _temperature.GetHeatCapacity(wearer, temperature);
+        var most = tank.Comp.Air.GetMoles(Gas.WaterVapor) / suit.Comp.MolesPerKilojoule * 1000f;
+        var shed = MathF.Min(MathF.Min(excess, suit.Comp.CoolingWatts * seconds), most);
+        if (shed > 0f)
         {
-            yield return (stored.Value, gas);
+            tank.Comp.Air.AdjustMoles(Gas.WaterVapor, -shed / 1000f * suit.Comp.MolesPerKilojoule);
+            _temperature.ChangeHeat(wearer, -shed, ignoreHeatResistance: true, temperature);
         }
+
+        if (_bodyTemperature.GetCore(wearer) is { } core && core > line)
+            _bodyTemperature.CoolCore(wearer, seconds, suit.Comp.CoreCoolSeconds);
+    }
+
+    /// <summary>The tank of water vapour a living Moyo's internals draw on.</summary>
+    private bool TryGetWater(EntityUid wearer, out Entity<GasTankComponent> tank)
+    {
+        tank = default;
+        if (!HasComp<WGSealedMembraneComponent>(wearer)
+            || _mobState.IsDead(wearer)
+            || !TryComp(wearer, out InternalsComponent? internals)
+            || !_internals.AreInternalsWorking(wearer, internals)
+            || !TryComp(internals.GasTankEntity, out GasTankComponent? gas)
+            || gas.Air.GetMoles(Gas.WaterVapor) < EmptyMoles)
+        {
+            return false;
+        }
+
+        tank = (internals.GasTankEntity.Value, gas);
+        return true;
     }
 }
