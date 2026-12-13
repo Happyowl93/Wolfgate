@@ -81,7 +81,7 @@
   - type: StaticPrice
     price: 13500
   - type: WGXenoHeart
-    points: 10000
+    points: 20000
 
 - type: entity
   parent: RMCOrganXenoHeartT2
@@ -90,7 +90,7 @@
   - type: StaticPrice
     price: 27000
   - type: WGXenoHeart
-    points: 20000
+    points: 40000
 
 - type: entity
   parent: RMCOrganXenoHeartT3
@@ -99,7 +99,7 @@
   - type: StaticPrice
     price: 45000
   - type: WGXenoHeart
-    points: 35000
+    points: 70000
 
 - type: entity
   parent: RMCOrganXenoHeartTQ
@@ -108,4 +108,4 @@
   - type: StaticPrice
     price: 108000
   - type: WGXenoHeart
-    points: 75000
+    points: 150000

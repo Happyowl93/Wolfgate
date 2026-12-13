@@ -402,19 +402,27 @@ public sealed class XenoHomeworldTest
 
             // A research server pays full for the first heart of a caste and half again for each repeat.
             var second = entMan.SpawnEntity("CMXenoWarrior", map.GridCoords);
-            server.System<MobStateSystem>().ChangeMobState(second, MobState.Dead);
-            server.System<MobStateSystem>().ChangeMobState(runner, MobState.Dead);
-            var secondHeart = spoils.Dissect((second, entMan.GetComponent<WGXenoSpoilsComponent>(second)))!.Value;
-            var runnerHeart = spoils.Dissect((runner, entMan.GetComponent<WGXenoSpoilsComponent>(runner)))!.Value;
             var rnd = entMan.SpawnEntity("ResearchAndDevelopmentServer", map.GridCoords);
-            var research = (rnd, entMan.GetComponent<ResearchServerComponent>(rnd));
+            var research = entMan.GetComponent<ResearchServerComponent>(rnd);
+            var initialPoints = research.Points;
             var hearts = server.System<WGXenoHeartSystem>();
-            Assert.That(hearts.Feed((heart.Value, entMan.GetComponent<WGXenoHeartComponent>(heart.Value)), research),
-                Is.EqualTo((20000, 0)), "The first warrior heart pays in full.");
-            Assert.That(hearts.Feed((secondHeart, entMan.GetComponent<WGXenoHeartComponent>(secondHeart)), research),
-                Is.EqualTo((10000, 1)), "A second warrior heart pays half.");
-            Assert.That(hearts.Feed((runnerHeart, entMan.GetComponent<WGXenoHeartComponent>(runnerHeart)), research),
-                Is.EqualTo((10000, 0)), "Another caste's first heart pays in full.");
+
+            (int, int) Feed(EntityUid specimen) =>
+                hearts.Feed((specimen, entMan.GetComponent<WGXenoHeartComponent>(specimen)), (rnd, research));
+
+            (int, int) DissectAndFeed(EntityUid xeno)
+            {
+                server.System<MobStateSystem>().ChangeMobState(xeno, MobState.Dead);
+                var specimen = spoils.Dissect((xeno, entMan.GetComponent<WGXenoSpoilsComponent>(xeno)));
+                return Feed(specimen!.Value);
+            }
+
+            Assert.That(Feed(heart.Value), Is.EqualTo((40000, 0)), "The first warrior heart pays in full.");
+            Assert.That(DissectAndFeed(second), Is.EqualTo((20000, 1)), "A second warrior heart pays half.");
+            Assert.That(DissectAndFeed(runner), Is.EqualTo((20000, 0)), "Another caste's first heart pays in full.");
+            Assert.That(DissectAndFeed(praetorian), Is.EqualTo((70000, 0)));
+            Assert.That(DissectAndFeed(queen), Is.EqualTo((150000, 0)));
+            Assert.That(research.Points - initialPoints, Is.EqualTo(300000));
         });
 
         await pair.CleanReturnAsync();

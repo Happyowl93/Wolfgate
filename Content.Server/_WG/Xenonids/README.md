@@ -69,7 +69,7 @@ fading over 12 or 8 tiles respectively. A heart with a hive only helps its own x
 
 A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (two per tier, twelve and two jars of
 jelly for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
-heart (`WGXenoHeartSystem`) as 10,000, 20,000, 35,000 or 75,000 points for tier 1, 2, 3 or a queen or king, and half
+heart (`WGXenoHeartSystem`) as 20,000, 40,000, 70,000 or 150,000 points for tier 1, 2, 3 or a queen or king, and half
 as much as the last for each heart of a caste its ship's servers have already had this round (`WGXenoHeartLogComponent`,
 kept on the grid). Dissecting removes the butchering, and butchering leaves
 no body. Cargo values xenonid chitin at 6,000 per chunk, jelly at 13,500 per jar and sealed eggs at 22,500.
