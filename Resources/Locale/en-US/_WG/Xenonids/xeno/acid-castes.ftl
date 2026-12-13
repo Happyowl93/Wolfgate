@@ -1,0 +1,13 @@
+wg-despoiler-name = Despoiler
+wg-dissolver-name = Dissolver
+wg-dissolver-description = Store acid at the cost of armor, then unleash a rapid series of spits.
+wg-dissolver-popup = Our armor thins as our acid reserves fill.
+wg-acid-charge = Acid stored: { $count }/5. Armor lost: { $loss }.
+wg-acid-pressure = Pressure: { $count }/4.
+wg-acid-ready = Our next barrage, leap or spray is empowered for ten seconds.
+wg-acid-empty = We need pressure from fighting first.
+wg-acid-too-close = Too close! Aim at least 3.5 tiles away.
+wg-paratoxin-dose = Paratoxin: { $count }/30.
+wg-acid-clean = Wipe off acid
+wg-acid-warn = Acid eats into you! Wipe it off using your context menu.
+wg-acid-wiped = You wipe away the acid.
