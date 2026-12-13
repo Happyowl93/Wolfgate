@@ -24,7 +24,7 @@ Spitters can strain into a Dissolver or evolve into a tier 3 Despoiler. Store ac
 to exchange two armor per charge for rapid fire. Despoilers gain pressure from fighting
 and spend it through Catalyze. Wipe acid off from the context menu before its damage ramps up.
 Dissolver and Despoiler acid attacks share the removable machinery coating from charged spit.
-Barrage checks range from the launch point. Its splatter deals 6 Heat without paralysis or
+Barrage checks range from the launch point. Its splatter deals 12 Heat without paralysis or
 a combo, so repeated coatings on prey remain capped at 24 seconds. Paratoxin only affects living targets.
 Sentinels build paratoxin with spit and claws, then spend it with Draining Bite.
 Level 4 wild hives can spawn Dissolvers and level 5 hives can spawn Despoilers.

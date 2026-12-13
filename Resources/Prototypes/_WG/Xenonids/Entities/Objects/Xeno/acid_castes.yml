@@ -71,7 +71,7 @@
     applyAcidCombo: false
     damage:
       types:
-        Heat: 6
+        Heat: 12
     chainDamage:
       types:
-        Heat: 6
+        Heat: 12
