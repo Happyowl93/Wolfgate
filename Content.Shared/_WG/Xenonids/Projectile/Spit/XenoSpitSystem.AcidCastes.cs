@@ -1,5 +1,7 @@
 using Content.Shared._WG.RMCCore.Armor;
 using Content.Shared._WG.RMCCore.Explosion;
+using Content.Shared._WG.Vehicles.Hardpoint;
+using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Leap;
 using Content.Shared._WG.Xenonids.Plasma;
 using Content.Shared._WG.Xenonids.Projectile.Spit.Charge;
@@ -8,6 +10,7 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
+using Content.Shared.Mech.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Projectiles;
 using Content.Shared.Verbs;
@@ -20,6 +23,7 @@ namespace Content.Shared._WG.Xenonids.Projectile.Spit;
 /// <summary>Pressure, stored acid and paratoxin for the Spitter evolution line.</summary>
 public sealed partial class XenoSpitSystem
 {
+    [Dependency] private SharedXenoAcidSystem _acid = default!;
     [Dependency] private XenoPlasmaSystem _acidPlasma = default!;
     [Dependency] private EntityLookupSystem _acidLookup = default!;
     [Dependency] private SharedInteractionSystem _acidInteraction = default!;
@@ -226,6 +230,10 @@ public sealed partial class XenoSpitSystem
                 _damageable.TryChangeDamage(args.Target, new DamageSpecifier { DamageDict = { ["Heat"] = 6 } }, origin: shooter);
         }
 
+        // Barrage must pass its range check before a hit can coat a chassis.
+        if (!projectile.Comp.Toxin)
+            _acid.CoatMachine(args.Target);
+
         if (projectile.Comp.Splash)
             Splash(projectile, 1.4f, false);
         else if (IsPrey(args.Target))
@@ -242,15 +250,23 @@ public sealed partial class XenoSpitSystem
 
     private void Splash(EntityUid center, float radius, bool empowered)
     {
-        foreach (var hit in _acidLookup.GetEntitiesInRange<MobStateComponent>(_transform.GetMapCoordinates(center), radius))
+        foreach (var hit in _acidLookup.GetEntitiesInRange(_transform.GetMapCoordinates(center), radius))
         {
-            if (!IsPrey(hit.Owner) || !_acidInteraction.InRangeUnobstructed(center, hit.Owner, radius))
+            var machine = HasComp<MechComponent>(hit) || HasComp<HardpointSlotsComponent>(hit);
+            if ((!machine && !IsPrey(hit)) || !_acidInteraction.InRangeUnobstructed(center, hit, radius))
                 continue;
-            Coat(hit.Owner);
+
+            if (machine)
+            {
+                _acid.CoatMachine(hit);
+                continue;
+            }
+
+            Coat(hit);
             if (empowered)
             {
-                _stun.TryParalyze(hit.Owner, TimeSpan.FromSeconds(0.65), true);
-                _damageable.TryChangeDamage(hit.Owner, new DamageSpecifier { DamageDict = { ["Heat"] = 10 } });
+                _stun.TryParalyze(hit, TimeSpan.FromSeconds(0.65), true);
+                _damageable.TryChangeDamage(hit, new DamageSpecifier { DamageDict = { ["Heat"] = 10 } });
             }
         }
     }

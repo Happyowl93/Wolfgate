@@ -23,6 +23,8 @@ and king. Tiers unlock over round time and evolve with points; the queen and kin
 Spitters can strain into a Dissolver or evolve into a tier 3 Despoiler. Store acid
 to exchange two armor per charge for rapid fire. Despoilers gain pressure from fighting
 and spend it through Catalyze. Wipe acid off from the context menu before its damage ramps up.
+Dissolver spit, blobs and breath and Despoiler barrage, landing and Oozing Wounds
+share the same removable machinery coating as charged spit. Paratoxin only affects living targets.
 Sentinels build paratoxin with spit and claws, then spend it with Draining Bite.
 Level 4 wild hives can spawn Dissolvers and level 5 hives can spawn Despoilers.
 The ordinary caste and tier rules handle heart specimens, chitin and threat.
