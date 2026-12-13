@@ -1,0 +1,82 @@
+- type: wgBioAugment
+  id: WGRegenerativeMycelium
+  name: wg-bio-regen
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: mycelium }
+  description: wg-bio-regen-desc
+
+- type: wgBioAugment
+  id: WGChitinousDermis
+  name: wg-bio-shell
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: dermis }
+  description: wg-bio-shell-desc
+
+- type: wgBioAugment
+  id: WGHyperplasticMusculature
+  name: wg-bio-muscle
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: muscle }
+  description: wg-bio-muscle-desc
+
+- type: wgBioAugment
+  id: WGNictitatingMembrane
+  name: wg-bio-eyes
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: membrane }
+  description: wg-bio-eyes-desc
+
+- type: wgBioAugment
+  id: WGSecondaryHeart
+  name: wg-bio-heart
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: heart }
+  description: wg-bio-heart-desc
+
+- type: reagent
+  id: WGBlackGoo
+  name: wg-bio-goo
+  desc: wg-bio-reagent-desc
+  group: Biological
+  physicalDesc: reagent-physical-desc-gloopy
+  flavor: bitter
+  color: "#241c34"
+  # Bioaugment upkeep and rejection handle this reagent, including on an unmodified host.
+  metabolisms: {}
+
+# Newly formed goo reacts with any remaining jelly until it runs out.
+- type: reaction
+  id: WGBlackGooGrowth
+  reactants:
+    WGBlackGoo:
+      amount: 1
+    WGXenoRoyalJelly:
+      amount: 1
+  products:
+    WGBlackGoo: 2
+
+- type: entity
+  id: WGBioSuppressant
+  parent: BaseItem
+  components:
+  - type: Sprite
+    sprite: _WG/BioAugments/suppressant.rsi
+    state: icon
+  - type: Item
+    sprite: _WG/BioAugments/suppressant.rsi
+    size: Small
+  - type: WGBioSuppressant
+  - type: StaticPrice
+    price: 100
+
+- type: entity
+  id: WGCrateBioSuppressant
+  parent: CrateMedical
+  components:
+  - type: StorageFill
+    contents:
+    - id: WGBioSuppressant
+      amount: 5
+
+- type: cargoProduct
+  id: WGBioSuppressantSupply
+  icon: { sprite: _WG/BioAugments/suppressant.rsi, state: icon }
+  product: WGCrateBioSuppressant
+  cost: 3500
+  category: cargoproduct-category-name-medical
+  group: market

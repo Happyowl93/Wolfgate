@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Shared._Shitmed.Cybernetics;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.BioAugments;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Traits;
 using Content.Shared.Body.Organ;
@@ -38,7 +39,8 @@ public sealed partial class AutoSurgeonSystem
     /// </summary>
     public bool WgApplyUpgrade(EntityUid body, AutoSurgeonComponent surgeon, EntityUid? part = null)
     {
-        if (surgeon.NewPartProto != null || (part ?? WgUpgradeTarget(body, surgeon)) is not { } target)
+        if (HasComp<WGBioStatusComponent>(body) || surgeon.NewPartProto != null
+            || (part ?? WgUpgradeTarget(body, surgeon)) is not { } target)
             return false;
 
         var added = AddComponents(target, surgeon.ComponentsToPart);
@@ -60,6 +62,12 @@ public sealed partial class AutoSurgeonSystem
     /// </summary>
     public bool WgRefusesHost(Entity<AutoSurgeonComponent> surgeon, EntityUid body, EntityUid user)
     {
+        if (HasComp<WGBioStatusComponent>(body))
+        {
+            _wgPopup.PopupClient(Loc.GetString("wg-bio-refuse-hardware"), surgeon, user);
+            return true;
+        }
+
         if (Prototype(surgeon)?.ID is not { } id || WgUpgradeTarget(body, surgeon.Comp) is not { } target)
             return false;
 

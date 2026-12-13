@@ -29,6 +29,17 @@ public sealed partial class ServerPreferencesManager
     {
         var sent = profile;
         var hardware = _entityManager.System<WGAugmentSystem>();
+        if (!hardware.TrySettleBio(userId, character, ref profile, stored))
+        {
+            if (stored != null)
+            {
+                profile = stored;
+                return true;
+            }
+
+            profile = profile.WithBioAugments("", 0);
+        }
+
         var storedUnlocks = stored?.AugmentUnlocks ?? new();
         var found = stored?.AugmentFound ?? new();
         var owned = WGAugmentRules.Copies(storedUnlocks);
@@ -130,6 +141,8 @@ public sealed partial class ServerPreferencesManager
             .WithAugments(choices)
             .WithAugmentImplants(implants);
         return changed
+               || sent.BioOrder.Count != 0 || sent.BioRefill != 0
+               || sent.BankedGoo != profile.BankedGoo || sent.BioAugments != profile.BioAugments
                || sentBalance != balance
                || !WGAugmentRules.SameCopies(sent.AugmentUnlocks, profile.AugmentUnlocks)
                || !WGAugmentRules.SameCopies(sent.AugmentFound, profile.AugmentFound);

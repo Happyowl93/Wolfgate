@@ -1,0 +1,169 @@
+using Content.Server.Body.Components;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Components.SolutionManager;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared._Goobstation.Flashbang;
+using Content.Shared._NF.Bank.Components;
+using Content.Server._WG.Augments;
+using Content.Server.Power.EntitySystems;
+using Content.Shared._WG.BioAugments;
+using Content.Shared.Examine;
+using Content.Shared.Interaction;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Popups;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Server._WG.BioAugments;
+
+/// <summary>One emergency dose of mutagen suppressant.</summary>
+[RegisterComponent]
+public sealed partial class WGBioSuppressantComponent : Component
+{
+}
+
+/// <summary>The character’s mutations, shared metabolism and live effects.</summary>
+[RegisterComponent]
+public sealed partial class WGBioHostComponent : Component
+{
+    public WGBioReserve Reserve = new();
+    public int BleedRemainder;
+    public bool Sleeping;
+    public TimeSpan NextTick;
+    public float Shell;
+    public Component? Night;
+    public Component? Thermal;
+}
+
+/// <summary>Maintains genetic adaptations and handles physical doses.</summary>
+public sealed partial class WGBioAugmentSystem : EntitySystem
+{
+    [Dependency] private WGAugmentSystem _hardware = default!;
+    [Dependency] private PowerReceiverSystem _power = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IGameTiming _time = default!;
+
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WGBioSuppressantComponent, UseInHandEvent>(OnUse);
+        SubscribeLocalEvent<WGBioSuppressantComponent, AfterInteractEvent>(OnInject);
+        SubscribeLocalEvent<SolutionContainerManagerComponent, BeforeRangedInteractEvent>(OnDeposit);
+        SubscribeLocalEvent<BloodstreamComponent, SolutionContainerChangedEvent>(OnBloodChanged);
+        SubscribeLocalEvent<WGBioHostComponent, WGBloodLostEvent>(OnBloodLost);
+        SubscribeLocalEvent<WGBioExposureComponent, FlashDurationMultiplierEvent>(OnExposureFlash);
+        SubscribeLocalEvent<WGBioHostComponent, ExaminedEvent>(OnExamine);
+        InitializeEffects();
+    }
+
+    private void OnExamine(Entity<WGBioHostComponent> ent, ref ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+        if (ent.Comp.Reserve is { Fuel: 0, DormantTicks: 0 })
+            args.PushMarkup(Loc.GetString("wg-bio-symptoms"));
+    }
+
+    private const string Goo = "WGBlackGoo";
+
+    private static bool Pure(Solution solution) =>
+        solution.Volume > 0 && solution.Volume == solution.GetTotalPrototypeQuantity(Goo)
+        && solution.GetPurity(Goo) >= Solution.StandardPurityThreshold;
+
+    /// <summary>Deposit whole units of unmixed goo and leave excess in the vessel.</summary>
+    private void OnDeposit(Entity<SolutionContainerManagerComponent> ent, ref BeforeRangedInteractEvent args)
+    {
+        if (args.Handled || !args.CanReach || args.Target is not { } target
+            || !TryComp<BankATMComponent>(target, out var atm) || EntityManager.IsQueuedForDeletion(ent))
+            return;
+
+        if (!_solutions.TryGetDrainableSolution(ent.Owner, out var source, out var solution)
+            && !_solutions.TryGetDrawableSolution(ent.Owner, out source, out solution)
+            && !(TryComp<InjectorComponent>(ent, out var syringe)
+                 && _solutions.TryGetSolution(ent.Owner, syringe.SolutionName, out source, out solution)))
+            return;
+        if (solution.GetTotalPrototypeQuantity(Goo) <= 0)
+            return;
+
+        args.Handled = true;
+        var amount = solution.Volume.Int();
+        if (amount < 1 || !Pure(solution))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-bio-deposit-impure"), target, args.User);
+            return;
+        }
+        if (atm.CashSlot.Locked || !_power.IsPowered(target) || !_mobs.IsAlive(args.User)
+            || !_hardware.TryDepositGoo(args.User, amount, out var accepted, out var total))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-bio-deposit-failed"), target, args.User);
+            return;
+        }
+
+        if (accepted == 0)
+        {
+            _popup.PopupEntity(Loc.GetString("wg-bio-bank-full", ("cap", WGBioReserve.MaxDoses)), target, args.User);
+            return;
+        }
+
+        _solutions.SplitSolution(source.Value, accepted);
+        _popup.PopupEntity(Loc.GetString("wg-bio-deposited", ("amount", accepted), ("total", total),
+            ("cap", WGBioReserve.MaxDoses)), target, args.User);
+    }
+
+    private void OnUse(Entity<WGBioSuppressantComponent> ent, ref UseInHandEvent args)
+    {
+        if (!args.Handled)
+            args.Handled = Suppress(ent, args.User);
+    }
+
+    private void OnInject(Entity<WGBioSuppressantComponent> ent, ref AfterInteractEvent args)
+    {
+        if (!args.Handled && args.CanReach && args.Target is { } patient
+            && HasComp<WGBioHostComponent>(patient) && (patient == args.User || _mobs.IsCritical(patient)))
+            args.Handled = Suppress(ent, patient);
+    }
+
+    /// <summary>Pause bioaugments without consuming a second dose during dormancy.</summary>
+    private bool Suppress(Entity<WGBioSuppressantComponent> dose, EntityUid patient)
+    {
+        if (!TryComp<WGBioHostComponent>(patient, out var host) || host.Sleeping || _mobs.IsDead(patient)
+            || host.Reserve.Stages.Count == 0 || host.Reserve.DormantTicks > 0 || EntityManager.IsQueuedForDeletion(dose))
+            return false;
+
+        host.Reserve.DormantTicks = WGBioReserve.SuppressionTicks;
+        QueueDel(dose);
+        Refresh(patient, host);
+        _popup.PopupEntity(host.Reserve.Status(_proto, Comp<WGBioStatusComponent>(patient).Rate), patient, patient);
+        return true;
+    }
+
+    /// <summary>Restore the character’s DNA independently of its anatomy.</summary>
+    internal void Restore(EntityUid uid, string stored)
+    {
+        var state = WGBioReserve.Read(stored, _proto);
+        if (state.Stages.Count == 0)
+            return;
+
+        var host = EnsureComp<WGBioHostComponent>(uid);
+        host.Reserve = state;
+        host.BleedRemainder = 0;
+        host.NextTick = _time.CurTime + Interval;
+        RemComp<WGBioExposureComponent>(uid);
+        Refresh(uid, host);
+    }
+
+    /// <summary>Amputation and organ replacement never remove or transfer mutations.</summary>
+    internal string Capture(EntityUid uid) => CompOrNull<WGBioHostComponent>(uid)?.Reserve.Pack() ?? "";
+
+    internal void SetSleeping(EntityUid uid, bool sleeping)
+    {
+        if (TryComp<WGBioHostComponent>(uid, out var host))
+            host.Sleeping = sleeping;
+    }
+}

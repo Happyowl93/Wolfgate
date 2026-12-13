@@ -1,0 +1,141 @@
+using System.Linq;
+using Content.Shared.FixedPoint;
+using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
+
+namespace Content.Shared._WG.BioAugments;
+
+/// <summary>A character-wide genetic adaptation with three successive stages.</summary>
+[Prototype("wgBioAugment")]
+public sealed partial class WGBioAugmentPrototype : IPrototype
+{
+    [IdDataField] public string ID { get; private set; } = default!;
+    [DataField(required: true)] public LocId Name;
+    [DataField(required: true)] public LocId Description;
+    [DataField(required: true)] public SpriteSpecifier Icon = default!;
+    [DataField] public int Fee = 25000;
+    [DataField] public int[] Costs = { 30, 75, 150 };
+    [DataField] public int[] Upkeep = { 5, 15, 40 };
+}
+
+/// <summary>Six hundred subdivisions represent both 0.01u chemistry and 120 upkeep ticks per hour exactly.</summary>
+public sealed class WGBioReserve
+{
+    public const int Units = 600;
+    public const int TickUnits = Units / 120;
+    public const int Hundredth = Units / 100;
+    public const int MaxDoses = 150;
+    public const int Capacity = MaxDoses * Units;
+    public const int SuppressionTicks = 30;
+    public int Fuel;
+    public int EmptyTicks;
+    public int DormantTicks;
+    public int HeartCooldown;
+    public readonly Dictionary<string, int> Stages = new();
+
+    /// <summary>Absorb injected reagent up to the reserve cap without rounding away partial upkeep.</summary>
+    public void Absorb(FixedPoint2 volume)
+    {
+        if (volume <= 0)
+            return;
+
+        Fuel = Math.Min(Capacity, Fuel + Math.Min(volume.Value, MaxDoses * 100) * Hundredth);
+        EmptyTicks = 0;
+    }
+
+    /// <summary>Whole doses per hour before suppression.</summary>
+    public int Rate(IPrototypeManager proto) =>
+        Stages.Sum(pair => proto.Index<WGBioAugmentPrototype>(pair.Key).Upkeep[pair.Value - 1]);
+
+    /// <summary>Benefits fade by one stage each half minute without fuel.</summary>
+    public int Strength(string id) => DormantTicks > 0 ? 0 : Math.Max(0, Stages.GetValueOrDefault(id) - EmptyTicks);
+
+    /// <summary>Spend one live tick and report whether rejection may progress.</summary>
+    public bool Tick(int rate)
+    {
+        if (HeartCooldown > 0)
+            HeartCooldown--;
+        if (DormantTicks > 0)
+        {
+            DormantTicks--;
+            return false;
+        }
+
+        if (Fuel == 0)
+            EmptyTicks = Math.Min(30, EmptyTicks + 1);
+        Fuel = Math.Max(0, Fuel - rate * TickUnits);
+        return true;
+    }
+
+    /// <summary>Transfer whole banked doses into the capped reserve.</summary>
+    public int Refill(int doses)
+    {
+        var used = Math.Min(doses, (Capacity - Fuel + Units - 1) / Units);
+        if (used <= 0)
+            return 0;
+
+        Fuel = Math.Min(Capacity, Fuel + used * Units);
+        EmptyTicks = 0;
+        return used;
+    }
+
+    /// <summary>A reserved entry in the existing semicolon-delimited augment column.</summary>
+    public string Pack()
+    {
+        if (Stages.Count == 0)
+            return "";
+        // Preserve the saved 120ths format. Injections and bleeding can leave a smaller remainder.
+        var fraction = Fuel % TickUnits;
+        return $"Bio:{Fuel / TickUnits}:{EmptyTicks}:{DormantTicks}:{HeartCooldown}:" +
+               string.Join(",", Stages.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) +
+               (fraction == 0 ? "" : $":{fraction}");
+    }
+
+    /// <summary>Read only known mutations from a server-owned profile.</summary>
+    public static WGBioReserve Read(string stored, IPrototypeManager proto)
+    {
+        var result = new WGBioReserve();
+        var fields = stored.Split(':');
+        if (fields.Length is not (6 or 7) || fields[0] != "Bio")
+            return result;
+
+        static int Value(string text, int limit) => int.TryParse(text, out var n) ? Math.Clamp(n, 0, limit) : 0;
+        var fraction = fields.Length == 7 ? Value(fields[6], TickUnits - 1) : 0;
+        result.Fuel = Math.Min(Capacity, Value(fields[1], Capacity / TickUnits) * TickUnits + fraction);
+        result.EmptyTicks = result.Fuel > 0 ? 0 : Value(fields[2], 30);
+        result.DormantTicks = Value(fields[3], SuppressionTicks);
+        result.HeartCooldown = Value(fields[4], 20);
+        foreach (var entry in fields[5].Split(','))
+        {
+            var pair = entry.Split('=');
+            if (pair.Length == 2 && proto.HasIndex<WGBioAugmentPrototype>(pair[0])
+                && int.TryParse(pair[1], out var stage) && stage is >= 1 and <= 3)
+                result.Stages[pair[0]] = stage;
+        }
+        return result;
+    }
+
+    /// <summary>Time to depletion at the current unsuppressed rate.</summary>
+    public string Status(IPrototypeManager proto, int? activeRate = null)
+    {
+        if (Stages.Count == 0)
+            return Loc.GetString("wg-bio-none");
+        var rate = activeRate ?? Rate(proto);
+        return Loc.GetString("wg-bio-status", ("fuel", MathF.Ceiling(Fuel * 10f / Units) / 10f),
+            ("rate", rate), ("minutes", rate > 0 ? Fuel / (2 * rate * TickUnits) : 0),
+            ("state", Loc.GetString(DormantTicks > 0 ? "wg-bio-dormant" : Fuel == 0 ? "wg-bio-empty" :
+                Fuel < Capacity / 5 ? "wg-bio-low" : "wg-bio-stable", ("time", DormantTicks * 30))));
+    }
+}
+
+/// <summary>Owner-only live state. Presence also excludes cyberware during dormancy or rejection.</summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class WGBioStatusComponent : Component
+{
+    [AutoNetworkedField] public string State = "";
+    [AutoNetworkedField] public int Rate;
+    [AutoNetworkedField] public int Muscle;
+    [AutoNetworkedField] public bool Weak;
+    public override bool SendOnlyToOwner => true;
+}
