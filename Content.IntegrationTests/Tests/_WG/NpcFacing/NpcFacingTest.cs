@@ -4,6 +4,8 @@ using System.Text;
 using Content.IntegrationTests.Pair;
 using Content.IntegrationTests.Tests._WG.Wolfmed;
 using Content.Server.CombatMode;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.Events;
 using Content.Server.NPC.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Movement.Components;
@@ -91,6 +93,42 @@ public sealed class NpcFacingTest
             Assert.That(walked, Is.GreaterThan(30), $"The {proto} hardly walked at all.");
             Assert.That(worst, Is.LessThan(60), $"The {proto} walked up to {worst:0} degrees off the way it looked.");
         });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A zombie keeps its approach until it reaches the target, then drops stale steering and faces it.</summary>
+    [Test]
+    public async Task ZombieStopsSidesteppingAtMeleeRange()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid zombie = default;
+        await server.WaitPost(() => zombie = entities.SpawnEntity("WGWreckZombieVerda", map.GridCoords));
+        await server.WaitRunTicks(3);
+
+        await server.WaitAssertion(() =>
+        {
+            var transforms = server.System<SharedTransformSystem>();
+            var xform = entities.GetComponent<TransformComponent>(zombie);
+            var position = transforms.GetWorldPosition(xform);
+            var target = entities.SpawnEntity("MobHuman", xform.Coordinates);
+            transforms.SetWorldPosition(target, position + 2f * Vector2.UnitX);
+            entities.EnsureComponent<NPCMeleeCombatComponent>(zombie).Target = target;
+            var steering = server.System<NPCSteeringSystem>().Register(zombie, new EntityCoordinates(target, Vector2.Zero));
+            steering.Range = 1f;
+            steering.Interest[0] = 1f;
+            var ev = new NPCSteeringEvent(steering, xform, position, Angle.Zero);
+            entities.EventBus.RaiseLocalEvent(zombie, ref ev);
+            Assert.That(steering.Interest[0], Is.EqualTo(1f));
+
+            transforms.SetWorldPosition(target, position - Vector2.UnitX);
+            entities.EventBus.RaiseLocalEvent(zombie, ref ev);
+            Assert.That(steering.Interest, Is.All.Zero);
+            Assert.That(Off(pair, zombie, -Vector2.UnitX), Is.LessThan(1));
+        });
+
         await pair.CleanReturnAsync();
     }
 

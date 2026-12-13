@@ -4,6 +4,7 @@ using Content.Server.NPC.Events;
 using Content.Server.NPC.Systems;
 using Content.Server.Weapons.Melee;
 using Content.Shared._WG.MeleeCombat;
+using Content.Shared.Interaction;
 using Content.Shared.NPC;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Physics.Components;
@@ -19,6 +20,7 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private RotateToFaceSystem _rotate = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGMeleeCombatSystem _combat = default!;
 
@@ -39,7 +41,30 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
         _combatantQuery = GetEntityQuery<WGMeleeCombatantComponent>();
         _sensesQuery = GetEntityQuery<MobSensesComponent>();
 
+        SubscribeLocalEvent<NPCMeleeCombatComponent, NPCSteeringEvent>(OnMeleeArrival);
         SubscribeLocalEvent<ActiveMeleeFootworkComponent, NPCSteeringEvent>(OnSteering);
+    }
+
+    /// <summary>Stops a direct melee approach at its target without disturbing deliberate footwork.</summary>
+    private void OnMeleeArrival(Entity<NPCMeleeCombatComponent> ent, ref NPCSteeringEvent args)
+    {
+        var steering = args.Steering;
+        var target = ent.Comp.Target;
+        if (steering.Coordinates.EntityId != target || steering.Coordinates.Position != Vector2.Zero
+            || !TryComp<NumobComponent>(ent, out var ai) || !ai.Live
+            || HasComp<ActiveMeleeFootworkComponent>(ent) || HasComp<NPCJukeComponent>(ent)
+            || !TryComp<TransformComponent>(target, out var xform) || xform.MapID != args.Transform.MapID)
+            return;
+
+        var offset = _transform.GetWorldPosition(xform) - args.WorldPosition;
+        var distanceSquared = offset.LengthSquared();
+        if (distanceSquared > steering.Range * steering.Range)
+            return;
+
+        // Seek stops adding interest in range, but its previous directions still blend into sidesteps.
+        Array.Clear(steering.Interest);
+        if (distanceSquared > 0.01f)
+            _rotate.TryFaceAngle(ent, offset.ToWorldAngle(), args.Transform);
     }
 
     /// <summary>Makes the mob back away from its target to the range until the time.</summary>
