@@ -72,8 +72,8 @@ jelly for a queen or king) or dissected with a scalpel (Dissect verb) for a hear
 heart (`WGXenoHeartSystem`) as 10,000, 20,000, 35,000 or 75,000 points for tier 1, 2, 3 or a queen or king, and half
 as much as the last for each heart of a caste its ship's servers have already had this round (`WGXenoHeartLogComponent`,
 kept on the grid). Dissecting removes the butchering, and butchering leaves
-no body. Cargo values xenonid chitin at 4,000 per chunk, jelly at 9,000 per jar and sealed eggs at 22,500.
-Intact hearts can instead be sold for 9,000, 18,000, 30,000 or 72,000 by tier.
+no body. Cargo values xenonid chitin at 6,000 per chunk, jelly at 13,500 per jar and sealed eggs at 22,500.
+Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
 
 Off Aerumna: a xeno walks any grid that supports gravity even with it off, as with magboots (`WGXenoGripSystem`), but
 low pressure hurts it: after 5 seconds it takes any caste to critical in about 25 more (`WGXenoVacuumSystem`). An egg

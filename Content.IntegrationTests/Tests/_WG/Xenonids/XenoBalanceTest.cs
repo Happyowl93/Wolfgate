@@ -231,13 +231,13 @@ public sealed class XenoBalanceTest
         {
             double Price(string id) => server.System<PricingSystem>().GetPrice(server.EntMan.SpawnEntity(id, map.GridCoords));
             Assert.That(Price("ChitinChunk"), Is.EqualTo(2500));
-            Assert.That(Price("WGXenoChitinChunk"), Is.EqualTo(4000));
-            Assert.That(Price("WGXenoRoyalJellyJar"), Is.GreaterThanOrEqualTo(9000));
+            Assert.That(Price("WGXenoChitinChunk"), Is.EqualTo(6000));
+            Assert.That(Price("WGXenoRoyalJellyJar"), Is.GreaterThanOrEqualTo(13500));
             Assert.That(Price("WGXenoEggStasisCaseSealed"), Is.GreaterThanOrEqualTo(22500));
-            Assert.That(Price("WGXenoHeartSpecimenT1"), Is.GreaterThanOrEqualTo(9000));
-            Assert.That(Price("WGXenoHeartSpecimenT2"), Is.GreaterThanOrEqualTo(18000));
-            Assert.That(Price("WGXenoHeartSpecimenT3"), Is.GreaterThanOrEqualTo(30000));
-            Assert.That(Price("WGXenoHeartSpecimenTQ"), Is.GreaterThanOrEqualTo(72000));
+            Assert.That(Price("WGXenoHeartSpecimenT1"), Is.GreaterThanOrEqualTo(13500));
+            Assert.That(Price("WGXenoHeartSpecimenT2"), Is.GreaterThanOrEqualTo(27000));
+            Assert.That(Price("WGXenoHeartSpecimenT3"), Is.GreaterThanOrEqualTo(45000));
+            Assert.That(Price("WGXenoHeartSpecimenTQ"), Is.GreaterThanOrEqualTo(108000));
         });
         await pair.CleanReturnAsync();
     }

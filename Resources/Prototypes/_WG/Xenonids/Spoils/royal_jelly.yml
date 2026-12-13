@@ -62,7 +62,7 @@
         - ReagentId: WGXenoRoyalJelly
           Quantity: 10
   - type: StaticPrice
-    price: 9000
+    price: 13500
 
 # Other fauna drop ordinary chitin.
 - type: entity
@@ -70,7 +70,7 @@
   id: WGXenoChitinChunk
   components:
   - type: StaticPrice
-    price: 4000
+    price: 6000
 
 # Hearts cut whole from a dead xeno (WGXenoSpoils): a research server takes each as points, full for the first of each
 # caste it gets in a round and half again for every repeat (WGXenoHeart).
@@ -79,7 +79,7 @@
   id: WGXenoHeartSpecimenT1
   components:
   - type: StaticPrice
-    price: 9000
+    price: 13500
   - type: WGXenoHeart
     points: 10000
 
@@ -88,7 +88,7 @@
   id: WGXenoHeartSpecimenT2
   components:
   - type: StaticPrice
-    price: 18000
+    price: 27000
   - type: WGXenoHeart
     points: 20000
 
@@ -97,7 +97,7 @@
   id: WGXenoHeartSpecimenT3
   components:
   - type: StaticPrice
-    price: 30000
+    price: 45000
   - type: WGXenoHeart
     points: 35000
 
@@ -106,6 +106,6 @@
   id: WGXenoHeartSpecimenTQ
   components:
   - type: StaticPrice
-    price: 72000
+    price: 108000
   - type: WGXenoHeart
     points: 75000
