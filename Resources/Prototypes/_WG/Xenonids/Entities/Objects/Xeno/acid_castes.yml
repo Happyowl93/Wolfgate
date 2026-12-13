@@ -11,6 +11,8 @@
   parent: XenoSpitProjectile
   id: WGCorrosiveSpit
   components:
+  - type: ProjectileMaxRange
+    max: 8
   - type: WGAcidPayload
   - type: Projectile
     damage:
@@ -56,6 +58,20 @@
   id: WGPiercingSpit
   components:
   - type: RMCPenetratingProjectile
-    range: 7
+    range: 8
     rangeLossPerHit: 3.5
     damageMultiplierLossPerHit: 0.4
+
+# Multiple droplets can overlap. Keep the patch brief and leave the direct coating alone.
+- type: entity
+  parent: XenoAcidSprayWeak
+  id: WGBarrageSplatter
+  components:
+  - type: DamageOnCollide
+    applyAcidCombo: false
+    damage:
+      types:
+        Heat: 6
+    chainDamage:
+      types:
+        Heat: 6

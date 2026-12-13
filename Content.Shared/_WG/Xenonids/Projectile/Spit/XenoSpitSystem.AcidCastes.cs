@@ -1,5 +1,6 @@
 using Content.Shared._WG.RMCCore.Armor;
 using Content.Shared._WG.RMCCore.Explosion;
+using Content.Shared._WG.RMCCore.Projectiles;
 using Content.Shared._WG.Vehicles.Hardpoint;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Leap;
@@ -23,6 +24,7 @@ namespace Content.Shared._WG.Xenonids.Projectile.Spit;
 /// <summary>Pressure, stored acid and paratoxin for the Spitter evolution line.</summary>
 public sealed partial class XenoSpitSystem
 {
+    [Dependency] private RMCProjectileSystem _acidProjectiles = default!;
     [Dependency] private SharedXenoAcidSystem _acid = default!;
     [Dependency] private XenoPlasmaSystem _acidPlasma = default!;
     [Dependency] private EntityLookupSystem _acidLookup = default!;
@@ -56,7 +58,7 @@ public sealed partial class XenoSpitSystem
     private void OnStore(Entity<WGDissolverComponent> entity, ref WGStoreAcidEvent args)
     {
         if (args.Handled || entity.Comp.Charges >= 5 || entity.Comp.NextSpit > _timing.CurTime ||
-            !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 100))
+            !_rmcActions.TryUseAction(args) || !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 100))
             return;
 
         args.Handled = true;
@@ -74,19 +76,19 @@ public sealed partial class XenoSpitSystem
 
     private void OnJet(Entity<WGDissolverComponent> entity, ref WGCorrosiveSpitEvent args)
     {
-        if (!args.Handled)
+        if (!args.Handled && _rmcActions.TryUseAction(args))
             args.Handled = FireReserve(entity, args.Target, "WGPiercingSpit", 1);
     }
 
     private void OnBlob(Entity<WGDissolverComponent> entity, ref WGAcidBlobEvent args)
     {
-        if (!args.Handled)
+        if (!args.Handled && _rmcActions.TryUseAction(args))
             args.Handled = FireReserve(entity, args.Target, "WGAcidBlob", 1);
     }
 
     private void OnBreath(Entity<WGDissolverComponent> entity, ref WGEnzymaticBreathEvent args)
     {
-        if (!args.Handled)
+        if (!args.Handled && _rmcActions.TryUseAction(args))
             args.Handled = FireReserve(entity, args.Target, "WGAcidDroplet", 5);
     }
 
@@ -138,7 +140,8 @@ public sealed partial class XenoSpitSystem
 
     private void OnCatalyze(Entity<WGDespoilerComponent> entity, ref WGCatalyzeEvent args)
     {
-        if (_net.IsClient || args.Handled || entity.Comp.EmpoweredUntil > _timing.CurTime)
+        if (_net.IsClient || args.Handled || entity.Comp.EmpoweredUntil > _timing.CurTime ||
+            !_rmcActions.TryUseAction(args))
             return;
         if (entity.Comp.Pressure == 0 || _timing.CurTime > entity.Comp.LastGain + TimeSpan.FromSeconds(10))
         {
@@ -161,7 +164,8 @@ public sealed partial class XenoSpitSystem
 
     private void OnOoze(Entity<WGDespoilerComponent> entity, ref WGOozingWoundsEvent args)
     {
-        if (args.Handled || _net.IsClient || !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 80))
+        if (args.Handled || _net.IsClient || !_rmcActions.TryUseAction(args) ||
+            !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 80, predicted: false))
             return;
 
         var damage = Comp<DamageableComponent>(entity).TotalDamage;
@@ -177,7 +181,7 @@ public sealed partial class XenoSpitSystem
 
     private void OnBarrage(Entity<WGDespoilerComponent> entity, ref WGAcidBarrageEvent args)
     {
-        if (args.Handled || _net.IsClient)
+        if (args.Handled || _net.IsClient || !_rmcActions.TryUseAction(args))
             return;
 
         if (!InBarrageRange(entity, args.Target))
@@ -194,7 +198,7 @@ public sealed partial class XenoSpitSystem
     {
         var origin = _transform.GetMapCoordinates(xeno);
         var target = _transform.ToMapCoordinates(at);
-        return origin.InRange(target, 8.5f) && !origin.InRange(target, 3.49f);
+        return origin.InRange(target, 8f) && !origin.InRange(target, 3.49f);
     }
 
     private void OnVolley(Entity<WGDespoilerComponent> entity, ref WGBarrageDoAfter args)
@@ -224,7 +228,7 @@ public sealed partial class XenoSpitSystem
         if (projectile.Comp.Barrage)
         {
             if (Comp<ProjectileComponent>(projectile).Shooter is not { } shooter || !Exists(shooter) ||
-                !InBarrageRange(shooter, Transform(projectile).Coordinates))
+                !_acidProjectiles.InTravelRange(projectile.Owner, 3.5f))
                 return;
             if (IsPrey(args.Target))
                 _damageable.TryChangeDamage(args.Target, new DamageSpecifier { DamageDict = { ["Heat"] = 6 } }, origin: shooter);
@@ -245,7 +249,7 @@ public sealed partial class XenoSpitSystem
         }
 
         if (projectile.Comp.Barrage)
-            Spawn("XenoAcidSprayWeak", Transform(projectile).Coordinates);
+            Spawn("WGBarrageSplatter", Transform(projectile).Coordinates);
     }
 
     private void Splash(EntityUid center, float radius, bool empowered)
@@ -329,7 +333,7 @@ public sealed partial class XenoSpitSystem
     {
         if (_net.IsClient || args.Handled || !IsPrey(args.Target) ||
             !TryComp<WGParatoxinComponent>(args.Target, out var toxin) || toxin.Stacks < 5 ||
-            !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 60))
+            !_rmcActions.TryUseAction(args) || !_acidPlasma.TryRemovePlasmaPopup(entity.Owner, 60, predicted: false))
             return;
 
         var intensity = toxin.Stacks / 5;

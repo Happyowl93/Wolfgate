@@ -23,14 +23,15 @@ and king. Tiers unlock over round time and evolve with points; the queen and kin
 Spitters can strain into a Dissolver or evolve into a tier 3 Despoiler. Store acid
 to exchange two armor per charge for rapid fire. Despoilers gain pressure from fighting
 and spend it through Catalyze. Wipe acid off from the context menu before its damage ramps up.
-Dissolver spit, blobs and breath and Despoiler barrage, landing and Oozing Wounds
-share the same removable machinery coating as charged spit. Paratoxin only affects living targets.
+Dissolver and Despoiler acid attacks share the removable machinery coating from charged spit.
+Barrage checks range from the launch point. Its splatter deals 6 Heat without paralysis or
+a combo, so repeated coatings on prey remain capped at 24 seconds. Paratoxin only affects living targets.
 Sentinels build paratoxin with spit and claws, then spend it with Draining Bite.
 Level 4 wild hives can spawn Dissolvers and level 5 hives can spawn Despoilers.
 The ordinary caste and tier rules handle heart specimens, chitin and threat.
 
 Adapted from RMC-14 [#10215](https://github.com/RMC-14/RMC-14/pull/10215) (Vermidia), [#10734](https://github.com/RMC-14/RMC-14/pull/10734) (Vermidia), [#11181](https://github.com/RMC-14/RMC-14/pull/11181) (Vermidia), [#11184](https://github.com/RMC-14/RMC-14/pull/11184) (DrSmugleaf), [#11560](https://github.com/RMC-14/RMC-14/pull/11560) (Vermidia).
-MIT code, Copyright (c) 2023-2026 RMC-14. CC BY-SA 3.0 Dissolver art by aleksh, .sigma_draconis and noctyrnal. Despoiler by NikidodikYT, TheFairyKings and DrSmugleaf. CC BY-SA 3.0 sprites by TheFairyKings with edits based on Aleksh.
+MIT code, Copyright (c) 2023-2026 RMC-14. CC BY-SA 3.0 Dissolver art by aleksh, .sigma_draconis and noctyrnal. Despoiler contributed by NikidodikYT, TheFairyKings and DrSmugleaf. CC BY-SA 3.0 sprites by TheFairyKings, with an ability icon based on Aleksh's work.
 
 The loop: drones plant weeds and order resin structures (walls, doors, nests, tunnels, hive cores, pylons, clusters,
 fruit), queens and carriers lay eggs, a facehugger infects a host, the incubated larva bursts out and joins the hive.

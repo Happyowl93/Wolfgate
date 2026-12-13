@@ -1,8 +1,6 @@
 - type: entity
   id: WGActionStoreAcid
   parent: ActionXenoBase
-  name: Store acid
-  description: Spend 100 plasma to store a charge. Each charge costs two armor. Store up to five.
   components:
   - type: InstantAction
     itemIconStyle: NoItem
@@ -17,8 +15,6 @@
 - type: entity
   id: WGActionCorrosiveSpit
   parent: ActionXenoBase
-  name: Corrosive spit
-  description: Fire a concentrated jet. Stored acid lets you fire again after one second.
   components:
   - type: WorldTargetAction
     itemIconStyle: NoItem
@@ -35,8 +31,6 @@
 - type: entity
   id: WGActionAcidBlob
   parent: ActionXenoBase
-  name: Acid blob
-  description: Lob a glob that splashes acid on impact.
   components:
   - type: WorldTargetAction
     itemIconStyle: NoItem
@@ -53,8 +47,6 @@
 - type: entity
   id: WGActionEnzymaticBreath
   parent: ActionXenoBase
-  name: Enzymatic breath
-  description: Spray a fan of slowing acid droplets.
   components:
   - type: WorldTargetAction
     itemIconStyle: NoItem
@@ -71,8 +63,6 @@
 - type: entity
   id: WGActionAcidBarrage
   parent: ActionXenoBase
-  name: Acid barrage
-  description: Charge for one second and spray distant targets. Minimum range is 3.5 tiles.
   components:
   - type: WorldTargetAction
     itemIconStyle: NoItem
@@ -89,8 +79,6 @@
 - type: entity
   id: WGActionOozingWounds
   parent: ActionXenoBase
-  name: Oozing wounds
-  description: Spray acid around you. The radius increases as you take damage.
   components:
   - type: InstantAction
     itemIconStyle: NoItem
@@ -105,8 +93,6 @@
 - type: entity
   id: WGActionCatalyze
   parent: ActionXenoBase
-  name: Catalyze
-  description: Spend one pressure stack to empower your next ability for ten seconds. Fight to build pressure.
   components:
   - type: InstantAction
     itemIconStyle: NoItem
@@ -121,8 +107,6 @@
 - type: entity
   id: WGActionDrainingBite
   parent: ActionXenoBase
-  name: Draining bite
-  description: Consume paratoxin on a nearby victim to stun them and drain medication.
   components:
   - type: EntityTargetAction
     itemIconStyle: NoItem
@@ -139,8 +123,6 @@
 - type: entity
   id: WGActionCausticEmbrace
   parent: ActionXenoLeap
-  name: caustic embrace
-  description: Leap up to five tiles and splash acid on landing.
   components:
   - type: WorldTargetAction
     icon:
