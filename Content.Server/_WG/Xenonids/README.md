@@ -34,6 +34,10 @@ The loop: drones plant weeds and order resin structures (walls, doors, nests, tu
 fruit), queens and carriers lay eggs, a facehugger infects a host, the incubated larva bursts out and joins the hive.
 Entry points: `XenoSystem`, `SharedXenoHiveSystem`, `XenoEvolutionSystem`, `SharedXenoParasiteSystem`,
 `SharedXenoWeedsSystem`, `XenoConstruction*`, `XenoEggSystem`, `XenoHiveChatSystem` and the client `XenoHudOverlay`.
+Charged spit coats mechs and vehicle frames for eight seconds. Repeated hits do not prolong the coating.
+A crew member outside can use Wipe off corrosive acid for two uninterrupted seconds.
+`SharedXenoAcidSystem.CoatMachine` also keeps contact acid from dissolving a mech outright.
+
 A hive works on planet terrain like on a station: weeds, resin, nodes, eggs, tunnels and burrows go on any solid ground tile,
 stay when their chunk unloads, and stay on their layer (a tunnel or burrow never reaches the cavern below). Water, lava, liquid
 plasma and chasm tiles take none of it (`BlockWeeds`, `BlockXenoConstruction`). `XenoPlanetTest` covers this.
@@ -213,6 +217,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/Acid/InheritAcidComponent.cs`](../../../Content.Shared/_WG/Xenonids/Acid/InheritAcidComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Acid/RMCAcidCollisionWakeOverrideComponent.cs`](../../../Content.Shared/_WG/Xenonids/Acid/RMCAcidCollisionWakeOverrideComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Acid/SharedXenoAcidSystem.cs`](../../../Content.Shared/_WG/Xenonids/Acid/SharedXenoAcidSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Acid/SharedXenoAcidSystem.Machinery.cs`](../../../Content.Shared/_WG/Xenonids/Acid/SharedXenoAcidSystem.Machinery.cs)
 - [`Content.Shared/_WG/Xenonids/Acid/TimedCorrodingComponent.cs`](../../../Content.Shared/_WG/Xenonids/Acid/TimedCorrodingComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Acid/VisiblyAcidOutsideContainerComponent.cs`](../../../Content.Shared/_WG/Xenonids/Acid/VisiblyAcidOutsideContainerComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Acid/WGXenoAcidCVars.cs`](../../../Content.Shared/_WG/Xenonids/Acid/WGXenoAcidCVars.cs)
@@ -1166,6 +1171,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoHunterTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoHunterTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoLarvaSurgeryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoLarvaSurgeryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoLineTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoLineTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoMachineAcidTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoMachineAcidTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoMeleeDamageTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoMeleeDamageTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoNicknameTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoNicknameTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoParalyzingSlashTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoParalyzingSlashTest.cs)
@@ -1333,6 +1339,7 @@ take half burn damage in place of RMC's tile fire immunity.
 
 - [`Resources/Locale/en-US/_WG/Xenonids/hive-spoils.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/hive-spoils.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/job/xeno-jobs.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/job/xeno-jobs.ftl)
+- [`Resources/Locale/en-US/_WG/Xenonids/machine-acid.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/machine-acid.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/rmc-shared.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/rmc-shared.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/rmc-xeno.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/rmc-xeno.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/wg-xeno-categories.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/wg-xeno-categories.ftl)
