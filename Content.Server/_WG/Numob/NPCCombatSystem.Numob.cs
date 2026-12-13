@@ -18,7 +18,7 @@ public sealed partial class NPCCombatSystem
         if (!TryComp<MobAimComponent>(uid, out var aim) || !_random.Prob(aim.MissChance))
             return target;
 
-        return target.Offset(_random.NextVector2(1f, 2f));
+        return target.Offset(_random.NextVector2(aim.MissMin, aim.MissMax));
     }
 
     /// <summary>

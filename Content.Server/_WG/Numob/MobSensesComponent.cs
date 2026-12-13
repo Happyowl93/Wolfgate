@@ -15,6 +15,14 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float HearingRange = 15f;
 
+    /// <summary>Whether the mob leaves a hostile that has surrendered alone.</summary>
+    [DataField]
+    public bool SparesSurrendered = true;
+
+    /// <summary>Whether the loud noise of a fighting ally tells the mob who that ally fights.</summary>
+    [DataField]
+    public bool HearAllies = true;
+
     /// <summary>Above zero, replaces the HTN vision and aggro ranges.</summary>
     [DataField]
     public float VisionRange;
@@ -67,9 +75,104 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public TimeSpan AlertCooldown = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// How long a mob in a fight, fleeing, away from home or looting stays awake after the last player left its range.
+    /// </summary>
+    [DataField]
+    public TimeSpan AwakeLinger = TimeSpan.FromSeconds(30);
+
+    /// <summary>When a player was last in the mob's sleep range.</summary>
+    [ViewVariables]
+    public TimeSpan PlayerNearAt;
+
+    /// <summary>How loud a loud sound must be to get a resting mob up.</summary>
+    [DataField]
+    public float RestWakeLoudness = 1f;
+
+    /// <summary>Time from the sound to the resting mob getting up.</summary>
+    [DataField]
+    public TimeSpan RestWakeDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>The mob rests in a bed: it sees nothing, and gets up when hurt or on a loud sound.</summary>
+    [ViewVariables]
+    public bool Resting;
+
+    /// <summary>When a resting mob that heard a sound gets up. Zero while nothing woke it.</summary>
+    [ViewVariables]
+    public TimeSpan RestWakeAt;
+
+    /// <summary>Where the sound that woke a resting mob came from.</summary>
+    [ViewVariables]
+    public MapCoordinates RestWakeOrigin;
+
+    /// <summary>When a calm mob next looks for bodies and open doors.</summary>
+    [ViewVariables]
+    public TimeSpan NextFind;
+
     /// <summary>Time between sense passes while the mob has no hostile or alert.</summary>
     [DataField]
     public TimeSpan SenseInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Seconds between plans while the mob has no hostile or alert. 0 keeps the mob's own plan rate.</summary>
+    [DataField]
+    public float CalmPlanInterval;
+
+    /// <summary>The longest a mob with a hostile or an alert and no plan waits for its next plan, in seconds.</summary>
+    [DataField]
+    public float IdlePlanInterval = 0.1f;
+
+    /// <summary>
+    /// The mob's own seconds between plans, used while it has a hostile or an alert. 0 until first read.
+    /// </summary>
+    [ViewVariables]
+    public float OwnPlanInterval;
+
+    /// <summary>Whether a calm mob's paths may go through obstacles it has to break, such as windows.</summary>
+    [DataField]
+    public bool CalmSmash;
+
+    /// <summary>
+    /// Whether the mob's paths went through breakable obstacles before numob touched them. Null until read.
+    /// </summary>
+    [ViewVariables]
+    public bool? OwnSmash;
+
+    /// <summary>Whether the mob's paths go through breakable obstacles right now.</summary>
+    [ViewVariables]
+    public bool Smashing;
+
+    /// <summary>
+    /// Seconds a walking mob may stay within <see cref="StuckDistance"/> before it gives the walk up. 0 is off.
+    /// </summary>
+    [DataField]
+    public float StuckTime = 6f;
+
+    /// <summary>How far a walking mob has to get in <see cref="StuckTime"/> to count as moving.</summary>
+    [DataField]
+    public float StuckDistance = 0.75f;
+
+    /// <summary>Seconds a mob that gave a walk up keeps its paths round breakable obstacles.</summary>
+    [DataField]
+    public float StuckDetour = 30f;
+
+    /// <summary>
+    /// Whether the walk the mob is on is at walking speed, set by the task that picked where it goes.
+    /// </summary>
+    [ViewVariables]
+    public bool Walk;
+
+    [ViewVariables]
+    public Vector2 StuckPosition;
+
+    [ViewVariables]
+    public TimeSpan StuckSince;
+
+    [ViewVariables]
+    public TimeSpan NextStuckCheck;
+
+    /// <summary>Until when the mob's paths stay round breakable obstacles after a walk it gave up.</summary>
+    [ViewVariables]
+    public TimeSpan DetourUntil;
 
     /// <summary>Degrees of the cone around the mob's facing in which it notices hostiles. 0 is all round.</summary>
     [DataField]
@@ -79,7 +182,7 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float CloseRange = 2.5f;
 
-    /// <summary>Seconds of clear sight to notice a hostile beside the mob, and one at its vision's edge.</summary>
+    /// <summary>Seconds of clear sight to notice a hostile beside the mob.</summary>
     [DataField]
     public float NoticeNear = 0.3f;
 
@@ -91,11 +194,23 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float SuspectAt = 0.35f;
 
+    /// <summary>How long the mob stays tense after a search that found nothing, a body or a lost hostile.</summary>
+    [DataField]
+    public TimeSpan TenseTime = TimeSpan.FromSeconds(120);
+
+    /// <summary>What the time to notice a hostile is multiplied by while the mob is tense.</summary>
+    [DataField]
+    public float TenseNotice = 0.6f;
+
+    /// <summary>The mob is tense until this time.</summary>
+    [ViewVariables]
+    public TimeSpan TenseUntil;
+
     /// <summary>Awareness lost per second while the hostile is not in sight.</summary>
     [DataField]
     public float AwarenessDecay = 0.4f;
 
-    /// <summary>Sight multiplier for a hostile in the dark, standing still, sprinting or lying down.</summary>
+    /// <summary>Sight multiplier for a hostile in the dark.</summary>
     [DataField]
     public float DarkFactor = 0.5f;
 
@@ -186,6 +301,18 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public TimeSpan RushHold = TimeSpan.FromSeconds(3);
 
+    /// <summary>Speed away from the mob at which its hostile beyond flight range counts as running away.</summary>
+    [DataField]
+    public float FledSpeed = 3.5f;
+
+    /// <summary>A hostile nearer than this never counts as running away.</summary>
+    [DataField]
+    public float FledRange = 5f;
+
+    /// <summary>How long after the hostile ran away before the mob can call it out again.</summary>
+    [DataField]
+    public TimeSpan FledHold = TimeSpan.FromSeconds(10);
+
     /// <summary>How long the hostile must be out of sight before the mob calls it lost.</summary>
     [DataField]
     public TimeSpan LostGap = TimeSpan.FromSeconds(3);
@@ -210,7 +337,7 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float CalloutDelayMin = 0.5f;
 
-    /// <summary>Most seconds before the mob alerts allies to a new hostile.</summary>
+    /// <summary>Most seconds before the mob alerts allies to a new hostile, or an ally follows its glance.</summary>
     [DataField]
     public float CalloutDelayMax = 1f;
 
@@ -233,6 +360,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>Score taken off a hostile per ally already focused on it.</summary>
     [DataField]
     public float CrowdWeight = 0.15f;
+
+    /// <summary>Score bonus for a hostile with a gun. One with a melee weapon gets half.</summary>
+    [DataField]
+    public float ArmedWeight = 0.15f;
 
     /// <summary>Score bonus for the hostile the mob already focuses on.</summary>
     [DataField]
@@ -261,6 +392,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>The mob counts as rushed until this time.</summary>
     [ViewVariables]
     public TimeSpan RushedUntil;
+
+    /// <summary>The mob does not call out its hostile running away again until this time.</summary>
+    [ViewVariables]
+    public TimeSpan FledUntil;
 
     /// <summary>When the mob alerts allies to the hostile it just saw.</summary>
     [ViewVariables]

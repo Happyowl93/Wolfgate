@@ -302,6 +302,59 @@ public sealed class NumobFamilyTest
     {
         return senses.Known.Exists(k => k.Uid == hostile);
     }
+
+    /// <summary>Specialists and leaders take precedence over their ordinary factions and the generic boss exclusion.</summary>
+    [Test]
+    public async Task SpecialistFamiliesAndEquipment()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var mobs = new Dictionary<EntityUid, string>();
+        await server.WaitAssertion(() =>
+        {
+            NumobTestKit.Floor(pair, map, 12, 8);
+            void Spawn(string prototype, string family, int x)
+            {
+                mobs.Add(em.SpawnEntity(prototype, NumobTestKit.Tile(map, x, 3)), family);
+            }
+
+            Spawn("MobMercenarySpecialistMedic", "MercenaryMedics", 1);
+            Spawn("MobSyndicateNavalMedicA", "SyndicateMedics", 3);
+            Spawn("MobMercenaryCaptain", "MercenaryBosses", 5);
+            Spawn("MobExplorerBoss", "ExplorerBosses", 7);
+            Spawn("MobPunkGangerPistol", "Punks", 9);
+        });
+
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            foreach (var (uid, expected) in mobs)
+            {
+                Assert.That(em.GetComponent<NumobComponent>(uid).ActiveFamily?.Id, Is.EqualTo(expected));
+                Assert.That(em.HasComponent<MobRoutineComponent>(uid), Is.True, expected);
+                if (expected is "MercenaryMedics" or "SyndicateMedics")
+                {
+                    Assert.That(em.GetComponent<MobAidComponent>(uid).Medic, Is.True, expected);
+                    Assert.That(em.System<MobItemUseSystem>().Carries(uid,
+                        new Content.Shared.Whitelist.EntityWhitelist { Components = new[] { "Defibrillator" } }),
+                        Is.True, expected);
+                }
+                else if (expected == "Punks")
+                {
+                    Assert.That(em.HasComponent<MobLootComponent>(uid), Is.False);
+                    em.GetComponent<NumobComponent>(uid).Traits.Add("Looter");
+                    em.System<NumobSystem>().ReapplyTraits(uid);
+                    Assert.That(em.HasComponent<MobLootComponent>(uid), Is.True);
+                    Assert.That(em.GetComponent<MobWaryComponent>(uid).Warns, Is.True);
+                }
+                else
+                    Assert.That(em.HasComponent<MobLeaderComponent>(uid), Is.True, expected);
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
 }
 
 /// <summary>Gives the verdicts a test sets to numob's rules pass, as a module with its own rules of engagement would.</summary>

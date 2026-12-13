@@ -46,6 +46,7 @@ public abstract partial class MobCoverPointOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.CoverPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var weights = new CoverPickWeights(SideBonus, LaneWeight, SharedPathWeight);
         if (await Tactics.PickCoverPoint(owner, Mode, weights, blackboard, cancelToken) is not { } pick)

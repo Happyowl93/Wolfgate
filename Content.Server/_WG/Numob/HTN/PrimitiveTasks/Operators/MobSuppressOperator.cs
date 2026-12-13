@@ -1,3 +1,4 @@
+using Robust.Shared.Timing;
 using Content.Shared.Interaction;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -15,6 +16,7 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
 {
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
     private MobCombatSystem _combat = default!;
     private MobCoverSystem _cover = default!;
@@ -74,12 +76,22 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
         if (Blocked)
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((CanBreakThrough(owner), null));
 
+        var aim = _entManager.GetComponent<MobAimComponent>(owner);
         var valid = _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
             && _ai.ToMap(senses.LastSeenPosition) is var lastSeen
             && lastSeen.MapId != MapId.Nullspace
             && (senses.HostileVisible
                 ? Visible || Order
                 : !Visible && _cover.IsExposed(lastSeen, _transform.GetMapCoordinates(owner)));
+        if (valid && !Order && !senses!.HostileVisible
+            && _timing.CurTime < aim.NextBlindFire
+            && senses.LastSeen <= aim.BlindFireSeen)
+            valid = false;
+
+        // Fire around a visible hostile comes in short runs with a wait between them.
+        if (valid && Visible && !Order && _timing.CurTime < aim.NextPressure)
+            valid = false;
+
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 
@@ -144,8 +156,23 @@ public sealed partial class MobSuppressOperator : MobOperator, INumobRequirement
 
         var scatter = visible ? _random.NextVector2(aim.PressureMissMin, aim.PressureMissMax) : _random.NextVector2(aim.SuppressScatter);
         var scattered = new MapCoordinates(target.Position + scatter, target.MapId);
+        var fired = aim.Shots;
         _gun.AttemptShoot(owner, gunUid, gun, _transform.ToCoordinates(scattered));
-        blackboard.SetValue(ShotsKey, shots + 1);
+        if (aim.Shots != fired)
+        {
+            blackboard.SetValue(ShotsKey, shots + 1);
+            if (Visible && !Order)
+                aim.NextPressure = _timing.CurTime + aim.PressureCooldown;
+
+            if (!visible)
+            {
+                aim.NextBlindFire = _timing.CurTime + aim.BlindFireCooldown;
+                aim.BlindFireSeen = senses.LastSeen;
+            }
+
+            _ai.Tally(visible ? NumobStat.PressureShots : NumobStat.HiddenShots);
+        }
+
         return HTNOperatorStatus.Continuing;
     }
 

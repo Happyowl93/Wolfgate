@@ -15,6 +15,8 @@ namespace Content.Server.NPC.Systems;
 
 public sealed partial class NPCSystem
 {
+    [Dependency] private NumobSystem _wgNumob = default!;
+
     // Window over which one sleep/wake pass is spread (30 tps x 2 s).
     private const int SleepPassTicks = 60;
     private const float SleepStatsLogInterval = 10f;
@@ -160,6 +162,7 @@ public sealed partial class NPCSystem
             }
         }
 
+        hasNearbyPlayer = _wgNumob.KeepAwake(npcUid, hasNearbyPlayer);
         var isAwake = IsAwake(npcUid, htn);
         if (!hasNearbyPlayer)
         {

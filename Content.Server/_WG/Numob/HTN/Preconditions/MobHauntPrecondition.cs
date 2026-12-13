@@ -17,8 +17,12 @@ public sealed partial class MobHauntPrecondition : HTNPrecondition
         if (!_entManager.TryGetComponent<MobHauntComponent>(owner, out var haunt))
             return false;
 
-        return !_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
-            || senses.LastSeen == TimeSpan.Zero
-            || _timing.CurTime >= senses.LastSeen + haunt.CalmTime;
+        if (!_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses))
+            return true;
+
+        var now = _timing.CurTime;
+        return now >= senses.AlertUntil
+            && now >= senses.GuardUntil
+            && (senses.LastSeen == TimeSpan.Zero || now >= senses.LastSeen + haunt.CalmTime);
     }
 }

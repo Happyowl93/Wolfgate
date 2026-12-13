@@ -3,120 +3,205 @@ using Content.Server.NPC.Components;
 using Content.Server.NPC.Events;
 using Content.Server.NPC.Systems;
 using Content.Server.Weapons.Melee;
-using Content.Shared.Movement.Components;
+using Content.Shared._WG.MeleeCombat;
 using Content.Shared.NPC;
-using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.Weapons.Melee;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>
-/// Steers a melee mob around its target between swings, turning in to face it as the weapon comes ready, and leads a
-/// moving target it can't reach.
-/// </summary>
+/// <summary>Steers a melee mob around its target between swings and leads a moving target it can't reach.</summary>
 public sealed partial class MeleeFootworkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MeleeWeaponSystem _melee = default!;
+    [Dependency] private NumobSystem _ai = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private WGMeleeCombatSystem _combat = default!;
+
+    private const float MovingSpeed = 0.5f;
+    private const float MinLead = 0.1f;
+    private const float RadiusPull = 2f;
 
     private EntityQuery<NPCMeleeCombatComponent> _meleeQuery;
     private EntityQuery<PhysicsComponent> _physicsQuery;
+    private EntityQuery<WGMeleeCombatantComponent> _combatantQuery;
+    private EntityQuery<MobSensesComponent> _sensesQuery;
 
     public override void Initialize()
     {
         base.Initialize();
         _meleeQuery = GetEntityQuery<NPCMeleeCombatComponent>();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
+        _combatantQuery = GetEntityQuery<WGMeleeCombatantComponent>();
+        _sensesQuery = GetEntityQuery<MobSensesComponent>();
 
         SubscribeLocalEvent<ActiveMeleeFootworkComponent, NPCSteeringEvent>(OnSteering);
-        SubscribeLocalEvent<ActiveMeleeFootworkComponent, MeleeAttackEvent>(OnMeleeAttack);
     }
 
-    /// <summary>Faces the target on a swing and stops this tick's step, which would turn the mob the way it moves.</summary>
-    private void OnMeleeAttack(Entity<ActiveMeleeFootworkComponent> ent, ref MeleeAttackEvent args)
+    /// <summary>Makes the mob back away from its target to the range until the time.</summary>
+    public void GiveGround(Entity<MobMeleeFootworkComponent?> ent, float range, TimeSpan until)
     {
-        if (!TryComp<MobMeleeFootworkComponent>(ent, out var config)
-            || !_meleeQuery.TryGetComponent(ent, out var melee)
-            || !TryComp<TransformComponent>(melee.Target, out var targetXform))
+        if (!Resolve(ent, ref ent.Comp, false))
             return;
 
-        var toTarget = _transform.GetWorldPosition(targetXform) - _transform.GetWorldPosition(ent);
-        if (toTarget.LengthSquared() <= 0f)
-            return;
-
-        ent.Comp.HoldUntil = _timing.CurTime + config.StrikeHold;
-        _transform.SetWorldRotation(ent, toTarget.ToWorldAngle());
-        if (TryComp<InputMoverComponent>(ent, out var mover))
-            mover.CurTickSprintMovement = Vector2.Zero;
+        ent.Comp.GiveGroundRange = range;
+        if (until > ent.Comp.GiveGroundUntil)
+            ent.Comp.GiveGroundUntil = until;
     }
 
     /// <summary>
-    /// Circles the target at hold distance while the weapon recharges, squares up to swing and leads it when out of
-    /// reach.
+    /// Moves the mob by its style: backing off, closing for its own heavy attack, circling or lunging.
     /// </summary>
     private void OnSteering(Entity<ActiveMeleeFootworkComponent> ent, ref NPCSteeringEvent args)
     {
         if (!TryComp<MobMeleeFootworkComponent>(ent, out var config) ||
-            !_meleeQuery.TryGetComponent(ent, out var melee) ||
-            !_melee.TryGetWeapon(ent, out _, out var weapon) ||
-            !TryComp<TransformComponent>(melee.Target, out var targetXform))
+            !_melee.TryGetWeapon(ent, out var weaponUid, out var weapon))
+            return;
+
+        // The melee task comes and goes between swings, so the hostile stands in for its target.
+        var target = _meleeQuery.TryGetComponent(ent, out var melee)
+            ? melee.Target
+            : _sensesQuery.TryGetComponent(ent, out var senses) ? senses.Hostile ?? default : default;
+        if (!TryComp<TransformComponent>(target, out var targetXform))
             return;
 
         var now = _timing.CurTime;
         var toTarget = _transform.GetWorldPosition(targetXform) - args.WorldPosition;
         var distance = toTarget.Length();
-        if (distance > weapon.Range)
-        {
-            Lead(config, melee.Target, toTarget, ref args);
-            return;
-        }
-
         if (distance == 0f)
             return;
 
-        // Squares up as the weapon comes ready, and holds after a swing: stands still facing the target.
-        if (weapon.NextAttack - config.SquareUp <= now || now < ent.Comp.HoldUntil)
+        var radial = toTarget / distance;
+        _combatantQuery.TryGetComponent(target, out var foe);
+
+        if (config.Style == MobFootworkStyle.Lunge)
+            UpdateLunge(ent, config, weapon, target, foe, now);
+
+        if (now < config.GiveGroundUntil)
         {
-            for (var i = 0; i < SharedNPCSteeringSystem.InterestDirections; i++)
-            {
-                args.Steering.Interest[i] = 0f;
-            }
+            if (distance < config.GiveGroundRange)
+                Steer(-radial, ref args);
 
             args.Steering.CanSeek = false;
-            _transform.SetWorldRotation(ent, toTarget.ToWorldAngle());
             return;
         }
 
-        if (_physicsQuery.TryGetComponent(melee.Target, out var targetPhysics) &&
+        if (config.Style == MobFootworkStyle.Lunge)
+        {
+            // Past the wait it darts in on the task's own steering.
+            if (now >= config.NextLunge)
+                return;
+
+            Flip(ent, config, now);
+            Circle(ent, radial, distance, weapon.Range, config.Standoff, ref args);
+            return;
+        }
+
+        if (_combatantQuery.TryGetComponent(ent, out var own) && own.WindupWeapon != null)
+        {
+            if (distance > _combat.SwingRange(ent, weaponUid, weapon.Range) * config.WindupFraction)
+                Steer(radial, ref args);
+
+            args.Steering.CanSeek = false;
+            return;
+        }
+
+        if (distance > weapon.Range)
+        {
+            Lead(config, target, toTarget, ref args);
+            return;
+        }
+
+        if (weapon.NextAttack <= now)
+            return;
+
+        if (_physicsQuery.TryGetComponent(target, out var targetPhysics) &&
             Vector2.Dot(targetPhysics.LinearVelocity, toTarget) > 0f)
             return;
 
-        if (now >= ent.Comp.NextFlip)
+        var pressure = foe != null && (foe.Guarding || _combat.IsExposed(target));
+        if (!pressure)
+            Flip(ent, config, now);
+
+        Circle(ent, radial, distance, weapon.Range, pressure ? config.PressureFraction : config.HoldFraction, ref args);
+    }
+
+    /// <summary>Starts a pull back when the mob has just attacked, or when it flinches from a heavy attack.</summary>
+    private void UpdateLunge(EntityUid uid,
+        MobMeleeFootworkComponent config,
+        MeleeWeaponComponent weapon,
+        EntityUid target,
+        WGMeleeCombatantComponent? foe,
+        TimeSpan now)
+    {
+        var standoff = weapon.Range * config.Standoff;
+        if (weapon.NextAttack != config.SeenAttack)
         {
-            ent.Comp.Side = _random.Prob(0.5f) ? 1f : -1f;
-            var span = (config.FlipMax - config.FlipMin).TotalSeconds;
-            ent.Comp.NextFlip = now + config.FlipMin + TimeSpan.FromSeconds(_random.NextDouble() * span);
+            config.SeenAttack = weapon.NextAttack;
+            if (weapon.NextAttack > now)
+            {
+                config.GiveGroundRange = standoff;
+                config.GiveGroundUntil = now + TimeSpan.FromSeconds(config.RetreatTime);
+                config.NextLunge = config.GiveGroundUntil
+                    + TimeSpan.FromSeconds(_random.NextFloat(config.LungeMin, config.LungeMax));
+                _ai.TallyMelee(uid, MobMeleeStat.Darts);
+            }
         }
 
-        var radial = toTarget / distance;
-        var tangent = new Vector2(-radial.Y, radial.X) * ent.Comp.Side;
-        var correction = (distance - weapon.Range * config.HoldFraction) / weapon.Range;
-        var dir = args.OffsetRotation.RotateVec(Vector2.Normalize(tangent + radial * correction * 2f));
+        if (foe?.WindupWeapon is not { } winding
+            || foe.WindupStart == config.SeenWindup
+            || !_combat.Committed(target, foe, winding))
+            return;
 
+        config.SeenWindup = foe.WindupStart;
+        if (!_random.Prob(config.FlinchChance))
+            return;
+
+        _ai.TallyMelee(uid, MobMeleeStat.Flinches);
+        config.GiveGroundRange = standoff;
+        if (foe.WindupEnd > config.GiveGroundUntil)
+            config.GiveGroundUntil = foe.WindupEnd;
+    }
+
+    /// <summary>Picks the side the mob circles when its time on the current side is up.</summary>
+    private void Flip(Entity<ActiveMeleeFootworkComponent> ent, MobMeleeFootworkComponent config, TimeSpan now)
+    {
+        if (now < ent.Comp.NextFlip)
+            return;
+
+        ent.Comp.Side = _random.Prob(0.5f) ? 1f : -1f;
+        var span = (config.FlipMax - config.FlipMin).TotalSeconds;
+        ent.Comp.NextFlip = now + config.FlipMin + TimeSpan.FromSeconds(_random.NextDouble() * span);
+    }
+
+    /// <summary>Steers round the target at a share of the weapon's range.</summary>
+    private void Circle(Entity<ActiveMeleeFootworkComponent> ent,
+        Vector2 radial,
+        float distance,
+        float range,
+        float hold,
+        ref NPCSteeringEvent args)
+    {
+        var tangent = new Vector2(-radial.Y, radial.X) * ent.Comp.Side;
+        var correction = (distance - range * hold) / range;
+        Steer(Vector2.Normalize(tangent + radial * correction * RadiusPull), ref args);
+        args.Steering.CanSeek = false;
+    }
+
+    /// <summary>Adds a world direction to the steering's interest.</summary>
+    private static void Steer(Vector2 direction, ref NPCSteeringEvent args)
+    {
+        var dir = args.OffsetRotation.RotateVec(direction);
         for (var i = 0; i < SharedNPCSteeringSystem.InterestDirections; i++)
         {
             var result = Vector2.Dot(dir, NPCSteeringSystem.Directions[i]);
-            if (result <= 0f)
-                continue;
-
-            args.Steering.Interest[i] = MathF.Max(args.Steering.Interest[i], result);
+            if (result > 0f)
+                args.Steering.Interest[i] = MathF.Max(args.Steering.Interest[i], result);
         }
-
-        args.Steering.CanSeek = false;
     }
 
     /// <summary>Steers at where a moving target will be after the lead time.</summary>
@@ -124,19 +209,11 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
     {
         if (config.LeadTime <= 0f
             || !_physicsQuery.TryGetComponent(target, out var physics)
-            || physics.LinearVelocity.LengthSquared() < 0.25f)
+            || physics.LinearVelocity.LengthSquared() < MovingSpeed * MovingSpeed)
             return;
 
         var lead = toTarget + physics.LinearVelocity * config.LeadTime;
-        if (lead.LengthSquared() < 0.01f)
-            return;
-
-        var dir = args.OffsetRotation.RotateVec(Vector2.Normalize(lead));
-        for (var i = 0; i < SharedNPCSteeringSystem.InterestDirections; i++)
-        {
-            var result = Vector2.Dot(dir, NPCSteeringSystem.Directions[i]);
-            if (result > 0f)
-                args.Steering.Interest[i] = MathF.Max(args.Steering.Interest[i], result);
-        }
+        if (lead.LengthSquared() >= MinLead * MinLead)
+            Steer(Vector2.Normalize(lead), ref args);
     }
 }

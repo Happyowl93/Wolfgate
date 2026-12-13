@@ -25,6 +25,7 @@ public sealed partial class MeleeFootworkOperator : MobOperator, IHtnConditional
         return HTNOperatorStatus.Finished;
     }
 
+    /// <summary>Turns melee footwork off.</summary>
     public void ConditionalShutdown(NPCBlackboard blackboard)
     {
         _entManager.RemoveComponent<ActiveMeleeFootworkComponent>(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));

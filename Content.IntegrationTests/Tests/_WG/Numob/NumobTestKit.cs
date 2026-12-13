@@ -111,6 +111,7 @@ internal static class NumobTestKit
         senses.HostilePosition = position;
         senses.HostileDistance = 5f;
         senses.HostileVisible = true;
+        senses.Hostiles = 1;
         senses.Guns = guns;
         senses.NextSense = timing.CurTime + TimeSpan.FromHours(1);
         senses.Rethink = false;

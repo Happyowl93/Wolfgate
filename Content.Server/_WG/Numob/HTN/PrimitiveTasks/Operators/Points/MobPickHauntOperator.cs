@@ -1,16 +1,13 @@
 using System.Threading;
 using System.Threading.Tasks;
-using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
-using Content.Shared.Whitelist;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points;
 
-// TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
 /// <summary>Reserve a spot near a matching landmark.</summary>
 [NumobRequires(typeof(MobHauntComponent))]
 public sealed partial class MobPickHauntOperator : MobPointOperator
@@ -18,12 +15,9 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     private const string SpotKey = "MobHauntSpot";
 
     [Dependency] private IRobustRandom _random = default!;
-    private EntityLookupSystem _lookup = default!;
-    private EntityWhitelistSystem _whitelist = default!;
-    private MobErrandSystem _errands = default!;
+    private MobSpotSystem _spots = default!;
 
-    private readonly HashSet<EntityUid> _near = new();
-    private readonly List<EntityUid> _spots = new();
+    [DataField] public bool Rest;
 
     /// <summary>How many points beside the spot to try.</summary>
     [DataField]
@@ -33,10 +27,6 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     [DataField]
     public float Step;
 
-    /// <summary>The longest a claim on the spot lasts, should the plan never end.</summary>
-    [DataField]
-    public TimeSpan ClaimTime = TimeSpan.FromMinutes(3);
-
     /// <summary>Blackboard key of the angle to face at the point.</summary>
     [DataField]
     public string RotateKey = NumobBlackboard.RotateTarget;
@@ -44,44 +34,33 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
-        _lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
-        _whitelist = sysManager.GetEntitySystem<EntityWhitelistSystem>();
-        _errands = sysManager.GetEntitySystem<MobErrandSystem>();
+        _spots = sysManager.GetEntitySystem<MobSpotSystem>();
     }
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var haunt = EntManager.GetComponent<MobHauntComponent>(owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
 
         // The shared sets are read before the first await.
-        _near.Clear();
-        _spots.Clear();
-        _lookup.GetEntitiesInRange(own.MapId, own.Position, haunt.Range, _near,
-            MobFindOperator.FlagsFor(MobFindPlacement.Anchored));
-        foreach (var uid in _near)
-        {
-            if (_whitelist.IsWhitelistPass(haunt.Whitelist, uid) && _errands.Free(owner, uid))
-                _spots.Add(uid);
-        }
-
-        if (_spots.Count == 0)
+        if (xform.GridUid is not { } grid || !_spots.TryPick((owner, haunt), grid, own, Rest, out var spot, out var use))
             return (false, null);
 
-        var spot = _random.Pick(_spots);
         var centre = TransformSystem.GetMapCoordinates(spot);
         var flags = Pathfinding.GetFlags(blackboard);
         for (var i = 0; i < Samples; i++)
         {
             var side = _random.NextAngle().ToVec();
-            var point = new MapCoordinates(centre.Position + side * Step, centre.MapId);
+            var point = new MapCoordinates(centre.Position + side * (use.Pose == MobSpotPose.Stand ? Step : 0.4f), centre.MapId);
             if (!Ai.IsInsideLeash(owner, xform.GridUid, point))
                 continue;
 
             var target = Ai.ToGridCoordinates(point);
+            Ai.Tally(NumobStat.Paths);
             var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
@@ -107,7 +86,8 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager)
-            || !_errands.TryClaim(owner, spot, MobClaimPurpose.Occupancy, time: ClaimTime))
+            || !EntManager.TryGetComponent<MobHauntComponent>(owner, out var haunt)
+            || !EntManager.EntityExists(spot) || !_spots.Claim((owner, haunt), spot))
         {
             blackboard.Remove<EntityUid>(SpotKey);
             return;
@@ -120,7 +100,7 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         return blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager)
-            && _errands.Owns(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), spot, MobClaimPurpose.Occupancy, 0)
+            && _spots.TryGetSpot(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var claimed) && spot == claimed
             ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 
@@ -128,7 +108,7 @@ public sealed partial class MobPickHauntOperator : MobPointOperator
     {
         base.PlanShutdown(blackboard);
         if (blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, EntManager))
-            _errands.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), spot);
+            _spots.Leave(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner));
 
         blackboard.Remove<EntityUid>(SpotKey);
     }

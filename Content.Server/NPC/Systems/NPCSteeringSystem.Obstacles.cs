@@ -177,7 +177,7 @@ public sealed partial class NPCSteeringSystem
             // Try smashing obstacles.
             else if ((component.Flags & PathFlags.Smashing) != 0x0)
             {
-                // WOLFGATE(Numob) START: attack with the weapon the component is on, a held one failed the owner check
+                // WOLFGATE(Numob) START: attack with the weapon the component is on, a held one asserted when attacked as the mob
                 // if (_melee.TryGetWeapon(uid, out _, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
                 if (_melee.TryGetWeapon(uid, out var meleeUid, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
                 // WOLFGATE END

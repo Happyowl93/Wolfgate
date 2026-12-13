@@ -10,6 +10,7 @@ public sealed partial class MobHasComponentPrecondition : HTNPrecondition, INumo
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IComponentFactory _factory = default!;
 
+    /// <summary>The components the mob must have.</summary>
     [DataField(required: true)]
     public ComponentRegistry Components = new();
 

@@ -9,6 +9,17 @@ namespace Content.Server._WG.Numob;
 [RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class MobPatrolComponent : Component
 {
+    /// <summary>Side of a square patrol area, in tiles.</summary>
+    [DataField]
+    public int AreaSize = 6;
+
+    /// <summary>Pick areas when no route or duty supplies a destination.</summary>
+    [DataField] public bool Roam;
+
+    /// <summary>Most areas the grid remembers. The oldest is dropped past this.</summary>
+    [DataField]
+    public int MaxAreas = 64;
+
     [DataField] public List<MobPatrolPoint> Route = new();
     [DataField] public MobPatrolMode Mode = MobPatrolMode.Loop;
     [ViewVariables] public EntityCoordinates Origin = EntityCoordinates.Invalid;
@@ -30,16 +41,10 @@ public sealed partial class MobPatrolPoint
 }
 
 /// <summary>Advance on arrival or an actual movement failure. An interrupted visit keeps its index.</summary>
-public sealed class MobPatrolSystem : EntitySystem
+public sealed partial class MobPatrolSystem : EntitySystem
 {
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _timing = default!;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<MobPatrolComponent, ComponentStartup>(OnStartup);
-    }
 
     private void OnStartup(Entity<MobPatrolComponent> ent, ref ComponentStartup args)
     {

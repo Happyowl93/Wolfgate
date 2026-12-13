@@ -8,6 +8,7 @@ public sealed partial class MobWaryPrecondition : HTNPrecondition, INumobRequire
 {
     private MobWarySystem _wary = default!;
 
+    /// <summary>The wary states that meet it.</summary>
     [DataField(required: true)]
     public List<MobWaryState> States = new();
 

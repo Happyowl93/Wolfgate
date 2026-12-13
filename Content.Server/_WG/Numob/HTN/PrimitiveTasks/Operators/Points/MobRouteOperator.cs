@@ -13,6 +13,7 @@ public sealed partial class MobRouteOperator : MobPointOperator
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var patrol = EntManager.GetComponent<MobPatrolComponent>(owner);
         return Task.FromResult<(bool, Dictionary<string, object>?)>(

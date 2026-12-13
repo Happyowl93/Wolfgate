@@ -23,6 +23,7 @@ public sealed partial class MobPickRallyPlaceOperator : MobPointOperator
     protected override Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_squad.TryGetRallyPlace(owner, out var place, out var range))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));

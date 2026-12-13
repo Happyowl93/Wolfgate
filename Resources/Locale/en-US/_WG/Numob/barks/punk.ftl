@@ -29,3 +29,21 @@ numob-bark-punk-last-stand-2 = That's it, no more Mister Nice Punk!
 numob-bark-punk-reload-1 = Hang on, loading!
 numob-bark-punk-reload-2 = Empty! Gimme a sec!
 numob-bark-punk-reload-3 = Swapping mags!
+
+numob-bark-punk-target-down-1 = Ha! Dropped 'em!
+numob-bark-punk-target-down-2 = Stay down!
+numob-bark-punk-target-down-3 = That's what you get!
+
+numob-bark-punk-idle-1 = Dead boring out here.
+numob-bark-punk-idle-2 = Anyone got a smoke?
+numob-bark-punk-idle-3 = This place stinks.
+numob-bark-punk-idle-4 = When do we eat?
+
+numob-bark-punk-warn-1 = Beat it!
+numob-bark-punk-warn-2 = Wrong street, choom.
+numob-bark-punk-warn-3 = Back off, yeah?
+numob-bark-punk-warn-4 = Keep walking.
+numob-bark-punk-warn-5 = You lost or something?
+numob-bark-punk-warn-6 = Not your turf. Move.
+numob-bark-punk-warn-7 = Last chance, choom.
+numob-bark-punk-warn-8 = Take a hike before it gets ugly.

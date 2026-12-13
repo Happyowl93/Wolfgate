@@ -69,6 +69,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var filter = MobJobFilterOperator.Resolve(blackboard, Jobs, Categories, EntManager);
         if (Job.Length > 0)
@@ -156,6 +157,7 @@ public sealed partial class MobPickJobGoalOperator : MobPointOperator
         if (WalkingTo(owner, goal))
             return (true, effects);
 
+        Ai.Tally(NumobStat.Paths);
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, goal, reach, cancelToken, Pathfinding.GetFlags(blackboard));
         if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner)
             || job.Revision(owner) != revision || job.Stage(owner) != stage

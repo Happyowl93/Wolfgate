@@ -29,6 +29,7 @@
   - type: MobLeash
     range: 25
   - type: MobHazard
+    explosives: true
   # Answer a boarder before ducking between bursts. Suppression can still force immediate cover.
   - type: MobCover
     duckOnSight: false

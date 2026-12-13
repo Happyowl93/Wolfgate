@@ -8,4 +8,4 @@
     - wgcrewshelter
     events:
       Flee:
-        urgent: true
+        priority: 3

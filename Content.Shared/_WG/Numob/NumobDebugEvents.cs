@@ -2,7 +2,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.Numob;
 
-/// <summary>Client asks the server to start or stop sending mob AI debug text.</summary>
+/// <summary>Client asks the server to start or stop sending numob debug text.</summary>
 [Serializable, NetSerializable]
 public sealed class RequestNumobDebugMessage : EntityEventArgs
 {

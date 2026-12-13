@@ -466,6 +466,9 @@ public sealed class NumobBehaviourTest
                 var bark = entMan.EnsureComponent<MobBarkComponent>(mob);
                 bark.Sets = new List<string> { "soldier" };
                 bark.Events.Clear();
+                bark.HearRange = 0f;
+                bark.AreaRange = 15f;
+                bark.AreaGap = TimeSpan.Zero;
                 return bark;
             }
 
@@ -481,7 +484,7 @@ public sealed class NumobBehaviourTest
             Assert.That(bark.NextBark, Is.GreaterThan(timing.CurTime), "barking started no cooldown");
             Assert.That(barks.TryBark(first, MobBarkKind.Lost), Is.False, "the mob barked again inside its cooldown");
 
-            bark.Events[MobBarkKind.Lost] = new MobBarkEvent { Urgent = true };
+            bark.Events[MobBarkKind.Lost] = new MobBarkEvent { Priority = 3 };
             Assert.That(barks.TryBark(first, MobBarkKind.Lost), Is.True, "an urgent kind waited for the mob's cooldown");
 
             Assert.That(barks.TryBark(second, MobBarkKind.Contact), Is.False, "a kind just spoken on the grid was spoken again");

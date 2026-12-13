@@ -17,6 +17,7 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobWindowCareSystem _windowCare = default!;
@@ -126,6 +127,16 @@ public sealed partial class MobAimSystem : EntitySystem
         }
 
         var gun = args.Used.Comp;
+        if (aim.Focus < aim.LastAmmoFocus
+            && _inventory.GetAmmoState(ent) >= MobAmmoState.Last
+            && gun.ShootCoordinates is { } far
+            && (_transform.ToMapCoordinates(far).Position - _transform.GetMapCoordinates(ent).Position).Length() > aim.CloseRange)
+        {
+            HoldFire(args.Used, now + aim.UpdateInterval);
+            args.Cancel();
+            return;
+        }
+
         if (TryComp<MobEngageRangeComponent>(ent, out var engage)
             && gun.ShootCoordinates is { } aimed
             && _combat.GetGunClass(args.Used) == MobGunClass.Explosive
@@ -200,8 +211,17 @@ public sealed partial class MobAimSystem : EntitySystem
         var now = _timing.CurTime;
         aim.BlockedAt = TimeSpan.Zero;
 
+        aim.Shots++;
         if (aim.BurstLeft <= 0)
-            aim.BurstLeft = _random.Next(aim.BurstMin, aim.BurstMax + 1);
+        {
+            var longest = _inventory.GetAmmoState(ent) switch
+            {
+                MobAmmoState.Plenty => aim.BurstMax,
+                MobAmmoState.Low => (aim.BurstMin + aim.BurstMax) / 2,
+                _ => aim.BurstMin,
+            };
+            aim.BurstLeft = _random.Next(aim.BurstMin, longest + 1);
+        }
 
         aim.BurstLeft--;
         if (aim.BurstLeft > 0)

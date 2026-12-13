@@ -14,6 +14,7 @@ public sealed partial class MobOnGuardPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses) && _timing.CurTime < senses.GuardUntil;
+        return _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            && _timing.CurTime < senses.GuardUntil;
     }
 }

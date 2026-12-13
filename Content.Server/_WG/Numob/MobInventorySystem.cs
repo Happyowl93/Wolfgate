@@ -1,3 +1,4 @@
+using Content.Shared.Item;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
@@ -29,9 +30,11 @@ public sealed partial class MobInventorySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityTableSystem _tables = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobAimSystem _aim = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private ItemSlotsSystem _slots = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobErrandSystem _errands = default!;
@@ -52,6 +55,10 @@ public sealed partial class MobInventorySystem : EntitySystem
     public const string MagazineSlot = "gun_magazine";
 
     private const string ChamberSlot = "gun_chamber";
+    private const float InhandRange = 0.6f;
+
+    private readonly HashSet<string> _inhand = new();
+    private readonly HashSet<Entity<ItemComponent>> _dropped = new();
 
     private static readonly EntityWhitelist GunWhitelist = new() { Components = new[] { "Gun" } };
 
@@ -67,7 +74,6 @@ public sealed partial class MobInventorySystem : EntitySystem
     private static readonly TimeSpan EarlyInterval = TimeSpan.FromSeconds(1);
 
     private readonly EntityWhitelist _boxes = new() { Components = new[] { "BallisticAmmoProvider" } };
-    private readonly List<(EntityUid? Entity, IShootable Shootable)> _taken = new();
 
     public override void Initialize()
     {

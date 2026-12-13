@@ -27,6 +27,55 @@ public sealed class NumobCommand : LocalizedEntityCommands
             return;
         }
 
+        if (args[0] == "stats")
+        {
+            var numob = EntityManager.System<NumobSystem>();
+            shell.WriteLine(Loc.GetString("cmd-numob-stats",
+                ("seconds", $"{numob.StatSeconds:F1}"),
+                ("awake", numob.Awake)));
+            for (var stat = (NumobStat) 0; stat < NumobStat.Count; stat++)
+            {
+                shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", stat.ToString()),
+                    ("count", numob.GetStat(stat))));
+            }
+
+            foreach (var (family, counts) in numob.MeleeStats)
+            {
+                for (var stat = (MobMeleeStat) 0; stat < MobMeleeStat.Count; stat++)
+                {
+                    var count = counts[(int) stat];
+                    if (count > 0f)
+                        shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", $"{family} {stat}"),
+                            ("count", $"{count:F0}")));
+                }
+            }
+
+            numob.ResetStats();
+            return;
+        }
+
+        if (args[0] == "barks")
+        {
+            var bark = EntityManager.System<MobBarkSystem>();
+            foreach (var kind in Enum.GetValues<MobBarkKind>())
+            {
+                var fired = bark.Fired(kind);
+                if (fired > 0)
+                    shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", kind.ToString()), ("count", fired)));
+
+                for (var reason = (MobBarkDrop) 0; reason < MobBarkDrop.Count; reason++)
+                {
+                    var dropped = bark.Dropped(kind, reason);
+                    if (dropped > 0)
+                        shell.WriteLine(Loc.GetString("cmd-numob-count", ("kind", $"{kind} {reason}"),
+                            ("count", dropped)));
+                }
+            }
+
+            bark.ResetStats();
+            return;
+        }
+
         if (!NetEntity.TryParse(args[0], out var net) || !EntityManager.TryGetEntity(net, out var uid))
         {
             shell.WriteError(Loc.GetString("cmd-numob-bad-entity", ("entity", args[0])));

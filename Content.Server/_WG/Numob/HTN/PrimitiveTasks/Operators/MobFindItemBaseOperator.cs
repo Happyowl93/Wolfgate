@@ -49,7 +49,7 @@ public abstract partial class MobFindItemBaseOperator : Errands.MobReservationOp
         return Task.FromResult<(bool, Dictionary<string, object>?)>((true, new Dictionary<string, object>
         {
             { Key, item },
-            { CoordinatesKey, EntManager.GetComponent<TransformComponent>(item).Coordinates },
+            { CoordinatesKey, Items.TakeSpot(item) },
         }));
     }
 

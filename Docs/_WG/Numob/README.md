@@ -57,8 +57,8 @@ events, commands and jobs; numob never refers to them.
 - **Squad confidence** - one value from 0 to 1 per squad: members alive, their health, guns against the hostiles'
   guns, a leader alive and members fleeing.
 - **Awareness** - how far a mob is from noticing a hostile it can see or hear, from 0 to 1. At 1 the hostile is known.
-- **Difficulty** - one multiplier from `MobDifficulty` or a cvar, scaling the numbers a mob's traits set. 1 is
-  normal, higher is harder.
+- **Difficulty** - aim, awareness, tactics and toughness scales set on the mob, grid or map. The server
+  difficulty applies by default. A scale of 1 is normal.
 - **Alert level** - one value per mob (`MobSensesComponent.AlertLevel`: Calm, Uneasy, Searching, Alerted, Engaged),
   worked out in one place each sense pass from the states below; `MobAlertLevelPrecondition` reads it.
 - **Alert** - a position the mob has not seen a hostile at itself. Contact: an ally sees a hostile there. Loud: a
@@ -68,6 +68,8 @@ events, commands and jobs; numob never refers to them.
   as the crew do while they have work.
 - **Dormant** - standing still until it sees a hostile, because the mob has `MobDormant`.
 - **Home** - the spot where the mob stood when numob started on it.
+- **Home area** - a box on a grid that a group of mobs belongs to. It is the leash of a mob with `area: true` on its
+  `MobLeash`.
 - **Built-in gun** - the gun component on the mob's own body.
 - **Kit** - a `mobWeaponKit` prototype: the weapon, ammunition, off-hand item and sidearm that replace the built-in gun.
 - **Marker item** - the worn item that names a mob's kit.
@@ -85,11 +87,16 @@ events, commands and jobs; numob never refers to them.
 - `Resources/Prototypes/_WG/Numob/family_roots.yml` - root tasks for families that run only some of the branches.
 - `Tools/_WG/Numob/editor/` - the behaviour editor, and `Tools/_WG/Numob/numob_nodes.json` the node schema it reads.
 - `Resources/Prototypes/_WG/Numob/mob_kits.yml` - the kits.
+- `Resources/Prototypes/_WG/Numob/mob_hazards.yml` - the hazard sets: which entities and tile effects count as hazards.
+- `Resources/Prototypes/_WG/Numob/mob_difficulty.yml` - the difficulty tiers.
+- `Resources/Prototypes/_WG/Numob/morale_signals.yml` - the icons for a fleeing and a surrendered mob.
 - `Resources/Locale/en-US/_WG/Numob/barks/` - the bark sets, one `.ftl` per set.
 - `Resources/Prototypes/_WG/Numob/mob_spawners.yml` - one spawner marker per mob, used by the arena.
+- `Resources/Prototypes/_WG/Numob/mob_areas.yml` - the home area marker `WGNumobAreaMarker`.
 - `Resources/Maps/_WG/Numob/numob_arena.yml` - the arena map.
 - `Content.Server/_WG/Numob/` - the components, the systems, and under `HTN/` the preconditions and operators the
   root task uses.
+- `Content.IntegrationTests/Tests/_WG/Numob/` - the tests.
 
 ## How a mob gets its behaviour
 
@@ -145,7 +152,7 @@ branch choices and records how its next plans are chosen and end, until `numob <
 
 ## Families that exist
 
-Each family in `mob_families.yml` has a one-sentence `desc`.
+Each family in `mob_families.yml` has a short `desc`.
 
 | Family | Body | Doctrine | Kit | Converted |
 |---|---|---|---|---|
@@ -199,15 +206,34 @@ What each doctrine does:
 - **Hive** - a lone one ambushes. Xenos also have the Hivemind trait (see `MobHive`).
 - **Pack** - surrounds the target, then all rush together.
 - **Predator** - hunts alone and breaks off when badly hurt.
-- **Territorial** - warns an intruder, then attacks.
-- **Herd** - ignores players, runs together from predators and attackers.
+- **Territorial** - warns a hostile that comes near, then attacks.
+- **Herd** - ignores players, runs together from predators and anyone that hurts it.
 - **Prey** - freezes, then runs from anyone.
 - **Suicidal** - adds nothing. The mob presses in and never retreats.
+
+What each Ability and Tuning trait adds:
+
+- **RealWeapons**, **RealWeaponsSyndicate**, **RealWeaponsPunk**, **RealWeaponsNoBundle**, **RealWeaponsExplorer**,
+  **RealWeaponsCult** - `MobInventory`: a kit in place of the built-in gun. They differ in bags, loot slots and
+  supplies.
+- **Radio**, **HiveCall** - `MobComms`: reports to allies out of earshot, by radio or silently on the grid.
+- **Hivemind**, **HiveStrike** - `MobHive`, and `MobPack` with a tell for the bodies it sends.
+- **Leader** - `MobLeader`: steadies allies, and its death shakes them.
+- **ElectedLeader** - the same for a leader its squad elected, with a shorter range and a third of the shake.
+- **Patrol** - `MobPatrol` for a mob that is not a humanoid.
+- **KnowsExplosives** - the mob gets out of reach of a primed explosive, as humanoids and constructs do.
+- **Looter**, **Scavenger** - `MobLoot`.
+- **SoldierBarks**, **PunkBarks** - the bark sets.
+- **Warn** - `MobWary` that warns: the mob tells a player to leave before it attacks. Punks and Explorers have it.
+- **Medic** - `MobAid` as a medic, and a defibrillator and two brute packs in the bag.
+- **Aggressive**, **Cautious** - longer bursts and little ducking, or short bursts and long ducking.
+- **MeleeBrawler**, **MeleeTrained**, **MeleeDuelist** - `MobMeleeReact` at three skill levels. A brawler reacts late
+  and mostly guards. A duelist reacts fast, parries, dodges, clashes, feints and punishes openings.
 
 Notes on single families:
 
 - **Zombies, Risen, Silicons, Constructs** - dormant, through their Undead or Construct body. Three zombies attack
-  at once. Silicons and Constructs never leave their home area.
+  at once. Silicons and Constructs never go past their leash.
 - **Livestock** - matched by prototype (cow, goat, pig, chicken, duck, goose), not by faction, so pets and other
   `Passive` animals keep their original root task. Its `roots` adds `IdleCompound`, the root task the three birds
   run, to the ones it may replace.
@@ -220,6 +246,11 @@ Notes on single families:
   `RealWeapons` lets him reload and pick up guns. `WGCavernRaiderSystem` only makes his drop.
 - **Stalkers** - the `Xeno` faction mobs that are not hive xenos, such as spiders.
 - **Bosses, Companions, Neutrals** - not converted. They keep their original root task.
+- **MercenaryMedics, SyndicateMedics** - the mercenary paramedic and the Syndicate naval medics. They take their
+  soldiers' traits and `Medic`.
+- **MercenaryBosses, ExplorerBosses** - the mercenary captain and the explorer boss. They take their soldiers'
+  traits and `Leader`.
+- **Bosses, DinosaurBosses** - carry the `Leader` trait.
 - **AnyUndead, AnyConstruct, AnyHumanoid, AnyAnimal** - fallbacks for a mob that matches no other family.
 
 ## Adding a mob or a family
@@ -239,14 +270,27 @@ stock AI, such as the rouny in Xenos.
 list it on the family. Fanatic and Raider are examples made only from values. Copy the nearest one and change
 numbers.
 
-**A family with its own barks.** Write the lines in a new `barks/<set>.ftl`, then add a `mobTrait` with
-`layer: Tuning` and a `MobBark` whose `sets` names the file, and list it on the family. A humanoid with no bark trait
-never barks. Lines are numbered from 1 per event, `numob-bark-<set>-<event>-<n>`, and an ally's answer is
-`numob-bark-<set>-<event>-reply-<n>`. The game counts them, so an added line is used without other changes. Events
-are kebab case: `contact`, `lost`, `rushed`, `gun`, `man-down`, `last-standing`, `leader-down`, `rally`, `fall-back`,
-`flee`, `hit`, `grenade`, `flank`, `no-cover`, `reload`, `dry`, `search`, `clear`. `ManDown` and `LastStanding`
-lines get `{ $count }`, the allies left. `PunkBarks` is the example: punks use their own lines for the 4 events
-`punk.ftl` has and the soldier lines for the rest.
+**A family with its own barks.**
+
+- Write the lines in a new `barks/<set>.ftl`.
+- Add a `mobTrait` with `layer: Tuning` and a `MobBark` whose `sets` names the file, and list it on the family. A
+  humanoid with no bark trait never barks.
+- A line is `numob-bark-<set>-<event>-<n>`, numbered from 1 per event. An ally's answer is
+  `numob-bark-<set>-<event>-reply-<n>`. The game counts them, so an added line is used without other changes.
+- The events: `contact`, `lost`, `rushed`, `gun`, `man-down`, `last-standing`, `leader-down`, `rally`, `fall-back`,
+  `flee`, `hit`, `grenade`, `flank`, `no-cover`, `reload`, `dry`, `search`, `clear`, `surrender`,
+  `group-surrender`, `rout`, `last-stand`, `surrendered`, `radio`, `low-ammo`, `suspect`, `target-down`,
+  `target-reloading`, `target-dry`, `target-fled`, `idle`, `missing`, `warn`. The name is the `MobBarkKind` in
+  kebab case.
+- `man-down`, `last-standing` and `missing` lines get `{ $count }`, the allies left.
+- `contact`, `lost`, `rushed`, `gun` and the `target-` events get `{ $target }` (the hostile's name as a stranger
+  sees it), `{ $direction }` (compass word from the mob to the hostile) and `{ $weapon }` (the gun it holds, else
+  its melee weapon, else empty). `{ $direction }` gives away where a lost hostile is, so keep it out of `lost`.
+- A variant has its own lines, `numob-bark-<set>-<event>-<variant>-<n>`, used before the plain ones of that set:
+  `contact-again` for a hostile the mob has called out before, and `idle-spots`, `idle-patrol`, `idle-rest`,
+  `idle-wander` for the routine activity.
+- `PunkBarks` is the example: punks use their own lines for the events `punk.ftl` has and the soldier lines for
+  the rest.
 
 ```yaml
 - type: mobTrait
@@ -354,6 +398,23 @@ candidates and cached for 100 ms, and `SeenThisPass` reads it.
 
 - `alertRange`, `alertMode` - who hears of a hostile it sees. Callout: Allies in range. Witness: Allies that can see
   the caller. Allies farther off only hear through `MobComms`.
+- `hearAllies` (true) - the gunfire or melee noise of a fighting ally in earshot tells the mob who that ally fights.
+  Off for Undead and Hivemind.
+- `lostGap` (3 s) - a mob that has not seen its hostile this long, and has a clear line to where it last saw it,
+  fires the `lost` bark and stays tense.
+- `calmPlanInterval` (1 on every Body trait) - seconds between plans while the mob has no hostile and no alert.
+  With either it plans at its own rate, 0.45 for most mobs. 0 keeps that rate at all times.
+- `idlePlanInterval` (0.1) - seconds before a mob in a fight with no plan running asks for a new one.
+- `calmSmash` (false) - whether a calm mob's paths go through obstacles it has to break, such as windows. With a
+  hostile or an alert a mob that smashes obstacles always may.
+- `stuckTime` (6), `stuckDistance` (0.75), `stuckDetour` (30) - a walking mob that stays within `stuckDistance` for
+  `stuckTime` seconds gives the walk up, and for `stuckDetour` seconds its paths go round breakable obstacles, so it
+  uses the door. A `stuckTime` of 0 turns it off.
+- Target score, highest wins: nearer is better, plus `visibleWeight` (0.5) for a hostile in sight, up to
+  `damageWeight` (0.5) for damage it dealt, `stickWeight` (0.25) for the current target and `armedWeight` (0.15) for
+  a gun or half of it for a melee weapon, minus `crowdWeight` (0.15) per ally already on it.
+- `alertMemory` (20), `threatMemory` (6), `loudMemory` (20) - how long an alert lasts, how long the mob remembers
+  who attacked it, and how long after a loud sound a lost hostile still raises a Loud alert.
 - `hearingRange` (15, animals 12) - how far it hears a sound of loudness 1. A gunshot is 1.4, an explosion 2, a blow
   landed in melee 0.6, footsteps of a sprinting body 0.6, a reload, a round racked or a door opening 0.5. Each wall
   between, up to 3, multiplies the range by `wallHearing` (0.7). A gunshot carries 21 tiles in the open and about 15
@@ -363,8 +424,10 @@ candidates and cached for 100 ms, and `SeenThisPass` reads it.
 - `visionAngle` (200, animals 240) - the cone, centred on where the mob faces, it notices hostiles in. Anything
   within `closeRange` (2.5) is noticed whichever way it faces.
 - `noticeNear` (0.3), `noticeFar` (1.2) - seconds of clear sight to notice a hostile next to it and one at the edge
-  of its vision. At `suspectAt` (0.35) awareness it gets a Quiet alert and goes to look. Being hurt, shot at or told
-  by an ally skips the wait.
+  of its vision. At `suspectAt` (0.35) awareness it gets a Quiet alert, goes to look and fires the `Suspect` bark.
+  Being hurt, shot at or told by an ally skips the wait.
+- `tenseTime` (120), `tenseNotice` (0.6) - a mob whose search found nothing, that found a body or that lost its
+  hostile is tense for this long. Its time to notice a hostile is multiplied by `tenseNotice`.
 - `darkFactor`, `stillFactor`, `sprintFactor`, `downFactor` - how much faster or slower a hostile is noticed when it
   stands in the dark, stands still, sprints or lies down.
 - `senseInterval` (0.5), `contactSenseInterval` (0.2) - seconds between looks when calm and when it has a hostile or
@@ -392,8 +455,17 @@ candidates and cached for 100 ms, and `SeenThisPass` reads it.
 
 - `reactionMin`, `reactionMax` - the wait before the first shot.
 - `missStart`, `missEnd`, `rampTime` - the miss chance falls from the first to the second over that time.
-- `burstMin`, `burstMax`, `pauseMin`, `pauseMax` - shots in a burst, then the pause.
-- `pressureMissMin`, `pressureMissMax` - a mob with no turn to shoot fires to miss by this many tiles.
+- `missMin` (1), `missMax` (2) - how many tiles off the aim point a missed shot lands.
+- `burstMin`, `burstMax`, `pauseMin`, `pauseMax` - shots in a burst, then the pause. Low on ammo, the longest burst
+  is halfway between the two. On its last rounds every burst is `burstMin`.
+- `pressureMissMin`, `pressureMissMax` - a mob with no turn to shoot fires to miss by this many tiles, while it has
+  plenty of ammo. A shot that misses along the line of fire still hits.
+- `pressureRounds` (3), `pressureCooldown` (6) - the most shots in one run of that fire, and the wait before the
+  next run. In between the mob moves to cover and fires aimed shots on the way.
+- `blindFireCooldown` (12) - after a burst at where a hidden hostile was last seen, the mob fires no other for this
+  long, unless it sees the hostile in between. Only a mob with plenty of ammo fires at a hidden hostile at all.
+- `lastAmmoFocus` (0.5) - on its last rounds the mob holds fire until its focus is this high, unless the target is
+  within `closeRange`.
 - `movingMiss` (0.15) - added to the miss chance while the mob walks. Gun mobs fire while they walk to cover, a
   flank point or away from a hostile.
 
@@ -428,6 +500,11 @@ with the default numbers.
 - `flankers` (1), `suppressors` (1) - members in contact the squad sends round the side and has give covering fire.
   The nearest one and the rest hold the line, each in its own lane `laneSpacing` (2) tiles apart. Flankers go round
   opposite sides. A member hurt past `restHurt` (0.5) or with a dry gun rests and takes no turn to attack.
+- `lowAmmoGun` (0.75), `lastAmmoGun` (0.4) - how much of a gun a member low on ammo, or on its last rounds, counts
+  as in squad confidence. A squad short of ammo retreats sooner.
+- `SoldierMorale` and `Raider` require two members (`electMinSize`) and wait 20 seconds (`succession`)
+  to replace a lost leader. Their `leaderTrait` supplies the `ElectedLeader` morale settings. A natural leader
+  takes precedence immediately. Ship crews retain their own election and rally settings.
 - `advanceAbove` (0.5) - members may only advance while squad confidence is at least this. Caps on movers and
   advancers count the squad, not everyone near.
 - `retreatBelow` (0.6), `recoverAbove` (0.75), `swapTime` (3) - below the first the squad retreats: half fall back
@@ -487,6 +564,8 @@ with the default numbers.
   pass made is the one the mob starts.
 - `spreadRadius` - keeps it off allies' tiles.
 - `dangerMemory` - how long it avoids tiles where an ally died.
+- Paths pay extra per tile: up to 6 for the 3 by 3 block where allies died in the last 60 seconds, and 0.75, up to
+  3, for each mob past the first whose path crosses the tile in its next 6 steps. A route a few tiles longer wins.
 - `keepBonus`, `keepTime` - score the last picked point keeps for this long, so the mob changes point only for a
   clearly better one.
 - `fireFailCooldown` (2 s) - wait before looking for a fire point again after a search finds none.
@@ -524,7 +603,7 @@ with the default numbers.
   death: it never flees, regroups or surrenders again and re-arms from its bag. 0 turns it off, as Prey and Herd do.
 
 A fleeing mob shows a yellow `!` beside its head, and a surrendered one a white figure with its hands up to the
-right of its head (`MobMoraleSignal`, the only part of numob the client sees).
+right of its head (`MobMoraleSignal`, the only part of numob the client sees with the overlay off).
 
 Squad orders - light orders between allies, on `MobSquad` with `orders: true` (Soldier and Raider set it).
 
@@ -545,12 +624,13 @@ Squad orders - light orders between allies, on `MobSquad` with `orders: true` (S
 
 **MobKeepDistance** - a mob with a gun backs off from a hostile closer than `distance`, firing as it goes.
 
-- The distance comes from the gun the mob holds, through `MobEngageRange` (on every humanoid): `closeMin`,
-  `mediumMin`, `longMin`, `explosiveMin`, scaled by `distance` against 3. Shotguns and wide guns are Close,
-  two-handed guns with a tight spread Long, a gun whose round explodes Explosive, the rest Medium. The matching
-  `closeBand` (4) to `explosiveBand` sets how far out it looks for cover to fire from. A mob already inside its band
-  with a clear shot fires from where it stands. An explosive round is never fired at a target closer than
-  `explosiveMin`.
+- The distance comes from the gun the mob holds, through `MobEngageRange` (on every humanoid):
+  - Shotguns and wide guns are Close, two-handed guns with a tight spread Long, a gun whose round explodes
+    Explosive, the rest Medium.
+  - `closeMin`, `mediumMin`, `longMin`, `explosiveMin` - the distance per kind, scaled by `distance` against 3.
+  - `closeBand` (4) to `explosiveBand` - how far out it looks for cover to fire from. A mob already inside its
+    band with a clear shot fires from where it stands.
+  - An explosive round is never fired at a target closer than `explosiveMin`.
 - `standDistance` (1.5) - a visible hostile this close is never hidden from. The mob backs off firing, and when it
   has nowhere to go it stands and fires until its gun is empty. 0 turns it off.
 - `standLeave` (1) - seconds the hostile has to stay past `standDistance` before the mob goes back to its other rules.
@@ -561,21 +641,83 @@ swing hits everything in its arc, so the mob does not start one with an ally in 
 steps in before the release. A downed ally counts here, since the swing still hits it.
 
 - `chance` (0.3), `guardChance` (0.7) - the chance each time `cooldown` ends, against an open and a guarding target.
-- `cooldown` (4 seconds) - time between tries.
+- `cooldown` (4 seconds, 2.5 on the Humanoid trait) - time between tries. A try waits until the weapon is ready and
+  the target in reach.
+- `safeTime` (0.5), `frontArc` (120), `crowdRange` (2) - against a target that does not guard, a try also waits
+  for a moment the windup is unlikely to be broken: the target is exposed, attack-locked, out of stamina, looks
+  away by more than the arc, or its weapon is not ready for this many seconds. Another hostile the mob sees within
+  the crowd range blocks the try.
+- `abortMargin` (0.75) - the windup is dropped when it ends with the target this far past the swing's reach.
+- `feintShare` (0.35) - how far into a windup a feint breaks it off.
 
-**MobMeleeFootwork** - circles while fighting in melee. Out of reach of a moving target it steers `leadTime` (0.4)
-seconds ahead of it.
+While it winds up the mob turns to its target, and the blow lands whether or not its melee task is still running.
 
-**MobDifficulty** - on a mob, a grid or a map (first found, in that order) each time numob puts the mob's traits on.
-1 is normal. It is the one scale over every mob: per-mob strength, such as a crewman's skill, is a trait and sets
-other fields, so the two never write the same value, and reapplied traits are scaled from fresh values, never twice.
+**MobMeleeFootwork** - how the mob moves between its attacks. Out of reach of a moving target it steers `leadTime`
+(0.4) seconds ahead of it.
 
-`difficulty` is one multiplier. Higher divides aim reaction, the miss ramp time, burst pauses, time to notice, time
-between looks, flank cooldowns, the back-off distance and the morale levels it regroups and flees at. It multiplies
-cover candidates, search length, hostile memory, attack slots, advancers and heavy attack chance.
+- `style` - Circle: stays in reach and circles the target (Soldier, Fanatic, Raider). Lunge: waits out of reach,
+  darts in to attack and pulls back (Predator, Hive, Pack, Territorial).
+- Circle: `holdFraction` (0.8) - share of the weapon's range kept between swings. `pressureFraction` (0.6) - the
+  share kept against a target that guards or is exposed, with no switching of sides. `windupFraction` (0.6) - share
+  of its swing's reach the mob closes to while it winds up a heavy attack. `flipMin`, `flipMax` (1.5, 3.5) - seconds
+  before it picks a side again.
+- Lunge: `standoff` (1.6) - share of the weapon's range it waits at. `retreatTime` (0.8) - seconds it pulls back
+  for after an attack. `lungeMin`, `lungeMax` (0.3, 1.2) - the wait before the next attack. `flinchChance` (0.5) -
+  chance to pull back from a target whose heavy attack can no longer be stopped.
 
-**MobMorale** gains `squadWeight` (0.3) at full squad confidence and loses it at none. A fleeing mob runs away from
-every hostile it knows of, not only the nearest.
+A mob with no `MobMeleeFootwork`, such as the undead, walks in and swings.
+
+**MobMeleeReact** - a mob in melee answers what its target does. It looks every `interval` (0.05 s) at a hostile
+it sees within `range` (3.5) and inside its front `seeArc` (180), and does nothing with a gun in hand. It comes
+from the MeleeBrawler, MeleeTrained and MeleeDuelist traits. A humanoid without it only raises guard.
+
+- A heavy windup at the mob: after `reactMin` to `reactMax` (0.3 to 0.55 s) it makes one answer picked by weight.
+  `guard` (1) raises guard. `parry` (0) raises guard `parryLead` (0.15 s) before the blow lands. `stepBack` (0)
+  backs out to the target's reach plus `stepMargin` (0.5). `dodge` (0) backs off and uses the dodge move. `clash`
+  (0) starts a heavy attack of its own, or guards when it can't. Guard and distance last `linger` (0.4 s) past the
+  windup.
+- An opening: the target is exposed, vulnerable, attack-locked, out of stamina, or ended a heavy windup within
+  `punishWindow` (0.8 s). The mob starts a heavy attack with `punishChance` (0.5).
+- A guarding target: a heavy attack started on it is a feint with `feintChance` (0).
+- `restAbove`, `restBelow` (70, 40) - at the first stamina damage the mob backs off to `restRange` (2) times the
+  target's reach, and comes back at the second. 0 turns it off.
+- Each answer is a decision: `MeleeGuard`, `MeleeParry`, `MeleeStepBack`, `MeleeDodge`, `MeleeClash`,
+  `MeleePunish`, `MeleeFeint`, `MeleeRest`.
+
+**MobPullBack** - decides when a mob that would fall back with its squad, regroup or flee fights on instead, and
+when one that pulled back comes back. The Animal and Humanoid traits add it. The squad retreat and the morale
+states ask it, so a mob that stays counts as Steady.
+
+A mob stays for `standTime` (8 s) when:
+
+- a hostile it sees is within `contactRange` (2.5) and moves at least `outrunFactor` (0.9) times as fast as it does.
+- it has nowhere to flee to.
+- it took `hurtHits` (2) hits within `hurtWindow` (6 s) while pulling back.
+- after `gainTime` (4 s) of pulling back it is less than `minGain` (2) tiles farther from the threat.
+
+A mob comes back, and can't pull back again for `returnHold` (10 s), when:
+
+- no hostile is left that it knows of.
+- an ally within `helpRange` (8) fights a hostile in contact range and the mob has `helpHealth` (0.5) of its health.
+- `reinforced` (2) more allies are near it than when it pulled back.
+- after `minAway` (5 s) it has `recoverHealth` (0.6) of its health and a loaded gun or none.
+
+A squad only retreats in waves when a member has a loaded ranged weapon (`retreatNeedsGuns` on `MobSquad`), and its
+retreat ends at once when no member knows of a hostile. Each stay or return is a decision (`PullBackStay`,
+`PullBackReturn`, with the reason as its score) and is counted per family in `numob stats`.
+
+**MobDifficulty** - on a mob, a grid or a map (first found, in that order) when numob starts on the mob. 1 is normal.
+
+- `aim` - higher divides aim reaction, the miss ramp time and burst pauses.
+- `awareness` - higher divides time to notice, time between looks and awareness decay. It multiplies hearing range,
+  vision range, vision angle (up to 360), alert range, hostile memory and search length.
+- `tactics` - higher divides flank cooldowns, the back-off distance and the morale levels the mob regroups and flees
+  at. It multiplies cover candidates, attack slots, advancers and heavy attack chance. In `MobMeleeReact` it
+  divides the reaction time and multiplies every answer weight but guard, the punish chance and the feint chance.
+- `toughness` - divides the damage the mob takes.
+- `tier` - a `mobDifficultyTier` prototype that sets the four: Easy, Normal, Hard or Brutal
+  (`Resources/Prototypes/_WG/Numob/mob_difficulty.yml`). A part set on the component wins over the tier.
+- `difficulty` - the value of every part that neither the component nor the tier sets.
 
 **MobDoorUse** - opens doors on its path.
 
@@ -610,10 +752,70 @@ before letting go, and keeps its side from hunting into the blast (`BlastHeld`).
 `groupCooldown` seconds; the group is the mob's `MobGroupKey`. Families change who throws, at whom and whom it spares through
 `MobGrenadeAttemptEvent`, `MobGrenadeTargetsEvent` and `MobGrenadeSpareEvent`, as the crew do.
 
+**Supply points** (`MobSupplySystem`) - the storage a mob takes healing items, ammo, guns and grenades from when it
+needs them and is out of a fight: no hostile known, no alert and no hit taken within `threatMemory`.
+
+- Every locker, crate and anchored storage on a grid counts. The list for a grid is made once, the first time one
+  of its mobs needs something, so storage built later is not on it.
+- A mob only uses the ones on its home grid, or on the grid it stands on when it has no home.
+- It walks to the storage, opens it, which puts the contents of a locker or crate on the floor, takes the item and
+  leaves the storage open.
+- It unlocks a locked storage on its home grid. A mob with no home leaves locked storage alone.
+
+**MobAid** - treats an ally that is down or dead and can't help itself, from the Soldier and Raider traits. The mob
+uses the item on the ally the way a player does, so the game's own healing and defibrillator rules apply.
+
+- An ally in crit, or down on a Wolfmed body, gets a healing item that treats its damage.
+- A dead ally is brought back with a defibrillator. When its damage is too high for the shock, the mob first heals
+  the body to `reviveMargin` (5) under its death threshold, and only when a defibrillator is there for afterwards.
+  A defibrillator needs both hands: the gun goes into a bag, or onto the floor when no bag takes it, and comes back
+  out when the visit ends, however it ends. `gunAwayTime` (30 s) on `MobInventory` is the longest it stays away.
+  A defibrillator with no charge is not taken.
+- A mob that is down or has surrendered treats nobody.
+- `range` (12) - how far the mob looks for an ally. `checkInterval` (1 s) - time between two looks.
+- `medic` - a medic goes at once. Others wait `deferTime` (3 s), so a medic in the squad takes the ally first. One
+  mob treats one ally at a time: the ally is reserved for `seekClaimTime` (3 s) while a mob is on its way, renewed
+  at each look, and for `claimTime` (20 s) once it treats.
+- With no fight on the mob may fetch the item from the floor or a supply point. In a fight it only uses what it
+  carries, and only when the ally and the way to it are out of every known hostile's sight.
+- `maxTries` (12), `retryDelay` (1 s), `giveUpTime` (60 s) - after that many uses on one ally, or visits that
+  find it out of reach, the mob leaves it alone for the give-up time. The same after `seekTries` (3) starts in a
+  row that never reach the ally.
+- `revive` (true) - whether the mob uses a defibrillator at all. `revivable` (true) - the mob itself does not turn
+  unrevivable when it dies, so allies and players can shock it. It stays uncloneable.
+
+**MobLoot** - once no hostile is sensed, the mob gathers items into its own bags. The items stay on the mob. Two
+traits add it, and no family has either: `Looter` takes from bodies only, `Scavenger` from bodies, the floor and
+storage, with a limit per kind of item.
+
+- `wants` - what it takes, most wanted first. Each entry has a `whitelist` and a `max`, the number the mob carries
+  before it stops wanting that kind. A stack counts as one. With no room left, the mob drops the bagged item it
+  wants least, if it wants it less than the new one. It never drops weapons or ammo.
+- `bodies` (true) - a dead, downed or surrendered body in sight that is not an ally, searched hands first.
+  `interval` (1.5 seconds) is the least time per item and `maxItems` (6) the most it takes from one body. With
+  `stripTime` (true) an item the body wears or holds takes as long as a strip of it, and the body's owner gets the
+  strip warning.
+- `floor` (false) - loose items in sight.
+- `storage` (false) - supply points on its home grid within `storageRange` (30), looked through every
+  `storageScanInterval` (10 seconds).
+- `range` (8) - how far it looks for a body or a floor item, every `scanInterval` (2 seconds).
+
 **MobInventory** - replaces the mob's built-in gun with a kit from `mob_kits.yml`.
 
-- `markerSlots` - the slots checked for the marker item (gloves, then neck). A kit can also list the mob's prototype
-  under its own `mobs`. `keepMarker` on a kit leaves the marker item on the mob.
+A kit (`mobWeaponKit`) has:
+
+- `glove` - the marker item. `mobs` - mob prototypes that get the kit with no marker item.
+- `weapon` - the gun the mob holds when its loot gives it none. `ammo`, `spares` - what it loads and how many spares.
+- `offhand` - an item for the other hand. `sidearm` - a second weapon stowed in a bag.
+- `keepMarker` - leaves the marker item on the mob.
+
+The component has:
+
+- `supplies` - items put in the mob's bags when it is armed, each with an `amount` and a `chance`. Mercenaries and
+  Syndicate get a bandage and a gauze at a chance, punks a gauze. The in-hand items of the mob's loadout, which a
+  simple mob drops at its feet because it has no hands yet, are stowed at the same time.
+- `extraSupplies` - more items for the bags, for a trait that adds to another trait's `supplies` (Medic).
+- `markerSlots` - the slots checked for the marker item (gloves, then neck).
 - `lootSlots`, `bags` - the loot bundles in these slots are rolled into real bags. A loot roll leaves out the weapon
   the kit already gave.
 - `stowSlots` - spare magazines and the sidearm go into the bags made from loot bundles, then the items worn in
@@ -644,8 +846,17 @@ What a mob with a kit does:
 - The magazine it takes out, and anything in its other hand when it needs that hand, goes into a worn bag or a
   spare slot. When neither takes it, a magazine drops to the floor and anything else is kept to drop on death, like
   loot that did not fit.
-- With an empty gun and no loaded spare it walks to an ammo box whose rounds fit, carried or in sight, and refills
-  the magazine in the gun one round at a time.
+- With a gun that is empty or at `refillAt` and no loaded spare it walks to an ammo box whose rounds fit, carried
+  or in sight, takes the box in hand and uses it on the magazine in the gun, or on the gun itself when it takes
+  loose rounds (revolver, shotgun, bolt rifle). The box then moves its rounds over one at a time. When the refill
+  ends the box goes into a bag or a spare slot.
+- Low on ammo and with no hostile, alert or threat, it fetches ammo for its gun from the floor within `searchRange`
+  or from a supply point, and puts it in a bag or a spare slot. With no magazine or loose round to fetch it takes
+  an ammo box whose rounds fit. A mob that put its dry gun away fetches ammo for that gun the same way.
+- With none to fetch it fills up from an ammo box that fits: the gun or its magazine first, then the magazines it
+  carries, emptiest first. A dry gun it put in a bag is taken out again for this.
+- The ammo state shows on the overlay's gun line and is what `MobAim`, `MobSquad` and `MobSquad` read. The
+  `LowAmmo` bark fires when the state gets worse.
 - With no ammunition left it draws the kit's `sidearm`, a melee weapon. The empty gun goes into a worn bag, or stays
   in the other hand when none takes it.
 - With no gun it can fire, it picks up a loaded one from its bag or the floor, its own included.
@@ -688,9 +899,8 @@ the crew pass reports only between working crew headsets on the intercom and hav
   caller's group: only allies of its group hear a report, and only they count against the cap.
 - `braceTime` (20 s) - allies that hear but aren't sent stay put and notice hostiles at once.
 
-**MobBark** - barks on 24 events. `sets` lists the bark sets it speaks from, the first with lines for an event wins.
-An ally answers from its own sets. `events` sets `urgent` (skips the mob's own cooldown) and `cooldown` (replaces
-the per-grid cooldown) per event. The Humanoid body sets these but names no set.
+**MobBark** - barks on 33 events. `sets` lists the bark sets it speaks from, the first with lines for an event wins.
+The Humanoid body sets the events but names no set. The Animal body has no set and barks with emote sounds only.
 
 **MobWary** - one component behind Prey, Herd and Territorial. It only steps its reaction: calm, uneasy, hold,
 flee or fight. Its senses notice and track what it fears as held hostiles, keep its threat, and pass its notice to
@@ -703,7 +913,31 @@ wary mob holds every known entity its faction is not hostile to, so it fights on
 - `fears` - the factions it reacts to, though its faction is not hostile to them.
 - `warningTime` gives territorial fighters a grace period before attacking. A hit provokes them immediately.
 - `noticeRange`, `reactRange`, `panicRange`, `runDistance`, `holdTime` - the distances and the wait.
-- `patience` - for Fight, how long an intruder may stay.
+- `patience` - for Fight, how long a mob it fears may stay.
+- `warns` - the mob leaves the factions it fears alone until it fights, even where its own faction is hostile to
+  them. It says a `warn` bark at the mob it fears, again every `warnInterval` (4 s). It attacks when that mob
+  comes inside the react range, is still in the notice range after `patience`, hurts it, or (`shotsProvoke`)
+  fires a gun in its sight. Allies in alert range join. One that leaves is forgotten, and the next visit gets the
+  full warning again.
+- `rushScale` (1.5) - react range multiplier while the threat charges the mob.
+- `groupScale` (0.85), `groupFloor` (0.5) - react range multiplier for each ally within notice range, and the least
+  it shrinks to. A herd lets a threat come closer than a lone animal does.
+- `darkScale` (1.5) - react range multiplier for a threat that stands in the dark.
+- `homeScale` (0.03), `homeMax` (0.5) - react range added per tile the mob is from its leash home, as a share, and
+  the most it adds.
+
+A fleeing mob first tries points its threat can't see, such as behind a wall, then runs straight away. The root
+task sets how many it tries (`hiddenPaths`, 3).
+
+**MobHazard** - the mob stays off tiles that would hurt it and leaves one it stands on: the entities and tile
+effects of its `set` (a `mobHazardSet`), fire, bad air and a tile where its surroundings just hurt it. A burning mob
+on a safe tile rolls to put itself out. Animals, humanoids and constructs have it.
+
+- `explosives` (false, true on Humanoid, Construct and `KnowsExplosives`) - tiles within `blastRange` (3.5) of a
+  primed explosive that lies loose count as hazards. One still in a hand counts for nothing.
+
+**MobWindowCare** - a humanoid does not shoot, grenade or smash a window with air on one side and vacuum on the
+other. Under attack (`suppression` above 0.05) it fires through one. `enabled: false` turns it off, as Suicidal does.
 
 **MobPack** - pack members of one group take places on a ring around the target and rush together.
 
@@ -712,6 +946,9 @@ wary mob holds every known entity its faction is not hostile to, so it fights on
 - `tell` (0, HiveStrike 0.6 s) - once all are in place they hold for this long, then rush together.
 
 **MobHerd** - wander and flight favour staying near herd members of its group. `range` (20), `cohesion` (3).
+
+- `alignment` (1) - how strongly a wandering member walks the way its herd is moving.
+- `followShare` (0.4) - when this share of the herd is moving, a standing member stops waiting and sets off too.
 
 **MobLurk** - a member with few allies beside it hides out of the target's sight and waits.
 
@@ -725,16 +962,31 @@ it to the member it elects.
 - `range`, `steady` - members of its group within range get `steady` added to morale.
 - `deathPenalty`, `enrage: true` - allies that see it die take the penalty, or with `enrage` gain it.
 
-**MobDormant** - stands still until it sees a hostile itself or is hurt.
+**MobDormant** - stands still until it sees a hostile itself, is hurt or hears a loud sound.
 
 - `wakeDelay` - how long before it acts.
+- `wakeLoudness` (1) - how loud a loud sound must be to wake it. A gunshot is 1.4, a melee fight 0.6. 0 turns waking
+  by sound off.
 - `resetAfter`, `homeRange` - after this long with nothing known it walks back to within `homeRange` of its home,
   and goes still there.
 
-**MobHaunt** - an idle mob walks to an anchored object, stands by it facing it, then picks another spot.
+**MobHaunt** - a calm mob spends time at the idle spots of its home grid. The `Humanoid` trait has it: humanoids
+stand by fires, sit on chairs and benches and rest in beds. The spots of a grid are listed once, the first time one
+of its mobs looks for one.
 
-- `range`, `whitelist` - which objects count.
-- `calmTime` - how long it waits after it last saw a hostile.
+- `uses` - the kinds of idle spot. Each has a `whitelist`, a `pose`, `seats` (how many mobs use one spot at a time),
+  `stayMin` and `stayMax` in seconds, and `cooldown`, how long a mob stays away from a spot it just left.
+- `pose` - `Stand` puts the mob beside the spot, facing it. `Sit` buckles it onto an anchored seat. `Lie` buckles it
+  into an anchored bed, where it rests. A seat or bed a player is in is left alone.
+- `range` - how far from the mob a spot may be.
+- `calmTime` - how long it waits after it last saw a hostile. It also waits out any alert and its guard time.
+
+**MobRoutine** schedules activities for idle humanoids. Their cycle includes six minutes at idle spots,
+four on patrol, another six at idle spots and four resting. Each mob starts at a random point in the cycle.
+A mob without a free bed falls back to its idle spots.
+
+**MobPatrol** with `roam: true` picks areas of its grid that have gone longest without a visit. Patrols share
+visit times. A configured route or a module's patrol points take precedence.
 
 **MobPatrol** accepts a `route` of local tile offsets from the spawn point. The origin follows its grid.
 Use `Ordered` to stop at the end, `Loop` to wrap, `Random` to pick another stop or `PingPong` to reverse at each end.
@@ -743,6 +995,15 @@ A higher-priority service call keeps the index and the original departure time. 
 guard's round reserves a tile and advances the route only at execution. It uses `MobPatrolPointsEvent` and `MobPatrolPickedEvent`.
 
 A single mob can take more traits than its family's, listed under `traits` on its `Numob`.
+
+## Home areas
+
+Humanoids with `area: true` on `MobLeash` share a home area. Nearby homes of the same faction form a group
+on the grid. The bounding box grows by `margin` tiles on each side. Mobs may travel another `stray` tiles
+beyond that boundary. The Humanoid defaults are 12 and 8 tiles respectively.
+
+Place `WGNumobAreaMarker` to define a fixed area for the mobs that spawn within it. Its `MobAreaMarker`
+component sets the size. Animals, undead and constructs keep their distance-based leash.
 
 ## Cvars and commands
 
@@ -771,55 +1032,56 @@ A single mob can take more traits than its family's, listed under `traits` on it
   and moves you onto the ship. Takes about 3 minutes. Arguments go in any order. The defaults are a random seed,
   Guppy, `BluespaceDungeonBasalt` and the vgroid's own mobs. A family swaps every vgroid mob for a random arena spawner
   mob of that family, on the same spot.
+- `numobcrew board|fight|clear` - sets up a ship crew test. `board` spawns a crewed ship to board and a kitted ship
+  for you, `fight` two crewed ships with orders to attack each other, `clear` removes them. Arguments name the
+  vessels, crew profiles and a boarding rule (`warn`, `ignore` or `hostile`).
+- `numob stats` displays the counters for the current interval and starts a new interval.
+- `numob barks` lists spoken lines and the reasons other lines were skipped.
 
 Each mob keeps its last 16 decisions. Read them in View Variables on the `Numob` component under `Log`. A
 `FriendlyHit` decision on the shooter, and a line in the server log, mark every hit on an ally. Numob's own
 decisions are the `MobDecisionKind` names; another module logs its own under a name of its choosing with the string
 overload of `NumobSystem.Log`, without adding to the enum.
 
+## Tracing
+
+The trace writes one line to the server log, on the sawmill `numob.trace`, each time a mob does something. Off, it
+costs nothing.
+
+`wg.npc.numob_trace` (default false, server only) turns it on for every mob with `Numob`. The kinds of line:
+
+- `decision` - each decision as it is recorded, with its place and score.
+- `plan` - the plan's root branch in brackets (its number and first task), then what happened: `start`, `step`
+  with every step passed since the last line, `replaced` by another plan, `ended` or `stopped early`.
+  Steps count from 1.
+- `senses` - the target and whether it is seen or hidden, and the alert kind, when either changes.
+- `hurt` - damage the mob took by type, then who dealt it, with `ally` when an ally dealt it.
+- `state` - which of asleep, dormant, tense and fleeing apply, when that changes.
+
+A line holds the time in seconds, the mob's net entity id, its prototype, its family, the kind and the detail:
+
+```
+812.4 4312 MobMercenary Mercenaries plan [46 MobFindRestock] start step 2/4 MobFindRestock>MoveTo
+812.9 4312 MobMercenary Mercenaries plan [46 MobFindRestock] stopped early at step 2/4 MoveTo
+```
+
+A plan that stopped early failed a step or lost its place to nothing better. One that ended reached its last
+step, though that step may still have failed.
+
+A `-` stands for nothing: no family, no plan, no target, no alert or no state. Turning the trace on writes each
+mob's current plan, senses and state once.
+
 ## The arena
 
-```
-> loadmap 60 /Maps/_WG/Numob/numob_arena.yml
-> mapinit 60
-```
+The arena is `/Maps/_WG/Numob/numob_arena.yml`, loaded with `loadmap` and `mapinit`. Its mobs are spawner markers
+(`mob_spawners.yml`), and the map (`NumobConvertMap`) converts them whatever `wg.npc.numob_convert` is set to.
 
-Each room's mobs stand on spawner markers (`mob_spawners.yml`) and the map (`NumobConvertMap`) converts them even with
-the `wg.npc.numob_convert` kill switch off.
-
-- **Squad** - Three mercenaries of mixed types.
-- **Choke** - Five mercenaries, one with a knife and one with a machete.
-- **Hall** - Four mercenaries.
-- **Dead end** - One assault specialist.
-- **Items** - One pistol mercenary, healing items and a grenade.
-- **Camp** - Four mercenaries around a bonfire.
-- **Raiders** - Six punks.
-- **Fanatics** - Four blood cult zealots, two with melee weapons and two ranged.
-- **Undead** - Eight wreck zombies.
-- **Construct** - Three viscerators.
-- **Hive** - A burrower, two drones, praetorian, queen, ravager, two runners and a spitter.
-- **Dinosaurs** - Thirteen dinosaurs of all ten types.
-- **Pasture** - Four cows and three mice.
-- **Explorers** - Two with guns, two with melee weapons.
-- **Syndicate** - A deckhand, an engineer, an operator and a medic.
-- **Pirates** - Three PDV guardsmen.
-- **Marines** - Four TSFMC marines.
-- **Wizards** - Four mages.
-- **Squatters** - Two dwellers and two choir hands.
-- **Outlaws** - Three experimentation victims.
-- **VoidShades** - Four shades.
-- **Monolithic** - Two goloms, a gestalt and a hell locust.
-- **Risen** - Three necromorphs and two temple skeletons.
-- **Constructs** - Three hivebots, a grim forged and an iron crab.
-- **Argocytes** - Two swipers, two crawlers and an enforcer.
-- **FaunaPacks** - Three giant spiders and two diyaab.
-- **Wildlife** - A space bear, a space kangaroo, two ticks and a carp.
-- **CavernHorrors** - A blind crawler, a cavern echo and a lamplighter.
-- **Flesh** - Four flesh creatures.
-- **FaunaPredators** - A panther, a samak, a viper and a basilisk.
-- **Cats** - Three cats and three mice.
-- **Stalkers** - A snake, an ember viper, a cinder spider and a laser raptor.
-- **FaunaTerritorial** - A tahca, a hakhma beetle and a croaker lord.
+- The start room, the mercenary scenes Squad and Choke, the zombies and the viscerators.
+- Hall, Dead end, Items (guns, ammo, melee, grenades and healing on the floor), an open field and the dinosaurs.
+- Eleven humanoid bases of 30 by 25 tiles: Mercenaries, Punks, Cultists, Explorers, Syndicate, Pirates, Marines,
+  Wizards, VoidShades, Squatters and the experimentation victims. Each has beds, seats, a fire, lockers and crates
+  with guns, ammo and healing items, airlocks on its own power, and items on the floor.
+- The livestock, then the alien, construct and animal rooms.
 
 ## Ships
 
@@ -1140,7 +1402,7 @@ is still fleeing, heading home, lurking or shadowing, and gives that up as it st
   each with its guard conditions, then the branch's steps. A subtree step opens in place, so one view follows a
   behaviour down through every subtree; **Open all subtrees**, zoom and folding keep large roots readable.
 - **Check against family** shrinks the branches that family can never run to one line naming the component it lacks;
-  opened, they show the traits that give it. **Hide what … never runs** leaves them out.
+  opened, they show the traits that give it. **Hide what Ã¢â‚¬Â¦ never runs** leaves them out.
 - Cards word each node as a sentence ("if health below 35%", "Move to Target within MeleeRange"), from the
   templates in `Tools/_WG/Numob/editor/labels.js`, and name each branch after the subtree or last action it runs. A
   new node shows its type name until it gets a wording there; the problems list flags a wording that names a field the
@@ -1150,7 +1412,7 @@ is still fleeing, heading home, lurking or shadowing, and gives that up as it st
   tooltip lists the compounds that set it.
 - Clicking a card opens it in the inspector on the right, with typed inputs and the summary from the node's C# doc
   comment. The editor supplies missing or inaccurate upstream summaries in `serve.py`. Cards are dragged to reorder them, a condition onto a branch or step to make it guard that; Delete,
-  Alt+↑/↓, Ctrl+D, Ctrl+Z and Ctrl+S work on the selected card. Editing a subtree warns when other compounds use it.
+  Alt+Ã¢â€ â€˜/Ã¢â€ â€œ, Ctrl+D, Ctrl+Z and Ctrl+S work on the selected card. Editing a subtree warns when other compounds use it.
 - A family's page sets its root, or makes a new one from the default root's branches it can run.
 - The problems list shows unknown nodes and fields, missing required fields, subtrees that don't exist, family roots
   with branches the family can't run, and keys a node reads that nothing sets.
@@ -1216,13 +1478,7 @@ These are local measurements. Compare runs on the same machine and check the awa
 
 ## Todo
 
-- Camp life, patrol and wandering are incomplete, and idle life has ideas to explore.
-  Now: `MobHaunt` only counts objects with `AlwaysHot` (bonfires and fireplaces), so most humanoids wander. Civilian
-  workers use seats on breaks. Other idle mobs still lack sleep and social routines.
-  A route can supply waypoints and waits. Crew guards also accept points from their ship.
-  Ideas: daily routines, small idle movements between walks, sleeping mobs that wake on noise, and herds that turn
-  together.
-- Consider giving mobs healing items.
+- Explore small idle movements between walks and herds that turn together.
 - Prototype humanoid mobs that fight in space with an EVA suit or hardsuit, a jetpack and an air tank.
 - Family relationships exist (`hostileTo`, `alliedWith`, `spares`) but no family sets any, and nobody has played
   with them yet. Whether they should replace faction relations for numob mobs is still open.
@@ -1230,26 +1486,20 @@ These are local measurements. Compare runs on the same machine and check the awa
   makes sense: two groups of mobs on two different grids don't need to be balanced against each other.
 - Use more known places: civilians find bins and the EVA job finds air supplies through `MobPlacesSystem`, but no
   family's tree goes to an armory, medical store or ammunition when it needs one yet.
-- Consider "Warn" and "Merciful" behaviours for intelligent mobs, each one switchable. Warn makes intelligent
-  humanoids territorial. Merciful lets them spare players who stop attacking or run away, but they don't forgive a
-  player who takes advantage of that mercy.
+- Explore how territorial mobs could spare players who disengage after a warning.
 - Consider hive adaptation: hive bodies grow resistant to the damage type the hive takes most, until the player
   switches weapons.
-- Finish grenades (research gap 9): mobs throw one they carry or find at a hidden hostile (`MobGrenadeSystem`, which
-  checks `BlastHeld` for every thrower), but no kit outside the crew's gives any and nobody moves away from a live
-  grenade.
 - Consider barks for animal mobs, such as screams or roars when they have the sounds. Maybe emotes for humanoids
   too, or at least a framework that lets devs add emotes and species sounds as barks.
 - Consider changing barks in vacuum: the Speech module turns them into whispers that carry about 2 tiles, so a fight
   in a vented area is silent. Radios are not part of this yet.
 - Animals on vgroids overheat in vacuum: their bodies reach 329-334 K against a 325 K limit, and they take Heat
   damage until they die. This comes from Wolfgate's temperature system, not numob.
-- Research gaps marked todo: ambushes across a line, props, schedules, idle fidgets, waking from noise, flocking, a
+- Research gaps marked todo: ambushes across a line, props, idle fidgets, flocking, a
   cap on live mobs, finding bodies, opening doors on patrol, covering exits and hit-rate rules.
 - Syndicate mobs leave their loadout tool on the floor at spawn. The loadout hand pickup fails without numob too.
 - Not tested yet: boarding a moving ship, cannon fire, and the overlay as a non-admin.
 - Intelligent animal behaviour, such as Xenos: smarter than a normal animal.
-- A trait that makes mobs loot you.
 - Explore splitting the existing traits into smaller ones for more customisation, or combining ones that are always
   taken together.
 - More answers to `MobOfferEvent` beyond taming, such as paying a mercenary off.

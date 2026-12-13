@@ -36,6 +36,7 @@ public sealed partial class MobCoverSystem : EntitySystem
 
     /// <summary>The most death blocks remembered at once.</summary>
     private const int SweepAt = 64;
+    private const int BlockSize = 3;
 
     /// <summary>Most line-of-fire answers kept in one tick before the cache starts over.</summary>
     private const int ExposedCap = 16384;
@@ -79,7 +80,9 @@ public sealed partial class MobCoverSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether the entity holds a gun that fires beams, which pass glass and stop only at opaque walls.</summary>
+    /// <summary>
+    /// Whether the entity holds a gun that fires beams, which pass glass and stop only at opaque walls.
+    /// </summary>
     public bool FiresBeams(EntityUid? uid)
     {
         return uid is { } shooter
@@ -160,9 +163,8 @@ public sealed partial class MobCoverSystem : EntitySystem
         var first = cover.GunSeenOn != senses.Hostile;
         if (!first && cover.LastPause == pause)
             return;
-
         if (first)
-            _bark.TryBark(ent, MobBarkKind.Gun);
+            _bark.TryBark(ent, MobBarkKind.Gun, target: senses.Hostile);
 
         var now = _timing.CurTime;
         cover.GunSeenOn = senses.Hostile;
@@ -271,9 +273,33 @@ public sealed partial class MobCoverSystem : EntitySystem
         return left <= 0f ? 0f : danger.Count * left;
     }
 
+    /// <summary>Adds a path cost to every tile of each block where a mob died lately, fading with time.</summary>
+    public void AddDeathCosts(Dictionary<(EntityUid Grid, Vector2i Tile), float> into, float perDeath, float cap,
+        TimeSpan memory)
+    {
+        var now = _timing.CurTime;
+        foreach (var ((grid, block), danger) in _danger)
+        {
+            var left = 1f - (float) ((now - danger.At) / memory);
+            if (left <= 0f)
+                continue;
+
+            var cost = MathF.Min(cap, perDeath * danger.Count * left);
+            for (var x = 0; x < BlockSize; x++)
+            {
+                for (var y = 0; y < BlockSize; y++)
+                {
+                    var key = (grid, new Vector2i(block.X * BlockSize + x, block.Y * BlockSize + y));
+                    into[key] = into.GetValueOrDefault(key) + cost;
+                }
+            }
+        }
+    }
+
     private static Vector2i Block(Vector2i tile)
     {
-        return new Vector2i((int) MathF.Floor(tile.X / 3f), (int) MathF.Floor(tile.Y / 3f));
+        return new Vector2i((int) MathF.Floor(tile.X / (float) BlockSize),
+            (int) MathF.Floor(tile.Y / (float) BlockSize));
     }
 
     private void OnRoundRestart(RoundRestartCleanupEvent args)

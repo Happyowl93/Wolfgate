@@ -103,6 +103,13 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                         // TODO: Early out if existing plan is better and save lots of time.
                         // my brain is not working rn AAA
 
+                        // WOLFGATE(Numob) START: opt-in, stop planning once the plan is the running one again
+                        if (_branchTraversal != null
+                            && _blackboard.ContainsKey(Content.Server._WG.Numob.NumobSystem.PlanEarlyExitKey)
+                            && WgSameBranch(decompHistory, _branchTraversal))
+                            return null;
+                        // WOLFGATE END
+
                         primitiveCount = 0;
                         // Reset method traversal
                         btrIndex = 0;
@@ -250,6 +257,24 @@ public sealed class HTNPlanJob : Job<HTNPlan>
         blackboard = lastDecomp.Blackboard;
         tasksToProcess.Enqueue(lastDecomp.CompoundTask);
     }
+
+    // WOLFGATE(Numob) START: whether the branches taken so far are exactly the running plan's
+    private static bool WgSameBranch(Stack<DecompositionState> history, List<int> running)
+    {
+        if (history.Count != running.Count)
+            return false;
+
+        // The stack hands out the newest decomposition first.
+        var index = history.Count;
+        foreach (var state in history)
+        {
+            if (state.BranchTraversal != running[--index])
+                return false;
+        }
+
+        return true;
+    }
+    // WOLFGATE END
 
     /// <summary>
     /// Stores the state of an HTN Plan while planning it. This is so we can rollback if a particular branch is unsuitable.

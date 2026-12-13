@@ -237,6 +237,30 @@
 - type: htnCompound
   id: WGNumobClosingCompound
   branches:
+    - preconditions:
+        - !type:MobAidPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindAidOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: PatientCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTreatOperator
+
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobDutyCompound
@@ -541,6 +565,52 @@
         - !type:HTNCompoundTask
           task: WGNumobSearchCompound
 
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindRestockOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobStowSpareOperator
+
+    - preconditions:
+        - !type:MobRefillPrecondition
+          calm: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindAmmoOperator
+            refill: true
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobRefillOperator
+
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindLootOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: LootCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobLootOperator
+
     - preconditions:
         - !type:MobDormantPrecondition
           returning: true
@@ -657,6 +727,8 @@
         - !type:MobSquadOrderPrecondition
           kind: Suppress
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Low
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
@@ -1259,8 +1331,8 @@
         - !type:HTNPrimitiveTask
           operator: !type:RotateToTargetOperator
 
-        - !type:HTNCompoundTask
-          task: WGNumobShortWaitCompound
+        - !type:HTNPrimitiveTask
+          operator: !type:MobStandOperator
 
 # Find a route away from danger and run.
 - type: htnCompound
@@ -1408,6 +1480,8 @@
     - preconditions:
         - !type:MobTargetVisiblePrecondition
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Plenty
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
@@ -1540,7 +1614,7 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
+          operator: !type:MobFidgetOperator
             key: IdleTime
           preconditions:
             - !type:KeyExistsPrecondition
@@ -1556,6 +1630,39 @@
         - !type:PulledPrecondition
           isPulled: false
         - !type:MobHauntPrecondition
+        - !type:MobRoutinePrecondition
+          noRoutine: false
+          activities:
+          - Rest
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickHauntOperator
+            rest: true
+            step: 0.4
+            samples: 3
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+            rangeKey: MovementRangeClose
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobUseSpotOperator
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFidgetOperator
+            key: IdleTime
+
+    - preconditions:
+        - !type:BuckledPrecondition
+          isBuckled: false
+        - !type:PulledPrecondition
+          isPulled: false
+        - !type:MobHauntPrecondition
+        - !type:MobRoutinePrecondition
+          activities:
+          - Spots
+          - Rest
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobPickHauntOperator
@@ -1572,17 +1679,10 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: IdleTime
-            minAmount: 15
-            maxAmount: 40
-
+          operator: !type:MobUseSpotOperator
         - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
+          operator: !type:MobFidgetOperator
             key: IdleTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: IdleTime
 
     - preconditions:
         - !type:BuckledPrecondition
@@ -1592,6 +1692,8 @@
         - !type:MobHasComponentPrecondition
           components:
             - type: MobPatrol
+        - !type:MobRoutinePrecondition
+          activities: [ Patrol ]
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobPickPatrolOperator
@@ -1608,7 +1710,7 @@
             maxAmount: 8
 
         - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
+          operator: !type:MobFidgetOperator
             key: IdleTime
           preconditions:
             - !type:KeyExistsPrecondition
@@ -1640,7 +1742,7 @@
             maxKey: MaximumIdleTime
 
         - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
+          operator: !type:MobFidgetOperator
             key: IdleTime
           preconditions:
             - !type:KeyExistsPrecondition
@@ -1666,6 +1768,8 @@
     - preconditions:
         - !type:MobTargetHiddenPrecondition
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Plenty
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
@@ -1704,6 +1808,8 @@
     - preconditions:
         - !type:MobTargetVisiblePrecondition
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Low
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator

@@ -43,6 +43,7 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var own = TransformSystem.GetMapCoordinates(owner, xform);
@@ -59,6 +60,7 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
 
         for (var i = 0; i < Samples; i++)
         {
+            Ai.Tally(NumobStat.Paths);
             var path = await Pathfinding.GetRandomPath(owner, 0f, cancelToken, limit, Pathfinding.GetFlags(blackboard) & ~PathFlags.Interact);
             if (path.Result != PathResult.Path || path.Path.Count == 0)
                 continue;

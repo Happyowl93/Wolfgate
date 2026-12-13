@@ -1,0 +1,12 @@
+cmd-numobcrew-desc = Sets up a ship crew playtest: a crewed ship to board with a kitted ship for you, or two crewed ships that attack each other.
+cmd-numobcrew-help = Usage: numobcrew board [vessel] [your vessel] [crew profile] [warn|ignore|hostile], numobcrew fight [vessel A] [vessel B] [profile A] [profile B], numobcrew clear. Arguments after the subcommand go in any order.
+cmd-numobcrew-hint-sub = <board, fight or clear>
+cmd-numobcrew-hint-arg = <vessel, crew profile or boarding rule>
+cmd-numobcrew-bad-arg = "{$arg}" is not a vessel, a crew profile or a boarding rule.
+cmd-numobcrew-no-ship = Could not load the ship for vessel "{$vessel}".
+cmd-numobcrew-crew-short = Crew {$group} did not spawn in full.
+cmd-numobcrew-ship = Crew {$group}: grid {$grid}, {$count} aboard, brain {$brain}.
+cmd-numobcrew-kit-missing = Left out of the kit, no such prototype: {$items}.
+cmd-numobcrew-board-done = Done. Your ship is grid {$ship}, the kit crate is beside you. The ship to board is grid {$target}.
+cmd-numobcrew-fight-done = Done. Grids {$a} and {$b} have orders to attack each other.
+cmd-numobcrew-cleared = Removed {$crew} crew and {$ships} ships. {$kept} ships with a player aboard were left.

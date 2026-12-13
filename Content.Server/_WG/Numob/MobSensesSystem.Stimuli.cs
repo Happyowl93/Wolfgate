@@ -16,6 +16,14 @@ public sealed partial class MobSensesSystem
         if (!_ai.Running || !args.DamageIncreased)
             return;
 
+        ent.Comp.Resting = false;
+        if (_ai.Tracing && args.DamageDelta != null)
+        {
+            EntityUid? dealer = args.Origin is { } source ? _ai.Attacker(source) : null;
+            var ally = dealer is { } other && other != ent.Owner && Exists(other) && _ai.IsAlly(ent.Owner, other);
+            _ai.TraceHurt(ent, dealer, args.DamageDelta, ally);
+        }
+
         if (!_ai.TryAttacker(ent.Owner, args.Origin, out var origin))
         {
             HurtBySurroundings(ent, args.DamageDelta);
@@ -84,6 +92,7 @@ public sealed partial class MobSensesSystem
 
         if (HasComp<NumobComponent>(user))
         {
+            _ai.Tally(NumobStat.Shots);
             var fired = new MobFiredEvent();
             RaiseLocalEvent(user, ref fired);
         }
@@ -98,6 +107,8 @@ public sealed partial class MobSensesSystem
         if (!HasComp<MobStateComponent>(user) || !_heardShooters.Add(user))
             return;
 
+        if (!quiet)
+            _wary.HeardShot(user);
         Hear(_transform.GetMapCoordinates(user), user, quiet ? QuietSound : GunshotSound, !quiet);
     }
 

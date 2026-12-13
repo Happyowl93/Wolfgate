@@ -1,3 +1,5 @@
+using Robust.Shared.Prototypes;
+
 namespace Content.Server._WG.Numob;
 
 /// <summary>
@@ -56,9 +58,19 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float RouteBelow = 0.35f;
 
-    /// <summary>Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.</summary>
+    /// <summary>
+    /// Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.
+    /// </summary>
     [DataField]
     public float SurrenderShare = 0.5f;
+
+    /// <summary>Whether a retreat needs a member with a loaded ranged weapon to cover it.</summary>
+    [DataField]
+    public bool RetreatNeedsGuns = true;
+
+    /// <summary>How long a calm squad takes to notice a member that died with no ally near. Zero for never.</summary>
+    [DataField]
+    public TimeSpan MissingDelay = TimeSpan.FromSeconds(30);
 
     /// <summary>Squad confidence at which a retreat ends.</summary>
     [DataField]
@@ -171,7 +183,27 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float GunWeight = 0.2f;
 
-    /// <summary>Squad confidence added while the squad has a leader (<see cref="MobSquadGroup.Leader"/>).</summary>
+    /// <summary>How much of a gun a member low on ammo counts as in the squad's confidence.</summary>
+    [DataField]
+    public float LowAmmoGun = 0.75f;
+
+    /// <summary>How much of a gun a member on its last rounds counts as in the squad's confidence.</summary>
+    [DataField]
+    public float LastAmmoGun = 0.4f;
+
+    /// <summary>Time after a squad loses its leader before a member takes over and the leader bonus returns.</summary>
+    [DataField]
+    public TimeSpan Succession;
+
+    /// <summary>Optional trait supplying the elected leader's morale settings.</summary>
+    [DataField]
+    public ProtoId<MobTraitPrototype>? LeaderTrait;
+
+    /// <summary>The fewest members a squad needs to elect a leader.</summary>
+    [DataField]
+    public int ElectMinSize = 1;
+
+    /// <summary>Squad confidence added while a leader is alive.</summary>
     [DataField]
     public float LeaderBonus = 0.1f;
 

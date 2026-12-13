@@ -1,3 +1,5 @@
+using Robust.Shared.Physics.Components;
+using System.Numerics;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.Damage;
 using Content.Shared.Examine;
@@ -43,6 +45,8 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCommsSystem _comms = default!;
     [Dependency] private MobGroupSystem _groups = default!;
+    [Dependency] private MobDormantSystem _dormant = default!;
+    [Dependency] private MobPatrolSystem _patrol = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobWarySystem _wary = default!;
@@ -108,6 +112,9 @@ public sealed partial class MobSensesSystem : EntitySystem
     private float _hearingRange;
     private const int LeadSteps = 2;
     private const float MaxAllySpeed = 6f;
+    private const int SampleGap = 3;
+    private const float FirstStep = 0.5f;
+    private const float SamePlace = 0.5f;
     private TimeSpan _heardShootersUntil;
 
     public override void Initialize()
@@ -364,7 +371,7 @@ public sealed partial class MobSensesSystem : EntitySystem
     }
 
     /// <summary>Whether the entity is alive, conscious and hasn't surrendered, so a mob still fights it.</summary>
-    public bool IsFighting(EntityUid uid)
+    public bool IsFighting(EntityUid uid, bool spare = true)
     {
         if (!HasComp<MobStateComponent>(uid))
         {
@@ -376,7 +383,13 @@ public sealed partial class MobSensesSystem : EntitySystem
         return _mobState.IsAlive(uid)
             && !(TryComp<WolfmedConsciousnessComponent>(uid, out var consciousness)
                 && consciousness.State != WolfmedConsciousness.Up)
-            && !(TryComp<MobMoraleComponent>(uid, out var morale) && morale.State == MobMoraleState.Surrender);
+            && !(spare && TryComp<MobMoraleComponent>(uid, out var morale) && morale.State == MobMoraleState.Surrender);
+    }
+
+    /// <summary>Whether the mob leaves a hostile that has surrendered alone.</summary>
+    public bool SparesSurrendered(EntityUid uid)
+    {
+        return !TryComp<MobSensesComponent>(uid, out var senses) || senses.SparesSurrendered;
     }
 
     /// <summary>The mob's senses as its last sense pass left them. Reading them changes nothing.</summary>
@@ -469,6 +482,39 @@ public sealed partial class MobSensesSystem : EntitySystem
         }
 
         return null;
+    }
+
+    public bool TryGetHerdHeading(EntityUid uid, out Vector2 heading, out float movingShare)
+    {
+        heading = default;
+        movingShare = 0f;
+        if (!TryComp<MobHerdComponent>(uid, out var herd))
+            return false;
+
+        var count = 0;
+        var moving = 0;
+        _herd.Clear();
+        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(uid), herd.Range, _herd);
+        foreach (var other in _herd)
+        {
+            if (other.Owner == uid || !_mobState.IsAlive(other) || !_faction.IsEntityFriendly(uid, other.Owner))
+                continue;
+
+            count++;
+            if (!TryComp<PhysicsComponent>(other, out var body)
+                || body.LinearVelocity.LengthSquared() < MovingSpeed * MovingSpeed)
+                continue;
+
+            moving++;
+            heading += Vector2.Normalize(body.LinearVelocity);
+        }
+
+        if (moving == 0)
+            return false;
+
+        movingShare = (float) moving / count;
+        heading = heading.LengthSquared() > 0.01f ? Vector2.Normalize(heading) : Vector2.Zero;
+        return true;
     }
 }
 

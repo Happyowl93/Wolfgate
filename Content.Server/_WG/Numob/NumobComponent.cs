@@ -1,4 +1,5 @@
 using Content.Server.NPC.HTN;
+using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Prototypes;
 using System.Numerics;
 
@@ -25,19 +26,21 @@ public sealed partial class NumobComponent : Component
     public ProtoId<HTNCompoundPrototype>? ActiveRoot;
 
     /// <summary>The family whose traits are applied.</summary>
-    [ViewVariables]
+    [DataField]
     public ProtoId<MobFamilyPrototype>? ActiveFamily;
 
     /// <summary>Every trait applied, in the order they were merged.</summary>
-    [ViewVariables]
+    [DataField]
     public List<ProtoId<MobTraitPrototype>> ActiveTraits = new();
 
     /// <summary>Whether the traits' components are on the mob.</summary>
-    [ViewVariables]
+    [DataField]
     public bool TraitsApplied;
 
-    /// <summary>Names of the components the traits added because the mob lacked them, removed with the traits.</summary>
-    [ViewVariables]
+    /// <summary>
+    /// Names of the components the traits added because the mob lacked them, removed with the traits.
+    /// </summary>
+    [DataField]
     public List<string> AddedComponents = new();
 
     /// <summary>
@@ -50,6 +53,10 @@ public sealed partial class NumobComponent : Component
     /// <summary>Whether the mob is alive and active, and so counted in <c>NumobSystem.Count</c>.</summary>
     [ViewVariables]
     public bool Live;
+
+    [ViewVariables] public float Toughness = 1f;
+    public HTNPlanJob? SeenJob;
+    public HTNPlan? SeenPlan;
 
     /// <summary>Whether numob set the HTN vision ranges; the two below are put back when it stops.</summary>
     [ViewVariables]
@@ -157,4 +164,23 @@ public enum MobDecisionKind : byte
     HiveSend,
     HiveWithdraw,
     HiveScout,
+    Found,
+    MeleeGuard,
+    MeleeParry,
+    MeleeStepBack,
+    MeleeDodge,
+    MeleeClash,
+    MeleePunish,
+    MeleeFeint,
+    MeleeRest,
+    HeavyHurt,
+    HeavyStopped,
+    HeavyWhiffed,
+    HeavyDropped,
+    HeavyBroken,
+    HeavyLapsed,
+    PullBackStay,
+    PullBackReturn,
+    LeaderElected,
+    Aid,
 }

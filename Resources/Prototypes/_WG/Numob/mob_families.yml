@@ -28,6 +28,78 @@
   - Leader
 
 - type: mobFamily
+  id: MercenaryBosses
+  desc: Mercenary captains. They fight like their soldiers and lead the squad.
+  priority: 101
+  parents:
+  - MobMercenaryCaptain
+  convert: true
+  traits:
+  - Humanoid
+  - MeleeTrained
+  - Soldier
+  - SoldierMorale
+  - RealWeaponsMercenary
+  - Radio
+  - SoldierBarks
+  - Leader
+
+- type: mobFamily
+  id: ExplorerBosses
+  desc: Explorer bosses. They fight like their prospectors and lead the squad.
+  priority: 101
+  parents:
+  - MobExplorerBoss
+  convert: true
+  traits:
+  - Humanoid
+  - MeleeTrained
+  - Soldier
+  - SoldierMorale
+  - RealWeaponsExplorer
+  - Radio
+  - SoldierBarks
+  - Leader
+
+- type: mobFamily
+  id: MercenaryMedics
+  desc: Mercenary paramedics. They fight like their soldiers, carry a defibrillator and go to a downed ally first.
+  priority: 51
+  parents:
+  - MobMercenarySpecialistMedic
+  convert: true
+  traits:
+  - Humanoid
+  - MeleeTrained
+  - Soldier
+  - SoldierMorale
+  - RealWeaponsMercenary
+  - Radio
+  - SoldierBarks
+  - Medic
+
+- type: mobFamily
+  id: SyndicateMedics
+  desc: Syndicate naval medics. They fight like their crew, carry a defibrillator and go to a downed ally first.
+  priority: 51
+  parents:
+  - MobSyndicateNavalMedicA
+  - MobSyndicateNavalMedicB
+  - MobSyndicateNavalMedicC
+  - MobSyndicateNavalMedicD
+  - MobSyndicateNavalMedicVoid
+  convert: true
+  traits:
+  - Humanoid
+  - MeleeDuelist
+  - Soldier
+  - SoldierMorale
+  - RealWeaponsSyndicate
+  - Radio
+  - SoldierBarks
+  - Medic
+
+- type: mobFamily
   id: Companions
   desc: Station pets. Left on their original root task.
   priority: 70
@@ -113,6 +185,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeTrained
   - Soldier
   - SoldierMorale
   - SoldierBarks
@@ -126,6 +199,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeDuelist
   - Fanatic
   - SoldierBarks
 
@@ -138,6 +212,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeTrained
   - Soldier
   - SoldierMorale
   - RealWeaponsMercenary
@@ -153,11 +228,13 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeTrained
   - Soldier
   - SoldierMorale
   - RealWeaponsExplorer
   - Radio
   - SoldierBarks
+  - Warn
 
 - type: mobFamily
   id: Syndicate
@@ -168,6 +245,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeDuelist
   - Soldier
   - SoldierMorale
   - RealWeaponsSyndicate
@@ -183,6 +261,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeTrained
   - Soldier
   - SoldierMorale
   - RealWeapons
@@ -198,6 +277,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeDuelist
   - Soldier
   - SoldierMorale
   - RealWeapons
@@ -213,9 +293,11 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeBrawler
   - Raider
   - RealWeaponsPunk
   - PunkBarks
+  - Warn
 
 - type: mobFamily
   id: Squatters
@@ -227,6 +309,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeBrawler
   - Raider
   - SoldierBarks
 
@@ -239,6 +322,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeTrained
   - Fanatic
   - RealWeaponsCult
   - SoldierBarks
@@ -273,6 +357,9 @@
   priority: 75
   factions:
   - Zombie
+  # Wreck zombies are in SimpleHostile, which Wildlife would take.
+  parents:
+  - WGWreckZombieBase
   convert: true
   traits:
   - Undead
@@ -379,6 +466,7 @@
   convert: true
   traits:
   - Humanoid
+  - MeleeBrawler
   - Raider
   - SoldierBarks
 
@@ -468,6 +556,7 @@
     - HumanoidAppearance
   traits:
   - Humanoid
+  - MeleeTrained
   - Soldier
   - SoldierMorale
   - SoldierBarks

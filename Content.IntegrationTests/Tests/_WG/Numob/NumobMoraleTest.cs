@@ -49,9 +49,16 @@ public sealed class NumobMoraleTest
             Assert.That(comp.Morale, Is.LessThan(hurt - 0.1f), "an ally dying beside it did not lower morale");
 
             // The levels of a more brittle mob, just above where its morale stands.
-            comp.FleeBelow = comp.Morale + 0.05f;
+            var senses = entMan.GetComponent<MobSensesComponent>(mob);
+            senses.Hostile = entMan.SpawnEntity("MobHuman", NumobTestKit.Tile(map, 6, 2));
+            senses.HostileVisible = false;
+            senses.HostileDistance = 4f;
+            // A nonpositive threshold disables fleeing even when losses drive morale below zero.
+            comp.FleeBelow = System.MathF.Max(0.01f, comp.Morale + 0.05f);
             Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Flee), "below its flee level it did not flee");
             comp.SurrenderBelow = comp.Morale + 0.05f;
+            Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Flee), "it surrendered to someone out of sight");
+            senses.HostileVisible = true;
             Assert.That(morale.Reassess(mob), Is.EqualTo(MobMoraleState.Surrender), "below its surrender level it did not give up");
         });
 

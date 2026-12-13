@@ -23,7 +23,9 @@ public sealed partial class MobMoraleIconSystem : EntitySystem
     private static readonly SpriteSpecifier.Rsi SurrenderFigure =
         new(new ResPath("/Textures/_WG/Numob/surrender_figure.rsi"), "surrender");
 
-    /// <summary>Where the surrender figure sits from the mob's centre, in tiles: beside the head, clear of barks.</summary>
+    /// <summary>
+    /// Where the surrender figure sits from the mob's centre, in tiles: beside the head, clear of barks.
+    /// </summary>
     private static readonly Vector2 SurrenderOffset = new(0.65f, 0.45f);
 
     /// <summary>Draw scale of the 32 px surrender figure.</summary>

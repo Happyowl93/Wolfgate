@@ -43,6 +43,7 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var senses = EntManager.GetComponent<MobSensesComponent>(owner);
         if (Step <= 0f
@@ -99,6 +100,7 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
                     continue;
 
                 var target = Ai.ToGridCoordinates(point);
+                Ai.Tally(NumobStat.Paths);
                 var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
                 if (cancelToken.IsCancellationRequested)
                     return (false, null);

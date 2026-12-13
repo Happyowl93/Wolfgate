@@ -120,6 +120,7 @@ namespace Content.Client.Entry
             _prototypeManager.RegisterIgnore("mobWeaponKit");
             _prototypeManager.RegisterIgnore("mobHazardSet");
             _prototypeManager.RegisterIgnore("mobPlaceKind");
+            _prototypeManager.RegisterIgnore("mobDifficultyTier");
             // WOLFGATE END
             _prototypeManager.RegisterIgnore("gameMap");
             _prototypeManager.RegisterIgnore("gameMapPool");

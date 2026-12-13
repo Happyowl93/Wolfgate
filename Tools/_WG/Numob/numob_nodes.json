@@ -34,6 +34,7 @@
     "ActiveHand",
     "ActiveHandFree",
     "AggroVisionRadius",
+    "AidDoAfter",
     "BufferRange",
     "CanMove",
     "ChaseRange",
@@ -45,6 +46,7 @@
     "DirectMoveTarget",
     "ErrandTarget",
     "ErrandTargetCoordinates",
+    "FidgetTime",
     "FireMoveTimer",
     "FollowCloseRange",
     "FollowRange",
@@ -63,6 +65,8 @@
     "JobDestination",
     "KiteApproachRange",
     "KiteRange",
+    "LootCoordinates",
+    "LootTarget",
     "MaximumIdleTime",
     "Meal",
     "MedibotInjectRange",
@@ -85,12 +89,14 @@
     "NavSmash",
     "Owner",
     "OwnerCoordinates",
+    "Patient",
+    "PatientCoordinates",
     "Place",
     "PlaceCoordinates",
     "RallyRange",
     "RangeKey",
     "RangedRange",
-    "RefillTimer",
+    "RefillDoAfter",
     "RotateSpeed",
     "RotateTarget",
     "Seat",
@@ -102,6 +108,7 @@
     "SoundTargetInLOS",
     "StandFireTimer",
     "TacticalCoordinates",
+    "TakeWait",
     "Target",
     "TargetCoordinates",
     "UtilityTarget",
@@ -1179,6 +1186,16 @@
       "keys": [],
       "requires": []
     },
+    "MobAidPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobAidPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobAid"
+      ]
+    },
     "MobAlertLevelPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobAlertLevelPrecondition",
@@ -1215,6 +1232,34 @@
       "requires": [
         "MobSenses"
       ]
+    },
+    "MobAmmoPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobAmmoPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "worst",
+          "member": "Worst",
+          "type": "enum",
+          "values": [
+            "Plenty",
+            "Low",
+            "Last",
+            "Dry"
+          ],
+          "required": true,
+          "default": "Plenty"
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
     },
     "MobArriveOperator": {
       "kind": "operator",
@@ -1618,6 +1663,113 @@
         }
       ]
     },
+    "MobFidgetOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFidgetOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        {
+          "name": "turnKey",
+          "member": "TurnKey",
+          "type": "string",
+          "default": "FidgetTime"
+        },
+        {
+          "name": "gapMin",
+          "member": "GapMin",
+          "type": "float",
+          "default": 4
+        },
+        {
+          "name": "gapMax",
+          "member": "GapMax",
+          "type": "float",
+          "default": 10
+        },
+        {
+          "name": "allyRange",
+          "member": "AllyRange",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "turnChance",
+          "member": "TurnChance",
+          "type": "float",
+          "default": 0.6
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "turnKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
+    "MobFindAidOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindAidOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "patientKey",
+          "member": "PatientKey",
+          "type": "string",
+          "default": "Patient"
+        },
+        {
+          "name": "patientCoordinatesKey",
+          "member": "PatientCoordinatesKey",
+          "type": "string",
+          "default": "PatientCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        },
+        {
+          "field": "patientKey",
+          "role": "write"
+        },
+        {
+          "field": "patientCoordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
+    },
     "MobFindAmmoOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindAmmoOperator",
@@ -1868,7 +2020,16 @@
             "Rout",
             "LastStand",
             "Surrendered",
-            "Radio"
+            "Radio",
+            "LowAmmo",
+            "Suspect",
+            "TargetDown",
+            "TargetReloading",
+            "TargetDry",
+            "TargetFled",
+            "Idle",
+            "Missing",
+            "Warn"
           ],
           "default": null
         }
@@ -2097,6 +2258,44 @@
         }
       ]
     },
+    "MobFindLootOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindLootOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "LootTarget"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "LootCoordinates"
+        },
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 1.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobLoot"
+      ]
+    },
     "MobFindPlaceOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindPlaceOperator",
@@ -2173,6 +2372,38 @@
         }
       ],
       "requires": []
+    },
+    "MobFindRestockOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindRestockOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobInventory"
+      ]
     },
     "MobFindSeatOperator": {
       "kind": "operator",
@@ -2508,7 +2739,26 @@
             "Responding",
             "HiveSend",
             "HiveWithdraw",
-            "HiveScout"
+            "HiveScout",
+            "Found",
+            "MeleeGuard",
+            "MeleeParry",
+            "MeleeStepBack",
+            "MeleeDodge",
+            "MeleeClash",
+            "MeleePunish",
+            "MeleeFeint",
+            "MeleeRest",
+            "HeavyHurt",
+            "HeavyStopped",
+            "HeavyWhiffed",
+            "HeavyDropped",
+            "HeavyBroken",
+            "HeavyLapsed",
+            "PullBackStay",
+            "PullBackReturn",
+            "LeaderElected",
+            "Aid"
           ],
           "default": "None"
         },
@@ -3124,6 +3374,28 @@
       "requires": [
         "MobSearch",
         "MobSenses"
+      ]
+    },
+    "MobLootOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobLootOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "LootTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobLoot"
       ]
     },
     "MobLurkPrecondition": {
@@ -3852,6 +4124,12 @@
           "default": "MovementPathfind"
         },
         {
+          "name": "rest",
+          "member": "Rest",
+          "type": "bool",
+          "default": false
+        },
+        {
           "name": "samples",
           "member": "Samples",
           "type": "int",
@@ -3862,12 +4140,6 @@
           "member": "Step",
           "type": "float",
           "default": 0
-        },
-        {
-          "name": "claimTime",
-          "member": "ClaimTime",
-          "type": "timespan",
-          "default": 180
         },
         {
           "name": "rotateKey",
@@ -4157,6 +4429,18 @@
           "member": "PathfindKey",
           "type": "string",
           "default": "MovementPathfind"
+        },
+        {
+          "name": "samples",
+          "member": "Samples",
+          "type": "int",
+          "default": 6
+        },
+        {
+          "name": "limit",
+          "member": "Limit",
+          "type": "int",
+          "default": 200
         }
       ],
       "keys": [
@@ -4494,16 +4778,10 @@
           "default": "Item"
         },
         {
-          "name": "timerKey",
-          "member": "TimerKey",
+          "name": "doAfterKey",
+          "member": "DoAfterKey",
           "type": "string",
-          "default": "RefillTimer"
-        },
-        {
-          "name": "delay",
-          "member": "Delay",
-          "type": "float",
-          "default": 0.2
+          "default": "RefillDoAfter"
         }
       ],
       "keys": [
@@ -4512,7 +4790,7 @@
           "role": "read"
         },
         {
-          "field": "timerKey",
+          "field": "doAfterKey",
           "role": "read"
         }
       ],
@@ -4524,7 +4802,14 @@
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobRefillPrecondition",
       "numob": true,
-      "fields": [],
+      "fields": [
+        {
+          "name": "calm",
+          "member": "Calm",
+          "type": "bool",
+          "default": false
+        }
+      ],
       "keys": [],
       "requires": []
     },
@@ -4642,6 +4927,35 @@
       "requires": [
         "MobPatrol"
       ]
+    },
+    "MobRoutinePrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobRoutinePrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "activities",
+          "member": "Activities",
+          "type": "list",
+          "item": "enum",
+          "values": [
+            "Spots",
+            "Patrol",
+            "Rest",
+            "Wander"
+          ],
+          "required": true,
+          "default": []
+        },
+        {
+          "name": "noRoutine",
+          "member": "NoRoutine",
+          "type": "bool",
+          "default": true
+        }
+      ],
+      "keys": [],
+      "requires": []
     },
     "MobSearchPrecondition": {
       "kind": "precondition",
@@ -4907,6 +5221,16 @@
         "MobKeepDistance"
       ]
     },
+    "MobStandOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStandOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobPullBack"
+      ]
+    },
     "MobStowGunOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStowGunOperator",
@@ -4914,6 +5238,28 @@
       "fields": [],
       "keys": [],
       "requires": []
+    },
+    "MobStowSpareOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStowSpareOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobInventory"
+      ]
     },
     "MobSuppressOperator": {
       "kind": "operator",
@@ -5085,11 +5431,27 @@
           "member": "RejectAll",
           "type": "timespan",
           "default": 0
+        },
+        {
+          "name": "handsWait",
+          "member": "HandsWait",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "name": "waitKey",
+          "member": "WaitKey",
+          "type": "string",
+          "default": "TakeWait"
         }
       ],
       "keys": [
         {
           "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "waitKey",
           "role": "read"
         }
       ],
@@ -5288,6 +5650,48 @@
         "Numob"
       ]
     },
+    "MobTreatOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobTreatOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "patientKey",
+          "member": "PatientKey",
+          "type": "string",
+          "default": "Patient"
+        },
+        {
+          "name": "doAfterKey",
+          "member": "DoAfterKey",
+          "type": "string",
+          "default": "AidDoAfter"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "patientKey",
+          "role": "read"
+        },
+        {
+          "field": "doAfterKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
+    },
     "MobUnarmedPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobUnarmedPrecondition",
@@ -5441,6 +5845,28 @@
         }
       ],
       "requires": []
+    },
+    "MobUseSpotOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobUseSpotOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "idleKey",
+          "member": "IdleKey",
+          "type": "string",
+          "default": "IdleTime"
+        }
+      ],
+      "keys": [
+        {
+          "field": "idleKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobHaunt"
+      ]
     },
     "MobVendOperator": {
       "kind": "operator",

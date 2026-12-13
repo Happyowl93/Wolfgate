@@ -1,6 +1,10 @@
 using Content.Server._WG.Numob.HTN;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Shared.Hands.Components;
+using Content.Shared.Item;
+using Content.Shared.Wieldable.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 
@@ -40,6 +44,20 @@ public sealed partial class MobTakeItemOperator : MobOperator
     [DataField]
     public TimeSpan RejectAll;
 
+    /// <summary>Seconds the mob waits for its hands to come free for an item that needs both.</summary>
+    [DataField]
+    public float HandsWait = 1f;
+
+    /// <summary>Blackboard key of the time waited so far.</summary>
+    [DataField]
+    public string WaitKey = "TakeWait";
+
+    public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
+    {
+        base.TaskShutdown(blackboard, status);
+        blackboard.Remove<float>(WaitKey);
+    }
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -64,29 +82,71 @@ public sealed partial class MobTakeItemOperator : MobOperator
             if (!carried && !_errands.Free(owner, item))
                 return HTNOperatorStatus.Failed;
 
-            if (!_items.IsFree(owner, item) || !carried && !_interaction.InRangeUnobstructed(owner, item, Reach))
+            var stored = _items.TryGetSupplyPoint(item, out var point);
+            if (!_items.IsFree(owner, item)
+                || !carried && !_interaction.InRangeUnobstructed(owner, stored ? point : item, Reach)
+                || stored && !_items.OpenFor(owner, item))
                 return Reject(owner, item);
 
-            if (Unstow)
+            // An item that needs both hands: the gun goes away first, and the hand it held frees a tick later.
+            if (Unstow && _entManager.TryGetComponent<MultiHandedItemComponent>(item, out var multi))
+            {
+                if (!_entManager.TryGetComponent<HandsComponent>(owner, out var hands)
+                    || hands.Count < multi.HandsNeeded)
+                {
+                    return Reject(owner, item);
+                }
+
+                // Make room for the held equipment before freeing both hands.
+                if (carried || stored)
+                    _inventory.Unstow(item);
+
+                if (!_inventory.PutGunAway(owner))
+                    return Reject(owner, item);
+
+                if (hands.CountFreeHands() < multi.HandsNeeded)
+                {
+                    var waited = blackboard.GetValueOrDefault<float>(WaitKey, _entManager) + frameTime;
+                    blackboard.SetValue(WaitKey, waited);
+                    if (waited < HandsWait)
+                        return HTNOperatorStatus.Continuing;
+
+                    return Reject(owner, item);
+                }
+            }
+            else if (Unstow)
             {
                 _inventory.FreeHand(owner);
-                if (carried)
+                var one = _items.TakeOneOf(owner, item);
+                if (one != item)
+                {
+                    item = one;
+                    blackboard.SetValue(Key, item);
+                }
+                else if (carried || stored)
+                {
                     _inventory.Unstow(item);
+                }
             }
 
             if (!_hands.TryPickupAnyHand(owner, item) || !_hands.IsHolding(owner, item, out hand))
                 return Reject(owner, item);
         }
 
+        _items.ClearSeek(owner, item);
         if (!SetActive)
             return HTNOperatorStatus.Finished;
 
         _hands.TrySetActiveHand(owner, hand.Name);
+        if (_entManager.HasComponent<WieldableComponent>(item))
+            _inventory.Ready(owner, item);
+
         return _hands.GetActiveItem(owner) == item ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 
     private HTNOperatorStatus Reject(EntityUid owner, EntityUid item)
     {
+        _inventory.TakeGunBack(owner);
         if (RejectAll > TimeSpan.Zero)
             _errands.Reject(item, RejectAll);
         else

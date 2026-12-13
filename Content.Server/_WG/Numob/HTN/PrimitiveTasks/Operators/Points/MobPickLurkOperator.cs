@@ -31,6 +31,7 @@ public sealed partial class MobPickLurkOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (Step <= 0f || !_lurk.TryGetTarget(owner, out var threat))
             return (false, null);
@@ -55,6 +56,7 @@ public sealed partial class MobPickLurkOperator : MobPointOperator
                     continue;
 
                 var target = Ai.ToGridCoordinates(point);
+                Ai.Tally(NumobStat.Paths);
                 var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
                 if (cancelToken.IsCancellationRequested)
                     return (false, null);

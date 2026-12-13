@@ -1,3 +1,5 @@
+using Content.Shared.Clothing.Components;
+using Robust.Shared.Random;
 using System.Linq;
 using Content.Server.Spawners.Components;
 using Content.Server.Storage.Components;
@@ -166,6 +168,34 @@ public sealed partial class MobInventorySystem
             if (!TryStow(sidearm, _bags.Count - 1))
                 Del(sidearm);
         }
+
+        foreach (var supply in ent.Comp.Supplies)
+        {
+            for (var i = 0; i < supply.Amount; i++)
+            {
+                if (!_random.Prob(supply.Chance))
+                    continue;
+
+                var item = Spawn(supply.Id, coordinates);
+                if (!TryStow(item, 0))
+                    Del(item);
+            }
+        }
+
+        foreach (var supply in ent.Comp.ExtraSupplies)
+        {
+            for (var i = 0; i < supply.Amount; i++)
+            {
+                if (!_random.Prob(supply.Chance))
+                    continue;
+
+                var item = Spawn(supply.Id, coordinates);
+                if (!TryStow(item, 0))
+                    Del(item);
+            }
+        }
+
+        CollectInhand(ent, coordinates);
 
         if (weapon == null)
             return;
@@ -527,5 +557,34 @@ public sealed partial class MobInventorySystem
         }
 
         ent.Comp.Overflow.Clear();
+    }
+
+    private void CollectInhand(Entity<MobInventoryComponent> ent, EntityCoordinates coordinates)
+    {
+        if (!TryComp<LoadoutComponent>(ent, out var loadout) || loadout.StartingGear == null)
+            return;
+
+        _inhand.Clear();
+        foreach (var id in loadout.StartingGear)
+        {
+            if (!_proto.TryIndex(id, out var gear))
+                continue;
+
+            foreach (var item in gear.Inhand)
+            {
+                _inhand.Add(item);
+            }
+        }
+
+        if (_inhand.Count == 0)
+            return;
+
+        _dropped.Clear();
+        _lookup.GetEntitiesInRange(coordinates, InhandRange, _dropped, LookupFlags.Uncontained);
+        foreach (var item in _dropped)
+        {
+            if (MetaData(item).EntityPrototype is { } proto && _inhand.Contains(proto.ID) && !TryStow(item, 0))
+                _hands.TryPickupAnyHand(ent, item, false, animate: false);
+        }
     }
 }

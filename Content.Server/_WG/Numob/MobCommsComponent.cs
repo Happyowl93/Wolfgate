@@ -14,7 +14,9 @@ public sealed partial class MobCommsComponent : Component
     [DataField]
     public float Range = 80f;
 
-    /// <summary>Seconds from the sighting to the report landing. The report is lost if the caller stops fighting.</summary>
+    /// <summary>
+    /// Seconds from the sighting to the report landing. The report is lost if the caller stops fighting.
+    /// </summary>
     [DataField]
     public TimeSpan Delay = TimeSpan.FromSeconds(1.5);
 
@@ -62,10 +64,10 @@ public sealed partial class MobCommsComponent : Component
 /// <summary>How a mob's report travels.</summary>
 public enum MobCommsKind : byte
 {
-    /// <summary>Across grids on the same map, after a delay, with a bark. Jammers block it.</summary>
+    /// <summary>Across grids on the same map, with a bark and a sound.</summary>
     Radio,
 
-    /// <summary>Only on the caller's grid, at once and silent.</summary>
+    /// <summary>Only on the caller's grid, silent.</summary>
     Hivemind,
 }
 

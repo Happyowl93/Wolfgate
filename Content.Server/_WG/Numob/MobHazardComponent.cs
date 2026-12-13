@@ -15,6 +15,14 @@ public sealed partial class MobHazardComponent : Component
     [DataField]
     public List<ProtoId<DamageTypePrototype>> HurtTypes = new() { "Shock", "Caustic", "Radiation" };
 
+    /// <summary>Whether the mob knows a primed explosive for what it is and gets out of its reach.</summary>
+    [DataField]
+    public bool Explosives;
+
+    /// <summary>How far from a primed explosive that lies loose the mob counts tiles as hazards.</summary>
+    [DataField]
+    public float BlastRange = 3.5f;
+
     /// <summary>Seconds a mob keeps escaping after it was last hurt by its surroundings.</summary>
     [DataField]
     public TimeSpan HurtMemory = TimeSpan.FromSeconds(2);

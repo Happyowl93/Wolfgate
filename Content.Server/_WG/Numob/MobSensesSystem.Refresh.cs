@@ -49,7 +49,7 @@ public sealed partial class MobSensesSystem
         TimeSpan now)
     {
         var rules = HasComp<MobRulesComponent>(uid);
-        if (relations == null && !rules)
+        if (relations == null && !rules && !HasComp<MobWaryComponent>(uid))
             return;
 
         _verdicts.Clear();
@@ -108,6 +108,10 @@ public sealed partial class MobSensesSystem
                     verdict = MobVerdict.Ignore;
                 break;
         }
+
+        if (verdict == MobVerdict.Engage && TryComp<MobWaryComponent>(uid, out var wary)
+            && _wary.HoldsOff(wary, target))
+            verdict = MobVerdict.Hold;
 
         if (rules && verdict != MobVerdict.Ignore)
         {
@@ -258,7 +262,15 @@ public sealed partial class MobSensesSystem
             return;
 
         _firstSeen.Clear();
-        var vision = Vision(uid);
+        if (senses.Resting && senses.RestWakeAt != TimeSpan.Zero && now >= senses.RestWakeAt)
+        {
+            senses.Resting = false;
+            SetAlert(uid, senses, senses.RestWakeOrigin, now, MobAlertKind.Loud, true);
+        }
+
+        var vision = senses.Resting ? 0f : Vision(uid);
+        if (now >= senses.NextFind && !senses.Resting)
+            Find((uid, senses), own, vision, now);
         var previous = senses.Hostile;
         var threat = now < senses.ThreatUntil ? senses.Threat : null;
         var known = senses.Known;
@@ -347,9 +359,18 @@ public sealed partial class MobSensesSystem
                 && Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled >= senses.RushSpeed)
             {
                 if (now >= senses.RushedUntil)
-                    _bark.TryBark(uid, MobBarkKind.Rushed);
+                    _bark.TryBark(uid, MobBarkKind.Rushed, target: hostile);
 
                 senses.RushedUntil = now + senses.RushHold;
+            }
+
+            if (hostile == previous && now >= senses.FledUntil && sampled > 0f
+                && sampled <= senses.SenseInterval.TotalSeconds * 3 && distance >= senses.FledRange
+                && toSelf.LengthSquared() > 0.0001f
+                && Vector2.Dot(local - entry.RushSample, Vector2.Normalize(toSelf)) / sampled <= -senses.FledSpeed)
+            {
+                senses.FledUntil = now + senses.FledHold;
+                _bark.TryBark(uid, MobBarkKind.TargetFled, target: hostile);
             }
 
             entry.RushSample = local;
@@ -370,7 +391,7 @@ public sealed partial class MobSensesSystem
             var entry = known[i];
             var position = _ai.ToMap(entry.Position);
             entry.Distance = position.MapId == own.MapId ? (position.Position - own.Position).Length() : float.MaxValue;
-            var alive = IsFighting(entry.Uid);
+            var alive = IsFighting(entry.Uid, senses.SparesSurrendered);
             var gone = entry.Uid != threat
                 && (now >= entry.KnownUntil
                     || position.MapId != own.MapId
@@ -490,7 +511,13 @@ public sealed partial class MobSensesSystem
                 + (entry.Visible ? senses.VisibleWeight : 0f)
                 + senses.DamageWeight * MathF.Min(1f, entry.Damage / senses.DamageScale)
                 - senses.CrowdWeight * _crowd.GetValueOrDefault(entry.Uid)
-                + (entry.Uid == previous ? senses.StickWeight : 0f);
+                + (entry.Uid == previous ? senses.StickWeight : 0f)
+                + (entry.Weapon switch
+                {
+                    MobThreatWeapon.Gun => senses.ArmedWeight,
+                    MobThreatWeapon.Melee => senses.ArmedWeight / 2f,
+                    _ => 0f,
+                });
         }
 
         known.Sort(static (a, b) => b.Score.CompareTo(a.Score));
@@ -509,7 +536,7 @@ public sealed partial class MobSensesSystem
         if (best.Visible)
         {
             if (previous == null || senses.LostCalled)
-                _bark.TryBark(uid, MobBarkKind.Contact);
+                _bark.TryBark(uid, MobBarkKind.Contact, target: best.Uid);
 
             if (previous == null)
                 senses.CalloutAt = now + TimeSpan.FromSeconds(_random.NextFloat(senses.CalloutDelayMin, senses.CalloutDelayMax));
@@ -519,7 +546,8 @@ public sealed partial class MobSensesSystem
         else if (!senses.LostCalled && best.Uid == previous && now - best.LastSeen > senses.LostGap)
         {
             senses.LostCalled = true;
-            _bark.TryBark(uid, MobBarkKind.Lost);
+            senses.TenseUntil = now + senses.TenseTime;
+            _bark.TryBark(uid, MobBarkKind.Lost, target: best.Uid);
         }
 
         UpdateVisibilityRethink(uid, senses, best, previous, now);
@@ -704,7 +732,7 @@ public sealed partial class MobSensesSystem
         _sightOrder.Clear();
         foreach (var hostile in _hostiles)
         {
-            if (_passSight.ContainsKey(hostile) || !IsFighting(hostile))
+            if (_passSight.ContainsKey(hostile) || !IsFighting(hostile, senses.SparesSurrendered))
                 continue;
 
             var position = _transform.GetMapCoordinates(hostile);

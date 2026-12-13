@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.Server._WG.Numob;
 using Content.Shared.Damage;
@@ -114,6 +115,48 @@ public sealed class NumobSquadTest
             });
         });
 
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Ordinary soldiers wait to replace a lost leader, and a lone survivor cannot elect itself.</summary>
+    [Test]
+    public async Task SuccessionWaitsForReplacement()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var members = new List<EntityUid>();
+        await NumobTestKit.StayAwake(pair, async () =>
+        {
+            await server.WaitPost(() =>
+            {
+                NumobTestKit.Floor(pair, map, 12, 8);
+                for (var i = 0; i < 3; i++)
+                {
+                    var uid = NumobTestKit.Mob(em, NumobTestKit.Merc, NumobTestKit.Tile(map, 2 + i, 3), awake: true);
+                    em.GetComponent<MobSquadComponent>(uid).Succession = TimeSpan.FromSeconds(4);
+                    members.Add(uid);
+                }
+            });
+
+            void LoseLeader()
+            {
+                var leader = members.Single(m => em.HasComponent<MobLeaderComponent>(m));
+                Assert.That(em.GetComponent<MobLeaderComponent>(leader).Elected, Is.True);
+                members.Remove(leader);
+                em.System<MobStateSystem>().ChangeMobState(leader, MobState.Dead);
+            }
+
+            await pair.RunSeconds(2.5f);
+            await server.WaitAssertion(LoseLeader);
+            await pair.RunSeconds(2f);
+            await server.WaitAssertion(() => Assert.That(members.Any(m => em.HasComponent<MobLeaderComponent>(m)), Is.False));
+            await pair.RunSeconds(4f);
+            await server.WaitAssertion(LoseLeader);
+            await pair.RunSeconds(6f);
+            await server.WaitAssertion(() => Assert.That(em.HasComponent<MobLeaderComponent>(members.Single()), Is.False));
+        });
         await pair.CleanReturnAsync();
     }
 }

@@ -151,6 +151,7 @@ public abstract partial class MobPointOperator : MobOperator
         if (WalkingTo(owner, leg))
             return (true, effects);
 
+        Ai.Tally(NumobStat.Paths);
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, leg, WaypointRange, cancelToken,
             Pathfinding.GetFlags(blackboard));
         if (cancelToken.IsCancellationRequested || path.Result != PathResult.Path || !Navigation.Connected(route)

@@ -25,6 +25,7 @@ public sealed partial class MobPickShadowOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_pack.TryGetSlot(owner, out var slot, out var centre))
             return (false, null);
@@ -44,6 +45,7 @@ public sealed partial class MobPickShadowOperator : MobPointOperator
             var reach = toSlot.Length() / MathF.Cos((float) Angle.FromDegrees(Step).Theta);
             var arcPoint = new MapCoordinates(centre.Position + (ownAngle + arc).ToVec() * reach, slot.MapId);
             var arcTarget = Ai.ToGridCoordinates(arcPoint);
+            Ai.Tally(NumobStat.Paths);
             var arcPath = await Pathfinding.GetPath(owner, xform.Coordinates, arcTarget, 1f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
@@ -53,6 +55,7 @@ public sealed partial class MobPickShadowOperator : MobPointOperator
         }
 
         var target = Ai.ToGridCoordinates(slot);
+        Ai.Tally(NumobStat.Paths);
         var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
         if (cancelToken.IsCancellationRequested)
             return (false, null);

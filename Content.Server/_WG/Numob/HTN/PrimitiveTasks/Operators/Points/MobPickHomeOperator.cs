@@ -23,6 +23,7 @@ public sealed partial class MobPickHomeOperator : MobPointOperator, INumobRequir
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (OffGrid)
         {

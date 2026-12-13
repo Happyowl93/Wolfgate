@@ -20,6 +20,43 @@ namespace Content.IntegrationTests.Tests._WG.Numob;
 [TestOf(typeof(MobFindEntityOperator))]
 public sealed class NumobErrandTest
 {
+    /// <summary>A medic can free both hands for its own defibrillator and recover its equipment after the visit.</summary>
+    [Test]
+    public async Task MedicTakesAndStowsDefibrillator()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid medic = default;
+        await server.WaitPost(() =>
+        {
+            NumobTestKit.Floor(pair, map, 6, 6);
+            medic = em.SpawnEntity("MobMercenarySpecialistMedic", NumobTestKit.Tile(map, 2, 2));
+        });
+        await server.WaitRunTicks(3);
+        await server.WaitAssertion(() =>
+        {
+            var inventory = em.System<MobInventorySystem>();
+            var items = em.System<MobItemUseSystem>();
+            var query = new MobItemQuery(new EntityWhitelist { Components = new[] { "Defibrillator" } }, MobItemSources.Carried);
+            Assert.That(items.TryFindItem(medic, query, out var defib), Is.True);
+            Assert.That(inventory.TryGetHeldGun(medic, out var before), Is.True);
+            var take = new MobTakeItemOperator();
+            IoCManager.InjectDependencies(take);
+            take.Initialize(em.EntitySysManager);
+            var board = em.GetComponent<HTNComponent>(medic).Blackboard;
+            board.SetValue(take.Key, defib);
+            Assert.That(take.Update(board, 0), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(em.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>().GetActiveItem(medic), Is.EqualTo(defib));
+
+            em.System<MobAidSystem>().End(medic, medic, defib);
+            Assert.That(inventory.TryGetHeldGun(medic, out var after), Is.True);
+            Assert.That(after, Is.EqualTo(before));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task OnlyOneWorkerStartsFetchingALooseItem()
     {

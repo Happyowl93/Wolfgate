@@ -18,11 +18,13 @@ namespace Content.Server._WG.Numob;
 /// </summary>
 public sealed partial class MobWarySystem : EntitySystem
 {
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
@@ -34,8 +36,14 @@ public sealed partial class MobWarySystem : EntitySystem
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
 
+    /// <summary>How far from a shot warning mobs are looked for. Each one's own notice range still applies.</summary>
+    private const float ShotLookup = 30f;
+    private const int SampleGap = 3;
+
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _nearby = new();
     private readonly List<EntityUid> _targets = new();
+    private readonly HashSet<Entity<MobWaryComponent>> _allies = new();
+    private readonly HashSet<Entity<MobWaryComponent>> _shotHeard = new();
 
     public override void Initialize()
     {
@@ -149,6 +157,50 @@ public sealed partial class MobWarySystem : EntitySystem
         return GetState(uid) == MobWaryState.Flee;
     }
 
+    /// <summary>
+    /// Whether the mob only warns this hostile for now: it warns, is not fighting and fears its faction.
+    /// </summary>
+    public bool HoldsOff(MobWaryComponent wary, EntityUid hostile)
+    {
+        return wary.Warns
+            && wary.State != MobWaryState.Fight
+            && _faction.IsMemberOfAny(hostile, wary.Fears);
+    }
+
+    /// <summary>
+    /// Ends the warning of every warning mob that fears the shooter and sees it fire inside its notice range.
+    /// </summary>
+    public void HeardShot(EntityUid shooter)
+    {
+        if (!HasComp<NpcFactionMemberComponent>(shooter))
+            return;
+
+        var now = _timing.CurTime;
+        var position = _transform.GetMapCoordinates(shooter);
+        _shotHeard.Clear();
+        _lookup.GetEntitiesInRange(position, ShotLookup, _shotHeard);
+        foreach (var mob in _shotHeard)
+        {
+            var wary = mob.Comp;
+            if (!wary.Warns
+                || !wary.ShotsProvoke
+                || wary.State == MobWaryState.Fight
+                || mob.Owner == shooter
+                || !_mobState.IsAlive(mob)
+                || !_faction.IsMemberOfAny(shooter, wary.Fears))
+                continue;
+
+            var own = _transform.GetMapCoordinates(mob);
+            if (own.MapId != position.MapId
+                || (own.Position - position.Position).Length() > wary.NoticeRange
+                || !_senses.CanSee(own, position))
+                continue;
+
+            wary.ProvokedUntil = now + wary.HoldTime;
+            Startle(mob, shooter, position, true, true);
+        }
+    }
+
     /// <summary>Gets where the threat was last seen, unless the mob is calm.</summary>
     public bool TryGetThreat(EntityUid uid, out MapCoordinates position)
     {
@@ -186,7 +238,49 @@ public sealed partial class MobWarySystem : EntitySystem
         Set((uid, wary), fight ? MobWaryState.Fight : MobWaryState.Hold, now, false);
     }
 
-    /// <summary>Takes the nearest threat the last sense pass saw in notice range and steps the wary state.</summary>
+    /// <summary>
+    /// What the mob's react range is multiplied by: less with allies near, more for a threat in the dark and
+    /// more the farther the mob is from home.
+    /// </summary>
+    private float ReactScale(Entity<MobWaryComponent> ent, MobSensesComponent? senses, EntityUid threat,
+        MapCoordinates own, TimeSpan now)
+    {
+        var wary = ent.Comp;
+        var scale = 1f;
+        if (wary.GroupScale < 1f)
+        {
+            _allies.Clear();
+            _lookup.GetEntitiesInRange(own, wary.NoticeRange, _allies);
+            foreach (var ally in _allies)
+            {
+                if (ally.Owner == ent.Owner || !_mobState.IsAlive(ally)
+                    || !_faction.IsEntityFriendly(ent.Owner, ally.Owner))
+                    continue;
+
+                scale *= wary.GroupScale;
+                if (scale <= wary.GroupFloor)
+                    break;
+            }
+
+            scale = MathF.Max(scale, wary.GroupFloor);
+        }
+
+        if (wary.DarkScale > 1f && senses != null && !_senses.IsLit(threat, senses.LightRange, now))
+            scale *= wary.DarkScale;
+
+        if (wary.HomeScale > 0f
+            && TryComp<MobLeashComponent>(ent, out var leash)
+            && leash.Home.IsValid(EntityManager))
+        {
+            var home = _transform.ToMapCoordinates(leash.Home);
+            if (home.MapId == own.MapId)
+                scale *= 1f + MathF.Min(wary.HomeMax, wary.HomeScale * (home.Position - own.Position).Length());
+        }
+
+        return scale;
+    }
+
+    /// <summary>Finds the nearest visible threat or feared mob and steps the wary state.</summary>
     private void Evaluate(Entity<MobWaryComponent> ent, MobSensesComponent? senses, TimeSpan now)
     {
         var uid = ent.Owner;
@@ -198,6 +292,7 @@ public sealed partial class MobWarySystem : EntitySystem
 
         if (seen != null && senses != null)
         {
+            react *= ReactScale(ent, senses, seen.Uid, _transform.GetMapCoordinates(uid), now);
             _senses.SetThreat((uid, senses), seen.Uid, seenPosition, now + wary.HoldTime);
         }
         else if (wary.State == MobWaryState.Calm
@@ -232,7 +327,14 @@ public sealed partial class MobWarySystem : EntitySystem
                 if (pressed && !warning && CanReact(ent, seen.Uid, seenPosition, now))
                     React(ent, now, true);
                 else if (wary.State == MobWaryState.Calm)
+                {
                     Set(ent, MobWaryState.Uneasy, now, true);
+                }
+                else if (wary.Warns && now >= wary.NextWarn)
+                {
+                    wary.NextWarn = now + wary.WarnInterval;
+                    _bark.TryBark(uid, MobBarkKind.Warn, target: seen.Uid);
+                }
 
                 break;
             case MobWaryState.Hold:

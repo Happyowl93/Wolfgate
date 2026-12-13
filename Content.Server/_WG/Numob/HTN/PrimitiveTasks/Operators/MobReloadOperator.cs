@@ -37,7 +37,8 @@ public sealed partial class MobReloadOperator : MobOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<MobInventoryComponent>(owner, out var comp)
             || !_inventory.TryGetHeldGun(owner, out var gun)
-            || !_inventory.NeedsAmmo(gun) && !(blackboard.TryGetValue<EntityUid>(Key, out var found, _entManager) && found != gun))
+            || !_inventory.NeedsAmmo(gun)
+                && !(blackboard.TryGetValue<EntityUid>(Key, out var found, _entManager) && found != gun))
             return;
 
         comp.ReloadAt = _timing.CurTime + comp.ReloadTime;
@@ -74,7 +75,8 @@ public sealed partial class MobReloadOperator : MobOperator
 
             comp.Loaded = true;
 
-            if (_inventory.TakesLooseRounds(gun) && !_inventory.IsFull(gun) && _inventory.TryFindAmmo(owner, gun, out var next))
+            if (_inventory.TakesLooseRounds(gun) && !_inventory.IsFull(gun)
+                && _inventory.TryFindAmmo(owner, gun, out var next))
             {
                 blackboard.SetValue(Key, next);
                 comp.ReloadAt = now + comp.RoundTime;

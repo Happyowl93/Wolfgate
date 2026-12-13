@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Storage;
+using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Wieldable.Components;
 
 namespace Content.Server._WG.Numob;
@@ -55,6 +56,8 @@ public sealed partial class MobInventorySystem
         if (!TryGetHeldGun(uid, out var gun))
             return false;
 
+        if (TryComp<MobInventoryComponent>(uid, out var inv))
+            inv.StowedGun = gun;
         var stow = new MobStowGunEvent(gun, true);
         RaiseLocalEvent(uid, ref stow);
         if (stow.Handled)
@@ -224,5 +227,84 @@ public sealed partial class MobInventorySystem
 
         _hands.TrySetActiveHand(uid, hand.Name);
         Wield(uid, gun);
+    }
+
+    public bool DrawStowed(EntityUid uid)
+    {
+        if (TryGetHeldGun(uid, out _))
+            return true;
+
+        if (!TryGetStowedGun(uid, out var gun))
+            return false;
+
+        FreeHand(uid);
+        Unstow(gun);
+        if (!_hands.TryPickupAnyHand(uid, gun, false, animate: false))
+            return false;
+
+        Comp<MobInventoryComponent>(uid).StowedGun = null;
+        return true;
+    }
+
+    private bool TryGetStowedGun(EntityUid uid, out EntityUid gun)
+    {
+        gun = default;
+        if (!TryComp<MobInventoryComponent>(uid, out var comp)
+            || _timing.CurTime < comp.GunAwayUntil
+            || comp.StowedGun is not { } stowed
+            || !Exists(stowed)
+            || !_items.IsCarried(uid, stowed)
+                && !(_items.IsFree(uid, stowed) && _interaction.InRangeUnobstructed(uid, stowed)))
+            return false;
+
+        gun = stowed;
+        return true;
+    }
+
+    /// <summary>Frees both hands for a medical item and remembers what to draw afterwards.</summary>
+    public bool PutGunAway(EntityUid uid)
+    {
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
+            return true;
+
+        comp.GunAwayUntil = _timing.CurTime + comp.GunAwayTime;
+        foreach (var held in _hands.EnumerateHeld(uid).ToArray())
+        {
+            if (!HasComp<GunComponent>(held) && !HasComp<VirtualItemComponent>(held) && !StowHeld(uid, held))
+                _hands.TryDrop(uid, held, checkActionBlocker: false);
+        }
+
+        if (!TryGetHeldGun(uid, out var gun))
+            return true;
+
+        Unwield(uid, gun);
+        if (!StowHeld(uid, gun))
+            return false;
+
+        comp.StowedGun = gun;
+        comp.AwayGun = gun;
+        return true;
+    }
+
+    /// <summary>Retrieves the weapon set aside for treatment.</summary>
+    public void TakeGunBack(EntityUid uid)
+    {
+        if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.GunAwayUntil == TimeSpan.Zero)
+            return;
+
+        comp.GunAwayUntil = TimeSpan.Zero;
+        var away = comp.AwayGun;
+        comp.AwayGun = null;
+        if (away != null && comp.StowedGun == away && DrawStowed(uid) && TryGetHeldGun(uid, out var gun))
+            Ready(uid, gun);
+    }
+
+    public bool TakeInto(EntityUid uid, EntityUid item)
+    {
+        if (!TryFindStow(uid, item, out var bag))
+            return false;
+
+        Unstow(item);
+        return _storage.Insert(bag, item, out _, playSound: false);
     }
 }

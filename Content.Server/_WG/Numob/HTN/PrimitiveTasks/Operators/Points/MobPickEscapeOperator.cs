@@ -24,6 +24,7 @@ public sealed partial class MobPickEscapeOperator : MobPointOperator
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
+        Ai.Tally(NumobStat.PointPicks);
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var hazard = EntManager.GetComponent<MobHazardComponent>(owner);
         var xform = EntManager.GetComponent<TransformComponent>(owner);
@@ -34,6 +35,7 @@ public sealed partial class MobPickEscapeOperator : MobPointOperator
             if (++tries > Samples)
                 break;
 
+            Ai.Tally(NumobStat.Paths);
             var path = await Pathfinding.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);

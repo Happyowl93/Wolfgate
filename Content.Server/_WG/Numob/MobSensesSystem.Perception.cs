@@ -12,6 +12,7 @@ using Content.Shared.Movement.Components;
 using Content.Shared.NPC;
 using Content.Shared.Standing;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -39,12 +40,15 @@ public sealed partial class MobSensesSystem
     private TimeSpan _nextSoundSweep;
     private const int SweepAt = 256;
     private const float OpenerRange = 1.5f;
+    private const float HeardAwarenessCap = 0.99f;
+    private const float ConeEdgeSight = 0.3f;
     private static readonly TimeSpan LitMemory = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan SoundGap = TimeSpan.FromSeconds(0.75);
 
     private readonly HashSet<EntityUid> _noticed = new();
     private readonly List<EntityUid> _fading = new();
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
+    private readonly HashSet<Entity<MobSensesComponent>> _watchers = new();
     private readonly Dictionary<EntityUid, (bool Lit, TimeSpan Until)> _lit = new();
     private readonly Dictionary<EntityUid, TimeSpan> _soundAt = new();
     private readonly List<EntityUid> _expiredSounds = new();
@@ -58,6 +62,7 @@ public sealed partial class MobSensesSystem
         SubscribeLocalEvent<ExplosionShockwaveEvent>(OnBlast);
         SubscribeLocalEvent<GunComponent, BoltStateChangedEvent>(OnBolt);
         SubscribeLocalEvent<GunComponent, EntInsertedIntoContainerMessage>(OnGunLoaded);
+        SubscribeLocalEvent<GunComponent, OnEmptyGunShotEvent>(OnGunEmpty);
         SubscribeLocalEvent<DoorComponent, DoorStateChangedEvent>(OnDoor);
     }
 
@@ -80,7 +85,28 @@ public sealed partial class MobSensesSystem
     private void OnGunLoaded(EntityUid uid, GunComponent gun, EntInsertedIntoContainerMessage args)
     {
         if (_ai.Running && Transform(uid).ParentUid is { Valid: true } holder && HasComp<MobStateComponent>(holder))
+        {
             Sound(uid, holder, QuietSound);
+            Watched(holder, MobBarkKind.TargetReloading);
+        }
+    }
+
+    private void OnGunEmpty(EntityUid uid, GunComponent gun, ref OnEmptyGunShotEvent args)
+    {
+        if (_ai.Running && Transform(uid).ParentUid is { Valid: true } holder && HasComp<MobStateComponent>(holder))
+            Watched(holder, MobBarkKind.TargetDry);
+    }
+
+    /// <summary>Has one mob that fights the entity and sees it bark about what it just did.</summary>
+    private void Watched(EntityUid subject, MobBarkKind kind)
+    {
+        _watchers.Clear();
+        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(subject), _hearingRange, _watchers);
+        foreach (var (watcher, senses) in _watchers)
+        {
+            if (senses.Hostile == subject && senses.HostileVisible && _bark.TryBark(watcher, kind, target: subject))
+                return;
+        }
     }
 
     private void OnDoor(EntityUid uid, DoorComponent door, DoorStateChangedEvent args)
@@ -155,7 +181,9 @@ public sealed partial class MobSensesSystem
             Sound(victim, attacker, MeleeSound, true);
     }
 
-    /// <summary>Alerts unfriendly mobs in earshot and raises their awareness of a quiet sound's source.</summary>
+    /// <summary>
+    /// Alerts unfriendly mobs in earshot of a loud sound, and raises their awareness of a quiet one's source.
+    /// </summary>
     public void Hear(MapCoordinates origin, EntityUid source, float loudness, bool loud)
     {
         if (origin.MapId == MapId.Nullspace)
@@ -177,6 +205,7 @@ public sealed partial class MobSensesSystem
 
         _hearers.Clear();
         _lookup.GetEntitiesInRange(origin, _hearingRange * loudness, _hearers);
+        var fight = loud && TryComp<MobSensesComponent>(source, out var fighter) && fighter.Hostile != null ? fighter : null;
         foreach (var (listener, senses) in _hearers)
         {
             // A quiet sound only matters to a mob with no hostile yet.
@@ -190,17 +219,37 @@ public sealed partial class MobSensesSystem
             var range = senses.HearingRange * loudness;
             var distance = (own.Position - origin.Position).Length();
             // The cheap checks first, so allies, such as squad mates sprinting past, cost no wall ray.
+            var friendly = Exists(source) && _ai.IsAlly(listener, source);
             if (distance > range
                 || !_mobState.IsAlive(listener)
-                || Exists(source) && _ai.IsAlly(listener, source)
+                || friendly && (fight == null || !senses.HearAllies)
                 // A quiet sound from a mob alerts only those hostile to it, not to neutral critters or crew.
                 || !loud && HasComp<MobStateComponent>(source) && !IsHostileTo(listener, source)
                 || distance > range * senses.WallHearing
                 && distance > range * MathF.Pow(senses.WallHearing, Walls(own, origin)))
                 continue;
 
+            if (senses.Resting)
+            {
+                if (loud && loudness >= senses.RestWakeLoudness && senses.RestWakeAt == TimeSpan.Zero)
+                {
+                    senses.RestWakeAt = now + senses.RestWakeDelay;
+                    senses.RestWakeOrigin = origin;
+                }
+
+                continue;
+            }
+
+            if (friendly)
+            {
+                senses.NextHeard = now + senses.AlertCooldown;
+                Tell((listener, senses), _ai.ToMap(fight!.HostilePosition), null, fight.Hostile, now);
+                continue;
+            }
+
             if (loud)
             {
+                _dormant.Heard(listener, loudness);
                 senses.NextHeard = now + senses.AlertCooldown;
                 senses.LoudUntil = now + senses.LoudMemory;
                 SetAlert(listener, senses, origin, now, MobAlertKind.Loud);
@@ -209,7 +258,8 @@ public sealed partial class MobSensesSystem
 
             SetAlert(listener, senses, origin, now, MobAlertKind.Quiet);
             if (Exists(source) && Find(senses.Known, source) == null)
-                senses.Awareness[source] = MathF.Min(0.99f, senses.Awareness.GetValueOrDefault(source) + senses.HeardAwareness);
+                senses.Awareness[source] = MathF.Min(HeardAwarenessCap,
+                    senses.Awareness.GetValueOrDefault(source) + senses.HeardAwareness);
         }
     }
 
@@ -242,6 +292,7 @@ public sealed partial class MobSensesSystem
         if (length < 0.01f)
             return 0;
 
+        _ai.Tally(NumobStat.Rays);
         _occluder.IntersectRay(_wallHits, from.MapId, new Ray(from.Position, delta / length), length);
         return Math.Min(_wallHits.Count, MaxWalls);
     }
@@ -268,7 +319,11 @@ public sealed partial class MobSensesSystem
             return true;
         }
 
-        var time = MathHelper.Lerp(senses.NoticeNear, senses.NoticeFar, vision > 0f ? Math.Clamp(distance / vision, 0f, 1f) : 0f);
+        var time = MathHelper.Lerp(senses.NoticeNear, senses.NoticeFar,
+            vision > 0f ? Math.Clamp(distance / vision, 0f, 1f) : 0f);
+        if (now < senses.TenseUntil)
+            time *= senses.TenseNotice;
+
         var before = senses.Awareness.GetValueOrDefault(hostile);
         var value = time > 0f ? before + score * step / time : 1f;
         if (value >= 1f)
@@ -286,7 +341,8 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>How well the mob sees a hostile it has a clear line to, from 0 to about 1.3.</summary>
-    private float SightScore(MobSensesComponent senses, EntityUid hostile, MapCoordinates own, MapCoordinates position, float distance, Vector2 facing, TimeSpan now)
+    private float SightScore(MobSensesComponent senses, EntityUid hostile, MapCoordinates own, MapCoordinates position,
+        float distance, Vector2 facing, TimeSpan now)
     {
         var score = 1f;
         if (senses.VisionAngle > 0f && senses.VisionAngle < 360f && distance > senses.CloseRange)
@@ -299,7 +355,7 @@ public sealed partial class MobSensesSystem
 
             var inner = half / 2f;
             if (angle > inner)
-                score = MathHelper.Lerp(1f, 0.3f, (angle - inner) / (half - inner));
+                score = MathHelper.Lerp(1f, ConeEdgeSight, (angle - inner) / (half - inner));
         }
 
         if (_standing.IsDown(hostile))
@@ -322,7 +378,7 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>Whether the map's ambient light or a nearby light shows the entity, cached for a second.</summary>
-    private bool IsLit(EntityUid uid, float range, TimeSpan now)
+    public bool IsLit(EntityUid uid, float range, TimeSpan now)
     {
         if (_lit.TryGetValue(uid, out var cached) && now < cached.Until)
             return cached.Lit;

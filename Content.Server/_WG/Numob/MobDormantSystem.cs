@@ -17,6 +17,7 @@ public sealed partial class MobDormantSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
+    private const int ReturnShare = 2;
 
     public override void Initialize()
     {
@@ -29,6 +30,14 @@ public sealed partial class MobDormantSystem : EntitySystem
     {
         if (_ai.Running && args.DamageIncreased && _ai.TryAttacker(ent.Owner, args.Origin, out _))
             StartWake(ent, MobDormantWake.Hurt);
+    }
+
+    /// <summary>Starts waking a dormant mob that hears a loud sound past its wake loudness.</summary>
+    public void Heard(EntityUid uid, float loudness)
+    {
+        if (TryComp<MobDormantComponent>(uid, out var dormant) && dormant.WakeLoudness > 0f
+            && loudness >= dormant.WakeLoudness)
+            StartWake((uid, dormant), MobDormantWake.Heard);
     }
 
     public override void Update(float frameTime)
@@ -114,7 +123,8 @@ public sealed partial class MobDormantSystem : EntitySystem
             if (dormant.ResetAfter <= TimeSpan.Zero || now - dormant.QuietSince < dormant.ResetAfter)
                 return false;
 
-            if (!dormant.ReturnFailed && now - dormant.QuietSince < dormant.ResetAfter * 2 && IsAwayFromHome(ent))
+            if (!dormant.ReturnFailed && now - dormant.QuietSince < dormant.ResetAfter * ReturnShare
+                && IsAwayFromHome(ent))
             {
                 dormant.Returning = true;
                 return false;

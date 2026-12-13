@@ -55,6 +55,46 @@ public sealed partial class MobWaryComponent : Component
     [DataField]
     public float RushScale = 1.5f;
 
+    /// <summary>React range multiplier for each ally within notice range. 1 turns it off.</summary>
+    [DataField]
+    public float GroupScale = 0.85f;
+
+    /// <summary>The least allies can shrink the react range to.</summary>
+    [DataField]
+    public float GroupFloor = 0.5f;
+
+    /// <summary>React range multiplier for a threat that stands in the dark. 1 turns it off.</summary>
+    [DataField]
+    public float DarkScale = 1.5f;
+
+    /// <summary>React range added per tile the mob is from its leash home, as a share. 0 turns it off.</summary>
+    [DataField]
+    public float HomeScale = 0.03f;
+
+    /// <summary>The most distance from home can add to the react range, as a share.</summary>
+    [DataField]
+    public float HomeMax = 0.5f;
+
+    /// <summary>
+    /// The mob warns the factions it fears instead of fighting them on sight. It leaves them alone until it fights,
+    /// even where its own faction is hostile to them.
+    /// </summary>
+    [DataField]
+    public bool Warns;
+
+    /// <summary>Time between two spoken warnings while the intruder stays.</summary>
+    [DataField]
+    public TimeSpan WarnInterval = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// Whether a shot fired by someone the mob fears, in its sight and notice range, ends the warning.
+    /// </summary>
+    [DataField]
+    public bool ShotsProvoke = true;
+
+    /// <summary>When the mob may next speak a warning.</summary>
+    public TimeSpan NextWarn;
+
     /// <summary>Played when the mob grows uneasy and alerts allies. Null uses its interaction popup sound.</summary>
     [DataField]
     public SoundSpecifier? NoticeSound;

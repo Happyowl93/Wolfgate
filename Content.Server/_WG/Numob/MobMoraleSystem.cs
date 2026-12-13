@@ -9,6 +9,7 @@ using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using System.Numerics;
 using Robust.Shared.Map;
+using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
@@ -20,6 +21,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobMoraleSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private ChatSystem _chat = default!;
@@ -32,6 +34,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
     [Dependency] private MobWarySystem _wary = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobCoverSystem _cover = default!;
+    [Dependency] private MobPullBackSystem _pullBack = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -147,6 +150,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
             return;
 
         AddSuppression(ent.Comp, ent.Comp.DamageGain);
+        _pullBack.NoteHit(ent);
         if (ent.Comp.State >= MobMoraleState.Flee && !ent.Comp.LastStand && ent.Comp.LastStandHits > 0)
             CountLastStandHit(ent);
     }
@@ -252,7 +256,7 @@ public sealed partial class MobMoraleSystem : EntitySystem
         }
     }
 
-    /// <summary>Living members of the mob's squad other than the fallen one, or null without a squad.</summary>
+    /// <summary>How many living members the mob's squad has besides the fallen one, or null without a squad.</summary>
     private int? SquadLeft(EntityUid uid, EntityUid fallen)
     {
         if (!_squad.TryGetGroup(uid, out var group))
@@ -364,6 +368,10 @@ public sealed partial class MobMoraleSystem : EntitySystem
     {
         var previous = morale.State;
         var state = Evaluate(uid, morale);
+        // A mob that can't get away, or that came back, fights on.
+        if (state is MobMoraleState.Regroup or MobMoraleState.Flee && _pullBack.MustStay(uid))
+            return MobMoraleState.Steady;
+
         if (state >= MobMoraleState.Flee && _senses.TryGetThreatPosition(uid, out var threat))
             morale.FleeFrom = _ai.Anchor(threat);
 
@@ -385,7 +393,9 @@ public sealed partial class MobMoraleSystem : EntitySystem
         return position.MapId != MapId.Nullspace;
     }
 
-    /// <summary>Whether a fleeing mob is far enough from its danger, with no hostile in sight, to stop running.</summary>
+    /// <summary>
+    /// Whether a fleeing mob is far enough from its danger, with no hostile in sight, to stop running.
+    /// </summary>
     public bool IsSafe(EntityUid uid)
     {
         if (!TryComp<MobMoraleComponent>(uid, out var morale)
@@ -442,24 +452,44 @@ public sealed partial class MobMoraleSystem : EntitySystem
 
         var desired = MobMoraleState.Steady;
         var fleeing = previous == MobMoraleState.Flee;
+        // A mob gives up only to a hostile it sees, and breaks only with a danger to run from.
+        var seesHostile = senses is { HostileVisible: true };
+        var threatened = fleeing || senses != null && (senses.Hostile != null || now < senses.ThreatUntil);
         if (morale.CanSurrender
+            && seesHostile
             && (morale.Morale < morale.SurrenderBelow
                 || _squad.IsSurrendered(uid)
                 || fleeing && now - morale.StateSince >= morale.MinHold && IsCaught(morale, senses)))
             desired = MobMoraleState.Surrender;
         else if (now >= morale.RallyUntil
-            && (morale.FleeBelow > 0f && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
+            && (threatened && morale.FleeBelow > 0f && morale.Morale < morale.FleeBelow + (fleeing ? morale.RecoverMargin : 0f)
                 || _squad.IsRouting(uid)
                 || _hive.WantsWithdraw(uid)
                 || _wary.IsFleeing(uid)))
             desired = MobMoraleState.Flee;
-        else if (allies > 0
+        else if (allies > 0 && threatened
             && morale.RegroupBelow > 0f
             && morale.Morale < morale.RegroupBelow + (previous == MobMoraleState.Regroup ? morale.RecoverMargin : 0f))
             desired = MobMoraleState.Regroup;
-        else if (morale.CoverAbove > 0f && suppression > (previous == MobMoraleState.Cover ? morale.CoverExit : morale.CoverAbove))
+        else if (morale.CoverAbove > 0f
+            && suppression > (previous == MobMoraleState.Cover ? morale.CoverExit : morale.CoverAbove))
             desired = MobMoraleState.Cover;
 
+        // A squad that routs breaks one mob after another, not all in the same tick.
+        if (desired == MobMoraleState.Flee
+            && previous != MobMoraleState.Flee
+            && morale.BreakStagger > 0f
+            && morale.Morale >= morale.FleeBelow
+            && _squad.IsRouting(uid))
+        {
+            if (morale.BreakAt == TimeSpan.Zero)
+                morale.BreakAt = now + TimeSpan.FromSeconds(_random.NextFloat(0f, morale.BreakStagger));
+
+            if (now < morale.BreakAt)
+                return previous;
+        }
+
+        morale.BreakAt = TimeSpan.Zero;
         if (desired == previous || desired < previous && !rallied && now - morale.StateSince < morale.MinHold)
             return previous;
 
