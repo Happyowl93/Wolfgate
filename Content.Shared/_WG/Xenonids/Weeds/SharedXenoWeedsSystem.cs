@@ -193,16 +193,22 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
             return;
         }
 
+        // During recursive deletion the grid's spatial index can be gone before its weed nodes.
+        var xform = Transform(ent);
+        if (TerminatingOrDeleted(xform.MapUid) || xform.GridUid is { } parent && TerminatingOrDeleted(parent))
+            return;
+
         // Find alternatives once per dying node. Natural patches and wild cores have no player hive.
-        var position = _transform.GetMapCoordinates(ent);
         var alternatives = new List<Entity<XenoWeedsComponent>>();
-        if (_net.IsServer && ent.Comp.Level > 0 && _hive.HasHive(ent.Owner))
+        if (_net.IsServer && ent.Comp.Spread.Count > 0 && ent.Comp.Level > 0 &&
+            xform.GridUid is { } grid && _hive.HasHive(ent.Owner))
         {
+            var position = _transform.GetMapCoordinates(ent);
             foreach (var node in _weedLookup.GetEntitiesInRange<XenoWeedsComponent>(position, 2 * ent.Comp.Range))
             {
                 if (node.Owner != ent.Owner && node.Comp.IsSource && node.Comp.Level == ent.Comp.Level &&
                     !TerminatingOrDeleted(node.Owner) && !EntityManager.IsQueuedForDeletion(node.Owner) &&
-                    Transform(node.Owner).GridUid == Transform(ent).GridUid && _hive.FromSameHive(ent.Owner, node.Owner))
+                    Transform(node.Owner).GridUid == grid && _hive.FromSameHive(ent.Owner, node.Owner))
                     alternatives.Add(node);
             }
         }
