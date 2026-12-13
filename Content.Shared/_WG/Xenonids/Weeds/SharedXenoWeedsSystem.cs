@@ -50,6 +50,7 @@ namespace Content.Shared._WG.Xenonids.Weeds;
 public abstract partial class SharedXenoWeedsSystem : EntitySystem
 {
 
+    [Dependency] private EntityLookupSystem _weedLookup = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private SharedContainerSystem _container = default!;
@@ -192,6 +193,20 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
             return;
         }
 
+        // Find alternatives once per dying node. Natural patches and wild cores have no player hive.
+        var position = _transform.GetMapCoordinates(ent);
+        var alternatives = new List<Entity<XenoWeedsComponent>>();
+        if (_net.IsServer && ent.Comp.Level > 0 && _hive.HasHive(ent.Owner))
+        {
+            foreach (var node in _weedLookup.GetEntitiesInRange<XenoWeedsComponent>(position, 2 * ent.Comp.Range))
+            {
+                if (node.Owner != ent.Owner && node.Comp.IsSource && node.Comp.Level == ent.Comp.Level &&
+                    !TerminatingOrDeleted(node.Owner) && !EntityManager.IsQueuedForDeletion(node.Owner) &&
+                    Transform(node.Owner).GridUid == Transform(ent).GridUid && _hive.FromSameHive(ent.Owner, node.Owner))
+                    alternatives.Add(node);
+            }
+        }
+
         foreach (var spread in ent.Comp.Spread)
         {
             if (TerminatingOrDeleted(spread))
@@ -199,6 +214,19 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
             if (_weedsQuery.TryComp(spread, out var weeds))
             {
+                var adopted = false;
+                foreach (var node in alternatives)
+                {
+                    if (!_transform.GetMapCoordinates(node.Owner).InRange(_transform.GetMapCoordinates(spread), node.Comp.Range))
+                        continue;
+
+                    AssignSource((spread, weeds), (node.Owner, node.Comp));
+                    adopted = true;
+                    break;
+                }
+
+                if (adopted)
+                    continue;
                 weeds.Source = null;
                 Dirty(spread, weeds);
             }

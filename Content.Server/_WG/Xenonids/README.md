@@ -75,6 +75,21 @@ kept on the grid). Dissecting removes the butchering, and butchering leaves
 no body. Cargo values xenonid chitin at 6,000 per chunk, jelly at 13,500 per jar and sealed eggs at 22,500.
 Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
 
+### Hive encounters
+
+Admins can spawn RMCXenoQueenBlood for a player-controlled boss encounter. She can brace,
+drain a pulled host and turn nearby dead hosts into burrowed larvae, but cannot lay eggs
+or replace the hive Queen. Queens banish and readmit a nearby member from its context menu.
+Overlapping nodes of the same hive and strength can keep weeds alive when a node falls.
+Wild guards use their existing actions against the AI target until a ghost takes over.
+
+Dissection also yields a blood sample per body (7,500 research points). Mature wild cores
+drop one plasma sample per level above two (15,000 points each). The Blood Queen's heart
+is worth 200,000 points or 150,000 credits. Sample repeats diminish independently of hearts.
+
+Adapted from RMC-14 [#10654](https://github.com/RMC-14/RMC-14/pull/10654) (Vermidia), [#8576](https://github.com/RMC-14/RMC-14/pull/8576) (yagwog), [#10357](https://github.com/RMC-14/RMC-14/pull/10357) (SabreML).
+MIT code, Copyright (c) 2023-2026 RMC-14. Blood Queen by Vermidia based on aleksh and .sigma_draconis, CC BY-SA 3.0. Wolfgate samples are original research loot.
+
 Off Aerumna: a xeno walks any grid that supports gravity even with it off, as with magboots (`WGXenoGripSystem`), but
 low pressure hurts it: after 5 seconds it takes any caste to critical in about 25 more (`WGXenoVacuumSystem`). An egg
 leaves the planet only in a stasis case (`EggStasis`). Printed at an autolathe and used on a dormant egg, the case keeps
@@ -143,6 +158,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/ForTheHive/XenoForTheHiveSystem.cs`](ForTheHive/XenoForTheHiveSystem.cs)
 - [`Content.Server/_WG/Xenonids/Heal/XenoHealSystem.cs`](Heal/XenoHealSystem.cs)
 - [`Content.Server/_WG/Xenonids/Hive/HiveCommand.cs`](Hive/HiveCommand.cs)
+- [`Content.Server/_WG/Xenonids/Hive/WGHiveAuthoritySystem.cs`](Hive/WGHiveAuthoritySystem.cs)
 - [`Content.Server/_WG/Xenonids/Hive/WGXenoHiveBootstrapSystem.cs`](Hive/WGXenoHiveBootstrapSystem.cs)
 - [`Content.Server/_WG/Xenonids/Hive/XenoHiveChatSystem.cs`](Hive/XenoHiveChatSystem.cs)
 - [`Content.Server/_WG/Xenonids/Hive/XenoHivePvsSystem.cs`](Hive/XenoHivePvsSystem.cs)
@@ -186,6 +202,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveRangeComponent.cs`](Wild/WGWildHiveRangeComponent.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveSystem.cs`](Wild/WGWildHiveSystem.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGXenoGuardSystem.cs`](Wild/WGXenoGuardSystem.cs)
+- [`Content.Server/_WG/Xenonids/Wild/WGXenoTacticsSystem.cs`](Wild/WGXenoTacticsSystem.cs)
 - [`Content.Server/_WG/Xenonids/XenoAnnounceCommand.cs`](XenoAnnounceCommand.cs)
 
 ### Shared
@@ -613,6 +630,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/Hive/HiveMemberComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/HiveMemberComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/InvincibleHiveStructureComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/InvincibleHiveStructureComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/SharedXenoHiveSystem.cs`](../../../Content.Shared/_WG/Xenonids/Hive/SharedXenoHiveSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Hive/WGBloodQueen.cs`](../../../Content.Shared/_WG/Xenonids/Hive/WGBloodQueen.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/XenoHiveQueenChangedEvent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/XenoHiveQueenChangedEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/XenoStunnedPreventCollisionComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/XenoStunnedPreventCollisionComponent.cs)
 - [`Content.Shared/_WG/Xenonids/HiveHeart/WGHiveHeartComponent.cs`](../../../Content.Shared/_WG/Xenonids/HiveHeart/WGHiveHeartComponent.cs)
@@ -1124,6 +1142,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/WildHiveTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/WildHiveTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoAcidPillarTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoAcidPillarTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoAcidStructureTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoAcidStructureTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoAerumnaEncounterTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoAerumnaEncounterTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoAlignmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoAlignmentTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBalanceTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBalanceTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoBiodomeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoBiodomeTest.cs)
@@ -1172,6 +1191,7 @@ take half burn damage in place of RMC's tile fire immunity.
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Xenonids/Access/xeno_access.yml`](../../../Resources/Prototypes/_WG/Xenonids/Access/xeno_access.yml)
+- [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/blood_queen.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/blood_queen.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/wg_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/wg_actions.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_action_base.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_action_base.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_construction_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_construction_actions.yml)
@@ -1229,6 +1249,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Resources/Prototypes/_WG/Xenonids/EggStasis/stasis_case.yml`](../../../Resources/Prototypes/_WG/Xenonids/EggStasis/stasis_case.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Entities/Markers/xeno_blood.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Markers/xeno_blood.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/base_xeno.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/base_xeno.yml)
+- [`Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/blood_queen.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/blood_queen.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/boiler.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/boiler.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/burrower.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/burrower.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/carrier.yml`](../../../Resources/Prototypes/_WG/Xenonids/Entities/Mobs/Xeno/carrier.yml)
@@ -1327,6 +1348,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-surgery.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-surgery.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-toolshed-commands.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-toolshed-commands.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-tunnel.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-tunnel.ftl)
+- [`Resources/Locale/en-US/_WG/Xenonids/xeno/aerumna.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/aerumna.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-abilities.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-abilities.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-access.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-access.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-acid-blood.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-acid-blood.ftl)
@@ -1431,6 +1453,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Drone/gardener_drone.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Drone/gardener_drone.rsi/)
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Drone/healer_drone.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Drone/healer_drone.rsi/)
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/big_burrower.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/big_burrower.rsi/)
+- [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/blood_queen.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/blood_queen.rsi/)
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/lesser_carrier.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/lesser_carrier.rsi/)
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/magicalgirl_queen/magical_ovipositor.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/magicalgirl_queen/magical_ovipositor.rsi/)
 - [`Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/magicalgirl_queen/magical_queen.rsi/`](../../../Resources/Textures/_WG/Xenonids/Mobs/Xenonids/Extras/magicalgirl_queen/magical_queen.rsi/)
