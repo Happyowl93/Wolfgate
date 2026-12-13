@@ -17,6 +17,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Parallax.Biomes;
@@ -193,6 +194,55 @@ public sealed class CavernRampTest
             var changes = await Walk(pair, user, TileCentre(foot), TileCentre(exit));
             await server.WaitRunTicks(30);
             await AssertStands(pair, user, world.Ground, exit, changes, "Walking up the built stairs");
+        }
+        finally
+        {
+            await Teardown(pair, world);
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Stair transfers leave living captives behind while allowing crew to rescue them.</summary>
+    [Test]
+    public async Task XenoCaptivesStayOnTheirLevel()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var stairs = server.System<WGCavernStairsSystem>();
+        var mobs = server.System<MobStateSystem>();
+        await EnableCaverns(pair);
+        await DisableClaims(pair);
+        var world = await BuildWorld(pair, Surface);
+
+        try
+        {
+            await LoadBoth(pair, world, Site - new Vector2i(8, 8), Site + new Vector2i(8, 8));
+            await ClearSite(pair, world, Site, 3);
+            await server.WaitAssertion(() =>
+            {
+                foreach (var (from, to) in new[] { (world.Ground, world.Cavern), (world.Cavern, world.Ground) })
+                {
+                    var origin = new EntityCoordinates(from, TileCentre(Site));
+                    var destination = new EntityCoordinates(to, TileCentre(Site));
+                    var victim = entities.SpawnEntity(Mob, origin);
+                    var runner = entities.SpawnEntity("CMXenoRunner", destination);
+                    Assert.That(stairs.BringPulled(runner, victim), Is.False);
+                    mobs.ChangeMobState(victim, MobState.Critical);
+                    Assert.That(stairs.BringPulled(runner, victim), Is.False);
+                    Assert.That(entities.GetComponent<TransformComponent>(victim).MapUid, Is.EqualTo(from));
+
+                    var rescuer = entities.SpawnEntity(Mob, destination);
+                    stairs.BringPulled(rescuer, victim);
+                    Assert.That(entities.GetComponent<TransformComponent>(victim).MapUid, Is.EqualTo(to));
+
+                    var corpse = entities.SpawnEntity(Mob, origin);
+                    mobs.ChangeMobState(corpse, MobState.Dead);
+                    stairs.BringPulled(runner, corpse);
+                    Assert.That(entities.GetComponent<TransformComponent>(corpse).MapUid, Is.EqualTo(to));
+                }
+            });
         }
         finally
         {

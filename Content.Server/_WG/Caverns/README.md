@@ -53,7 +53,8 @@ jelly patch keeps that floor at its edge. In the cavern a pinned, rock-free pad 
 the world's landing tile under the hole and, under the hole tile at the edge on the stairs side, walkable stairs up to the lip
 (rock-cut steps, ice steps or flesh ridges, CE's stone stairs recoloured per world). Players walk in and take a small fall whose damage depends on the landing tile;
 examining a shade tells them where it goes, what the air below is like and how hard the landing is. Falling is the way down;
-walking the stairs is the way back up, and down again without a fall. Whatever a walker is pulling comes with them, up or down. Admins use `wgcavern` to list caverns, teleport to a gate (`tp <planet> [pad|mouth]`), list mouths,
+walking the stairs is the way back up, and down again without a fall. Pulled cargo and rescued crew follow over stairs in either direction.
+Xenonids must use Devour to carry a living non-Xenonid across levels, including a critical patient. Admins use `wgcavern` to list caverns, teleport to a gate (`tp <planet> [pad|mouth]`), list mouths,
 carve one by hand (`open`) and measure the terrain around them (`stats <planet>`: open share, connectivity on foot,
 ore share and how much of the tunnel floor is within a short walk of a light, over a 192-tile square, read from noise
 by `WGCavernSampler`, the same sampler the cavern tests use).
@@ -77,8 +78,7 @@ named through `WGTerrainOpenTilesEvent`, are bare ground and keep the cavern's a
 Stairs can be built too. *Cavern stairs* (construction menu, Structures: 10 steel, 8 s,
 unbolted with a wrench for the steel back) go on a cavern floor and open the ground tile above them, coming out on the
 side they climb towards; from the surface, dig a shaft, drop down and build them under it. They are CE high ground
-under a hole, so a mob walks them up and down with one level change and no fall, and whatever it is pulling changes
-level with it. The recipe is refused, with the reason, under laid floor, under something built or a parked ship, and
+under a hole, so a mob walks them up and down with one level change and no fall, and the same pulling rules apply. The recipe is refused, with the reason, under laid floor, under something built or a parked ship, and
 where the tile at their top is a hole or built on. Opening takes what the biome grew on the hole and the tile at the
 top and pins both, on ground that isn't loaded too, and stairs that could not open, such as under a ship that landed
 while they were built, try again every 5 s. The hole queue gives a hole over stairs, these or a map's own stairway (any CE high ground), no landing and no
