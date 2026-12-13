@@ -231,7 +231,12 @@ public sealed partial class XenoSpitSystem
                 !_acidProjectiles.InTravelRange(projectile.Owner, 3.5f))
                 return;
             if (IsPrey(args.Target))
-                _damageable.TryChangeDamage(args.Target, new DamageSpecifier { DamageDict = { ["Heat"] = 6 } }, origin: shooter);
+            {
+                var dealt = _damageable.TryChangeDamage(args.Target,
+                    new DamageSpecifier { DamageDict = { ["Heat"] = 6 } }, origin: shooter);
+                if (dealt != null && dealt.GetTotal() > 0 && TryComp<WGDespoilerComponent>(shooter, out var despoiler))
+                    GainPressure((shooter, despoiler));
+            }
         }
 
         // Barrage must pass its range check before a hit can coat a chassis.
@@ -249,7 +254,10 @@ public sealed partial class XenoSpitSystem
         }
 
         if (projectile.Comp.Barrage)
-            Spawn("WGBarrageSplatter", Transform(projectile).Coordinates);
+        {
+            var splatter = SpawnAtPosition("WGBarrageSplatter", Transform(projectile).Coordinates);
+            _hive.SetSameHive(projectile.Owner, splatter);
+        }
     }
 
     private void Splash(EntityUid center, float radius, bool empowered)
