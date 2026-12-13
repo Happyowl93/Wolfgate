@@ -15,13 +15,6 @@ using Content.Shared.Verbs;
 
 namespace Content.Server._WG.Xenonids.Hive;
 
-/// <summary>Remembers who can readmit a banished xenonid.</summary>
-[RegisterComponent]
-public sealed partial class WGBanishedXenoComponent : Component
-{
-    [DataField] public EntityUid Hive;
-}
-
 /// <summary>Local Queen commands and abilities of the event-only Blood Queen.</summary>
 public sealed partial class WGHiveAuthoritySystem : EntitySystem
 {
@@ -107,7 +100,7 @@ public sealed partial class WGHiveAuthoritySystem : EntitySystem
             return;
         }
 
-        if (!_plasma.TryRemovePlasmaPopup(queen.Owner, 50))
+        if (!_plasma.TryRemovePlasmaPopup(queen.Owner, 50, predicted: false))
             return;
         var dealt = _damage.TryChangeDamage(args.Target, new DamageSpecifier { DamageDict = { ["Slash"] = 20 } }, origin: queen.Owner);
         if (dealt != null && dealt.GetTotal() > 0)
@@ -126,7 +119,7 @@ public sealed partial class WGHiveAuthoritySystem : EntitySystem
             if (HasComp<XenoComponent>(host) || !_mobs.IsDead(host.Owner) || !HasComp<BodyComponent>(host) ||
                 EntityManager.IsQueuedForDeletion(host.Owner) || !_interaction.InRangeUnobstructed(queen.Owner, host.Owner, 2.5f))
                 continue;
-            if (count == 0 && !_plasma.TryRemovePlasmaPopup(queen.Owner, 300))
+            if (count == 0 && !_plasma.TryRemovePlasmaPopup(queen.Owner, 300, predicted: false))
                 return;
             _body.GibBody(host.Owner);
             if (++count == 3)

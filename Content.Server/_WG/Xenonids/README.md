@@ -80,6 +80,8 @@ Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
 Admins can spawn RMCXenoQueenBlood for a player-controlled boss encounter. She can brace,
 drain a pulled host and turn nearby dead hosts into burrowed larvae, but cannot lay eggs
 or replace the hive Queen. Queens banish and readmit a nearby member from its context menu.
+Banishment survives strain changes, evolution and devolution. Only the original hive can readmit an outcast.
+Wild guards validate targets before using abilities and wait seven seconds after a successful action.
 Overlapping nodes of the same hive and strength can keep weeds alive when a node falls.
 Wild guards use their existing actions against the AI target until a ghost takes over.
 
@@ -630,6 +632,7 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Content.Shared/_WG/Xenonids/Hive/HiveMemberComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/HiveMemberComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/InvincibleHiveStructureComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/InvincibleHiveStructureComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/SharedXenoHiveSystem.cs`](../../../Content.Shared/_WG/Xenonids/Hive/SharedXenoHiveSystem.cs)
+- [`Content.Shared/_WG/Xenonids/Hive/WGBanishedXenoComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/WGBanishedXenoComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/WGBloodQueen.cs`](../../../Content.Shared/_WG/Xenonids/Hive/WGBloodQueen.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/XenoHiveQueenChangedEvent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/XenoHiveQueenChangedEvent.cs)
 - [`Content.Shared/_WG/Xenonids/Hive/XenoStunnedPreventCollisionComponent.cs`](../../../Content.Shared/_WG/Xenonids/Hive/XenoStunnedPreventCollisionComponent.cs)

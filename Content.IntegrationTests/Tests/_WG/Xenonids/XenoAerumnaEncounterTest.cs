@@ -2,7 +2,11 @@
 using Content.Server._WG.Xenonids.Hive;
 using Content.Server._WG.Xenonids.Spoils;
 using Content.Server._WG.Xenonids.Wild;
+using Content.Shared._WG.Xenonids;
+using Content.Shared._WG.Xenonids.Evolution;
 using Content.Shared._WG.Xenonids.Hive;
+using Content.Shared._WG.Xenonids.Plasma;
+using Content.Shared.Stunnable;
 using Content.Shared._WG.Xenonids.Weeds;
 using Robust.Shared.Maths;
 using Robust.Shared.Map.Components;
@@ -41,6 +45,94 @@ public sealed class XenoAerumnaEncounterTest
             Assert.That(ent.Deleted(source), Is.True);
             Assert.That(ent.Deleted(patch), Is.True);
             ent.DeleteEntity(hive);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A replacement body stays outside the default hive until its Queen readmits it.</summary>
+    [Test]
+    public async Task BanishmentSurvivesDevolution()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var ent = pair.Server.EntMan;
+        var map = await pair.CreateTestMap();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var queen = ent.SpawnAtPosition("CMXenoQueen", map.GridCoords);
+            var warrior = ent.SpawnAtPosition("CMXenoWarrior", map.GridCoords);
+            var authority = ent.System<WGHiveAuthoritySystem>();
+            Assert.That(authority.SetBanished(queen, warrior, true));
+
+            var old = ent.GetComponent<XenoDevolveComponent>(warrior);
+            var replacement = ent.System<XenoEvolutionSystem>().Devolve((warrior, old), "CMXenoDefender");
+            Assert.That(replacement, Is.Not.Null);
+            var defender = replacement!.Value;
+            var hive = ent.System<SharedXenoHiveSystem>();
+            Assert.That(hive.HasHive(defender), Is.False);
+            Assert.That(authority.SetBanished(queen, defender, false));
+            Assert.That(hive.FromSameHive(queen, defender));
+            Assert.That(ent.HasComponent<WGBanishedXenoComponent>(defender), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A disabled guard cannot strike and a rejected spit can be retried after refilling plasma.</summary>
+    [Test]
+    public async Task WildTacticsRequireAnAcceptedAction()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var ent = pair.Server.EntMan;
+        var map = await pair.CreateTestMap();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var tactics = ent.System<WGXenoTacticsSystem>();
+            var victim = ent.SpawnAtPosition("MobHuman", map.GridCoords);
+            var warrior = ent.SpawnAtPosition("WGXenoWarriorWild", map.GridCoords.Offset(System.Numerics.Vector2.UnitX));
+            Assert.That(ent.System<SharedStunSystem>().TryStun(warrior, TimeSpan.FromSeconds(2), refresh: true));
+            Assert.That(tactics.TryUseTactic((warrior, ent.GetComponent<XenoComponent>(warrior)), victim), Is.False);
+
+            var spitter = ent.SpawnAtPosition("WGXenoSpitterWild", map.GridCoords.Offset(System.Numerics.Vector2.UnitX * 4));
+            var xeno = ent.GetComponent<XenoComponent>(spitter);
+            var plasma = ent.GetComponent<XenoPlasmaComponent>(spitter);
+            var system = ent.System<XenoPlasmaSystem>();
+            system.SetPlasma((spitter, plasma), 0);
+            Assert.That(tactics.TryUseTactic((spitter, xeno), victim), Is.False);
+            system.SetPlasma((spitter, plasma), plasma.MaxPlasma);
+            Assert.That(tactics.TryUseTactic((spitter, xeno), victim), Is.True);
+
+            var ready = ent.SpawnAtPosition("WGXenoWarriorWild", map.GridCoords.Offset(System.Numerics.Vector2.UnitY));
+            Assert.That(tactics.TryUseTactic((ready, ent.GetComponent<XenoComponent>(ready)), victim), Is.True);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Replacement weed nodes can reach diagonal patches and overlap from beyond two cluster ranges.</summary>
+    [TestCase("HiveClusterXeno", 0, 8, 4, 4, true)]
+    [TestCase("HiveCoreXeno", 9, 8, 4, 4, true)]
+    [TestCase("HiveClusterXeno", 9, 8, 4, 4, false)]
+    public async Task WeedAdoptionUsesGridTiles(string replacement, int x, int y, int px, int py, bool adopted)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var ent = pair.Server.EntMan;
+        var map = await pair.CreateTestMap();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var maps = ent.System<SharedMapSystem>();
+            for (var i = 0; i <= 9; i++)
+            for (var j = 0; j <= 8; j++)
+                maps.SetTile(map.Grid, map.Grid.Comp, new Vector2i(i, j), map.Tile.Tile);
+
+            var queen = ent.SpawnAtPosition("CMXenoQueen", map.GridCoords);
+            var hive = ent.System<SharedXenoHiveSystem>();
+            var first = ent.SpawnAtPosition("HiveClusterXeno", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var second = ent.SpawnAtPosition(replacement, new EntityCoordinates(map.Grid, x + 0.5f, y + 0.5f));
+            var patch = ent.SpawnAtPosition("XenoHiveWeedsCluster", new EntityCoordinates(map.Grid, px + 0.5f, py + 0.5f));
+            hive.SetSameHive(queen, first);
+            hive.SetSameHive(queen, second);
+            hive.SetSameHive(queen, patch);
+            ent.System<SharedXenoWeedsSystem>().AssignSource(patch, first);
+            ent.DeleteEntity(first);
+            Assert.That(ent.GetComponent<XenoWeedsComponent>(patch).Source, Is.EqualTo(adopted ? second : (EntityUid?) null));
         });
         await pair.CleanReturnAsync();
     }
