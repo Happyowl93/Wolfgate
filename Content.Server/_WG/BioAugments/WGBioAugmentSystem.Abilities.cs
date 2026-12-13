@@ -30,6 +30,7 @@ public sealed partial class WGBioAugmentSystem
         SubscribeLocalEvent<WGBioHostComponent, WGBioShroudEvent>(OnShroud);
         SubscribeLocalEvent<WGBioHostComponent, WGBioBoilEvent>(OnBoil);
         SubscribeLocalEvent<WGBioHostComponent, ComponentShutdown>(OnHostShutdown);
+        SubscribeLocalEvent<WGBioSecretionComponent, ComponentShutdown>(OnSecretionShutdown);
     }
 
     /// <summary>Keep action entities through dormancy so cooldowns and hotbar slots survive.</summary>

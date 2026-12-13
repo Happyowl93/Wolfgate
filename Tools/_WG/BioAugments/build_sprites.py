@@ -1,6 +1,8 @@
 """Rebuild the bioaugmentation RSIs from layered pixel grids with Python and Pillow."""
 
 import json
+from math import cos, sin, tau
+from random import Random
 from pathlib import Path
 
 from PIL import Image
@@ -13,6 +15,9 @@ RAMPS = {
     "abcdef": "100a18 241c34 423556 655784 9282ab c9b6db",
     "lmnop": "283604 465e07 93ad20 c7df78 e9f9b5",
     "qrstuv": "400f32 842043 c43954 ea758b ffab9c ffe6cc",
+    # Soot, burnt orange, ember and fresh blood for the two animated effects.
+    "HIJKLMNO": "562914 753114 9d3712 b73b0c d44709 f64b06 ff6313 ff962b",
+    "RSTUVW": "510618 8c0613 b60a10 df1615 fb3824 ff8361",
     "xyz": "994828 d47f20 ffc765",
 }
 PAL = {key: tuple(bytes.fromhex(value)) for keys, values in RAMPS.items()
@@ -902,8 +907,8 @@ asrrutsq
     return cell
 
 
-def field(kind, frame):
-    """Keep the footprint still while the bubbles, spores and vapor change phase."""
+def pool(frame):
+    """Keep the acid footprint still while the bubbles change phase."""
     cell = Cell()
     for y in range(32):
         for x in range(32):
@@ -913,32 +918,109 @@ def field(kind, frame):
             phase = (x * 7 + y * 13 + grain + frame) % 4
             if r > 960 - grain:
                 continue
-            if kind == "pool":
-                tone = "l" if r > 810 else "n" if r > 680 else "m"
-                if grain < 9:
-                    tone = "lnmn"[phase]
-                cell.part("film", x, y, tone)
-            elif kind == "swarm":
-                if r > 770 or (grain > 19 and r > 270) or grain < 39:
-                    cell.part("mist", x, y, "x" if grain < 20 else "y")
-                if grain < 13:
-                    cell.part("motes", x, y, "xzyq"[phase])
-            elif 470 < r < 810 and grain > 25:
-                cell.part("steam", x, y, "rsqt"[phase])
+            tone = "l" if r > 810 else "n" if r > 680 else "m"
+            if grain < 9:
+                tone = "lnmn"[phase]
+            cell.part("film", x, y, tone)
 
     centers = ((5, 14), (9, 8), (9, 19), (14, 24), (16, 5), (21, 21),
                (23, 9), (24, 16), (13, 12), (18, 16), (8, 24), (18, 26))
     for index, (x, y) in enumerate(centers):
         phase = (frame + index * 3) % 4
-        if kind == "pool":
-            art = ("n", "on\nnm", ".on.\nopnn\nnnmm\n.mm.", "n..n\n.mm.")
-            cell.part("foam", x, y, art[phase])
-        elif kind == "swarm":
-            cell.part("wings", x + (0, 1, 2, 1)[phase], y + (0, -1, 0, 1)[phase],
-                      ("z.x\n.q.", ".z\n.q", "x.z\n.q.", ".q\n.z")[phase])
-        else:
-            cell.part("vapor", x, y - phase, ("rr", "ut\nsr", ".t.\nusq\n.sr", ".s\nr.")[phase])
+        art = ("n", "on\nnm", ".on.\nopnn\nnnmm\n.mm.", "n..n\n.mm.")
+        cell.part("foam", x, y, art[phase])
     return cell
+
+
+def scald(frame):
+    """A wet central stain, fresh radial spray and two alternating runs of blood."""
+    cell = Cell()
+    cell.part("splatter", 5, 5, """
+...UT..........U
+..STT..U
+....ST....U...T
+.....T....UT.ST
+.....RU.T.ST.T....U
+..U..STU..SSTU..UT
+...ST.UT.TTTU..T
+....TUUSVUVUTSUT
+.....STUVVUUUTU.....U
+..T..SUUVTUTUUS..UTT
+..STUUTTTUUTTTUUT
+....STUTUUTSTSS..S
+....T.STUTSSUTTS
+..UT..RTSS..ST.TUT
+......ST.R...S..ST
+...U.T.R.....T.....U
+....U....T...S
+...S.........R
+""")
+    for x, y, start in ((11, 18, 0), (18, 19, 4), (14, 17, 2)):
+        phase = (frame + start) % 8
+        length = (1, 2, 3, 4, 4, 3, 2, 1)[phase]
+        cell.part("drips", x, y, "S\n" * length + ("UT\nR" if phase < 5 else "R"))
+        if phase >= 5:
+            cell.part("drips", x, y + 5 + (phase - 5) * 2, ("U\nTS", "T\nR", "S")[phase - 5])
+
+    for dx, dy, start in ((-10, -5, 0), (-6, -10, 4), (2, -11, 1), (10, -9, 6),
+                          (12, -3, 3), (10, 6, 0), (-9, 7, 3), (-12, 1, 5)):
+        phase = (frame + start) % 8
+        radius = (0.53, 0.74, 0.91, 1, 1.08, 1.14, 1.19, 1.22)[phase]
+        x = 15 + round(dx * radius)
+        y = 15 + round(dy * radius) + (0, -1, -1, -1, 0, 1, 2, 4)[phase]
+        cell.part("spray", x, y, ("V", "VU\nT", "WU\nTS", "U\nT", "UT", "U", "S", ".")[phase])
+    return cell
+
+
+def shroud():
+    """Overlapping eddies with a stationary six-tile footprint and a looping turbulent surface."""
+    size = 192
+    # Lobes are placed by hand to avoid a regular ring or a square tile boundary.
+    lobes = ((-36, -56, 27), (-1, -67, 25), (33, -56, 30), (57, -38, 21),
+             (73, -10, 21), (65, 17, 24), (52, 43, 26), (24, 64, 26),
+             (-10, 68, 23), (-42, 52, 26), (-64, 30, 21), (-69, 4, 23),
+             (-62, -21, 24), (-35, -20, 33), (9, -32, 32), (35, 0, 36),
+             (8, 29, 34), (-29, 20, 32), (0, 0, 28))
+    rng = Random(291)
+    layers = []
+    for width in (14, 28, 64, 116, size):
+        noise = Image.frombytes("L", (width, width), rng.randbytes(width * width))
+        layers.append(noise.resize((size, size), Image.Resampling.BILINEAR))
+    broad, curl, mist, fleck, dust = [layer.load() for layer in layers]
+    shades = [(*PAL[key], alpha) for key, alpha in zip("HIJKLMNO", (40, 84, 119, 142, 165, 181, 190, 219))]
+    for frame in range(10):
+        angle = tau * frame / 10
+        cell = Cell((size, size))
+        for name in ("haze", "billows", "embers"):
+            cell.layers[name] = Image.new("RGBA", cell.size)
+        haze, clouds, sparks = [layer.load() for layer in cell.layers.values()]
+        density = [0.0] * (size * size)
+        for i, (x, y, radius) in enumerate(lobes):
+            phase = angle + i * 2.4
+            cx = 96 + x + round(2.5 * cos(phase))
+            cy = 96 + y + round(2 * sin(phase))
+            r = radius + round(2 * sin(phase + 2))
+            for py in range(max(0, cy - r), min(size, cy + r + 1)):
+                for px in range(max(0, cx - r), min(size, cx + r + 1)):
+                    strength = 1 - ((px - cx) ** 2 + (py - cy) ** 2) / (r * r)
+                    index = py * size + px
+                    density[index] = max(density[index], strength)
+        for y in range(size):
+            for x in range(size):
+                a = (x + round(3 * sin(angle + y / 12))) % size
+                b = (y + round(3 * cos(angle + x / 16))) % size
+                grain = dust[x, y]
+                turbulence = (broad[a, b] - 128) / 400 + (curl[x, b] - 128) / 490
+                texture = (mist[a, b] - 128) / 550 + (fleck[x, y] - 128) / 660 + (grain - 128) / 850
+                cover = density[y * size + x]
+                value = cover * 0.96 + turbulence + texture - 0.125
+                if cover > 0.16 and grain < 7 and fleck[a, b] > 137:
+                    sparks[x, y] = shades[7 if value > 0.36 else 5]
+                elif cover > 0 and value > 0.16:
+                    clouds[x, y] = shades[min(6, int(value * 6))]
+                elif cover > 0 or (x - 96) ** 2 + (y - 96) ** 2 < 85 ** 2:
+                    haze[x, y] = shades[0]
+        yield cell
 
 
 def artwork():
@@ -950,8 +1032,9 @@ def artwork():
         yield "implants", implant.__name__, [implant()]
     for effect in (barb, strand):
         yield "effects", effect.__name__, [effect()]
-    for kind in ("pool", "swarm", "scald"):
-        yield "effects", kind, [field(kind, phase) for phase in range(4)]
+    yield "effects", "pool", [pool(phase) for phase in range(4)]
+    yield "effects", "scald", [scald(phase) for phase in range(8)]
+    yield "shroud", "swarm", list(shroud())
     for name, layer in gauge().items():
         yield "gauge", name, [layer]
 

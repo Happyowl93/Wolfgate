@@ -180,11 +180,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _WG/BioAugments/effects.rsi
+    sprite: _WG/BioAugments/shroud.rsi
     state: swarm
     drawdepth: Effects
-    scale: 6, 6
-    color: "#FFFFFF92"
   - type: WGBioSwarm
   - type: TimedDespawn
     lifetime: 6
@@ -196,11 +194,11 @@
   - type: Sprite
     sprite: _WG/BioAugments/effects.rsi
     state: scald
-    drawdepth: Effects
-    scale: 4, 4
-    color: "#FFFFFFA0"
-  - type: TimedDespawn
-    lifetime: 0.55
+    drawdepth: Overlays
+    noRot: true
+  - type: Tag
+    tags:
+    - HideContextMenu
 
 - type: entity
   id: WGBioTether

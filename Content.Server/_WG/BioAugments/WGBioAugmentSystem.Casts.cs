@@ -25,6 +25,7 @@ public sealed partial class WGBioSecretionComponent : Component
     public int Damage;
     public int Pulses;
     public bool Pool;
+    public EntityUid? Splatter;
     public TimeSpan NextPulse;
 }
 
@@ -158,7 +159,6 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         var center = _transform.ToMapCoordinates(args.Target);
-        Spawn("WGBioScald", center);
         foreach (var target in Exposed(center, 2f))
         {
             if (target == ent.Owner || !HasComp<BloodstreamComponent>(target))
@@ -168,6 +168,9 @@ public sealed partial class WGBioAugmentSystem
             if (scald.Pulses > 0 && scald.Damage > 2 + stage)
                 continue;
 
+            if (!Exists(scald.Splatter))
+                scald.Splatter = SpawnAttachedTo("WGBioScald", new EntityCoordinates(target, Vector2.Zero));
+
             scald.Source = ent;
             scald.Damage = 2 + stage;
             if (scald.Pulses == 0)
@@ -175,6 +178,12 @@ public sealed partial class WGBioAugmentSystem
             scald.Pulses = 6;
             _popup.PopupEntity(Loc.GetString("wg-bio-boiling"), target, target);
         }
+    }
+
+    /// <summary>The same splatter stays attached across refreshes until the last pulse.</summary>
+    private void OnSecretionShutdown(Entity<WGBioSecretionComponent> ent, ref ComponentShutdown args)
+    {
+        QueueDel(ent.Comp.Splatter);
     }
 
     /// <summary>Exclude dead creatures and bodies behind walls from both splash effects.</summary>

@@ -72,8 +72,10 @@ Bio and Goo entries. The active character's HUD and creator read owner-only stat
 ## Artwork
 
 The suppressant has left and right hand states and the creator uses fourteen mutation icons.
-Run `python Tools/_WG/BioAugments/build_sprites.py` with Pillow to rebuild the four RSI packs from layered
-pixel grids. The effects pack includes the barbs, tendril and animated area effects.
+Run `python Tools/_WG/BioAugments/build_sprites.py` with Pillow to rebuild the five RSI packs from layered
+pixel grids. The effects pack includes the barbs, tendril, acid and blood splatter. Blood boil attaches
+one splatter to each affected character until the last pulse, including after a refresh. Amber shroud uses a
+separate 192×192 animation for its six-tile diameter.
 Run `python Tools/_WG/BioAugments/build_sounds.py` with NumPy, SciPy and SoundFile to synthesize the six
 mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 

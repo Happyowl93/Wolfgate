@@ -129,6 +129,8 @@ public sealed class BioAugmentTest
         var map = await pair.CreateTestMap();
         var swarm = server.System<WGBioSwarmSystem>();
         EntityUid victim = default;
+        EntityUid splatter = default;
+        EntityUid secondSplatter = default;
         await server.WaitAssertion(() =>
         {
             var caster = entities.SpawnAtPosition("MobHuman", map.GridCoords);
@@ -158,8 +160,14 @@ public sealed class BioAugmentTest
             entities.EventBus.RaiseEvent(EventSource.Local, ref trace);
             Assert.That(trace.Trace.HitEntities, Is.EquivalentTo(new[] { caster }));
 
+            var nearby = entities.SpawnAtPosition("MobHuman", point.Offset(new Vector2(0, 1)));
             var boil = new WGBioBoilEvent { Performer = caster, Target = point };
             entities.EventBus.RaiseLocalEvent(caster, boil);
+            splatter = entities.GetComponent<WGBioSecretionComponent>(victim).Splatter!.Value;
+            secondSplatter = entities.GetComponent<WGBioSecretionComponent>(nearby).Splatter!.Value;
+            Assert.That(entities.GetComponent<TransformComponent>(splatter).ParentUid, Is.EqualTo(victim));
+            Assert.That(entities.GetComponent<TransformComponent>(secondSplatter).ParentUid, Is.EqualTo(nearby));
+            Assert.That(entities.HasComponent<WGBioSecretionComponent>(caster), Is.False);
             var acid = new WGBioAcidEvent { Performer = caster, Target = point };
             entities.EventBus.RaiseLocalEvent(caster, acid);
             Assert.That(entities.GetComponent<WGBioSecretionComponent>(victim).Damage, Is.EqualTo(4));
@@ -171,11 +179,25 @@ public sealed class BioAugmentTest
         {
             Assert.That(entities.GetComponent<DamageableComponent>(victim).TotalDamage, Is.GreaterThan(FixedPoint2.Zero));
             Assert.That(entities.GetComponent<WGBioSecretionComponent>(victim).Pulses, Is.InRange(1, 5));
+            var transform = server.System<SharedTransformSystem>();
+            transform.SetCoordinates(victim, map.GridCoords.Offset(new Vector2(0, 4)));
+            Assert.That(transform.GetMapCoordinates(splatter), Is.EqualTo(transform.GetMapCoordinates(victim)));
+            Assert.That(swarm.Covered(victim), Is.False);
+
+            var other = entities.SpawnAtPosition("MobHuman", map.GridCoords);
+            server.System<WGBioAugmentSystem>().Restore(other, "Bio:480:0:0:0:WGBloodBoil=3");
+            var refresh = new WGBioBoilEvent { Performer = other, Target = map.GridCoords.Offset(new Vector2(0, 4)) };
+            entities.EventBus.RaiseLocalEvent(other, refresh);
+            var scald = entities.GetComponent<WGBioSecretionComponent>(victim);
+            Assert.That(scald.Pulses, Is.EqualTo(6));
+            Assert.That(scald.Splatter, Is.EqualTo(splatter));
         });
-        await pair.RunTicksSync(360);
+        await pair.RunTicksSync(420);
         await server.WaitAssertion(() =>
         {
-            Assert.That(swarm.Covered(victim), Is.False);
+            Assert.That(entities.EntityExists(splatter), Is.False);
+            Assert.That(entities.EntityExists(secondSplatter), Is.False);
+            Assert.That(entities.EntityQuery<WGBioSwarmComponent>().Any(), Is.False);
             Assert.That(entities.HasComponent<WGBioSecretionComponent>(victim), Is.False);
         });
         await pair.CleanReturnAsync();
