@@ -1191,9 +1191,9 @@ take half burn damage in place of RMC's tile fire immunity.
 ### Prototypes
 
 - [`Resources/Prototypes/_WG/Xenonids/Access/xeno_access.yml`](../../../Resources/Prototypes/_WG/Xenonids/Access/xeno_access.yml)
-- [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/blood_queen.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/blood_queen.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/wg_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/wg_actions.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_action_base.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_action_base.yml)
+- [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_blood_queen.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_blood_queen.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_construction_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_construction_actions.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_evolve_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_evolve_actions.yml)
 - [`Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_growth_actions.yml`](../../../Resources/Prototypes/_WG/Xenonids/Actions/Xeno/xeno_growth_actions.yml)
@@ -1348,10 +1348,10 @@ take half burn damage in place of RMC's tile fire immunity.
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-surgery.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-surgery.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-toolshed-commands.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-toolshed-commands.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno-tunnel.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno-tunnel.ftl)
-- [`Resources/Locale/en-US/_WG/Xenonids/xeno/aerumna.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/aerumna.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-abilities.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-abilities.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-access.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-access.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-acid-blood.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-acid-blood.ftl)
+- [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-blood-queen.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-blood-queen.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-boons.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-boons.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-charge.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-charge.ftl)
 - [`Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-chat.ftl`](../../../Resources/Locale/en-US/_WG/Xenonids/xeno/xeno-chat.ftl)
