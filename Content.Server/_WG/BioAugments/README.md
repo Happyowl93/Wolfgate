@@ -125,6 +125,7 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 - [`Resources/Textures/_WG/BioAugments/effects.rsi/`](../../../Resources/Textures/_WG/BioAugments/effects.rsi/)
 - [`Resources/Textures/_WG/BioAugments/gauge.rsi/`](../../../Resources/Textures/_WG/BioAugments/gauge.rsi/)
 - [`Resources/Textures/_WG/BioAugments/implants.rsi/`](../../../Resources/Textures/_WG/BioAugments/implants.rsi/)
+- [`Resources/Textures/_WG/BioAugments/shroud.rsi/`](../../../Resources/Textures/_WG/BioAugments/shroud.rsi/)
 - [`Resources/Textures/_WG/BioAugments/suppressant.rsi/`](../../../Resources/Textures/_WG/BioAugments/suppressant.rsi/)
 
 ### Audio

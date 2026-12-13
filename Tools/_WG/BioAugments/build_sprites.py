@@ -972,7 +972,7 @@ def scald(frame):
     return cell
 
 
-def shroud():
+def shroud_cloud():
     """Overlapping eddies with a stationary six-tile footprint and a looping turbulent surface."""
     size = 192
     # Lobes are placed by hand to avoid a regular ring or a square tile boundary.
@@ -1034,7 +1034,7 @@ def artwork():
         yield "effects", effect.__name__, [effect()]
     yield "effects", "pool", [pool(phase) for phase in range(4)]
     yield "effects", "scald", [scald(phase) for phase in range(8)]
-    yield "shroud", "swarm", list(shroud())
+    yield "shroud", "swarm", list(shroud_cloud())
     for name, layer in gauge().items():
         yield "gauge", name, [layer]
 
