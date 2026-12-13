@@ -1,4 +1,6 @@
 #nullable enable
+using Content.Shared._WG.Xenonids.Construction.EggMorpher;
+using Content.Shared._WG.Xenonids.Projectile.Parasite;
 using Content.Shared._WG.Xenonids.Destrain;
 using Content.Shared._WG.Xenonids.Evolution;
 using Content.Shared.Follower;
@@ -10,6 +12,31 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 [TestFixture]
 public sealed class XenoHiveControlsTest
 {
+    [Test]
+    public async Task MorpherKeepsParasitesThatDoNotFit()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var ent = pair.Server.ResolveDependency<IEntityManager>();
+        var map = await pair.CreateTestMap();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var carrier = ent.SpawnEntity("CMXenoCarrier", map.GridCoords);
+            var uid = ent.SpawnEntity("HiveEggMorpherXeno", map.GridCoords);
+            var storage = ent.GetComponent<XenoParasiteThrowerComponent>(carrier);
+            var morpher = ent.GetComponent<EggMorpherComponent>(uid);
+            storage.CurParasites = storage.MaxParasites - 1;
+            morpher.CurParasites = 4;
+            var system = ent.System<EggMorpherSystem>();
+            system.EggMorpherEmpty((uid, morpher), (carrier, storage));
+            Assert.That(storage.CurParasites, Is.EqualTo(storage.MaxParasites));
+            Assert.That(morpher.CurParasites, Is.EqualTo(3));
+            system.EggMorpherEmpty((uid, morpher), (carrier, storage));
+            Assert.That(morpher.CurParasites, Is.EqualTo(3));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task StrainResetPreservesObserver()
     {

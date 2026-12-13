@@ -259,6 +259,7 @@ public sealed partial class EggMorpherSystem : EntitySystem
         _eggRetriever.RemoveEggNoSpawn((args.User, retrieve));
         eggMorpher.Comp.CurParasites++;
         _appearance.SetData(eggMorpher, EggmorpherOverlayVisuals.Number, eggMorpher.Comp.CurParasites);
+        Dirty(eggMorpher);
         args.Transfered = true;
 
         if (_net.IsServer)
@@ -277,7 +278,10 @@ public sealed partial class EggMorpherSystem : EntitySystem
 
     public void EggMorpherEmpty(Entity<EggMorpherComponent> eggMorpher, Entity<XenoParasiteThrowerComponent> xeno)
     {
-        var transfer = Math.Min(eggMorpher.Comp.CurParasites, xeno.Comp.CurParasites + xeno.Comp.MaxParasites);
+        var free = xeno.Comp.MaxParasites - xeno.Comp.CurParasites;
+        var transfer = Math.Min(eggMorpher.Comp.CurParasites, free);
+        if (transfer <= 0)
+            return;
 
         _thrower.AddParasites(xeno, transfer);
         eggMorpher.Comp.CurParasites -= transfer;
