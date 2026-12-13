@@ -5,12 +5,14 @@ using System.Numerics;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.NpcIntents;
 using Content.Server._WG.Numob;
 using Content.Server._WG.ShipShields;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
 using Content.Server.Shuttles.Components;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.Damage;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -172,6 +174,48 @@ public sealed partial class WGCrewTest
             alerts.ReportShipThreat(deck, "deter", sniper);
             Assert.That(alerts.IsHostileShip(deck, "deter", sniper), Is.True, "One that fires on the ship is answered however far off.");
             Assert.That(alerts.GetHostileShips(deck, "deter"), Is.EquivalentTo(new[] { sniper }));
+        });
+    }
+
+    /// <summary>A rally lifts the crew's hold on a recovered attacker but spares one still down.</summary>
+    [Test]
+    public async Task RallyRespectsMercyUntilAttackerRecovers()
+    {
+        var deck = await CreateDeck(new Vector2(500, 1200), 5, true);
+        EntityUid guard = default;
+        EntityUid victim = default;
+        EntityUid attacker = default;
+        var factions = Server.System<NpcFactionSystem>();
+        var intents = Server.System<WGNpcIntentSystem>();
+        await Server.WaitAssertion(() =>
+        {
+            guard = ConvoyCrew(deck, "WGCrewMarine", "rally", new Vector2(1.5f));
+            victim = ConvoyCrew(deck, "WGCrewDeckhand", "rally", new Vector2(3.5f, 1.5f));
+            attacker = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(deck, new Vector2(2.5f)));
+            var intent = SEntMan.EnsureComponent<WGNpcIntentComponent>(guard);
+            intent.Set = "WGIntentsReaver";
+            intent.Cooldowns[attacker] = TimeSpan.MaxValue;
+            factions.IgnoreEntity(guard, attacker);
+            var consciousness = Server.System<SharedWolfmedConsciousnessSystem>();
+            var down = new WGCrewMemberDownEvent(victim, "rally", null, false, attacker);
+
+            consciousness.SetExternalPressure(attacker, "test", 0.75f);
+            Assert.That(intents.IsDowned(attacker), Is.True);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref down);
+            Assert.That(intents.InCooldown(guard, attacker), Is.True);
+            Assert.That(factions.IsIgnored(guard, attacker), Is.True);
+
+            consciousness.SetExternalPressure(attacker, "test", 0f);
+        });
+
+        await WaitUntil(() => !intents.IsDowned(attacker), Ticks(5), () => "The attacker did not recover.");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(intents.InCooldown(guard, attacker), Is.True);
+            var down = new WGCrewMemberDownEvent(victim, "rally", null, true, attacker);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref down);
+            Assert.That(intents.InCooldown(guard, attacker), Is.False);
+            Assert.That(factions.IsIgnored(guard, attacker), Is.False);
         });
     }
 

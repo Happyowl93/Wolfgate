@@ -63,7 +63,8 @@ public sealed partial class MobSensesSystem
         SubscribeLocalEvent<GunComponent, BoltStateChangedEvent>(OnBolt);
         SubscribeLocalEvent<GunComponent, EntInsertedIntoContainerMessage>(OnGunLoaded);
         SubscribeLocalEvent<GunComponent, OnEmptyGunShotEvent>(OnGunEmpty);
-        SubscribeLocalEvent<DoorComponent, DoorStateChangedEvent>(OnDoor);
+        // Hover warnings already subscribe on DoorComponent. Use the door's position for the sound.
+        SubscribeLocalEvent<TransformComponent, DoorStateChangedEvent>(OnDoor);
     }
 
     private void OnFootstep(ref MobFootstepEvent args)
@@ -109,16 +110,16 @@ public sealed partial class MobSensesSystem
         }
     }
 
-    private void OnDoor(EntityUid uid, DoorComponent door, DoorStateChangedEvent args)
+    private void OnDoor(EntityUid uid, TransformComponent xform, DoorStateChangedEvent args)
     {
         if (args.State == DoorState.Opening && _ai.Running)
-            Sound(uid, Opener(uid), QuietSound);
+            Sound(uid, Opener(uid, xform), QuietSound);
     }
 
     /// <summary>The living mob nearest the door, taken to have opened it, else the door itself.</summary>
-    private EntityUid Opener(EntityUid door)
+    private EntityUid Opener(EntityUid door, TransformComponent xform)
     {
-        var at = _transform.GetMapCoordinates(door);
+        var at = _transform.GetMapCoordinates(door, xform);
         var opener = door;
         var nearest = OpenerRange;
         _openers.Clear();

@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.NpcIntents;
 using Content.Server._WG.Numob;
 using Content.Server.Humanoid.Systems;
 using Content.Server.NPC.HTN;
@@ -45,6 +46,7 @@ public sealed partial class WGCrewSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobGroupSystem _groups = default!;
+    [Dependency] private WGNpcIntentSystem _intents = default!;
     [Dependency] private NumobSystem _numob = default!;
     [Dependency] private MobSensesSystem _senses = default!;
 
@@ -278,6 +280,8 @@ public sealed partial class WGCrewSystem : EntitySystem
         if (TerminatingOrDeleted(attacker) || !HasComp<MobStateComponent>(attacker) || !_mobs.IsAlive(attacker))
             return;
 
+        // A delayed crew death must not revoke mercy while the attacker is still down.
+        var renewFight = stations && !_numob.IsDowned(attacker);
         var query = EntityQueryEnumerator<WGCrewComponent, HTNComponent>();
         while (query.MoveNext(out var uid, out var member, out _))
         {
@@ -293,6 +297,9 @@ public sealed partial class WGCrewSystem : EntitySystem
 
             if (!stations && !IsFighter(uid, member))
                 continue;
+
+            if (renewFight)
+                _intents.Provoked(uid, attacker);
 
             _senses.Report(uid, attacker, alert: true);
             Grudge(uid, attacker);
