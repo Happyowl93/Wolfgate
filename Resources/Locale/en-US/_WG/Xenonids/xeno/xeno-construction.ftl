@@ -131,3 +131,6 @@ rmc-xeno-designer-greater-surge-success = We convert {$count} design nodes into 
 rmc-xeno-designer-infuse-node = You infuse the node with plasma.
 
 rmc-xeno-weedbound-examined = You sense that this structure will collapse if the weeds it is merged with disappear.
+
+wg-xeno-cavern-access = We can't build or spread weeds this close to a cavern opening.
+wg-xeno-cavern-access-resin-hole = { wg-xeno-cavern-access }

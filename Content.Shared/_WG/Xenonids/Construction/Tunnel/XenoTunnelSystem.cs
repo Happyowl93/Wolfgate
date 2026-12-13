@@ -784,6 +784,12 @@ public sealed partial class XenoTunnelSystem : EntitySystem
         {
             // WOLFGATE: RMC water is cut, so a blocked tile never reads as a bad area
 
+            if (popupType == "wg-xeno-cavern-access")
+            {
+                _popup.PopupEntity(Loc.GetString(popupType), user, user, PopupType.SmallCaution);
+                return false;
+            }
+
             popupType += "-tunnel";
             _popup.PopupClient(Loc.GetString(popupType), user, user, PopupType.SmallCaution);
             return false;

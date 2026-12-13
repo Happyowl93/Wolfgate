@@ -426,6 +426,9 @@ public sealed partial class SharedXenoFruitSystem : EntitySystem
             return;
 
         // Check if target location valid
+        if (_xenoWeeds.BlocksCavernAccess(coordinates, xeno.Owner))
+            return;
+
         if (!CanPlantOnTilePopup(xeno, coordinates, args.CheckWeeds, out var popup))
         {
             _popup.PopupClient(popup, coordinates, xeno.Owner, PopupType.SmallCaution);

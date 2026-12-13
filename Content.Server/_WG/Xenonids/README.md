@@ -5,6 +5,10 @@ RMC-14's xenomorphs (`7fca80389a`), ported onto the RMCCore module. Xenos are pl
 castes, build in resin and talk to their hive with the radio prefix (`;` or `:`), which only hive members and ghosts
 hear. They keep Wolfgate's `Xeno` NPC faction and night vision. The spawn menu lists them under Xenonids.
 
+Hive construction, weed growth, planted eggs and deployable traps leave four tiles clear in every direction
+around each open cavern tile on both levels. SharedXenoWeedsSystem.BlocksCavernAccess checks the placement
+tile, including each tile of area effects. Opening a shaft leaves existing structures intact.
+
 Becoming a xeno: a ghost takes a burrowed larva from a hive with the Join Xeno action, and admins add larva with
 `xeno_larva <count>`. Admin-spawning any caste puts it in the default hive, which `WGXenoHiveBootstrapSystem` creates
 on demand. Unplayed xenos carry `GhostTakeoverAvailable`, and hive cores and pylons offer lesser drone ghost roles.
