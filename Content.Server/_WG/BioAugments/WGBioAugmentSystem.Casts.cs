@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Server.Beam;
 using Content.Server.Body.Components;
+using Content.Server.Body.Systems;
+using Content.Shared._Onyx.Wounds;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Actions;
@@ -31,6 +33,7 @@ public sealed partial class WGBioSecretionComponent : Component
 
 public sealed partial class WGBioAugmentSystem
 {
+    [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private GunSystem _gun = default!;
     [Dependency] private ThrowingSystem _throwing = default!;
     [Dependency] private BeamSystem _beam = default!;
@@ -42,7 +45,7 @@ public sealed partial class WGBioAugmentSystem
     private const string Tendril = "WGAbductingTendril";
 
     /// <summary>Charge only after the action system validates access and the mutation accepts the target.</summary>
-    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string sound)
+    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string sound, Func<bool>? apply = null)
     {
         var state = ent.Comp.Reserve;
         var cost = (int) (doses * WGBioReserve.Units);
@@ -51,6 +54,9 @@ public sealed partial class WGBioAugmentSystem
             _popup.PopupEntity(Loc.GetString("wg-bio-insufficient"), ent, ent);
             return false;
         }
+
+        if (apply != null && !apply())
+            return false;
 
         args.Handled = true;
         var before = state.Fuel;
@@ -113,18 +119,47 @@ public sealed partial class WGBioAugmentSystem
     {
         var target = args.Target;
         var stage = ActiveStage(ent, "WGSymbioticTransfusion");
-        if (args.Handled || stage == 0 || target == ent.Owner || !HasComp<BloodstreamComponent>(target) ||
-            !HasComp<MobStateComponent>(target) || _mobs.IsDead(target) ||
-            !TryComp<DamageableComponent>(target, out var injury) ||
-            !Array.Exists(Physical, type => injury.Damage.DamageDict.TryGetValue(type, out var value) && value > 0) ||
-            !Spend(ent, args, 3, "transfusion"))
+        if (args.Handled || stage == 0)
             return;
 
+        if (target == ent.Owner || !TryComp<BloodstreamComponent>(target, out var blood) ||
+            !HasComp<MobStateComponent>(target) || _mobs.IsDead(target) || !HasComp<DamageableComponent>(target))
+        {
+            _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-invalid"), ent, ent);
+            return;
+        }
+
+        if (!Spend(ent, args, 3, "transfusion", () => Transfuse(ent, target, blood, stage)))
+            return;
+
+        _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-sent", ("patient", target)), ent, ent);
+        _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-received"), target, target);
+    }
+
+    /// <summary>Treat open wounds independently of part damage and replenish the patient's own blood type.</summary>
+    private bool Transfuse(EntityUid user, EntityUid target, BloodstreamComponent blood, int stage)
+    {
+        var budget = FixedPoint2.New(2 + 2 * stage);
         var heal = new DamageSpecifier();
+        var treated = false;
         foreach (var type in Physical)
-            heal.DamageDict[type] = FixedPoint2.New(-2 - 2 * stage);
-        if (!_routing.TryApplyDamage(target, heal, origin: ent, ignoreResistances: true))
-            _damage.TryChangeDamage(target, heal, ignoreResistances: true, origin: ent);
+        {
+            heal.DamageDict[type] = -budget;
+            treated |= _stasis.CloseWounds(target, type, budget) < budget;
+        }
+
+        if (HasComp<WoundHostComponent>(target))
+            treated |= _routing.TryApplyDamage(target, heal, origin: user, ignoreResistances: true, healWounds: false);
+        else
+            treated |= _damage.TryChangeDamage(target, heal, ignoreResistances: true, origin: user) is { Empty: false };
+
+        if (_solutions.ResolveSolution(target, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            && solution.AvailableVolume > 0)
+            treated |= _blood.TryModifyBloodLevel(target, FixedPoint2.Min(solution.AvailableVolume, 5 * stage), blood);
+
+        if (!treated)
+            _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-healthy"), user, user);
+        return treated;
     }
 
     private void OnShroud(Entity<WGBioHostComponent> ent, ref WGBioShroudEvent args)

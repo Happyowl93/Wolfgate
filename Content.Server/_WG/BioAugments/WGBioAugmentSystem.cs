@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server.Body.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
@@ -31,6 +32,8 @@ public sealed partial class WGBioHostComponent : Component
     public int BleedRemainder;
     public readonly Dictionary<string, EntityUid> Actions = new();
     public TimeSpan SurgeUntil;
+    public TimeSpan SenseUntil;
+    public TimeSpan NextSense;
     public bool Sleeping;
     public TimeSpan NextTick;
     public float Shell;
@@ -69,6 +72,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
     {
         if (!args.IsInDetailsRange)
             return;
+        args.PushMarkup(Loc.GetString(MutationRemark(ent.Comp.Reserve)));
         if (ent.Comp.Reserve is { Fuel: 0, DormantTicks: 0 })
             args.PushMarkup(Loc.GetString("wg-bio-symptoms"));
     }
@@ -78,6 +82,15 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
     private static bool Pure(Solution solution) =>
         solution.Volume > 0 && solution.Volume == solution.GetTotalPrototypeQuantity(Goo)
         && solution.GetPurity(Goo) >= Solution.StandardPurityThreshold;
+
+    /// <summary>Describe cumulative genetic changes without revealing individual powers to an examiner.</summary>
+    internal static string MutationRemark(WGBioReserve state) => state.Stages.Values.Sum() switch
+    {
+        <= 3 => "wg-bio-remark-slight",
+        <= 8 => "wg-bio-remark-moderate",
+        <= 17 => "wg-bio-remark-heavy",
+        _ => "wg-bio-remark-extreme",
+    };
 
     /// <summary>Deposit whole units of unmixed goo and leave excess in the vessel.</summary>
     private void OnDeposit(Entity<SolutionContainerManagerComponent> ent, ref BeforeRangedInteractEvent args)
@@ -163,8 +176,9 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         Refresh(uid, host);
     }
 
-    /// <summary>Amputation and organ replacement never remove or transfer mutations.</summary>
-    internal string Capture(EntityUid uid) => CompOrNull<WGBioHostComponent>(uid)?.Reserve.Pack() ?? "";
+    /// <summary>Cryo and round-end saves must exclude temporary admin changes, even after a clear.</summary>
+    internal string Capture(EntityUid uid) =>
+        CompOrNull<WGBioTemporaryComponent>(uid)?.Original ?? CompOrNull<WGBioHostComponent>(uid)?.Reserve.Pack() ?? "";
 
     internal void SetSleeping(EntityUid uid, bool sleeping)
     {

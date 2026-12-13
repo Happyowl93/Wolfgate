@@ -47,6 +47,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._WG.BioAugments;
 
@@ -55,6 +56,89 @@ namespace Content.IntegrationTests.Tests._WG.BioAugments;
 [TestOf(typeof(WGBioAugmentSystem))]
 public sealed class BioAugmentTest
 {
+    [Test]
+    public async Task TransfusionTreatsWoundsAndBloodLossIndependently()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var bio = server.System<WGBioAugmentSystem>();
+        var blood = server.System<BloodstreamSystem>();
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var caster = entities.SpawnAtPosition("MobHuman", map.GridCoords);
+            var patient = entities.SpawnAtPosition("MobHuman", map.GridCoords.Offset(Vector2.UnitX));
+            bio.Restore(caster, "Bio:1200:0:0:0:WGSymbioticTransfusion=3");
+            var host = entities.GetComponent<WGBioHostComponent>(caster);
+            var reserve = host.Reserve;
+            var actions = server.System<SharedActionsSystem>();
+            var id = host.Actions["WGSymbioticTransfusion"];
+            var action = entities.GetComponent<EntityTargetActionComponent>(id);
+            var cast = (WGBioTransfusionEvent) action.Event!;
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            bool Heal()
+            {
+                Assert.That(actions.ValidateEntityTarget(caster, patient, (id, action)), Is.True);
+                cast.Target = patient;
+                actions.PerformAction(caster, null, id, action, cast, now, false);
+                return cast.Handled;
+            }
+
+            Assert.That(Heal(), Is.False);
+            Assert.That(action.Cooldown, Is.Null);
+            Assert.That(reserve.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
+            Assert.That(blood.TryModifyBloodLevel(patient, -15), Is.True);
+            Assert.That(blood.GetBloodLevelPercentage(patient), Is.LessThan(1));
+            Assert.That(Heal(), Is.True);
+            Assert.That(blood.GetBloodLevelPercentage(patient), Is.EqualTo(1));
+            Assert.That(action.Cooldown, Is.Not.Null);
+            now = action.Cooldown!.Value.End;
+            var torso = server.System<SharedBodySystem>().GetBodyChildren(patient)
+                .Single(part => part.Component.PartType == BodyPartType.Torso).Id;
+            server.System<WoundSystem>().CreateOrMergeWound(torso, "SlashWound", 20);
+            var wounds = server.System<WoundBleedingSystem>();
+            var rate = wounds.GetPartRate(torso);
+            Assert.That(Heal(), Is.True);
+            Assert.That(wounds.GetPartRate(torso), Is.LessThan(rate));
+            Assert.That(reserve.Fuel, Is.EqualTo(4 * WGBioReserve.Units));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PulseSamplesFollowTargetsAndExpire()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid caster = default;
+        EntityUid patient = default;
+        await server.WaitAssertion(() =>
+        {
+            caster = entities.SpawnAtPosition("MobHuman", map.GridCoords);
+            patient = entities.SpawnAtPosition("MobHuman", map.GridCoords.Offset(Vector2.UnitX));
+            server.System<WGBioAugmentSystem>().Restore(caster, "Bio:1200:0:0:0:WGPulseSense=1");
+            var scanner = server.System<Content.Server.Medical.HealthAnalyzerSystem>();
+            Assert.That(scanner.WolfmedBuildScanMessage(caster)!.BioAugments!["WGPulseSense"], Is.EqualTo(1));
+            Assert.That(scanner.WolfmedBuildScanMessage(patient)!.BioAugments, Is.Null);
+            server.System<MobStateSystem>().ChangeMobState(patient, MobState.Critical);
+            entities.EventBus.RaiseLocalEvent(caster, new WGBioSenseEvent { Performer = caster });
+            Assert.That(entities.GetComponent<WGBioStatusComponent>(caster).Pulses.Single().Critical, Is.True);
+            server.System<SharedTransformSystem>().SetCoordinates(patient, map.GridCoords.Offset(new Vector2(3, 0)));
+        });
+        await pair.RunTicksSync(75);
+        await server.WaitAssertion(() =>
+        {
+            var location = server.System<SharedTransformSystem>().GetMapCoordinates(patient);
+            Assert.That(entities.GetComponent<WGBioStatusComponent>(caster).Pulses.Single().Location, Is.EqualTo(location));
+        });
+        await pair.RunTicksSync(360);
+        await server.WaitAssertion(() => Assert.That(entities.GetComponent<WGBioStatusComponent>(caster).Pulses, Is.Empty));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task TargetedMutations()
     {
@@ -329,10 +413,14 @@ public sealed class BioAugmentTest
             var scan = new WGBioSenseEvent { Performer = mob };
             entities.EventBus.RaiseLocalEvent(mob, scan);
             Assert.That(scan.Handled, Is.True);
+            var status = entities.GetComponent<WGBioStatusComponent>(mob);
+            Assert.That(status.Pulses, Has.Length.EqualTo(1));
+            Assert.That(WGBioAugmentSystem.MutationRemark(host.Reserve), Is.EqualTo("wg-bio-remark-moderate"));
 
             entities.EventBus.RaiseLocalEvent(mob, new WGBioSurgeEvent { Performer = mob });
             var pen = entities.SpawnEntity("WGBioSuppressant", map.GridCoords);
             entities.EventBus.RaiseLocalEvent(pen, new UseInHandEvent(mob));
+            Assert.That(status.Pulses, Is.Empty);
             Assert.That(surge.Enabled, Is.False);
             Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline).Within(0.001f));
             bio.Restore(mob, "Bio:0:0:0:0:" + genes);

@@ -79,6 +79,11 @@ public sealed partial class WGBioAugmentSystem
         var enabled = host.Reserve is { Fuel: > 0, DormantTicks: 0 };
         foreach (var action in host.Actions.Values)
             _actions.SetEnabled(action, enabled);
+        if (!enabled || Level(host, Sense) == 0)
+        {
+            host.SenseUntil = TimeSpan.Zero;
+            status.Pulses = Array.Empty<WGBioPulse>();
+        }
         if (!enabled || host.SurgeUntil <= _time.CurTime)
             host.SurgeUntil = TimeSpan.Zero;
         status.Surge = host.SurgeUntil == TimeSpan.Zero ? 0 : Level(host, Surge);
@@ -116,7 +121,8 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         args.Handled = true;
-        var (count, nearest) = FindPulses(ent, 2 + 4 * stage);
+        ent.Comp.SenseUntil = _time.CurTime + TimeSpan.FromSeconds(3 + 3 * stage);
+        var (count, nearest) = SamplePulses(ent, stage);
         var message = count == 0 ? Loc.GetString("wg-bio-sense-none")
             : nearest.Length() < 0.5f ? Loc.GetString("wg-bio-sense-here", ("count", count))
             : Loc.GetString("wg-bio-sense-found", ("count", count), ("distance", (int) MathF.Round(nearest.Length())),
@@ -124,8 +130,39 @@ public sealed partial class WGBioAugmentSystem
         _popup.PopupEntity(message, ent, ent);
     }
 
-    /// <summary>Report only a count and the nearest bearing, including critical patients behind walls.</summary>
-    internal (int Count, Vector2 Nearest) FindPulses(EntityUid uid, float range)
+    /// <summary>Sample once per second while active and clear stale marks even when the host falls unconscious.</summary>
+    private void UpdateSense(Entity<WGBioHostComponent> ent, TimeSpan now)
+    {
+        var stage = ActiveStage(ent, Sense);
+        if (now >= ent.Comp.SenseUntil || stage == 0)
+        {
+            ent.Comp.SenseUntil = TimeSpan.Zero;
+            var status = Comp<WGBioStatusComponent>(ent);
+            status.Pulses = Array.Empty<WGBioPulse>();
+            Dirty(ent, status);
+            return;
+        }
+
+        if (now >= ent.Comp.NextSense)
+            SamplePulses(ent, stage);
+    }
+
+    private (int Count, Vector2 Nearest) SamplePulses(Entity<WGBioHostComponent> ent, int stage)
+    {
+        ent.Comp.NextSense = _time.CurTime + TimeSpan.FromSeconds(1);
+        var pulses = new List<WGBioPulse>();
+        var report = FindPulses(ent, 2 + 4 * stage, pulses);
+        var status = Comp<WGBioStatusComponent>(ent);
+        if (!status.Pulses.SequenceEqual(pulses))
+        {
+            status.Pulses = pulses.ToArray();
+            Dirty(ent, status);
+        }
+        return report;
+    }
+
+    /// <summary>Locate heartbeats through walls, including patients in critical condition.</summary>
+    internal (int Count, Vector2 Nearest) FindPulses(EntityUid uid, float range, List<WGBioPulse>? pulses = null)
     {
         var origin = _transform.GetMapCoordinates(uid);
         var count = 0;
@@ -137,11 +174,13 @@ public sealed partial class WGBioAugmentSystem
                 || _mobs.IsDead(target.Owner) || _life.InArrest(target.Owner))
                 continue;
 
-            var offset = _transform.GetMapCoordinates(target.Owner).Position - origin.Position;
+            var location = _transform.GetMapCoordinates(target.Owner);
+            var offset = location.Position - origin.Position;
             var distance = offset.LengthSquared();
             if (distance > range * range)
                 continue;
 
+            pulses?.Add(new WGBioPulse(location, _mobs.IsCritical(target.Owner)));
             count++;
             if (distance <= closest)
             {

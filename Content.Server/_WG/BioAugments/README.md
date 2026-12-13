@@ -39,10 +39,16 @@ redundancy reduces pain gain by 24% (the pain editor gives 25%) and can reverse 
 15% physical resistance and a renewable shell. Regeneration and spectral perception add recovery and scouting.
 
 Adrenal glands grant a six-second sprint boost (10/20/30%, 45s cooldown). Coagulant glands slow the
-worst bleeds first (0.5/1/1.5u per second, 60s cooldown). Pulse sense counts living heartbeats through
-walls and reports the nearest bearing (6/10/14 meters, 30s cooldown). These actions use the same upkeep
-as passive mutations. They switch off when suppressed or empty and keep their hotbar slots.
-The HUD cylinder shows the internal reserve, hourly consumption and estimated time before depletion.
+worst bleeds first (0.5/1/1.5u per second, 60s cooldown). Pulse sense reports the nearest heartbeat
+and marks living creatures through walls once per second for 6/9/12 seconds. Only the user sees the marks.
+Pink rings show heartbeats and amber crosses flag critical patients. Range is 6/10/14 meters with a 30s
+cooldown. These actions use the same upkeep as passive mutations. They switch off when suppressed or
+empty and keep their hotbar slots. The HUD cylinder sits below horizontal actions or beside vertical
+actions and shows the internal reserve, hourly consumption and estimated time before depletion.
+
+Close examination describes mutation severity in Remarks. Sum installed stages to determine the description.
+A total of 1–3 is slight, 4–8 moderate, 9–17 heavy and 18 or more extreme. The health analyzer and autodoc
+list each mutation and its stage under Organs, including suppressed mutations.
 
 ## Targeted powers
 
@@ -54,7 +60,7 @@ Stage values below run from I to III.
 | --- | --- | --- | --- |
 | Spine glands | Fire 1/2/3 barbs for 10 piercing each over 5/7/9 tiles. | 0.5/1/1.5u | 5/4/3s |
 | Abducting tendril | Pull a mobile creature from up to 4/6/8 tiles away. | 2u | 20s |
-| Symbiotic transfusion | Heal another living creature within 3 tiles for up to 4/6/8 each of blunt, slash and piercing damage. | 3u | 25s |
+| Symbiotic transfusion | Treat another living creature within 3 tiles. Mend wounds, heal up to 4/6/8 each of blunt, slash and piercing damage and restore up to 5/10/15u of lost blood. | 3u | 25s |
 | Corrosive secretion | Place acid within 6 tiles. Everyone in its 1.5-tile radius takes 3/5/7 caustic damage per second for 4s. | 2u | 18s |
 | Amber shroud | Cast within 7 tiles. A 3-tile radius protects all occupants from shots for 6/9/12s. | 4u | 40s |
 | Blood boil | Cast within 6 tiles. Other blood-bearing creatures in a 2-tile radius take 3/4/5 heat per second for 6s. | 4u | 35s |
@@ -68,6 +74,31 @@ WGBioSwarmSystem handles shot prevention and impacts on the server and client.
 WGBioOrder quotes stages and refills. WGAugmentSystem.TrySettleBio validates orders against the saved profile
 and balances. WGBioAugmentSystem handles absorption, bleeding, upkeep and Wolfmed effects. The augment column holds separate
 Bio and Goo entries. The active character's HUD and creator read owner-only status. No markings are added.
+
+## Admin commands
+
+These console commands require the Admin flag. Press Tab after the command to select a deployed character.
+Only connected players controlling their original living bodies appear. When names match, the picker includes
+the account in parentheses. Tab also completes mutation IDs and stages. For example,
+`wg_bioaugments_add "Alex Morgan" WGAmberShroud 2` grants Alex Morgan stage II of Amber Shroud.
+
+A first admin grant starts with 150u. Changes to an existing
+loadout preserve its reserve. Grants skip purchase costs and still require an organic body without cyberware.
+
+| Command | Effect |
+| --- | --- |
+| `wg_bioaugments_add <character> <mutation> <stage> [--persist]` | Install or set stage 1, 2 or 3. |
+| `wg_bioaugments_all <character> <stage> [--persist]` | Set every mutation to the same stage. |
+| `wg_bioaugments_remove <character> <mutation> [--persist]` | Remove one mutation. |
+| `wg_bioaugments_clear <character> [--persist]` | Remove all mutations and the internal reserve. |
+| `wg_bioaugments_goo <character> <units> [--persist]` | Set the internal reserve to 0–150 whole units. |
+| `wg_bioaugments_bank <character> <units>` | Set the saved bank to 0–150 whole units. Always persistent. |
+| `wg_bioaugments_status <character>` | Inspect live stages, fuel, upkeep, rejection, bank and temporary overrides. |
+
+Body edits are temporary by default. While an override is active, cryo and round-end saves retain the DNA,
+fuel and timers from before the event. Append `--persist` to apply that one edit to both the body and its
+saved state. Other temporary edits stay temporary. Saving and banking require a connected player in their
+original character body. The usual death and respawn rules still apply. All changes go to the admin log.
 
 ## Artwork
 
@@ -88,10 +119,12 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 
 - [`Content.Server/_WG/BioAugments/WGAugmentSystem.BioAugments.cs`](WGAugmentSystem.BioAugments.cs)
 - [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.Abilities.cs`](WGBioAugmentSystem.Abilities.cs)
+- [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.Admin.cs`](WGBioAugmentSystem.Admin.cs)
 - [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.Blood.cs`](WGBioAugmentSystem.Blood.cs)
 - [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.Casts.cs`](WGBioAugmentSystem.Casts.cs)
 - [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.cs`](WGBioAugmentSystem.cs)
 - [`Content.Server/_WG/BioAugments/WGBioAugmentSystem.Effects.cs`](WGBioAugmentSystem.Effects.cs)
+- [`Content.Server/_WG/BioAugments/WGBioCommands.cs`](WGBioCommands.cs)
 
 ### Shared
 
@@ -105,9 +138,11 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 
 - [`Content.Client/_WG/BioAugments/WGAugmentEditor.BioAugments.cs`](../../../Content.Client/_WG/BioAugments/WGAugmentEditor.BioAugments.cs)
 - [`Content.Client/_WG/BioAugments/WGBioOverlay.cs`](../../../Content.Client/_WG/BioAugments/WGBioOverlay.cs)
+- [`Content.Client/_WG/BioAugments/WGBioScanList.cs`](../../../Content.Client/_WG/BioAugments/WGBioScanList.cs)
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/BioAugments/BioAdminCommandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BioAugments/BioAdminCommandTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BioAugments/BioAugmentEditorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BioAugments/BioAugmentEditorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/BioAugments/BioAugmentTest.cs`](../../../Content.IntegrationTests/Tests/_WG/BioAugments/BioAugmentTest.cs)
 
@@ -119,6 +154,7 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/BioAugments/bioaugments.ftl`](../../../Resources/Locale/en-US/_WG/BioAugments/bioaugments.ftl)
+- [`Resources/Locale/en-US/_WG/BioAugments/commands.ftl`](../../../Resources/Locale/en-US/_WG/BioAugments/commands.ftl)
 
 ### Textures
 
@@ -150,6 +186,8 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
   - load the character's bank separately from their tissue
   - read the reserved mutation entry
   - keep the reserve in the same transaction as cyberware
+- [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): include mutation stages in the scan
+- [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): mutation stages for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): retain the balance and pending bioaugment choices
 
 <!-- WOLFGATE-GENERATED END -->

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Robust.Shared.Maths;
 using Content.Client._WG.Augments.UI;
 using Content.Client._WG.BioAugments;
 using Content.Shared._WG.Augments;
@@ -27,6 +28,47 @@ public sealed class BioAugmentEditorTest
         Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity / 2), Is.EqualTo(22));
         Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity - 1), Is.EqualTo(43));
         Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity), Is.EqualTo(44));
+    }
+
+    [Test]
+    public void CylinderClearsHorizontalAndVerticalActions()
+    {
+        var screen = new UIBox2(100, 50, 1300, 850);
+        Assert.That(WGBioOverlay.GaugePosition(screen, new UIBox2(110, 60, 1270, 124), 1).Y, Is.EqualTo(134));
+        Assert.That(WGBioOverlay.GaugePosition(screen, new UIBox2(110, 60, 950, 240), 1.5f).Y, Is.EqualTo(255));
+        var column = WGBioOverlay.GaugePosition(screen, new UIBox2(110, 115, 176, 760), 1);
+        Assert.That(column.X, Is.EqualTo(186));
+        Assert.That(column.Y, Is.EqualTo(115));
+        Assert.That(WGBioOverlay.GaugePosition(screen, null, 1).Y, Is.EqualTo(60));
+    }
+
+    [Test]
+    public async Task ActionTooltipsAndMutationReadout()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var client = pair.Client;
+        await client.WaitAssertion(() =>
+        {
+            var proto = client.ResolveDependency<IPrototypeManager>();
+            foreach (var power in new[] { "Spines", "Tendril" })
+            foreach (var (suffix, bonus) in new[] { ("", 0), ("II", 2), ("III", 4) })
+            {
+                var range = (power == "Spines" ? 5 : 4) + bonus;
+                var action = proto.Index<EntityPrototype>("WGActionBio" + power + suffix);
+                Assert.That(action.Description, Does.Contain($"{range} tiles"), action.ID);
+                Assert.That(action.Description, Does.Contain("Costs"), action.ID);
+            }
+
+            var list = new WGBioScanList();
+            list.Populate(new Dictionary<string, int> { ["WGSpineGlands"] = 2 });
+            Assert.That(list.Visible, Is.True);
+            Assert.That(Children(list).OfType<Label>().Last().Text, Does.Contain("Spine glands").And.Contain("Stage 2"));
+            list.Populate(null);
+            Assert.That(list.Visible, Is.False);
+            Assert.That(list.Children, Is.Empty);
+            list.Dispose();
+        });
+        await pair.CleanReturnAsync();
     }
 
     [Test]

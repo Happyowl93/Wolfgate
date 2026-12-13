@@ -116,6 +116,8 @@ public sealed partial class WGBioAugmentSystem
         var query = EntityQueryEnumerator<WGBioHostComponent>();
         while (query.MoveNext(out var uid, out var host))
         {
+            if (host.SenseUntil != TimeSpan.Zero)
+                UpdateSense((uid, host), now);
             if (host.Sleeping || _mobs.IsDead(uid))
             {
                 host.NextTick += TimeSpan.FromSeconds(frameTime);

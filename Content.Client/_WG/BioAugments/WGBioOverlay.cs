@@ -1,5 +1,9 @@
 using System.Numerics;
+using Content.Client._WG.Wolfmed.Overlays;
+using Content.Client.UserInterface.Screens;
+using Content.Client.UserInterface.Systems.Actions.Widgets;
 using Content.Shared._WG.BioAugments;
+using Robust.Shared.Timing;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
@@ -34,7 +38,11 @@ public sealed partial class WGBioOverlay : Overlay
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IResourceCache _resources = default!;
+    [Dependency] private IUserInterfaceManager _ui = default!;
+    [Dependency] private IGameTiming _time = default!;
 
+    private static readonly Color Pulse = Color.FromHex("#FF6D96");
+    private static readonly Color Critical = Color.FromHex("#FFBF46");
     private const int Bottom = 54;
     private const int Height = 44;
     private static readonly Color Panel = Color.FromHex("#10131EE0");
@@ -87,6 +95,56 @@ public sealed partial class WGBioOverlay : Overlay
             state.Fuel < WGBioReserve.Capacity / 5 ? Color.OrangeRed : Color.Aquamarine;
     }
 
+    /// <summary>Clear the actual hotbar, including wrapped rows and vertical layouts.</summary>
+    public static Vector2 GaugePosition(UIBox2 screen, UIBox2? actions, float scale)
+    {
+        var gap = 10 * scale;
+        var pos = screen.TopLeft + new Vector2(gap);
+        if (actions is not { } bar || bar.Right <= screen.Left || bar.Left >= screen.Right ||
+            bar.Bottom <= screen.Top || bar.Top >= screen.Bottom || bar.Width <= 0 || bar.Height <= 0)
+            return pos;
+
+        if (bar.Height > bar.Width)
+        {
+            pos.X = bar.Right + gap;
+            pos.Y = MathF.Max(pos.Y, bar.Top);
+        }
+        else
+            pos.Y = bar.Bottom + gap;
+        return pos;
+    }
+
+    /// <summary>Show the last sample through walls and keep distant beats at the edge of the view.</summary>
+    private void DrawPulses(in OverlayDrawArgs args, WGBioStatusComponent status, UIBox2 screen, float scale)
+    {
+        if (status.Pulses.Length == 0 || args.ViewportControl is not { } viewport)
+            return;
+
+        var handle = args.ScreenHandle;
+        var phase = (float) (_time.CurTime.TotalSeconds % 1);
+        var extent = Vector2.Max(Vector2.Zero, screen.Size / 2 - new Vector2(18 * scale));
+        foreach (var pulse in status.Pulses)
+        {
+            if (pulse.Location.MapId != args.MapId)
+                continue;
+
+            var delta = viewport.WorldToScreen(pulse.Location.Position) - screen.Center;
+            var factor = MathF.Min(1, MathF.Min(extent.X / MathF.Max(1, MathF.Abs(delta.X)),
+                extent.Y / MathF.Max(1, MathF.Abs(delta.Y))));
+            var point = screen.Center + delta * factor;
+            var color = pulse.Critical ? Critical : Pulse;
+            handle.DrawCircle(point, 8 * scale, Panel);
+            handle.DrawCircle(point, (8 + 9 * phase) * scale, color.WithAlpha(1 - phase), false);
+            if (pulse.Critical)
+            {
+                handle.DrawRect(UIBox2.FromDimensions(point - new Vector2(6, 2) * scale, new Vector2(12, 4) * scale), color);
+                handle.DrawRect(UIBox2.FromDimensions(point - new Vector2(2, 6) * scale, new Vector2(4, 12) * scale), color);
+            }
+            else
+                handle.DrawCircle(point, (5 - 2 * phase) * scale, color);
+        }
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (!_entities.TryGetComponent<WGBioStatusComponent>(_player.LocalEntity, out var status) || status.State == "")
@@ -94,7 +152,19 @@ public sealed partial class WGBioOverlay : Overlay
 
         UpdateReading(status);
         var scale = (args.ViewportControl as Control)?.UIScale ?? 1f;
-        var pos = new Vector2(args.ViewportBounds.Left + 10 * scale, args.ViewportBounds.Top + 48 * scale);
+        var screen = WolfmedSyntheticHudLayout.Screen(in args);
+        DrawPulses(in args, status, screen, scale);
+        var actions = _ui.GetActiveUIWidgetOrNull<ActionsBar>()?.ActionsContainer;
+        var pos = GaugePosition(screen, actions is { VisibleInTree: true } ? actions.GlobalPixelRect : null, scale);
+        var votes = _ui.ActiveScreen switch
+        {
+            DefaultGameScreen game => game.VoteMenu,
+            SeparatedChatGameScreen separated => separated.VoteMenu,
+            _ => null,
+        };
+        if (votes is { VisibleInTree: true, Height: > 0 } && votes.GlobalPixelRect.Bottom > pos.Y)
+            pos.Y = votes.GlobalPixelRect.Bottom + 10 * scale;
+
         var handle = args.ScreenHandle;
         var pixel = scale * 1.5f;
         UIBox2 Region(int x, int y, int width, int height) =>

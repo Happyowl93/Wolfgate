@@ -2,6 +2,8 @@ using System.Linq;
 using Content.Shared.Actions;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameStates;
+using Robust.Shared.Map;
+using Robust.Shared.Serialization;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -137,6 +139,10 @@ public sealed class WGBioReserve
     }
 }
 
+/// <summary>One heartbeat sample without an identity or entity reference.</summary>
+[Serializable, NetSerializable]
+public readonly record struct WGBioPulse(MapCoordinates Location, bool Critical);
+
 /// <summary>Owner-only live state. Presence also excludes cyberware during dormancy or rejection.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class WGBioStatusComponent : Component
@@ -146,6 +152,7 @@ public sealed partial class WGBioStatusComponent : Component
     [AutoNetworkedField] public int Muscle;
     [AutoNetworkedField] public int Surge;
     [AutoNetworkedField] public bool Weak;
+    [AutoNetworkedField] public WGBioPulse[] Pulses = Array.Empty<WGBioPulse>();
     public override bool SendOnlyToOwner => true;
 }
 
@@ -155,7 +162,7 @@ public sealed partial class WGBioSurgeEvent : InstantActionEvent;
 /// <summary>Slow bleeding across the body.</summary>
 public sealed partial class WGBioClotEvent : InstantActionEvent;
 
-/// <summary>Locate the nearest living pulse.</summary>
+/// <summary>Track living pulses through walls.</summary>
 public sealed partial class WGBioSenseEvent : InstantActionEvent;
 
 /// <summary>Activate spine glands.</summary>

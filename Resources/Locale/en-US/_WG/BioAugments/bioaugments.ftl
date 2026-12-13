@@ -72,7 +72,7 @@ ent-WGActionBioClot = Clot wounds
 wg-bio-clot-applied = Your blood thickens and the bleeding slows.
 wg-bio-clot-none = You have no bleeding wounds that can clot further.
 wg-bio-sense = Pulse sense
-wg-bio-sense-desc = Count heartbeats through walls and locate the closest within 6/10/14 meters. Cooldown 30 seconds.
+wg-bio-sense-desc = Track heartbeats through walls within 6/10/14 meters for 6/9/12 seconds. Amber crosses mark critical patients. Cooldown 30 seconds.
 ent-WGActionBioSense = Sense heartbeats
     .desc = { wg-bio-sense-desc }
 wg-bio-sense-none = You sense no other heartbeats.
@@ -84,16 +84,24 @@ wg-bio-gauge-paused = Upkeep paused
 
 wg-bio-spines = Spine glands
 wg-bio-spines-desc = Launch 1/2/3 barbs for 10 piercing each. Range 5/7/9 tiles. Costs 0.5/1/1.5u. Recharges in 5/4/3s.
-ent-WGActionBioSpines = { wg-bio-spines }
-    .desc = { wg-bio-spines-desc }
+ent-WGActionBioSpines = { wg-bio-spines } I
+    .desc = Launch one barb for 10 piercing damage. Range 5 tiles. Costs 0.5u. Recharges in 5s.
+ent-WGActionBioSpinesII = { wg-bio-spines } II
+    .desc = Launch two barbs for 10 piercing damage each. Range 7 tiles. Costs 1u. Recharges in 4s.
+ent-WGActionBioSpinesIII = { wg-bio-spines } III
+    .desc = Launch three barbs for 10 piercing damage each. Range 9 tiles. Costs 1.5u. Recharges in 3s.
 
 wg-bio-tendril = Abducting tendril
 wg-bio-tendril-desc = Drag an unrestrained creature toward you from up to 4/6/8 tiles away. Costs 2u. Recharges in 20s.
-ent-WGActionBioTendril = { wg-bio-tendril }
-    .desc = { wg-bio-tendril-desc }
+ent-WGActionBioTendril = { wg-bio-tendril } I
+    .desc = Pull an unrestrained creature toward you from up to 4 tiles away. Costs 2u. Recharges in 20s.
+ent-WGActionBioTendrilII = { wg-bio-tendril } II
+    .desc = Pull an unrestrained creature toward you from up to 6 tiles away. Costs 2u. Recharges in 20s.
+ent-WGActionBioTendrilIII = { wg-bio-tendril } III
+    .desc = Pull an unrestrained creature toward you from up to 8 tiles away. Costs 2u. Recharges in 20s.
 
 wg-bio-transfusion = Symbiotic transfusion
-wg-bio-transfusion-desc = Mend another living creature within 3 tiles for up to 4/6/8 of each physical damage type. Costs 3u. Recharges in 25s.
+wg-bio-transfusion-desc = Treat another living creature within 3 tiles. Mend wounds and up to 4/6/8 of each physical damage type and restore up to 5/10/15u of lost blood. Costs 3u. Recharges in 25s.
 ent-WGActionBioTransfusion = { wg-bio-transfusion }
     .desc = { wg-bio-transfusion-desc }
 
@@ -125,3 +133,14 @@ ent-WGBioScald = seething blood
     .desc = Drops of boiling blood spatter across the skin.
 ent-WGBioTether = fleshy tendril
     .desc = A glistening cord of muscle.
+
+wg-bio-scan-header = Genetic mutations
+wg-bio-scan-row = { $name } · Stage { $stage }
+wg-bio-remark-slight = Faint dark flecks in the tissue suggest slight mutation.
+wg-bio-remark-moderate = Branching dark streaks in the tissue suggest moderate mutation.
+wg-bio-remark-heavy = The tissue is heavily mutated, with thick bands of black growth.
+wg-bio-remark-extreme = Almost every visible patch of tissue shows signs of extreme mutation.
+wg-bio-transfusion-invalid = Choose another living creature with a bloodstream.
+wg-bio-transfusion-healthy = No treatable wounds, physical damage or blood loss detected.
+wg-bio-transfusion-sent = You transfer regenerative fluid to { $patient }.
+wg-bio-transfusion-received = A pulse of warmth spreads through your tissue.

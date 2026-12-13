@@ -1,12 +1,16 @@
 using Content.Shared._Shitmed.Cybernetics;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BioAugments;
+using Content.Shared.Body.Components;
 using Content.Shared.Body.Organ;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Robust.Shared.Containers;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Preferences;
+using Robust.Shared.Enums;
 using Robust.Shared.Network;
+using Robust.Shared.Player;
 using Content.Server._WG.BioAugments;
 
 namespace Content.Server._WG.Augments;
@@ -78,20 +82,59 @@ public sealed partial class WGAugmentSystem
         return false;
     }
 
+    /// <summary>Report installed DNA to a scanner without disclosing the owner's fuel or pulse readings.</summary>
+    public Dictionary<string, int>? ReadMutations(EntityUid body) =>
+        TryComp<WGBioHostComponent>(body, out var host) ? new(host.Reserve.Stages) : null;
+
+    /// <summary>Offer only deployed characters whose players still control their original living bodies.</summary>
+    internal IEnumerable<(string Name, string Account, EntityUid Body)> DeployedBioCharacters()
+    {
+        foreach (var (user, played) in _played)
+        {
+            var body = played.Body;
+            if (!_players.TryGetSessionById(user, out var session) || session.Status != SessionStatus.InGame
+                || session.AttachedEntity != body || TerminatingOrDeleted(body)
+                || !HasComp<BodyComponent>(body) || !HasComp<MobStateComponent>(body)
+                || _mobState.IsDead(body) || CompOrNull<WGBioHostComponent>(body) is { Sleeping: true })
+                continue;
+
+            yield return (MetaData(body).EntityName, session.Name, body);
+        }
+    }
+
+    /// <summary>Only the connected owner in the original body can change this character slot.</summary>
+    internal sealed record BioAccount(ICommonSession Session, int Slot, HumanoidCharacterProfile Profile);
+
+    internal BioAccount? FindBioAccount(EntityUid body)
+    {
+        if (!_players.TryGetSessionByEntity(body, out var session)
+            || !_played.TryGetValue(session.UserId, out var played) || played.Body != body
+            || !_preferences.TryGetCachedPreferences(session.UserId, out var prefs)
+            || prefs.Characters.GetValueOrDefault(played.Slot) is not HumanoidCharacterProfile profile)
+            return null;
+
+        return new BioAccount(session, played.Slot, profile);
+    }
+
+    /// <summary>Reject grafted cyberware as well as saved hardware and trait prosthetics.</summary>
+    internal bool CanGrantBio(EntityUid body, BioAccount? account) =>
+        (account == null || WGBioOrder.Organic(account.Profile, _proto) && !WGBioOrder.HasCyberware(account.Profile, _proto))
+        && _body.GetRootPartOrNull(body) is { } root && !HasHardware(root.Entity);
+
+    internal void SaveBio(BioAccount account, string state, int? bank = null) =>
+        _ = Save(account.Session, account.Slot, account.Profile.WithBioAugments(state, bank));
+
     /// <summary>Credit only whole doses that fit in the original character slot. A full bank accepts zero.</summary>
     internal bool TryDepositGoo(EntityUid body, int offered, out int accepted, out int total)
     {
         accepted = total = 0;
-        if (offered <= 0 || !_players.TryGetSessionByEntity(body, out var session)
-            || !_played.TryGetValue(session.UserId, out var played) || played.Body != body
-            || !_preferences.TryGetCachedPreferences(session.UserId, out var prefs)
-            || prefs.Characters.GetValueOrDefault(played.Slot) is not HumanoidCharacterProfile profile)
+        if (offered <= 0 || FindBioAccount(body) is not { } account)
             return false;
 
-        accepted = Math.Min(offered, WGBioReserve.MaxDoses - profile.BankedGoo);
-        total = profile.BankedGoo + accepted;
+        accepted = Math.Min(offered, WGBioReserve.MaxDoses - account.Profile.BankedGoo);
+        total = account.Profile.BankedGoo + accepted;
         if (accepted > 0)
-            _ = Save(session, played.Slot, profile.WithBioAugments(profile.BioAugments, total));
+            SaveBio(account, account.Profile.BioAugments, total);
         return true;
     }
 
