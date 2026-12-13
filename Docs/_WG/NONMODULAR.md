@@ -81,6 +81,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Content.Client/UserInterface/Systems/Chat/Widgets/ChatBox.xaml.cs`](../../Content.Client/UserInterface/Systems/Chat/Widgets/ChatBox.xaml.cs): Replay seeks and filter changes rebuild the output from scratch.
 - [`Content.Client/UserInterface/Systems/Info/InfoUIController.cs`](../../Content.Client/UserInterface/Systems/Info/InfoUIController.cs): upstream DefaultRuleset is commented out
 - [`Content.Client/UserInterface/Systems/Sandbox/SandboxUIController.cs`](../../Content.Client/UserInterface/Systems/Sandbox/SandboxUIController.cs): a HUD layout swap rebuilds the button visible
+- [`Content.Client/UserInterface/Systems/Storage/StorageUIController.cs`](../../Content.Client/UserInterface/Systems/Storage/StorageUIController.cs): a drop past the grid's edge threw in Reclaim and left the item stuck to the cursor, so it goes back
 - [`Content.Client/VendingMachines/VendingMachineBoundUserInterface.cs`](../../Content.Client/VendingMachines/VendingMachineBoundUserInterface.cs): skip updates queued before Open(), _uiSystem is still null and the NRE crashes state handling
 - [`Content.Client/Weapons/Ranged/Systems/GunSystem.cs`](../../Content.Client/Weapons/Ranged/Systems/GunSystem.cs): restore the licence header removed by Kill Spdx
 - [`Content.Client/Wires/UI/WiresMenu.cs`](../../Content.Client/Wires/UI/WiresMenu.cs)
@@ -200,6 +201,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - a zero vector here normalises to NaN, which the impulse writes into the mob's position
 - [`Content.Server/Atmos/EntitySystems/FlammableSystem.cs`](../../Content.Server/Atmos/EntitySystems/FlammableSystem.cs): a flammable without appearance (an envelope, a xeno wall) has no fire visuals to set, not an error
 - [`Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs`](../../Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Server/Atmos/Piping/Trinary/EntitySystems/GasFilterSystem.cs`](../../Content.Server/Atmos/Piping/Trinary/EntitySystems/GasFilterSystem.cs): preset filters set filteredGas, which the multigas filter never reads, so they filtered nothing
 - [`Content.Server/Body/Components/ThermalRegulatorComponent.cs`](../../Content.Server/Body/Components/ThermalRegulatorComponent.cs): dropped a removed species from the credit
 - [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Content.Server/Body/Systems/RespiratorSystem.cs): entities without a respirator cannot metabolize inhaled gases; absence is valid.
 - [`Content.Server/Cargo/Systems/CargoSystem.Shuttle.cs`](../../Content.Server/Cargo/Systems/CargoSystem.Shuttle.cs)
@@ -258,6 +260,10 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Content.Server/Nutrition/EntitySystems/DrinkSystem.cs`](../../Content.Server/Nutrition/EntitySystems/DrinkSystem.cs): restore the licence header removed by Kill Spdx
 - [`Content.Server/Nutrition/EntitySystems/FoodSystem.cs`](../../Content.Server/Nutrition/EntitySystems/FoodSystem.cs): restore the licence header removed by Kill Spdx
 - [`Content.Server/Nyanotrasen/Kitchen/EntitySystems/DeepFryerSystem.cs`](../../Content.Server/Nyanotrasen/Kitchen/EntitySystems/DeepFryerSystem.cs): a saved item keeps its original name, so reloading it adds no prefix
+- [`Content.Server/PDA/Ringer/RingerSystem.cs`](../../Content.Server/PDA/Ringer/RingerSystem.cs)
+  - "your PDA vibrates" goes to whoever carries it, not to everyone standing near
+  - the ring from a message, like the one above, only tells the carrier
+  - finds the player carrying a ringer, however many bags deep; nobody for one lying around
 - [`Content.Server/Polymorph/Systems/PolymorphSystem.cs`](../../Content.Server/Polymorph/Systems/PolymorphSystem.cs): skip the copy when either body isn't humanoid, as when an artifact turns a monkey into a lizard
 - [`Content.Server/Power/EntitySystems/PowerMonitoringConsoleSystem.cs`](../../Content.Server/Power/EntitySystems/PowerMonitoringConsoleSystem.cs)
   - drop children deleted while still in this collection, they have no metadata to update
@@ -471,6 +477,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
   - wielding goes first and doesn't also switch the mode
   - a use that wielded the gun isn't a mode switch
 - [`Content.Shared/Weapons/Ranged/Systems/SharedGunSystem.Revolver.cs`](../../Content.Shared/Weapons/Ranged/Systems/SharedGunSystem.Revolver.cs): C# % keeps the sign, index 0 gave -1 and crashed the server
+- [`Content.Shared/Wires/SharedWiresSystem.cs`](../../Content.Shared/Wires/SharedWiresSystem.cs): an open panel took alt-click from the machine's own verb, such as ejecting a beaker
 - [`LEGAL.md`](../../LEGAL.md)
   - licence files live in LICENSES/
   - credit the Starlight licence and the Goonstation-derived reactor
@@ -525,6 +532,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/Maps/_Mono/POI/Dungeons/zvezda.yml`](../../Resources/Maps/_Mono/POI/Dungeons/zvezda.yml)
   - Zvezda lighting re-work and power generation.
   - The cargo request console comes linked to the bay's cargo telepad.
+  - An APC cable reaches the fuel vendor, which had no power.
 - [`Resources/Maps/_Mono/POI/pdvhelios.yml`](../../Resources/Maps/_Mono/POI/pdvhelios.yml): Helios mapping fixes for lighting, wallmounts and small layout tweaks.
 - [`Resources/Maps/_Mono/POI/sevastopol.yml`](../../Resources/Maps/_Mono/POI/sevastopol.yml): The plasma miner trickles 2 mol/s, down from 400, and refills its chamber to the 6,500 kPa it starts at.
 - [`Resources/Maps/_Mono/POI/tsfmc_industry.yml`](../../Resources/Maps/_Mono/POI/tsfmc_industry.yml): Stellar Blessing lighting, colour-coded distro, fire suit lockers and extinguishers.
@@ -660,7 +668,9 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Crocus/infantry_tsf.yml`](../../Resources/Prototypes/_Mono/Roles/Jobs/Crocus/infantry_tsf.yml): AllAccess gave infantry Captain, HoS and Command access but not Tsfmc, so their own garrison stayed shut
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Medical/medic.yml`](../../Resources/Prototypes/_Mono/Roles/Jobs/Medical/medic.yml): responders start with advanced jaws of life
 - [`Resources/Prototypes/_Mono/Roles/Jobs/TSFMC/civilian.yml`](../../Resources/Prototypes/_Mono/Roles/Jobs/TSFMC/civilian.yml): TSF contractors speak and understand Sol Common
-- [`Resources/Prototypes/_Mono/Shipyard/PDV/europa.yml`](../../Resources/Prototypes/_Mono/Shipyard/PDV/europa.yml): Europa refit fills its four empty hardpoints with GS-001 Equinox autocannons.
+- [`Resources/Prototypes/_Mono/Shipyard/PDV/europa.yml`](../../Resources/Prototypes/_Mono/Shipyard/PDV/europa.yml)
+  - Europa refit fills its four empty hardpoints with GS-001 Equinox autocannons.
+  - was AME, but the Europa flies on a fission reactor
 - [`Resources/Prototypes/_Mono/Traits/physical.yml`](../../Resources/Prototypes/_Mono/Traits/physical.yml): restore the licence header removed by Kill Spdx
 - [`Resources/Prototypes/_Mono/Turf/plating.yml`](../../Resources/Prototypes/_Mono/Turf/plating.yml): restore the licence header removed by Kill Spdx
 - [`Resources/Prototypes/_NF/bounty_contract_collections.yml`](../../Resources/Prototypes/_NF/bounty_contract_collections.yml)
@@ -673,6 +683,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/Prototypes/_NF/Entities/Objects/Specific/chemical-containers.yml`](../../Resources/Prototypes/_NF/Entities/Objects/Specific/chemical-containers.yml): one map key in both hands crashed Resomi clients; SolutionContainerVisuals adds the fill
 - [`Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/Ammunition/Projectiles/misc.yml`](../../Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/Ammunition/Projectiles/misc.yml): a flare that lands inside a wall still lights the room
 - [`Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/expedition_guns.yml`](../../Resources/Prototypes/_NF/Entities/Objects/Weapons/Guns/expedition_guns.yml): was WeaponSubMachineGunTypewriter, class-3 contraband since Monolith#4816
+- [`Resources/Prototypes/_NF/Entities/Stations/nanotrasen.yml`](../../Resources/Prototypes/_NF/Entities/Stations/nanotrasen.yml): TSFMC Industry and ASF Lantern Post spawn crew, whose IDs had no record to key ship doors to
 - [`Resources/Prototypes/_NF/Entities/Structures/atm.yml`](../../Resources/Prototypes/_NF/Entities/Structures/atm.yml): the access refactor took the payroll console from Fireteam Leaders
 - [`Resources/Prototypes/_NF/Entities/Structures/Machines/Computers/computers_tabletop.yml`](../../Resources/Prototypes/_NF/Entities/Structures/Machines/Computers/computers_tabletop.yml)
   - the access refactor took the payroll console from Fireteam Leaders
@@ -729,6 +740,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/Prototypes/Entities/Objects/Devices/chameleon_projector.yml`](../../Resources/Prototypes/Entities/Objects/Devices/chameleon_projector.yml): a spent medipen's disguise draws nothing, so its user turns invisible
 - [`Resources/Prototypes/Entities/Objects/Devices/door_remote.yml`](../../Resources/Prototypes/Entities/Objects/Devices/door_remote.yml): the Overseer's remote opens the Caelestinus command doors it is issued for
 - [`Resources/Prototypes/Entities/Objects/Devices/pda.yml`](../../Resources/Prototypes/Entities/Objects/Devices/pda.yml): E and Z open the PDA instead of searching for a player to control it
+- [`Resources/Prototypes/Entities/Objects/Materials/materials.yml`](../../Resources/Prototypes/Entities/Objects/Materials/materials.yml): construction boxes and bags take diamonds like every other refined material
 - [`Resources/Prototypes/Entities/Objects/Misc/identification_cards.yml`](../../Resources/Prototypes/Entities/Objects/Misc/identification_cards.yml)
   - using the card in hand opens its menu instead of putting it in a pocket, as PDAs do
   - the universal card opens the Underground Black Market too
@@ -850,6 +862,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/SharedMaps/_Mono/Shuttles/Civilian/caracara.yml`](../../Resources/SharedMaps/_Mono/Shuttles/Civilian/caracara.yml)
   - PDV pack, top-left thruster was mapped disabled.
   - Its air mixer ran at the 50/50 default; set to 21% oxygen, 79% nitrogen.
+- [`Resources/SharedMaps/_Mono/Shuttles/MMC/senkusha.yml`](../../Resources/SharedMaps/_Mono/Shuttles/MMC/senkusha.yml): fixing the shield, shuffling some machines around and adding fire extinguishers and a defib
 - [`Resources/SharedMaps/_Mono/Shuttles/PDV/bazalt.yml`](../../Resources/SharedMaps/_Mono/Shuttles/PDV/bazalt.yml): PDV pack hull, back to Monolith's plastitanium walls after the adamantite refit was reverted.
 - [`Resources/SharedMaps/_Mono/Shuttles/PDV/europa.yml`](../../Resources/SharedMaps/_Mono/Shuttles/PDV/europa.yml): PDV pack hull, back to Monolith's plastitanium walls after the adamantite refit was reverted.
 - [`Resources/SharedMaps/_Mono/Shuttles/PDV/gadfly.yml`](../../Resources/SharedMaps/_Mono/Shuttles/PDV/gadfly.yml): PDV pack hull, back to Monolith's plastitanium walls after the adamantite refit was reverted.

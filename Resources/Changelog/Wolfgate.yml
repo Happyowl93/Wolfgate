@@ -11869,3 +11869,252 @@ Entries:
   id: 100733
   time: '2026-12-12T20:27:24.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1090
+- author: Layla-Veridian
+  changes:
+    - type: Add
+      message: The EVA vendor sells the abyssal hardsuit.
+    - type: Add
+      message: The Moyo outfits can be picked at character creation.
+    - type: Add
+      message: >-
+        The ClothesMate sells the Abyss clothing, and the PMC liberation station
+        sells the laminar cartel blade.
+    - type: Add
+      message: >-
+        Added six rhinophore and seven tail variants, open to most species with
+        those marking slots.
+  id: 100734
+  time: '2026-12-13T01:09:36.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1086
+- author: Layla-Veridian
+  changes:
+    - type: Add
+      message: >-
+        Added the cold suit, a body glove that keeps a Moyo cool from a water
+        vapor tank, in open air or under any hardsuit.
+    - type: Add
+      message: >-
+        Added the cooling field emitter, a pendant that keeps hot air off its
+        wearer. It runs on a power cell and doesn't work in a sealed suit.
+    - type: Add
+      message: >-
+        Moyo clothing can now be recoloured in the loadout window and at the
+        ClothesMate. The abyssal hardsuit from the loadout can be recoloured
+        too.
+  id: 100735
+  time: '2026-12-13T01:12:03.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1085
+- author: Balls2zawall
+  changes:
+    - type: Fix
+      message: Fixed the docking ports on the TSF Cauterizer.
+    - type: Fix
+      message: Fixed the gas mixer on the TSF Cauterizer.
+  id: 100736
+  time: '2026-12-13T06:20:24.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1103
+- author: antanananat
+  changes:
+    - type: Add
+      message: >-
+        added two (2) fire extinguishers and a defibrillator to the MMC
+        Senku-sha 
+    - type: Fix
+      message: >-
+        the shield on the Senku-sha should now actually work with its brand new
+        LAPC
+  id: 100737
+  time: '2026-12-13T10:57:24.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/998
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: Rebalanced Xenonid health, armor, movement speed and regeneration.
+    - type: Tweak
+      message: Reduced movement penalties from Xenonid weeds.
+    - type: Tweak
+      message: >-
+        Xenonids must now avoid taking damage for five seconds before passive
+        healing resumes.
+    - type: Fix
+      message: Xenonid armor now responds to armor penetration.
+    - type: Fix
+      message: Armored outer clothing now properly reduces weed slowdown.
+    - type: Tweak
+      message: Increased Xenonid hive bounty payouts.
+    - type: Tweak
+      message: >-
+        Increased the selling prices of Xenonid chitin, royal jelly and sealed
+        eggs.
+    - type: Add
+      message: Dissected Xenonid hearts can now be sold for a tier-dependent premium.
+  id: 100738
+  time: '2026-12-13T10:58:04.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1094
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Fixed severe server lag that started when a wreck or ship was removed
+        with a ghost aboard, and lasted until the end of the round.
+    - type: Fix
+      message: Fixed the server freezing for a moment when an asteroid dungeon left.
+    - type: Fix
+      message: Station AIs with windows open no longer slow the server down.
+  id: 100739
+  time: '2026-12-13T11:28:46.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1095
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Asteroid bases claimed with a banner hold air, and no longer vanish when
+        everyone leaves the area.
+    - type: Fix
+      message: >-
+        Oxygen and nitrogen preset gas filters filter their gas instead of
+        passing everything through.
+    - type: Fix
+      message: >-
+        Linking a lathe to a material silo no longer destroys materials the silo
+        won't take.
+    - type: Fix
+      message: >-
+        Joining by company rank puts you on Central when it has room, not on
+        Zvezda.
+    - type: Fix
+      message: Ships no longer carry cavern pits off when they lift off.
+    - type: Fix
+      message: Zvezda's fuel vendor has power.
+    - type: Fix
+      message: >-
+        The Contracts app shows your own contracts again after an admin has
+        possessed your PDA.
+    - type: Fix
+      message: Items piled on consoles or wedged in hulls stop jittering.
+    - type: Fix
+      message: The round-end summary no longer counts money moved to savings as a loss.
+    - type: Fix
+      message: >-
+        NPC crews fight back when someone they downed earlier comes back to
+        sabotage their ship.
+    - type: Fix
+      message: Launching flares near a patrol no longer counts as attacking it.
+    - type: Fix
+      message: Warning shots no longer go through the ship they are meant to miss.
+    - type: Tweak
+      message: >-
+        Ships of a finished encounter stay for 20 minutes after anyone last
+        boarded or fought any of them, instead of 20 minutes after it ended.
+    - type: Fix
+      message: Crops grow and rest with the daylight you can see.
+  id: 100740
+  time: '2026-12-13T11:29:11.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1096
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        Dexalin, dexalin plus, saline and iron poison anyone with Avali blood,
+        even with a cybernetic heart.
+    - type: Fix
+      message: >-
+        Being cold no longer leaves Reptilians drunk for good, and they are told
+        when they are too cold.
+    - type: Fix
+      message: >-
+        Rejuvenated characters come back at their species' normal body
+        temperature.
+    - type: Fix
+      message: Xenos can no longer switch thrusters on or off.
+    - type: Fix
+      message: Patients no longer bleed inside emergency medical pods.
+    - type: Fix
+      message: Xenos that evolved or joined as larvae understand their queen.
+    - type: Fix
+      message: >-
+        Surgical supplies crates hold a bonesetter instead of a second circular
+        saw.
+    - type: Fix
+      message: Acid pillars no longer attack wild xenos.
+    - type: Fix
+      message: >-
+        Rad Fiend, Fragility and Hardened Lymphocytes work on characters with
+        Dermal Armor.
+    - type: Fix
+      message: A synth's tongue can be put back in.
+    - type: Fix
+      message: >-
+        The health analyzer's blood treatment text no longer pushes the damage
+        list out of the window.
+    - type: Fix
+      message: The smartlink's ammo counter no longer counts spent revolver rounds.
+    - type: Fix
+      message: Mantis blades work again after their arm is reattached.
+    - type: Tweak
+      message: >-
+        EMPs damage a body's cyberware and machine parts at most once every 5
+        seconds, so a burst counts as one hit.
+    - type: Tweak
+      message: >-
+        Hardsuit helmets and sealed modsuit helmets keep two facehuggers off
+        before the next one tears them away.
+    - type: Tweak
+      message: >-
+        One-handed pistols, revolvers and SMGs, ballistic and energy, can be
+        fired beside a raised shield.
+    - type: Add
+      message: >-
+        A synth without its audio pack is deaf, and one without its tongue
+        garbles its speech, until the part is put back.
+  id: 100741
+  time: '2026-12-13T11:38:38.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1097
+- author: ImogenOC
+  changes:
+    - type: Fix
+      message: >-
+        A Photographer's album drops at your feet when you spawn with a full bag
+        and hands.
+    - type: Fix
+      message: >-
+        A new round no longer starts with a respawn timer left over from the
+        last one, and the respawn button says how long is left when it refuses.
+    - type: Fix
+      message: Mopping a catwalk washes the floor under it.
+    - type: Fix
+      message: Refined diamonds fit in construction boxes and bags.
+    - type: Fix
+      message: '"Your PDA vibrates" is only shown to whoever carries the PDA.'
+    - type: Fix
+      message: Sliced bread no longer slides across the room.
+    - type: Fix
+      message: >-
+        Crew from TSFMC Industry and ASF Lantern Post have crew records, so ship
+        doors can be keyed to their IDs.
+    - type: Fix
+      message: >-
+        Dropping an item past the edge of a bag's grid no longer leaves it stuck
+        to the cursor.
+    - type: Fix
+      message: Alt-click ejects a machine's beaker while its maintenance panel is open.
+    - type: Fix
+      message: Other players can no longer change a harpy's singing style.
+    - type: Fix
+      message: >-
+        Picking a job icon in the company rank editor no longer crashes the
+        game.
+    - type: Fix
+      message: A part exchanger keeps the parts it takes out of a machine frame.
+    - type: Tweak
+      message: Importing a marking drawn on a 64x64 body says that it needs one.
+  id: 100742
+  time: '2026-12-13T11:40:39.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1098
+- author: FurmanSak
+  changes:
+    - type: Fix
+      message: The CPR sound no longer keeps playing after you stop giving CPR.
+  id: 100743
+  time: '2026-12-13T12:40:00.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1106
