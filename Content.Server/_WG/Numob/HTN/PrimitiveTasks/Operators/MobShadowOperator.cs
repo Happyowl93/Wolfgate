@@ -15,6 +15,8 @@ public sealed partial class MobShadowOperator : HTNOperator
     private RotateToFaceSystem _rotate = default!;
     private SharedTransformSystem _transform = default!;
 
+    private static readonly Angle TurnTolerance = Angle.FromDegrees(5);
+
     /// <summary>Seconds the task runs.</summary>
     [DataField]
     public float Time = 1f;
@@ -52,7 +54,8 @@ public sealed partial class MobShadowOperator : HTNOperator
 
         var own = _transform.GetMapCoordinates(owner);
         if ((own.Position - slot.Position).Length() <= FaceWithin)
-            _rotate.TryRotateTo(owner, (target.Position - own.Position).ToWorldAngle(), frameTime, Angle.FromDegrees(5), float.MaxValue);
+            _rotate.TryRotateTo(owner, (target.Position - own.Position).ToWorldAngle(), frameTime, TurnTolerance,
+                float.MaxValue);
 
         return HTNOperatorStatus.Continuing;
     }

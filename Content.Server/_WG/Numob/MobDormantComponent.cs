@@ -1,12 +1,18 @@
 namespace Content.Server._WG.Numob;
 
-/// <summary>Keeps a mob idle until it sees a hostile or is hurt, and idle again once all is quiet.</summary>
+/// <summary>
+/// Keeps a mob idle until it sees a hostile, is hurt or hears a loud sound, and idle again once all is quiet.
+/// </summary>
 [RegisterComponent]
 public sealed partial class MobDormantComponent : Component
 {
     /// <summary>Time from seeing a hostile or being hurt to waking.</summary>
     [DataField]
     public TimeSpan WakeDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>How loud a loud sound must be to wake the mob. 0 turns waking by sound off.</summary>
+    [DataField]
+    public float WakeLoudness = 1f;
 
     /// <summary>Quiet time before an awake mob goes home and sleeps again. 0 keeps it awake.</summary>
     [DataField]
@@ -51,4 +57,5 @@ public enum MobDormantWake : byte
     None,
     Seen,
     Hurt,
+    Heard,
 }

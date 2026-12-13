@@ -52,6 +52,16 @@ public sealed partial class PickCoverOperator : HTNOperator
     private MobOrderSystem _order = default!;
     private MobSensesSystem _senses = default!;
     private PathfindingSystem _pathfinding = default!;
+
+    /// <summary>The pathfinder for a path request, which is counted.</summary>
+    private PathfindingSystem Paths
+    {
+        get
+        {
+            _ai.Tally(NumobStat.Paths);
+            return _pathfinding;
+        }
+    }
     private SharedMapSystem _map = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -87,6 +97,7 @@ public sealed partial class PickCoverOperator : HTNOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        _ai.Tally(NumobStat.CoverPicks);
         if (!_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover)
             || !_senses.TryGetThreatPosition(owner, out var threat))
             return (false, null);
@@ -100,6 +111,9 @@ public sealed partial class PickCoverOperator : HTNOperator
             return (false, null);
 
         var own = _transform.GetMapCoordinates(owner, xform);
+        if (own.MapId != threat.MapId)
+            return (false, null);
+
         var ownTile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
         var now = _timing.CurTime;
         var sensed = _senses.Sense(owner);
@@ -196,11 +210,14 @@ public sealed partial class PickCoverOperator : HTNOperator
         _entManager.TryGetComponent<MobSquadComponent>(owner, out var squad);
         var squadPath = GatherSquadPaths(owner);
         var fire = Mode == CoverPointMode.Fire;
-        var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _ai.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
+        var radius = fire
+            ? (int) MathF.Ceiling(cover.MinThreatDistance + _ai.FireBand(owner, cover.FireBand))
+            : flank?.Radius ?? cover.Radius;
         var centre = fire ? _map.LocalToTile(gridUid, grid, _transform.ToCoordinates(gridUid, threat)) : ownTile;
         var stride = fire ? cover.FireStride : 1;
         var maxRays = fire ? cover.FireRays : cover.Rays;
-        var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == Mode && now - cover.LastPickAt < cover.KeepTime;
+        var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == Mode
+            && now - cover.LastPickAt < cover.KeepTime;
         var avoid = new List<Vector2>();
         _cover.GetAvoid(owner, gridUid, own, radius + cover.SpreadRadius, avoid);
         var shooters = new List<Vector2>();
@@ -215,7 +232,7 @@ public sealed partial class PickCoverOperator : HTNOperator
 
         if (fire && !onHazard && FiresFromHere(owner, own, threat, ownThreatDistance, radius))
         {
-            _ai.Log(owner, MobDecisionKind.FirePick, own, 0f);
+            _ai.Record(owner, MobDecisionKind.FirePick, own, 0f);
             return (true, new Dictionary<string, object>
             {
                 { TargetKey, xform.Coordinates },
@@ -254,7 +271,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                     switch (Mode)
                     {
                         case CoverPointMode.Flank:
-                            if (threatDistance < cover.MinThreatDistance || threatDistance > ownThreatDistance + flank!.MaxRetreat)
+                            if (threatDistance < cover.MinThreatDistance
+                                || threatDistance > ownThreatDistance + flank!.MaxRetreat)
                                 continue;
 
                             var cos = Vector2.Dot(-toThreat, ownBearing) / (threatDistance * ownThreatDistance);
@@ -269,7 +287,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                                 score += SideBonus;
                             break;
                         case CoverPointMode.Approach:
-                            if (threatDistance > ownThreatDistance - flank!.ApproachGain || threatDistance < flank.ApproachMinDistance)
+                            if (threatDistance > ownThreatDistance - flank!.ApproachGain
+                                || threatDistance < flank.ApproachMinDistance)
                                 continue;
 
                             score = -threatDistance;
@@ -342,7 +361,10 @@ public sealed partial class PickCoverOperator : HTNOperator
                     var (score, tile, coordinates) = candidates[i];
                     var point = _transform.ToMapCoordinates(coordinates);
                     if (!_cover.IsExposed(threat, point)
-                        || _senses.AllyInFireLine(owner, point, threat, aim!.FireLineRange, aim.FireLineSpread, aim.FireLineBody))
+                        || _senses.AllyInFireLine(owner, point, threat, aim!.FireLineRange, aim.FireLineSpread,
+                            aim.FireLineBody)
+                        // A spot with a venting window behind the hostile is no better than where the mob stands.
+                        || _windowCare.Cares(owner) && _windowCare.VentingWindowOnLine(owner, point, threat, 0f))
                         continue;
 
                     if (peek && HasCoverBeside(gridUid, grid, tile, threat))
@@ -356,7 +378,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                 for (var i = 0; i < open.Count && i < cover.MaxPaths; i++)
                 {
                     var (score, tile, coordinates) = open[i];
-                    var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
+                    var path = await Paths.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken,
+                        _pathfinding.GetFlags(blackboard));
                     if (cancelToken.IsCancellationRequested)
                         return (false, null);
 
@@ -365,7 +388,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                         || _windowCare.PathBreaksVentingWindow(owner, path))
                         continue;
 
-                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
+                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal,
+                        threatLocal, cover.FireLineClearance)
                         - SharedPathWeight * SharedNodes(path, squadPath);
                     if (total >= -cover.MaxMoveCost && (clearest == null || total > clearest.Value.Total))
                         clearest = (total, tile, coordinates, path);
@@ -374,7 +398,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                 if (clearest is { } cleared)
                 {
                     Remember(cover, gridUid, cleared.Tile, now);
-                    _ai.Log(owner, MobDecisionKind.ClearPick, _transform.ToMapCoordinates(cleared.Coordinates), cleared.Total);
+                    _ai.Record(owner, MobDecisionKind.ClearPick, _transform.ToMapCoordinates(cleared.Coordinates),
+                        cleared.Total);
                     return (true, new Dictionary<string, object>
                     {
                         { TargetKey, cleared.Coordinates },
@@ -416,7 +441,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                     }
 
                     paths++;
-                    var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, _pathfinding.GetFlags(blackboard));
+                    var path = await Paths.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken,
+                        _pathfinding.GetFlags(blackboard));
                     if (cancelToken.IsCancellationRequested)
                         return (false, null);
 
@@ -426,7 +452,8 @@ public sealed partial class PickCoverOperator : HTNOperator
                         || fire && NeedsSmash(path))
                         continue;
 
-                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal, threatLocal, cover.FireLineClearance)
+                    var total = score - cover.PathFireLineWeight * PathCrossings(path, gridUid, shooters, ownLocal,
+                        threatLocal, cover.FireLineClearance)
                         - SharedPathWeight * SharedNodes(path, squadPath);
                     if (total >= -cover.MaxMoveCost && (best == null || total > best.Value.Total))
                         best = (total, tile, coordinates, path);
@@ -436,7 +463,8 @@ public sealed partial class PickCoverOperator : HTNOperator
             if (best is { } picked)
             {
                 Remember(cover, gridUid, picked.Tile, now);
-                _ai.Log(owner, MobDecisionKind.CoverPick + (byte) Mode, _transform.ToMapCoordinates(picked.Coordinates), picked.Total);
+                _ai.Record(owner, MobDecisionKind.CoverPick + (byte) Mode,
+                    _transform.ToMapCoordinates(picked.Coordinates), picked.Total);
                 return (true, new Dictionary<string, object>
                 {
                     { TargetKey, picked.Coordinates },
@@ -453,7 +481,7 @@ public sealed partial class PickCoverOperator : HTNOperator
             });
         }
 
-        _ai.Log(owner, MobDecisionKind.CoverFail + (byte) Mode, own);
+        _ai.Record(owner, MobDecisionKind.CoverFail + (byte) Mode, own);
         if (Mode == CoverPointMode.Fire)
             cover.NextFireSearch = now + cover.FireFailCooldown;
 
@@ -486,7 +514,8 @@ public sealed partial class PickCoverOperator : HTNOperator
     }
 
     /// <summary>Whether the mob stands in its gun's band with a clear shot, so it fires from where it is.</summary>
-    private bool FiresFromHere(EntityUid owner, MapCoordinates own, MapCoordinates threat, float threatDistance, float radius)
+    private bool FiresFromHere(EntityUid owner, MapCoordinates own, MapCoordinates threat, float threatDistance,
+        float radius)
     {
         if (threatDistance > radius
             || _senses.Sense(owner) is not { Hostile: { } hostile, HostileVisible: true }
@@ -525,12 +554,15 @@ public sealed partial class PickCoverOperator : HTNOperator
 
         if (Mode == CoverPointMode.Flank && _entManager.TryGetComponent<MobFlankComponent>(owner, out var flank))
         {
-            flank.NextFlank = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat(flank.CooldownMin, flank.CooldownMax));
+            var cooldown = _random.NextFloat(flank.CooldownMin, flank.CooldownMax);
+            flank.NextFlank = _timing.CurTime + TimeSpan.FromSeconds(cooldown);
             _bark.TryBark(owner, MobBarkKind.Flank);
         }
     }
 
-    /// <summary>Notes the picked point so the next search of this mode keeps it unless a point is clearly better.</summary>
+    /// <summary>
+    /// Notes the picked point so the next search of this mode keeps it unless a point is clearly better.
+    /// </summary>
     private void Remember(MobCoverComponent cover, EntityUid grid, Vector2i tile, TimeSpan now)
     {
         cover.LastPickGrid = grid;
@@ -621,7 +653,8 @@ public sealed partial class PickCoverOperator : HTNOperator
     }
 
     /// <summary>How many path nodes, away from the mob's start, lie in an ally's line of fire on the threat.</summary>
-    private int PathCrossings(PathResultEvent path, EntityUid gridUid, List<Vector2> shooters, Vector2 ownLocal, Vector2 threatLocal, float clearance)
+    private int PathCrossings(PathResultEvent path, EntityUid gridUid, List<Vector2> shooters, Vector2 ownLocal,
+        Vector2 threatLocal, float clearance)
     {
         if (shooters.Count == 0)
             return 0;

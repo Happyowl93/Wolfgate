@@ -14,7 +14,7 @@ public sealed partial class MobWindowCareComponent : Component
 
     /// <summary>How far past its target the mob checks for a venting window, since misses keep flying.</summary>
     [DataField]
-    public float Overshoot = 30f;
+    public float Overshoot = 8f;
 
     /// <summary>A venting window this close to where a thrown item lands stops the throw.</summary>
     [DataField]

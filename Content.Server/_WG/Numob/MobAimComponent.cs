@@ -56,6 +56,25 @@ public sealed partial class MobAimComponent : Component
     [DataField]
     public float SuppressedPenalty = 0.3f;
 
+    /// <summary>
+    /// Time after firing at where a hidden hostile was last seen before the mob does so again. Seeing the hostile
+    /// in between ends the wait.
+    /// </summary>
+    [DataField]
+    public TimeSpan BlindFireCooldown = TimeSpan.FromSeconds(12);
+
+    /// <summary>When the mob may next fire at where a hidden hostile was last seen.</summary>
+    [ViewVariables]
+    public TimeSpan NextBlindFire;
+
+    /// <summary>When the hostile had last been seen as the mob last fired at where it was.</summary>
+    [ViewVariables]
+    public TimeSpan BlindFireSeen;
+
+    /// <summary>Focus the mob waits for before it fires on its last rounds, from 0 to 1.</summary>
+    [DataField]
+    public float LastAmmoFocus = 0.5f;
+
     /// <summary>Fewest shots in a burst.</summary>
     [DataField]
     public int BurstMin = 2;
@@ -88,6 +107,14 @@ public sealed partial class MobAimComponent : Component
     [DataField]
     public int SuppressRounds = 8;
 
+    /// <summary>Least distance a missed shot lands from the aim point.</summary>
+    [DataField]
+    public float MissMin = 1f;
+
+    /// <summary>Most distance a missed shot lands from the aim point.</summary>
+    [DataField]
+    public float MissMax = 2f;
+
     /// <summary>Least distance a suppressing shot lands from a visible hostile.</summary>
     [DataField]
     public float PressureMissMin = 1f;
@@ -95,6 +122,18 @@ public sealed partial class MobAimComponent : Component
     /// <summary>Most distance a suppressing shot lands from a visible hostile.</summary>
     [DataField]
     public float PressureMissMax = 2f;
+
+    /// <summary>The most shots one run of fire around a visible hostile takes.</summary>
+    [DataField]
+    public int PressureRounds = 3;
+
+    /// <summary>Wait after a shot fired around a visible hostile before the next run of them.</summary>
+    [DataField]
+    public TimeSpan PressureCooldown = TimeSpan.FromSeconds(6);
+
+    /// <summary>Earliest time of the next run of fire around a visible hostile.</summary>
+    [ViewVariables]
+    public TimeSpan NextPressure;
 
     // Fire line checks of mobs with no aim settings use these defaults.
     public const float DefaultFireLineRange = 30f;
@@ -151,6 +190,10 @@ public sealed partial class MobAimComponent : Component
     /// <summary>Shots left in the current burst.</summary>
     [ViewVariables]
     public int BurstLeft;
+
+    /// <summary>Shots the mob has fired, counted so a caller can tell a fired shot from a refused one.</summary>
+    [ViewVariables]
+    public int Shots;
 
     /// <summary>The mob holds fire until this time between bursts.</summary>
     [ViewVariables]

@@ -30,6 +30,7 @@ public sealed partial class MobCoverSystem : EntitySystem
     private const CollisionGroup BulletMask = CollisionGroup.Impassable | CollisionGroup.BulletImpassable;
     private const CollisionGroup BeamMask = CollisionGroup.Opaque;
     private const int SweepAt = 64;
+    private const int BlockSize = 3;
 
     private readonly Dictionary<(EntityUid Grid, Vector2i Tile), (EntityUid Owner, TimeSpan Until)> _claims = new();
     private readonly List<(EntityUid Grid, Vector2i Tile)> _expired = new();
@@ -50,7 +51,9 @@ public sealed partial class MobCoverSystem : EntitySystem
         _ignored = uid => _mobQuery.HasComp(uid) || _passQuery.TryComp(uid, out var pass) && pass.Active;
     }
 
-    /// <summary>Whether the entity holds a gun that fires beams, which pass glass and stop only at opaque walls.</summary>
+    /// <summary>
+    /// Whether the entity holds a gun that fires beams, which pass glass and stop only at opaque walls.
+    /// </summary>
     public bool FiresBeams(EntityUid? uid)
     {
         return uid is { } shooter
@@ -106,11 +109,13 @@ public sealed partial class MobCoverSystem : EntitySystem
         if (first || cover.LastPause != pause)
         {
             if (first)
-                _bark.TryBark(ent, MobBarkKind.Gun);
+                _bark.TryBark(ent, MobBarkKind.Gun, target: senses.Hostile);
 
             cover.GunSeenOn = senses.Hostile;
             cover.LastPause = pause;
-            var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles ? cover.DuckChance * cover.PushDuckScale : cover.DuckChance;
+            var chance = senses.Allies + 1 >= cover.PushRatio * senses.Hostiles
+                ? cover.DuckChance * cover.PushDuckScale
+                : cover.DuckChance;
             cover.DuckUntil = first || _random.Prob(chance)
                 ? now + TimeSpan.FromSeconds(_random.NextFloat(cover.DuckMin, cover.DuckMax))
                 : now;
@@ -196,9 +201,33 @@ public sealed partial class MobCoverSystem : EntitySystem
         return left <= 0f ? 0f : danger.Count * left;
     }
 
+    /// <summary>Adds a path cost to every tile of each block where a mob died lately, fading with time.</summary>
+    public void AddDeathCosts(Dictionary<(EntityUid Grid, Vector2i Tile), float> into, float perDeath, float cap,
+        TimeSpan memory)
+    {
+        var now = _timing.CurTime;
+        foreach (var ((grid, block), danger) in _danger)
+        {
+            var left = 1f - (float) ((now - danger.At) / memory);
+            if (left <= 0f)
+                continue;
+
+            var cost = MathF.Min(cap, perDeath * danger.Count * left);
+            for (var x = 0; x < BlockSize; x++)
+            {
+                for (var y = 0; y < BlockSize; y++)
+                {
+                    var key = (grid, new Vector2i(block.X * BlockSize + x, block.Y * BlockSize + y));
+                    into[key] = into.GetValueOrDefault(key) + cost;
+                }
+            }
+        }
+    }
+
     private static Vector2i Block(Vector2i tile)
     {
-        return new Vector2i((int) MathF.Floor(tile.X / 3f), (int) MathF.Floor(tile.Y / 3f));
+        return new Vector2i((int) MathF.Floor(tile.X / (float) BlockSize),
+            (int) MathF.Floor(tile.Y / (float) BlockSize));
     }
 
     /// <summary>True when another mob holds an unexpired claim on the tile.</summary>

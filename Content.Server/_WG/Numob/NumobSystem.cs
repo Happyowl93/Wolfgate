@@ -1,4 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob.Ship;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Shuttles.Systems;
@@ -37,6 +39,8 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private MobAreaSystem _area = default!;
+    [Dependency] private MobPatrolSystem _patrol = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private HTNSystem _htn = default!;
@@ -60,9 +64,15 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>Whether numob is turned on by its cvar.</summary>
     public bool Enabled { get; private set; }
 
-    private const float IdleReplan = 0.1f;
+    /// <summary>Blackboard key that lets the planner stop once it lands on the running plan's branch.</summary>
+    public const string PlanEarlyExitKey = "WGPlanEarlyExit";
+
+    private bool _planEarlyExit;
+
     private const double CloseSpread = 20;
     private const double LongSpread = 8;
+    private const float StuckChecks = 4f;
+    private const float KeepBase = 3f;
 
     private readonly Dictionary<(string Gun, string Round), MobGunClass> _gunClasses = new();
     private readonly List<EntityUid> _died = new();
@@ -78,12 +88,37 @@ public sealed partial class NumobSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<NumobComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<NumobComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<NumobComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<NumobComponent, MobStateChangedEvent>(OnMobStateChanged);
         SubscribeLocalEvent<NumobComponent, EntityZombifiedEvent>(OnZombified);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+        InitializeStats();
+        InitializeDifficulty();
+        InitializeTrace();
 
         Subs.CVar(_cfg, NumobCVars.NumobEnabled, OnEnabledChanged, true);
+        Subs.CVar(_cfg, NumobCVars.NumobPlanEarlyExit, OnPlanEarlyExitChanged, true);
+    }
+
+    /// <summary>Sets or clears the planner's early exit on every live mob.</summary>
+    private void OnPlanEarlyExitChanged(bool value)
+    {
+        _planEarlyExit = value;
+        var query = EntityQueryEnumerator<NumobComponent, HTNComponent>();
+        while (query.MoveNext(out _, out var ai, out var htn))
+        {
+            if (ai.Live)
+                SetPlanEarlyExit(htn, value);
+        }
+    }
+
+    private static void SetPlanEarlyExit(HTNComponent htn, bool value)
+    {
+        if (value)
+            htn.Blackboard.SetValue(PlanEarlyExitKey, true);
+        else
+            htn.Blackboard.Remove<bool>(PlanEarlyExitKey);
     }
 
     private void OnShutdown(Entity<NumobComponent> ent, ref ComponentShutdown args)
@@ -102,6 +137,20 @@ public sealed partial class NumobSystem : EntitySystem
         _gunClasses.Clear();
     }
 
+    /// <summary>
+    /// Picks a mob loaded from a save back up: it gets no map init, and its saved state may not match the cvar.
+    /// </summary>
+    private void OnStartup(Entity<NumobComponent> ent, ref ComponentStartup args)
+    {
+        if (MetaData(ent).EntityLifeStage < EntityLifeStage.MapInitialized || !ent.Comp.TraitsApplied)
+            return;
+
+        if (Enabled)
+            Activate(ent);
+        else
+            Deactivate(ent);
+    }
+
     private void OnMapInit(Entity<NumobComponent> ent, ref MapInitEvent args)
     {
         if (Enabled)
@@ -118,6 +167,7 @@ public sealed partial class NumobSystem : EntitySystem
 
             SetLive(ent, false);
             _died.Add(ent);
+            _patrol.Died(ent);
         }
         else if (args.OldMobState == MobState.Dead && Enabled)
         {
@@ -157,6 +207,7 @@ public sealed partial class NumobSystem : EntitySystem
 
         _wary.Reset(ent.Owner);
         _senses.ClearAggro(ent.Owner);
+        _family.RemoveRelations(ent);
 
         // Works from what was recorded when the traits went on, which a prototype reload since can't change.
         var inventory = _factory.GetComponentName(typeof(MobInventoryComponent));
@@ -217,7 +268,14 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>Applies traits, sets the leash home, rearms the mob and switches its HTN root and vision.</summary>
     private void Activate(Entity<NumobComponent> ent)
     {
-        if (HasComp<WGCrewComponent>(ent) || _mobState.IsDead(ent))
+        // A crewman runs numob only when the crew system gave it to him.
+        if (HasComp<WGCrewComponent>(ent) && ent.Comp.Family != MobShipCrewSystem.Family)
+        {
+            SetLive(ent, false);
+            return;
+        }
+
+        if (_mobState.IsDead(ent))
             return;
 
         if (!ent.Comp.TraitsApplied)
@@ -227,7 +285,10 @@ public sealed partial class NumobSystem : EntitySystem
             TrySetHome(ent, leash);
 
         if (TryComp<HTNComponent>(ent, out var nav))
+        {
             nav.Blackboard.SetValue(PathfindingSystem.WgAvoidHazardsKey, true);
+            SetPlanEarlyExit(nav, _planEarlyExit);
+        }
 
         if (ent.Comp.OriginalRoot != null)
         {
@@ -266,6 +327,9 @@ public sealed partial class NumobSystem : EntitySystem
         if (TryComp<HTNComponent>(ent, out var htn))
         {
             htn.Blackboard.Remove<bool>(PathfindingSystem.WgAvoidHazardsKey);
+            SetPlanEarlyExit(htn, false);
+            if (TryComp<MobSensesComponent>(ent, out var slowed) && slowed.OwnPlanInterval > 0f)
+                htn.PlanCooldown = slowed.OwnPlanInterval;
             if (ent.Comp.OriginalRoot is { } original)
             {
                 if (ent.Comp.OriginalVision is { } vision)
@@ -310,6 +374,7 @@ public sealed partial class NumobSystem : EntitySystem
             family = _family.Find(ent);
 
         ent.Comp.ActiveFamily = family?.ID;
+        _family.ApplyRelations(ent, family);
 
         var prototype = MetaData(ent).EntityPrototype;
         var plan = GetPlan(family, ent.Comp.Traits, prototype);
@@ -346,8 +411,30 @@ public sealed partial class NumobSystem : EntitySystem
         }
     }
 
+    /// <summary>Puts one more trait on a live mob without touching the components it already has.</summary>
+    public bool AddTrait(Entity<NumobComponent?> ent, ProtoId<MobTraitPrototype> id)
+    {
+        if (!Resolve(ent, ref ent.Comp, false)
+            || !ent.Comp.TraitsApplied
+            || ent.Comp.ActiveTraits.Contains(id)
+            || !_proto.TryIndex(id, out var trait))
+            return false;
+
+        foreach (var name in trait.Components.Keys)
+        {
+            if (!HasComp(ent, _factory.GetRegistration(name).Type))
+                ent.Comp.AddedComponents.Add(name);
+        }
+
+        EntityManager.AddComponents(ent, trait.Components, false);
+        ent.Comp.Traits.Add(id);
+        ent.Comp.ActiveTraits.Add(id);
+        return true;
+    }
+
     /// <summary>Merges the family's and the mob's traits into components to add and replace, cached.</summary>
-    private TraitPlan GetPlan(MobFamilyPrototype? family, List<ProtoId<MobTraitPrototype>> own, EntityPrototype? prototype)
+    private TraitPlan GetPlan(MobFamilyPrototype? family, List<ProtoId<MobTraitPrototype>> own,
+        EntityPrototype? prototype)
     {
         var key = $"{family?.ID}|{string.Join(',', own)}|{prototype?.ID}";
         if (_plans.TryGetValue(key, out var plan))
@@ -470,11 +557,57 @@ public sealed partial class NumobSystem : EntitySystem
 
     private EntityPrototype.ComponentRegistryEntry Build(string name, MappingDataNode mapping)
     {
-        var component = (IComponent) _serialization.Read(_factory.GetRegistration(name).Type, mapping, notNullableOverride: true)!;
+        var component = (IComponent) _serialization.Read(_factory.GetRegistration(name).Type, mapping,
+            notNullableOverride: true)!;
         return new EntityPrototype.ComponentRegistryEntry(component);
     }
 
-    /// <summary>Removes traits from dead mobs, replans on sense changes and hurries idle alerted mobs.</summary>
+    /// <summary>
+    /// Lets a mob that breaks obstacles on its path do so only while <paramref name="smash"/> is set.
+    /// </summary>
+    private void UpdateSmashing(MobSensesComponent senses, HTNComponent htn, bool smash)
+    {
+        if (senses.OwnSmash == null)
+        {
+            senses.OwnSmash = htn.Blackboard.TryGetValue<bool>(NPCBlackboard.NavSmash, out var own, EntityManager)
+                && own;
+            senses.Smashing = senses.OwnSmash.Value;
+        }
+
+        if (!senses.OwnSmash.Value || senses.Smashing == smash)
+            return;
+
+        senses.Smashing = smash;
+        htn.Blackboard.SetValue(NPCBlackboard.NavSmash, smash);
+    }
+
+    /// <summary>
+    /// Fails the walk of a mob that has not moved for its stuck time, and sends its next paths round obstacles.
+    /// </summary>
+    private void CheckStuck(EntityUid uid, MobSensesComponent senses, TimeSpan now)
+    {
+        var position = _transform.GetWorldPosition(uid);
+        if (!TryComp<NPCSteeringComponent>(uid, out var steering)
+            || steering.Status != SteeringStatus.Moving
+            || (position - senses.StuckPosition).Length() > senses.StuckDistance)
+        {
+            senses.StuckPosition = position;
+            senses.StuckSince = now;
+            return;
+        }
+
+        if ((now - senses.StuckSince).TotalSeconds < senses.StuckTime)
+            return;
+
+        senses.StuckSince = now;
+        senses.DetourUntil = now + TimeSpan.FromSeconds(senses.StuckDetour);
+        steering.Status = SteeringStatus.NoPath;
+        Record(uid, MobDecisionKind.NoPath, _transform.GetMapCoordinates(uid));
+    }
+
+    /// <summary>
+    /// Removes traits from dead mobs, fails stuck walks, sets how often each mob plans and replans on sense changes.
+    /// </summary>
     public override void Update(float frameTime)
     {
         foreach (var uid in _died)
@@ -489,18 +622,42 @@ public sealed partial class NumobSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
+        UpdateStats(now);
+        if (_trace)
+            PollTrace(now);
+
         var query = EntityQueryEnumerator<MobSensesComponent, HTNComponent, ActiveNPCComponent>();
-        while (query.MoveNext(out _, out var senses, out var htn, out _))
+        while (query.MoveNext(out var mob, out var senses, out var htn, out _))
         {
+            var calm = senses.Hostile == null && now >= senses.AlertUntil;
+            if (senses.StuckTime > 0f && now >= senses.NextStuckCheck)
+            {
+                senses.NextStuckCheck = now + TimeSpan.FromSeconds(senses.StuckTime / StuckChecks);
+                CheckStuck(mob, senses, now);
+            }
+
+            if (senses.CalmPlanInterval > 0f)
+            {
+                if (senses.OwnPlanInterval <= 0f)
+                    senses.OwnPlanInterval = htn.PlanCooldown;
+
+                htn.PlanCooldown = calm ? senses.CalmPlanInterval : senses.OwnPlanInterval;
+            }
+
+            UpdateSmashing(senses, htn, (senses.CalmSmash || !calm) && now >= senses.DetourUntil);
+
             if (senses.Rethink)
             {
                 senses.Rethink = false;
                 senses.NextSense = TimeSpan.Zero;
                 _htn.Replan(htn);
             }
-            else if (htn.Plan == null && htn.PlanningJob == null && (senses.Hostile != null || now < senses.AlertUntil))
+            else if (htn.Plan == null && htn.PlanningJob == null)
             {
-                htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, IdleReplan);
+                // A mob with no plan waits at most its own plan interval, or the idle one with a hostile or alert.
+                var wait = calm ? senses.OwnPlanInterval : senses.IdlePlanInterval;
+                if (wait > 0f)
+                    htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, wait);
             }
         }
     }
@@ -514,7 +671,7 @@ public sealed partial class NumobSystem : EntitySystem
     }
 
     /// <summary>Records a decision in the mob's log and counts it.</summary>
-    public void Log(EntityUid uid, MobDecisionKind kind, MapCoordinates? position = null, float score = 0f)
+    public void Record(EntityUid uid, MobDecisionKind kind, MapCoordinates? position = null, float score = 0f)
     {
         if (!TryComp<NumobComponent>(uid, out var ai))
             return;
@@ -522,6 +679,8 @@ public sealed partial class NumobSystem : EntitySystem
         ai.Log[ai.LogNext] = new MobDecision(_timing.CurTime, kind, position?.Position ?? default, score);
         ai.LogNext = (ai.LogNext + 1) % ai.Log.Length;
         ai.Counts[kind] = ai.Counts.GetValueOrDefault(kind) + 1;
+        if (_trace)
+            TraceDecision((uid, ai), kind, position, score);
     }
 
     /// <summary>Whether the mob has a gun to fire.</summary>
@@ -608,7 +767,7 @@ public sealed partial class NumobSystem : EntitySystem
         if (!TryComp<MobEngageRangeComponent>(uid, out var engage) || !_gun.TryGetGun(uid, out var gun))
             return keep.Distance;
 
-        var scale = keep.Distance / 3f;
+        var scale = keep.Distance / KeepBase;
         return scale * GetGunClass(gun) switch
         {
             MobGunClass.Close => engage.CloseMin,
@@ -658,7 +817,10 @@ public sealed partial class NumobSystem : EntitySystem
             : _transform.ToCoordinates(point);
     }
 
-    /// <summary>The mob behind a damage origin: the holder of a gun or tool, else the origin itself.</summary>
+    /// <summary>
+    /// The mob behind a damage origin: the holder of a gun or tool, else the origin itself. The origin can be
+    /// deleted already, such as the shooter of a bullet still in flight, and is then returned as it is.
+    /// </summary>
     public EntityUid Attacker(EntityUid origin)
     {
         var uid = origin;
@@ -667,7 +829,10 @@ public sealed partial class NumobSystem : EntitySystem
             if (HasComp<MobStateComponent>(uid))
                 return uid;
 
-            var parent = Transform(uid).ParentUid;
+            if (!TryComp(uid, out TransformComponent? xform))
+                break;
+
+            var parent = xform.ParentUid;
             if (!parent.IsValid() || HasComp<MapGridComponent>(parent) || HasComp<MapComponent>(parent))
                 break;
 
@@ -713,7 +878,10 @@ public sealed partial class NumobSystem : EntitySystem
         return true;
     }
 
-    /// <summary>True if within leash range on the home grid or with no leash. Sets home first if unset.</summary>
+    /// <summary>
+    /// True if on the home grid and within leash range of home, or within Stray of the home area for a leash that
+    /// uses one, or with no leash. Sets home first if unset.
+    /// </summary>
     public bool IsInsideLeash(EntityUid uid, EntityUid? grid, MapCoordinates position)
     {
         if (!TryComp<MobLeashComponent>(uid, out var leash) || leash.Range <= 0f)
@@ -724,6 +892,9 @@ public sealed partial class NumobSystem : EntitySystem
 
         if (grid != leash.HomeGrid)
             return false;
+
+        if (leash.Area && _area.TryGetArea((uid, leash), out var box, out var areaGrid))
+            return _area.IsInBox(areaGrid, box.Enlarged(leash.Stray), position);
 
         var home = _transform.ToMapCoordinates(leash.Home);
         return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range;

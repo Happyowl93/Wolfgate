@@ -56,6 +56,14 @@
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:WGCrewBraceOperator
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGCrewDutyCompound
+
+# A crewman's work with no fight on. Its own compound so a numob crewman runs it under numob's root.
+- type: htnCompound
+  id: WGCrewDutyCompound
+  branches:
   # A medic with a patient (WGCrewMedicSystem): walk to them, or with them in tow to a bed, and treat them there.
   - tasks:
     - !type:HTNPrimitiveTask

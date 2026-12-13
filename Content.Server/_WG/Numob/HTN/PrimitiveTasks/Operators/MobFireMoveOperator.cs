@@ -87,7 +87,8 @@ public sealed partial class MobFireMoveOperator : HTNOperator, IHtnConditionalSh
         {
             steering.DirectMove = false;
             var own = _transform.GetMapCoordinates(owner);
-            _steering.PrunePath(owner, own, _transform.ToMapCoordinates(coordinates).Position - own.Position, result.Path);
+            _steering.PrunePath(owner, own, _transform.ToMapCoordinates(coordinates).Position - own.Position,
+                result.Path);
             steering.CurrentPath = new Queue<PathPoly>(result.Path);
         }
         else if (blackboard.TryGetValue<bool>(DirectMoveKey, out var direct, _entManager) && direct)
@@ -96,9 +97,10 @@ public sealed partial class MobFireMoveOperator : HTNOperator, IHtnConditionalSh
         }
 
         if (Decision != MobDecisionKind.None)
-            _ai.Log(owner, Decision);
+            _ai.Record(owner, Decision);
     }
 
+    /// <summary>Stops walking and firing and clears the operator's keys.</summary>
     public void ConditionalShutdown(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

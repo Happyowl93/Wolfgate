@@ -495,7 +495,7 @@ public sealed partial class PathfindingSystem
 
                 var tile = _maps.GetTileRef(grid.Owner, grid.Comp, tilePos);
                 var flags = tile.Tile.IsEmpty ? PathfindingBreadcrumbFlag.Space : PathfindingBreadcrumbFlag.None;
-                var wgHazard = WgHazardTile(grid, tilePos); // WOLFGATE(Numob): anchored hazards such as lava
+                var wgHazard = wgTiles != null ? WgChunkHazard(x, y) : WgHazardTile(grid, tilePos); // WOLFGATE(Numob): anchored hazards such as lava
                 // var isBorder = x < 0 || y < 0 || x == ChunkSize - 1 || y == ChunkSize - 1;
 
                 tileEntities.Clear();

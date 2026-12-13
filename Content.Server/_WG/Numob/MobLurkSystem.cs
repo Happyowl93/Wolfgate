@@ -6,7 +6,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Keeps a lurking mob out of a hostile's sight until something makes it commit to the fight.</summary>
+/// <summary>Decides whether a mob lurks out of a hostile's sight, and when it commits to the fight.</summary>
 public sealed partial class MobLurkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -125,19 +125,36 @@ public sealed partial class MobLurkSystem : EntitySystem
         if (now - lurk.Since >= lurk.Patience)
             return Commit(ent, MobLurkCommit.Time);
 
-        if (distance <= lurk.Range)
+        if (distance <= lurk.Range && (!lurk.LetPass || senses == null || SecondIsClose(senses, own, lurk.Range)))
             return Commit(ent, MobLurkCommit.Close);
 
         _nearby.Clear();
         _lookup.GetEntitiesInRange(target, lurk.Range, _nearby);
         foreach (var other in _nearby)
         {
-            if (other.Owner != ent.Owner && _mobState.IsAlive(other) && _faction.IsEntityFriendly(ent.Owner, other.Owner))
+            if (other.Owner != ent.Owner && _mobState.IsAlive(other)
+                && _faction.IsEntityFriendly(ent.Owner, other.Owner))
                 return Commit(ent, MobLurkCommit.Allies);
         }
 
         lurk.Target = target;
         return true;
+    }
+
+    /// <summary>True with one hostile known, or once two of them are within range.</summary>
+    private static bool SecondIsClose(MobSensesComponent senses, MapCoordinates own, float range)
+    {
+        if (senses.Known.Count < 2)
+            return true;
+
+        var close = 0;
+        foreach (var known in senses.Known)
+        {
+            if (known.Position.MapId == own.MapId && (known.Position.Position - own.Position).Length() <= range)
+                close++;
+        }
+
+        return close >= 2;
     }
 
     /// <summary>Stops lurking and commits to the fight. Always returns false.</summary>
@@ -146,7 +163,7 @@ public sealed partial class MobLurkSystem : EntitySystem
         ent.Comp.Committed = true;
         ent.Comp.Since = _timing.CurTime;
         ent.Comp.Lurking = false;
-        _ai.Log(ent, MobDecisionKind.Lurk, _transform.GetMapCoordinates(ent), (float) reason);
+        _ai.Record(ent, MobDecisionKind.Lurk, _transform.GetMapCoordinates(ent), (float) reason);
         return false;
     }
 }

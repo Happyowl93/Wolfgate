@@ -2,9 +2,11 @@ using Content.Shared.Interaction;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.Systems;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
+using Robust.Shared.Timing;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,9 +16,12 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 public sealed partial class MobSuppressOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     private NumobSystem _ai = default!;
+    private NPCCombatSystem _combat = default!;
     private MobCoverSystem _cover = default!;
+    private MobInventorySystem _inventory = default!;
     private MobOrderSystem _order = default!;
     private MobSensesSystem _senses = default!;
     private RotateToFaceSystem _rotate = default!;
@@ -26,6 +31,7 @@ public sealed partial class MobSuppressOperator : HTNOperator
 
     private const string ShotsKey = "SuppressShots";
     private const double FacingTolerance = 2;
+    private static readonly Angle TurnTolerance = Angle.FromDegrees(30);
 
     /// <summary>Blackboard key of the seconds left to fire.</summary>
     [DataField(required: true)]
@@ -47,7 +53,9 @@ public sealed partial class MobSuppressOperator : HTNOperator
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _combat = sysManager.GetEntitySystem<NPCCombatSystem>();
         _cover = sysManager.GetEntitySystem<MobCoverSystem>();
+        _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
         _order = sysManager.GetEntitySystem<MobOrderSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
         _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
@@ -61,7 +69,7 @@ public sealed partial class MobSuppressOperator : HTNOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         // Update fails at once without these, which would replan into this task every tick.
-        if (!_entManager.HasComponent<MobAimComponent>(owner) || !_gun.TryGetGun(owner, out _))
+        if (!_entManager.TryGetComponent<MobAimComponent>(owner, out var aim) || !_gun.TryGetGun(owner, out _))
             return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((false, null));
 
         if (Blocked)
@@ -71,7 +79,20 @@ public sealed partial class MobSuppressOperator : HTNOperator
             && senses.LastSeenPosition.MapId != MapId.Nullspace
             && (senses.HostileVisible
                 ? Visible || Order
-                : !Visible && _cover.IsExposed(senses.LastSeenPosition, _transform.GetMapCoordinates(owner)));
+                : !Visible
+                    && (Order || senses.Hostile != null)
+                    && _cover.IsExposed(senses.LastSeenPosition, _transform.GetMapCoordinates(owner)));
+
+        // One burst at where the hostile hid, then no more until it shows itself again or the wait is over.
+        if (valid && !Order && !senses!.HostileVisible
+            && _timing.CurTime < aim.NextBlindFire
+            && senses.LastSeen <= aim.BlindFireSeen)
+            valid = false;
+
+        // Fire around a visible hostile comes in short runs with a wait between them.
+        if (valid && Visible && !Order && _timing.CurTime < aim.NextPressure)
+            valid = false;
+
         return Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((valid, null));
     }
 
@@ -84,6 +105,7 @@ public sealed partial class MobSuppressOperator : HTNOperator
             || !_entManager.TryGetComponent<MobAimComponent>(owner, out var aim)
             || !Order && senses.HostileVisible != (Visible || Blocked)
             || senses.LastSeenPosition.MapId == MapId.Nullspace
+            || !_combat.CanNpcShoot(owner)
             || !_gun.TryGetGun(owner, out var gunEnt))
             return HTNOperatorStatus.Failed;
 
@@ -113,21 +135,48 @@ public sealed partial class MobSuppressOperator : HTNOperator
         if (own.MapId != target.MapId)
             return HTNOperatorStatus.Failed;
 
+        // A mob short of ammo doesn't spend it on a place where it sees nobody.
+        var ammo = _inventory.GetAmmoState(owner);
+        if (!visible && ammo >= MobAmmoState.Low)
+            return HTNOperatorStatus.Finished;
+
         var goal = (target.Position - own.Position).ToWorldAngle();
         var facing = _transform.GetWorldRotation(xform);
         if (Math.Abs(Angle.ShortestDistance(facing, goal).Degrees) > FacingTolerance
-            && !_rotate.TryRotateTo(owner, goal, frameTime, Angle.FromDegrees(30), float.MaxValue, xform)
+            && !_rotate.TryRotateTo(owner, goal, frameTime, TurnTolerance, float.MaxValue, xform)
             || !_gun.CanShoot(gun))
             return HTNOperatorStatus.Continuing;
 
         var shots = blackboard.GetValueOrDefault<int>(ShotsKey, _entManager);
-        if (shots >= aim.SuppressRounds)
+        var pressure = Visible && !Order;
+        var rounds = pressure ? aim.PressureRounds
+            : ammo == MobAmmoState.Plenty ? aim.SuppressRounds
+            : Math.Max(1, aim.SuppressRounds / 2);
+        if (shots >= rounds)
             return HTNOperatorStatus.Finished;
 
-        var scatter = visible ? _random.NextVector2(aim.PressureMissMin, aim.PressureMissMax) : _random.NextVector2(aim.SuppressScatter);
+        var scatter = visible
+            ? _random.NextVector2(aim.PressureMissMin, aim.PressureMissMax)
+            : _random.NextVector2(aim.SuppressScatter);
         var scattered = new MapCoordinates(target.Position + scatter, target.MapId);
+        // A shot that was refused, such as an ally in the line, doesn't use up the burst.
+        var fired = aim.Shots;
         _gun.AttemptShoot(owner, gunUid, gun, _transform.ToCoordinates(scattered));
-        blackboard.SetValue(ShotsKey, shots + 1);
+        if (aim.Shots != fired)
+        {
+            blackboard.SetValue(ShotsKey, shots + 1);
+            if (pressure)
+                aim.NextPressure = _timing.CurTime + aim.PressureCooldown;
+
+            if (!visible)
+            {
+                aim.NextBlindFire = _timing.CurTime + aim.BlindFireCooldown;
+                aim.BlindFireSeen = senses.LastSeen;
+            }
+
+            _ai.Tally(visible ? NumobStat.PressureShots : NumobStat.HiddenShots);
+        }
+
         return HTNOperatorStatus.Continuing;
     }
 

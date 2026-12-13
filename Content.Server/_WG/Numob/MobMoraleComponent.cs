@@ -100,6 +100,14 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public TimeSpan MinHold = TimeSpan.FromSeconds(2);
 
+    /// <summary>A mob that flees only because its squad routs waits a random time up to this many seconds.</summary>
+    [DataField]
+    public float BreakStagger = 1.5f;
+
+    /// <summary>When a mob waiting out <see cref="BreakStagger"/> flees. Zero when it is not waiting.</summary>
+    [ViewVariables]
+    public TimeSpan BreakAt;
+
     /// <summary>Longest time the mob flees before it rallies.</summary>
     [DataField]
     public TimeSpan FleeMax = TimeSpan.FromSeconds(15);
@@ -176,7 +184,9 @@ public sealed partial class MobMoraleComponent : Component
     [DataField]
     public float ThrowDistance = 2.5f;
 
-    /// <summary>Hits while fleeing or surrendered, inside <see cref="LastStandWindow"/>, that start a last stand.</summary>
+    /// <summary>
+    /// Hits while fleeing or surrendered, inside <see cref="LastStandWindow"/>, that start a last stand.
+    /// </summary>
     [DataField]
     public int LastStandHits = 2;
 

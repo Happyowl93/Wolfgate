@@ -1,5 +1,9 @@
 using System.Numerics;
+using Content.Server._WG.NpcCrew.Components;
 using Content.Shared._Mono.ShipRepair.Components;
+using Content.Shared.Damage;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Repairable;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -54,6 +58,33 @@ public sealed partial class WGCrewWorkSystem
                     yield return new EntityCoordinates(grid, spec.LocalPosition);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the ship has anything for a repair order to do: a tile or structure of its repair record missing, or
+    /// a repairable machine aboard damaged. Hands out no job.
+    /// </summary>
+    public bool NeedsRepair(EntityUid grid, string group)
+    {
+        var crewQuery = EntityQueryEnumerator<WGCrewComponent, ShipRepairToolComponent, TransformComponent>();
+        while (crewQuery.MoveNext(out var uid, out var crew, out _, out var xform))
+        {
+            if (crew.Group != group || (crew.Post?.EntityId ?? xform.GridUid) != grid || !_mobs.IsAlive(uid))
+                continue;
+            foreach (var missing in MissingStructure(grid, uid))
+            {
+                if (missing != null)
+                    return true;
+            }
+            break;
+        }
+        var targets = EntityQueryEnumerator<RepairableComponent, DamageableComponent, TransformComponent>();
+        while (targets.MoveNext(out var target, out _, out var damage, out var xform))
+        {
+            if (xform.GridUid == grid && damage.TotalDamage > 0 && !HasComp<MobStateComponent>(target))
+                return true;
+        }
+        return false;
     }
 
     private static int FloorDiv(int value, int divisor) => (int) MathF.Floor(value / (float) divisor);

@@ -2,13 +2,14 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>A set of components merged onto a mob when it gets the mob AI.</summary>
+/// <summary>A set of components merged onto a mob when it gets numob.</summary>
 [Prototype]
 public sealed partial class MobTraitPrototype : IPrototype
 {
     [IdDataField]
     public string ID { get; private set; } = default!;
 
+    /// <summary>Where the trait sits in the merge order.</summary>
     [DataField(required: true)]
     public MobTraitLayer Layer;
 
@@ -21,7 +22,7 @@ public sealed partial class MobTraitPrototype : IPrototype
 /// <summary>Where a trait sits in the merge order. Later layers override earlier ones.</summary>
 public enum MobTraitLayer : byte
 {
-    /// <summary>What kind of creature the mob is. One per mob, the last listed wins.</summary>
+    /// <summary>What kind of body the mob has. One per mob, the last listed wins.</summary>
     Body,
 
     /// <summary>How the mob fights. One per mob, the last listed wins.</summary>

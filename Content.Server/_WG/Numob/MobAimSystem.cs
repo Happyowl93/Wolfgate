@@ -15,6 +15,7 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -22,10 +23,13 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private const float MovingSpeed = 0.5f;
+    private const double FocusGap = 2.5;
 
     private static readonly TimeSpan BuiltInHold = TimeSpan.FromSeconds(0.2);
 
-    /// <summary>Projectile speed assumed for an ability shot when checking whether an ally steps into its path.</summary>
+    /// <summary>
+    /// Projectile speed assumed for an ability shot when checking whether an ally steps into its path.
+    /// </summary>
     private const float AbilityShotSpeed = 20f;
 
     private EntityQuery<PhysicsComponent> _physicsQuery;
@@ -61,7 +65,8 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
 
         var gun = args.Used.Comp;
-        var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees, gun.MaxAngleModified.Degrees) / 2;
+        var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees,
+            gun.MaxAngleModified.Degrees) / 2;
         if (gun.ShootCoordinates is not { } coordinates
             || !coordinates.IsValid(EntityManager)
             || !_senses.AllyInFireLine(ent,
@@ -76,7 +81,10 @@ public sealed partial class MobAimSystem : EntitySystem
         args.Cancel();
     }
 
-    /// <summary>Cancels a shot in a burst pause, in explosive range, or with an ally or venting window ahead.</summary>
+    /// <summary>
+    /// Cancels a shot in a burst pause, while a hold lasts, while aiming the last rounds, in explosive range, or with
+    /// an ally or venting window ahead.
+    /// </summary>
     private void OnShotAttempted(Entity<MobAimComponent> ent, ref ShotAttemptedEvent args)
     {
         if (!_ai.Enabled || !HasComp<ActiveNPCComponent>(ent))
@@ -100,6 +108,18 @@ public sealed partial class MobAimSystem : EntitySystem
         }
 
         var gun = args.Used.Comp;
+
+        // On its last rounds the mob lines the shot up first, unless the target is right on top of it.
+        if (aim.Focus < aim.LastAmmoFocus
+            && _inventory.GetAmmoState(ent) >= MobAmmoState.Last
+            && gun.ShootCoordinates is { } far
+            && (_transform.ToMapCoordinates(far).Position - _transform.GetMapCoordinates(ent).Position).Length() > aim.CloseRange)
+        {
+            HoldFire(args.Used, now + aim.UpdateInterval);
+            args.Cancel();
+            return;
+        }
+
         if (TryComp<MobEngageRangeComponent>(ent, out var engage)
             && gun.ShootCoordinates is { } aimed
             && _ai.GetGunClass(args.Used) == MobGunClass.Explosive
@@ -110,7 +130,8 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
         }
 
-        var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees, gun.MaxAngleModified.Degrees) / 2;
+        var cone = Math.Min(gun.CurrentAngle.Degrees + gun.AngleIncreaseModified.Degrees,
+            gun.MaxAngleModified.Degrees) / 2;
         if (gun.ShootCoordinates is not { } coordinates || !coordinates.IsValid(EntityManager))
             return;
 
@@ -126,14 +147,14 @@ public sealed partial class MobAimSystem : EntitySystem
         args.Cancel();
     }
 
-    /// <summary>Delays the gun's next shot to the given time, so the NPC loop does not retry every tick.</summary>
+    /// <summary>Delays the gun's next shot to the given time, so the mob does not retry every tick.</summary>
     private void HoldFire(Entity<GunComponent> gun, TimeSpan until)
     {
         if (gun.Comp.NextFire >= until)
             return;
 
         gun.Comp.NextFire = until;
-        Dirty(gun);
+        EntityManager.DirtyField(gun.Owner, gun.Comp, nameof(GunComponent.NextFire));
     }
 
     /// <summary>Records a blocked shot, starting a new run when the last one was long ago.</summary>
@@ -159,6 +180,7 @@ public sealed partial class MobAimSystem : EntitySystem
     /// <summary>Counts down the burst and starts a pause when it ends.</summary>
     private void OnFired(Entity<MobAimComponent> ent, ref MobFiredEvent args)
     {
+        ent.Comp.Shots++;
         if (!HasComp<ActiveNPCComponent>(ent))
             return;
 
@@ -167,7 +189,16 @@ public sealed partial class MobAimSystem : EntitySystem
         aim.BlockedAt = TimeSpan.Zero;
 
         if (aim.BurstLeft <= 0)
-            aim.BurstLeft = _random.Next(aim.BurstMin, aim.BurstMax + 1);
+        {
+            // Bursts get shorter as the ammo runs down.
+            var longest = _inventory.GetAmmoState(ent) switch
+            {
+                MobAmmoState.Plenty => aim.BurstMax,
+                MobAmmoState.Low => (aim.BurstMin + aim.BurstMax) / 2,
+                _ => aim.BurstMin,
+            };
+            aim.BurstLeft = _random.Next(aim.BurstMin, longest + 1);
+        }
 
         aim.BurstLeft--;
         if (aim.BurstLeft > 0)
@@ -201,7 +232,7 @@ public sealed partial class MobAimSystem : EntitySystem
     {
         var aim = ent.Comp;
         var elapsed = (float) (now - aim.FocusAt).TotalSeconds;
-        var engaged = elapsed <= aim.UpdateInterval.TotalSeconds * 2.5 && aim.Target == ranged.Target;
+        var engaged = elapsed <= aim.UpdateInterval.TotalSeconds * FocusGap && aim.Target == ranged.Target;
         aim.FocusAt = now;
 
         if (!engaged)

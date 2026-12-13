@@ -21,7 +21,8 @@ public sealed partial class MobPackSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
-    private static readonly float[] SlotTurns = { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 75f, -75f, 90f, -90f };
+    private static readonly float[] SlotTurns =
+        { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 75f, -75f, 90f, -90f };
     private const int SlotShrinkSteps = 2;
 
     private readonly HashSet<Entity<MobPackComponent>> _nearby = new();
@@ -169,12 +170,15 @@ public sealed partial class MobPackSystem : EntitySystem
                 {
                     var member = _members[i];
                     var memberPos = member.Owner == uid ? own.Position : _transform.GetMapCoordinates(member).Position;
-                    var side = (float) Angle.ShortestDistance(leader.Comp.Base, (memberPos - centre.Position).ToAngle()).Degrees;
+                    var side = (float) Angle.ShortestDistance(leader.Comp.Base,
+                        (memberPos - centre.Position).ToAngle()).Degrees;
                     _sides.Add((side, member.Owner));
                     _offsets.Add(spread * ((i + 1) / 2) * (i % 2 == 1 ? 1f : -1f));
                 }
 
-                _sides.Sort(static (a, b) => a.Side != b.Side ? a.Side.CompareTo(b.Side) : a.Uid.Id.CompareTo(b.Uid.Id));
+                _sides.Sort(static (a, b) => a.Side != b.Side
+                    ? a.Side.CompareTo(b.Side)
+                    : a.Uid.Id.CompareTo(b.Uid.Id));
                 _offsets.Sort();
                 for (var i = 0; i < _sides.Count; i++)
                 {
@@ -215,7 +219,9 @@ public sealed partial class MobPackSystem : EntitySystem
         return Commit(ent, MobPackCommit.Ready);
     }
 
-    /// <summary>The slot at the bearing and range, or the first free spot turning up to 90 degrees and moving in.</summary>
+    /// <summary>
+    /// The slot at the bearing and range, or the first free spot turning up to 90 degrees and moving in.
+    /// </summary>
     private MapCoordinates FindSlot(MapCoordinates centre, Angle angle, float range)
     {
         var first = new MapCoordinates(centre.Position + angle.ToVec() * range, centre.MapId);
@@ -240,7 +246,7 @@ public sealed partial class MobPackSystem : EntitySystem
     {
         ent.Comp.Committed = true;
         ent.Comp.Shadowing = false;
-        _ai.Log(ent, MobDecisionKind.Pack, _transform.GetMapCoordinates(ent), (float) reason);
+        _ai.Record(ent, MobDecisionKind.Pack, _transform.GetMapCoordinates(ent), (float) reason);
         return false;
     }
 }

@@ -1,73 +1,76 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Shared.DoAfter;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 
-/// <summary>Refills the held gun's magazine from an ammo box in reach, one round at a time.</summary>
+/// <summary>Refills the mob's gun or its magazines by using an ammo box in reach on them, as a player would.</summary>
 public sealed partial class MobRefillOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private NumobSystem _ai = default!;
     private MobInventorySystem _inventory = default!;
+    private SharedDoAfterSystem _doAfter = default!;
 
     /// <summary>Blackboard key of the ammo box.</summary>
     [DataField]
     public string Key = "Item";
 
-    /// <summary>Blackboard key of the time until the next round goes in.</summary>
+    /// <summary>Blackboard key of the running transfer.</summary>
     [DataField]
-    public string TimerKey = "RefillTimer";
-
-    /// <summary>Seconds per round.</summary>
-    [DataField]
-    public float Delay = 0.2f;
+    public string DoAfterKey = "RefillDoAfter";
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
+        _doAfter = sysManager.GetEntitySystem<SharedDoAfterSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        blackboard.SetValue(TimerKey, Delay);
-        _ai.Log(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), MobDecisionKind.Reload);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        _inventory.DrawStowed(owner);
+        _ai.Record(owner, MobDecisionKind.Reload);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<MobInventoryComponent>(owner, out var comp)
+            || !_entManager.TryGetComponent<DoAfterComponent>(owner, out var doAfter)
             || !blackboard.TryGetValue<EntityUid>(Key, out var box, _entManager)
             || !_inventory.TryGetHeldGun(owner, out var gun))
             return HTNOperatorStatus.Failed;
 
-        var timer = blackboard.GetValueOrDefault<float>(TimerKey, _entManager) - frameTime;
-        if (timer > 0f)
+        if (blackboard.TryGetValue<ushort>(DoAfterKey, out var running, _entManager)
+            && _doAfter.GetStatus(owner, running, doAfter) == DoAfterStatus.Running)
+            return HTNOperatorStatus.Continuing;
+
+        // One transfer fills one magazine or gun. Start the next while the box still fits something.
+        var next = doAfter.NextId;
+        if (_inventory.TryFindRefill(owner, out var found, out var target)
+            && found == box
+            && _inventory.StartRefill((owner, comp), box, target)
+            && _doAfter.GetStatus(owner, next, doAfter) == DoAfterStatus.Running)
         {
-            blackboard.SetValue(TimerKey, timer);
+            blackboard.SetValue(DoAfterKey, next);
             return HTNOperatorStatus.Continuing;
         }
 
-        blackboard.SetValue(TimerKey, Delay);
-        if (_inventory.TryFindRefill(owner, out var found, out var magazine)
-            && found == box
-            && _inventory.RefillRound((owner, comp), box, magazine))
-            return HTNOperatorStatus.Continuing;
-
-        if (_inventory.IsEmpty(gun))
-            return HTNOperatorStatus.Failed;
-
-        _inventory.Ready(owner, gun);
-        return HTNOperatorStatus.Finished;
+        return _inventory.IsEmpty(gun) ? HTNOperatorStatus.Failed : HTNOperatorStatus.Finished;
     }
 
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
     {
         base.TaskShutdown(blackboard, status);
-        blackboard.Remove<float>(TimerKey);
+        blackboard.Remove<ushort>(DoAfterKey);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (_entManager.TryGetComponent<MobInventoryComponent>(owner, out var comp)
+            && blackboard.TryGetValue<EntityUid>(Key, out var box, _entManager))
+            _inventory.EndRefill((owner, comp), box);
     }
 }

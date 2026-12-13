@@ -1,15 +1,23 @@
+using System.Numerics;
 using Content.Shared.GameTicking;
 using Content.Server.Chat.Systems;
 using Content.Shared.NPC;
-using Content.Shared.Chat;
+using Content.Shared.NPC.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Speech.Components;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Makes mobs say bark lines, with cooldowns per mob and per grid and delayed replies from allies.</summary>
+/// <summary>
+/// Makes mobs say bark lines, with priorities, cooldowns per mob and per area and delayed replies from allies.
+/// </summary>
 public sealed partial class MobBarkSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
@@ -17,14 +25,30 @@ public sealed partial class MobBarkSystem : EntitySystem
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
+    [Dependency] private MobRoutineSystem _routine = default!;
+    [Dependency] private NpcFactionSystem _faction = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
 
-    private const int SweepAt = 64;
-    private const string Prefix = "numob-bark-";
+    private const string Again = "again";
+    private const int ReplyPriority = 1;
+    private static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(1);
 
-    private readonly Dictionary<(EntityUid Area, MobBarkKind Kind), TimeSpan> _spoken = new();
-    private readonly List<(EntityUid Area, MobBarkKind Kind)> _expired = new();
-    private readonly Dictionary<string, List<int>> _decks = new();
-    private readonly List<(TimeSpan At, EntityUid Uid, MobBarkKind Kind)> _replies = new();
+    private readonly List<Recent> _recent = new();
+    private readonly List<Reply> _replies = new();
+    private readonly List<MapCoordinates> _listeners = new();
+    private readonly HashSet<Entity<MobBarkComponent>> _near = new();
+    private GameTick _listenersAt;
+    private TimeSpan _nextIdle;
+
+    /// <summary>A bark that keeps its area quiet.</summary>
+    private record struct Recent(MapId Map, Vector2 Position, MobBarkKind Kind, int Priority, TimeSpan KindUntil,
+        TimeSpan GapUntil);
+
+    /// <summary>A reply waiting for its time.</summary>
+    private record struct Reply(TimeSpan At, EntityUid Speaker, MobBarkKind Kind, string? Variant);
 
     public override void Initialize()
     {
@@ -44,46 +68,66 @@ public sealed partial class MobBarkSystem : EntitySystem
             TryBark(ent, MobBarkKind.Hit);
     }
 
-    /// <summary>Says a bark if the mob is awake, alive and off cooldown, and queues an ally's reply.</summary>
-    public bool TryBark(EntityUid uid, MobBarkKind kind, int count = 0)
+    /// <summary>
+    /// Says a bark if the mob is awake, alive, in a player's earshot and off cooldown, and queues an ally's reply.
+    /// A target fills the line's `target`, `direction` and `weapon`. A variant's lines are used before the plain ones.
+    /// </summary>
+    public bool TryBark(EntityUid uid, MobBarkKind kind, int count = 0, EntityUid? target = null,
+        string? variant = null)
     {
         if (!TryComp<MobBarkComponent>(uid, out var bark)
             || !HasComp<ActiveNPCComponent>(uid)
-            || !_mobState.IsAlive(uid)
-            || FindLines(bark, kind, false) is not { } lines)
+            || !_mobState.IsAlive(uid))
             return false;
 
-        var timing = bark.Events.GetValueOrDefault(kind);
+        var settings = bark.Events.GetValueOrDefault(kind);
+        var at = _transform.GetMapCoordinates(uid);
+        if (!Heard(at, bark.HearRange))
+            return Drop(kind, MobBarkDrop.Unheard);
 
-        var now = _timing.CurTime;
-        var xform = Transform(uid);
-        var key = (xform.GridUid ?? xform.MapUid ?? uid, kind);
-        if (timing?.Urgent != true && now < bark.NextBark || _spoken.TryGetValue(key, out var until) && now < until)
-            return false;
-
-        if (_spoken.Count >= SweepAt)
+        if (settings?.Remember == true && target is { } seen && variant == null)
         {
-            _expired.Clear();
-            foreach (var (spoken, expires) in _spoken)
+            if (bark.Seen.Contains(seen))
+                variant = Again;
+            else
             {
-                if (now >= expires)
-                    _expired.Add(spoken);
-            }
+                if (bark.Seen.Count >= bark.SeenMax)
+                    bark.Seen.Clear();
 
-            foreach (var spoken in _expired)
-            {
-                _spoken.Remove(spoken);
+                bark.Seen.Add(seen);
             }
         }
 
-        _spoken[key] = now + (timing?.Cooldown ?? bark.KindCooldown);
-        Speak((uid, bark), lines, count);
+        var lines = FindLines(bark, kind, variant, false);
+        if (lines == null && settings?.Sound == null && settings?.Emote == null)
+            return bark.Sets.Count > 0 && Drop(kind, MobBarkDrop.NoLines);
 
-        if (TryComp<MobSensesComponent>(uid, out var senses)
-            && senses.NearestAlly is { } ally
-            && HasComp<MobBarkComponent>(ally))
-            _replies.Add((now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax)), ally, kind));
+        var priority = settings?.Priority ?? 1;
+        var now = _timing.CurTime;
+        if (now < bark.NextBark && priority <= bark.LastPriority)
+            return Drop(kind, MobBarkDrop.Cooldown);
 
+        if (AreaBusy(at, kind, priority, bark.AreaRange, now))
+            return Drop(kind, MobBarkDrop.Area);
+
+        _recent.Add(new Recent(at.MapId, at.Position, kind, priority, now + (settings?.Cooldown ?? bark.KindCooldown),
+            now + bark.AreaGap));
+        bark.NextBark = now + bark.Cooldown;
+        bark.LastPriority = priority;
+        _fired[(int) kind]++;
+
+        if (settings?.Sound != null)
+            _audio.PlayPvs(settings.Sound, uid);
+
+        if (settings?.Emote is { } emote && TryComp<VocalComponent>(uid, out var vocal))
+            _chat.TryPlayEmoteSound(uid, vocal.EmoteSounds, emote);
+
+        if (lines == null)
+            return true;
+
+        Speak((uid, bark), lines.Value, count, target);
+        var replyAt = now + TimeSpan.FromSeconds(_random.NextFloat(bark.ReplyDelayMin, bark.ReplyDelayMax));
+        _replies.Add(new Reply(replyAt, uid, kind, variant));
         return true;
     }
 
@@ -91,109 +135,146 @@ public sealed partial class MobBarkSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_replies.Count == 0)
-            return;
-
         var now = _timing.CurTime;
+        for (var i = _recent.Count - 1; i >= 0; i--)
+        {
+            if (now >= _recent[i].KindUntil && now >= _recent[i].GapUntil)
+                _recent.RemoveSwap(i);
+        }
+
         for (var i = _replies.Count - 1; i >= 0; i--)
         {
-            var (at, uid, kind) = _replies[i];
-            if (now < at)
+            var reply = _replies[i];
+            if (now < reply.At)
                 continue;
 
             _replies.RemoveAt(i);
-            if (TryComp<MobBarkComponent>(uid, out var bark)
-                && HasComp<ActiveNPCComponent>(uid)
-                && _mobState.IsAlive(uid)
-                && FindLines(bark, kind, true) is { } lines)
-                Speak((uid, bark), lines, 0);
+            Answer(reply, now);
         }
-    }
 
-    /// <summary>The key prefix and line count of the first of the mob's sets with lines for an event.</summary>
-    private (string Prefix, int Count)? FindLines(MobBarkComponent bark, MobBarkKind kind, bool reply)
-    {
-        var name = Key(kind);
-        foreach (var set in bark.Sets)
+        if (now < _nextIdle || !_ai.Running)
+            return;
+
+        _nextIdle = now + IdleInterval;
+        var query = EntityQueryEnumerator<MobBarkComponent, MobSensesComponent, ActiveNPCComponent>();
+        while (query.MoveNext(out var uid, out var bark, out var senses, out _))
         {
-            var prefix = reply ? $"{Prefix}{set}-{name}-reply-" : $"{Prefix}{set}-{name}-";
-            var count = 0;
-            while (Loc.HasString($"{prefix}{count + 1}"))
+            if (bark.IdleMax <= TimeSpan.Zero)
+                continue;
+
+            if (senses.Hostile != null || now < senses.AlertUntil)
             {
-                count++;
+                bark.NextIdle = TimeSpan.Zero;
+                continue;
             }
 
-            if (count > 0)
-                return (prefix, count);
+            if (bark.NextIdle != TimeSpan.Zero && now < bark.NextIdle)
+                continue;
+
+            var first = bark.NextIdle == TimeSpan.Zero;
+            bark.NextIdle = now + _random.Next(bark.IdleMin, bark.IdleMax > bark.IdleMin ? bark.IdleMax : bark.IdleMin);
+            if (!first)
+                TryBark(uid, MobBarkKind.Idle, variant: Activity(uid));
+        }
+    }
+
+    /// <summary>The mob's routine activity as a line variant, or null without a routine.</summary>
+    private string? Activity(EntityUid uid)
+    {
+        return _routine.TryGetActivity(uid, out var activity) ? activity.ToString().ToLowerInvariant() : null;
+    }
+
+    /// <summary>Has the nearest ally that is fit to talk when the reply is due answer the speaker.</summary>
+    private void Answer(Reply reply, TimeSpan now)
+    {
+        if (!TryComp<MobBarkComponent>(reply.Speaker, out var bark) || !_mobState.IsAlive(reply.Speaker))
+            return;
+
+        var origin = _transform.GetMapCoordinates(reply.Speaker);
+        var nearest = bark.ReplyRange;
+        Entity<MobBarkComponent>? best = null;
+        (string Prefix, int Count) lines = default;
+        _near.Clear();
+        _lookup.GetEntitiesInRange(origin, bark.ReplyRange, _near);
+        foreach (var other in _near)
+        {
+            if (other.Owner == reply.Speaker
+                || now < other.Comp.NextBark
+                || !HasComp<ActiveNPCComponent>(other)
+                || !_senses.IsFighting(other)
+                || TryComp<MobMoraleComponent>(other, out var morale) && morale.State >= MobMoraleState.Flee
+                || !_faction.IsEntityFriendly(reply.Speaker, other.Owner))
+                continue;
+
+            var distance = (_transform.GetMapCoordinates(other.Owner).Position - origin.Position).Length();
+            if (distance > nearest || FindLines(other.Comp, reply.Kind, reply.Variant, true) is not { } found)
+                continue;
+
+            nearest = distance;
+            best = other;
+            lines = found;
         }
 
-        return null;
+        if (best is not { } ally)
+            return;
+
+        ally.Comp.NextBark = now + ally.Comp.Cooldown;
+        ally.Comp.LastPriority = ReplyPriority;
+        Speak(ally, lines, 0, null);
     }
 
-    /// <summary>The Fluent key part of an event, kebab case.</summary>
-    private static string Key(MobBarkKind kind)
+    /// <summary>
+    /// Whether a recent bark nearby keeps this one quiet: the same kind, or any kind of its priority or above.
+    /// </summary>
+    private bool AreaBusy(MapCoordinates at, MobBarkKind kind, int priority, float range, TimeSpan now)
     {
-        return kind switch
+        var reach = range * range;
+        foreach (var recent in _recent)
         {
-            MobBarkKind.Contact => "contact",
-            MobBarkKind.Lost => "lost",
-            MobBarkKind.Rushed => "rushed",
-            MobBarkKind.Gun => "gun",
-            MobBarkKind.ManDown => "man-down",
-            MobBarkKind.LastStanding => "last-standing",
-            MobBarkKind.FallBack => "fall-back",
-            MobBarkKind.Flee => "flee",
-            MobBarkKind.Hit => "hit",
-            MobBarkKind.Grenade => "grenade",
-            MobBarkKind.Flank => "flank",
-            MobBarkKind.NoCover => "no-cover",
-            MobBarkKind.Reload => "reload",
-            MobBarkKind.Search => "search",
-            MobBarkKind.Clear => "clear",
-            MobBarkKind.LeaderDown => "leader-down",
-            MobBarkKind.Rally => "rally",
-            MobBarkKind.Radio => "radio",
-            MobBarkKind.Dry => "dry",
-            MobBarkKind.Surrender => "surrender",
-            MobBarkKind.GroupSurrender => "group-surrender",
-            MobBarkKind.Rout => "rout",
-            MobBarkKind.LastStand => "last-stand",
-            MobBarkKind.Surrendered => "surrendered",
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-        };
+            if (recent.Map != at.MapId || (recent.Position - at.Position).LengthSquared() > reach)
+                continue;
+
+            if (recent.Kind == kind && now < recent.KindUntil || priority <= recent.Priority && now < recent.GapUntil)
+                return true;
+        }
+
+        return false;
     }
 
-    /// <summary>Says the next line from a shuffled deck, so no line repeats until all are used.</summary>
-    private void Speak(Entity<MobBarkComponent> ent, (string Prefix, int Count) lines, int count)
+    /// <summary>Whether a player is within range of a place. The player positions are read once a tick.</summary>
+    private bool Heard(MapCoordinates at, float range)
     {
-        if (!_decks.TryGetValue(lines.Prefix, out var deck))
-            _decks[lines.Prefix] = deck = new List<int>();
+        if (range <= 0f)
+            return true;
 
-        if (deck.Count == 0)
+        if (_listenersAt != _timing.CurTick)
         {
-            for (var i = 1; i <= lines.Count; i++)
+            _listenersAt = _timing.CurTick;
+            _listeners.Clear();
+            var query = EntityQueryEnumerator<ActorComponent, TransformComponent>();
+            while (query.MoveNext(out var player, out _, out var xform))
             {
-                deck.Add(i);
+                _listeners.Add(_transform.GetMapCoordinates(player, xform));
             }
-
-            _random.Shuffle(deck);
         }
 
-        var line = $"{lines.Prefix}{deck[^1]}";
-        deck.RemoveAt(deck.Count - 1);
-        ent.Comp.NextBark = _timing.CurTime + ent.Comp.Cooldown;
-        _chat.TrySendInGameICMessage(ent,
-            Loc.GetString(line, ("count", count)),
-            InGameICChatType.Speak,
-            ent.Comp.HideChat,
-            ent.Comp.HideChat,
-            checkRadioPrefix: false);
+        var reach = range * range;
+        foreach (var listener in _listeners)
+        {
+            if (listener.MapId == at.MapId && (listener.Position - at.Position).LengthSquared() <= reach)
+                return true;
+        }
+
+        return false;
     }
 
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
-        _spoken.Clear();
+        _recent.Clear();
         _replies.Clear();
         _decks.Clear();
+        _last.Clear();
+        _lines.Clear();
+        ResetStats();
     }
 }

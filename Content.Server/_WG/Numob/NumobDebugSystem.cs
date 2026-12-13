@@ -14,7 +14,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Sends subscribed admins a text readout of each mob's AI state near them.</summary>
+/// <summary>Sends subscribed admins a text readout of each numob's state near them.</summary>
 public sealed partial class NumobDebugSystem : EntitySystem
 {
     [Dependency] private IAdminManager _admin = default!;
@@ -34,6 +34,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private const float Range = 20f;
     private const int Lines = 5;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.5);
+    private static readonly TimeSpan ReportShown = TimeSpan.FromSeconds(3);
 
     private readonly HashSet<ICommonSession> _subscribers = new();
     private readonly List<ICommonSession> _dropped = new();
@@ -170,7 +171,8 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
             if (TryComp<MobCommsComponent>(mob, out var comms))
             {
-                if (comms.Pending != null || now - comms.LastReport < TimeSpan.FromSeconds(3) && comms.LastReport > TimeSpan.Zero)
+                if (comms.Pending != null || now - comms.LastReport < ReportShown
+                    && comms.LastReport > TimeSpan.Zero)
                     AppendLine(Loc.GetString("numob-debug-comms-report"));
                 else if (_comms.IsResponding(comms, senses, now))
                     AppendLine(Loc.GetString("numob-debug-comms-responding"));
@@ -184,6 +186,10 @@ public sealed partial class NumobDebugSystem : EntitySystem
                     ("kind", senses.AlertKind.ToString()),
                     ("seconds", (senses.AlertUntil - now).TotalSeconds.ToString("F0"))));
             }
+
+            if (now < senses.TenseUntil)
+                AppendLine(Loc.GetString("numob-debug-tense",
+                    ("seconds", (senses.TenseUntil - now).TotalSeconds.ToString("F0"))));
 
             if (senses.Awareness.Count > 0)
             {
@@ -207,6 +213,14 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 ("count", count.Count),
                 ("capacity", count.Capacity),
                 ("class", _ai.GetGunClass(gun.Owner).ToString())));
+
+            if (TryComp<MobInventoryComponent>(mob, out var carried) && carried.MostReserve > 0)
+            {
+                _text.Append(' ').Append(Loc.GetString("numob-debug-ammo",
+                    ("reserve", carried.Reserve),
+                    ("most", carried.MostReserve),
+                    ("state", carried.AmmoState.ToString())));
+            }
 
             if (_inventory.IsDry(mob, false))
                 _text.Append(' ').Append(Loc.GetString("numob-debug-dry"));
@@ -251,6 +265,15 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
         if (TryComp<MobOrderComponent>(mob, out var order) && now < order.Until)
             AppendLine(Loc.GetString("numob-debug-order", ("kind", order.Kind.ToString())));
+
+        if (TryComp<MobAreaComponent>(mob, out var area))
+        {
+            AppendLine(Loc.GetString("numob-debug-area",
+                ("left", area.Box.Left.ToString("F0")),
+                ("bottom", area.Box.Bottom.ToString("F0")),
+                ("right", area.Box.Right.ToString("F0")),
+                ("top", area.Box.Top.ToString("F0"))));
+        }
 
         for (var i = 1; i <= Lines; i++)
         {

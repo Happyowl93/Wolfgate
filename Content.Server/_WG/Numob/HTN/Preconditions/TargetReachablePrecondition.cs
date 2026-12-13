@@ -29,7 +29,8 @@ public sealed partial class TargetReachablePrecondition : HTNPrecondition
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
-        if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var target, _entManager) || !_entManager.EntityExists(target))
+        if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var target, _entManager)
+            || !_entManager.EntityExists(target))
             return false;
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);

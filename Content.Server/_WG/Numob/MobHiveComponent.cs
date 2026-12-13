@@ -26,7 +26,9 @@ public sealed partial class MobHiveComponent : Component
     [DataField]
     public float WithdrawHurt = 0.6f;
 
-    /// <summary>Share of its most bodies the hive can lose before every body pulls back and it turns to ambush.</summary>
+    /// <summary>
+    /// Share of its most bodies the hive can lose before every body pulls back and it turns to ambush.
+    /// </summary>
     [DataField]
     public float WithdrawShare = 0.6f;
 

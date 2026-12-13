@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.NPC.Pathfinding;
@@ -37,6 +36,8 @@ public sealed partial class MobHazardSystem : EntitySystem
     private const float MinMoles = 1f;
 
     private readonly ConcurrentDictionary<ProtoId<MobHazardSetPrototype>, ComponentRegistration[]> _sets = new();
+    private readonly ConcurrentDictionary<string, bool> _hazardPrototypes = new();
+    private EntityQuery<MetaDataComponent> _metaQuery;
     private readonly Dictionary<EntityUid, Dictionary<Vector2i, TimeSpan>> _learned = new();
     private readonly List<EntityUid> _emptyGrids = new();
     private readonly List<Vector2i> _expired = new();
@@ -46,8 +47,10 @@ public sealed partial class MobHazardSystem : EntitySystem
     {
         base.Initialize();
 
+        _metaQuery = GetEntityQuery<MetaDataComponent>();
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        InitializeExplosives();
     }
 
     public override void Update(float frameTime)
@@ -55,6 +58,7 @@ public sealed partial class MobHazardSystem : EntitySystem
         base.Update(frameTime);
 
         var now = _timing.CurTime;
+        UpdateExplosives(now);
         if (now < _nextSweep || _learned.Count == 0)
             return;
 
@@ -87,7 +91,16 @@ public sealed partial class MobHazardSystem : EntitySystem
     /// <summary>Whether the entity is a hazard in the default set, for the pathfinder.</summary>
     public bool IsHazardEntity(EntityUid uid)
     {
-        return Matches(uid, DefaultSet);
+        // The navmesh build asks this for every entity in a chunk, from several threads, so it is kept per prototype.
+        if (!_metaQuery.TryGetComponent(uid, out var meta) || meta.EntityPrototype is not { } prototype)
+            return Matches(uid, DefaultSet);
+
+        if (_hazardPrototypes.TryGetValue(prototype.ID, out var known))
+            return known;
+
+        known = Matches(uid, DefaultSet);
+        _hazardPrototypes[prototype.ID] = known;
+        return known;
     }
 
     /// <summary>Whether the tile would hurt the mob.</summary>
@@ -99,6 +112,9 @@ public sealed partial class MobHazardSystem : EntitySystem
         if (_learned.TryGetValue(grid, out var tiles)
             && tiles.TryGetValue(tile, out var until)
             && _timing.CurTime < until)
+            return true;
+
+        if (InBlast(mob.Comp, grid, tile))
             return true;
 
         var anchored = _map.GetAnchoredEntitiesEnumerator(grid, gridComp, tile);
@@ -159,7 +175,7 @@ public sealed partial class MobHazardSystem : EntitySystem
         _flammable.Resist(uid);
     }
 
-    /// <summary>The nearest free tile within the mob's escape range that would not hurt it, nearest first.</summary>
+    /// <summary>The free tiles within the mob's escape range that would not hurt it, nearest first.</summary>
     public IEnumerable<EntityCoordinates> SafeTiles(Entity<MobHazardComponent> mob, PathfindingSystem pathfinding)
     {
         var xform = Transform(mob);
@@ -360,6 +376,7 @@ public sealed partial class MobHazardSystem : EntitySystem
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
+        _hazardPrototypes.Clear();
         if (args.WasModified<MobHazardSetPrototype>())
             _sets.Clear();
     }
@@ -367,5 +384,7 @@ public sealed partial class MobHazardSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
         _learned.Clear();
+        _primed.Clear();
+        _loose.Clear();
     }
 }

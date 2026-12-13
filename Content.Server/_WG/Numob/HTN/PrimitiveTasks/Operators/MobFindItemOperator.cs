@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.Pathfinding;
 using Content.Shared.Whitelist;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
@@ -12,7 +13,9 @@ public sealed partial class MobFindItemOperator : HTNOperator
     [Dependency] private IEntityManager _entManager = default!;
     private MobBarkSystem _bark = default!;
     private MobItemUseSystem _items = default!;
+    private PathfindingSystem _pathfinding = default!;
 
+    /// <summary>The items that pass.</summary>
     [DataField(required: true)]
     public EntityWhitelist Whitelist = new();
 
@@ -41,13 +44,18 @@ public sealed partial class MobFindItemOperator : HTNOperator
         base.Initialize(sysManager);
         _bark = sysManager.GetEntitySystem<MobBarkSystem>();
         _items = sysManager.GetEntitySystem<MobItemUseSystem>();
+        _pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
     }
 
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager))
+            _items.NoteSeek(owner, item);
+
         if (Bark is { } bark)
-            _bark.TryBark(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), bark);
+            _bark.TryBark(owner, bark);
     }
 
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
@@ -69,13 +77,13 @@ public sealed partial class MobFindItemOperator : HTNOperator
             _items.MinMeleeDamage = 0f;
         }
 
-        if (!found)
+        if (!found || !await _items.CanReach(owner, item, _pathfinding.GetFlags(blackboard), cancelToken))
             return (false, null);
 
         return (true, new Dictionary<string, object>
         {
             { Key, item },
-            { CoordinatesKey, _entManager.GetComponent<TransformComponent>(item).Coordinates },
+            { CoordinatesKey, _items.TakeSpot(item) },
         });
     }
 
@@ -83,8 +91,7 @@ public sealed partial class MobFindItemOperator : HTNOperator
     {
         base.PlanShutdown(blackboard);
 
-        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (blackboard.TryGetValue<EntityUid>(Key, out var item, _entManager) && !_items.IsCarried(owner, item))
-            _items.Reject(owner, item);
+        // A plan also ends when a better one replaces it, so the item isn't rejected here: the take step does that.
+        blackboard.Remove<EntityUid>(Key);
     }
 }

@@ -32,11 +32,11 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public EntityWhitelist? Whitelist;
 
-    /// <summary>Gives the mob AI to members that run a convert root task.</summary>
+    /// <summary>Gives numob to members that run a convert root task.</summary>
     [DataField]
     public bool Convert;
 
-    /// <summary>Members whose prototype is or inherits one of these keep their stock AI.</summary>
+    /// <summary>Members whose prototype is or inherits one of these keep their original root task.</summary>
     [DataField]
     public List<string> Exclude = new();
 
@@ -47,6 +47,16 @@ public sealed partial class MobFamilyPrototype : IPrototype
     /// <summary>Traits every member gets.</summary>
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Traits = new();
+
+    /// <summary>Families whose factions every member fights. One-way, and a friendly faction stays friendly.</summary>
+    [DataField]
+    public List<ProtoId<MobFamilyPrototype>> HostileTo = new();
+
+    /// <summary>
+    /// Families whose factions every member treats as allies, even when the factions are hostile. One-way.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<MobFamilyPrototype>> AlliedTo = new();
 }
 
 /// <summary>A list of root tasks that any converting family may replace.</summary>

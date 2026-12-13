@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._WG.Administration.Systems;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob.Ship;
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Shared._Mono.Company;
@@ -282,6 +283,7 @@ public sealed partial class WGCrewSetupSystem : EntitySystem
                 && _random.Prob(Math.Clamp(chance, 0f, 1f)))
                 _crew.SetEngagement(mob, WGCrewEngagement.Never);
             ApplyMission(mob, grid, mission);
+            EntityManager.System<MobShipCrewSystem>().Convert(mob);
             spawned.Add(mob);
         }
         return spawned.Count == posts.Count;

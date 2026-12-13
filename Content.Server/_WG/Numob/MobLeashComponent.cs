@@ -14,6 +14,22 @@ public sealed partial class MobLeashComponent : Component
     [DataField]
     public bool Hard;
 
+    /// <summary>The leash is the mob's home area instead of the range round its home, when it has one.</summary>
+    [DataField]
+    public bool Area;
+
+    /// <summary>How far past the edge of its home area the mob may go.</summary>
+    [DataField]
+    public float Stray = 4f;
+
+    /// <summary>Mobs of one faction whose homes lie this close together share a home area.</summary>
+    [DataField]
+    public float Link = 10f;
+
+    /// <summary>How far the home area reaches past the homes of its mobs.</summary>
+    [DataField]
+    public float Margin = 6f;
+
     /// <summary>The grid the mob first stood on. Tiles of any other grid are outside the leash.</summary>
     [ViewVariables]
     public EntityUid? HomeGrid;

@@ -8,10 +8,12 @@ public sealed partial class NumobSystem
 {
     [Dependency] private MobThresholdSystem _thresholds = default!;
 
-    /// <summary>Wolfmed depth at which a body goes down. Below it, depth over this is down progress.</summary>
+    /// <summary>Wolfmed depth at which a body goes down. Below it, hurt is the depth as a share of this.</summary>
     private const float WolfmedDownDepth = 0.35f;
 
-    /// <summary>How close the mob is to going down, 0 to 1. Counts Wolfmed pain and blood loss, not only damage.</summary>
+    /// <summary>
+    /// How close the mob is to going down, 0 to 1. Counts Wolfmed pain and blood loss, not only damage.
+    /// </summary>
     public float Hurt(EntityUid uid)
     {
         var hurt = 0f;

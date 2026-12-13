@@ -42,6 +42,8 @@ public sealed class MobSearchState
 
     /// <summary>Tiles some member has already looked at.</summary>
     public readonly HashSet<Vector2i> Searched = new();
+
+    /// <summary>The mobs in the search.</summary>
     public readonly List<EntityUid> Members = new();
 }
 
@@ -52,6 +54,7 @@ public sealed partial class MobSearchSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobBarkSystem _bark = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobSquadSystem _squad = default!;
@@ -98,7 +101,8 @@ public sealed partial class MobSearchSystem : EntitySystem
             if (now >= other.Until
                 || other.Grid != gridUid
                 || (other.Origin.Position - origin.Position).Length() > ent.Comp.MergeRange
-                || other.Members.Count > 0 && other.Members[0] != ent.Owner && !_faction.IsEntityFriendly(ent.Owner, other.Members[0]))
+                || other.Members.Count > 0 && other.Members[0] != ent.Owner
+                    && !_faction.IsEntityFriendly(ent.Owner, other.Members[0]))
                 continue;
 
             state = other;
@@ -123,7 +127,8 @@ public sealed partial class MobSearchSystem : EntitySystem
                 Until = now + TimeSpan.FromSeconds(_random.NextFloat(ent.Comp.DurationMin, ent.Comp.DurationMax)),
             };
             state.Expires = state.Until;
-            if (TryComp<MobSensesComponent>(ent, out var senses) && (now - senses.LostAt).TotalSeconds <= ent.Comp.HeadingMemory)
+            if (TryComp<MobSensesComponent>(ent, out var senses)
+                && (now - senses.LostAt).TotalSeconds <= ent.Comp.HeadingMemory)
                 state.Heading = senses.LostHeading;
 
             _searches[state.Id] = state;
@@ -153,7 +158,8 @@ public sealed partial class MobSearchSystem : EntitySystem
             state.Members.Add(ent);
 
         ent.Comp.Search = state.Id;
-        ent.Comp.Role = searchers < (state.Loud ? ent.Comp.SearchersLoud : ent.Comp.SearchersQuiet) && !_squad.NeedsRest(ent)
+        ent.Comp.Role = searchers < (state.Loud ? ent.Comp.SearchersLoud : ent.Comp.SearchersQuiet)
+            && !_squad.NeedsRest(ent)
             ? MobSearchRole.Search
             : MobSearchRole.Hold;
         ent.Comp.Walking = ent.Comp.Role == MobSearchRole.Search && !state.Loud;
@@ -161,7 +167,8 @@ public sealed partial class MobSearchSystem : EntitySystem
         if (ent.Comp.Until > state.Expires)
             state.Expires = ent.Comp.Until;
 
-        _ai.Log(ent, ent.Comp.Role == MobSearchRole.Search ? MobDecisionKind.SearchJoin : MobDecisionKind.HoldJoin, origin, state.Id);
+        _ai.Record(ent, ent.Comp.Role == MobSearchRole.Search ? MobDecisionKind.SearchJoin : MobDecisionKind.HoldJoin,
+            origin, state.Id);
     }
 
     /// <summary>Gets the mob's current search, ending its part in it once its time is up.</summary>
@@ -187,7 +194,8 @@ public sealed partial class MobSearchSystem : EntitySystem
         if (ent.Comp.Role == MobSearchRole.Search)
             _bark.TryBark(ent, MobBarkKind.Clear);
 
-        _ai.Log(ent, MobDecisionKind.SearchEnd, null, ent.Comp.Search);
+        _senses.SetTense(ent);
+        _ai.Record(ent, MobDecisionKind.SearchEnd, null, ent.Comp.Search);
         if (_searches.TryGetValue(ent.Comp.Search, out var state))
             state.Members.Remove(ent);
 
@@ -225,7 +233,9 @@ public sealed partial class MobSearchSystem : EntitySystem
                     var neighbour = tile + direction;
                     if (!visited.Add(neighbour)
                         || _pathfinding.GetPoly(_map.GridTileToLocal(state.Grid, grid, neighbour)) is not { } poly
-                        || !poly.Data.IsFreeSpace && (!doors || poly.Data.Flags != PathfindingBreadcrumbFlag.Door || !poly.Data.Damage.Equals(0f))
+                        || !poly.Data.IsFreeSpace
+                            && (!doors || poly.Data.Flags != PathfindingBreadcrumbFlag.Door
+                                || !poly.Data.Damage.Equals(0f))
                         || _hazard.IsHazard(ent.Owner, state.Grid, neighbour))
                         continue;
 

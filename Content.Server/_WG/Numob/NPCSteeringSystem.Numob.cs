@@ -1,12 +1,13 @@
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.Ship;
 using Content.Server.NPC.Components;
 using Content.Shared.Movement.Components;
 
 namespace Content.Server.NPC.Systems;
 
-/// <summary>Mob AI hooks in NPC steering.</summary>
+/// <summary>Numob hooks in NPC steering.</summary>
 public sealed partial class NPCSteeringSystem
 {
     [Dependency] private NumobSystem _numob = default!;
@@ -18,22 +19,29 @@ public sealed partial class NPCSteeringSystem
         return _numob.Running && _mobWindowCare.SparesObstacle(uid, obstacle);
     }
 
-    /// <summary>Makes a mob on a walking search walk in place of sprinting, unless it is in combat or senses a hostile.</summary>
+    /// <summary>Makes a mob on a walking search or a calm walk move at walking speed, unless it is in danger.</summary>
     private void MobSearchWalk(EntityUid uid, InputMoverComponent mover)
     {
-        if (HasComp<WGCrewComponent>(uid))
+        var crew = HasComp<WGCrewComponent>(uid);
+        if (crew && !HasComp<MobShipCrewComponent>(uid))
             return;
 
-        // Cleared before any return, so turning numob off or ending a search leaves no walk input behind.
-        mover.CurTickWalkMovement = Vector2.Zero;
+        // Cleared before any return, so turning numob off or ending a walk leaves no walk input behind. The crew's
+        // own walk hook ran just before and already cleared or set it.
+        if (!crew)
+            mover.CurTickWalkMovement = Vector2.Zero;
         if (!_numob.Running
-            || !TryComp<MobSearchComponent>(uid, out var search)
-            || !search.Walking
-            || _timing.CurTime >= search.Until
             || mover.CurTickSprintMovement == Vector2.Zero
             || HasComp<NPCRangedCombatComponent>(uid)
             || HasComp<NPCMeleeCombatComponent>(uid)
-            || TryComp<MobSensesComponent>(uid, out var senses) && senses.Hostile != null)
+            || !TryComp<MobSensesComponent>(uid, out var senses)
+            || senses.Hostile != null)
+            return;
+
+        var now = _timing.CurTime;
+        var searching = TryComp<MobSearchComponent>(uid, out var search) && search.Walking && now < search.Until;
+        var calm = senses.Walk && now >= senses.AlertUntil && now >= senses.ThreatUntil;
+        if (!searching && !calm)
             return;
 
         mover.CurTickWalkMovement = mover.CurTickSprintMovement;

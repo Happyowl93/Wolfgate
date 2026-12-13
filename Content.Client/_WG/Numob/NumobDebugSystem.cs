@@ -3,13 +3,15 @@ using Content.Shared._WG.Numob;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Configuration;
+using Robust.Shared.Network;
 using Robust.Shared.Player;
 
 namespace Content.Client._WG.Numob;
 
-/// <summary>Shows the mob AI debug overlay while its cvar is on and keeps the text the server sends.</summary>
+/// <summary>Shows the numob debug overlay while its cvar is on and keeps the text the server sends.</summary>
 public sealed partial class NumobDebugSystem : EntitySystem
 {
+    [Dependency] private IClientNetManager _net = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IOverlayManager _overlay = default!;
     [Dependency] private IResourceCache _cache = default!;
@@ -52,7 +54,9 @@ public sealed partial class NumobDebugSystem : EntitySystem
         else
             _overlay.RemoveOverlay<NumobDebugOverlay>();
 
-        RaiseNetworkEvent(new RequestNumobDebugMessage { Enabled = enabled });
+        // Off a server there is nobody to ask. Attaching to a body asks again.
+        if (_net.IsConnected)
+            RaiseNetworkEvent(new RequestNumobDebugMessage { Enabled = enabled });
     }
 
     private void OnMessage(NumobDebugMessage msg)

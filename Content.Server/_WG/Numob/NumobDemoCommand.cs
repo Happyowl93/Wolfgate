@@ -120,7 +120,13 @@ public sealed class NumobDemoCommand : LocalizedEntityCommands
         }
 
         if (!EntityManager.EntityExists(grid))
+        {
+            shell.WriteError(Loc.GetString("cmd-numobdemo-gone", ("map", (int) mapId)));
+            if (_map.MapExists(mapId))
+                _map.DeleteMap(mapId);
+
             return;
+        }
 
         // This runs after an await in an async void method, so an exception here must not escape.
         try
@@ -219,7 +225,7 @@ public sealed class NumobDemoCommand : LocalizedEntityCommands
         return mobs;
     }
 
-    /// <summary>Swaps each NPC mob on the grid, not turrets or crew, for a random one from the list.</summary>
+    /// <summary>Swaps each mob on the grid, not turrets or crew, for a random one from the list.</summary>
     private int SwapMobs(EntityUid grid, List<EntProtoId> mobs)
     {
         var spots = new List<(EntityUid Uid, EntityCoordinates Coordinates)>();

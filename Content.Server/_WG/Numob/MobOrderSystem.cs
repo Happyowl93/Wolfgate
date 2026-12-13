@@ -15,11 +15,14 @@ public sealed partial class MobOrderSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobCoverSystem _cover = default!;
+    [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSquadSystem _squad = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+
+    private const float MovingSpeed = 0.3f;
 
     private readonly HashSet<Entity<MobOrderComponent>> _nearby = new();
 
@@ -71,7 +74,7 @@ public sealed partial class MobOrderSystem : EntitySystem
         order.NextCheck = now + order.Interval;
         if (!_squad.AdvanceAllowed(uid))
         {
-            _ai.Log(uid, MobDecisionKind.AdvanceRefused, null, -1f);
+            _ai.Record(uid, MobDecisionKind.AdvanceRefused, null, -1f);
             return false;
         }
 
@@ -86,13 +89,13 @@ public sealed partial class MobOrderSystem : EntitySystem
 
         if (advancing >= order.Advancers)
         {
-            _ai.Log(uid, MobDecisionKind.AdvanceRefused, own, advancing);
+            _ai.Record(uid, MobDecisionKind.AdvanceRefused, own, advancing);
             return false;
         }
 
         order.Kind = MobOrderKind.Advance;
         order.Until = now + order.AdvanceTime;
-        _ai.Log(uid, MobDecisionKind.AdvanceGranted, own, advancing);
+        _ai.Record(uid, MobDecisionKind.AdvanceGranted, own, advancing);
         RequestSupport(uid);
         return true;
     }
@@ -137,7 +140,8 @@ public sealed partial class MobOrderSystem : EntitySystem
             return false;
 
         return now - ent.Comp.MovingSince < ent.Comp.MoveGrace
-               || TryComp<PhysicsComponent>(ent, out var body) && body.LinearVelocity.LengthSquared() > 0.09f;
+               || TryComp<PhysicsComponent>(ent, out var body)
+                   && body.LinearVelocity.LengthSquared() > MovingSpeed * MovingSpeed;
     }
 
     /// <summary>Whether the mob is holding back for an ally.</summary>
@@ -149,8 +153,11 @@ public sealed partial class MobOrderSystem : EntitySystem
     /// <summary>Holds the mob back for a random wait.</summary>
     public void StartWait(EntityUid uid)
     {
-        if (TryComp<MobOrderComponent>(uid, out var order))
-            order.WaitingUntil = _timing.CurTime + TimeSpan.FromSeconds(_random.NextFloat(order.WaitMin, order.WaitMax));
+        if (!TryComp<MobOrderComponent>(uid, out var order))
+            return;
+
+        var wait = _random.NextFloat(order.WaitMin, order.WaitMax);
+        order.WaitingUntil = _timing.CurTime + TimeSpan.FromSeconds(wait);
     }
 
     /// <summary>Ends the mob's wait.</summary>
@@ -208,7 +215,15 @@ public sealed partial class MobOrderSystem : EntitySystem
             if (!CanSuppress(ally, now, out var position))
                 continue;
 
+            // Covering fire comes from an ally with ammo to spare, and never from one on its last rounds.
+            var ammo = _inventory.GetAmmoState(ally);
+            if (ammo >= MobAmmoState.Last)
+                continue;
+
             var distance = (position.Position - own.Position).Length();
+            if (ammo == MobAmmoState.Low)
+                distance += order.LowAmmoPenalty;
+
             if (distance >= bestDistance)
                 continue;
 
@@ -220,7 +235,7 @@ public sealed partial class MobOrderSystem : EntitySystem
             return;
 
         Give(best.Value, MobOrderKind.Suppress, order.SupportTime, now);
-        _ai.Log(best.Value, MobDecisionKind.OrderSuppress, own);
+        _ai.Record(best.Value, MobDecisionKind.OrderSuppress, own);
     }
 
     /// <summary>Whether a squad mate, or with no squad a nearby ally, is reloading.</summary>
@@ -251,7 +266,8 @@ public sealed partial class MobOrderSystem : EntitySystem
             var range = CompOrNull<MobSquadComponent>(ent)?.SquadRange ?? ent.Comp.Range;
             foreach (var member in group.Members)
             {
-                if (member == ent.Owner || !TryComp<MobOrderComponent>(member, out var order) || !_mobState.IsAlive(member))
+                if (member == ent.Owner || !TryComp<MobOrderComponent>(member, out var order)
+                    || !_mobState.IsAlive(member))
                     continue;
 
                 var at = _transform.GetMapCoordinates(member);
@@ -263,7 +279,8 @@ public sealed partial class MobOrderSystem : EntitySystem
         }
 
         _lookup.GetEntitiesInRange(own, ent.Comp.Range, _nearby);
-        _nearby.RemoveWhere(ally => ally.Owner == ent.Owner || !_mobState.IsAlive(ally) || !_faction.IsEntityFriendly(ent.Owner, ally.Owner));
+        _nearby.RemoveWhere(ally => ally.Owner == ent.Owner || !_mobState.IsAlive(ally)
+            || !_faction.IsEntityFriendly(ent.Owner, ally.Owner));
     }
 
     /// <summary>Whether the free ally has a loaded gun and sees the hostile or a clear shot where last seen.</summary>
@@ -281,7 +298,8 @@ public sealed partial class MobOrderSystem : EntitySystem
 
         position = _transform.GetMapCoordinates(ally);
         if (senses.HostileVisible)
-            return !TryComp<MobSquadComponent>(ally, out var squad) || squad.SlotTarget == null || now >= squad.SlotUntil;
+            return !TryComp<MobSquadComponent>(ally, out var squad) || squad.SlotTarget == null
+                || now >= squad.SlotUntil;
 
         return _cover.IsExposed(senses.LastSeenPosition, position)
             && !_senses.AllyInFireLine(ally, position, senses.LastSeenPosition);

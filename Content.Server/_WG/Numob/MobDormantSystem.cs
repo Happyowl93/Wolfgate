@@ -12,6 +12,7 @@ public sealed partial class MobDormantSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
+    private const int ReturnShare = 2;
 
     public override void Initialize()
     {
@@ -24,6 +25,14 @@ public sealed partial class MobDormantSystem : EntitySystem
     {
         if (_ai.Enabled && args.DamageIncreased && args.Origin is { } origin && _ai.Attacker(origin) != ent.Owner)
             StartWake(ent, MobDormantWake.Hurt);
+    }
+
+    /// <summary>Starts waking a dormant mob that hears a loud sound past its wake loudness.</summary>
+    public void Heard(EntityUid uid, float loudness)
+    {
+        if (TryComp<MobDormantComponent>(uid, out var dormant) && dormant.WakeLoudness > 0f
+            && loudness >= dormant.WakeLoudness)
+            StartWake((uid, dormant), MobDormantWake.Heard);
     }
 
     /// <summary>Whether the mob is dormant, re-checked once per sense interval.</summary>
@@ -86,7 +95,8 @@ public sealed partial class MobDormantSystem : EntitySystem
             if (dormant.ResetAfter <= TimeSpan.Zero || now - dormant.QuietSince < dormant.ResetAfter)
                 return false;
 
-            if (!dormant.ReturnFailed && now - dormant.QuietSince < dormant.ResetAfter * 2 && IsAwayFromHome(ent))
+            if (!dormant.ReturnFailed && now - dormant.QuietSince < dormant.ResetAfter * ReturnShare
+                && IsAwayFromHome(ent))
             {
                 dormant.Returning = true;
                 return false;
@@ -121,6 +131,6 @@ public sealed partial class MobDormantSystem : EntitySystem
         // Called for its side effect of setting the leash home before the mob leaves it.
         _ai.IsInsideLeash(ent, xform.GridUid, position);
         ent.Comp.WakeAt = _timing.CurTime + ent.Comp.WakeDelay;
-        _ai.Log(ent, MobDecisionKind.Dormant, position, (float) reason);
+        _ai.Record(ent, MobDecisionKind.Dormant, position, (float) reason);
     }
 }

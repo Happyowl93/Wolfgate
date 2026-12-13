@@ -45,7 +45,9 @@ public sealed partial class MobThrowItemOperator : HTNOperator
     [DataField]
     public bool Prime;
 
-    /// <summary>A wall this close on the throw line stops the throw, so the item never lands at the mob's feet.</summary>
+    /// <summary>
+    /// A wall this close on the throw line stops the throw, so the item never lands at the mob's feet.
+    /// </summary>
     [DataField]
     public float MinClear = 5f;
 
@@ -120,7 +122,9 @@ public sealed partial class MobThrowItemOperator : HTNOperator
         return HTNOperatorStatus.Failed;
     }
 
-    /// <summary>Puts the item away and skips it a while, so the branch doesn't pick the same blocked throw again.</summary>
+    /// <summary>
+    /// Puts the item away and skips it a while, so the branch doesn't pick the same blocked throw again.
+    /// </summary>
     private HTNOperatorStatus Hold(EntityUid owner, EntityUid item)
     {
         _inventory.StowHeld(owner, item);

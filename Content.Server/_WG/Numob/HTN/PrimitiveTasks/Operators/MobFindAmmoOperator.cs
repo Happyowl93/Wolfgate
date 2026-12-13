@@ -33,13 +33,14 @@ public sealed partial class MobFindAmmoOperator : HTNOperator
             return (false, null);
 
         var item = gun;
-        if ((_inventory.NeedsAmmo(gun) || _inventory.ReloadsEarly(owner, gun)) && !_inventory.TryFindAmmo(owner, gun, out item))
+        if ((_inventory.NeedsAmmo(gun) || _inventory.ReloadsEarly(owner, gun))
+            && !_inventory.TryFindAmmo(owner, gun, out item))
             return (false, null);
 
         return (true, new Dictionary<string, object>
         {
             { Key, item },
-            { CoordinatesKey, _entManager.GetComponent<TransformComponent>(item).Coordinates },
+            { CoordinatesKey, _entManager.System<MobItemUseSystem>().TakeSpot(item) },
         });
     }
 }

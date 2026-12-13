@@ -34,7 +34,8 @@ public sealed partial class MobTargetHiddenPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_senses.Sense(owner) is not { HostileVisible: false } senses || senses.LastSeen <= TimeSpan.Zero)
+        if (_senses.Sense(owner) is not { Hostile: not null, HostileVisible: false } senses
+            || senses.LastSeen <= TimeSpan.Zero)
             return false;
 
         var max = MaxHidden;

@@ -3,13 +3,27 @@
   layer: Body
   components:
   - type: MobSenses
+    sparesSurrendered: false
     alertMode: Witness
     alertRange: 8
     hearingRange: 12
     alertMemory: 15
     visionAngle: 240
+    calmPlanInterval: 1
+  - type: MobPullBack
   - type: MobLeash
     range: 15
+  - type: MobBark
+    events:
+      Contact:
+        priority: 2
+        emote: Growl
+      Hit:
+        priority: 2
+        emote: Scream
+      Flee:
+        priority: 3
+        emote: Whimper
   - type: MobHazard
 
 - type: mobTrait
@@ -19,9 +33,15 @@
   - type: MobSenses
     guardTime: 90
     visionAngle: 200
+    calmPlanInterval: 1
+  - type: MobPullBack
   - type: MobLeash
     range: 25
+    area: true
+    margin: 12
+    stray: 8
   - type: MobHazard
+    explosives: true
   - type: MobWindowCare
   - type: MobAim
     reactionMin: 0.2
@@ -36,6 +56,7 @@
     pauseMax: 1.5
   - type: MobDoorUse
   - type: MobHeavyAttack
+    cooldown: 2.5
   - type: MobEngageRange
   - type: WGMeleeCombatant
   - type: MobItemUse
@@ -52,35 +73,102 @@
     mergeRange: 8
   - type: MobHaunt
     calmTime: 120
-    whitelist:
-      components:
-      - AlwaysHot
+    uses:
+    - whitelist:
+        components:
+        - AlwaysHot
+      pose: Stand
+      seats: 4
+    - whitelist:
+        components:
+        - Strap
+      pose: Sit
+      stayMin: 30
+      stayMax: 90
+    - whitelist:
+        components:
+        - Strap
+      pose: Lie
+      stayMin: 90
+      stayMax: 240
+      cooldown: 0
+  - type: MobPatrol
+  - type: MobRoutine
+    cycle:
+    - activity: Spots
+      minutes: 6
+    - activity: Patrol
+      minutes: 4
+    - activity: Spots
+      minutes: 6
+    - activity: Rest
+      minutes: 4
   - type: Speech
   - type: MobBark
     events:
       ManDown:
-        urgent: true
+        priority: 3
       LastStanding:
-        urgent: true
+        priority: 3
       LeaderDown:
-        urgent: true
+        priority: 3
       Rally:
-        urgent: true
+        priority: 3
+      Grenade:
+        priority: 3
+      Flee:
+        priority: 3
+      Surrender:
+        priority: 3
+      GroupSurrender:
+        priority: 3
+      Rout:
+        priority: 3
+      Contact:
+        priority: 2
+        remember: true
+      Gun:
+        priority: 2
+      Rushed:
+        priority: 2
+      Hit:
+        priority: 2
+      FallBack:
+        priority: 2
+      LastStand:
+        priority: 2
+      Dry:
+        priority: 2
+      Radio:
+        priority: 2
+      TargetDown:
+        priority: 2
       NoCover:
         cooldown: 30
       Clear:
         cooldown: 15
       Surrendered:
         cooldown: 8
+      TargetReloading:
+        cooldown: 20
+      TargetDry:
+        cooldown: 20
+      Idle:
+        priority: 0
+      Missing:
+        priority: 0
 
 - type: mobTrait
   id: Construct
   layer: Body
   components:
   - type: MobSenses
+    calmPlanInterval: 1
   - type: MobLeash
     range: 12
     hard: true
+  - type: MobHazard
+    explosives: true
   - type: MobDormant
 
 - type: mobTrait
@@ -88,7 +176,10 @@
   layer: Body
   components:
   - type: MobSenses
+    sparesSurrendered: false
     alertRange: 0
+    hearAllies: false
+    calmPlanInterval: 1
   - type: MobLeash
   - type: MobDormant
   - type: MobSquad
@@ -104,6 +195,7 @@
   id: Soldier
   layer: Doctrine
   components:
+  - type: MobAid
   - type: MobSenses
     alertRange: 18
   - type: MobMorale
@@ -193,6 +285,7 @@
   id: Raider
   layer: Doctrine
   components:
+  - type: MobAid
   - type: MobMorale
     base: 0.55
     allyBonus: 0.15
@@ -275,6 +368,9 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
+    style: Lunge
+    lungeMin: 0.2
+    lungeMax: 0.8
 
 - type: mobTrait
   id: Hive
@@ -294,6 +390,8 @@
     fleeMax: 5
     rallyTime: 10
   - type: MobMeleeFootwork
+    style: Lunge
+    flinchChance: 0.3
   - type: MobLurk
     range: 5
     notice: 12
@@ -316,6 +414,9 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
+    style: Lunge
+    lungeMin: 0.6
+    lungeMax: 2
   - type: MobPack
   - type: MobHerd
 
@@ -401,6 +502,10 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
+    style: Lunge
+    standoff: 1.2
+    retreatTime: 0.4
+    flinchChance: 0.2
 
 - type: mobTrait
   id: Suicidal
@@ -418,6 +523,13 @@
     maxAreas: 64
 
 - type: mobTrait
+  id: KnowsExplosives
+  layer: Ability
+  components:
+  - type: MobHazard
+    explosives: true
+
+- type: mobTrait
   id: Leader
   layer: Ability
   components:
@@ -425,6 +537,64 @@
     range: 14
     steady: 0.2
     deathPenalty: 0.8
+
+- type: mobTrait
+  id: ElectedLeader
+  layer: Ability
+  components:
+  - type: MobLeader
+    range: 10
+    steady: 0.1
+    deathPenalty: 0.3
+
+- type: mobTrait
+  id: Looter
+  layer: Ability
+  components:
+  - type: MobLoot
+    wants:
+    - whitelist:
+        components:
+        - Healing
+        - Hypospray
+    - whitelist:
+        components:
+        - BallisticAmmoProvider
+        - CartridgeAmmo
+    - whitelist:
+        components:
+        - Gun
+        - ExplodeOnTrigger
+    - whitelist:
+        components:
+        - Cash
+
+- type: mobTrait
+  id: Scavenger
+  layer: Ability
+  components:
+  - type: MobLoot
+    floor: true
+    storage: true
+    wants:
+    - whitelist:
+        components:
+        - Healing
+        - Hypospray
+      max: 3
+    - whitelist:
+        components:
+        - BallisticAmmoProvider
+        - CartridgeAmmo
+      max: 6
+    - whitelist:
+        components:
+        - Gun
+        - ExplodeOnTrigger
+      max: 3
+    - whitelist:
+        components:
+        - Cash
 
 - type: mobTrait
   id: RealWeapons
@@ -439,6 +609,11 @@
     bags:
       back: ClothingBackpackDuffelMercenary
       belt: ClothingBeltMercenaryWebbing
+    supplies:
+    - id: Brutepack1
+      chance: 0.6
+    - id: Gauze1
+      chance: 0.4
     remove:
     - Gun
     - BasicEntityAmmoProvider
@@ -457,6 +632,11 @@
     - back
     bags:
       back: ClothingBackpackDuffelSyndicate
+    supplies:
+    - id: Brutepack1
+      chance: 0.6
+    - id: Gauze1
+      chance: 0.4
     skipGuns:
     - WeaponSprayNozzle
     remove:
@@ -477,6 +657,9 @@
     - pocket2
     bags:
       back: ClothingBackpackSatchelLeather
+    supplies:
+    - id: Gauze1
+      chance: 0.3
     remove:
     - Gun
     - BasicEntityAmmoProvider
@@ -560,12 +743,88 @@
     duckChance: 0.9
 
 - type: mobTrait
+  id: MeleeBrawler
+  layer: Ability
+  components:
+  - type: MobMeleeReact
+    reactMin: 0.45
+    reactMax: 0.8
+    guard: 3
+    stepBack: 1
+    punishChance: 0.25
+    restAbove: 80
+    restBelow: 55
+
+- type: mobTrait
+  id: MeleeTrained
+  layer: Ability
+  components:
+  - type: MobMeleeReact
+    guard: 2
+    parry: 0.5
+    stepBack: 1.5
+    dodge: 0.5
+    clash: 0.5
+    punishChance: 0.5
+    feintChance: 0.15
+
+- type: mobTrait
+  id: MeleeDuelist
+  layer: Ability
+  components:
+  - type: MobMeleeReact
+    reactMin: 0.2
+    reactMax: 0.4
+    guard: 1
+    parry: 2
+    stepBack: 1.5
+    dodge: 1.5
+    clash: 1.5
+    punishChance: 0.8
+    feintChance: 0.35
+    restAbove: 60
+    restBelow: 30
+
+- type: mobTrait
+  id: Warn
+  layer: Ability
+  components:
+  - type: MobWary
+    reaction: Fight
+    warns: true
+    fears:
+    - NanoTrasen
+    noticeRange: 10
+    reactRange: 4
+    patience: 10
+    holdTime: 8
+    groupScale: 1
+    darkScale: 1
+    homeScale: 0
+
+- type: mobTrait
+  id: Medic
+  layer: Tuning
+  components:
+  - type: MobAid
+    medic: true
+  - type: MobInventory
+    extraSupplies:
+    - id: Defibrillator
+    - id: Brutepack1
+      amount: 2
+
+- type: mobTrait
   id: SoldierBarks
   layer: Tuning
   components:
   - type: MobBark
     sets:
     - soldier
+    idleMax: 120
+    voicePitchMin: 0.75
+    voicePitchMax: 1.1
+  - type: SpeechVoice
 
 - type: mobTrait
   id: PunkBarks
@@ -575,6 +834,10 @@
     sets:
     - punk
     - soldier
+    idleMax: 90
+    voicePitchMin: 0.9
+    voicePitchMax: 1.3
+  - type: SpeechVoice
 
 - type: mobTrait
   id: Radio
@@ -584,12 +847,37 @@
     kind: Radio
 
 - type: mobTrait
+  id: ShipCrew
+  layer: Ability
+  components:
+  - type: MobShipCrew
+    readyInterval: 0.5
+    surveyInterval: 5
+    repairReaction: 20
+    repairRetry: 30
+  - type: MobEva
+    dressOnAlert: true
+    dressOnBattle: true
+    dressOnDamage: true
+    afterSuit: [ Helmet, Tank, Magboots, Jetpack ]
+    suitFirst: [ WGCrewDeckhand, WGCrewEngineer ]
+    stationRange: 250
+    searchCooldown: 5
+    gearRefresh: 20
+    claimTime: 30
+    toggleInterval: 1
+    returnGear: true
+    returnDelay: 60
+
+- type: mobTrait
   id: Hivemind
   layer: Ability
   components:
   - type: MobHive
   - type: MobSenses
     alertRange: 0
+    hearAllies: false
+    sparesSurrendered: false
   - type: MobMorale
     fleeBelow: -10
     regroupBelow: -10

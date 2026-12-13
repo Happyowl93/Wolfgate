@@ -31,7 +31,8 @@ public sealed partial class MobHasSlotPrecondition : HTNPrecondition
             || _senses.IsRushed(owner)
             || (squad.Melee
                 ? senses.HostileDistance > squad.CloseRange || _squad.Holds((owner, squad), target)
-                : senses.HostileDistance <= squad.CloseRange || !_ai.HasGun(owner) || _squad.CanHold((owner, squad), target));
+                : senses.HostileDistance <= squad.CloseRange || !_ai.HasGun(owner)
+                    || _squad.CanHold((owner, squad), target));
         return met != Invert;
     }
 }

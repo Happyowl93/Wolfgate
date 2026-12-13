@@ -19,6 +19,8 @@ public sealed class MobSquadGroup
     public string Faction = string.Empty;
     /// <summary>The grid the group is on, or null off-grid.</summary>
     public EntityUid? Grid;
+
+    /// <summary>The mobs in the squad.</summary>
     public readonly List<EntityUid> Members = new();
 
     /// <summary>The most members the squad has had.</summary>
@@ -39,11 +41,26 @@ public sealed class MobSquadGroup
     /// <summary>When a member last sensed a hostile.</summary>
     public TimeSpan LastContact;
 
+    /// <summary>True once the squad has had a leader.</summary>
+    public bool HadLeader;
+
+    /// <summary>When the squad last lost its leader or acting leader, or zero while it has one.</summary>
+    public TimeSpan LeaderLostAt;
+
+    /// <summary>The member that took over after the leader was lost.</summary>
+    public EntityUid? Acting;
+
     /// <summary>True while the whole squad flees.</summary>
     public bool Routing;
 
     /// <summary>True once the squad has given up. It stays given up.</summary>
     public bool Surrendered;
+
+    /// <summary>A member that died with no ally near and has not been missed yet.</summary>
+    public EntityUid? Missing;
+
+    /// <summary>When the squad notices that member is gone.</summary>
+    public TimeSpan MissingAt;
 }
 
 public sealed partial class MobSquadSystem
@@ -51,6 +68,8 @@ public sealed partial class MobSquadSystem
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobOrderSystem _order = default!;
+    [Dependency] private MobPatrolSystem _patrol = default!;
+    [Dependency] private MobPullBackSystem _pullBack = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan GroupInterval = TimeSpan.FromSeconds(1);
@@ -73,11 +92,26 @@ public sealed partial class MobSquadSystem
         _joining.Add(ent);
     }
 
+    /// <summary>
+    /// Has the squad of a member that died with no ally near notice it is gone after its missing delay.
+    /// </summary>
+    public void Missed(EntityUid uid)
+    {
+        if (!TryGetGroup(uid, out var group)
+            || !TryComp<MobSquadComponent>(uid, out var squad)
+            || squad.MissingDelay <= TimeSpan.Zero)
+            return;
+
+        group.Missing = uid;
+        group.MissingAt = _timing.CurTime + squad.MissingDelay;
+    }
+
     /// <summary>Gets the squad the mob belongs to.</summary>
     public bool TryGetGroup(EntityUid uid, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out MobSquadGroup? group)
     {
         group = null;
-        return TryComp<MobSquadComponent>(uid, out var squad) && squad.Squad != 0 && _groups.TryGetValue(squad.Squad, out group);
+        return TryComp<MobSquadComponent>(uid, out var squad) && squad.Squad != 0
+            && _groups.TryGetValue(squad.Squad, out group);
     }
 
     /// <summary>The mob's role in its squad.</summary>
@@ -241,6 +275,15 @@ public sealed partial class MobSquadSystem
 
             if (awake)
                 UpdateGroup(group, now);
+
+            if (group.Missing is not { } missing || now < group.MissingAt)
+                continue;
+
+            group.Missing = null;
+            if (awake
+                && now - group.LastContact > Comp<MobSquadComponent>(group.Members[0]).MissingDelay
+                && _patrol.Unfound(missing))
+                _bark.TryBark(group.Members[0], MobBarkKind.Missing, group.Members.Count);
         }
 
         foreach (var id in _emptyGroups)
@@ -311,19 +354,28 @@ public sealed partial class MobSquadSystem
     {
         var lead = Comp<MobSquadComponent>(group.Members[0]);
         var hurt = 0f;
-        var guns = 0;
+        var guns = 0f;
         var hostileGuns = 0;
         var fleeing = 0;
         var surrendered = 0;
         var leaderSurrendered = false;
         var leader = false;
         var axis = Vector2.Zero;
+        var known = 0;
         _contact.Clear();
         foreach (var member in group.Members)
         {
             hurt += Hurt(member);
+            // A gun counts for less as its ammo runs down, so a squad short of ammo falls back sooner.
             if (_ai.HasGun(member) && !_ai.HasEmptyGun(member))
-                guns++;
+            {
+                guns += _inventory.GetAmmoState(member) switch
+                {
+                    MobAmmoState.Plenty => 1f,
+                    MobAmmoState.Low => lead.LowAmmoGun,
+                    _ => lead.LastAmmoGun,
+                };
+            }
 
             if (TryComp<MobMoraleComponent>(member, out var morale) && !morale.LastStand)
             {
@@ -337,7 +389,11 @@ public sealed partial class MobSquadSystem
             }
 
             leader |= HasComp<MobLeaderComponent>(member);
-            if (!TryComp<MobSensesComponent>(member, out var senses) || senses.Hostile == null)
+            if (!TryComp<MobSensesComponent>(member, out var senses))
+                continue;
+
+            known += senses.Hostiles;
+            if (senses.Hostile == null)
                 continue;
 
             hostileGuns = Math.Max(hostileGuns, senses.Guns);
@@ -347,8 +403,9 @@ public sealed partial class MobSquadSystem
                 axis += own.Position - senses.HostilePosition.Position;
         }
 
+        leader = UpdateLeader(group, lead, leader, now);
         var count = group.Members.Count;
-        var strength = guns + hostileGuns == 0 ? 1f : guns / (float) (guns + hostileGuns);
+        var strength = guns + hostileGuns <= 0f ? 1f : guns / (guns + hostileGuns);
         group.Confidence = Math.Clamp(lead.AliveWeight * count / Math.Max(1, group.Start)
             + lead.HealthWeight * (1f - hurt / count)
             + lead.GunWeight * strength
@@ -361,18 +418,23 @@ public sealed partial class MobSquadSystem
 
         UpdateBreak(group, lead, now, contact, fleeing, surrendered, leaderSurrendered);
 
-        if (!group.Retreating && contact && count >= 2 && group.Confidence < lead.RetreatBelow)
+        // Falling back in waves needs someone to cover with fire.
+        if (!group.Retreating
+            && contact
+            && count >= 2
+            && group.Confidence < lead.RetreatBelow
+            && (guns > 0f || !lead.RetreatNeedsGuns))
         {
             group.Retreating = true;
             group.Wave = 0;
             group.NextSwap = now + lead.SwapTime;
             foreach (var member in group.Members)
             {
-                _ai.Log(member, MobDecisionKind.Retreat, null, group.Confidence);
+                _ai.Record(member, MobDecisionKind.Retreat, null, group.Confidence);
             }
         }
         else if (group.Retreating
-            && (group.Confidence >= lead.RecoverAbove || now - group.LastContact > lead.RetreatLinger))
+            && (group.Confidence >= lead.RecoverAbove || known == 0 || now - group.LastContact > lead.RetreatLinger))
         {
             group.Retreating = false;
         }
@@ -398,6 +460,69 @@ public sealed partial class MobSquadSystem
         AssignRoles(group, lead, axis);
     }
 
+    /// <summary>
+    /// Whether the squad is led. A squad with no leader elects its least hurt armed member, at once when it never
+    /// had one and after the succession time when it lost one.
+    /// </summary>
+    private bool UpdateLeader(MobSquadGroup group, MobSquadComponent lead, bool leader, TimeSpan now)
+    {
+        if (leader)
+        {
+            group.HadLeader = true;
+            group.Acting = null;
+            group.LeaderLostAt = TimeSpan.Zero;
+            return true;
+        }
+
+        if (!group.HadLeader && !lead.ElectLeader)
+            return false;
+
+        if (group.Acting is { } acting && group.Members.Contains(acting))
+            return true;
+
+        if (group.HadLeader)
+        {
+            if (group.Acting != null || group.LeaderLostAt == TimeSpan.Zero)
+            {
+                group.Acting = null;
+                group.LeaderLostAt = now;
+            }
+
+            if (now - group.LeaderLostAt < lead.Succession)
+                return false;
+        }
+
+        if (group.Members.Count < lead.ElectMinSize)
+            return false;
+
+        EntityUid? pick = null;
+        var least = float.MaxValue;
+        foreach (var member in group.Members)
+        {
+            var hurt = Hurt(member);
+            if (hurt >= least || !_ai.HasGun(member) && !lead.Melee)
+                continue;
+
+            least = hurt;
+            pick = member;
+        }
+
+        if (pick is not { } elected)
+            return false;
+
+        if (lead.ElectLeader && _ai.AddTrait(elected, lead.LeaderTrait))
+        {
+            _ai.Record(elected, MobDecisionKind.LeaderElected, null, group.Members.Count);
+            group.HadLeader = true;
+            group.LeaderLostAt = TimeSpan.Zero;
+            return true;
+        }
+
+        // Without the trait the member only brings the leader bonus back.
+        group.Acting = elected;
+        return true;
+    }
+
     /// <summary>Falls the squad back, with members in contact in two waves that take turns to move and cover.</summary>
     private void AssignRetreat(MobSquadGroup group, MobSquadComponent lead, TimeSpan now)
     {
@@ -412,7 +537,8 @@ public sealed partial class MobSquadSystem
         {
             var squad = Comp<MobSquadComponent>(member);
             var inContact = InContact(member);
-            var moving = !inContact || index++ % 2 == group.Wave;
+            // A member that can't get away covers instead of turning its back.
+            var moving = (!inContact || index++ % 2 == group.Wave) && !_pullBack.MustStay(member);
             var role = moving ? MobSquadRole.FallBack : MobSquadRole.Cover;
             if (role == MobSquadRole.Cover && squad.Role != MobSquadRole.Cover)
                 _order.Suppress(member, lead.SwapTime);
@@ -467,7 +593,7 @@ public sealed partial class MobSquadSystem
                 continue;
             }
 
-            if (i > 0 && suppressors < lead.Suppressors)
+            if (i > 0 && suppressors < lead.Suppressors && _inventory.GetAmmoState(member) < MobAmmoState.Last)
             {
                 squad.Role = MobSquadRole.Suppress;
                 suppressors++;

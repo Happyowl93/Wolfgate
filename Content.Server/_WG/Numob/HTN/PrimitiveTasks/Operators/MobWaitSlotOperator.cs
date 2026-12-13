@@ -18,6 +18,8 @@ public sealed partial class MobWaitSlotOperator : HTNOperator
     private RotateToFaceSystem _rotate = default!;
     private SharedTransformSystem _transform = default!;
 
+    private static readonly Angle TurnTolerance = Angle.FromDegrees(5);
+
     /// <summary>Longest wait in seconds.</summary>
     [DataField]
     public float Time = 0.75f;
@@ -66,7 +68,8 @@ public sealed partial class MobWaitSlotOperator : HTNOperator
             return HTNOperatorStatus.Finished;
 
         var own = _transform.GetMapCoordinates(owner);
-        _rotate.TryRotateTo(owner, (senses.HostilePosition.Position - own.Position).ToWorldAngle(), frameTime, Angle.FromDegrees(5), float.MaxValue);
+        _rotate.TryRotateTo(owner, (senses.HostilePosition.Position - own.Position).ToWorldAngle(), frameTime,
+            TurnTolerance, float.MaxValue);
         return HTNOperatorStatus.Continuing;
     }
 

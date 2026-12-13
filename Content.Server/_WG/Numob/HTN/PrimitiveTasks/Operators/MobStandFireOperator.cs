@@ -61,7 +61,7 @@ public sealed partial class MobStandFireOperator : HTNOperator, IHtnConditionalS
             keep.StandFarSince = TimeSpan.Zero;
 
         blackboard.SetValue(TimerKey, _timing.CurTime + TimeSpan.FromSeconds(Timeout));
-        _ai.Log(owner, MobDecisionKind.StandFire);
+        _ai.Record(owner, MobDecisionKind.StandFire);
     }
 
     /// <summary>Leaves combat mode and clears the target and timer.</summary>

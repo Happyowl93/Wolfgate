@@ -1,4 +1,5 @@
 using Content.Server.Power.Components;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -34,16 +35,18 @@ using Content.Shared.Throwing;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Arms mobs from kits and loot on spawn and answers gun, ammo and reload checks for the AI.</summary>
+/// <summary>Arms mobs from kits and loot on spawn and answers gun, ammo and reload checks.</summary>
 public sealed partial class MobInventorySystem : EntitySystem
 {
     [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityTableSystem _tables = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobAimSystem _aim = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private ItemSlotsSystem _slots = default!;
     [Dependency] private MobCoverSystem _cover = default!;
     [Dependency] private MobItemUseSystem _items = default!;
@@ -61,6 +64,10 @@ public sealed partial class MobInventorySystem : EntitySystem
 
     private const string MagazineSlot = "gun_magazine";
     private const string ChamberSlot = "gun_chamber";
+    private const float InhandRange = 0.6f;
+
+    private readonly HashSet<string> _inhand = new();
+    private readonly HashSet<Entity<ItemComponent>> _dropped = new();
 
     private static readonly EntityWhitelist GunWhitelist = new() { Components = new[] { "Gun" } };
 
@@ -77,7 +84,6 @@ public sealed partial class MobInventorySystem : EntitySystem
     private int _minRounds;
     private EntityWhitelist? _boxFor;
     private readonly EntityWhitelist _boxes = new() { Components = new[] { "BallisticAmmoProvider" } };
-    private readonly List<(EntityUid? Entity, IShootable Shootable)> _taken = new();
 
     public override void Initialize()
     {
@@ -149,7 +155,8 @@ public sealed partial class MobInventorySystem : EntitySystem
             return;
         }
 
-        if (GetAmmo(ent) <= _minRounds || _boxFor != null && !(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, _boxFor)))
+        if (GetAmmo(ent) <= _minRounds || _boxFor != null
+            && !(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, _boxFor)))
             args.Cancelled = true;
     }
 
@@ -279,7 +286,8 @@ public sealed partial class MobInventorySystem : EntitySystem
             for (var i = 0; i < spares; i++)
             {
                 var spare = Spawn(spareProto, coordinates);
-                if (i < ent.Comp.SpareSlots.Count && _inventory.TryEquip(ent, spare, ent.Comp.SpareSlots[i], true, true))
+                if (i < ent.Comp.SpareSlots.Count
+                    && _inventory.TryEquip(ent, spare, ent.Comp.SpareSlots[i], true, true))
                     continue;
 
                 if (!TryStow(spare, _bags.Count - 1))
@@ -293,6 +301,34 @@ public sealed partial class MobInventorySystem : EntitySystem
             if (!TryStow(sidearm, _bags.Count - 1))
                 Del(sidearm);
         }
+
+        foreach (var supply in ent.Comp.Supplies)
+        {
+            for (var i = 0; i < supply.Amount; i++)
+            {
+                if (!_random.Prob(supply.Chance))
+                    continue;
+
+                var item = Spawn(supply.Id, coordinates);
+                if (!TryStow(item, 0))
+                    Del(item);
+            }
+        }
+
+        foreach (var supply in ent.Comp.ExtraSupplies)
+        {
+            for (var i = 0; i < supply.Amount; i++)
+            {
+                if (!_random.Prob(supply.Chance))
+                    continue;
+
+                var item = Spawn(supply.Id, coordinates);
+                if (!TryStow(item, 0))
+                    Del(item);
+            }
+        }
+
+        CollectInhand(ent, coordinates);
 
         if (weapon == null)
             return;
@@ -309,6 +345,39 @@ public sealed partial class MobInventorySystem : EntitySystem
         }
 
         Ready(ent, weapon.Value);
+    }
+
+    /// <summary>
+    /// Stows the in-hand items of the mob's loadout that lie at its feet. A simple mob has no hands when its loadout
+    /// is equipped, so the loadout leaves them on the floor.
+    /// </summary>
+    private void CollectInhand(Entity<MobInventoryComponent> ent, EntityCoordinates coordinates)
+    {
+        if (!TryComp<LoadoutComponent>(ent, out var loadout) || loadout.StartingGear == null)
+            return;
+
+        _inhand.Clear();
+        foreach (var id in loadout.StartingGear)
+        {
+            if (!_proto.TryIndex(id, out var gear))
+                continue;
+
+            foreach (var item in gear.Inhand)
+            {
+                _inhand.Add(item);
+            }
+        }
+
+        if (_inhand.Count == 0)
+            return;
+
+        _dropped.Clear();
+        _lookup.GetEntitiesInRange(coordinates, InhandRange, _dropped, LookupFlags.Uncontained);
+        foreach (var item in _dropped)
+        {
+            if (MetaData(item).EntityPrototype is { } proto && _inhand.Contains(proto.ID) && !TryStow(item, 0))
+                _hands.TryPickupAnyHand(ent, item, false, animate: false);
+        }
     }
 
     /// <summary>Removes the mob's built-in gun, which the held weapon replaces.</summary>
@@ -360,7 +429,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         RemoveBuiltIn(ent);
         if (!TryGetHeldGun(ent, out var gun))
         {
-            if (!TryComp<MobItemUseComponent>(ent, out var use) || !_items.TryFindItem((ent, use), GunWhitelist, false, out gun))
+            if (!TryComp<MobItemUseComponent>(ent, out var use)
+                || !_items.TryFindItem((ent, use), GunWhitelist, false, out gun))
                 return;
 
             Unstow(gun);
@@ -371,10 +441,16 @@ public sealed partial class MobInventorySystem : EntitySystem
         Ready(ent, gun);
     }
 
-    /// <summary>True when the mob has no gun it can feed, and holds no melee weapon or has a gun active.</summary>
+    /// <summary>
+    /// True when the mob has no gun it can feed, and holds no melee weapon or has a gun active. Never while its gun
+    /// is put away for an item that needs both hands.
+    /// </summary>
     public bool IsUnarmed(EntityUid uid)
     {
-        if (!HasComp<MobInventoryComponent>(uid) || !TryComp<HandsComponent>(uid, out var hands) || hands.Count == 0)
+        if (!TryComp<MobInventoryComponent>(uid, out var comp)
+            || _timing.CurTime < comp.GunAwayUntil
+            || !TryComp<HandsComponent>(uid, out var hands)
+            || hands.Count == 0)
             return false;
 
         if (TryGetHeldGun(uid, out _) && !IsDry(uid))
@@ -389,11 +465,15 @@ public sealed partial class MobInventorySystem : EntitySystem
         return !melee || _hands.GetActiveItem(uid) is { } active && HasComp<GunComponent>(active);
     }
 
-    /// <summary>True for a mob that came with a gun and has none in hand that it can fire.</summary>
+    /// <summary>
+    /// True for a mob that came with a gun and has none in hand that it can fire. Never while its gun is put away
+    /// for an item that needs both hands.
+    /// </summary>
     public bool LostGun(EntityUid uid)
     {
         return TryComp<MobInventoryComponent>(uid, out var comp)
             && comp.Gunner
+            && _timing.CurTime >= comp.GunAwayUntil
             && (!TryGetHeldGun(uid, out _) || IsDry(uid));
     }
 
@@ -417,7 +497,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         {
             foreach (var worn in slot.ContainedEntities)
             {
-                if (!TryComp<StorageComponent>(worn, out var storage) || !_storage.CanInsert(worn, item, out _, storage))
+                if (!TryComp<StorageComponent>(worn, out var storage)
+                    || !_storage.CanInsert(worn, item, out _, storage))
                     continue;
 
                 bag = worn;
@@ -431,7 +512,8 @@ public sealed partial class MobInventorySystem : EntitySystem
     /// <summary>True when the held gun is dry and a worn bag takes it.</summary>
     public bool CanStowGun(EntityUid uid)
     {
-        return HasComp<MobInventoryComponent>(uid) && TryGetHeldGun(uid, out var gun) && IsDry(uid) && TryFindStow(uid, gun, out _);
+        return HasComp<MobInventoryComponent>(uid) && TryGetHeldGun(uid, out var gun) && IsDry(uid)
+            && TryFindStow(uid, gun, out _);
     }
 
     /// <summary>Puts the held gun into a worn bag. It stays in hand when no bag takes it.</summary>
@@ -447,10 +529,97 @@ public sealed partial class MobInventorySystem : EntitySystem
             return false;
 
         if (_storage.Insert(bag, gun, out _, playSound: false))
+        {
+            if (TryComp<MobInventoryComponent>(uid, out var comp))
+                comp.StowedGun = gun;
+
             return true;
+        }
 
         _hands.TryPickupAnyHand(uid, gun, false, animate: false);
         return false;
+    }
+
+    /// <summary>Takes the gun the mob put away back into a hand. True when it holds a gun afterwards.</summary>
+    public bool DrawStowed(EntityUid uid)
+    {
+        if (TryGetHeldGun(uid, out _))
+            return true;
+
+        if (!TryGetStowedGun(uid, out var gun))
+            return false;
+
+        FreeHand(uid);
+        Unstow(gun);
+        if (!_hands.TryPickupAnyHand(uid, gun, false, animate: false))
+            return false;
+
+        Comp<MobInventoryComponent>(uid).StowedGun = null;
+        return true;
+    }
+
+    private bool TryGetStowedGun(EntityUid uid, out EntityUid gun)
+    {
+        gun = default;
+        if (!TryComp<MobInventoryComponent>(uid, out var comp)
+            || comp.StowedGun is not { } stowed
+            || !Exists(stowed)
+            || !_items.IsCarried(uid, stowed)
+                && !(_items.IsFree(uid, stowed) && _interaction.InRangeUnobstructed(uid, stowed)))
+            return false;
+
+        gun = stowed;
+        return true;
+    }
+
+    /// <summary>
+    /// Frees both hands for an item that needs them. Other held items go into a worn bag, else onto the floor. The
+    /// gun goes into a worn bag, else is set down at the mob's feet. <see cref="TakeGunBack"/> takes the gun back.
+    /// </summary>
+    public bool PutGunAway(EntityUid uid)
+    {
+        if (!TryComp<MobInventoryComponent>(uid, out var comp))
+            return true;
+
+        comp.GunAwayUntil = _timing.CurTime + comp.GunAwayTime;
+        foreach (var held in _hands.EnumerateHeld(uid).ToArray())
+        {
+            if (!HasComp<GunComponent>(held) && !HasComp<VirtualItemComponent>(held) && !StowHeld(uid, held))
+                _hands.TryDrop(uid, held, checkActionBlocker: false);
+        }
+
+        if (!TryGetHeldGun(uid, out var gun))
+            return true;
+
+        if (!StowGun(uid))
+        {
+            if (TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
+                _wield.TryUnwield(gun, wieldable, uid, true);
+
+            if (!_hands.TryDrop(uid, gun, checkActionBlocker: false))
+                return false;
+
+            comp.StowedGun = gun;
+        }
+
+        comp.AwayGun = gun;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends the wait <see cref="PutGunAway"/> started and takes back the gun it put away. A gun the mob stowed for
+    /// another reason, such as a dry one, stays where it is.
+    /// </summary>
+    public void TakeGunBack(EntityUid uid)
+    {
+        if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.GunAwayUntil == TimeSpan.Zero)
+            return;
+
+        comp.GunAwayUntil = TimeSpan.Zero;
+        var away = comp.AwayGun;
+        comp.AwayGun = null;
+        if (away != null && comp.StowedGun == away && DrawStowed(uid) && TryGetHeldGun(uid, out var gun))
+            Ready(uid, gun);
     }
 
     /// <summary>Rolls the mob's loot bundles and notes every entry they list, spawning nothing yet.</summary>
@@ -502,7 +671,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         var best = 0f;
         foreach (var (id, prob) in _listed)
         {
-            if (prob <= best || !TryGetGun(id, out var listed, out var listedAmmo) || ent.Comp.SkipGuns.Contains(listed))
+            if (prob <= best || !TryGetGun(id, out var listed, out var listedAmmo)
+                || ent.Comp.SkipGuns.Contains(listed))
                 continue;
 
             best = prob;
@@ -573,7 +743,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         {
             if (caseAmmo != null)
                 ammo = caseAmmo;
-            else if (slot.Item is { } magazine && GetAmmo(magazine) > 0 && MetaData(magazine).EntityPrototype is { } magProto)
+            else if (slot.Item is { } magazine && GetAmmo(magazine) > 0
+                && MetaData(magazine).EntityPrototype is { } magProto)
                 ammo = magProto.ID;
 
             spares = ent.Comp.MagazineSpares;
@@ -590,7 +761,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
         {
             if (kit is { Ammo: { } loader, Weapon: { } kitWeapon }
-                && _proto.Index<EntityPrototype>(kitWeapon).TryGetComponent<RevolverAmmoProviderComponent>(out var kitRevolver, _factory)
+                && _proto.Index<EntityPrototype>(kitWeapon)
+                    .TryGetComponent<RevolverAmmoProviderComponent>(out var kitRevolver, _factory)
                 && kitRevolver.FillPrototype == revolver.FillPrototype)
             {
                 ammo = loader;
@@ -841,13 +1013,14 @@ public sealed partial class MobInventorySystem : EntitySystem
 
     /// <summary>
     /// Makes room for fresh rounds: racks spent shells out of a pump gun and empties a revolver with spent
-    /// casings, whose chambers take nothing until they are cleared.
+    /// casings, whose chambers take nothing until they are cleared. Emptying throws out every round, so a
+    /// revolver with live rounds left is not emptied.
     /// </summary>
     public void ClearSpent(EntityUid uid, EntityUid gun)
     {
         if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
         {
-            if (HasSpentCasing(revolver))
+            if (HasSpentCasing(revolver) && GetAmmo(gun) == 0)
                 _gun.EmptyRevolver(gun, revolver, uid);
 
             return;
@@ -861,6 +1034,16 @@ public sealed partial class MobInventorySystem : EntitySystem
         {
             RackPump(uid, gun);
         }
+    }
+
+    /// <summary>
+    /// False for a revolver that holds live rounds beside spent casings: it takes nothing until it is fired dry.
+    /// </summary>
+    private bool TakesRounds(EntityUid gun)
+    {
+        return !TryComp<RevolverAmmoProviderComponent>(gun, out var revolver)
+            || !HasSpentCasing(revolver)
+            || GetAmmo(gun) == 0;
     }
 
     private bool HasSpentCasing(RevolverAmmoProviderComponent revolver)
@@ -879,7 +1062,8 @@ public sealed partial class MobInventorySystem : EntitySystem
     private bool TryGetContainerSlot(EntityUid gun, [NotNullWhen(true)] out ItemSlot? slot)
     {
         slot = null;
-        return TryComp<ContainerAmmoProviderComponent>(gun, out var provider) && TryGetSlot(gun, provider.Container, out slot);
+        return TryComp<ContainerAmmoProviderComponent>(gun, out var provider)
+            && TryGetSlot(gun, provider.Container, out slot);
     }
 
     private bool Recharges(EntityUid gun)
@@ -920,7 +1104,8 @@ public sealed partial class MobInventorySystem : EntitySystem
     }
 
     /// <summary>The whitelist of ammo the gun takes, and whether that ammo is a magazine.</summary>
-    private bool TryGetAmmoWhitelist(EntityUid gun, [NotNullWhen(true)] out EntityWhitelist? whitelist, out bool magazine)
+    private bool TryGetAmmoWhitelist(EntityUid gun, [NotNullWhen(true)] out EntityWhitelist? whitelist,
+        out bool magazine)
     {
         whitelist = null;
         magazine = TryGetSlot(gun, MagazineSlot, out var slot);
@@ -940,7 +1125,8 @@ public sealed partial class MobInventorySystem : EntitySystem
     public bool TryFindAmmo(EntityUid uid, EntityUid gun, out EntityUid item, bool remember = true)
     {
         item = default;
-        if (!TryGetAmmoWhitelist(gun, out var whitelist, out var magazine) || !TryComp<MobItemUseComponent>(uid, out var use))
+        if (!TryGetAmmoWhitelist(gun, out var whitelist, out var magazine)
+            || !TryComp<MobItemUseComponent>(uid, out var use))
             return false;
 
         if (magazine
@@ -973,11 +1159,14 @@ public sealed partial class MobInventorySystem : EntitySystem
     /// <summary>True when the held gun isn't dry and is out of the active hand or can be wielded but isn't.</summary>
     public bool NeedsReady(EntityUid uid)
     {
-        if (!TryGetHeldGun(uid, out var gun) || IsDry(uid))
+        // A refill keeps the ammo box in the active hand until it ends.
+        if (!TryGetHeldGun(uid, out var gun) || IsDry(uid)
+            || CompOrNull<MobInventoryComponent>(uid)?.RefillTarget != null)
             return false;
 
         return _hands.GetActiveItem(uid) != gun
-            || TryComp<WieldableComponent>(gun, out var wieldable) && !wieldable.Wielded && _wield.CanWield(gun, wieldable, uid, true);
+            || TryComp<WieldableComponent>(gun, out var wieldable) && !wieldable.Wielded
+                && _wield.CanWield(gun, wieldable, uid, true);
     }
 
     /// <summary>True for an early reload, or an empty gun with ammo found once cover or the wait allows it.</summary>
@@ -1017,7 +1206,10 @@ public sealed partial class MobInventorySystem : EntitySystem
     /// <summary>True when the gun is low but not empty, fuller ammo is found and no ally is reloading.</summary>
     public bool ReloadsEarly(EntityUid uid, EntityUid gun)
     {
-        if (!TryComp<MobInventoryComponent>(uid, out var comp) || comp.EarlyReload <= 0f || TryGetContainerSlot(gun, out _))
+        if (!TryComp<MobInventoryComponent>(uid, out var comp)
+            || comp.EarlyReload <= 0f
+            || TryGetContainerSlot(gun, out _)
+            || !TakesRounds(gun))
             return false;
 
         var count = new GetAmmoCountEvent();
@@ -1043,7 +1235,7 @@ public sealed partial class MobInventorySystem : EntitySystem
 
     /// <summary>
     /// True when the held gun is out, doesn't recharge and no ammo or ammo box for it is found. With
-    /// <paramref name="remember"/> false a failed search starts no cooldown, for readouts that must not change the AI.
+    /// <paramref name="remember"/> false a failed search starts no cooldown, for readouts that must not change the mob.
     /// </summary>
     public bool IsDry(EntityUid uid, bool remember = true)
     {
@@ -1072,22 +1264,20 @@ public sealed partial class MobInventorySystem : EntitySystem
         return false;
     }
 
-    /// <summary>Finds an ammo box, carried or in sight, whose rounds fit the empty magazine in the held gun.</summary>
-    public bool TryFindRefill(EntityUid uid, out EntityUid box, out EntityUid magazine, bool remember = true)
+    /// <summary>
+    /// Finds an ammo box, carried or in sight, whose rounds fit what the mob's gun needs filled: the magazine in it,
+    /// the gun itself when it takes loose rounds, or with no fight on a carried magazine.
+    /// </summary>
+    public bool TryFindRefill(EntityUid uid, out EntityUid box, out EntityUid target, bool remember = true)
     {
         box = default;
-        magazine = default;
-        if (!TryGetHeldGun(uid, out var gun)
-            || !TryGetSlot(gun, MagazineSlot, out var slot)
-            || slot.Item is not { } loaded
-            || !TryComp<BallisticAmmoProviderComponent>(loaded, out var ballistic)
-            || ballistic.Whitelist == null
-            || ballistic.Count >= ballistic.Capacity
-            || !TryComp<MobItemUseComponent>(uid, out var use))
+        target = default;
+        if (!TryGetHeldGun(uid, out var gun) && !(IsCalm(uid) && TryGetStowedGun(uid, out gun))
+            || !TryComp<MobItemUseComponent>(uid, out var use)
+            || !TryGetFillTarget((uid, use), gun, out target, out var rounds))
             return false;
 
-        magazine = loaded;
-        _boxFor = ballistic.Whitelist;
+        _boxFor = rounds;
         try
         {
             return _items.TryFindItem((uid, use), _boxes, true, out box, remember);
@@ -1098,40 +1288,174 @@ public sealed partial class MobInventorySystem : EntitySystem
         }
     }
 
-    /// <summary>True when no ammo fits the empty gun but an ammo box does and the position allows a reload.</summary>
+    /// <summary>What loose rounds go into for this gun, and the whitelist of those rounds.</summary>
+    private bool TryGetFillTarget(
+        Entity<MobItemUseComponent> ent,
+        EntityUid gun,
+        out EntityUid target,
+        [NotNullWhen(true)] out EntityWhitelist? rounds)
+    {
+        target = gun;
+        rounds = null;
+        if (!TryGetSlot(gun, MagazineSlot, out var slot))
+        {
+            if (TryComp<BallisticAmmoProviderComponent>(gun, out var tube))
+                rounds = tube.Whitelist;
+            else if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
+                rounds = revolver.Whitelist;
+
+            return rounds != null && !IsFilled(gun) && TakesRounds(gun);
+        }
+
+        if (slot.Item is { } loaded && TryComp<BallisticAmmoProviderComponent>(loaded, out var ballistic))
+        {
+            target = loaded;
+            rounds = ballistic.Whitelist;
+            if (rounds != null && ballistic.Count < ballistic.Capacity)
+                return true;
+        }
+
+        if (slot.Whitelist == null || !IsCalm(ent))
+            return false;
+
+        // The emptiest magazine the mob carries for the gun. Empty ones count here.
+        var floor = _minRounds;
+        _minRounds = -1;
+        _spares.Clear();
+        _items.GetCarried(ent, slot.Whitelist, _spares);
+        _minRounds = floor;
+
+        var least = int.MaxValue;
+        foreach (var spare in _spares)
+        {
+            if (!TryComp<BallisticAmmoProviderComponent>(spare, out var magazine)
+                || magazine.Whitelist == null
+                || magazine.Count >= magazine.Capacity
+                || magazine.Count >= least)
+                continue;
+
+            least = magazine.Count;
+            target = spare;
+            rounds = magazine.Whitelist;
+        }
+
+        return least != int.MaxValue && rounds != null;
+    }
+
+    /// <summary>The whitelist of the loose rounds the gun fires, from the gun or the magazine in it.</summary>
+    private bool TryGetRounds(EntityUid gun, [NotNullWhen(true)] out EntityWhitelist? rounds)
+    {
+        rounds = null;
+        if (TryGetSlot(gun, MagazineSlot, out var slot))
+            rounds = CompOrNull<BallisticAmmoProviderComponent>(slot.Item)?.Whitelist;
+        else if (TryComp<BallisticAmmoProviderComponent>(gun, out var tube))
+            rounds = tube.Whitelist;
+        else if (TryComp<RevolverAmmoProviderComponent>(gun, out var revolver))
+            rounds = revolver.Whitelist;
+
+        return rounds != null;
+    }
+
+    /// <summary>
+    /// True when the gun holds as many live rounds as it takes. Spent ones are cleared before it is filled.
+    /// </summary>
+    private bool IsFilled(EntityUid gun)
+    {
+        var count = new GetAmmoCountEvent();
+        RaiseLocalEvent(gun, ref count);
+        return GetAmmo(gun) >= count.Capacity;
+    }
+
+    /// <summary>True with no hostile, alert or threat.</summary>
+    public bool IsCalm(EntityUid uid)
+    {
+        var now = _timing.CurTime;
+        return !TryComp<MobSensesComponent>(uid, out var senses)
+            || senses.Hostile == null && now >= senses.AlertUntil && now >= senses.ThreatUntil;
+    }
+
+    /// <summary>
+    /// True when no ammo fits the gun, which is empty or as short of ammo as
+    /// <see cref="MobInventoryComponent.RefillAt"/>, but an ammo box does and the position allows a reload.
+    /// </summary>
     public bool CanRefill(EntityUid uid)
     {
         return TryGetHeldGun(uid, out var gun)
-            && IsEmpty(gun)
+            && (IsEmpty(gun) || TryComp<MobInventoryComponent>(uid, out var comp) && GetAmmoState(uid) >= comp.RefillAt)
             && !TryFindAmmo(uid, gun, out _)
             && TryFindRefill(uid, out _, out _)
             && PositionAllowsReload(uid);
     }
 
-    /// <summary>Moves one round from a box in reach into the magazine. False when none moved.</summary>
-    public bool RefillRound(Entity<MobInventoryComponent> ent, EntityUid box, EntityUid magazine)
+    /// <summary>
+    /// True when a mob with no fight on is short of ammo, or has put its dry gun away, and an ammo box fits. A
+    /// failed search waits out the restock cooldown.
+    /// </summary>
+    public bool CanTopUp(EntityUid uid)
     {
-        if (!TryComp<BallisticAmmoProviderComponent>(magazine, out var ballistic)
-            || ballistic.Count >= ballistic.Capacity
-            || !Exists(box)
-            || (_transform.GetWorldPosition(box) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
+        var now = _timing.CurTime;
+        if (!TryComp<MobInventoryComponent>(uid, out var comp)
+            || now < comp.NextTopUp
+            || !IsCalm(uid)
+            || TryGetHeldGun(uid, out _) && GetAmmoState(uid) < MobAmmoState.Low)
             return false;
 
-        _taken.Clear();
-        var coordinates = Transform(ent).Coordinates;
-        RaiseLocalEvent(box, new TakeAmmoEvent(1, _taken, coordinates, ent));
-        var taken = _taken.Count > 0 ? _taken[0].Entity : null;
-        _taken.Clear();
-        if (taken is not { } round)
-            return false;
-
-        var before = ballistic.Count;
-        _interaction.InteractUsing(ent, round, magazine, coordinates, false, false);
-        if (ballistic.Count > before)
+        if (TryFindRefill(uid, out _, out _))
             return true;
 
-        _transform.SetCoordinates(round, coordinates);
+        comp.NextTopUp = now + comp.RestockCooldown;
         return false;
+    }
+
+    /// <summary>
+    /// Takes a box in reach into a hand and uses it on the magazine or gun, which starts the box's own round by
+    /// round transfer. False when the box can't be taken or the last transfer into this target moved no round.
+    /// </summary>
+    public bool StartRefill(Entity<MobInventoryComponent> ent, EntityUid box, EntityUid target)
+    {
+        if (!_hands.IsHolding(ent.Owner, box))
+        {
+            if (!_items.IsFree(ent, box)
+                || (_transform.GetWorldPosition(box) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
+                || !_items.OpenFor(ent, box))
+                return false;
+
+            FreeHand(ent);
+            Unstow(box);
+            if (!_hands.TryPickupAnyHand(ent, box, false, animate: false))
+                return false;
+        }
+
+        if (HasComp<GunComponent>(target))
+            ClearSpent(ent, target);
+
+        var ammo = GetAmmo(target);
+        if (ent.Comp.RefillTarget == target && ammo <= ent.Comp.RefillAmmo)
+            return false;
+
+        // The transfer needs the box in the active hand for as long as it runs.
+        if (!_hands.IsHolding(ent.Owner, box, out var hand))
+            return false;
+
+        _hands.TrySetActiveHand(ent.Owner, hand.Name);
+        ent.Comp.RefillTarget = target;
+        ent.Comp.RefillAmmo = ammo;
+        _interaction.InteractUsing(ent, box, target, Transform(ent).Coordinates, false, false);
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a refill: the box goes into a bag or spare slot, the ammo is counted again and the gun readied.
+    /// </summary>
+    public void EndRefill(Entity<MobInventoryComponent> ent, EntityUid box)
+    {
+        ent.Comp.RefillTarget = null;
+        ent.Comp.NextReserveCheck = TimeSpan.Zero;
+        if (Exists(box) && _hands.IsHolding(ent.Owner, box))
+            StowHeld(ent, box);
+
+        if (TryGetHeldGun(ent, out var gun))
+            Ready(ent, gun);
     }
 
     /// <summary>False only when the mob knows the threat's position, isn't rushed and isn't hidden from it.</summary>
@@ -1146,7 +1470,10 @@ public sealed partial class MobInventorySystem : EntitySystem
         return _cover.IsHidden(threat, _transform.GetMapCoordinates(uid), cover.Margin);
     }
 
-    /// <summary>Unwields the gun, then frees a hand by stowing a held item or dropping the active one.</summary>
+    /// <summary>
+    /// Unwields the gun, then frees a hand by stowing a held item or dropping the active one. The gun is never
+    /// dropped.
+    /// </summary>
     public void FreeHand(EntityUid uid)
     {
         if (TryGetHeldGun(uid, out var gun) && TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
@@ -1158,14 +1485,25 @@ public sealed partial class MobInventorySystem : EntitySystem
         var keep = gun.IsValid() ? gun : _hands.GetActiveItem(uid) ?? default;
         foreach (var held in _hands.EnumerateHeld(uid).ToArray())
         {
-            if (held == keep || HasComp<VirtualItemComponent>(held))
+            if (held == keep)
                 continue;
+
+            if (TryComp<VirtualItemComponent>(held, out var placeholder))
+            {
+                // An unwield only queues the second hand's placeholder for deletion, so that hand is still taken.
+                if (placeholder.BlockingEntity != gun || CompOrNull<WieldableComponent>(gun)?.Wielded == true)
+                    continue;
+
+                Unstow(held);
+                return;
+            }
 
             StowHeld(uid, held);
             return;
         }
 
-        _hands.TryDrop(uid, checkActionBlocker: false);
+        if (_hands.GetActiveItem(uid) != gun)
+            _hands.TryDrop(uid, checkActionBlocker: false);
     }
 
     /// <summary>Puts away everything the mob holds, throwing what fits nowhere along <paramref name="away"/>.</summary>
@@ -1234,6 +1572,18 @@ public sealed partial class MobInventorySystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    /// Moves an item from wherever it is into one of the mob's worn bags. False when no bag takes it.
+    /// </summary>
+    public bool TakeInto(EntityUid uid, EntityUid item)
+    {
+        if (!TryFindStow(uid, item, out var bag))
+            return false;
+
+        Unstow(item);
+        return _storage.Insert(bag, item, out _, playSound: false);
+    }
+
     /// <summary>Takes the item out of whatever container holds it.</summary>
     public void Unstow(EntityUid item)
     {
@@ -1251,7 +1601,8 @@ public sealed partial class MobInventorySystem : EntitySystem
         {
             // Only the mob's own ammo or loose ammo, never what someone else has picked up since it was planned.
             if (!_items.IsFree(ent, item)
-                || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach)
+                || (_transform.GetWorldPosition(item) - _transform.GetWorldPosition(ent)).Length() > ent.Comp.Reach
+                || !_items.OpenFor(ent, item))
                 return false;
 
             FreeHand(ent);

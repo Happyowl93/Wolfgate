@@ -10,7 +10,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Matches mobs to their family and gives mobs whose family converts them the mob AI.</summary>
+/// <summary>Matches mobs to their family and gives numob to mobs whose family converts them.</summary>
 public sealed partial class MobFamilySystem : EntitySystem
 {
     [Dependency] private IComponentFactory _factory = default!;
@@ -95,6 +95,8 @@ public sealed partial class MobFamilySystem : EntitySystem
             var order = b.Priority.CompareTo(a.Priority);
             return order != 0 ? order : string.CompareOrdinal(a.ID, b.ID);
         });
+
+        LoadRelations();
     }
 
     private void OnMapInit(Entity<NpcFactionMemberComponent> ent, ref MapInitEvent args)
@@ -171,8 +173,8 @@ public sealed partial class MobFamilySystem : EntitySystem
     }
 
     /// <summary>
-    /// The highest-priority family that matches a prototype's own factions and parents, and would convert it.
-    /// Whitelist families never match, since a whitelist needs a spawned entity.
+    /// The highest-priority family that matches a prototype's own factions and parents, or null when that family
+    /// would not convert it. Whitelist families never match, since a whitelist needs a spawned entity.
     /// </summary>
     public MobFamilyPrototype? FindForPrototype(EntityPrototype prototype)
     {

@@ -30,7 +30,9 @@ public sealed partial class MobPackComponent : Component
     [DataField]
     public float CommitRange = 2f;
 
-    /// <summary>How long the pack holds in its slots, facing the hostile, before it attacks together. Zero attacks at once.</summary>
+    /// <summary>
+    /// How long the pack holds in its slots, facing the hostile, before it attacks together. Zero attacks at once.
+    /// </summary>
     [DataField]
     public TimeSpan Tell;
 

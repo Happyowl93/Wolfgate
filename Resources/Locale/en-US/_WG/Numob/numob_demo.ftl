@@ -6,5 +6,6 @@ cmd-numobdemo-empty-family = No arena spawner has a mob that the {$family} famil
 cmd-numobdemo-swapped = Swapped {$count} vgroid mobs for {$family} mobs.
 cmd-numobdemo-start = Building the vgroid on map {$map} with seed {$seed}. This takes a while.
 cmd-numobdemo-failed = The vgroid failed to build: {$error}
+cmd-numobdemo-gone = The vgroid was deleted while it was building. Map {$map} was removed.
 cmd-numobdemo-no-ship = Could not load the ship for vessel "{$vessel}".
 cmd-numobdemo-done = Done. Map {$map}, seed {$seed}, vgroid grid {$vgroid}, ship grid {$ship}.

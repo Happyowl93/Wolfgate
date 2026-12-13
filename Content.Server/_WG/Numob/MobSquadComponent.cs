@@ -1,3 +1,5 @@
+using Robust.Shared.Prototypes;
+
 namespace Content.Server._WG.Numob;
 
 /// <summary>Groups a mob into a squad with nearby allies and shares attack slots on a hostile.</summary>
@@ -44,9 +46,19 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public float RouteBelow = 0.35f;
 
-    /// <summary>Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.</summary>
+    /// <summary>
+    /// Share of living members fleeing that routs the squad, or surrendered that makes it all surrender.
+    /// </summary>
     [DataField]
     public float SurrenderShare = 0.5f;
+
+    /// <summary>Whether a retreat needs a member with a loaded ranged weapon to cover it.</summary>
+    [DataField]
+    public bool RetreatNeedsGuns = true;
+
+    /// <summary>How long a calm squad takes to notice a member that died with no ally near. Zero for never.</summary>
+    [DataField]
+    public TimeSpan MissingDelay = TimeSpan.FromSeconds(30);
 
     /// <summary>Squad confidence at which a retreat ends.</summary>
     [DataField]
@@ -64,7 +76,7 @@ public sealed partial class MobSquadComponent : Component
     [DataField]
     public TimeSpan RetreatLinger = TimeSpan.FromSeconds(8);
 
-    /// <summary>How many members in contact flank, and how many give covering fire.</summary>
+    /// <summary>How many members in contact flank.</summary>
     [DataField]
     public int Flankers = 1;
 
@@ -95,6 +107,30 @@ public sealed partial class MobSquadComponent : Component
     /// <summary>Squad confidence weight for the squad's working guns against the hostiles' guns.</summary>
     [DataField]
     public float GunWeight = 0.2f;
+
+    /// <summary>How much of a gun a member low on ammo counts as in the squad's confidence.</summary>
+    [DataField]
+    public float LowAmmoGun = 0.75f;
+
+    /// <summary>How much of a gun a member on its last rounds counts as in the squad's confidence.</summary>
+    [DataField]
+    public float LastAmmoGun = 0.4f;
+
+    /// <summary>Time after a squad loses its leader before a member takes over and the leader bonus returns.</summary>
+    [DataField]
+    public TimeSpan Succession = TimeSpan.FromSeconds(20);
+
+    /// <summary>Whether a squad with no leader makes its least hurt armed member one.</summary>
+    [DataField]
+    public bool ElectLeader = true;
+
+    /// <summary>The trait an elected leader takes.</summary>
+    [DataField]
+    public ProtoId<MobTraitPrototype> LeaderTrait = "ElectedLeader";
+
+    /// <summary>The fewest members a squad needs to elect a leader.</summary>
+    [DataField]
+    public int ElectMinSize = 2;
 
     /// <summary>Squad confidence added while a leader is alive.</summary>
     [DataField]

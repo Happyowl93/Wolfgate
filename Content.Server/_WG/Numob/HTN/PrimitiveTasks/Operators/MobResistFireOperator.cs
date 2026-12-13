@@ -21,7 +21,7 @@ public sealed partial class MobResistFireOperator : HTNOperator
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         _hazard.ResistFire(owner);
-        _ai.Log(owner, MobDecisionKind.ResistFire, null);
+        _ai.Record(owner, MobDecisionKind.ResistFire, null);
         return HTNOperatorStatus.Finished;
     }
 }

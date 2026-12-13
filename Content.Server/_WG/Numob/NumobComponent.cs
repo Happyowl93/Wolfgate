@@ -1,4 +1,5 @@
 using Content.Server.NPC.HTN;
+using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Prototypes;
 using System.Numerics;
 
@@ -21,47 +22,65 @@ public sealed partial class NumobComponent : Component
     public ProtoId<HTNCompoundPrototype> Root = "WGNumobCompound";
 
     /// <summary>The family whose traits are applied.</summary>
-    [ViewVariables]
+    [DataField]
     public ProtoId<MobFamilyPrototype>? ActiveFamily;
 
     /// <summary>Every trait applied, in the order they were merged.</summary>
-    [ViewVariables]
+    [DataField]
     public List<ProtoId<MobTraitPrototype>> ActiveTraits = new();
 
     /// <summary>Whether the traits' components are on the mob.</summary>
-    [ViewVariables]
+    [DataField]
     public bool TraitsApplied;
 
-    /// <summary>Names of the components the traits added because the mob lacked them, removed with the traits.</summary>
-    [ViewVariables]
+    /// <summary>
+    /// Names of the components the traits added because the mob lacked them, removed with the traits.
+    /// </summary>
+    [DataField]
     public List<string> AddedComponents = new();
 
-    /// <summary>Names of the prototype components the traits overrode, put back from the prototype with the traits.</summary>
-    [ViewVariables]
+    /// <summary>
+    /// Names of the prototype components the traits overrode, put back from the prototype with the traits.
+    /// </summary>
+    [DataField]
     public List<string> ReplacedComponents = new();
 
+    /// <summary>
+    /// Factions the family's relations put in the mob's own friendly list, taken out with the traits.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<NpcFactionPrototype>> RelationFriendly = new();
+
+    /// <summary>Factions the family's relations put in the mob's own hostile list, taken out with the traits.</summary>
+    [DataField]
+    public List<ProtoId<NpcFactionPrototype>> RelationHostile = new();
+
     /// <summary>Whether the traits set the blackboard's NavInteract, so removing them restores it.</summary>
-    [ViewVariables]
+    [DataField]
     public bool NavInteractSet;
 
     /// <summary>The blackboard's own NavInteract before the traits set it. Null when the key was unset.</summary>
-    [ViewVariables]
+    [DataField]
     public bool? OriginalNavInteract;
+
+    /// <summary>What the damage the mob takes is divided by, from its difficulty.</summary>
+    [ViewVariables]
+    public float Toughness = 1f;
 
     /// <summary>Whether the mob is alive and active, and so counted in <c>NumobSystem.Count</c>.</summary>
     [ViewVariables]
     public bool Live;
 
     /// <summary>The HTN root the mob had before numob, restored when numob turns off. Null while off.</summary>
-    [ViewVariables]
+    [DataField]
     public string? OriginalRoot;
 
     /// <summary>The blackboard vision radius before numob, restored when numob turns off.</summary>
-    [ViewVariables]
+    [DataField]
     public float? OriginalVision;
 
     /// <summary>The blackboard aggro vision radius before numob, restored when numob turns off.</summary>
-    [ViewVariables]
+    [DataField]
     public float? OriginalAggroVision;
 
     /// <summary>Ring buffer of the mob's latest decisions.</summary>
@@ -75,6 +94,12 @@ public sealed partial class NumobComponent : Component
     /// <summary>How many times the mob made each kind of decision.</summary>
     [ViewVariables]
     public Dictionary<MobDecisionKind, int> Counts = new();
+
+    /// <summary>The planning job last seen on the mob, for the plan counters.</summary>
+    public HTNPlanJob? SeenJob;
+
+    /// <summary>The plan that ran when <see cref="SeenJob"/> was first seen.</summary>
+    public HTNPlan? SeenPlan;
 }
 
 /// <summary>One entry in a mob's decision log.</summary>
@@ -130,4 +155,23 @@ public enum MobDecisionKind : byte
     HiveSend,
     HiveWithdraw,
     HiveScout,
+    Found,
+    MeleeGuard,
+    MeleeParry,
+    MeleeStepBack,
+    MeleeDodge,
+    MeleeClash,
+    MeleePunish,
+    MeleeFeint,
+    MeleeRest,
+    HeavyHurt,
+    HeavyStopped,
+    HeavyWhiffed,
+    HeavyDropped,
+    HeavyBroken,
+    HeavyLapsed,
+    PullBackStay,
+    PullBackReturn,
+    LeaderElected,
+    Aid,
 }

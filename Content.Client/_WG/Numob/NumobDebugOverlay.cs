@@ -6,7 +6,7 @@ using Robust.Shared.Enums;
 
 namespace Content.Client._WG.Numob;
 
-/// <summary>Draws each mob's AI debug text above it, stacking labels so they don't overlap.</summary>
+/// <summary>Draws each numob's debug text above it, stacking labels so they don't overlap.</summary>
 public sealed class NumobDebugOverlay : Overlay
 {
     private const float Padding = 4f;
@@ -89,8 +89,10 @@ public sealed class NumobDebugOverlay : Overlay
         foreach (var label in _labels)
         {
             var size = label.Size;
-            var startLeft = MathF.Floor(Math.Clamp(label.Mob.X - size.X / 2f, bounds.Left, Math.Max(bounds.Left, bounds.Right - size.X)));
-            var startTop = MathF.Floor(Math.Clamp(label.Mob.Y - label.Lift - size.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - size.Y)));
+            var startLeft = MathF.Floor(Math.Clamp(label.Mob.X - size.X / 2f, bounds.Left,
+                Math.Max(bounds.Left, bounds.Right - size.X)));
+            var startTop = MathF.Floor(Math.Clamp(label.Mob.Y - label.Lift - size.Y, bounds.Top,
+                Math.Max(bounds.Top, bounds.Bottom - size.Y)));
             var left = startLeft;
             var top = startTop;
 

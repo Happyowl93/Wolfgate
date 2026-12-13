@@ -4,6 +4,14 @@ numob-bark-soldier-contact-3 = Got eyes on one!
 numob-bark-soldier-contact-4 = Intruder!
 numob-bark-soldier-contact-5 = There! Light 'em up!
 
+numob-bark-soldier-contact-6 = Contact, { $direction }!
+numob-bark-soldier-contact-7 = Hostile to the { $direction }!
+
+numob-bark-soldier-contact-again-1 = There they are again!
+numob-bark-soldier-contact-again-2 = Got 'em again, { $direction }!
+numob-bark-soldier-contact-again-3 = They're back!
+numob-bark-soldier-contact-again-4 = Same one as before!
+
 numob-bark-soldier-contact-reply-1 = I see 'em!
 numob-bark-soldier-contact-reply-2 = On it!
 numob-bark-soldier-contact-reply-3 = Moving!
@@ -32,6 +40,7 @@ numob-bark-soldier-gun-1 = Gun! Get down!
 numob-bark-soldier-gun-2 = They're armed!
 numob-bark-soldier-gun-3 = Shooter! Find cover!
 numob-bark-soldier-gun-4 = Weapon! Heads down!
+numob-bark-soldier-gun-5 = They've got a { $weapon }!
 
 numob-bark-soldier-man-down-1 = Man down! { $count } of us left!
 numob-bark-soldier-man-down-2 = We lost one! { $count } still standing!
@@ -117,7 +126,7 @@ numob-bark-soldier-no-cover-4 = Nothing to hide behind!
 
 numob-bark-soldier-reload-1 = Reloading!
 numob-bark-soldier-reload-2 = Changing mag!
-numob-bark-soldier-reload-3 = I'm dry!
+numob-bark-soldier-reload-3 = Mag's empty, swapping!
 numob-bark-soldier-reload-4 = Loading!
 
 numob-bark-soldier-dry-1 = I'm out!
@@ -143,3 +152,73 @@ numob-bark-soldier-clear-1 = Nothing here.
 numob-bark-soldier-clear-2 = All clear.
 numob-bark-soldier-clear-3 = They're gone.
 numob-bark-soldier-clear-4 = Lost them. Heading back.
+
+numob-bark-soldier-suspect-1 = What was that?
+numob-bark-soldier-suspect-2 = Thought I saw something.
+numob-bark-soldier-suspect-3 = Hold on. Something moved.
+numob-bark-soldier-suspect-4 = Going to take a look.
+
+numob-bark-soldier-suspect-reply-1 = Go check it.
+numob-bark-soldier-suspect-reply-2 = Probably nothing.
+numob-bark-soldier-suspect-reply-3 = I'll keep watch.
+
+numob-bark-soldier-low-ammo-1 = Running low!
+numob-bark-soldier-low-ammo-2 = Last mag!
+numob-bark-soldier-low-ammo-3 = Almost out here!
+
+numob-bark-soldier-target-down-1 = Target down!
+numob-bark-soldier-target-down-2 = Got one!
+numob-bark-soldier-target-down-3 = Hostile's down!
+numob-bark-soldier-target-down-4 = That one's not getting up!
+
+numob-bark-soldier-target-down-reply-1 = Nice shot!
+numob-bark-soldier-target-down-reply-2 = Check for more!
+numob-bark-soldier-target-down-reply-3 = Stay sharp!
+
+numob-bark-soldier-target-reloading-1 = They're reloading! Push!
+numob-bark-soldier-target-reloading-2 = Reloading! Move up!
+numob-bark-soldier-target-reloading-3 = Now, while they load!
+
+numob-bark-soldier-target-dry-1 = They're out! Go!
+numob-bark-soldier-target-dry-2 = Empty gun! Rush 'em!
+numob-bark-soldier-target-dry-3 = Heard the click! They're dry!
+
+numob-bark-soldier-target-fled-1 = They're running!
+numob-bark-soldier-target-fled-2 = Hostile's pulling out, { $direction }!
+numob-bark-soldier-target-fled-3 = Don't let them get away!
+numob-bark-soldier-target-fled-4 = They're breaking off!
+
+numob-bark-soldier-idle-1 = Quiet shift.
+numob-bark-soldier-idle-2 = Nothing on my end.
+numob-bark-soldier-idle-3 = Still clear here.
+numob-bark-soldier-idle-4 = How long till relief?
+numob-bark-soldier-idle-5 = Anyone got the time?
+numob-bark-soldier-idle-6 = My feet are killing me.
+
+numob-bark-soldier-idle-reply-1 = Same here.
+numob-bark-soldier-idle-reply-2 = Keep it that way.
+numob-bark-soldier-idle-reply-3 = Don't jinx it.
+numob-bark-soldier-idle-reply-4 = Copy.
+
+numob-bark-soldier-idle-patrol-1 = Patrol's clear so far.
+numob-bark-soldier-idle-patrol-2 = Moving to the next point.
+numob-bark-soldier-idle-patrol-3 = Nothing on this stretch.
+
+numob-bark-soldier-idle-rest-1 = Wake me if anything happens.
+numob-bark-soldier-idle-rest-2 = Five minutes, that's all I ask.
+
+numob-bark-soldier-missing-1 = We're one short. Who's missing?
+numob-bark-soldier-missing-2 = Anyone seen the other one? { $count } of us here.
+numob-bark-soldier-missing-3 = Somebody's not answering.
+
+numob-bark-soldier-missing-reply-1 = Haven't seen them.
+numob-bark-soldier-missing-reply-2 = That's not good.
+
+numob-bark-soldier-warn-1 = Leave.
+numob-bark-soldier-warn-2 = Back off.
+numob-bark-soldier-warn-3 = That's close enough.
+numob-bark-soldier-warn-4 = Turn around and walk away.
+numob-bark-soldier-warn-5 = You're not wanted here.
+numob-bark-soldier-warn-6 = Keep your distance.
+numob-bark-soldier-warn-7 = I won't say it again.
+numob-bark-soldier-warn-8 = Move along. Now.

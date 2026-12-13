@@ -29,7 +29,8 @@ public sealed partial class MobUnderFirePrecondition : HTNPrecondition
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var met = _morale.GetSuppression(owner) > Suppression
-            || _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses) && _timing.CurTime < senses.ThreatUntil;
+            || _entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+                && _timing.CurTime < senses.ThreatUntil;
         return met != Invert;
     }
 }

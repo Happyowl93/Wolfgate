@@ -1,6 +1,27 @@
 - type: htnCompound
   id: WGNumobCompound
+  # The first branch that fits wins, so the order is the priority.
   branches:
+    # Seated or lying on a spot with a hazard or a fight on: get up.
+    - preconditions:
+        - !type:BuckledPrecondition
+          isBuckled: true
+        - !type:MobInHazardPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:UnbuckleOperator
+            shutdownState: TaskFinished
+
+    - preconditions:
+        - !type:BuckledPrecondition
+          isBuckled: true
+        - !type:MobInContactPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:UnbuckleOperator
+            shutdownState: TaskFinished
+
+    # On fire in a safe spot: put the fire out.
     - preconditions:
         - !type:MobInHazardPrecondition
           burningOnSafe: true
@@ -8,6 +29,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobResistFireOperator
 
+    # In a hazard: leave it.
     - preconditions:
         - !type:MobInHazardPrecondition
       tasks:
@@ -21,6 +43,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+    # Dormant with an alert: turn towards it.
     - preconditions:
         - !type:MobDormantPrecondition
       tasks:
@@ -32,34 +55,20 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: DormantTime
-            minAmount: 1
-            maxAmount: 1
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 1
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: DormantTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: DormantTime
-
+    # Dormant: stay put.
     - preconditions:
         - !type:MobDormantPrecondition
       tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: DormantTime
-            minAmount: 1
-            maxAmount: 1
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 1
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: DormantTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: DormantTime
-
+    # Wary and fleeing: bolt away from the threat.
     - preconditions:
         - !type:MobWaryPrecondition
           states:
@@ -68,6 +77,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Bolt
+            hiddenPaths: 3
             step: 7
             angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 1
@@ -77,6 +87,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+    # Morale broken: surrender.
     - preconditions:
         - !type:MobMoralePrecondition
           state: Surrender
@@ -84,6 +95,7 @@
         - !type:HTNCompoundTask
           task: WGNumobSurrenderCompound
 
+    # Morale low: flee.
     - preconditions:
         - !type:MobMoralePrecondition
           state: Flee
@@ -91,6 +103,7 @@
         - !type:HTNCompoundTask
           task: WGNumobFleeCompound
 
+    # Morale shaken: regroup with allies.
     - preconditions:
         - !type:MobMoralePrecondition
           state: Regroup
@@ -98,6 +111,7 @@
         - !type:HTNCompoundTask
           task: WGNumobRegroupCompound
 
+    # Wary and holding outside its leash: go home.
     - preconditions:
         - !type:MobWaryPrecondition
           states:
@@ -112,6 +126,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+    # Wary: face the threat and watch it.
     - preconditions:
         - !type:MobWaryPrecondition
           states:
@@ -126,18 +141,11 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: WaryTime
-            minAmount: 1
-            maxAmount: 2
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: WaryTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: WaryTime
-
+    # Gun dry with no ammo to find: stow it in a worn bag.
     - preconditions:
         - !type:MobReloadPrecondition
           dry: true
@@ -146,6 +154,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobStowGunOperator
 
+    # No gun: fetch one.
     - preconditions:
         - !type:MobUnarmedPrecondition
           gun: true
@@ -165,6 +174,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobTakeItemOperator
 
+    # No weapon at all: fetch a melee weapon.
     - preconditions:
         - !type:MobUnarmedPrecondition
       tasks:
@@ -185,6 +195,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobTakeItemOperator
 
+    # Squad retreat, this mob's turn to move: fall back while firing.
     - preconditions:
         - !type:MobSquadRolePrecondition
           role: FallBack
@@ -192,6 +203,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Bolt
+            hiddenPaths: 3
             step: 5
             angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 1
@@ -201,12 +213,14 @@
             targetKey: TacticalCoordinates
             decision: Retreat
 
+    # Hostile at point blank: back off to firing range.
     - preconditions:
         - !type:MobHostilePointBlankPrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobKeepDistanceCompound
 
+    # Hostile at point blank and nowhere to back off to: stand and fire.
     - preconditions:
         - !type:MobHostilePointBlankPrecondition
       tasks:
@@ -220,12 +234,14 @@
           operator: !type:MobStandFireOperator
             targetKey: Target
 
+    # Needs cover: take it.
     - preconditions:
         - !type:MobNeedsCoverPrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobCoverCompound
 
+    # Badly hurt: fetch a hypospray and inject it.
     - preconditions:
         - !type:MobHurtPrecondition
           above: 0.35
@@ -251,6 +267,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:DropOperator
 
+    # Hurt and not under fire: fetch a healing item and use it.
     - preconditions:
         - !type:MobHurtPrecondition
           above: 0.2
@@ -275,6 +292,32 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobUseInHandOperator
 
+    # An ally is down or dead and going to it is safe: take what treats it and use it on the ally.
+    - preconditions:
+        - !type:MobAidPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindAidOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: PatientCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTreatOperator
+
+    # Hostile hidden for a while: throw a grenade at where it was.
     - preconditions:
         - !type:MobTargetHiddenPrecondition
           minHidden: 2
@@ -302,18 +345,11 @@
             prime: true
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: ThrowWait
-            minAmount: 4
-            maxAmount: 5
+          operator: !type:MobWaitRandomOperator
+            min: 4
+            max: 5
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: ThrowWait
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: ThrowWait
-
+    # Gun empty or low: reload.
     - preconditions:
         - !type:MobReloadPrecondition
       tasks:
@@ -329,6 +365,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobReloadOperator
 
+    # Magazine empty with an ammo box in reach: refill it.
     - preconditions:
         - !type:MobRefillPrecondition
       tasks:
@@ -344,6 +381,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobRefillOperator
 
+    # Hostile too close for a ready gun: keep distance.
     - preconditions:
         - !type:MobHostileClosePrecondition
         - !type:MobGunReadyPrecondition
@@ -351,16 +389,20 @@
         - !type:HTNCompoundTask
           task: WGNumobKeepDistanceCompound
 
+    # Ordered to suppress: fire until the order ends.
     - preconditions:
         - !type:MobOrderPrecondition
           kind: Suppress
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Low
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:MobSuppressOperator
             key: OrderTime
             order: true
 
+    # Ordered to advance on a hostile out of sight: move up through cover.
     - preconditions:
         - !type:MobOrderPrecondition
           kind: Advance
@@ -377,6 +419,7 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
+    # No gun against a distant gun: close in through cover.
     - preconditions:
         - !type:MobThreatWeaponPrecondition
           weapon: Gun
@@ -395,6 +438,7 @@
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
+    # Lurking: move out of the hostile's sight and wait.
     - preconditions:
         - !type:MobLurkPrecondition
       tasks:
@@ -412,18 +456,11 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: LurkTime
-            minAmount: 1
-            maxAmount: 1
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 1
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: LurkTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: LurkTime
-
+    # Pack not committed yet: shadow the hostile.
     - preconditions:
         - !type:MobPackPrecondition
       tasks:
@@ -442,6 +479,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobShadowOperator
 
+    # In contact and holding back for an ally: wait.
     - preconditions:
         - !type:MobInContactPrecondition
         - !type:MobWaitingPrecondition
@@ -449,6 +487,7 @@
         - !type:HTNCompoundTask
           task: WGNumobWaitCompound
 
+    # Melee squad mob with no attack slot: face the hostile until one frees up.
     - preconditions:
         - !type:MobInContactPrecondition
         - !type:MobHasSlotPrecondition
@@ -457,6 +496,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobWaitSlotOperator
 
+    # In contact with no attack slot: hold.
     - preconditions:
         - !type:MobInContactPrecondition
         - !type:MobHasSlotPrecondition
@@ -465,6 +505,7 @@
         - !type:HTNCompoundTask
           task: WGNumobHoldCompound
 
+    # In contact: take an attack slot and fight with the gun.
     - preconditions:
         - !type:MobInContactPrecondition
       tasks:
@@ -474,6 +515,7 @@
         - !type:HTNCompoundTask
           task: WGNumobRangedCombatCompound
 
+    # In contact and melee is allowed: fight in melee.
     - preconditions:
         - !type:MobInContactPrecondition
         - !type:MobMeleeAllowedPrecondition
@@ -481,12 +523,14 @@
         - !type:HTNCompoundTask
           task: WGNumobMeleeCombatCompound
 
+    # Hostile can't be reached: hide from it.
     - preconditions:
         - !type:MobUnreachableHostilePrecondition
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobHideCompound
 
+    # Hostile sensed with a gun in hand: hold.
     - preconditions:
         - !type:MobInContactPrecondition
           sensedOnly: true
@@ -495,6 +539,7 @@
         - !type:HTNCompoundTask
           task: WGNumobHoldCompound
 
+    # No hostile but an alert: go and look.
     - preconditions:
         - !type:MobInContactPrecondition
           sensedOnly: true
@@ -507,6 +552,7 @@
         - !type:HTNCompoundTask
           task: WGNumobInvestigateCompound
 
+    # Hostile lost: search for it.
     - preconditions:
         - !type:MobInContactPrecondition
           sensedOnly: true
@@ -520,6 +566,103 @@
         - !type:HTNCompoundTask
           task: WGNumobSearchCompound
 
+    # A ship's crewman with a reason to be in pressure gear: fetch the next piece aboard and put it on.
+    - preconditions:
+        - !type:MobShipCrewPrecondition
+        - !type:MobEvaPrecondition
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindEvaOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobEquipOperator
+
+    # The ship safe again: gear he took from storage goes back to it.
+    - preconditions:
+        - !type:MobShipCrewPrecondition
+        - !type:MobEvaPrecondition
+          return: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindEvaOperator
+            return: true
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobEquipOperator
+            return: true
+
+    # A ship's crewman with no fight on, whose post has air he can stand in: his crew duties.
+    - preconditions:
+        - !type:MobShipCrewPrecondition
+        - !type:MobCrewPostSafePrecondition
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGCrewDutyCompound
+
+    # Short of ammo with no fight on: fetch ammo and stow it.
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindRestockOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTakeItemOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobStowSpareOperator
+
+    # Short of ammo with no fight on and an ammo box that fits: fill up from it.
+    - preconditions:
+        - !type:MobRefillPrecondition
+          calm: true
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindRefillOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: ItemCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobRefillOperator
+
+    # Calm with something to loot: loot it.
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindLootOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: LootCoordinates
+            rangeKey: MeleeRange
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobLootOperator
+
+    # Woken and calm again: return to the dormant spot.
     - preconditions:
         - !type:MobDormantPrecondition
           returning: true
@@ -533,6 +676,7 @@
             pathfindInPlanning: false
             targetKey: TacticalCoordinates
 
+    # On guard after a fight: watch where the hostile was last seen.
     - preconditions:
         - !type:MobOnGuardPrecondition
       tasks:
@@ -545,18 +689,11 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: GuardTime
-            minAmount: 2
-            maxAmount: 4
+          operator: !type:MobWaitRandomOperator
+            min: 2
+            max: 4
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: GuardTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: GuardTime
-
+    # Something to glance at: turn to it for a moment.
     - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
@@ -566,18 +703,11 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: GlanceTime
-            minAmount: 1
-            maxAmount: 2
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: GlanceTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: GlanceTime
-
+    # Nothing else to do: idle.
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobIdleCompound
@@ -620,22 +750,15 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: FleeTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: FleeTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: FleeTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Bolt
+            hiddenPaths: 3
             step: 7
             angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 2
@@ -651,21 +774,9 @@
             mode: Safe
             cornered: true
 
+        # Nowhere to go: fight.
         - !type:HTNPrimitiveTask
-          operator: !type:RotateToTargetOperator
-
-        - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: FleeTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: FleeTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: FleeTime
+          operator: !type:MobStandOperator
 
 - type: htnCompound
   id: WGNumobSurrenderCompound
@@ -685,17 +796,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 3
-            maxAmount: 6
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitRandomOperator
+            min: 3
+            max: 6
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -706,22 +809,15 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Bolt
+            hiddenPaths: 3
             step: 7
             angles: [ 0, 40, -40, 80, -80 ]
             failCooldown: 2
@@ -733,17 +829,9 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobRegroupCompound
@@ -771,17 +859,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: CoverTime
-            minAmount: 1
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: CoverTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: CoverTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 3
 
 - type: htnCompound
   id: WGNumobWaitCompound
@@ -807,17 +887,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
 - type: htnCompound
   id: WGNumobHoldCompound
@@ -833,17 +905,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -862,6 +926,9 @@
     - preconditions:
         - !type:MobTargetVisiblePrecondition
         - !type:MobGunReadyPrecondition
+        # Shots aimed to miss are only for a mob with ammo to spare.
+        - !type:MobAmmoPrecondition
+          worst: Plenty
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:SetRandomFloatOperator
@@ -887,17 +954,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
     - preconditions:
         - !type:MobTargetVisiblePrecondition
@@ -914,17 +973,9 @@
 
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HoldTime
-            minAmount: 0.5
-            maxAmount: 1.5
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HoldTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HoldTime
+          operator: !type:MobWaitRandomOperator
+            min: 0.5
+            max: 1.5
 
 - type: htnCompound
   id: WGNumobKeepDistanceCompound
@@ -956,17 +1007,9 @@
             rangeKey: MovementRangeClose
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: HideTime
-            minAmount: 3
-            maxAmount: 6
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: HideTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: HideTime
+          operator: !type:MobWaitRandomOperator
+            min: 3
+            max: 6
 
 - type: htnCompound
   id: WGNumobInvestigateCompound
@@ -1004,17 +1047,9 @@
             targetKey: TacticalCoordinates
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: SearchTime
-            minAmount: 1
-            maxAmount: 2
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: SearchTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: SearchTime
+          operator: !type:MobWaitRandomOperator
+            min: 1
+            max: 2
 
     - tasks:
         - !type:HTNPrimitiveTask
@@ -1025,24 +1060,16 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: SearchTime
-            minAmount: 2
-            maxAmount: 3
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: SearchTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: SearchTime
+          operator: !type:MobWaitRandomOperator
+            min: 2
+            max: 3
 
 - type: htnCompound
   id: WGNumobIdleCompound
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
+          operator: !type:MobFidgetOperator
             key: IdleTime
           preconditions:
             - !type:KeyExistsPrecondition
@@ -1058,10 +1085,41 @@
         - !type:PulledPrecondition
           isPulled: false
         - !type:MobHauntPrecondition
+        - !type:MobRoutinePrecondition
+          noRoutine: false
+          activities:
+          - Rest
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Haunt
+            walk: true
+            rest: true
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+            rangeKey: MovementRangeClose
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobUseSpotOperator
+
+    - preconditions:
+        - !type:BuckledPrecondition
+          isBuckled: false
+        - !type:PulledPrecondition
+          isPulled: false
+        - !type:MobHauntPrecondition
+        - !type:MobRoutinePrecondition
+          activities:
+          - Spots
+          - Rest
+      tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:PickTacticalPointOperator
+            mode: Haunt
+            walk: true
             step: 1.5
             samples: 6
             spacing: 1
@@ -1076,17 +1134,7 @@
           operator: !type:RotateToTargetOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: IdleTime
-            minAmount: 15
-            maxAmount: 40
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: IdleTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: IdleTime
+          operator: !type:MobUseSpotOperator
 
     - preconditions:
         - !type:BuckledPrecondition
@@ -1096,10 +1144,14 @@
         - !type:MobHasComponentPrecondition
           components:
             - type: MobPatrol
+        - !type:MobRoutinePrecondition
+          activities:
+          - Patrol
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Patrol
+            walk: true
             samples: 6
             limit: 200
 
@@ -1109,17 +1161,9 @@
             targetKey: TacticalCoordinates
 
         - !type:HTNPrimitiveTask
-          operator: !type:SetRandomFloatOperator
-            targetKey: IdleTime
-            minAmount: 3
-            maxAmount: 8
-
-        - !type:HTNPrimitiveTask
-          operator: !type:WaitOperator
-            key: IdleTime
-          preconditions:
-            - !type:KeyExistsPrecondition
-              key: IdleTime
+          operator: !type:MobWaitRandomOperator
+            min: 3
+            max: 8
 
     - preconditions:
         - !type:BuckledPrecondition
@@ -1130,6 +1174,7 @@
         - !type:HTNPrimitiveTask
           operator: !type:PickTacticalPointOperator
             mode: Wander
+            walk: true
             samples: 4
             limit: 40
             roamLimit: 200
@@ -1174,6 +1219,9 @@
     - preconditions:
         - !type:MobTargetHiddenPrecondition
         - !type:MobGunReadyPrecondition
+        # Firing at where the hostile was last seen is only for a mob with ammo to spare.
+        - !type:MobAmmoPrecondition
+          worst: Plenty
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:SetRandomFloatOperator
@@ -1223,6 +1271,8 @@
     - preconditions:
         - !type:MobTargetVisiblePrecondition
         - !type:MobGunReadyPrecondition
+        - !type:MobAmmoPrecondition
+          worst: Low
       tasks:
         - !type:HTNPrimitiveTask
           operator: !type:SetRandomFloatOperator

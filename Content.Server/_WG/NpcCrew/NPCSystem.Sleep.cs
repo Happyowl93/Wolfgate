@@ -18,6 +18,7 @@ public sealed partial class NPCSystem
 {
     [Dependency] private WGCrewSleepSystem _wgCrewSleep = default!;
     [Dependency] private WGWaypointSystem _wgWaypoints = default!;
+    [Dependency] private Content.Server._WG.Numob.NumobSystem _wgNumob = default!;
 
     // Window over which one sleep/wake pass is spread (30 tps x 2 s).
     private const int SleepPassTicks = 60;
@@ -133,6 +134,9 @@ public sealed partial class NPCSystem
                 }
             }
         }
+
+        // Numob: a mob in the middle of something stays awake a while after the last player left.
+        hasNearbyPlayer = _wgNumob.KeepAwake(npcUid, hasNearbyPlayer);
 
         var isAwake = IsAwake(npcUid, htn);
         if (!hasNearbyPlayer)

@@ -22,6 +22,12 @@ public sealed partial class MobLurkComponent : Component
     [DataField]
     public int MaxAllies;
 
+    /// <summary>
+    /// With more than one hostile known, the mob lets the first come close and commits when a second one does.
+    /// </summary>
+    [DataField]
+    public bool LetPass;
+
     /// <summary>Whether the target has come within notice range.</summary>
     [ViewVariables]
     public bool Aware;

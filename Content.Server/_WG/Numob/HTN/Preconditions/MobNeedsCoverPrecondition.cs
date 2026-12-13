@@ -4,7 +4,9 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.Preconditions;
 
-/// <summary>Met when the mob should take cover: morale, a blocked shot, a shooter it can't hit, threat or no ammo.</summary>
+/// <summary>
+/// Met when the mob should take cover: morale, a blocked shot, a shooter it can't hit, threat or no ammo.
+/// </summary>
 public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
@@ -39,7 +41,8 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
         if (_morale.GetState(owner) >= MobMoraleState.Cover)
             return true;
 
-        if (_senses.Sense(owner) is not { Hostile: not null } senses || _senses.IsRushed(owner) || _ai.StandsAndFires(owner))
+        if (_senses.Sense(owner) is not { Hostile: not null } senses || _senses.IsRushed(owner)
+            || _ai.StandsAndFires(owner))
             return false;
 
         if (senses.Threat is { } threat
@@ -56,7 +59,8 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
             return true;
 
         return _cover.WantsCover((owner, cover), senses)
-            || cover.WhenGunEmpty && (_ai.HasEmptyGun(owner) && !_inventory.CanReload(owner) || _inventory.NeedsCoverToReload(owner));
+            || cover.WhenGunEmpty
+                && (_ai.HasEmptyGun(owner) && !_inventory.CanReload(owner) || _inventory.NeedsCoverToReload(owner));
     }
 
     /// <summary>Whether a mob with no gun is too far from an armed target to charge it.</summary>

@@ -26,7 +26,8 @@ itself away before you see it.
 - The trapped miner (`WGTrappedMinerSystem`): walled in by a ring of the cavern's own rock; dig out any rock of it and
   he thanks you, leaves 800 spesos and walks off.
 - Blind crawlers (`WGCavernCrawlerSystem`): a nest that ignores whoever walks and goes for whoever runs within 10 tiles
-  (faster than halfway between their walk and run speed), dropping them after 4 s without running.
+  (faster than halfway between their walk and run speed), dropping them after 4 s without running. They ignore a
+  runner of a faction friendly to theirs.
 - The Lamplighter (`WGLamplighterSystem`): can't move or strike while a switched-on handheld light shines on it (in
   the light's radius, unoccluded), and puts out the nearest such light within 7 tiles every 9 s.
 - The Echo (`WGCavernEchoSystem`): learns what humanoids say within 12 tiles and says it back in their names while

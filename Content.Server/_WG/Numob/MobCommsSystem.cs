@@ -21,8 +21,9 @@ public sealed partial class MobCommsSystem : EntitySystem
     [Dependency] private SharedJammerSystem _jammer = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    private static readonly SoundSpecifier RadioSound = new SoundPathSpecifier("/Audio/_Crescent/Radio/radio_shortband.ogg",
-        AudioParams.Default.WithVolume(-6f).WithMaxDistance(8f));
+    private static readonly SoundSpecifier RadioSound =
+        new SoundPathSpecifier("/Audio/_Crescent/Radio/radio_shortband.ogg",
+            AudioParams.Default.WithVolume(-6f).WithMaxDistance(8f));
 
     private readonly List<(EntityUid Uid, MobSensesComponent Senses, MobCommsComponent Comms, float Distance)> _candidates = new();
 
@@ -46,8 +47,11 @@ public sealed partial class MobCommsSystem : EntitySystem
         }
     }
 
-    /// <summary>Starts a report of the hostile at the position, unless the mob is cooling down or already calling.</summary>
-    public void Report(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted, TimeSpan now)
+    /// <summary>
+    /// Starts a report of the hostile at the position, unless the mob is cooling down or already calling.
+    /// </summary>
+    public void Report(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid? aggro, EntityUid? spotted,
+        TimeSpan now)
     {
         if (!TryComp<MobCommsComponent>(ent, out var comms) || comms.Pending != null || now < comms.NextReport)
             return;
@@ -91,7 +95,8 @@ public sealed partial class MobCommsSystem : EntitySystem
             return;
 
         var own = _transform.GetMapCoordinates(ent);
-        var grid = ent.Comp.Kind == MobCommsKind.Hivemind ? Transform(ent).GridUid : null;
+        var hive = ent.Comp.Kind == MobCommsKind.Hivemind;
+        var grid = Transform(ent).GridUid;
         var range = ent.Comp.Range;
         var sent = 0;
         _candidates.Clear();
@@ -102,7 +107,7 @@ public sealed partial class MobCommsSystem : EntitySystem
             if (uid == ent.Owner
                 || comms.Kind != ent.Comp.Kind
                 || xform.MapID != own.MapId
-                || grid != null && xform.GridUid != grid
+                || hive && xform.GridUid != grid
                 || !_faction.IsEntityFriendly(ent.Owner, uid))
                 continue;
 
@@ -113,7 +118,10 @@ public sealed partial class MobCommsSystem : EntitySystem
             }
 
             var distance = (_transform.GetWorldPosition(xform) - own.Position).Length();
-            if (distance > range || !_senses.IsFighting(uid) || ent.Comp.Jammable && Jammed(uid))
+            if (distance > range
+                || !_senses.IsFighting(uid)
+                || !_senses.Heeds(uid, hostile.Value)
+                || ent.Comp.Jammable && Jammed(uid))
                 continue;
 
             _candidates.Add((uid, allySenses, comms, distance));
@@ -129,18 +137,18 @@ public sealed partial class MobCommsSystem : EntitySystem
                 comms.RespondingTo = hostile;
                 comms.RespondUntil = now + allySenses.AlertMemory;
                 _senses.Tell((uid, allySenses), report.Position, report.Aggro, report.Spotted, now);
-                _ai.Log(uid, MobDecisionKind.Responding, report.Position);
+                _ai.Record(uid, MobDecisionKind.Responding, report.Position);
                 continue;
             }
 
             _senses.Brace(allySenses, now + ent.Comp.BraceTime);
         }
 
-        _ai.Log(ent, MobDecisionKind.Report, report.Position);
+        _ai.Record(ent, MobDecisionKind.Report, report.Position);
     }
 
     /// <summary>Whether the ally is free to be sent: awake, not fighting, alerted, fleeing or surrendered.</summary>
-    /// <remarks>An NPC with no player in its pause range is asleep and would not move, so it is only braced.</remarks>
+    /// <remarks>A mob with no player in its pause range is asleep and would not move, so it is only braced.</remarks>
     private bool Available(EntityUid uid, MobSensesComponent senses, TimeSpan now)
     {
         if (!HasComp<ActiveNPCComponent>(uid)

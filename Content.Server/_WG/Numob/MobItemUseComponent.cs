@@ -10,6 +10,10 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public float SearchRange = 6f;
 
+    /// <summary>How far the mob goes to a supply point on its home grid, or 0 to never use one.</summary>
+    [DataField]
+    public float SupplyRange = 30f;
+
     /// <summary>How long before a failed item search is tried again.</summary>
     [DataField]
     public TimeSpan Cooldown = TimeSpan.FromSeconds(1.5);
@@ -26,11 +30,37 @@ public sealed partial class MobItemUseComponent : Component
     [ViewVariables]
     public Dictionary<EntityWhitelist, TimeSpan> FailedSearches = new();
 
-    /// <summary>The item the mob last failed to take or use.</summary>
+    /// <summary>Items the mob failed to take or use, each with the time it skips them until.</summary>
     [ViewVariables]
-    public EntityUid? Rejected;
+    public Dictionary<EntityUid, TimeSpan> Rejected = new();
 
-    /// <summary>The mob skips <see cref="Rejected"/> until this time.</summary>
+    /// <summary>How many times in a row the mob sets off for the same item before it skips it for a while.</summary>
+    [DataField]
+    public int SeekTries = 3;
+
+    /// <summary>How long the mob skips an item, or the supply point holding it, that it could not get to.</summary>
+    [DataField]
+    public TimeSpan SeekRejectTime = TimeSpan.FromSeconds(120);
+
+    /// <summary>The item the mob last set off for, and how many times in a row.</summary>
     [ViewVariables]
-    public TimeSpan RejectedUntil;
+    public EntityUid? Seeking;
+
+    [ViewVariables]
+    public int SeekCount;
+
+    /// <summary>How close to an item a route must end for the item to count as reachable.</summary>
+    [DataField]
+    public float ReachRange = 1.5f;
+
+    /// <summary>How long a route found to an item is trusted before it is checked again.</summary>
+    [DataField]
+    public TimeSpan ReachCheckTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>The item the mob last found a route to, and until when that holds.</summary>
+    [ViewVariables]
+    public EntityUid? Reached;
+
+    [ViewVariables]
+    public TimeSpan ReachedUntil;
 }

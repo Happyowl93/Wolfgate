@@ -12,6 +12,10 @@ public sealed partial class MobOrderComponent : Component
     [DataField]
     public TimeSpan Interval = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>Tiles added to the distance of an ally low on ammo when picking who gives covering fire.</summary>
+    [DataField]
+    public float LowAmmoPenalty = 6f;
+
     /// <summary>How long an ally gives covering fire.</summary>
     [DataField]
     public TimeSpan SupportTime = TimeSpan.FromSeconds(3);

@@ -91,10 +91,22 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
     private MobMoraleSystem _morale = default!;
     private MobLurkSystem _lurk = default!;
     private MobPackSystem _pack = default!;
+    private MobPatrolSystem _patrol = default!;
     private MobSearchSystem _search = default!;
+    private MobSpotSystem _spots = default!;
     private MobSensesSystem _senses = default!;
     private MobWarySystem _wary = default!;
     private PathfindingSystem _pathfinding = default!;
+
+    /// <summary>The pathfinder for a path request, which is counted.</summary>
+    private PathfindingSystem Paths
+    {
+        get
+        {
+            _ai.Tally(NumobStat.Paths);
+            return _pathfinding;
+        }
+    }
     private SharedMapSystem _map = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -121,6 +133,10 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
     /// <summary>Distance to the nearest ally below which Regroup does not move.</summary>
     [DataField]
     public float MinGain;
+
+    /// <summary>Most paths Bolt tries toward points its threat can't see, before it runs straight away.</summary>
+    [DataField]
+    public int HiddenPaths;
 
     /// <summary>Wait before Bolt looks for a point again after it finds none.</summary>
     [DataField]
@@ -162,9 +178,27 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
     [DataField]
     public string DirectMoveKey = "DirectMoveTarget";
 
-    /// <summary>Safe mode: face the danger at any distance while it is out of sight, for a mob with nowhere to run.</summary>
+    /// <summary>Whether the mob walks to the point. It runs once it has a hostile, an alert or a fresh hit.</summary>
+    [DataField]
+    public bool Walk;
+
+    /// <summary>
+    /// Safe mode: face the danger at any distance while it is out of sight, for a mob with nowhere to run.
+    /// </summary>
     [DataField]
     public bool Cornered;
+
+    /// <summary>Haunt picks a spot to rest in instead of one to stand by or sit on.</summary>
+    [DataField]
+    public bool Rest;
+
+    /// <summary>Blackboard key the picked idle spot goes in.</summary>
+    [DataField]
+    public string SpotKey = "HauntSpot";
+
+    /// <summary>Blackboard key of whether the patrol area the mob walked to last is indoors.</summary>
+    [DataField]
+    public string RoofedKey = "PatrolRoofed";
 
     /// <summary>Blackboard key of a point to glance at.</summary>
     [DataField]
@@ -187,7 +221,9 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         _morale = sysManager.GetEntitySystem<MobMoraleSystem>();
         _lurk = sysManager.GetEntitySystem<MobLurkSystem>();
         _pack = sysManager.GetEntitySystem<MobPackSystem>();
+        _patrol = sysManager.GetEntitySystem<MobPatrolSystem>();
         _search = sysManager.GetEntitySystem<MobSearchSystem>();
+        _spots = sysManager.GetEntitySystem<MobSpotSystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
         _wary = sysManager.GetEntitySystem<MobWarySystem>();
         _map = sysManager.GetEntitySystem<SharedMapSystem>();
@@ -199,6 +235,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         CancellationToken cancelToken)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        _ai.Tally(NumobStat.PointPicks);
 
         return Mode switch
         {
@@ -256,13 +293,13 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         }
 
         var start = xform.Coordinates;
-        var path = await _pathfinding.GetPath(owner, start, target, 1.5f, cancelToken, _pathfinding.GetFlags(blackboard));
+        var path = await Paths.GetPath(owner, start, target, 1.5f, cancelToken, _pathfinding.GetFlags(blackboard));
         if (cancelToken.IsCancellationRequested)
             return (false, null);
 
         if (path.Result != PathResult.Path || !Safe(owner, path, target))
         {
-            _ai.Log(owner, MobDecisionKind.NoPath, position);
+            _ai.Record(owner, MobDecisionKind.NoPath, position);
             if (!senses.HostileVisible && hostile is { } unseen)
             {
                 _senses.Forget(owner, unseen);
@@ -312,18 +349,22 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
     private (bool Valid, Dictionary<string, object>? Effects) PlanGuard(EntityUid owner)
     {
         var own = _transform.GetMapCoordinates(owner);
-        if (!_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses) || senses.LastSeenPosition.MapId != own.MapId)
+        if (!_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses)
+            || senses.LastSeenPosition.MapId != own.MapId)
             return (false, null);
 
-        var angle = (senses.LastSeenPosition.Position - own.Position).ToWorldAngle() + Angle.FromDegrees(_random.NextFloat(-Step, Step));
+        var angle = (senses.LastSeenPosition.Position - own.Position).ToWorldAngle()
+            + Angle.FromDegrees(_random.NextFloat(-Step, Step));
         return (true, new Dictionary<string, object>
         {
             { RotateKey, angle },
         });
     }
 
-    // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
-    /// <summary>Paths to a point beside a random whitelisted spot in range with no other mob within Spacing.</summary>
+    /// <summary>
+    /// Picks a free idle spot on the home grid. Paths onto a spot to sit on or lie in, or to a point beside a spot to
+    /// stand by, with no other mob within Spacing.
+    /// </summary>
     private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanHaunt(EntityUid owner,
         NPCBlackboard blackboard,
         CancellationToken cancelToken)
@@ -333,18 +374,34 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
         var xform = _entManager.GetComponent<TransformComponent>(owner);
         var own = _transform.GetMapCoordinates(owner, xform);
-        var spots = new List<EntityUid>();
-        foreach (var uid in _lookup.GetEntitiesInRange(own, haunt.Range, LookupFlags.Static | LookupFlags.Sundries))
-        {
-            if (_whitelist.IsWhitelistPass(haunt.Whitelist, uid))
-                spots.Add(uid);
-        }
-
-        if (spots.Count == 0)
+        var home = _entManager.TryGetComponent<MobLeashComponent>(owner, out var leash) && leash.HomeGrid != null
+            ? leash.HomeGrid
+            : xform.GridUid;
+        if (home == null || !_spots.TryPick((owner, haunt), home.Value, own, Rest, out var spot, out var use))
             return (false, null);
 
-        var centre = _transform.GetMapCoordinates(_random.Pick(spots));
         var flags = _pathfinding.GetFlags(blackboard);
+        var spotXform = _entManager.GetComponent<TransformComponent>(spot);
+        var centre = _transform.GetMapCoordinates(spot, spotXform);
+        if (use.Pose != MobSpotPose.Stand)
+        {
+            if (!_ai.IsInsideLeash(owner, xform.GridUid, centre))
+                return (false, null);
+
+            var seat = spotXform.Coordinates;
+            var route = await Paths.GetPath(owner, xform.Coordinates, seat, 1f, cancelToken, flags);
+            if (cancelToken.IsCancellationRequested || route.Result != PathResult.Path || !Safe(owner, route, seat))
+                return (false, null);
+
+            return (true, new Dictionary<string, object>
+            {
+                { TargetKey, seat },
+                { PathfindKey, route },
+                { RotateKey, _transform.GetWorldRotation(spotXform) },
+                { SpotKey, spot },
+            });
+        }
+
         var taken = new HashSet<Entity<NumobComponent>>();
         for (var i = 0; i < Samples; i++)
         {
@@ -363,7 +420,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             }
 
             var target = _ai.ToGridCoordinates(point);
-            var path = await _pathfinding.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
+            var path = await Paths.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
@@ -375,6 +432,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
                 { TargetKey, target },
                 { PathfindKey, path },
                 { RotateKey, (-side).ToWorldAngle() },
+                { SpotKey, spot },
             });
         }
 
@@ -383,7 +441,10 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
     private (bool Valid, Dictionary<string, object>? Effects) PlanGlance(EntityUid owner)
     {
-        if (_entManager.HasComponent<NPCSteeringComponent>(owner) || !_senses.TryGlance(owner, out var point, out var follow))
+        // A glance would end the wait at an idle spot and get the mob up from its seat.
+        if (_entManager.HasComponent<NPCSteeringComponent>(owner)
+            || _spots.TryGetSpot(owner, out _)
+            || !_senses.TryGlance(owner, out var point, out var follow))
             return (false, null);
 
         return (true, new Dictionary<string, object>
@@ -422,7 +483,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             var reach = toSlot.Length() / MathF.Cos((float) Angle.FromDegrees(Step).Theta);
             var arcPoint = new MapCoordinates(centre.Position + (ownAngle + arc).ToVec() * reach, slot.MapId);
             var arcTarget = _ai.ToGridCoordinates(arcPoint);
-            var arcPath = await _pathfinding.GetPath(owner, xform.Coordinates, arcTarget, 1f, cancelToken, flags);
+            var arcPath = await Paths.GetPath(owner, xform.Coordinates, arcTarget, 1f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
@@ -431,7 +492,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         }
 
         var target = _ai.ToGridCoordinates(slot);
-        var path = await _pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
+        var path = await Paths.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
         if (cancelToken.IsCancellationRequested)
             return (false, null);
 
@@ -489,7 +550,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
                     continue;
 
                 var target = _ai.ToGridCoordinates(point);
-                var path = await _pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
+                var path = await Paths.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
                 if (cancelToken.IsCancellationRequested)
                     return (false, null);
 
@@ -558,25 +619,34 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
         var flags = _pathfinding.GetFlags(blackboard);
 
-        foreach (var degrees in Angles)
+        // First the points the threat can't see, a few of them, then any the mob sees a way to.
+        var hiddenLeft = HiddenPaths;
+        for (var pass = 0; pass < 2; pass++)
         {
-            var heading = Angle.FromDegrees(degrees).RotateVec(direction);
-            for (var step = Step; step >= Step / 2f; step /= 2f)
+            foreach (var degrees in Angles)
             {
-                var point = new MapCoordinates(own.Position + heading * step, own.MapId);
-                if (!_senses.CanSee(own, point))
-                    continue;
+                var heading = Angle.FromDegrees(degrees).RotateVec(direction);
+                for (var step = Step; step >= Step / 2f; step /= 2f)
+                {
+                    var point = new MapCoordinates(own.Position + heading * step, own.MapId);
+                    var hidden = !_senses.CanSee(threat, point);
+                    if (pass == 0 ? !hidden || hiddenLeft <= 0 : hidden || !_senses.CanSee(own, point))
+                        continue;
 
-                var target = _ai.ToGridCoordinates(point);
-                var path = await _pathfinding.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
-                if (cancelToken.IsCancellationRequested)
-                    return (false, null);
+                    if (pass == 0)
+                        hiddenLeft--;
 
-                if (path.Result == PathResult.Path
-                    && path.Path.Count > 0
-                    && !_senses.PathApproaches(path, threat, distance - 1.5f)
-                    && Safe(owner, path, target))
-                    return Result(path, target);
+                    var target = _ai.ToGridCoordinates(point);
+                    var path = await Paths.GetPath(owner, xform.Coordinates, target, 1f, cancelToken, flags);
+                    if (cancelToken.IsCancellationRequested)
+                        return (false, null);
+
+                    if (path.Result == PathResult.Path
+                        && path.Path.Count > 0
+                        && !_senses.PathApproaches(path, threat, distance - 1.5f)
+                        && Safe(owner, path, target))
+                        return Result(path, target);
+                }
             }
         }
 
@@ -601,18 +671,18 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             if (++tries > Samples)
                 break;
 
-            var path = await _pathfinding.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
+            var path = await Paths.GetPath(owner, xform.Coordinates, target, 0.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
             if (path.Result != PathResult.Path || path.Path.Count == 0 || ReentersHazard((owner, hazard), path))
                 continue;
 
-            _ai.Log(owner, MobDecisionKind.Escape, _transform.ToMapCoordinates(target));
+            _ai.Record(owner, MobDecisionKind.Escape, _transform.ToMapCoordinates(target));
             return Result(path, target);
         }
 
-        _ai.Log(owner, MobDecisionKind.EscapeFail, _transform.GetMapCoordinates(owner, xform));
+        _ai.Record(owner, MobDecisionKind.EscapeFail, _transform.GetMapCoordinates(owner, xform));
         return (false, null);
     }
 
@@ -699,7 +769,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         if (!state.OriginVisited)
         {
             var origin = _ai.ToGridCoordinates(state.Origin);
-            var originPath = await _pathfinding.GetPath(owner, xform.Coordinates, origin, 1.5f, cancelToken, flags);
+            var originPath = await Paths.GetPath(owner, xform.Coordinates, origin, 1.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
@@ -750,7 +820,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         for (var i = 0; i < candidates.Count && i < search.MaxPaths; i++)
         {
             var (_, tile, coordinates) = candidates[i];
-            var path = await _pathfinding.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, flags);
+            var path = await Paths.GetPath(owner, xform.Coordinates, coordinates, 0.5f, cancelToken, flags);
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 
@@ -788,7 +858,8 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
     private (bool Valid, Dictionary<string, object>? Effects) PlanRegroup(EntityUid owner)
     {
-        if (_senses.Sense(owner)?.NearestAlly is not { } ally || !_entManager.TryGetComponent<TransformComponent>(ally, out var allyXform))
+        if (_senses.Sense(owner)?.NearestAlly is not { } ally
+            || !_entManager.TryGetComponent<TransformComponent>(ally, out var allyXform))
             return (false, null);
 
         var distance = (_transform.GetWorldPosition(allyXform) - _transform.GetWorldPosition(owner)).Length();
@@ -801,7 +872,6 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         });
     }
 
-    // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
     /// <summary>Picks one of the best quarter of random paths inside the leash, by length, heading and herd.</summary>
     private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanWander(EntityUid owner,
         NPCBlackboard blackboard,
@@ -817,10 +887,19 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         var heading = blackboard.TryGetValue<Vector2>(HeadingKey, out var last, _entManager) ? last : Vector2.Zero;
         var candidates = new List<(float Score, PathResultEvent Path, EntityCoordinates Target, Vector2 Direction)>();
         var herded = _senses.TryGetHerdCentre(owner, out var centre, out var cohesion);
+        var alignment = 0f;
+        if (herded
+            && _senses.TryGetHerdHeading(owner, out var herdHeading, out _)
+            && _entManager.TryGetComponent<MobHerdComponent>(owner, out var herd))
+        {
+            heading = herdHeading;
+            alignment = herd.Alignment;
+        }
 
         for (var i = 0; i < Samples; i++)
         {
-            var path = await _pathfinding.GetRandomPath(owner, 0f, cancelToken, limit, _pathfinding.GetFlags(blackboard) & ~PathFlags.Interact);
+            var path = await Paths.GetRandomPath(owner, 0f, cancelToken, limit,
+                _pathfinding.GetFlags(blackboard) & ~PathFlags.Interact);
             if (path.Result != PathResult.Path || path.Path.Count == 0)
                 continue;
 
@@ -838,7 +917,7 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
                 continue;
 
             var direction = delta / distance;
-            var score = distance * (1f + HeadingWeight * Vector2.Dot(direction, heading));
+            var score = distance * (1f + MathF.Max(HeadingWeight, alignment) * Vector2.Dot(direction, heading));
             if (herded)
                 score -= cohesion * (endMap.Position - centre).Length();
 
@@ -858,8 +937,11 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         });
     }
 
-    // TODO: incomplete, see the Todo section in Docs/_WG/Numob/README.md.
-    /// <summary>Picks the random path inside the leash that ends in the area visited longest ago.</summary>
+    /// <summary>
+    /// Picks the random path inside the leash that ends in the area no ally has walked for longest. Areas that
+    /// matter age twice as fast. An area of the other kind, indoors or outdoors, from the one the mob walked to
+    /// last wins over any area of the same kind.
+    /// </summary>
     private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanPatrol(EntityUid owner,
         NPCBlackboard blackboard,
         CancellationToken cancelToken)
@@ -874,14 +956,17 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
         var now = _timing.CurTime;
         var flags = _pathfinding.GetFlags(blackboard);
+        var record = _patrol.Get(owner);
         PathResultEvent? bestPath = null;
         EntityCoordinates bestTarget = default;
         var bestAge = -1d;
         var bestDistance = -1f;
+        var bestOther = false;
+        var hasLast = blackboard.TryGetValue<bool>(RoofedKey, out var lastRoofed, _entManager);
 
         for (var i = 0; i < Samples; i++)
         {
-            var path = await _pathfinding.GetRandomPath(owner, 0f, cancelToken, Limit, flags);
+            var path = await Paths.GetRandomPath(owner, 0f, cancelToken, Limit, flags);
             if (path.Result != PathResult.Path || path.Path.Count == 0)
                 continue;
 
@@ -893,11 +978,20 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             if (!_ai.IsInsideLeash(owner, _transform.GetGrid(end), endMap) || !TryGetArea(patrol, end, out var area))
                 continue;
 
-            var age = patrol.Visited.TryGetValue(area, out var visited) ? (now - visited).TotalSeconds : double.MaxValue;
+            var age = record.Visited.TryGetValue((patrol.AreaSize, area), out var visited)
+                ? (now - visited).TotalSeconds
+                : NeverWalked;
+            if (_transform.GetGrid(end) is { } endGrid && _patrol.Matters(record, endGrid, patrol.AreaSize, area))
+                age *= 2;
+
+            var other = hasLast
+                && _transform.GetGrid(end) is { } roofGrid
+                && _patrol.Roofed(record, roofGrid, patrol.AreaSize, area) != lastRoofed;
             var distance = (endMap.Position - own.Position).Length();
-            if (age < bestAge || age.Equals(bestAge) && distance <= bestDistance)
+            if (other != bestOther ? bestOther : age < bestAge || age.Equals(bestAge) && distance <= bestDistance)
                 continue;
 
+            bestOther = other;
             bestAge = age;
             bestDistance = distance;
             bestPath = path;
@@ -907,13 +1001,17 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         return Result(bestPath, bestTarget);
     }
 
+    /// <summary>Age in seconds of a patrol area nobody has walked.</summary>
+    private const double NeverWalked = 3600;
+
     private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanHome(EntityUid owner,
         TransformComponent xform,
         NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
         var home = _entManager.GetComponent<MobLeashComponent>(owner).Home;
-        var path = await _pathfinding.GetPath(owner, xform.Coordinates, home, 1.5f, cancelToken, _pathfinding.GetFlags(blackboard));
+        var path = await Paths.GetPath(owner, xform.Coordinates, home, 1.5f, cancelToken,
+            _pathfinding.GetFlags(blackboard));
         return path.Result == PathResult.Path && Safe(owner, path, home) ? Result(path, home) : (false, null);
     }
 
@@ -943,11 +1041,22 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
         });
     }
 
+    public override void PlanShutdown(NPCBlackboard blackboard)
+    {
+        base.PlanShutdown(blackboard);
+
+        // The stock move task never reads or clears this, so it would stay set for a later move that does read it.
+        blackboard.Remove<bool>(DirectMoveKey);
+    }
+
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
 
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (_entManager.TryGetComponent<MobSensesComponent>(owner, out var senses))
+            senses.Walk = Walk;
+
         if (Mode == TacticalPointMode.Patrol)
         {
             StartPatrol(owner, blackboard);
@@ -970,16 +1079,20 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
 
         if (Mode == TacticalPointMode.Haunt)
         {
-            if (blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var spot, _entManager))
-                _ai.Log(owner, MobDecisionKind.Haunt, _transform.ToMapCoordinates(spot));
+            if (blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var point, _entManager))
+                _ai.Record(owner, MobDecisionKind.Haunt, _transform.ToMapCoordinates(point));
+
+            if (blackboard.TryGetValue<EntityUid>(SpotKey, out var spot, _entManager)
+                && _entManager.TryGetComponent<MobHauntComponent>(owner, out var haunt))
+                _spots.Claim((owner, haunt), spot);
 
             return;
         }
 
         if (Mode == TacticalPointMode.Glance)
         {
-            if (blackboard.TryGetValue<MapCoordinates>(GlanceKey, out var point, _entManager))
-                _senses.StartGlance(owner, point, blackboard.GetValueOrDefault<bool>(GlanceFollowKey, _entManager));
+            if (blackboard.TryGetValue<MapCoordinates>(GlanceKey, out var glance, _entManager))
+                _senses.StartGlance(owner, glance, blackboard.GetValueOrDefault<bool>(GlanceFollowKey, _entManager));
 
             return;
         }
@@ -993,7 +1106,9 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             _senses.ClearAlert(owner);
     }
 
-    /// <summary>Marks the current and target patrol areas visited and drops the oldest past the limit.</summary>
+    /// <summary>
+    /// Marks the current and target patrol areas walked for the whole grid and drops the oldest past the limit.
+    /// </summary>
     private void StartPatrol(EntityUid owner, NPCBlackboard blackboard)
     {
         if (!_entManager.TryGetComponent<MobPatrolComponent>(owner, out var patrol)
@@ -1002,16 +1117,22 @@ public sealed partial class PickTacticalPointOperator : HTNOperator
             return;
 
         var now = _timing.CurTime;
-        var age = patrol.Visited.TryGetValue(area, out var visited) ? (float) (now - visited).TotalSeconds : -1f;
+        var walked = _patrol.Get(owner).Visited;
+        var age = walked.TryGetValue((patrol.AreaSize, area), out var visited)
+            ? (float) (now - visited).TotalSeconds
+            : -1f;
         if (TryGetArea(patrol, _entManager.GetComponent<TransformComponent>(owner).Coordinates, out var current))
-            patrol.Visited[current] = now;
+            walked[(patrol.AreaSize, current)] = now;
 
-        patrol.Visited[area] = now;
-        while (patrol.Visited.Count > Math.Max(1, patrol.MaxAreas))
+        walked[(patrol.AreaSize, area)] = now;
+        if (_transform.GetGrid(target) is { } grid)
+            blackboard.SetValue(RoofedKey, _patrol.Roofed(_patrol.Get(owner), grid, patrol.AreaSize, area));
+
+        while (walked.Count > Math.Max(1, patrol.MaxAreas))
         {
-            patrol.Visited.Remove(patrol.Visited.MinBy(static pair => pair.Value).Key);
+            walked.Remove(walked.MinBy(static pair => pair.Value).Key);
         }
 
-        _ai.Log(owner, MobDecisionKind.Patrol, _transform.ToMapCoordinates(target), age);
+        _ai.Record(owner, MobDecisionKind.Patrol, _transform.ToMapCoordinates(target), age);
     }
 }
