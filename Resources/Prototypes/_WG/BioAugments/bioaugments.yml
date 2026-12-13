@@ -28,6 +28,57 @@
   icon: { sprite: _WG/BioAugments/implants.rsi, state: heart }
   description: wg-bio-heart-desc
 
+- type: wgBioAugment
+  id: WGAdrenalGlands
+  name: wg-bio-surge
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: surge }
+  description: wg-bio-surge-desc
+  actions: [ WGActionBioSurge ]
+
+- type: entity
+  id: WGActionBioSurge
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 45
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/BioAugments/implants.rsi, state: surge }
+    event: !type:WGBioSurgeEvent
+
+- type: wgBioAugment
+  id: WGCoagulantGlands
+  name: wg-bio-clot
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: clot }
+  description: wg-bio-clot-desc
+  actions: [ WGActionBioClot ]
+
+- type: entity
+  id: WGActionBioClot
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 60
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/BioAugments/implants.rsi, state: clot }
+    event: !type:WGBioClotEvent
+
+- type: wgBioAugment
+  id: WGPulseSense
+  name: wg-bio-sense
+  icon: { sprite: _WG/BioAugments/implants.rsi, state: sense }
+  description: wg-bio-sense-desc
+  actions: [ WGActionBioSense ]
+
+- type: entity
+  id: WGActionBioSense
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: InstantAction
+    useDelay: 30
+    itemIconStyle: NoItem
+    icon: { sprite: _WG/BioAugments/implants.rsi, state: sense }
+    event: !type:WGBioSenseEvent
+
 - type: reagent
   id: WGBlackGoo
   name: wg-bio-goo

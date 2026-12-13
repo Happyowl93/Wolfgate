@@ -59,3 +59,69 @@ wg-bio-autophagy = You feel something inside you feeding on your flesh.
 wg-bio-systemic = Your organs ache as black fluid seeps from your pores.
 wg-bio-collapse = Your pulse falters. Your mutations are consuming you.
 wg-bio-restart = A second beat jolts your heart back into rhythm.
+
+wg-bio-surge = Adrenal glands
+wg-bio-surge-desc = Activate to sprint 10/20/30% faster for 6 seconds. Cooldown 45 seconds.
+ent-WGActionBioSurge = Adrenal rush
+    .desc = { wg-bio-surge-desc }
+wg-bio-surge-start = Adrenaline floods your muscles!
+wg-bio-clot = Coagulant glands
+wg-bio-clot-desc = Activate to reduce bleeding by up to 0.5/1/1.5u per second, starting with your worst wound. Cooldown 60 seconds.
+ent-WGActionBioClot = Clot wounds
+    .desc = { wg-bio-clot-desc }
+wg-bio-clot-applied = Your blood thickens and the bleeding slows.
+wg-bio-clot-none = You have no bleeding wounds that can clot further.
+wg-bio-sense = Pulse sense
+wg-bio-sense-desc = Count heartbeats through walls and locate the closest within 6/10/14 meters. Cooldown 30 seconds.
+ent-WGActionBioSense = Sense heartbeats
+    .desc = { wg-bio-sense-desc }
+wg-bio-sense-none = You sense no other heartbeats.
+wg-bio-sense-here = Nearby heartbeats: { $count }. The closest is right beside you.
+wg-bio-sense-found = Nearby heartbeats: { $count }. The closest is { $distance } m { $direction }.
+wg-bio-gauge-level = Goo { $amount }/{ $capacity }u
+wg-bio-gauge-time = { $rate }u/h · { $minutes } min
+wg-bio-gauge-paused = Upkeep paused
+
+wg-bio-spines = Spine glands
+wg-bio-spines-desc = Launch 1/2/3 barbs for 10 piercing each. Range 5/7/9 tiles. Costs 0.5/1/1.5u. Recharges in 5/4/3s.
+ent-WGActionBioSpines = { wg-bio-spines }
+    .desc = { wg-bio-spines-desc }
+
+wg-bio-tendril = Abducting tendril
+wg-bio-tendril-desc = Drag an unrestrained creature toward you from up to 4/6/8 tiles away. Costs 2u. Recharges in 20s.
+ent-WGActionBioTendril = { wg-bio-tendril }
+    .desc = { wg-bio-tendril-desc }
+
+wg-bio-transfusion = Symbiotic transfusion
+wg-bio-transfusion-desc = Mend another living creature within 3 tiles for up to 4/6/8 of each physical damage type. Costs 3u. Recharges in 25s.
+ent-WGActionBioTransfusion = { wg-bio-transfusion }
+    .desc = { wg-bio-transfusion-desc }
+
+wg-bio-acid = Corrosive secretion
+wg-bio-acid-desc = Coat a 1.5-tile radius in acid. Everyone inside takes 3/5/7 caustic damage each second for 4s. Range 6 tiles. Costs 2u. Recharges in 18s.
+ent-WGActionBioAcid = { wg-bio-acid }
+    .desc = { wg-bio-acid-desc }
+
+wg-bio-shroud = Amber shroud
+wg-bio-shroud-desc = Cover a 3-tile radius for 6/9/12s. Guns cannot fire inside and the swarm intercepts shots at occupants. Range 7 tiles. Costs 4u. Recharges in 40s.
+ent-WGActionBioShroud = { wg-bio-shroud }
+    .desc = { wg-bio-shroud-desc }
+
+wg-bio-boil = Blood boil
+wg-bio-boil-desc = Scald every other blood-bearing creature within 2 tiles of the cast point. Deals 3/4/5 heat per second for 6s, even after they leave. Range 6 tiles. Costs 4u. Recharges in 35s.
+ent-WGActionBioBoil = { wg-bio-boil }
+    .desc = { wg-bio-boil-desc }
+
+wg-bio-insufficient = You need more black goo to do that.
+wg-bio-boiling = Your blood seethes under your skin!
+wg-bio-shrouded = The swarm smothers your shot.
+ent-WGBioBarb = chitin barb
+    .desc = A sharp, hollow spine.
+ent-WGBioPool = corrosive secretion
+    .desc = A bubbling film of caustic slime.
+ent-WGBioShroud = amber shroud
+    .desc = A swarm of orange motes that swallows incoming fire.
+ent-WGBioScald = seething blood
+    .desc = A burst of crimson vapor.
+ent-WGBioTether = fleshy tendril
+    .desc = A glistening cord of muscle.

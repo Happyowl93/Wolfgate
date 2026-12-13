@@ -1,6 +1,14 @@
 #nullable enable
 using System;
 using System.Linq;
+using System.Numerics;
+using Content.Shared.Actions;
+using Content.Shared.Damage;
+using Content.Shared.Projectiles;
+using Content.Shared.Throwing;
+using Content.Shared.Weapons.Hitscan.Events;
+using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared._WG.ShipShields;
 using System.Collections.Generic;
 using Content.Shared._Goobstation.Autosurgeon;
 using Content.Shared._WG.Augments;
@@ -48,6 +56,132 @@ namespace Content.IntegrationTests.Tests._WG.BioAugments;
 public sealed class BioAugmentTest
 {
     [Test]
+    public async Task TargetedMutations()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var bio = server.System<WGBioAugmentSystem>();
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var caster = entities.SpawnAtPosition("MobHuman", map.GridCoords);
+            var point = map.GridCoords.Offset(new Vector2(3, 0));
+            var patient = entities.SpawnAtPosition("MobHuman", point);
+            const string genes = "WGSpineGlands=3,WGAbductingTendril=1,WGSymbioticTransfusion=2";
+            bio.Restore(caster, "Bio:1200:0:0:0:" + genes);
+            var host = entities.GetComponent<WGBioHostComponent>(caster);
+            var spines = entities.GetComponent<WorldTargetActionComponent>(host.Actions["WGSpineGlands"]);
+            Assert.That(spines.Range, Is.EqualTo(9));
+            Assert.That(spines.UseDelay, Is.EqualTo(TimeSpan.FromSeconds(3)));
+            var shot = new WGBioSpinesEvent { Performer = caster, Target = map.GridCoords };
+            entities.EventBus.RaiseLocalEvent(caster, shot);
+            Assert.That(shot.Handled, Is.False);
+            shot.Target = map.GridCoords.Offset(new Vector2(0, 7));
+            entities.EventBus.RaiseLocalEvent(caster, shot);
+            Assert.That(shot.Handled, Is.True);
+            Assert.That(entities.EntityQuery<ProjectileComponent>().Count(p => p.Shooter == caster), Is.EqualTo(3));
+
+            var heal = new WGBioTransfusionEvent { Performer = caster, Target = caster };
+            entities.EventBus.RaiseLocalEvent(caster, heal);
+            Assert.That(heal.Handled, Is.False);
+            var injury = new DamageSpecifier();
+            injury.DamageDict["Blunt"] = FixedPoint2.New(12);
+            server.System<DamageableSystem>().TryChangeDamage(patient, injury, ignoreResistances: true);
+            var damage = entities.GetComponent<DamageableComponent>(patient);
+            var before = damage.TotalDamage;
+            heal.Target = patient;
+            entities.EventBus.RaiseLocalEvent(caster, heal);
+            Assert.That(heal.Handled, Is.True);
+            Assert.That(damage.TotalDamage, Is.LessThan(before));
+
+            var pull = new WGBioTendrilEvent { Performer = caster, Target = patient };
+            entities.EventBus.RaiseLocalEvent(caster, pull);
+            Assert.That(pull.Handled, Is.True);
+            Assert.That(entities.HasComponent<ThrownItemComponent>(patient), Is.True);
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(7 * WGBioReserve.Units / 2));
+
+            bio.Restore(caster, "Bio:59:0:0:0:WGSpineGlands=1");
+            spines = entities.GetComponent<WorldTargetActionComponent>(host.Actions["WGSpineGlands"]);
+            Assert.That(spines.Range, Is.EqualTo(5));
+            shot.Handled = false;
+            shot.Target = point;
+            entities.EventBus.RaiseLocalEvent(caster, shot);
+            Assert.That(shot.Handled, Is.False);
+            bio.Restore(caster, "Bio:60:0:1:0:WGSpineGlands=1");
+            entities.EventBus.RaiseLocalEvent(caster, shot);
+            Assert.That(shot.Handled, Is.False);
+            bio.Restore(caster, "Bio:60:0:0:0:WGSpineGlands=1");
+            entities.EventBus.RaiseLocalEvent(caster, shot);
+            Assert.That(shot.Handled, Is.True);
+            Assert.That(host.Reserve.Fuel, Is.Zero);
+            Assert.That(spines.Enabled, Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ShroudAndSecretions()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var swarm = server.System<WGBioSwarmSystem>();
+        EntityUid victim = default;
+        await server.WaitAssertion(() =>
+        {
+            var caster = entities.SpawnAtPosition("MobHuman", map.GridCoords);
+            var point = map.GridCoords.Offset(new Vector2(5, 0));
+            victim = entities.SpawnAtPosition("MobHuman", point);
+            server.System<WGBioAugmentSystem>().Restore(caster,
+                "Bio:1200:0:0:0:WGAmberShroud=1,WGBloodBoil=2,WGCorrosiveSecretion=3");
+            var shroud = new WGBioShroudEvent { Performer = caster, Target = point };
+            entities.EventBus.RaiseLocalEvent(caster, shroud);
+            Assert.That(swarm.Covered(victim), Is.True);
+            Assert.That(swarm.Covered(caster), Is.False);
+            var gun = entities.SpawnAtPosition("WeaponPistolMk58", point);
+            var attempt = new AttemptShootEvent(victim, null);
+            entities.EventBus.RaiseLocalEvent(gun, ref attempt);
+            Assert.That(attempt.Cancelled, Is.True);
+            var barb = entities.SpawnAtPosition("WGBioBarb", point);
+            var impact = new ProjectileReflectAttemptEvent(barb, entities.GetComponent<ProjectileComponent>(barb), false);
+            entities.EventBus.RaiseLocalEvent(victim, ref impact);
+            Assert.That(impact.Cancelled, Is.True);
+            var trace = new WGShipShieldHitscanTraceEvent(gun, new HitscanRaycastFiredEvent
+            {
+                FromCoordinates = map.GridCoords,
+                ShotDirection = Vector2.UnitX,
+                Gun = gun,
+                HitEntities = new HashSet<EntityUid> { caster, victim },
+            });
+            entities.EventBus.RaiseEvent(EventSource.Local, ref trace);
+            Assert.That(trace.Trace.HitEntities, Is.EquivalentTo(new[] { caster }));
+
+            var boil = new WGBioBoilEvent { Performer = caster, Target = point };
+            entities.EventBus.RaiseLocalEvent(caster, boil);
+            var acid = new WGBioAcidEvent { Performer = caster, Target = point };
+            entities.EventBus.RaiseLocalEvent(caster, acid);
+            Assert.That(entities.GetComponent<WGBioSecretionComponent>(victim).Damage, Is.EqualTo(4));
+            Assert.That(entities.EntityQuery<WGBioSecretionComponent>().Single(e => e.Pool).Damage, Is.EqualTo(7));
+            Assert.That(entities.GetComponent<WGBioHostComponent>(caster).Reserve.Fuel, Is.Zero);
+        });
+        await pair.RunTicksSync(75);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.GetComponent<DamageableComponent>(victim).TotalDamage, Is.GreaterThan(FixedPoint2.Zero));
+            Assert.That(entities.GetComponent<WGBioSecretionComponent>(victim).Pulses, Is.InRange(1, 5));
+        });
+        await pair.RunTicksSync(360);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(swarm.Covered(victim), Is.False);
+            Assert.That(entities.HasComponent<WGBioSecretionComponent>(victim), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task MetabolismAndFieldRefills()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -74,7 +208,7 @@ public sealed class BioAugmentTest
             var host = entities.GetComponent<WGBioHostComponent>(mob);
             Assert.That(bio.Capture(mob), Is.EqualTo(state.Pack()));
             bio.Metabolize(mob, host);
-            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 25 * WGBioReserve.TickUnits));
+            Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity - 70 * WGBioReserve.TickUnits));
 
             state.Stages["WGHyperplasticMusculature"] = 3;
             state.Stages[eyes] = 2;
@@ -115,6 +249,81 @@ public sealed class BioAugmentTest
             Assert.That(host.Reserve.EmptyTicks, Is.Zero);
             entities.DeleteEntity(crate);
             entities.DeleteEntity(mob);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ActiveMutationsRespectFuelSuppressionAndStage()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var bio = server.System<WGBioAugmentSystem>();
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var mob = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var speed = entities.GetComponent<MovementSpeedModifierComponent>(mob);
+            var baseline = speed.CurrentSprintSpeed;
+            const string genes = "WGAdrenalGlands=3,WGCoagulantGlands=2,WGPulseSense=1";
+            bio.Restore(mob, "Bio:1200:0:0:0:" + genes);
+            var host = entities.GetComponent<WGBioHostComponent>(mob);
+            var surge = entities.GetComponent<InstantActionComponent>(host.Actions["WGAdrenalGlands"]);
+            Assert.That(surge.Event, Is.TypeOf<WGBioSurgeEvent>());
+            Assert.That(surge.UseDelay, Is.EqualTo(TimeSpan.FromSeconds(45)));
+            Assert.That(entities.GetComponent<InstantActionComponent>(host.Actions["WGCoagulantGlands"]).Event, Is.TypeOf<WGBioClotEvent>());
+            Assert.That(entities.GetComponent<InstantActionComponent>(host.Actions["WGPulseSense"]).Event, Is.TypeOf<WGBioSenseEvent>());
+
+            var rush = new WGBioSurgeEvent { Performer = mob };
+            entities.EventBus.RaiseLocalEvent(mob, rush);
+            Assert.That(rush.Handled, Is.True);
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline * 1.3f).Within(0.001f));
+            host.SurgeUntil = TimeSpan.FromTicks(1);
+            bio.Update(0f);
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline).Within(0.001f));
+
+            var clot = new WGBioClotEvent { Performer = mob };
+            entities.EventBus.RaiseLocalEvent(mob, clot);
+            Assert.That(clot.Handled, Is.False);
+            var torso = server.System<SharedBodySystem>().GetBodyChildren(mob)
+                .Single(part => part.Component.PartType == BodyPartType.Torso).Id;
+            server.System<WoundSystem>().CreateOrMergeWound(torso, "SlashWound", 20);
+            var wounds = server.System<WoundBleedingSystem>();
+            var rate = wounds.GetPartRate(torso);
+            Assert.That(rate, Is.GreaterThan(0));
+            entities.EventBus.RaiseLocalEvent(mob, clot);
+            Assert.That(clot.Handled, Is.True);
+            Assert.That(wounds.GetPartRate(torso), Is.LessThan(rate));
+
+            entities.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(4, 0)));
+            entities.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(8, 0)));
+            var dead = entities.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(1, 0)));
+            server.System<MobStateSystem>().ChangeMobState(dead, MobState.Dead);
+            var (count, nearest) = bio.FindPulses(mob, 6);
+            Assert.That(count, Is.EqualTo(1));
+            Assert.That(nearest.Length(), Is.EqualTo(4).Within(0.01f));
+            Assert.That(bio.FindPulses(mob, 10).Count, Is.EqualTo(2));
+            var scan = new WGBioSenseEvent { Performer = mob };
+            entities.EventBus.RaiseLocalEvent(mob, scan);
+            Assert.That(scan.Handled, Is.True);
+
+            entities.EventBus.RaiseLocalEvent(mob, new WGBioSurgeEvent { Performer = mob });
+            var pen = entities.SpawnEntity("WGBioSuppressant", map.GridCoords);
+            entities.EventBus.RaiseLocalEvent(pen, new UseInHandEvent(mob));
+            Assert.That(surge.Enabled, Is.False);
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline).Within(0.001f));
+            bio.Restore(mob, "Bio:0:0:0:0:" + genes);
+            Assert.That(surge.Enabled, Is.False);
+            var blocked = new WGBioSenseEvent { Performer = mob };
+            entities.EventBus.RaiseLocalEvent(mob, blocked);
+            Assert.That(blocked.Handled, Is.False);
+            Assert.That(server.System<BloodstreamSystem>().TryAddToChemicals(mob, new Solution("WGBlackGoo", 1)), Is.True);
+            Assert.That(surge.Enabled, Is.True);
+            entities.EventBus.RaiseLocalEvent(mob, new WGBioSurgeEvent { Performer = mob });
+            Assert.That(server.System<BloodstreamSystem>().TryModifyBloodLevel(mob, -10), Is.True);
+            Assert.That(surge.Enabled, Is.False);
+            Assert.That(speed.CurrentSprintSpeed, Is.EqualTo(baseline).Within(0.001f));
         });
         await pair.CleanReturnAsync();
     }

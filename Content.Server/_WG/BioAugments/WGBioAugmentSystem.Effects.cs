@@ -101,6 +101,7 @@ public sealed partial class WGBioAugmentSystem
         var status = EnsureComp<WGBioStatusComponent>(uid);
         status.Rate = host.Reserve.Rate(_proto);
         status.Muscle = Level(host, Muscle);
+        RefreshAbilities(host, status);
         status.Weak = status.Rate > 0 && host.Reserve is { EmptyTicks: >= 10, DormantTicks: 0 };
         status.State = host.Reserve.Pack();
         _speed.RefreshMovementSpeedModifiers(uid);
@@ -111,6 +112,7 @@ public sealed partial class WGBioAugmentSystem
     {
         var now = _time.CurTime;
         UpdateExposure(now);
+        UpdateSecretions(now);
         var query = EntityQueryEnumerator<WGBioHostComponent>();
         while (query.MoveNext(out var uid, out var host))
         {
@@ -120,6 +122,8 @@ public sealed partial class WGBioAugmentSystem
                 continue;
             }
 
+            if (host.SurgeUntil != TimeSpan.Zero && host.SurgeUntil <= now)
+                Refresh(uid, host);
             if (host.NextTick > now)
                 continue;
             host.NextTick += Interval;

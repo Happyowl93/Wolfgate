@@ -68,6 +68,11 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         WarnDepletion(ent, before, state.Fuel);
+        if (state.Fuel == 0)
+        {
+            Refresh(ent, host);
+            return;
+        }
         var status = Comp<WGBioStatusComponent>(ent);
         status.State = state.Pack();
         Dirty(ent, status);

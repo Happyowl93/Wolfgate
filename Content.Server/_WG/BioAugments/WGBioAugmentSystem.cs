@@ -29,6 +29,8 @@ public sealed partial class WGBioHostComponent : Component
 {
     public WGBioReserve Reserve = new();
     public int BleedRemainder;
+    public readonly Dictionary<string, EntityUid> Actions = new();
+    public TimeSpan SurgeUntil;
     public bool Sleeping;
     public TimeSpan NextTick;
     public float Shell;
@@ -60,6 +62,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         SubscribeLocalEvent<WGBioExposureComponent, FlashDurationMultiplierEvent>(OnExposureFlash);
         SubscribeLocalEvent<WGBioHostComponent, ExaminedEvent>(OnExamine);
         InitializeEffects();
+        InitializeAbilities();
     }
 
     private void OnExamine(Entity<WGBioHostComponent> ent, ref ExaminedEvent args)
@@ -153,6 +156,8 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         var host = EnsureComp<WGBioHostComponent>(uid);
         host.Reserve = state;
         host.BleedRemainder = 0;
+        host.SurgeUntil = TimeSpan.Zero;
+        GrantAbilities(uid, host);
         host.NextTick = _time.CurTime + Interval;
         RemComp<WGBioExposureComponent>(uid);
         Refresh(uid, host);

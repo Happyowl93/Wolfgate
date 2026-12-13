@@ -4,7 +4,7 @@ using Content.Shared.Movement.Systems;
 
 namespace Content.Shared._WG.BioAugments;
 
-/// <summary>Predict the host's hauling bonus and late rejection weakness.</summary>
+/// <summary>Predict muscle, adrenaline and late rejection effects on movement.</summary>
 public sealed class WGBioMovementSystem : EntitySystem
 {
     public override void Initialize()
@@ -21,7 +21,6 @@ public sealed class WGBioMovementSystem : EntitySystem
         else if (CompOrNull<PullerComponent>(ent)?.Pulling != null)
             factor *= 1f + ent.Comp.Muscle * 0.017f;
 
-        // Match S.P.E.E.D legs at stage III while walking stays at the normal pace.
-        args.ModifySpeed(factor, factor * (1f + ent.Comp.Muscle * 0.05f));
+        args.ModifySpeed(factor, factor * (1f + ent.Comp.Muscle * 0.05f + ent.Comp.Surge * 0.1f));
     }
 }

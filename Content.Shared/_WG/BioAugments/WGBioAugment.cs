@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.Actions;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -14,6 +15,8 @@ public sealed partial class WGBioAugmentPrototype : IPrototype
     [DataField(required: true)] public LocId Name;
     [DataField(required: true)] public LocId Description;
     [DataField(required: true)] public SpriteSpecifier Icon = default!;
+    /// <summary>Action per stage. The last entry also covers all further stages.</summary>
+    [DataField] public EntProtoId[] Actions = Array.Empty<EntProtoId>();
     [DataField] public int Fee = 25000;
     [DataField] public int[] Costs = { 30, 75, 150 };
     [DataField] public int[] Upkeep = { 5, 15, 40 };
@@ -116,16 +119,21 @@ public sealed class WGBioReserve
         return result;
     }
 
+    /// <summary>Remaining units rounded up for display, including the last fraction before rejection.</summary>
+    public float DisplayUnits => MathF.Ceiling(Fuel * 10f / Units) / 10f;
+
+    /// <summary>Current metabolic state for the HUD and character creator.</summary>
+    public string Condition() => Loc.GetString(DormantTicks > 0 ? "wg-bio-dormant" : Fuel == 0 ? "wg-bio-empty" :
+        Fuel < Capacity / 5 ? "wg-bio-low" : "wg-bio-stable", ("time", DormantTicks * 30));
+
     /// <summary>Time to depletion at the current unsuppressed rate.</summary>
     public string Status(IPrototypeManager proto, int? activeRate = null)
     {
         if (Stages.Count == 0)
             return Loc.GetString("wg-bio-none");
         var rate = activeRate ?? Rate(proto);
-        return Loc.GetString("wg-bio-status", ("fuel", MathF.Ceiling(Fuel * 10f / Units) / 10f),
-            ("rate", rate), ("minutes", rate > 0 ? Fuel / (2 * rate * TickUnits) : 0),
-            ("state", Loc.GetString(DormantTicks > 0 ? "wg-bio-dormant" : Fuel == 0 ? "wg-bio-empty" :
-                Fuel < Capacity / 5 ? "wg-bio-low" : "wg-bio-stable", ("time", DormantTicks * 30))));
+        return Loc.GetString("wg-bio-status", ("fuel", DisplayUnits), ("rate", rate),
+            ("minutes", rate > 0 ? Fuel / (2 * rate * TickUnits) : 0), ("state", Condition()));
     }
 }
 
@@ -136,6 +144,34 @@ public sealed partial class WGBioStatusComponent : Component
     [AutoNetworkedField] public string State = "";
     [AutoNetworkedField] public int Rate;
     [AutoNetworkedField] public int Muscle;
+    [AutoNetworkedField] public int Surge;
     [AutoNetworkedField] public bool Weak;
     public override bool SendOnlyToOwner => true;
 }
+
+/// <summary>Temporarily increase sprint speed.</summary>
+public sealed partial class WGBioSurgeEvent : InstantActionEvent;
+
+/// <summary>Slow bleeding across the body.</summary>
+public sealed partial class WGBioClotEvent : InstantActionEvent;
+
+/// <summary>Locate the nearest living pulse.</summary>
+public sealed partial class WGBioSenseEvent : InstantActionEvent;
+
+/// <summary>Activate spine glands.</summary>
+public sealed partial class WGBioSpinesEvent : WorldTargetActionEvent;
+
+/// <summary>Activate abducting tendril.</summary>
+public sealed partial class WGBioTendrilEvent : EntityTargetActionEvent;
+
+/// <summary>Activate symbiotic transfusion.</summary>
+public sealed partial class WGBioTransfusionEvent : EntityTargetActionEvent;
+
+/// <summary>Activate corrosive secretion.</summary>
+public sealed partial class WGBioAcidEvent : WorldTargetActionEvent;
+
+/// <summary>Activate amber shroud.</summary>
+public sealed partial class WGBioShroudEvent : WorldTargetActionEvent;
+
+/// <summary>Activate blood boil.</summary>
+public sealed partial class WGBioBoilEvent : WorldTargetActionEvent;

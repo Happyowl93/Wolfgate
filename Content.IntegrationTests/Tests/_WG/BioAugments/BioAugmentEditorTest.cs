@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Client._WG.Augments.UI;
+using Content.Client._WG.BioAugments;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Preferences;
@@ -19,6 +20,16 @@ public sealed class BioAugmentEditorTest
         parent.Children.SelectMany(child => new[] { child }.Concat(Children(child)));
 
     [Test]
+    public void CylinderDistinguishesEmptyAndFullFromPartialAmounts()
+    {
+        Assert.That(WGBioOverlay.FilledRows(0), Is.Zero);
+        Assert.That(WGBioOverlay.FilledRows(1), Is.EqualTo(1));
+        Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity / 2), Is.EqualTo(22));
+        Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity - 1), Is.EqualTo(43));
+        Assert.That(WGBioOverlay.FilledRows(WGBioReserve.Capacity), Is.EqualTo(44));
+    }
+
+    [Test]
     public async Task RefillPreviewAndCompatibility()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
@@ -33,12 +44,12 @@ public sealed class BioAugmentEditorTest
             var editor = new WGAugmentEditor();
             editor.SetProfile(profile);
             Assert.That(Children(editor).OfType<ProgressBar>().Single().Value, Is.Zero);
-            Assert.That(Children(editor).OfType<WGAugmentRowButton>().Count(), Is.EqualTo(6));
+            Assert.That(Children(editor).OfType<WGAugmentRowButton>().Count(), Is.EqualTo(15));
             Children(editor).OfType<WGAugmentDoll>().Single().Selected = (WGAugmentPlace) WGAugmentSlot.RightArm;
             var draft = profile.WithBioOrder(new(), 150);
             editor.SetProfile(draft);
             Assert.That(Children(editor).OfType<ProgressBar>().Single().Value, Is.EqualTo(WGBioReserve.Capacity));
-            Assert.That(Children(editor).OfType<WGAugmentIcon>().Count(), Is.EqualTo(6));
+            Assert.That(Children(editor).OfType<WGAugmentIcon>().Count(), Is.EqualTo(15));
             var order = WGBioOrder.Quote(draft, proto);
             Assert.That(order, Is.Not.Null);
             Assert.That(order!.Doses, Is.EqualTo(150));

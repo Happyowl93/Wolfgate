@@ -1,0 +1,153 @@
+using System.Linq;
+using System.Numerics;
+using Content.Server.Body.Components;
+using Content.Shared.Actions;
+using Content.Shared.Localizations;
+using Content.Shared.Mobs.Components;
+using Content.Shared._WG.BioAugments;
+
+namespace Content.Server._WG.BioAugments;
+
+public sealed partial class WGBioAugmentSystem
+{
+    [Dependency] private SharedActionsSystem _actions = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private const string Surge = "WGAdrenalGlands";
+    private const string Clot = "WGCoagulantGlands";
+    private const string Sense = "WGPulseSense";
+
+    private void InitializeAbilities()
+    {
+        SubscribeLocalEvent<WGBioHostComponent, WGBioSurgeEvent>(OnSurge);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioClotEvent>(OnClot);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioSenseEvent>(OnSense);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioSpinesEvent>(OnSpines);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioTendrilEvent>(OnTendril);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioTransfusionEvent>(OnTransfusion);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioAcidEvent>(OnAcid);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioShroudEvent>(OnShroud);
+        SubscribeLocalEvent<WGBioHostComponent, WGBioBoilEvent>(OnBoil);
+        SubscribeLocalEvent<WGBioHostComponent, ComponentShutdown>(OnHostShutdown);
+    }
+
+    /// <summary>Keep action entities through dormancy so cooldowns and hotbar slots survive.</summary>
+    private void GrantAbilities(EntityUid uid, WGBioHostComponent host)
+    {
+        foreach (var (id, action) in host.Actions.ToArray())
+        {
+            if (host.Reserve.Stages.ContainsKey(id) && Exists(action))
+                continue;
+
+            QueueDel(action);
+            host.Actions.Remove(id);
+        }
+
+        foreach (var (id, stage) in host.Reserve.Stages)
+        {
+            var actions = _proto.Index<WGBioAugmentPrototype>(id).Actions;
+            if (actions.Length == 0)
+                continue;
+
+            // Target range is read from the prototype on the client.
+            var prototype = actions[Math.Min(stage, actions.Length) - 1].Id;
+            if (host.Actions.TryGetValue(id, out var current))
+            {
+                if (MetaData(current).EntityPrototype?.ID == prototype)
+                    continue;
+
+                QueueDel(current);
+                host.Actions.Remove(id);
+            }
+
+            if (_actions.AddAction(uid, prototype) is { } added)
+                host.Actions[id] = added;
+        }
+    }
+
+    private void OnHostShutdown(Entity<WGBioHostComponent> ent, ref ComponentShutdown args)
+    {
+        foreach (var action in ent.Comp.Actions.Values)
+            QueueDel(action);
+    }
+
+    /// <summary>Empty or suppressed hosts lose access immediately, including a running sprint boost.</summary>
+    private void RefreshAbilities(WGBioHostComponent host, WGBioStatusComponent status)
+    {
+        var enabled = host.Reserve is { Fuel: > 0, DormantTicks: 0 };
+        foreach (var action in host.Actions.Values)
+            _actions.SetEnabled(action, enabled);
+        if (!enabled || host.SurgeUntil <= _time.CurTime)
+            host.SurgeUntil = TimeSpan.Zero;
+        status.Surge = host.SurgeUntil == TimeSpan.Zero ? 0 : Level(host, Surge);
+    }
+
+    private int ActiveStage(Entity<WGBioHostComponent> ent, string mutation) =>
+        ent.Comp.Sleeping || ent.Comp.Reserve.Fuel == 0 || !_mobs.IsAlive(ent)
+            ? 0 : Level(ent.Comp, mutation);
+
+    private void OnSurge(Entity<WGBioHostComponent> ent, ref WGBioSurgeEvent args)
+    {
+        if (args.Handled || ActiveStage(ent, Surge) == 0 || ent.Comp.SurgeUntil > _time.CurTime)
+            return;
+
+        args.Handled = true;
+        ent.Comp.SurgeUntil = _time.CurTime + TimeSpan.FromSeconds(6);
+        Refresh(ent, ent.Comp);
+        _popup.PopupEntity(Loc.GetString("wg-bio-surge-start"), ent, ent);
+    }
+
+    private void OnClot(Entity<WGBioHostComponent> ent, ref WGBioClotEvent args)
+    {
+        var stage = ActiveStage(ent, Clot);
+        if (args.Handled || stage == 0)
+            return;
+
+        args.Handled = _bleeding.ApplyReagentBleeding(ent, -0.5f * stage);
+        _popup.PopupEntity(Loc.GetString(args.Handled ? "wg-bio-clot-applied" : "wg-bio-clot-none"), ent, ent);
+    }
+
+    private void OnSense(Entity<WGBioHostComponent> ent, ref WGBioSenseEvent args)
+    {
+        var stage = ActiveStage(ent, Sense);
+        if (args.Handled || stage == 0)
+            return;
+
+        args.Handled = true;
+        var (count, nearest) = FindPulses(ent, 2 + 4 * stage);
+        var message = count == 0 ? Loc.GetString("wg-bio-sense-none")
+            : nearest.Length() < 0.5f ? Loc.GetString("wg-bio-sense-here", ("count", count))
+            : Loc.GetString("wg-bio-sense-found", ("count", count), ("distance", (int) MathF.Round(nearest.Length())),
+                ("direction", ContentLocalizationManager.FormatDirection(nearest.GetDir())));
+        _popup.PopupEntity(message, ent, ent);
+    }
+
+    /// <summary>Report only a count and the nearest bearing, including critical patients behind walls.</summary>
+    internal (int Count, Vector2 Nearest) FindPulses(EntityUid uid, float range)
+    {
+        var origin = _transform.GetMapCoordinates(uid);
+        var count = 0;
+        var nearest = Vector2.Zero;
+        var closest = range * range;
+        foreach (var target in _lookup.GetEntitiesInRange<MobStateComponent>(origin, range))
+        {
+            if (target.Owner == uid || !HasComp<BloodstreamComponent>(target.Owner)
+                || _mobs.IsDead(target.Owner) || _life.InArrest(target.Owner))
+                continue;
+
+            var offset = _transform.GetMapCoordinates(target.Owner).Position - origin.Position;
+            var distance = offset.LengthSquared();
+            if (distance > range * range)
+                continue;
+
+            count++;
+            if (distance <= closest)
+            {
+                closest = distance;
+                nearest = offset;
+            }
+        }
+        return (count, nearest);
+    }
+}

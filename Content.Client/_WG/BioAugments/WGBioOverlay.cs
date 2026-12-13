@@ -27,7 +27,7 @@ public sealed partial class WGBioOverlaySystem : EntitySystem
     }
 }
 
-/// <summary>Draw a fuel gauge and the minutes left at the current stage mix.</summary>
+/// <summary>Draw the local host's internal goo level in a graduated glass cylinder.</summary>
 public sealed partial class WGBioOverlay : Overlay
 {
     [Dependency] private IEntityManager _entities = default!;
@@ -35,10 +35,21 @@ public sealed partial class WGBioOverlay : Overlay
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IResourceCache _resources = default!;
 
+    private const int Bottom = 54;
+    private const int Height = 44;
+    private static readonly Color Panel = Color.FromHex("#10131EE0");
+    private static readonly Color Text = Color.FromHex("#E8EBF5");
+    private static readonly Color Detail = Color.FromHex("#BBC5D8");
     private readonly Font _font;
+    private readonly Texture _chamber;
+    private readonly Texture _liquid;
+    private readonly Texture _surface;
+    private readonly Texture _glass;
     private string _last = "";
-    private string _text = "";
-    private float _fill;
+    private string _level = "";
+    private string _remaining = "";
+    private string _condition = "";
+    private int _height;
     private int _rate;
     private Color _color;
 
@@ -48,28 +59,65 @@ public sealed partial class WGBioOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
         _font = new VectorFont(_resources.GetResource<FontResource>("/Fonts/RobotoMono/RobotoMono-Bold.ttf"), 10);
+        var rsi = _resources.GetResource<RSIResource>("/Textures/_WG/BioAugments/gauge.rsi").RSI;
+        _chamber = rsi["chamber"].Frame0;
+        _liquid = rsi["liquid"].Frame0;
+        _surface = rsi["surface"].Frame0;
+        _glass = rsi["glass"].Frame0;
+    }
+
+    /// <summary>Reserve one visible row for any remaining fuel and the last row for a full cylinder.</summary>
+    public static int FilledRows(int fuel) => fuel <= 0 ? 0 : fuel >= WGBioReserve.Capacity ? Height :
+        Math.Clamp((int) MathF.Round(Height * fuel / (float) WGBioReserve.Capacity), 1, Height - 1);
+
+    private void UpdateReading(WGBioStatusComponent status)
+    {
+        if (_last == status.State && _rate == status.Rate)
+            return;
+
+        _last = status.State;
+        _rate = status.Rate;
+        var state = WGBioReserve.Read(_last, _proto);
+        _height = FilledRows(state.Fuel);
+        _level = Loc.GetString("wg-bio-gauge-level", ("amount", state.DisplayUnits), ("capacity", WGBioReserve.MaxDoses));
+        _condition = state.Condition();
+        _remaining = state.DormantTicks > 0 || _rate <= 0 ? Loc.GetString("wg-bio-gauge-paused") :
+            Loc.GetString("wg-bio-gauge-time", ("rate", _rate), ("minutes", state.Fuel / (2 * _rate * WGBioReserve.TickUnits)));
+        _color = state.DormantTicks > 0 ? Color.LightBlue :
+            state.Fuel < WGBioReserve.Capacity / 5 ? Color.OrangeRed : Color.Aquamarine;
     }
 
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (!_entities.TryGetComponent<WGBioStatusComponent>(_player.LocalEntity, out var status) || status.State == "")
             return;
-        if (_last != status.State || _rate != status.Rate)
-        {
-            _last = status.State;
-            var state = WGBioReserve.Read(_last, _proto);
-            _rate = status.Rate;
-            _text = state.Status(_proto, _rate);
-            _fill = state.Fuel / (float) WGBioReserve.Capacity;
-            _color = state.DormantTicks > 0 ? Color.LightBlue : _fill < 0.2f ? Color.OrangeRed : Color.Aquamarine;
-        }
 
+        UpdateReading(status);
         var scale = (args.ViewportControl as Control)?.UIScale ?? 1f;
-        var pos = new Vector2(args.ViewportBounds.Left + 12 * scale, args.ViewportBounds.Top + 48 * scale);
+        var pos = new Vector2(args.ViewportBounds.Left + 10 * scale, args.ViewportBounds.Top + 48 * scale);
         var handle = args.ScreenHandle;
-        var width = handle.GetDimensions(_font, _text, scale).X;
-        handle.DrawRect(UIBox2.FromDimensions(pos, new Vector2(width + 12 * scale, 24 * scale)), Color.Black.WithAlpha(0.7f));
-        handle.DrawString(_font, pos + new Vector2(6, 2) * scale, _text, scale, _color);
-        handle.DrawRect(UIBox2.FromDimensions(pos + new Vector2(6, 20) * scale, new Vector2(width * _fill, 2 * scale)), _color);
+        var pixel = scale * 1.5f;
+        UIBox2 Region(int x, int y, int width, int height) =>
+            UIBox2.FromDimensions(pos + new Vector2(x, y) * pixel, new Vector2(width, height) * pixel);
+
+        var textPos = pos + new Vector2(47, 19) * scale;
+        var width = MathF.Max(handle.GetDimensions(_font, _level, scale).X,
+            MathF.Max(handle.GetDimensions(_font, _condition, scale).X, handle.GetDimensions(_font, _remaining, scale).X));
+        handle.DrawRect(UIBox2.FromDimensions(textPos - new Vector2(15, 5) * scale,
+            new Vector2(width + 23 * scale, 67 * scale)), Panel);
+        handle.DrawString(_font, textPos, _level, scale, Text);
+        handle.DrawString(_font, textPos + new Vector2(0, 20) * scale, _remaining, scale, Detail);
+        handle.DrawString(_font, textPos + new Vector2(0, 40) * scale, _condition, scale, _color);
+
+        var cylinder = Region(0, 0, 32, 64);
+        handle.DrawTextureRect(_chamber, cylinder);
+        if (_height > 0)
+        {
+            var top = Bottom - _height;
+            handle.DrawTextureRectRegion(_liquid, Region(8, top, 16, _height), new UIBox2(8, top, 24, Bottom));
+            handle.DrawTextureRectRegion(_surface, Region(8, top - 2, 16, 5), new UIBox2(8, 0, 24, 5));
+        }
+        handle.DrawTextureRect(_glass, cylinder);
+        handle.DrawRect(Region(13, 58, 6, 2), _color);
     }
 }
