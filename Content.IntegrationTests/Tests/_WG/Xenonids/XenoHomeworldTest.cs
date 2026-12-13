@@ -148,7 +148,7 @@ public sealed class XenoHomeworldTest
         await server.WaitAssertion(() =>
         {
             var heart = server.System<WGHiveHeartSystem>();
-            Assert.That(heart.GetMultiplier(near), Is.GreaterThan(1.9f), "A hiveless core should double regen beside it.");
+            Assert.That(heart.GetMultiplier(near), Is.InRange(1.45f, 1.5f), "Within one tile of the core.");
             Assert.That(heart.GetMultiplier(far), Is.EqualTo(1f), "The bonus should fade out with distance.");
             Assert.That(heart.GetMultiplier(rival), Is.EqualTo(1f), "Another hive's pylon shouldn't help.");
         });
@@ -206,7 +206,7 @@ public sealed class XenoHomeworldTest
         {
             Assert.That(Count(entMan, "HiveCoreXeno"), Is.Zero, "The core should be destroyed.");
             Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(1));
-            Assert.That(Count(entMan, "ChitinChunk"), Is.InRange(1, 2));
+            Assert.That(Count(entMan, "WGXenoChitinChunk"), Is.InRange(1, 2));
         });
 
         await pair.CleanReturnAsync();
@@ -355,7 +355,7 @@ public sealed class XenoHomeworldTest
             server.System<DamageableSystem>().TryChangeDamage(core, damage, true);
             Assert.That(Count(entMan, "WGHiveCoreXenoWild"), Is.Zero, "The core should be destroyed.");
             Assert.That(Count(entMan, "WGXenoRoyalJellyJar"), Is.EqualTo(5), "A level 3 core leaves 2 + 3 jars.");
-            Assert.That(Count(entMan, "ChitinChunk"), Is.EqualTo(4), "A level 3 core leaves 1 + 3 chitin.");
+            Assert.That(Count(entMan, "WGXenoChitinChunk"), Is.EqualTo(4), "A level 3 core leaves 1 + 3 chitin.");
         });
 
         await pair.CleanReturnAsync();
@@ -372,7 +372,7 @@ public sealed class XenoHomeworldTest
         await server.WaitAssertion(() =>
         {
             int Chitin(EntityUid uid) => entMan.TryGetComponent<ButcherableComponent>(uid, out var butcher)
-                ? butcher.SpawnedEntities.Where(e => e.PrototypeId == "ChitinChunk").Sum(e => e.Amount)
+                ? butcher.SpawnedEntities.Where(e => e.PrototypeId == "WGXenoChitinChunk").Sum(e => e.Amount)
                 : 0;
 
             var runner = entMan.SpawnEntity("CMXenoRunner", map.GridCoords);
@@ -443,7 +443,7 @@ public sealed class XenoHomeworldTest
             Assert.That(offer, Is.Not.Null);
             Assert.That(offer!.Quarry, Is.EqualTo(core));
             Assert.That(offer.Count, Is.EqualTo(8), "A level 3 hive is worth 2 per level and 2 for its core.");
-            Assert.That(offer.Reward, Is.InRange(120000 + 160000, 140000 + 160000), "Off the worlds there is no hazard pay.");
+            Assert.That(offer.Reward, Is.InRange(150000 + 192000, 165000 + 192000), "Off the worlds there is no hazard pay.");
             Assert.That(contracts.PostOffer("WGContractMarshalsHivePurge"), Is.Null, "A hive is bound to one hunt at a time.");
             Assert.That(contracts.PostOffer("WGContractMarshalsHiveBounty"), Is.Null, "A hive without players gets no bounty.");
         });
