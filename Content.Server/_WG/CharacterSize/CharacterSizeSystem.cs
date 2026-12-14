@@ -58,10 +58,8 @@ public sealed partial class CharacterSizeSystem : EntitySystem
         if (LifeStage(uid) < EntityLifeStage.Initialized || !TryComp<HumanoidAppearanceComponent>(uid, out var appearance))
             return;
 
-        // The server knows the actual canvas only after the saved body has loaded.
-        var frame = rig == null
-            ? CharacterFrame.Standard(appearance.MarkingSet.GetForwardEnumerator())
-            : new CharacterFrame(rig.Canvas, rig.Canvas);
+        var body = rig == null ? BodyMeasurements.Standard : BodyRigSize.Snapshot(rig);
+        var frame = rig == null ? CharacterFrame.Standard(appearance.MarkingSet.GetForwardEnumerator()) : body.Frame;
         var scale = CharacterScale.Clamp(appearance.Width, appearance.Height, frame);
         if ((appearance.Width, appearance.Height) != scale)
         {
@@ -72,7 +70,7 @@ public sealed partial class CharacterSizeSystem : EntitySystem
         }
 
         var metrics = _cfg.GetCVar(BodyRigCVars.ShapeStats)
-            ? (rig == null ? BodyMeasurements.Standard : BodyRigSize.Dimensions(rig)).Scale(scale)
+            ? body.Scale(scale)
             : CharacterSizeMetrics.Standard;
         Apply(uid, metrics, rig != null);
     }

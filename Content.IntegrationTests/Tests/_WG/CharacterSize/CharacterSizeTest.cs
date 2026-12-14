@@ -157,7 +157,13 @@ public sealed class CharacterSizeTest : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var rig = new BodyRigData { Canvas = 64, Measurements = BodyMeasurements.Standard };
-            SEntMan.System<CharacterSizeSystem>().Fit(SPlayer, rig);
+            var system = SEntMan.System<CharacterSizeSystem>();
+            system.Fit(SPlayer, rig);
+            Assert.That(SEntMan.GetComponent<HumanoidAppearanceComponent>(SPlayer).Height, Is.EqualTo(2f));
+            Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(SPlayer).Area, Is.EqualTo(4f));
+
+            rig.Measurements = BodyMeasurements.Standard with { Frame = new CharacterFrame(64, 64) };
+            system.Fit(SPlayer, rig);
         });
         await RunTicks(10);
         await Client.WaitAssertion(() =>
