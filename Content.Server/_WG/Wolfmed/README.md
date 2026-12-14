@@ -9,6 +9,9 @@ and the mob-state thresholds, the health alert, the damage overlay, health bars,
 all read those wounds instead of the flat damage total. NPCs re-roll the part they aim at every second from their
 `TargetingComponent` odds (`WolfmedNpcAimSystem`); without it every mob only ever hit the torso.
 
+In the Medical guide, Health Bars and Crew Monitoring uses `WolfmedMeterEmbed` to show all ten
+conditions with the same renderer as the HUD and crew monitor.
+
 The health bar and vitals-enabled crew sensors show remaining function. A down arrow means conscious but down,
 a Z means a timed faint and a cross means an unconscious patient with no predictable wake time. On a chassis,
 a lightning bolt means rebooting and a power symbol means offline. The HUD pulses the side lights on a timed
@@ -371,6 +374,7 @@ Skipped ("dirty-disposed").
 - [`Content.Client/_WG/Wolfmed/Effects/WolfmedGoreEffectSystem.cs`](../../../Content.Client/_WG/Wolfmed/Effects/WolfmedGoreEffectSystem.cs)
 - [`Content.Client/_WG/Wolfmed/Examine/ExamineSystem.WolfmedLook.cs`](../../../Content.Client/_WG/Wolfmed/Examine/ExamineSystem.WolfmedLook.cs)
 - [`Content.Client/_WG/Wolfmed/Examine/WolfmedLookControls.cs`](../../../Content.Client/_WG/Wolfmed/Examine/WolfmedLookControls.cs)
+- [`Content.Client/_WG/Wolfmed/Guidebook/WolfmedMeterEmbed.cs`](../../../Content.Client/_WG/Wolfmed/Guidebook/WolfmedMeterEmbed.cs)
 - [`Content.Client/_WG/Wolfmed/Life/WolfmedChoiceEui.cs`](../../../Content.Client/_WG/Wolfmed/Life/WolfmedChoiceEui.cs)
 - [`Content.Client/_WG/Wolfmed/Life/WolfmedChoiceWindow.cs`](../../../Content.Client/_WG/Wolfmed/Life/WolfmedChoiceWindow.cs)
 - [`Content.Client/_WG/Wolfmed/Medical/CrewMonitoringWindow.Wolfmed.cs`](../../../Content.Client/_WG/Wolfmed/Medical/CrewMonitoringWindow.Wolfmed.cs)
@@ -508,6 +512,7 @@ Skipped ("dirty-disposed").
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMechanicalWoundTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMechanicalWoundTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalLoopPassTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalLoopPassTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalPatchTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMedicalPatchTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMeterGuideTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMeterGuideTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMissingFootTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMissingFootTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMultiToolSurgeryTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedMultiToolSurgeryTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedNaniteDronesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Wolfmed/WolfmedNaniteDronesTest.cs)
@@ -935,6 +940,7 @@ Skipped ("dirty-disposed").
 ### Guidebook
 
 - [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Autodoc.xml)
+- [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/HealthBars.xml)
 - [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/Wounds.xml)
 - [`Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.xml`](../../../Resources/ServerInfo/_WG/Wolfmed/Guidebook/Medical/WoundTreatment.xml)
 
@@ -2301,6 +2307,7 @@ Skipped ("dirty-disposed").
   - replacement synth organs
   - AUTODOC: the four program disks, behind the same research as the rest of medbay.
 - [`Resources/Prototypes/Guidebook/medical.yml`](../../../Resources/Prototypes/Guidebook/medical.yml)
+  - visual key for HUD and crew monitor readings
   - PROTO L (WP12-10) - wounds guidebook entries
   - AUTODOC
 - [`Resources/Prototypes/Nyanotrasen/Entities/Clothing/Head/hats.yml`](../../../Resources/Prototypes/Nyanotrasen/Entities/Clothing/Head/hats.yml): P6, P3-D6: locational armour coverage
