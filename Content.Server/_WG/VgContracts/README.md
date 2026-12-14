@@ -113,7 +113,7 @@ PDA state is empty because a normal screen update can be visible to nearby playe
   - keep signed contracts covered until the bank releases their holds
   - reserved funds remain in the account
   - reject overflowing credits and concurrent balance changes
-- [`Content.Server/Preferences/Managers/IServerPreferencesManager.cs`](../../Preferences/Managers/IServerPreferencesManager.cs): mirror committed balances without a second profile write
+- [`Content.Server/Preferences/Managers/IServerPreferencesManager.cs`](../../Preferences/Managers/IServerPreferencesManager.cs): declare payment methods in the contract module
 - [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs)
   - serialize character edits with a pending contract payment
   - a live contract stays with its original profile slot

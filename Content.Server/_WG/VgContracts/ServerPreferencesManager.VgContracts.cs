@@ -6,6 +6,12 @@ using Robust.Shared.Network;
 
 namespace Content.Server.Preferences.Managers;
 
+public partial interface IServerPreferencesManager
+{
+    /// <summary>Mirror a committed transfer without saving the profile a second time.</summary>
+    void ApplyViperBalance(WGVgPayment payment);
+}
+
 public sealed partial class ServerPreferencesManager
 {
     private async Task WaitForViperPayment(NetUserId user)

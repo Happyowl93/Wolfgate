@@ -7,7 +7,7 @@ using Robust.Shared.Player;
 
 namespace Content.Server.Preferences.Managers
 {
-    public interface IServerPreferencesManager
+    public partial interface IServerPreferencesManager // WOLFGATE(VgContracts): declare payment methods in the contract module
     {
         void Init();
 
@@ -22,7 +22,6 @@ namespace Content.Server.Preferences.Managers
         bool HavePreferencesLoaded(ICommonSession session);
         Task RefreshPreferencesAsync(ICommonSession session, CancellationToken cancel);
         void ResendPreferences(NetUserId userId); // WOLFGATE(Feedback): push a server-side change such as the bank balance to the client
-        void ApplyViperBalance(Content.Server.Database.WGVgPayment payment); // WOLFGATE(VgContracts): mirror committed balances without a second profile write
         Task SetProfile(NetUserId userId, int slot, ICharacterProfile profile,
             bool authoritative = true); // Mono
     }
