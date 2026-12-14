@@ -193,6 +193,10 @@ public static class WolfmedCauses
     /// <summary>A faint has a wake timer. M3 adds the head blow.</summary>
     public static bool IsFaint(WolfmedCause cause) => cause is WolfmedCause.PainFaint or WolfmedCause.HeadBlow;
 
+    /// <summary>A faint can end on its own only if every other blocker is also timed.</summary>
+    public static bool IsUnblockedFaint(WolfmedCause cause, WolfmedCauseFlags blockers) =>
+        IsFaint(cause) && (blockers & ~(WolfmedCauseFlags.PainFaint | WolfmedCauseFlags.HeadBlow)) == 0;
+
     /// <summary>M4 (OD16): the cause prototype a heartless species' arrest reads instead of Arrest's.</summary>
     public const string CirculatoryCollapse = "CirculatoryCollapse";
 

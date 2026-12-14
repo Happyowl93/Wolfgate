@@ -112,12 +112,10 @@ public sealed partial class WolfmedConsciousnessComponent : Component
     public string? Words;
 
     /// <summary>M1a: the input that sets the current state (plan §5.1). None while Up.</summary>
-    [AutoNetworkedField]
-    public WolfmedCause Cause = WolfmedCause.None;
+    public WolfmedCause Cause => Reading.Cause;
 
     /// <summary>M1a: the sub-source behind <see cref="Cause"/>: the hypoxia drain, arrest trigger or shutdown reason.</summary>
-    [AutoNetworkedField]
-    public WolfmedCauseSource CauseSource = WolfmedCauseSource.None;
+    public WolfmedCauseSource CauseSource => Reading.Source;
 
     /// <summary>M1a: every other input that meets the current state's line and so also holds the body.</summary>
     [AutoNetworkedField]

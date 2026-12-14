@@ -33,12 +33,10 @@ public readonly record struct WolfmedReading(
     {
         // Zero belongs to loss of function, even when an upright patient has less than half a percent left.
         var reserve = (byte) Math.Clamp(MathF.Round(100f * (1f - load)), 1f, 100f);
-        var timed = WolfmedCauses.IsFaint(cause) &&
-                    (blockers & ~(WolfmedCauseFlags.HeadBlow | WolfmedCauseFlags.PainFaint)) == 0;
         var condition = state switch
         {
             _ when dying => WolfmedCondition.Dying,
-            WolfmedConsciousness.Unconscious when timed => mechanical
+            WolfmedConsciousness.Unconscious when WolfmedCauses.IsUnblockedFaint(cause, blockers) => mechanical
                 ? WolfmedCondition.Rebooting : WolfmedCondition.KnockedOut,
             WolfmedConsciousness.Unconscious when mechanical => WolfmedCondition.Offline,
             WolfmedConsciousness.Unconscious => WolfmedCondition.Incapacitated,

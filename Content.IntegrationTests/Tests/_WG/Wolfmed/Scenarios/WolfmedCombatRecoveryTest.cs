@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Content.Client._WG.Wolfmed.Overlays;
 using Content.Server._WG.Synthetics;
@@ -12,12 +11,12 @@ using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Reagents;
 using Content.Shared.Body.Part;
 using Content.Shared.Damage;
-using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Medical.SuitSensor;
 using Content.Shared.Mobs.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 
@@ -25,16 +24,22 @@ namespace Content.IntegrationTests.Tests._WG.Wolfmed.Scenarios;
 [TestFixture, TestOf(typeof(WolfmedConsciousnessSystem))]
 public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
 {
-    [TestCase("MobHuman", "WGWolfmedGunshotWound", WolfmedCondition.Incapacitated)]
-    [TestCase("MobIPC", "WGWolfmedDentWound", WolfmedCondition.Offline)]
-    [TestCase("MobSynth", "WGWolfmedDentWound", WolfmedCondition.Offline)]
-    public async Task SevereInjuryRequiresTreatment(string species, string injury, WolfmedCondition expected)
+    private async Task WithPatient(string species, Action<WolfmedScenario, EntityUid, EntityCoordinates> check)
     {
         var map = await CreateTestMap();
         await Server.WaitAssertion(() =>
         {
-            var s = new WolfmedScenario(SEntMan);
-            var body = SEntMan.SpawnAtPosition(species, map.GridCoords);
+            var scenario = new WolfmedScenario(SEntMan);
+            check(scenario, SEntMan.SpawnAtPosition(species, map.GridCoords), map.GridCoords);
+        });
+    }
+
+    [TestCase("MobHuman", "WGWolfmedGunshotWound", WolfmedCondition.Incapacitated)]
+    [TestCase("MobIPC", "WGWolfmedDentWound", WolfmedCondition.Offline)]
+    [TestCase("MobSynth", "WGWolfmedDentWound", WolfmedCondition.Offline)]
+    public Task SevereInjuryRequiresTreatment(string species, string injury, WolfmedCondition expected) =>
+        WithPatient(species, (s, body, _) =>
+        {
             var wounds = SEntMan.System<WoundSystem>();
             var vitals = s.Vitals(body);
             var torso = wounds.CreateOrMergeWound(s.Part(body, BodyPartType.Torso), injury, 110);
@@ -60,16 +65,11 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             Assert.That(s.State(body), Is.Not.EqualTo(WolfmedConsciousness.Unconscious));
             Assert.That(SEntMan.HasComponent<WolfmedRecoveringComponent>(body), Is.True);
         });
-    }
 
     [Test]
-    public async Task WorseWoundCannotWakePatient()
-    {
-        var map = await CreateTestMap();
-        await Server.WaitAssertion(() =>
+    public Task WorseWoundCannotWakePatient() =>
+        WithPatient("MobHuman", (s, body, _) =>
         {
-            var s = new WolfmedScenario(SEntMan);
-            var body = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
             var torso = s.Part(body, BodyPartType.Torso);
             var wounds = SEntMan.System<WoundSystem>();
             Assert.That(wounds.CreateOrMergeWound(torso, "BluntWound", 200), Is.Not.Null);
@@ -86,17 +86,12 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             s.Consciousness.Refresh(body);
             Assert.That(s.Vitals(body).TraumaLocked, Is.False);
         });
-    }
 
     [Test]
-    public async Task ArmorAndAnalgesicCannotPreventPainDown()
-    {
-        var map = await CreateTestMap();
-        await Server.WaitAssertion(() =>
+    public Task ArmorAndAnalgesicCannotPreventPainDown() =>
+        WithPatient("MobHuman", (s, body, coords) =>
         {
-            var s = new WolfmedScenario(SEntMan);
-            var body = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
-            var suit = SEntMan.SpawnAtPosition("ClothingOuterHardsuitUsspM10", map.GridCoords);
+            var suit = SEntMan.SpawnAtPosition("ClothingOuterHardsuitUsspM10", coords);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(body, suit, "outerClothing", force: true));
             var pain = SEntMan.System<PainSystem>();
             SEntMan.System<WolfmedPainReliefSystem>().AddDose(body, "weak", WolfmedPainReliefTier.Weak,
@@ -107,17 +102,12 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             Assert.That(s.State(body), Is.EqualTo(WolfmedConsciousness.Downed));
             Assert.That(s.Vitals(body).Reading.Reserve, Is.Zero);
         });
-    }
 
     /// <summary>Isolation mutes pain but cannot conceal a broken chassis from the structural check.</summary>
     [Test]
-    public async Task IsolatedLimbStillCounts()
-    {
-        var map = await CreateTestMap();
-        await Server.WaitAssertion(() =>
+    public Task IsolatedLimbStillCounts() =>
+        WithPatient("MobIPC", (s, body, _) =>
         {
-            var s = new WolfmedScenario(SEntMan);
-            var body = SEntMan.SpawnAtPosition("MobIPC", map.GridCoords);
             var arm = s.Part(body, BodyPartType.Arm, BodyPartSymmetry.Left);
             var wounds = SEntMan.System<WoundSystem>();
             Assert.That(wounds.CreateOrMergeWound(arm, "WGWolfmedDentWound", 80), Is.Not.Null);
@@ -128,7 +118,6 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             s.Consciousness.Refresh(body);
             Assert.That(s.Vitals(body).Trauma, Is.EqualTo(before).Within(0.001f));
         });
-    }
 
     /// <summary>A worn frame takes longer to boot after each overload and eventually needs repair.</summary>
     [Test]
@@ -203,14 +192,30 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
     }
 
     [Test]
-    public async Task SensorModesRoundTrip()
-    {
-        var map = await CreateTestMap();
-        await Server.WaitAssertion(() =>
+    public Task BlockerHidesWakeTimerUntilCleared() =>
+        WithPatient("MobHuman", (s, body, _) =>
         {
-            var s = new WolfmedScenario(SEntMan);
-            var body = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
-            var uniform = SEntMan.SpawnAtPosition("ClothingUniformJumpsuitColorGrey", map.GridCoords);
+            Assert.That(s.Consciousness.StartHeadBlow(body), Is.True);
+            var vitals = s.Vitals(body);
+            var window = s.Consciousness.GetWakeWindow(body);
+            Assert.That(window, Is.Not.Null);
+
+            // Within the release band, the extra pressure blocks waking without replacing the primary cause.
+            s.Consciousness.SetExternalPressure(body, "test", 0.95f);
+            Assert.That(vitals.Cause, Is.EqualTo(WolfmedCause.HeadBlow));
+            Assert.That(vitals.Reading.Condition, Is.EqualTo(WolfmedCondition.Incapacitated));
+            Assert.That(s.Consciousness.GetWakeWindow(body), Is.Null);
+
+            s.Consciousness.SetExternalPressure(body, "test", 0f);
+            Assert.That(vitals.Reading.Condition, Is.EqualTo(WolfmedCondition.KnockedOut));
+            Assert.That(s.Consciousness.GetWakeWindow(body), Is.EqualTo(window));
+        });
+
+    [Test]
+    public Task SensorModesRoundTrip() =>
+        WithPatient("MobHuman", (s, body, coords) =>
+        {
+            var uniform = SEntMan.SpawnAtPosition("ClothingUniformJumpsuitColorGrey", coords);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(body, uniform, "jumpsuit", force: true));
             var sensor = SEntMan.GetComponent<SuitSensorComponent>(uniform);
             var sensors = SEntMan.System<SuitSensorSystem>();
@@ -243,7 +248,6 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
                 }
             }
         });
-    }
 
     /// <summary>Every state has a distinct silhouette, even with color removed.</summary>
     [Test]
@@ -301,43 +305,38 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
         EntityUid untreated = default;
         await Server.WaitAssertion(() =>
         {
-            s.SetAir(map.MapUid, true);
             s.KeepGrid(map.Grid);
-            if (exposure == "Blunt")
+            EntityUid Spawn(string species, string armor, string label)
             {
-                EntityUid SpawnControl(string label)
-                {
-                    var body = SEntMan.SpawnAtPosition("MobSynth", map.GridCoords);
-                    var suit = SEntMan.SpawnAtPosition(military, map.GridCoords);
-                    Assert.That(SEntMan.System<InventorySystem>().TryEquip(body, suit, "outerClothing", force: true));
-                    cases.Add(body, new Sample($"Blunt MobSynth M10 {label}"));
-                    return body;
-                }
-
-                refilled = SpawnControl("fluid control");
-                extraHit = SpawnControl("extra impact");
-            }
-
-            foreach (var species in new[] { "MobHuman", "MobIPC", "MobSynth" })
-            foreach (var armor in new[] { "", "ClothingOuterHardsuitEngineering", military })
-            foreach (var tier in species == "MobHuman"
-                         ? new[] { WolfmedPainReliefTier.None, WolfmedPainReliefTier.Strong, WolfmedPainReliefTier.Emergency }
-                         : new[] { WolfmedPainReliefTier.None })
-            {
-                if (tier != WolfmedPainReliefTier.None && exposure != "Blunt")
-                    continue;
-
                 var body = SEntMan.SpawnAtPosition(species, map.GridCoords);
-                if (species == "MobSynth" && armor == military)
-                    untreated = body;
-                cases.Add(body, new Sample($"{exposure} {species} {armor} {tier}"));
+                cases.Add(body, new Sample($"{exposure} {species} {armor} {label}"));
                 if (armor != "")
                 {
                     var suit = SEntMan.SpawnAtPosition(armor, map.GridCoords);
                     Assert.That(SEntMan.System<InventorySystem>().TryEquip(body, suit, "outerClothing", force: true));
                 }
-                if (tier != WolfmedPainReliefTier.None)
-                    SEntMan.System<WolfmedPainReliefSystem>().AddDose(body, "benchmark", tier,
+                return body;
+            }
+
+            if (exposure == "Blunt")
+            {
+                refilled = Spawn("MobSynth", military, "fluid control");
+                extraHit = Spawn("MobSynth", military, "extra impact");
+            }
+
+            foreach (var species in new[] { "MobHuman", "MobIPC", "MobSynth" })
+            foreach (var armor in new[] { "", "ClothingOuterHardsuitEngineering", military })
+            {
+                var body = Spawn(species, armor, "None");
+                if (species == "MobSynth" && armor == military)
+                    untreated = body;
+
+                if (species != "MobHuman" || exposure != "Blunt")
+                    continue;
+
+                var relief = SEntMan.System<WolfmedPainReliefSystem>();
+                foreach (var tier in new[] { WolfmedPainReliefTier.Strong, WolfmedPainReliefTier.Emergency })
+                    relief.AddDose(Spawn(species, armor, tier.ToString()), "benchmark", tier,
                         tier == WolfmedPainReliefTier.Strong ? 55 : 0, TimeSpan.FromSeconds(15), 0);
             }
         });
@@ -367,20 +366,11 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
                         s.SetBlood(body, 1f);
 
                     var vitals = s.Vitals(body);
-                    if (second is 1 or 13 or 41 or 72)
+                    if (second == 13)
                     {
                         var torso = s.Part(body, BodyPartType.Torso);
-                        var wounds = SEntMan.System<WoundSystem>().GetWounds((torso, SEntMan.GetComponent<WoundableComponent>(torso)));
-                        var findings = string.Join(",", wounds.Select(w => $"{w.Comp.Prototype.Id}={w.Comp.Severity}"));
-                        if (second == 13)
-                        {
-                            sample.Damage = SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage.Float();
-                            sample.Reserve = vitals.Reading.Reserve;
-                        }
-                        sample.Trace.Add($"{sample.Name} t={second} {vitals.Reading.Condition}/{vitals.Cause} " +
-                            $"damage={SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage} " +
-                            $"pain={s.Consciousness.GetUncappedPain(body):F1} load={vitals.Trauma:F3} " +
-                            $"fluid={vitals.BloodFraction:F3} core={s.Life.GetBrainActivity(body):F3} {findings}");
+                        sample.Damage = SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage.Float();
+                        sample.Reserve = vitals.Reading.Reserve;
                     }
                     if (vitals.State != WolfmedConsciousness.Up)
                         sample.Down ??= second;
@@ -396,8 +386,6 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
 
         foreach (var sample in cases.Values)
         {
-            foreach (var line in sample.Trace)
-                TestContext.Out.WriteLine(line);
             TestContext.Out.WriteLine($"{sample.Name} down={sample.Down} trauma={sample.Incapacitated} " +
                                       $"arrest={sample.Arrest} dead={sample.Dead} up={sample.Recovered}");
         }
@@ -425,7 +413,6 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
     private sealed class Sample(string name)
     {
         public readonly string Name = name;
-        public readonly List<string> Trace = new();
         public float Damage;
         public byte Reserve;
         public int? Down, Incapacitated, Arrest, Dead, Recovered;

@@ -193,8 +193,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
 
         if (_mobState.IsDead(body))
         {
-            Apply(body, WolfmedConsciousness.Unconscious, 1f, false, WolfmedCause.None, WolfmedCauseSource.None,
-                WolfmedCauseFlags.None);
+            ApplyDeath(body);
             return;
         }
 
@@ -278,11 +277,6 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
                     cause == WolfmedCause.Shutdown && source is WolfmedCauseSource.Pump or WolfmedCauseSource.Fluid;
         var reading = WolfmedReading.Measure(target, cause, blockers, load, mechanical, dying,
             body.Comp.ManualRebootUntil > _timing.CurTime, source);
-        if (body.Comp.Reading != reading)
-        {
-            body.Comp.Reading = reading;
-            Dirty(body);
-        }
 
         UpdateRecovery(body, target, mechanical);
         var watching = body.Comp.Trauma > 0f || body.Comp.RecoveryUntil > _timing.CurTime ||
@@ -294,7 +288,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
         // Unconscious. faintLevel is summed pain against the faint line, the only thing that deepens a Downed
         // body's view as its pain climbs towards a faint.
         var depth = Depth(target, downLevel, MathF.Max(outLevel, faintLevel), body.Comp);
-        Apply(body, target, depth, watching, cause, source, blockers);
+        Apply(body, target, depth, watching, reading, blockers);
         AnnounceWake(body, mechanical);
     }
 
@@ -422,22 +416,29 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
         };
     }
 
+    private void ApplyDeath(Entity<WolfmedConsciousnessComponent> body) =>
+        Apply(body, WolfmedConsciousness.Unconscious, 1f, false,
+            new WolfmedReading(WolfmedCondition.Dead, 0), WolfmedCauseFlags.None);
+
     private void Apply(Entity<WolfmedConsciousnessComponent> body, WolfmedConsciousness state, float depth,
-        bool watching, WolfmedCause cause, WolfmedCauseSource source, WolfmedCauseFlags blockers)
+        bool watching, WolfmedReading reading, WolfmedCauseFlags blockers)
     {
+        var cause = reading.Cause;
         var was = body.Comp.State;
         var oldCause = body.Comp.Cause;
         var oldBlockers = body.Comp.Blockers;
         body.Comp.WasUp |= state == WolfmedConsciousness.Up;
         body.Comp.Watching = watching;
 
-        if (body.Comp.State != state || MathF.Abs(body.Comp.Depth - depth) >= 0.005f ||
-            body.Comp.Cause != cause || body.Comp.CauseSource != source || body.Comp.Blockers != blockers)
+        var changed = was != state || oldCause != cause || oldBlockers != blockers;
+        // A reserve-only update still respects the dying view's depth tolerance.
+        var updateDepth = changed || body.Comp.CauseSource != reading.Source || MathF.Abs(body.Comp.Depth - depth) >= 0.005f;
+        if (updateDepth || body.Comp.Reading != reading)
         {
             body.Comp.State = state;
-            body.Comp.Depth = depth;
-            body.Comp.Cause = cause;
-            body.Comp.CauseSource = source;
+            if (updateDepth)
+                body.Comp.Depth = depth;
+            body.Comp.Reading = reading;
             body.Comp.Blockers = blockers;
             Dirty(body);
         }
@@ -475,7 +476,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
                 _mobState.ChangeMobState(body, mobState);
         }
 
-        if (was != state || oldCause != cause || oldBlockers != blockers)
+        if (changed)
         {
             var ev = new WolfmedConsciousnessChangedEvent(was, state, oldCause, cause, oldBlockers, blockers);
             RaiseLocalEvent(body, ref ev);
@@ -579,15 +580,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
         comp.PainFaintStart = now;
         comp.FaintTraumaBaseline = comp.Trauma;
         comp.PainFaintBaseline = summed;
-        var duration = mechanical ? _rebootSeconds : _faintSeconds;
-        if (mechanical && comp.Trauma >= 0.25f)
-        {
-            comp.Overloads = Math.Min(3, comp.Overloads + 1);
-            duration += 8f * MathF.Min(1f, comp.Trauma) + 4f * (comp.Overloads - 1);
-            if (comp.Overloads >= 3 && comp.Trauma >= 0.65f)
-                comp.TraumaLocked = true;
-        }
-
+        var duration = mechanical ? StartReboot(comp) : _faintSeconds;
         comp.FaintExtended = false;
         comp.PainFaintUntil = now + TimeSpan.FromSeconds(MathF.Max(0f, duration));
         comp.PainFaintArmed = false;
@@ -666,8 +659,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
     public (TimeSpan Start, TimeSpan End)? GetWakeWindow(EntityUid body)
     {
         if (!TryComp(body, out WolfmedConsciousnessComponent? comp) || _mobState.IsDead(body) ||
-            comp.State != WolfmedConsciousness.Unconscious || !WolfmedCauses.IsFaint(comp.Cause) ||
-            (comp.Blockers & ~(WolfmedCauseFlags.PainFaint | WolfmedCauseFlags.HeadBlow)) != WolfmedCauseFlags.None)
+            comp.State != WolfmedConsciousness.Unconscious || !WolfmedCauses.IsUnblockedFaint(comp.Cause, comp.Blockers))
             return null;
 
         var now = _timing.CurTime;
@@ -776,8 +768,6 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
         if (args.NewMobState == MobState.Dead)
         {
             // M1a: the dead are past Succumb and Last Words (plan §5.4).
-            comp.Reading = new WolfmedReading(WolfmedCondition.Dead, 0);
-            Dirty(uid, comp);
             ClearRecovery(uid, comp);
             _dyingActions.Revoke(uid);
             comp.PainFaintUntil = null;
@@ -787,8 +777,7 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
 
             // Death is someone else's (a destroyed brain, a gib, an admin). Apply drops the Downed restrictions
             // and Call for help and raises the change like any other; the alert system says nothing for the dead.
-            Apply((uid, comp), WolfmedConsciousness.Unconscious, 1f, false,
-                WolfmedCause.None, WolfmedCauseSource.None, WolfmedCauseFlags.None);
+            ApplyDeath((uid, comp));
         }
 
         // M1a: the Dead alert, and the way back out of it, are the condition alert system's.
@@ -823,8 +812,6 @@ public sealed partial class WolfmedConsciousnessSystem : SharedWolfmedConsciousn
         comp.DownLevel = 0f;
         comp.OutLevel = 0f;
         comp.State = WolfmedConsciousness.Up;
-        comp.Cause = WolfmedCause.None;
-        comp.CauseSource = WolfmedCauseSource.None;
         comp.Blockers = WolfmedCauseFlags.None;
         comp.HypoxiaSource = WolfmedCauseSource.None;
         comp.PainFaintUntil = null;

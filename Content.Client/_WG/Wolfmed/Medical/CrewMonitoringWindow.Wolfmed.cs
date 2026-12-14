@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.Medical.SuitSensor;
 using Content.Shared._WG.Wolfmed.Life;
@@ -9,28 +8,23 @@ namespace Content.Client.Medical.CrewMonitoring;
 
 public sealed partial class CrewMonitoringWindow
 {
-    private readonly Dictionary<NetEntity, (string Name, WolfmedReading Reading, int Trend)> _samples = new();
+    private Dictionary<NetEntity, (string Name, WolfmedReading Reading, int Trend)> _samples = new();
 
     /// <summary>Compare only consecutive vitals transmissions from the same wearer.</summary>
     private void UpdateWolfmedTrends(List<SuitSensorStatus> sensors)
     {
-        var current = new HashSet<NetEntity>();
+        var previous = _samples;
+        _samples = new(sensors.Count);
         foreach (var sensor in sensors)
         {
-            if (sensor.Reading is not { } reading || !current.Add(sensor.SuitSensorUid))
+            if (sensor.Reading is not { } reading || _samples.ContainsKey(sensor.SuitSensorUid))
                 continue;
 
             var trend = 0;
-            if (_samples.TryGetValue(sensor.SuitSensorUid, out var last) && sensor.Name == last.Name)
+            if (previous.TryGetValue(sensor.SuitSensorUid, out var last) && sensor.Name == last.Name)
                 trend = Score(reading).CompareTo(Score(last.Reading));
 
             _samples[sensor.SuitSensorUid] = (sensor.Name, reading, trend);
-        }
-
-        foreach (var id in _samples.Keys.ToArray())
-        {
-            if (!current.Contains(id))
-                _samples.Remove(id);
         }
     }
 
