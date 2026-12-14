@@ -32,7 +32,7 @@ public sealed partial class CharacterSizeSystem
 
         var roomy = HasComp<WGReinforcedFurnitureComponent>(args.Container);
         var size = _shape.Metrics(ent);
-        if (!roomy && size.NeedsRoomyLocker)
+        if (!roomy && (size.NeedsRoomyLocker || size.TooTallForLocker && _sizes.IndoorPenalty(ent) > 0f))
         {
             args.Cancelled = true;
             _popup.PopupEntity(Loc.GetString("wg-size-too-large"), args.Container, ent);

@@ -126,6 +126,10 @@ public sealed partial class BodyRigShapeSystem
 
         if (_cfg.GetCVar(CharacterSizeCVars.Clearance))
         {
+            if (metrics.HeadroomPenalty > 0f)
+                Add("indoor-speed", Percent(metrics.IndoorSpeed), BodyRigStatTone.Worse);
+            if (metrics.TooTallForLocker && !metrics.NeedsRoomyLocker)
+                Add("short-locker", 0, BodyRigStatTone.Worse);
             var squeeze = metrics.Squeeze(false);
             if (squeeze > 0)
                 Add("squeeze", squeeze, BodyRigStatTone.Worse);

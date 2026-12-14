@@ -141,10 +141,22 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Whether the body can enter a vent it already has access to.</summary>
     public bool FitsVent => Width < 1.4f;
 
-    /// <summary>Time to pass a single door. Crawling clears the lintel.</summary>
-    public float Squeeze(bool prone)
+    /// <summary>Extra effort under a ceiling starts above 216 cm and caps at 360 cm.</summary>
+    public float HeadroomPenalty => Math.Clamp((Height - 1.2f) / 0.8f, 0f, 1f);
+
+    /// <summary>Fraction of ordinary movement speed under a ceiling.</summary>
+    public float IndoorSpeed => 1f - 0.12f * HeadroomPenalty;
+
+    /// <summary>Whether a standard indoor locker is too short.</summary>
+    public bool TooTallForLocker => Height >= 1.6f;
+
+    /// <summary>Tall, narrow bodies lose up to eight percentage points of shove resistance.</summary>
+    public float Imbalance => 0.08f * Math.Min(HeadroomPenalty, Math.Clamp((Height - Width) / 0.4f, 0f, 1f));
+
+    /// <summary>Extra doorway time. Ducking clears height and a double door clears width.</summary>
+    public float Squeeze(bool prone, bool doubleDoor = false)
     {
-        var clearance = Math.Max(Width, prone ? 0f : Height);
+        var clearance = Math.Max(doubleDoor ? 0f : Width, prone ? 0f : Height);
         return clearance >= 1.8f ? 0.75f : clearance >= 1.4f ? 0.35f : 0f;
     }
 

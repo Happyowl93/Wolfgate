@@ -107,7 +107,12 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
     /// <summary>What the sizes of two bodies add to the chance that one fails to shove the other.</summary>
     public float ShoveResistance(EntityUid user, EntityUid target)
     {
-        return Metrics(target).Resistance - Metrics(user).Resistance;
+        var body = Metrics(target);
+        var resistance = body.Resistance - Metrics(user).Resistance;
+        if (body.Imbalance > 0f && EntityManager.System<SharedCharacterSizeSystem>().IndoorPenalty(target) > 0f)
+            resistance -= body.Imbalance;
+
+        return resistance;
     }
 
     /// <summary>How much what a body wears or holds slows it: more than a human, if it is smaller.</summary>

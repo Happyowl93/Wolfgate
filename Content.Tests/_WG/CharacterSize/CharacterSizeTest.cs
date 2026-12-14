@@ -8,6 +8,21 @@ namespace Content.Tests._WG.CharacterSize;
 [TestFixture]
 public sealed class CharacterSizeTest
 {
+    [TestCase(1.2f, 1f, false)]
+    [TestCase(1.6f, 0.94f, true)]
+    [TestCase(2f, 0.88f, true)]
+    [TestCase(2.2f, 0.88f, true)]
+    public void LowCeilingsUseHeightEvenForLightCharacters(float height, float speed, bool tooTall)
+    {
+        var tall = CharacterSizeMetrics.Standard with { Height = height };
+        Assert.That(tall.IndoorSpeed, Is.EqualTo(speed).Within(0.001f));
+        Assert.That(tall.TooTallForLocker, Is.EqualTo(tooTall));
+        Assert.That(tall.Imbalance, Is.InRange(0f, 0.08f));
+        Assert.That((tall with { Width = height }).Imbalance, Is.Zero);
+        Assert.That(tall.Squeeze(false, true), Is.EqualTo(tall.Squeeze(false)));
+        Assert.That((tall with { Width = 2f }).Squeeze(true, true), Is.Zero);
+    }
+
     [TestCase(1.09f, null, null)]
     [TestCase(1.1f, "wg-size-taller", "wg-size-shorter")]
     [TestCase(1.3f, "wg-size-much-taller", "wg-size-much-shorter")]

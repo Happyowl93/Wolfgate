@@ -20,6 +20,12 @@ The passenger accepts within 15 seconds. SharedBuckleSystem attaches one passeng
 player ends the ride or falls. Movement slows by 15%. WGBorgRescueClientSystem draws the passenger
 piggyback, or on the carrier's shoulders at a height ratio of at least 1.5.
 
+WGEnclosureSystem checks enclosed decks and planetary roof tiles for the clearance setting.
+Above 120% standing height, indoor speed, floor pickup time, standing effort, ordinary bed recovery
+and balance change with stature. Runners hit low lintels from 140% height and indoor lockers need
+more room from 160%. Double doors clear width only. The Stoop indoors verb trades speed for headroom.
+Open ground, exterior plating and space carry no additional height cost.
+
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
 targeting. Decoration contributes 40% of its additional area up to the solid body area. Solid spans govern
 clearance. CharacterSizeSystem.Fit adjusts species mass and retains normal door collisions. The existing
@@ -63,11 +69,13 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs)
+- [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Pickup.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Pickup.cs)
 - [`Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs`](../../../Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs)
 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/CharacterSize/IndoorHeightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterSize/IndoorHeightTest.cs)
 
 ### Unit tests
 
@@ -103,12 +111,13 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - end the assisted lift
   - two rescuers share the load
   - set the patient down when a helper steps away
+- [`Content.Server/Bed/BedSystem.cs`](../../Bed/BedSystem.cs): cramped indoor beds give tall occupants less rest
 - [`Content.Server/Movement/Systems/PullController.cs`](../../Movement/Systems/PullController.cs): scale object positioning within the controller's existing acceleration limits
 - [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs)
   - scale the jolt for each unrestrained passenger
   - cap the adjusted jolt
   - apply the same response below the knockdown threshold
-- [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): account for the effort of getting up
+- [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): account for bulk and indoor headroom when standing
 - [`Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs`](../../../Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs): use the seat fitting delay for voluntary buckling
 - [`Content.Shared/Climbing/Systems/ClimbSystem.cs`](../../../Content.Shared/Climbing/Systems/ClimbSystem.cs): scale the climb without changing the obstacle
 - [`Content.Shared/Humanoid/HumanoidCharacterAppearance.cs`](../../../Content.Shared/Humanoid/HumanoidCharacterAppearance.cs)
@@ -121,9 +130,12 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Shared/Inventory/InventorySystem.Equip.cs`](../../../Content.Shared/Inventory/InventorySystem.Equip.cs)
   - include the time to fit a pressure suit during player actions
   - use the adjusted clothing.EquipDelay
+- [`Content.Shared/Item/SharedItemSystem.cs`](../../../Content.Shared/Item/SharedItemSystem.cs)
+  - tall characters bend to pick items up from indoor floors
+  - apply the same floor pickup delay from the context menu
 - [`Content.Shared/Movement/Pulling/Systems/PullingSystem.cs`](../../../Content.Shared/Movement/Pulling/Systems/PullingSystem.cs): share drag modifiers with haul frames
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
-  - squeeze through single doors
+  - check indoor headroom and doorway clearance
   - scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
 - [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration

@@ -282,7 +282,11 @@ public sealed class AssistedCharacterSizeTest
         await server.WaitAssertion(() =>
         {
             Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.True);
+            var sizes = server.System<SharedCharacterSizeSystem>();
+            var height = server.System<BodyRigShapeSystem>().Metrics(carrier).Height;
+            Assert.That(sizes.ClearanceSize(carrier).Height, Is.GreaterThan(height));
             Select(carrier, rider, "wg-size-ride-end")();
+            Assert.That(sizes.ClearanceSize(carrier).Height, Is.EqualTo(height));
             Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.False);
         });
         await pair.RunSeconds(0.2f);

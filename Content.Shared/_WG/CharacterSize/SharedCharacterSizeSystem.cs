@@ -5,6 +5,7 @@ using Content.Shared._WG.RMCCore.Vents;
 using Content.Shared._WG.SuitTank;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
@@ -28,6 +29,7 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<ItemComponent, WGBendToPickupEvent>(OnPickup);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
         SubscribeLocalEvent<WGShoulderRideComponent, RefreshMovementSpeedModifiersEvent>(OnRideSpeed);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshFrictionModifiersEvent>(OnFriction);

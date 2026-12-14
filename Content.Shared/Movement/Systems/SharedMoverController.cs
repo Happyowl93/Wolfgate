@@ -304,7 +304,7 @@ public abstract partial class SharedMoverController : VirtualController
 
             accel = moveSpeedComponent?.Acceleration ?? MovementSpeedModifierComponent.DefaultAcceleration;
             accel *= tileDef?.MobAcceleration ?? 1f;
-            _sizes.CrossDoor(uid, xform, ref wishDir); // WOLFGATE(CharacterSize): squeeze through single doors
+            _sizes.ApplyClearance(uid, xform, ref wishDir, mover.Sprinting); // WOLFGATE(CharacterSize): check indoor headroom and doorway clearance
         }
 
         // This way friction never exceeds acceleration when you're trying to move.

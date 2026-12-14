@@ -45,6 +45,14 @@ public sealed partial class CharacterSizeSystem
     private void OnRideVerbs(EntityUid target, HumanoidAppearanceComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
         var user = args.User;
+        if (user == target && args.CanInteract)
+        {
+            if (HasComp<WGStoopingComponent>(user))
+                Add("wg-size-upright", () => RemComp<WGStoopingComponent>(user));
+            else if (_cfg.GetCVar(CharacterSizeCVars.Clearance) && _sizes.ClearanceSize(user).HeadroomPenalty > 0f)
+                Add("wg-size-stoop", () => EnsureComp<WGStoopingComponent>(user));
+        }
+
         if (TryComp<WGShoulderRideComponent>(target, out var ride) && (user == target || user == ride.Rider))
         {
             Add("wg-size-ride-end", () => EndRide(target, ride));
