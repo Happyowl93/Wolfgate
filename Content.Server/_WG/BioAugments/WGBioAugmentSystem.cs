@@ -1,8 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server.Body.Components;
-using Content.Server._WG.MeridianTraits.Hemophage;
-using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
@@ -65,7 +63,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         SubscribeLocalEvent<WGBioSuppressantComponent, AfterInteractEvent>(OnInject);
         SubscribeLocalEvent<SolutionContainerManagerComponent, BeforeRangedInteractEvent>(OnDeposit);
         SubscribeLocalEvent<BloodstreamComponent, SolutionContainerChangedEvent>(OnBloodChanged);
-        SubscribeLocalEvent<WGBioHostComponent, WGDrankEvent>(OnDrank, before: new[] { typeof(WGHemophageSystem) });
+        SubscribeLocalEvent<WGSerumMedipenComponent, WGHyposprayInjectedEvent>(OnSerumInjected);
         SubscribeLocalEvent<WGBioHostComponent, WGBloodLostEvent>(OnBloodLost);
         SubscribeLocalEvent<WGBioExposureComponent, FlashDurationMultiplierEvent>(OnExposureFlash);
         SubscribeLocalEvent<WGBioHostComponent, ExaminedEvent>(OnExamine);

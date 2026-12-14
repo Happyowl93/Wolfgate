@@ -14,12 +14,13 @@ Mix royal jelly into black goo in a vial or beaker. Each unit of jelly becomes o
 jar added to 15u from a blood sample gives 25u. The reaction requires some goo to start. Wolfmed blocks
 it in the stomach and bloodstream so royal jelly still works as medicine for bioaugmented characters.
 
-Each round bioaugmented characters start with 150u of stem cell serum. Drink or inject more to refill
-one unit per unit consumed. Excess is discarded. Mix equal parts protein, sugar and iron in a container,
-or order three 50u beakers from Medical cargo for 3,500 credits. Wolfmed blocks the reaction inside bodies.
-A Medical Assembler combines one blank medipen and 50u of serum into a single-use stem cell serum
-injector in five seconds. Use it in hand or apply it to another host to deliver all 50u.
-Hosts absorb the solution before digestion, including hemophages. Other ingredients follow normal diet rules.
+Each round bioaugmented characters start with 150u of stem cell serum. Only a stem cell serum medipen
+refills the reserve. Medical cargo sells three prefilled 50u pens for 3,500 credits. To make serum,
+heat equal parts protein, sugar and iron to at least 350 K. This keeps ordinary blood centrifugation
+from producing serum. Wolfmed blocks the reaction inside bodies.
+A Medical Assembler combines one blank medipen and 50u of serum into a single-use injector in five seconds.
+Use it in hand or apply it to another host. Each unit delivered restores one unit up to the cap.
+Drinking serum or injecting it with a syringe or ordinary hypospray does not refuel mutations.
 Blood draws, transfusions and chemical purges leave serum alone. Bleeding costs 1u of serum per 10u of
 blood lost, even in small increments. Tune `BleedLossPercent` in `WGBioAugmentSystem.Blood.cs` to change this.
 Order a mutagen suppressant crate under Medical at a cargo request computer (3,500 credits for five doses).
@@ -198,6 +199,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 ## Non-modular edits
 
 - [`Content.Server/Body/Systems/BloodstreamSystem.cs`](../../Body/Systems/BloodstreamSystem.cs): charge the reserve for actual bleeding
+- [`Content.Server/Chemistry/EntitySystems/HypospraySystem.cs`](../../Chemistry/EntitySystems/HypospraySystem.cs): notify the injector only after the actual dose reaches the final target
 - [`Content.Server/Database/ServerDbBase.cs`](../../Database/ServerDbBase.cs)
   - load the character's bank separately from their tissue
   - read the reserved mutation entry

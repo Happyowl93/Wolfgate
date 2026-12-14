@@ -1,13 +1,22 @@
 using Content.Server.Body.Components;
 using Content.Shared._Goobstation.Flashbang;
 using Content.Shared._WG.BioAugments;
-using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 
 namespace Content.Server._WG.BioAugments;
+
+/// <summary>Marks a medipen that can replenish a bioaugmented host.</summary>
+[RegisterComponent]
+public sealed partial class WGSerumMedipenComponent : Component
+{
+}
+
+/// <summary>The actual dose and recipient of a successful hypospray transfer.</summary>
+[ByRefEvent]
+public readonly record struct WGHyposprayInjectedEvent(EntityUid Target, Solution Dose);
 
 /// <summary>Blood removed by bleeding, before it accumulates into a puddle.</summary>
 [ByRefEvent]
@@ -28,26 +37,28 @@ public sealed partial class WGBioAugmentSystem
 
     private const string Serum = "WGStemCellSerum";
 
-    /// <summary>Absorb the swallowed fuel once, leaving other ingredients for normal digestion and diet checks.</summary>
-    private void OnDrank(Entity<WGBioHostComponent> ent, ref WGDrankEvent args)
+    /// <summary>Only serum delivered by a dedicated pen can replenish the reserve.</summary>
+    private void OnSerumInjected(Entity<WGSerumMedipenComponent> ent, ref WGHyposprayInjectedEvent args)
     {
-        var volume = args.Drunk.GetTotalPrototypeQuantity(Serum);
+        if (!TryComp<WGBioHostComponent>(args.Target, out var host))
+            return;
+
+        var volume = args.Dose.GetTotalPrototypeQuantity(Serum);
         if (volume <= 0)
             return;
 
-        RemoveReagent(args.Drunk, Serum, volume);
-        ent.Comp.Reserve.Absorb(volume);
-        Refresh(ent, ent.Comp);
+        host.Reserve.Absorb(volume);
+        Refresh(args.Target, host);
     }
 
-    /// <summary>Consume injected serum and clear xenonid goo without converting it into fuel.</summary>
+    /// <summary>Clear circulating serum and goo separately from medipen refills.</summary>
     private void OnBloodChanged(Entity<BloodstreamComponent> ent, ref SolutionContainerChangedEvent args)
     {
         if (args.SolutionId != ent.Comp.ChemicalSolutionName || TerminatingOrDeleted(ent))
             return;
 
         var volume = args.Solution.GetTotalPrototypeQuantity(Goo);
-        if (!TryComp<WGBioHostComponent>(ent, out var host))
+        if (!HasComp<WGBioHostComponent>(ent))
         {
             if (volume > 0 && !HasComp<WGBioExposureComponent>(ent))
             {
@@ -67,11 +78,6 @@ public sealed partial class WGBioAugmentSystem
         RemoveReagent(args.Solution, Goo, volume);
         RemoveReagent(args.Solution, Serum, serum);
         _solutions.UpdateChemicals(ent.Comp.ChemicalSolution.Value, needsReactionsProcessing: false);
-        if (serum > 0)
-        {
-            host.Reserve.Absorb(serum);
-            Refresh(ent, host);
-        }
     }
 
     /// <summary>Carry sub-unit costs across small bleeds independently of the upkeep timer.</summary>

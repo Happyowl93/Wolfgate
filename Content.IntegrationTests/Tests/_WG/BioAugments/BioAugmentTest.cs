@@ -48,6 +48,7 @@ using Content.Server.Body.Systems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Research.Prototypes;
 using Content.Shared.FixedPoint;
@@ -62,6 +63,15 @@ namespace Content.IntegrationTests.Tests._WG.BioAugments;
 [TestOf(typeof(WGBioAugmentSystem))]
 public sealed class BioAugmentTest
 {
+    /// <summary>Exercise the actual medipen transfer, including partially filled doses.</summary>
+    private static void UseSerumPen(IEntityManager entities, EntityUid mob, FixedPoint2? dose = null)
+    {
+        var pen = entities.SpawnEntity("WGStemCellSerumInjector", entities.GetComponent<TransformComponent>(mob).Coordinates);
+        if (dose is { } amount)
+            entities.GetComponent<HyposprayComponent>(pen).TransferAmount = amount;
+        entities.EventBus.RaiseLocalEvent(pen, new UseInHandEvent(mob));
+    }
+
     [Test]
     public async Task TransfusionTreatsWoundsAndBloodLossIndependently()
     {
@@ -350,8 +360,6 @@ public sealed class BioAugmentTest
             state.Stages[eyes] = 3;
             bio.Restore(mob, state.Pack());
             Assert.That(entities.HasComponent<ThermalVisionComponent>(mob), Is.True);
-            var solutions = server.System<SharedSolutionContainerSystem>();
-            Assert.That(solutions.TryGetSolution(mob, "chemicals", out var stream, out _), Is.True);
             state.Fuel = 0;
             bio.Restore(mob, state.Pack());
             Assert.That(host.Reserve.Fuel, Is.Zero);
@@ -380,7 +388,12 @@ public sealed class BioAugmentTest
             var saved = WGBioReserve.Read(entities.GetComponent<WGBioStatusComponent>(mob).State, proto);
             Assert.That(saved.EmptyTicks, Is.EqualTo(4));
             Assert.That(saved.Strength(eyes), Is.Zero);
-            Assert.That(solutions.TryAddReagent(stream!.Value, "WGStemCellSerum", 150), Is.True);
+            var supply = entities.SpawnEntity("WGCrateStemCellSerum", map.GridCoords);
+            var pens = entities.EntityQuery<WGSerumMedipenComponent>().ToArray();
+            Assert.That(pens, Has.Length.EqualTo(3));
+            foreach (var pen in pens)
+                entities.EventBus.RaiseLocalEvent(pen.Owner, new UseInHandEvent(mob));
+            entities.DeleteEntity(supply);
             Assert.That(host.Reserve.Fuel, Is.EqualTo(WGBioReserve.Capacity));
             Assert.That(host.Reserve.EmptyTicks, Is.Zero);
             entities.DeleteEntity(crate);
@@ -462,7 +475,7 @@ public sealed class BioAugmentTest
             var blocked = new WGBioSenseEvent { Performer = mob };
             entities.EventBus.RaiseLocalEvent(mob, blocked);
             Assert.That(blocked.Handled, Is.False);
-            Assert.That(server.System<BloodstreamSystem>().TryAddToChemicals(mob, new Solution("WGStemCellSerum", 1)), Is.True);
+            UseSerumPen(entities, mob, FixedPoint2.New(1));
             Assert.That(surge.Enabled, Is.True);
             entities.EventBus.RaiseLocalEvent(mob, new WGBioSurgeEvent { Performer = mob });
             Assert.That(server.System<BloodstreamSystem>().TryModifyBloodLevel(mob, -10), Is.True);
@@ -510,6 +523,8 @@ public sealed class BioAugmentTest
 
             Assert.That(blood.TryAddToChemicals(mob, new Solution(serum, FixedPoint2.New(2.37f))), Is.True);
             Assert.That(solution.GetTotalPrototypeQuantity(serum), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(state.Fuel, Is.EqualTo(9 * WGBioReserve.Units), "Loose serum cannot refuel the host.");
+            UseSerumPen(entities, mob, FixedPoint2.New(2.37f));
             Assert.That(state.Fuel, Is.EqualTo(1137 * WGBioReserve.Hundredth));
             for (var i = 0; i < 120; i++)
                 bio.Metabolize(mob, host);
@@ -517,7 +532,8 @@ public sealed class BioAugmentTest
             Assert.That(WGBioReserve.Read(entities.GetComponent<WGBioStatusComponent>(mob).State, proto).Fuel, Is.EqualTo(state.Fuel));
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.EqualTo(state.Pack()));
 
-            Assert.That(chemistry.TryAddReagent(stream.Value, serum, 160), Is.True);
+            for (var i = 0; i < 3; i++)
+                UseSerumPen(entities, mob);
             Assert.That(state.Fuel, Is.EqualTo(WGBioReserve.Capacity));
             chemistry.TryAddReagent(stream.Value, serum, FixedPoint2.Epsilon,
                 data: new List<ReagentData> { new DnaData { DNA = "donor" } });
@@ -880,6 +896,8 @@ public sealed class BioAugmentTest
             entities.EventBus.RaiseLocalEvent(pen, new UseInHandEvent(mob));
             Assert.That(contents.Volume, Is.EqualTo(FixedPoint2.Zero));
             Assert.That(reserve.Fuel, Is.EqualTo(50 * WGBioReserve.Units));
+            entities.EventBus.RaiseLocalEvent(pen, new UseInHandEvent(mob));
+            Assert.That(reserve.Fuel, Is.EqualTo(50 * WGBioReserve.Units), "An empty pen must not refill again.");
             Assert.That(reserve.EmptyTicks, Is.Zero);
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.EqualTo(reserve.Pack()));
         });
@@ -887,50 +905,83 @@ public sealed class BioAugmentTest
     }
 
     [Test]
-    public async Task SerumRecipeAndHemophageDrinkLeaveOtherChemicalsAlone()
+    public async Task SerumRequiresHeatAndDoesNotConsumeCentrifugedBloodProducts()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            const string serum = "WGStemCellSerum";
+            var solutions = server.System<SharedSolutionContainerSystem>();
+            var beaker = entities.SpawnEntity("Beaker", map.GridCoords);
+            Assert.That(solutions.TryGetSolution(beaker, "beaker", out var batch, out var liquid), Is.True);
+            var centrifuge = entities.SpawnEntity("MachineCentrifuge", map.GridCoords);
+            Assert.That(solutions.TryAddReagent(batch!.Value, "Blood", 20), Is.True);
+            solutions.UpdateChemicals(batch.Value, mixerComponent: entities.GetComponent<ReactionMixerComponent>(centrifuge));
+            Assert.That(liquid!.GetTotalPrototypeQuantity("Iron"), Is.EqualTo(FixedPoint2.New(0.5f)));
+            Assert.That(liquid.GetTotalPrototypeQuantity(serum), Is.EqualTo(FixedPoint2.Zero));
+
+            solutions.RemoveAllSolution(batch.Value);
+            foreach (var ingredient in new[] { "Protein", "Sugar", "Iron" })
+                Assert.That(solutions.TryAddReagent(batch.Value, ingredient, 5), Is.True);
+            solutions.SetTemperature(batch.Value, 349.9f);
+            Assert.That(liquid.GetTotalPrototypeQuantity(serum), Is.EqualTo(FixedPoint2.Zero));
+            solutions.SetTemperature(batch.Value, 350f);
+            Assert.That(liquid.GetTotalPrototypeQuantity(serum), Is.EqualTo(FixedPoint2.New(15)));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task OnlyTheSerumMedipenRefillsTheHost()
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var entities = server.EntMan;
         var map = await pair.CreateTestMap();
         WGBioReserve state = default!;
+        Solution liquid = default!;
+        EntityUid mob = default;
         await server.WaitAssertion(() =>
         {
-            const string fuel = "WGStemCellSerum";
             var solutions = server.System<SharedSolutionContainerSystem>();
             var beaker = entities.SpawnEntity("WGStemCellSerumBeaker", map.GridCoords);
-            Assert.That(solutions.TryGetSolution(beaker, "beaker", out var batch, out var liquid), Is.True);
-            Assert.That(liquid!.GetTotalPrototypeQuantity(fuel), Is.EqualTo(FixedPoint2.New(50)));
-            solutions.RemoveAllSolution(batch!.Value);
-            foreach (var ingredient in new[] { "Protein", "Sugar", "Iron" })
-                Assert.That(solutions.TryAddReagent(batch.Value, ingredient, 5), Is.True);
-            Assert.That(liquid.GetTotalPrototypeQuantity(fuel), Is.EqualTo(FixedPoint2.New(15)));
-
-            var mob = entities.SpawnEntity("MobHuman", map.GridCoords);
-            entities.EnsureComponent<WGHemophageComponent>(mob);
-            var bio = server.System<WGBioAugmentSystem>();
-            bio.Restore(mob, "Bio:0:3:0:0:WGChitinousDermis=1");
+            Assert.That(solutions.TryGetSolution(beaker, "beaker", out var batch, out var contents), Is.True);
+            liquid = contents!;
+            solutions.SplitSolution(batch!.Value, 45);
+            mob = entities.SpawnEntity("MobHuman", map.GridCoords);
+            server.System<WGBioAugmentSystem>().Restore(mob, "Bio:0:3:0:0:WGChitinousDermis=1");
             state = entities.GetComponent<WGBioHostComponent>(mob).Reserve;
             var blood = server.System<BloodstreamSystem>();
             Assert.That(blood.TryAddToChemicals(mob, new Solution("WGBlackGoo", 5)), Is.True);
             Assert.That(state.Fuel, Is.Zero);
-            var sip = solutions.SplitSolution(batch.Value, 10);
-            sip.AddReagent("Iron", 1);
-            var drank = new WGDrankEvent(beaker, sip);
-            entities.EventBus.RaiseLocalEvent(mob, ref drank);
-            Assert.That(state.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
-            Assert.That(state.EmptyTicks, Is.Zero);
-            Assert.That(sip.Volume, Is.EqualTo(FixedPoint2.New(1)));
-            Assert.That(sip.GetTotalPrototypeQuantity("Iron"), Is.EqualTo(sip.Volume));
-            Assert.That(blood.TryAddToChemicals(mob, sip), Is.True);
-            Assert.That(state.Fuel, Is.EqualTo(10 * WGBioReserve.Units));
 
-            // Drink the remaining 5u through the normal beaker interaction.
+            var hypo = entities.SpawnEntity("Hypospray", map.GridCoords);
+            Assert.That(solutions.TryGetSolution(hypo, "hypospray", out var tank, out var dose), Is.True);
+            Assert.That(solutions.TryAddReagent(tank!.Value, "WGStemCellSerum", 5), Is.True);
+            entities.EventBus.RaiseLocalEvent(hypo, new UseInHandEvent(mob));
+            Assert.That(dose!.Volume, Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(state.Fuel, Is.Zero);
+
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(mob, beaker), Is.True);
             entities.EventBus.RaiseLocalEvent(beaker, new UseInHandEvent(mob));
         });
-        await PoolManager.WaitUntil(server, () => state.Fuel == 15 * WGBioReserve.Units, 180);
-        Assert.That(state.Fuel, Is.EqualTo(15 * WGBioReserve.Units));
+        await PoolManager.WaitUntil(server, () => liquid.Volume == 0, 180);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(state.Fuel, Is.Zero);
+            Assert.That(state.EmptyTicks, Is.EqualTo(3));
+            entities.EnsureComponent<WGHemophageComponent>(mob);
+            var medic = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var pen = entities.SpawnEntity("WGStemCellSerumInjector", map.GridCoords);
+            var inject = new AfterInteractEvent(medic, pen, mob, map.GridCoords, true);
+            entities.EventBus.RaiseLocalEvent(pen, inject);
+            Assert.That(state.Fuel, Is.EqualTo(50 * WGBioReserve.Units));
+            Assert.That(state.EmptyTicks, Is.Zero);
+        });
         await pair.CleanReturnAsync();
     }
 
@@ -1052,7 +1103,7 @@ public sealed class BioAugmentTest
             host.Reserve.EmptyTicks = 29;
             bio.Metabolize(mob, host);
             Assert.That(life.InArrest(mob), Is.True);
-            Assert.That(server.System<BloodstreamSystem>().TryAddToChemicals(mob, new Solution("WGStemCellSerum", 5)), Is.True);
+            UseSerumPen(entities, mob);
             Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).Weak, Is.False);
             Assert.That(life.InArrest(mob), Is.True, "Refilling should not reverse existing cardiac arrest.");
             entities.DeleteEntity(mob);

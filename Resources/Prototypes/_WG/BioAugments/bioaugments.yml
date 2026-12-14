@@ -147,6 +147,7 @@
 
 - type: reaction
   id: WGStemCellSerum
+  minTemp: 350
   reactants:
     Protein:
       amount: 1
@@ -177,12 +178,12 @@
   components:
   - type: StorageFill
     contents:
-    - id: WGStemCellSerumBeaker
+    - id: WGStemCellSerumInjector
       amount: 3
 
 - type: cargoProduct
   id: WGStemCellSerumSupply
-  icon: { sprite: _WG/BioAugments/implants.rsi, state: mycelium }
+  icon: { sprite: Objects/Specific/Medical/medipen.rsi, state: medipen }
   product: WGCrateStemCellSerum
   cost: 3500
   category: cargoproduct-category-name-medical
@@ -192,6 +193,7 @@
   id: WGStemCellSerumInjector
   parent: ChemicalMedipen
   components:
+  - type: WGSerumMedipen
   - type: Sprite
     layers:
     - state: medipen
