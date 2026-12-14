@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Content.Shared._Shitmed.Cybernetics;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BioAugments;
@@ -21,11 +22,35 @@ public sealed partial class WGAugmentSystem
 
     private void InitializeBioGrafts()
     {
+        _players.PlayerStatusChanged += OnBioSessionChanged;
         SubscribeLocalEvent<BodyPartComponent, ContainerIsInsertingAttemptEvent>(OnBioGraft);
-        SubscribeLocalEvent<WGBioHostComponent, ContainerIsInsertingAttemptEvent>(OnBioRoot);
+        SubscribeLocalEvent<WGBioStatusComponent, ContainerIsInsertingAttemptEvent>(OnBioRoot);
     }
 
-    private void OnBioRoot(Entity<WGBioHostComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+    public override void Shutdown()
+    {
+        _players.PlayerStatusChanged -= OnBioSessionChanged;
+        base.Shutdown();
+    }
+
+    private void OnBioSessionChanged(object? sender, SessionStatusEventArgs args)
+    {
+        if (args.NewStatus == SessionStatus.InGame)
+            SendBioDeployment(args.Session.UserId);
+    }
+
+    /// <summary>Use the same association for the editor and server settlement, including cryo and reconnects.</summary>
+    private void SendBioDeployment(NetUserId user)
+    {
+        if (!_players.TryGetSessionById(user, out var session) || session.Status != SessionStatus.InGame)
+            return;
+
+        var played = _played.GetValueOrDefault(user) ?? _asleep.GetValueOrDefault(user);
+        NetEntity? body = played != null && !TerminatingOrDeleted(played.Body) ? GetNetEntity(played.Body) : null;
+        RaiseNetworkEvent(new WGBioDeploymentEvent(played?.Slot, body), session);
+    }
+
+    private void OnBioRoot(Entity<WGBioStatusComponent> ent, ref ContainerIsInsertingAttemptEvent args)
     {
         if (args.Container.ID == SharedBodySystem.BodyRootContainerId && HasHardware(args.EntityUid))
             args.Cancel();
@@ -33,7 +58,7 @@ public sealed partial class WGAugmentSystem
 
     private void OnBioGraft(Entity<BodyPartComponent> parent, ref ContainerIsInsertingAttemptEvent args)
     {
-        if (parent.Comp.Body is not { } body || !HasComp<WGBioHostComponent>(body))
+        if (parent.Comp.Body is not { } body || !HasComp<WGBioStatusComponent>(body))
             return;
 
         var slot = args.Container.ID;
@@ -124,19 +149,11 @@ public sealed partial class WGAugmentSystem
     internal void SaveBio(BioAccount account, string state, int? bank = null) =>
         _ = Save(account.Session, account.Slot, account.Profile.WithBioAugments(state, bank));
 
-    /// <summary>Credit only whole doses that fit in the original character slot. A full bank accepts zero.</summary>
-    internal bool TryDepositGoo(EntityUid body, int offered, out int accepted, out int total)
-    {
-        accepted = total = 0;
-        if (offered <= 0 || FindBioAccount(body) is not { } account)
-            return false;
+    /// <summary>Keep the database result separate from the subsequent display update.</summary>
+    internal Task<bool> CreditGoo(BioAccount account, int amount) =>
+        _preferences.TryCreditGoo(account.Session.UserId, account.Slot, account.Profile, amount);
 
-        accepted = Math.Min(offered, WGBioReserve.MaxDoses - account.Profile.BankedGoo);
-        total = account.Profile.BankedGoo + accepted;
-        if (accepted > 0)
-            SaveBio(account, account.Profile.BioAugments, total);
-        return true;
-    }
+    internal void RefreshGoo(BioAccount account) => _preferences.ResendPreferences(account.Session.UserId);
 
     /// <summary>Reject mixed orders before any hardware can be sold, installed or paid for.</summary>
     internal bool TrySettleBio(NetUserId user, int slot, ref HumanoidCharacterProfile sent,

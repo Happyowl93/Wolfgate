@@ -18,6 +18,7 @@ wg-bio-refuse-hardware = Your altered DNA rejects cyberware, even while mutation
 wg-bio-deposited = Deposited { $amount }u of black goo. Bank balance { $total }/{ $cap }u.
 wg-bio-bank-full = Your black goo bank is full ({ $cap }u). The goo stays in the container.
 wg-bio-over-cap = This order exceeds the { $cap }u bank limit. Save a smaller order and deposit more goo before the next purchase.
+wg-bio-deposit-refunded = Deposit failed. Check your container or collect the returned goo at the ATM.
 wg-bio-deposit-failed = Use a powered personal deposit ATM with your own character.
 wg-bio-bank = Banked goo { $bank }/{ $cap }u  ·  Spending { $cost }u  ·  Left { $left }u
 wg-bio-undo = Undo

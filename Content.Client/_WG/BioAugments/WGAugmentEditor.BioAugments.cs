@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.BioAugments;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
@@ -12,21 +13,43 @@ public sealed partial class WGAugmentEditor
     /// <summary>Apply a pending order to the editor copy. Confirmation goes through normal profile saving.</summary>
     public event Action<Dictionary<string, int>, int>? OnBioChanged;
 
-    /// <summary>The selected character being played has a read-only live reserve.</summary>
-    internal EntityUid? BioBody { get; set; }
+    private int? _bioSlot;
+    private EntityUid? _bioBody;
     private string? _liveState;
+    /// <summary>Whether this slot belongs to a deployed character.</summary>
+    public bool BioLocked { get; private set; }
+
+    /// <summary>Associate the editor with the slot being viewed, independent of the current ghost or body.</summary>
+    public void SetBioSlot(int? slot)
+    {
+        _bioSlot = slot;
+        ReadDeployment();
+    }
+
+    private void ReadDeployment()
+    {
+        var deployment = _entities.System<WGBioOverlaySystem>().Deployment;
+        BioLocked = _bioSlot != null && _bioSlot == deployment.Slot;
+        _bioBody = BioLocked && deployment.Body is { } body ? _entities.GetEntity(body) : null;
+        _liveState = _entities.TryGetComponent<WGBioStatusComponent>(_bioBody, out var status) ? status.State : null;
+    }
+
     private bool _biological;
     private readonly Button _cyberButton = new() { HorizontalExpand = true, ToggleMode = true };
     private readonly Button _bioButton = new() { HorizontalExpand = true, ToggleMode = true };
 
-    private void UpdateLiveBio()
+    /// <summary>Refresh the view when a deployment or its live reserve changes.</summary>
+    public void UpdateLiveBio()
     {
-        if (BioBody == null || !_entities.TryGetComponent<WGBioStatusComponent>(BioBody, out var live)
-            || _liveState == live.State)
+        var locked = BioLocked;
+        var previous = _liveState;
+        ReadDeployment();
+        if (_profile == null || locked == BioLocked && previous == _liveState)
             return;
 
-        _liveState = live.State;
         RebuildLoadout();
+        if (locked != BioLocked || _biological)
+            RebuildPart();
     }
 
     private WGBioOrder? BioQuote(HumanoidCharacterProfile profile) =>
@@ -65,7 +88,7 @@ public sealed partial class WGAugmentEditor
             return true;
         }
 
-        var live = _entities.TryGetComponent<WGBioStatusComponent>(BioBody, out var current) ? current : null;
+        var live = _entities.TryGetComponent<WGBioStatusComponent>(_bioBody, out var current) ? current : null;
         var state = live == null ? quote.Reserve : WGBioReserve.Read(live.State, _proto);
         var pending = profile.BioOrder.Count != 0 || profile.BioRefill > 0;
         if (!pending && profile.BankedGoo == 0 && state.Stages.Count == 0)
@@ -84,7 +107,7 @@ public sealed partial class WGAugmentEditor
             _loadout.AddChild(new ProgressBar { MinValue = 0, MaxValue = WGBioReserve.Capacity, Value = state.Fuel, MinHeight = 8 });
             _loadout.AddChild(_theme.Wrapped(state.Status(_proto, live?.Rate), state.Fuel < WGBioReserve.Capacity / 5 ? _theme.Price : _theme.Good));
         }
-        if (BioBody != null)
+        if (BioLocked)
             _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-live"), _theme.Muted));
         else if (state.Stages.Count > 0)
         {
@@ -118,10 +141,10 @@ public sealed partial class WGAugmentEditor
     private void AddBiological(HumanoidCharacterProfile profile)
     {
         var saved = WGBioReserve.Read(profile.BioAugments, _proto);
-        var state = BioQuote(profile)?.Reserve ?? saved;
+        var state = _liveState != null ? WGBioReserve.Read(_liveState, _proto) : BioQuote(profile)?.Reserve ?? saved;
         var reason = !WGBioOrder.Organic(profile, _proto) ? "wg-bio-needs-organic"
             : WGBioOrder.HasCyberware(profile, _proto) ? "wg-bio-remove-hardware" : null;
-        _part.AddChild(_theme.Wrapped(Loc.GetString(reason ?? (BioBody == null ? "wg-bio-help" : "wg-bio-live")),
+        _part.AddChild(_theme.Wrapped(Loc.GetString(reason ?? (!BioLocked ? "wg-bio-help" : "wg-bio-live")),
             reason == null ? _theme.Muted : _theme.Bad));
         foreach (var mutation in _proto.EnumeratePrototypes<WGBioAugmentPrototype>().OrderBy(m => m.ID))
         {
@@ -155,8 +178,8 @@ public sealed partial class WGAugmentEditor
             var action = removing ? Loc.GetString("wg-bio-removing") : cost;
             var info = new WGAugmentCardInfo(_icons.Of(mutation.Icon), Loc.GetString(mutation.Name),
                 Loc.GetString(mutation.Description), action, string.Empty, _theme.Good);
-            _part.AddChild(WGAugmentCard.Create(_theme, info, stage > 0, next == null || BioBody != null, () => Select(stage + 1)));
-            if (BioBody != null)
+            _part.AddChild(WGAugmentCard.Create(_theme, info, stage > 0, next == null || BioLocked, () => Select(stage + 1)));
+            if (BioLocked)
                 continue;
             if (stage != original)
                 _part.AddChild(BioButton(Loc.GetString("wg-bio-undo"), () => Select(original)));

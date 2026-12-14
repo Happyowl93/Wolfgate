@@ -56,17 +56,24 @@ public sealed partial class AutoSurgeonSystem
         return true;
     }
 
+    /// <summary>Recheck genetic incompatibility before a delayed replacement removes the old tissue.</summary>
+    private bool WgRefusesBio(Entity<AutoSurgeonComponent> surgeon, EntityUid body, EntityUid user)
+    {
+        if (!HasComp<WGBioStatusComponent>(body))
+            return false;
+
+        _wgPopup.PopupClient(Loc.GetString("wg-bio-refuse-hardware"), surgeon, user);
+        return true;
+    }
+
     /// <summary>
     /// Whether an augment's autosurgeon refuses a body, telling the user why: an implant made for flesh won't go in a
     /// synthetic part, nor one made for a chassis in flesh, as in the creator.
     /// </summary>
     public bool WgRefusesHost(Entity<AutoSurgeonComponent> surgeon, EntityUid body, EntityUid user)
     {
-        if (HasComp<WGBioStatusComponent>(body))
-        {
-            _wgPopup.PopupClient(Loc.GetString("wg-bio-refuse-hardware"), surgeon, user);
+        if (WgRefusesBio(surgeon, body, user))
             return true;
-        }
 
         if (Prototype(surgeon)?.ID is not { } id || WgUpgradeTarget(body, surgeon.Comp) is not { } target)
             return false;

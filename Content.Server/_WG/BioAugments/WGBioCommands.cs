@@ -36,16 +36,12 @@ public abstract partial class WGBioCommand : LocalizedEntityCommands
 
     private bool OptionalSave => Command is not (Status or Bank);
 
-    /// <summary>Use the account to disambiguate namesakes in both the picker and command execution.</summary>
+    /// <summary>A completed selection must still refer to the same account and deployed body.</summary>
     internal static IEnumerable<(string Selector, string Account, EntityUid Body)> Selectors(
         IEnumerable<(string Name, string Account, EntityUid Body)> characters)
     {
-        foreach (var group in characters.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var duplicate = group.Count() > 1;
-            foreach (var (name, account, body) in group)
-                yield return (duplicate ? $"{name} ({account})" : name, account, body);
-        }
+        foreach (var (name, account, body) in characters)
+            yield return ($"{name} ({account} #{body})", account, body);
     }
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)

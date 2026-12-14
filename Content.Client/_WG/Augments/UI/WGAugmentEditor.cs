@@ -438,7 +438,7 @@ public sealed partial class WGAugmentEditor : BoxContainer
         _short.Visible = net > _profile.BankBalance;
         var pending = _profile.BioOrder.Count > 0 || _profile.BioRefill > 0;
         _confirm.Disabled = pending
-            ? BioBody != null || quote == null || quote.Doses > _profile.BankedGoo || after < 0
+            ? BioLocked || quote == null || quote.Doses > _profile.BankedGoo || after < 0
             : due == 0 && given.Count == 0;
     }
 

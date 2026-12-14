@@ -54,17 +54,24 @@ public sealed partial class WGBioAugmentSystem
 
             // Target range is read from the prototype on the client.
             var prototype = actions[Math.Min(stage, actions.Length) - 1].Id;
+            (TimeSpan Start, TimeSpan End)? cooldown = null;
             if (host.Actions.TryGetValue(id, out var current))
             {
                 if (MetaData(current).EntityPrototype?.ID == prototype)
                     continue;
 
+                if (_actions.TryGetActionData(current, out var action))
+                    cooldown = action.Cooldown;
                 QueueDel(current);
                 host.Actions.Remove(id);
             }
 
             if (_actions.AddAction(uid, prototype) is { } added)
+            {
                 host.Actions[id] = added;
+                if (cooldown is { } delay && delay.End > _time.CurTime)
+                    _actions.SetCooldown(added, delay.Start, delay.End);
+            }
         }
     }
 

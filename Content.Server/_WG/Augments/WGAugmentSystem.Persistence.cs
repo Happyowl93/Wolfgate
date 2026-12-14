@@ -76,6 +76,7 @@ public sealed partial class WGAugmentSystem
         {
             _played.Clear();
             _asleep.Clear();
+            RaiseNetworkEvent(new WGBioDeploymentEvent(null, null));
         });
     }
 
@@ -123,6 +124,7 @@ public sealed partial class WGAugmentSystem
     {
         _played[user] = character;
         _asleep.Remove(user);
+        SendBioDeployment(user);
     }
 
     /// <summary>The profile's picks a freshly spawned body doesn't carry.</summary>
@@ -237,18 +239,28 @@ public sealed partial class WGAugmentSystem
     /// <summary>Writes the cyberware in the body of a player who has left to their stored profile.</summary>
     private async Task SaveBodyOffline(NetUserId user, PlayedCharacter played, EntityUid body)
     {
+        // Cryo may expire while this write waits for the profile or a previous save.
+        var mutations = Bio.Capture(body);
         var revokes = new List<Task>();
         await Queued(user, async () =>
         {
             try
             {
-                // A body deleted while the profile loaded leaves the profile as it was.
                 var stored = await _db.GetPlayerPreferencesAsync(user, default);
-                if (Deleted(body) || stored?.Characters.GetValueOrDefault(played.Slot) is not HumanoidCharacterProfile profile)
+                if (stored?.Characters.GetValueOrDefault(played.Slot) is not HumanoidCharacterProfile profile)
                     return;
 
-                var updated = Reconcile(user, played, body, profile, out var taken);
-                revokes.AddRange(taken.Select(t => Revoke(t.Key, t.Value)));
+                HumanoidCharacterProfile? updated;
+                if (mutations.Length > 0)
+                    updated = mutations == profile.BioAugments ? null : profile.WithBioAugments(mutations);
+                else
+                {
+                    if (Deleted(body))
+                        return;
+
+                    updated = Reconcile(user, played, body, profile, out var taken);
+                    revokes.AddRange(taken.Select(t => Revoke(t.Key, t.Value)));
+                }
                 if (updated == null)
                     return;
 
@@ -536,6 +548,7 @@ public sealed partial class WGAugmentSystem
     internal Task? Forfeit(NetUserId user, PlayedCharacter played, string message)
     {
         _played.Remove(user);
+        SendBioDeployment(user);
         ReleasePaid(null, new WGAugmentOwner(user, played.Slot));
         if (!_players.TryGetSessionById(user, out var session))
             return Queued(user, () => ForfeitOffline(user, played));

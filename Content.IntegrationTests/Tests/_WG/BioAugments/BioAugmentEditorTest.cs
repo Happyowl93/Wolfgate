@@ -3,6 +3,9 @@ using System.Linq;
 using Robust.Shared.Maths;
 using Content.Client._WG.Augments.UI;
 using Content.Client._WG.BioAugments;
+using Content.Server._WG.Augments;
+using Content.Server._WG.BioAugments;
+using Robust.Shared.GameObjects;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Preferences;
@@ -40,6 +43,59 @@ public sealed class BioAugmentEditorTest
         Assert.That(column.X, Is.EqualTo(186));
         Assert.That(column.Y, Is.EqualTo(115));
         Assert.That(WGBioOverlay.GaugePosition(screen, null, 1).Y, Is.EqualTo(60));
+    }
+
+    [Test]
+    public async Task EditorTracksOnlyTheDeployedSlotAndClearsTemporaryDna()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var map = await pair.CreateTestMap();
+        var player = pair.Player!;
+        EntityUid mob = default;
+        WGAugmentEditor editor = default!;
+        await server.WaitPost(() =>
+        {
+            mob = server.EntMan.SpawnAtPosition("MobHuman", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(player, mob);
+        });
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() =>
+        {
+            editor = new WGAugmentEditor();
+            editor.SetBioSlot(0);
+            editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.That(editor.BioLocked, Is.False, "An attached entity alone is not a deployment.");
+        });
+        await server.WaitPost(() =>
+        {
+            server.System<WGAugmentSystem>().Track(player.UserId, new WGAugmentSystem.PlayedCharacter(
+                0, EntityUid.Invalid, mob, new(), new()));
+            server.System<WGBioAugmentSystem>().AdminEdit(mob,
+                new WGBioEdit(WGBioCommand.Add, "WGSecondaryHeart", 1), false);
+        });
+        await pair.RunTicksSync(20);
+        await client.WaitAssertion(() =>
+        {
+            editor.UpdateLiveBio();
+            Assert.That(editor.BioLocked, Is.True);
+            Assert.That(Children(editor).OfType<ProgressBar>().Any(), Is.True);
+        });
+        await server.WaitPost(() => server.System<WGBioAugmentSystem>().AdminEdit(mob,
+            new WGBioEdit(WGBioCommand.Clear, "", 0), false));
+        await pair.RunTicksSync(20);
+        await client.WaitAssertion(() =>
+        {
+            editor.UpdateLiveBio();
+            Assert.That(Children(editor).OfType<ProgressBar>().Any(), Is.False);
+            Assert.That(editor.BioLocked, Is.True);
+            editor.SetBioSlot(1);
+            Assert.That(editor.BioLocked, Is.False);
+            editor.Dispose();
+        });
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(player, null));
+        await pair.CleanReturnAsync();
     }
 
     [Test]

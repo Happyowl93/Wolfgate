@@ -139,6 +139,14 @@ public sealed class WGBioReserve
     }
 }
 
+/// <summary>The character slot whose DNA is locked this round, sent only to its player.</summary>
+[Serializable, NetSerializable]
+public sealed class WGBioDeploymentEvent(int? slot, NetEntity? body) : EntityEventArgs
+{
+    public readonly int? Slot = slot;
+    public readonly NetEntity? Body = body;
+}
+
 /// <summary>One heartbeat sample without an identity or entity reference.</summary>
 [Serializable, NetSerializable]
 public readonly record struct WGBioPulse(MapCoordinates Location, bool Critical);

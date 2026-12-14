@@ -13,7 +13,7 @@ cmd-wg_bioaugments_bank-help = { $command } <character> <units>
 cmd-wg_bioaugments_status-desc = Show mutation stages, internal goo, upkeep, rejection and banked goo.
 cmd-wg_bioaugments_status-help = { $command } <character>
 
-wg-bio-admin-character = Select a deployed character by name.
+wg-bio-admin-character = Press Tab to select a deployed character and their current body.
 wg-bio-admin-id = Mutation prototype ID
 wg-bio-admin-save-hint = Save this change to the original character slot.
 wg-bio-admin-target = Select a currently deployed character with Tab. Quote names containing spaces.

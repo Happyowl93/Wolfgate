@@ -56,8 +56,7 @@ public sealed partial class HumanoidProfileEditor
         if (Profile == null)
             return;
 
-        AugmentEditor.BioBody = CharacterSlot == _preferencesManager.Preferences?.SelectedCharacterIndex
-            ? _playerManager.LocalEntity : null;
+        AugmentEditor.SetBioSlot(CharacterSlot);
         var valid = WGAugmentRules.Validate(Profile.Species, Profile.Augments, Profile.TraitPreferences,
             _prototypeManager, _entManager.ComponentFactory, Profile.Biotype, Profile.BodyRig != null);
         var implants = WGAugmentRules.ValidateImplants(Profile.Species, valid, Profile.AugmentImplants,

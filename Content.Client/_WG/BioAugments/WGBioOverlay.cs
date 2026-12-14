@@ -18,9 +18,12 @@ public sealed partial class WGBioOverlaySystem : EntitySystem
 {
     [Dependency] private IOverlayManager _overlays = default!;
 
+    internal WGBioDeploymentEvent Deployment { get; private set; } = new(null, null);
+
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeNetworkEvent<WGBioDeploymentEvent>(ev => Deployment = ev);
         _overlays.AddOverlay(new WGBioOverlay());
     }
 

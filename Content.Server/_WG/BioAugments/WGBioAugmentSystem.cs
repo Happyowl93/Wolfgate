@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using Content.Server.Body.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
@@ -116,21 +117,63 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
             return;
         }
         if (atm.CashSlot.Locked || !_power.IsPowered(target) || !_mobs.IsAlive(args.User)
-            || !_hardware.TryDepositGoo(args.User, amount, out var accepted, out var total))
+            || _hardware.FindBioAccount(args.User) is not { } account)
         {
             _popup.PopupEntity(Loc.GetString("wg-bio-deposit-failed"), target, args.User);
             return;
         }
 
+        var accepted = Math.Min(amount, WGBioReserve.MaxDoses - account.Profile.BankedGoo);
         if (accepted == 0)
         {
             _popup.PopupEntity(Loc.GetString("wg-bio-bank-full", ("cap", WGBioReserve.MaxDoses)), target, args.User);
             return;
         }
 
-        _solutions.SplitSolution(source.Value, accepted);
-        _popup.PopupEntity(Loc.GetString("wg-bio-deposited", ("amount", accepted), ("total", total),
-            ("cap", WGBioReserve.MaxDoses)), target, args.User);
+        _ = DepositGoo(source.Value, accepted, args.User, target, account);
+    }
+
+    /// <summary>Hold the actual solution during the write so it cannot be spent twice.</summary>
+    internal async Task<bool> DepositGoo(Entity<SolutionComponent> source, int amount, EntityUid user,
+        EntityUid atm, WGAugmentSystem.BioAccount account)
+    {
+        var location = _transform.GetMapCoordinates(atm);
+        var held = _solutions.SplitSolution(source, amount);
+        var committed = false;
+        try
+        {
+            committed = await _hardware.CreditGoo(account, amount);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Failed to bank goo for {account.Session.UserId}: {e}");
+        }
+
+        if (!committed)
+        {
+            // The original vessel may have been destroyed, refilled or contaminated meanwhile.
+            if (TerminatingOrDeleted(source.Owner) || source.Comp.Solution.Volume > 0 && !Pure(source.Comp.Solution)
+                || !_solutions.TryAddSolution(source, held))
+            {
+                while (held.Volume > 0)
+                {
+                    var beaker = Spawn("Beaker", location);
+                    if (!_solutions.TryGetDrainableSolution(beaker, out var container, out var liquid) || liquid.AvailableVolume <= 0)
+                        throw new InvalidOperationException("Goo refund requires a drainable beaker.");
+                    _solutions.TryAddSolution(container.Value, held.SplitSolution(liquid.AvailableVolume));
+                }
+            }
+
+            if (Exists(atm) && Exists(user))
+                _popup.PopupEntity(Loc.GetString("wg-bio-deposit-refunded"), atm, user);
+            return false;
+        }
+
+        _hardware.RefreshGoo(account);
+        if (Exists(atm) && Exists(user))
+            _popup.PopupEntity(Loc.GetString("wg-bio-deposited", ("amount", amount),
+                ("total", account.Profile.BankedGoo + amount), ("cap", WGBioReserve.MaxDoses)), atm, user);
+        return true;
     }
 
     private void OnUse(Entity<WGBioSuppressantComponent> ent, ref UseInHandEvent args)
@@ -154,6 +197,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
             return false;
 
         host.Reserve.DormantTicks = WGBioReserve.SuppressionTicks;
+        host.NextTick = _time.CurTime + Interval;
         QueueDel(dose);
         Refresh(patient, host);
         _popup.PopupEntity(host.Reserve.Status(_proto, Comp<WGBioStatusComponent>(patient).Rate), patient, patient);

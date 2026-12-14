@@ -119,7 +119,10 @@ public sealed partial class WGBioAugmentSystem
     {
         if (host == null)
         {
-            Restore(uid, state.Pack());
+            if (state.Stages.Count > 0)
+                Restore(uid, state.Pack());
+            else if (!HasComp<WGBioTemporaryComponent>(uid))
+                RemComp<WGBioStatusComponent>(uid);
             return;
         }
 
@@ -133,7 +136,9 @@ public sealed partial class WGBioAugmentSystem
         if (state.Stages.Count != 0)
             return;
 
-        RemComp<WGBioStatusComponent>(uid);
+        // An empty owner-only status hides the HUD but keeps saved DNA incompatible with hardware.
+        if (!HasComp<WGBioTemporaryComponent>(uid))
+            RemComp<WGBioStatusComponent>(uid);
         RemComp<WGBioHostComponent>(uid);
     }
 }

@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Content.Shared.Actions;
+using Content.Shared.DoAfter;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
 using Content.Shared.Throwing;
@@ -353,8 +354,12 @@ public sealed class BioAugmentTest
             var crate = entities.SpawnEntity("WGCrateBioSuppressant", map.GridCoords);
             var doses = entities.EntityQuery<WGBioSuppressantComponent>().ToArray();
             Assert.That(doses, Has.Length.EqualTo(5));
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            host.NextTick = now + TimeSpan.FromSeconds(1);
             var use = new UseInHandEvent(mob);
             entities.EventBus.RaiseLocalEvent(doses[0].Owner, use);
+            Assert.That(host.NextTick + TimeSpan.FromSeconds(30 * (host.Reserve.DormantTicks - 1)),
+                Is.EqualTo(now + TimeSpan.FromMinutes(15)));
             Assert.That(use.Handled, Is.True);
             Assert.That(entities.IsQueuedForDeletion(doses[0].Owner), Is.True);
             var repeat = new UseInHandEvent(mob);
@@ -568,6 +573,34 @@ public sealed class BioAugmentTest
     }
 
     [Test]
+    public async Task OfflineCryoSnapshotsTheReserveBeforeTheBodyExpires()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var db = server.ResolveDependency<IServerDbManager>();
+        var user = new NetUserId(Guid.NewGuid());
+        var map = await pair.CreateTestMap();
+        const string current = "Bio:345:0:0:0:WGSecondaryHeart=2";
+        await db.InitPrefsAsync(user, HumanoidCharacterProfile.DefaultWithSpecies("Human")
+            .WithBioAugments("Bio:1200:0:0:0:WGSecondaryHeart=2", 19), default);
+        Task? save = null;
+        await server.WaitPost(() =>
+        {
+            var mob = server.EntMan.SpawnEntity("MobHuman", map.GridCoords);
+            server.System<WGBioAugmentSystem>().Restore(mob, current);
+            var played = new WGAugmentSystem.PlayedCharacter(0, EntityUid.Invalid, mob, new(), new());
+            save = server.System<WGAugmentSystem>().SaveBody(user, played, mob);
+            server.EntMan.DeleteEntity(mob);
+        });
+        await PoolManager.WaitUntil(server, () => save!.IsCompleted, 300);
+        await save!;
+        var stored = (HumanoidCharacterProfile) (await db.GetPlayerPreferencesAsync(user, default))!.Characters[0];
+        Assert.That(stored.BioAugments, Is.EqualTo(current));
+        Assert.That(stored.BankedGoo, Is.EqualTo(19));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task PaidInstallationAndCreatorSave()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { InLobby = true });
@@ -608,7 +641,10 @@ public sealed class BioAugmentTest
         Assert.That(Stored().BankBalance, Is.EqualTo(30000));
         Assert.That(Stored().Augments.Count, Is.EqualTo(1));
         await Persist(() => prefs.SetProfile(user, slot, Stored().WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice>()), false));
-        await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new() { [heart] = 1 }, 149), false));
+        await Persist(() => prefs.SetProfile(user, slot,
+            Stored().WithName("Alex Morgan").WithBioOrder(new() { [heart] = 1 }, 149), false));
+        Assert.That(Stored().Name, Is.EqualTo("Alex Morgan"));
+        Assert.That(Stored().BioOrder, Is.Empty);
         Assert.That(Stored().BioAugments, Is.Empty, "Installation and refill together exceed the bank cap.");
         Assert.That(Stored().BankedGoo, Is.EqualTo(150));
         Assert.That(Stored().BankBalance, Is.EqualTo(30000));
@@ -659,6 +695,7 @@ public sealed class BioAugmentTest
             authoritative: false));
         Assert.That(Stored().BioAugments, Is.EqualTo(stored));
         Assert.That(Stored().BankedGoo, Is.Zero);
+        Task<bool>? rejected = null;
         await server.WaitAssertion(() =>
         {
             var solutions = server.System<SharedSolutionContainerSystem>();
@@ -675,6 +712,12 @@ public sealed class BioAugmentTest
             Assert.That(Stored().BankedGoo, Is.Zero, "Mixed solutions must stay in the beaker.");
             Assert.That(liquid!.Volume, Is.EqualTo(FixedPoint2.New(3.5f)));
             solutions.RemoveReagent(container.Value, "Water", 1);
+            var account = hardware.FindBioAccount(mob)!;
+            var stale = account with { Profile = account.Profile.WithName("Outdated") };
+            rejected = bio.DepositGoo(container.Value, 2, mob, atm, stale);
+            Assert.That(rejected.IsCompletedSuccessfully, Is.True);
+            Assert.That(Stored().BankedGoo, Is.Zero);
+            Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(2.5f)), "A rejected write must return the entire deposit.");
             Deposit();
             Deposit();
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(0.5f)));
@@ -687,6 +730,7 @@ public sealed class BioAugmentTest
             Assert.That(Stored().BankedGoo, Is.EqualTo(150));
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(12.5f)), "A full bank must leave the beaker untouched.");
         });
+        Assert.That(await rejected!, Is.False);
         await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new(), 1), false));
         Assert.That(Stored().BioAugments, Is.EqualTo(stored), "An active character must use a physical dose.");
         await Persist(() => hardware.Forfeit(user, played, "wg-augments-forfeit"));
@@ -738,6 +782,15 @@ public sealed class BioAugmentTest
             var surgery = server.System<AutoSurgeonSystem>();
             Assert.That(surgery.WgRefusesHost((device, surgeon), mob, mob), Is.True);
             Assert.That(surgery.WgApplyUpgrade(mob, surgeon), Is.False);
+            surgeon.NewPartProto = "BasicCyberneticEyes";
+            surgeon.TargetOrgan = "eyes";
+            surgeon.TargetBodyPart = BodyPartType.Head;
+            var completion = new AutoSurgeonDoAfterEvent();
+            completion.DoAfter = new Content.Shared.DoAfter.DoAfter(0, new DoAfterArgs(entities, device, TimeSpan.FromSeconds(1),
+                completion, device, mob, device), TimeSpan.Zero);
+            entities.EventBus.RaiseLocalEvent(device, completion);
+            Assert.That(surgeon.Used, Is.False);
+            Assert.That(body.GetBodyOrgans(mob).Single(o => o.Component.SlotId == "eyes").Id, Is.EqualTo(eyes.Id));
             entities.DeleteEntity(device);
             entities.DeleteEntity(cyberEyes);
             entities.DeleteEntity(mob);

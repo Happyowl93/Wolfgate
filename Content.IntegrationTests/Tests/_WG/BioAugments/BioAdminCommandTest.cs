@@ -10,6 +10,8 @@ using Content.Shared._Shitmed.Cybernetics;
 using Content.Shared._WG.BioAugments;
 using Content.Shared._WG.Biotype;
 using Content.Shared.Actions;
+using Content.Shared._Goobstation.Autosurgeon;
+using Robust.Shared.Timing;
 using Content.Shared.Body.Systems;
 using Content.Shared.Overlays;
 using Content.Shared.Preferences;
@@ -74,8 +76,9 @@ public sealed class BioAdminCommandTest
             server.PlayerMan.SetAttachedEntity(player, mob);
             void Deploy(EntityUid body) =>
                 hardware.Track(player.UserId, new WGAugmentSystem.PlayedCharacter(0, EntityUid.Invalid, body, new(), new()));
+            var selector = WGBioCommand.Selectors(new[] { (name, player.Name, mob) }).Single().Selector;
             void Run(string verb, string args = "") =>
-                console.ExecuteCommand(null, $"wg_bioaugments_{verb} \"alex morgan\" {args}".TrimEnd());
+                console.ExecuteCommand(null, $"wg_bioaugments_{verb} \"{selector}\" {args}".TrimEnd());
             WGBioHostComponent Host() => entities.GetComponent<WGBioHostComponent>(mob);
 
             var validation = new ValidationShell(console);
@@ -83,7 +86,8 @@ public sealed class BioAdminCommandTest
             CompletionOption[] Characters() => add.GetCompletion(validation, new[] { "" }).Options;
             Assert.That(Characters(), Is.Empty, "An attached body alone is not a deployment.");
             Deploy(mob);
-            Assert.That(Characters().Single().Value, Is.EqualTo(name));
+            Assert.That(Characters().Single().Value, Is.EqualTo(selector));
+            validation.Reject("status", name, "");
             Assert.That(Characters().Single().Hint, Is.EqualTo(player.Name));
             validation.Reject("status", entities.GetNetEntity(mob).ToString(), "");
             validation.Reject("status", "Alex", "");
@@ -92,11 +96,11 @@ public sealed class BioAdminCommandTest
             Assert.That(add.Help, Does.Contain("--persist"));
 
             Run("status");
-            validation.Reject("add", name, "WGAmberShroud 4");
-            validation.Reject("add", name, "MissingMutation 1");
+            validation.Reject("add", selector, "WGAmberShroud 4");
+            validation.Reject("add", selector, "MissingMutation 1");
             server.PlayerMan.SetAttachedEntity(player, null);
             Assert.That(Characters(), Is.Empty);
-            validation.Reject("add", name, "WGAmberShroud 2 --persist");
+            validation.Reject("add", selector, "WGAmberShroud 2 --persist");
             server.PlayerMan.SetAttachedEntity(player, mob);
             Assert.That(entities.HasComponent<WGBioHostComponent>(mob), Is.False);
             Run("add", "WGAmberShroud 2");
@@ -106,7 +110,7 @@ public sealed class BioAdminCommandTest
             Run("goo", "0");
             var action = entities.GetComponent<WorldTargetActionComponent>(Host().Actions["WGAmberShroud"]);
             Assert.That(action.Enabled, Is.False);
-            validation.Reject("goo", name, "151");
+            validation.Reject("goo", selector, "151");
             Assert.That(Host().Reserve.Fuel, Is.Zero);
             Run("goo", "29");
             Assert.That(action.Enabled, Is.True);
@@ -115,6 +119,15 @@ public sealed class BioAdminCommandTest
             Assert.That(Host().Reserve.Stages.Values, Is.All.EqualTo(3));
             Assert.That(Host().Reserve.Fuel, Is.EqualTo(29 * WGBioReserve.Units));
             Assert.That(entities.HasComponent<NightVisionComponent>(mob), Is.True);
+            var oldId = Host().Actions["WGAbductingTendril"];
+            var actions = server.System<SharedActionsSystem>();
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            actions.SetCooldown(oldId, now, now + TimeSpan.FromSeconds(15));
+            Run("add", "WGAbductingTendril 2");
+            var replacement = Host().Actions["WGAbductingTendril"];
+            Assert.That(replacement, Is.Not.EqualTo(oldId));
+            Assert.That(entities.GetComponent<EntityTargetActionComponent>(replacement).Cooldown?.End,
+                Is.EqualTo(now + TimeSpan.FromSeconds(15)));
             Run("remove", "WGAmberShroud");
             Assert.That(Host().Actions.ContainsKey("WGAmberShroud"), Is.False);
             Assert.That(bio.AdminStatus(mob), Does.Contain("WGBloodBoil=3"));
@@ -127,19 +140,22 @@ public sealed class BioAdminCommandTest
             var machine = entities.SpawnAtPosition("MobHuman", map.GridCoords);
             entities.EnsureComponent<WGBiotypeComponent>(machine).Biotype = WGBiotype.Synthetic;
             var namesakes = WGBioCommand.Selectors(new[] { (name, "one", mob), ("alex morgan", "two", machine) }).ToArray();
-            Assert.That(namesakes.Single(c => c.Body == mob).Selector, Is.EqualTo("Alex Morgan (one)"));
-            Assert.That(namesakes.Single(c => c.Body == machine).Selector, Is.EqualTo("alex morgan (two)"));
+            Assert.That(namesakes.Single(c => c.Body == mob).Selector, Does.StartWith("Alex Morgan (one #"));
+            Assert.That(namesakes.Single(c => c.Body == machine).Selector, Does.StartWith("alex morgan (two #"));
 
             server.PlayerMan.SetAttachedEntity(player, machine);
             Assert.That(Characters(), Is.Empty);
+            server.System<MetaDataSystem>().SetEntityName(machine, name);
             Deploy(machine);
+            Assert.That(Characters().Single().Value, Is.Not.EqualTo(selector));
+            validation.Reject("bank", selector, "100");
             validation.Reject("all", Characters().Single().Value, "1");
             Assert.That(entities.HasComponent<WGBioHostComponent>(machine), Is.False);
             server.PlayerMan.SetAttachedEntity(player, mob);
             Deploy(mob);
             var root = server.System<SharedBodySystem>().GetRootPartOrNull(mob)!.Value.Entity;
             entities.EnsureComponent<CyberneticsComponent>(root);
-            validation.Reject("add", name, "WGBloodBoil 2");
+            validation.Reject("add", selector, "WGBloodBoil 2");
             Assert.That(entities.HasComponent<WGBioHostComponent>(mob), Is.False);
             server.PlayerMan.SetAttachedEntity(player, null);
         });
@@ -178,18 +194,19 @@ public sealed class BioAdminCommandTest
             var played = new WGAugmentSystem.PlayedCharacter(0, EntityUid.Invalid, mob, new(), new());
             const string name = "Cora Lane";
             server.System<MetaDataSystem>().SetEntityName(mob, name);
+            var selector = WGBioCommand.Selectors(hardware.DeployedBioCharacters()).Single().Selector;
             void Run(string verb, string args = "") =>
-                console.ExecuteCommand(null, $"wg_bioaugments_{verb} \"{name}\" {args}".TrimEnd());
+                console.ExecuteCommand(null, $"wg_bioaugments_{verb} \"{selector}\" {args}".TrimEnd());
 
             bio.SetSleeping(mob, true);
-            new ValidationShell(console).Reject("bank", name, "150");
+            new ValidationShell(console).Reject("bank", selector, "150");
             Assert.That(Stored().BankedGoo, Is.EqualTo(11));
             bio.SetSleeping(mob, false);
             Run("all", "3");
             Run("goo", "150");
             Assert.That(hardware.SaveBody(user, played, mob), Is.Null);
             Assert.That(Stored().BioAugments, Is.EqualTo(original));
-            new ValidationShell(console).Reject("bank", name, "151");
+            new ValidationShell(console).Reject("bank", selector, "151");
             Assert.That(Stored().BankedGoo, Is.EqualTo(11));
             Run("bank", "150");
             Assert.That(Stored().BankedGoo, Is.EqualTo(150));
@@ -202,7 +219,14 @@ public sealed class BioAdminCommandTest
             Assert.That(entities.HasComponent<WGBioHostComponent>(mob), Is.False);
             Assert.That(hardware.SaveBody(user, played, mob), Is.Null);
             Assert.That(bio.Capture(mob), Is.EqualTo(Stored().BioAugments));
+            Assert.That(entities.GetComponent<WGBioStatusComponent>(mob).State, Is.Empty);
+            var kit = entities.SpawnEntity("WGAutosurgeonPainEditor", map.GridCoords);
+            var component = entities.GetComponent<AutoSurgeonComponent>(kit);
+            var surgeon = server.System<AutoSurgeonSystem>();
+            Assert.That(surgeon.WgRefusesHost((kit, component), mob, mob), Is.True);
+            Assert.That(surgeon.WgApplyUpgrade(mob, component), Is.False);
             Run("clear", "--persist");
+            Assert.That(entities.HasComponent<WGBioStatusComponent>(mob), Is.False);
             Assert.That(Stored().BioAugments, Is.Empty);
             Assert.That(Stored().BankedGoo, Is.EqualTo(150));
             Assert.That(bio.Capture(mob), Is.Empty);
