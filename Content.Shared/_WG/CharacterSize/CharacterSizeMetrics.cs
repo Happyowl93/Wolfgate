@@ -96,6 +96,21 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Walking and running speed everywhere. A large body loses at most a tenth; a small one keeps its pace.</summary>
     public float Speed => 1f - Growth * 0.1f;
 
+    /// <summary>Melee reach. A large body reaches up to a fifth further.</summary>
+    public float Reach => 1f + Growth * 0.2f;
+
+    /// <summary>
+    /// How much faster each wound bleeds: half of what <paramref name="toughness"/> adds to the blood, so a larger body
+    /// still takes a little longer to bleed out.
+    /// </summary>
+    public static float Bleeding(float toughness) => toughness > 1f ? 1f + (toughness - 1f) * 0.5f : 1f;
+
+    /// <summary>Hands a carrier needs for a patient: just one when it has at least twice the patient's mass.</summary>
+    public static int CarryHands(int required, float carrier, float patient)
+    {
+        return patient > 0f && carrier >= patient * 2f ? Math.Min(required, 1) : required;
+    }
+
     /// <summary>Speed while peckish or thirsty, or while starving or parched, on top of the usual slowdown.</summary>
     public float HungerSpeed(bool severe) => 1f - Growth * (severe ? 0.2f : 0.1f);
 

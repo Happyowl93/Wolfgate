@@ -84,6 +84,17 @@ public sealed partial class CarryingSystem
         return body.Mass <= capacity;
     }
 
+    /// <summary>Hands a carrier needs for a patient: one, under the handling setting, when it has twice their mass.</summary>
+    private int HandsToCarry(EntityUid carrier, EntityUid patient, CarriableComponent? carriable = null)
+    {
+        var required = Resolve(patient, ref carriable, false) ? carriable.FreeHandsRequired : 2;
+        if (!_config.GetCVar(CharacterSizeCVars.Handling)
+            || !TryComp<PhysicsComponent>(carrier, out var actor) || !TryComp<PhysicsComponent>(patient, out var body))
+            return required;
+
+        return CharacterSizeMetrics.CarryHands(required, actor.Mass, body.Mass);
+    }
+
     private EntityUid? Helper(EntityUid carrier, EntityUid patient)
     {
         return TryComp<WGCarryAssistComponent>(patient, out var offer)

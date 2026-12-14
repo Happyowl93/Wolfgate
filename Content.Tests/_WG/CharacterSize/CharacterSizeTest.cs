@@ -235,4 +235,29 @@ public sealed class CharacterSizeTest
         var metrics = BodyMeasurements.Standard.Scale(scale, scale);
         Assert.That(CharacterSizeMetrics.Toughness(metrics.Radius(species), species), Is.EqualTo(toughness).Within(0.0001f));
     }
+
+    [TestCase(0.8f, 1f, 1f)]
+    [TestCase(1f, 1f, 1f)]
+    [TestCase(1.4f, 1.12f, 1.0675f)]
+    [TestCase(2f, 1.2f, 1.1286f)]
+    public void LargeBodiesReachFurtherAndBleedFaster(float scale, float reach, float bleeding)
+    {
+        var metrics = BodyMeasurements.Standard.Scale(scale, scale);
+        var toughness = CharacterSizeMetrics.Toughness(metrics.Radius(0.35f), 0.35f);
+        Assert.That(metrics.Reach, Is.EqualTo(reach).Within(0.0001f));
+        Assert.That(CharacterSizeMetrics.Bleeding(toughness), Is.EqualTo(bleeding).Within(0.0001f));
+        // A larger body still outlasts a usual one bleeding from the same wounds.
+        Assert.That(toughness / CharacterSizeMetrics.Bleeding(toughness), Is.GreaterThanOrEqualTo(1f));
+    }
+
+    [TestCase(2, 71f, 71f, 2)]
+    [TestCase(2, 141f, 71f, 2)]
+    [TestCase(2, 142f, 71f, 1)]
+    [TestCase(2, 190f, 71f, 1)]
+    [TestCase(1, 190f, 71f, 1)]
+    [TestCase(2, 190f, 0f, 2)]
+    public void TwiceTheMassCarriesInOneHand(int required, float carrier, float patient, int hands)
+    {
+        Assert.That(CharacterSizeMetrics.CarryHands(required, carrier, patient), Is.EqualTo(hands));
+    }
 }

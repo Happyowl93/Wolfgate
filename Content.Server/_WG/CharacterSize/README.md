@@ -34,11 +34,15 @@ tile that leads indoors; crawling skips it. Height never slows walking, standing
 Open ground, exterior plating and space carry no additional height cost.
 
 Above 100% mass the large-body trade-offs scale with Growth, which runs from 0 at normal mass to 1 at the
-largest frame (200% on both sliders). A large body is up to 10% slower everywhere, powered suit or not. Food and water reach 150%, tank air and jetpack fuel 120%, stamina
-+20% and the equipment slowdown discount 30%. Hunger and thirst slow a large body up to 10% more while
-peckish or thirsty and up to 20% more once starving or parched. CharacterSizeSystem.Toughness scales the
-Wolfmed trauma threshold, blood volume and limb damage thresholds by 1 + 0.3 x (hit radius / species
-radius - 1), about 1.26 at 200%. Small bodies keep their existing trade-offs.
+largest frame (200% on both sliders). A large body is up to 10% slower everywhere, powered suit or not. Food
+and water reach 150%, tank air and jetpack fuel 120%, stamina +20% and the equipment slowdown discount 30%.
+Hunger and thirst slow a large body up to 10% more while peckish or thirsty and up to 20% more once starving
+or parched. CharacterSizeSystem.Toughness scales the Wolfmed trauma threshold, blood volume and limb damage
+thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. Each wound bleeds faster by
+half of that (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out
+still takes about 11% longer at 200%. Under the handling setting, melee reach grows up to 20%
+(WGMeleeCombatSystem.SwingRange) and a carrier with at least twice the patient's mass carries them in one
+hand. Small bodies keep their existing trade-offs.
 
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
 targeting. Decoration contributes 40% of its additional area up to the solid body area. Solid spans govern
@@ -73,6 +77,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Rides.cs`](CharacterSizeSystem.Rides.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Toughness.cs`](CharacterSizeSystem.Toughness.cs)
 - [`Content.Server/_WG/CharacterSize/WGActivitySystem.Size.cs`](WGActivitySystem.Size.cs)
+- [`Content.Server/_WG/CharacterSize/WoundBleedingSystem.Size.cs`](WoundBleedingSystem.Size.cs)
 
 ### Shared
 
@@ -121,14 +126,17 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - a marking can change the frame even without a preview rebuild
   - refresh the profile when its body arrives
   - stop listening for custom bodies
+- [`Content.Client/Weapons/Melee/MeleeWeaponSystem.cs`](../../../Content.Client/Weapons/Melee/MeleeWeaponSystem.cs): a large body and attack modes adjust reach
 - [`Content.Server/_EE/Carrying/CarryingSystem.cs`](../../_EE/Carrying/CarryingSystem.cs)
   - volunteer to support a lift
   - a rescuer can leave during the pickup
   - include powered suits and a second rescuer
+  - a carrier twice the patient's mass uses one hand
   - discard stale offers before establishing the pair
   - end the assisted lift
   - two rescuers share the load
   - set the patient down when a helper steps away
+- [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): a large body bleeds faster from each wound
 - [`Content.Server/Bed/BedSystem.cs`](../../Bed/BedSystem.cs): cramped indoor beds give tall occupants less rest
 - [`Content.Server/Movement/Systems/PullController.cs`](../../Movement/Systems/PullController.cs): scale object positioning within the controller's existing acceleration limits
 - [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs)

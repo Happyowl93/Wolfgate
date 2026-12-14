@@ -118,6 +118,12 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
         return CompOrNull<BodyRigShapeComponent>(uid)?.Toughness ?? 1f;
     }
 
+    /// <summary>How much faster each of a body's wounds bleeds, to its species'.</summary>
+    public float Bleeding(EntityUid uid)
+    {
+        return CharacterSizeMetrics.Bleeding(Toughness(uid));
+    }
+
     /// <summary>What the sizes of two bodies add to the chance that one fails to shove the other.</summary>
     public float ShoveResistance(EntityUid user, EntityUid target)
     {

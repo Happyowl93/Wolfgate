@@ -80,6 +80,12 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
             args.ModifySpeed(speed);
     }
 
+    /// <summary>Melee reach to a species-sized body's, under the handling setting.</summary>
+    public float Reach(EntityUid uid)
+    {
+        return _cfg.GetCVar(CharacterSizeCVars.Handling) ? _shape.Metrics(uid).Reach : 1f;
+    }
+
     /// <summary>How hungry and how thirsty a body is: 0 fed, 1 peckish or thirsty, 2 starving or parched.</summary>
     public (int Hunger, int Thirst) Appetite(EntityUid uid)
     {

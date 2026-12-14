@@ -13,7 +13,7 @@
 
   ## Toughness and upkeep
 
-  A larger body is a bigger target, so it is also tougher. The more your target size grows, the more injury you take before you go down, the more blood you have and the more damage your limbs take before they come off. At 200% that is about a quarter more. Check Toughness in Body Stats.
+  A larger body is a bigger target, so it is also tougher. The more your target size grows, the more injury you take before you go down, the more blood you have and the more damage your limbs take before they come off. At 200% that is about a quarter more. Each wound also bleeds faster, by about half as much again as your extra blood, so you still take a little longer to bleed out. Check Toughness and Bleeding in Body Stats.
 
   A larger body eats and drinks up to half as much again and uses up to a fifth more tank air and jetpack fuel. It also slows down when it goes hungry or thirsty: up to 10% while peckish or thirsty, and up to 20% once starving or parched, on top of the slowdown everyone gets. Eat and drink to keep your speed.
 
@@ -24,6 +24,8 @@
   Heavy bodies accelerate and brake a little more slowly and make deeper, louder footsteps and landing sounds. Wading and carrying patients cost stamina. A powered modsuit helps with the load.
 
   A body too wide for a vent cannot enter it.
+
+  A larger body reaches up to a fifth further with melee attacks. A body with at least twice its patient's mass carries them in one hand.
 
   A heavier body has more stamina in reserve and loses less speed to bulky gear. It can reposition crates more easily, but slips faster and takes more damage from hard landings between levels. Heavy bodies heat up and cool down more slowly.
 
