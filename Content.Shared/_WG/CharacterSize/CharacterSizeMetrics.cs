@@ -17,12 +17,15 @@ public enum SizeCategory : byte
 /// <summary>Unscaled measurements over four facings, excluding decoration from solid pixels and spans.</summary>
 public readonly record struct BodyMeasurements(int Pixels, int Solid, int Width, int Height)
 {
+    /// <summary>Visible art including decorations, independent of the physical spans used for gameplay.</summary>
+    public CharacterFrame Frame { get; init; } = new(Math.Max(BodyRigRules.FrameSize, Width), Math.Max(BodyRigRules.FrameSize, Height));
+
     /// <summary>A stock body uses its own species physics at unit scale.</summary>
     public static readonly BodyMeasurements Standard = new(1046, 1046, 16, 30);
 
     /// <summary>Apply each profile slider once, before rounding or limiting any modifier.</summary>
-    public CharacterSizeMetrics Scale(float width, float height, int canvas = BodyRigRules.FrameSize)
-        => Scale(CharacterScale.Clamp(width, height, canvas));
+    public CharacterSizeMetrics Scale(float width, float height)
+        => Scale(CharacterScale.Clamp(width, height, Frame));
 
     /// <summary>Reuse the validated slider pair that was applied to the sprite.</summary>
     public CharacterSizeMetrics Scale((float Width, float Height) sliders)

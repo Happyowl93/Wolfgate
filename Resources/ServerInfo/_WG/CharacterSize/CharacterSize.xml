@@ -3,7 +3,9 @@
 
   Change width and height in the character creator and check Body Stats beside the preview. The studio measures the biggest shape you show while moving. Empty space on a 64-pixel canvas adds nothing. Decorations contribute less weight and do not determine whether your body fits a doorway.
 
-  A 32x32 sprite can grow to 200%. Large markings can lower that limit. A 64x32 tail allows up to 100% width and 125% height. A 64x64 sprite can reach 100%. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum and stop at the edge of a 64x64 frame.
+  A 32x32 drawing can grow to 200% even on a 64x64 canvas. The limit includes decorations and animation frames. A drawing that fills all 64x64 pixels tops out at 100%.
+
+  Large markings can also lower the limit. A 64x32 tail allows up to 100% width and 125% height. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum.
 
   Examine someone nearby to compare your heights. Larger bodies leave wider tracks and take longer strides. Footprints in snow also show foot size.
 

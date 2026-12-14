@@ -8,14 +8,17 @@ namespace Content.Shared._WG.CharacterSize;
 /// <summary>Largest frame on each axis before the character sliders are applied.</summary>
 public readonly record struct CharacterFrame(int Width, int Height)
 {
+    /// <summary>The 200% slider ceiling applies even when the drawing is smaller than a stock frame.</summary>
+    public static readonly CharacterFrame Minimum = new(BodyRigRules.FrameSize, BodyRigRules.FrameSize);
+
     /// <summary>A custom rig replaces the standard species and marking layers.</summary>
     public static CharacterFrame For(BodyRigData? rig, HumanoidCharacterAppearance? appearance)
     {
         if (rig != null)
-            return new(rig.Canvas, rig.Canvas);
+            return BodyRigSize.Snapshot(rig).Frame;
 
         return appearance == null
-            ? new(BodyRigRules.FrameSize, BodyRigRules.FrameSize)
+            ? Minimum
             : Standard(appearance.Markings, appearance.HairStyleId, appearance.FacialHairStyleId);
     }
 

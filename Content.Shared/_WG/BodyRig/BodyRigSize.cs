@@ -18,84 +18,110 @@ public static class BodyRigSize
         }
     }
 
-    /// <summary>Cache only immutable editor snapshots. Cloning a draft discards its measurements.</summary>
+    /// <summary>Cache unscaled measurements on saved rigs and immutable editor snapshots only.</summary>
+    public static BodyMeasurements Snapshot(BodyRigData rig) => rig.Measurements ??= Dimensions(rig);
+
+    /// <summary>Apply the same validated sliders to stock and custom previews.</summary>
     public static CharacterSizeMetrics Preview(BodyRigData? rig, (float Width, float Height) scale)
-    {
-        if (rig == null)
-            return BodyMeasurements.Standard.Scale(scale);
+        => (rig == null ? BodyMeasurements.Standard : Snapshot(rig)).Scale(scale);
 
-        rig.Measurements ??= Dimensions(rig);
-        return rig.Measurements.Value.Scale(scale);
-    }
-
-    /// <summary>Measure the largest spans and pixel counts across standing and persistent moving frames.</summary>
+    /// <summary>All frames limit rendering. Temporary poses do not affect gameplay measurements.</summary>
     public static BodyMeasurements Dimensions(BodyRigData rig)
     {
         if (rig.Measurements is { } known)
             return known;
 
-        var most = Shown(rig);
+        var bounds = CharacterFrame.Minimum;
+        var most = Shown(rig, ref bounds);
         foreach (var animation in rig.Animations)
         {
-            if (animation.Trigger == BodyRigTrigger.Pose && !animation.Stays)
+            var temporary = animation.Trigger == BodyRigTrigger.Pose && !animation.Stays;
+            if (temporary && rig.Canvas == BodyRigRules.FrameSize)
                 continue;
 
             foreach (var frame in animation.Frames)
             {
-                var next = Shown(BodyRigPose.Apply(rig, frame));
-                most = new BodyMeasurements(Math.Max(most.Pixels, next.Pixels), Math.Max(most.Solid, next.Solid),
-                    Math.Max(most.Width, next.Width), Math.Max(most.Height, next.Height));
+                var next = Shown(BodyRigPose.Apply(rig, frame), ref bounds);
+                if (!temporary)
+                    most = new BodyMeasurements(Math.Max(most.Pixels, next.Pixels), Math.Max(most.Solid, next.Solid),
+                        Math.Max(most.Width, next.Width), Math.Max(most.Height, next.Height));
             }
         }
 
-        return most;
+        return most with { Frame = bounds };
     }
 
-    private static BodyMeasurements Shown(BodyRigData rig)
+    private struct PixelBounds(int side)
     {
-        var shown = new byte[BodyRigRules.SheetBytes(rig.Canvas) / 4];
+        private int _left = side, _top = side, _right = -1, _bottom = -1;
+
+        public int Width => _right - _left + 1;
+        public int Height => _bottom - _top + 1;
+
+        public void Include(int x, int y)
+        {
+            _left = Math.Min(_left, x);
+            _right = Math.Max(_right, x);
+            _top = Math.Min(_top, y);
+            _bottom = Math.Max(_bottom, y);
+        }
+    }
+
+    private enum Pixel : byte { Empty, Faint, Ornament, Physical }
+
+    /// <summary>Count overlapping layers once, keeping the strongest coverage at each pixel.</summary>
+    private static BodyMeasurements Shown(BodyRigData rig, ref CharacterFrame bounds)
+    {
+        var side = rig.Canvas;
+        var shown = new Pixel[BodyRigRules.SheetBytes(side) / 4];
         var core = BodyRigRules.Core(rig);
         for (var index = 0; index < rig.Parts.Count; index++)
         {
             var part = rig.Parts[index];
             var physical = part.Kind != BodyRigKind.None || (core & (1UL << index)) != 0;
+            var opaque = physical ? Pixel.Physical : Pixel.Ornament;
             for (var i = 3; i < part.Pixels.Length; i += 4)
             {
-                if (part.Pixels[i] >= BodyRigRules.SolidAlpha)
-                    shown[i / 4] |= physical ? (byte) 2 : (byte) 1;
+                var alpha = part.Pixels[i];
+                if (alpha == 0)
+                    continue;
+
+                var pixel = alpha >= BodyRigRules.SolidAlpha ? opaque : Pixel.Faint;
+                if (pixel > shown[i / 4])
+                    shown[i / 4] = pixel;
             }
         }
 
-        var side = rig.Canvas;
         var visible = 0;
         var solid = 0;
         var width = 0;
         var height = 0;
-        for (var facing = 0; facing < 4; facing++)
+        for (var facing = 0; facing < BodyRigRules.Facings; facing++)
         {
-            var left = side;
-            var top = side;
-            var right = -1;
-            var bottom = -1;
-            for (var i = 0; i < side * side; i++)
+            var art = new PixelBounds(side);
+            var body = new PixelBounds(side);
+            for (var y = 0; y < side; y++)
+            for (var x = 0; x < side; x++)
             {
-                var pixel = shown[BodyRigRules.PixelIndex(side, facing, i % side, i / side) / 4];
-                if (pixel == 0)
+                var pixel = shown[BodyRigRules.PixelIndex(side, facing, x, y) / 4];
+                if (pixel == Pixel.Empty)
+                    continue;
+
+                art.Include(x, y);
+                if (pixel == Pixel.Faint)
                     continue;
 
                 visible++;
-                if (pixel == 1)
-                    continue;
-
-                solid++;
-                left = Math.Min(left, i % side);
-                right = Math.Max(right, i % side);
-                top = Math.Min(top, i / side);
-                bottom = Math.Max(bottom, i / side);
+                if (pixel == Pixel.Physical)
+                {
+                    solid++;
+                    body.Include(x, y);
+                }
             }
 
-            width = Math.Max(width, right - left + 1);
-            height = Math.Max(height, bottom - top + 1);
+            bounds = new CharacterFrame(Math.Max(bounds.Width, art.Width), Math.Max(bounds.Height, art.Height));
+            width = Math.Max(width, body.Width);
+            height = Math.Max(height, body.Height);
         }
 
         return new BodyMeasurements(visible, solid, width, height);

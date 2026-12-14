@@ -1,8 +1,10 @@
 # CharacterSize
 
 The character editor and the server use the same body measurements. BodyRig measures the art once and
-CharacterScale caps the frame at 64x64 pixels. Width stays within 20% of the height setting, and neither
-slider goes below 80%. CharacterSizeMetrics applies the resulting scales to mass, movement and clearance.
+CharacterScale caps the rendered art at 64x64 pixels. For custom bodies, the largest drawn width and
+height across all facings and animation frames set the limit. Transparent padding has no effect.
+Width stays within 20% of the height setting, and both sliders range from 80% to 200% when the art fits.
+CharacterSizeMetrics applies the resulting scales to mass, movement and clearance.
 
 CharacterFrame includes wide or tall marking sheets in the bounds of standard characters. A 64x32 tail
 limits width to 100% and height to 125%. Native wing sheets wider than 64 pixels are scaled down first.

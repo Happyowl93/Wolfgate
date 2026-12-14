@@ -290,7 +290,7 @@ public sealed partial class BodyRigSystem
         // A preview can receive its rig after the profile's sprite was already scaled.
         if (IsClientSide(uid))
         {
-            var scale = CharacterScale.Clamp(humanoid.Width, humanoid.Height, variant.Rig.Canvas);
+            var scale = CharacterScale.Clamp(humanoid.Width, humanoid.Height, BodyRigSize.Snapshot(variant.Rig).Frame);
             _sprite.SetScale(sprite, new Vector2(scale.Width, scale.Height));
         }
 

@@ -70,7 +70,8 @@ public sealed class CharacterSizeTest
     [TestCase(64, 0.1f, 0.1f, 0.8f, 0.8f)]
     public void SliderLimits(int canvas, float width, float height, float expectedWidth, float expectedHeight)
     {
-        var metrics = BodyMeasurements.Standard.Scale(width, height, canvas);
+        var body = BodyMeasurements.Standard with { Frame = new CharacterFrame(canvas, canvas) };
+        var metrics = body.Scale(width, height);
         Assert.That(metrics.Width, Is.EqualTo(expectedWidth).Within(0.0001f));
         Assert.That(metrics.Height, Is.EqualTo(expectedHeight).Within(0.0001f));
         Assert.That(metrics.Area, Is.EqualTo(expectedWidth * expectedHeight).Within(0.0001f));
@@ -80,7 +81,7 @@ public sealed class CharacterSizeTest
     public void DoubleScaleMatchesDoubleResolution()
     {
         var large = new BodyMeasurements(4184, 4184, 32, 60);
-        Assert.That(BodyMeasurements.Standard.Scale(2f, 2f), Is.EqualTo(large.Scale(1.2f, 1.2f, 64)));
+        Assert.That(BodyMeasurements.Standard.Scale(2f, 2f), Is.EqualTo(large.Scale(1f, 1f)));
     }
 
     [TestCase(32)]
@@ -105,6 +106,51 @@ public sealed class CharacterSizeTest
         Assert.That(large.Area, Is.GreaterThan(3f));
         Assert.That(large.Bulk, Is.LessThan(1f));
         Assert.That(large.Squeeze(false), Is.Zero);
+    }
+
+    [TestCase(32, 32, 2f, 2f)]
+    [TestCase(48, 40, 64f / 48, 1.6f)]
+    [TestCase(64, 32, 1f, 1.25f)]
+    [TestCase(32, 64, 1.2f, 1f)]
+    [TestCase(64, 64, 1f, 1f)]
+    public void OnlyDrawnSpansLimitCustomScaling(int width, int height, float maxWidth, float maxHeight)
+    {
+        var rig = new BodyRigData { Canvas = 64 };
+        var pixels = new byte[BodyRigRules.SheetBytes(64)];
+        rig.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Torso, Pixels = pixels });
+        for (var face = 0; face < 2; face++)
+        {
+            var x = face * (64 - width);
+            var y = face * (64 - height);
+            pixels[BodyRigRules.PixelIndex(64, face, x, y) + 3] = 255;
+            pixels[BodyRigRules.PixelIndex(64, face, x + width - 1, y + height - 1) + 3] = 255;
+        }
+
+        var frame = CharacterFrame.For(rig, null);
+        Assert.That(frame, Is.EqualTo(new CharacterFrame(width, height)));
+        Assert.That(CharacterScale.Clamp(2f, 2f, frame), Is.EqualTo((maxWidth, maxHeight)));
+        var measured = BodyRigSize.Dimensions(rig);
+        Assert.That(measured.Scale(2f, 2f), Is.EqualTo(measured.Scale((maxWidth, maxHeight))));
+    }
+
+    [Test]
+    public void TemporaryDecorationsLimitRenderingWithoutChangingPhysicalSize()
+    {
+        var rig = new BodyRigData { Canvas = 64 };
+        var pixels = new byte[BodyRigRules.SheetBytes(64)];
+        pixels[3] = 255;
+        rig.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Torso, Pixels = pixels });
+        rig.Parts.Add(new BodyRigPart { Kind = BodyRigKind.None, Pixels = new byte[pixels.Length] });
+        var pose = new BodyRigFrame();
+        var wings = new byte[pixels.Length];
+        wings[BodyRigRules.PixelIndex(64, 0, 63, 0) + 3] = 100;
+        pose.Ensure(1).Pixels = wings;
+        rig.Animations.Add(new BodyRigAnimation { Trigger = BodyRigTrigger.Pose, Frames = { pose } });
+
+        var measured = BodyRigSize.Dimensions(rig);
+        Assert.That(measured.Frame, Is.EqualTo(new CharacterFrame(64, 32)));
+        Assert.That(measured.Width, Is.EqualTo(1));
+        Assert.That(measured.Pixels, Is.EqualTo(1));
     }
 
     [Test]
@@ -152,7 +198,7 @@ public sealed class CharacterSizeTest
     [Test]
     public void ExtremesStayPlayable()
     {
-        var giant = new BodyMeasurements(16384, 16384, 64, 64).Scale(1.2f, 1.2f, 64);
+        var giant = new BodyMeasurements(16384, 16384, 64, 64).Scale(1.2f, 1.2f);
         Assert.That(giant.Mass, Is.InRange(2.9f, 3f));
         Assert.That(giant.Agility, Is.InRange(0.7f, 1f));
         Assert.That(giant.Effort, Is.InRange(1f, 1.6f));

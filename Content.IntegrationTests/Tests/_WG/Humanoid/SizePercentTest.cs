@@ -95,6 +95,17 @@ public sealed class SizePercentTest
             client.ResolveDependency<IUserInterfaceManager>().RootControl.AddChild(editor);
             editor.SetProfile(large.WithBodyRig(hash), null);
             bodies.Remember(hash, body);
+            Assert.That(slider.MaxValue, Is.EqualTo(2f));
+            Assert.That(width.MaxValue, Is.EqualTo(2f));
+            Assert.That(editor.Profile!.Appearance.Width, Is.EqualTo(1.9f));
+            Assert.That(editor.Profile.Appearance.Height, Is.EqualTo(2f));
+            Assert.That(client.EntMan.GetComponent<SpriteComponent>(editor.PreviewDummy).Scale.Y, Is.EqualTo(2f));
+
+            var full = body.Clone();
+            Array.Fill(full.Parts[0].Pixels, (byte) 255);
+            var fullHash = Content.Server._WG.BodyRig.BodyRigSystem.Hash(full);
+            editor.SetProfile(large.WithBodyRig(fullHash), null);
+            bodies.Remember(fullHash, full);
             Assert.That(slider.MaxValue, Is.EqualTo(1f));
             Assert.That(width.MaxValue, Is.EqualTo(1f));
             Assert.That(editor.Profile!.Appearance.Width, Is.EqualTo(1f));
