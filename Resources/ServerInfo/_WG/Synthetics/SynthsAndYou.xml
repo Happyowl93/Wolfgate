@@ -27,9 +27,9 @@ Use a [bold]diagnostic HUD[/bold] to see the chassis bar and a [bold]health anal
 
 [bold]Rebooting[/bold] shows a blue bolt with pulsing lights. A sensor overload usually clears on its own after at least ten seconds. A damaged frame takes longer, especially after repeated overloads. Listen for a beep as it comes back online.
 
-[bold]Offline[/bold] shows a red power symbol. There is no countdown. Scan for faults before trying a manual reboot. A badly damaged chassis can shut down after the impact as hydraulic fluid leaks away. Stop the leak, refill the chassis and repair the damaged parts. A third overload on a damaged frame can force a shutdown until you repair it.
+[bold]Offline[/bold] shows a red power symbol. There is no countdown. Scan for faults before trying a manual reboot. A third overload on a damaged frame can force a shutdown until you repair it.
 
-[bold]Dying[/bold] shows a purple flatline. Check the pump, fluid level and core temperature immediately. A grey skull means the core has failed.
+[bold]Dying[/bold] shows a purple flatline. Check the pump, fluid level and core temperature immediately. A badly damaged chassis can shut down after the impact as hydraulic fluid leaks away. Stop the leak, refill the chassis and repair the damaged parts. A grey skull means the core has failed.
 
 The synth sees its own readout: a list of faults on its screen. You can see the same list. Put a [bold]multitool[/bold] on the body (two seconds, hold still) and you link into its [bold]chassis panel[/bold], the window it opens for itself, showing every part, every component and every control. It knows you are there.
   <Box>

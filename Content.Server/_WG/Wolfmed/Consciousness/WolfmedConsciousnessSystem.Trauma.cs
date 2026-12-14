@@ -27,8 +27,8 @@ public sealed partial class WolfmedConsciousnessSystem
     private const float OverloadThreshold = 0.25f;
     private const int MaxOverloads = 3;
 
-    /// <summary>Counts attached parts even with their sensors isolated. No pain or medication enters this sum.</summary>
-    private void MeasureTrauma(Entity<WolfmedConsciousnessComponent> body, bool mechanical)
+    /// <summary>Update total trauma and return physical wound severity before systemic complications.</summary>
+    private float MeasureTrauma(Entity<WolfmedConsciousnessComponent> body, bool mechanical)
     {
         var threshold = _configuration.GetCVar(WolfmedCVars.TraumaThreshold);
         if (mechanical && threshold > 0f)
@@ -46,6 +46,7 @@ public sealed partial class WolfmedConsciousnessSystem
                 ? local : MathF.Min(60f, local * 0.6f);
         }
 
+        var woundSeverity = severity;
         if (severity > 0f)
         {
             severity += 35f * (1f - _traumaLife.GetBrainActivity(body));
@@ -64,6 +65,7 @@ public sealed partial class WolfmedConsciousnessSystem
             recovery = MathF.Min(recovery, 0.45f);
 
         comp.TraumaLocked = comp.Trauma >= 1f || comp.TraumaLocked && comp.Trauma >= recovery;
+        return woundSeverity;
     }
 
     /// <summary>Weight physical injuries on one part, excluding heat from mixed mechanical wounds.</summary>
@@ -79,7 +81,7 @@ public sealed partial class WolfmedConsciousnessSystem
                 WoundState.Stabilized => 0.5f,
                 _ => 0f,
             };
-            if (weight == 0f || wound.Comp.Severity <= 5)
+            if (weight == 0f)
                 continue;
 
             // Burns, fluid loss and core heat have their own progression and treatment.
@@ -96,6 +98,7 @@ public sealed partial class WolfmedConsciousnessSystem
                     damage.GetValueOrDefault("Slash") + damage.GetValueOrDefault("Piercing")).Float());
             }
 
+            // A promoted wound can still carry more trauma than its current severity.
             var contribution = weight * MathF.Max(0f, injury - 5f);
             local += contribution;
             worst = MathF.Max(worst, contribution);
@@ -158,6 +161,10 @@ public sealed partial class WolfmedConsciousnessSystem
         {
             EndPenalty(body, body.Comp);
         }
+
+        // An upright body's two-second poll can otherwise skip the end of recovery.
+        if (body.Comp.RecoveryUntil != TimeSpan.Zero && body.Comp.NextEvaluation > body.Comp.RecoveryUntil)
+            body.Comp.NextEvaluation = body.Comp.RecoveryUntil;
     }
 
     private void EndPenalty(EntityUid uid, WolfmedConsciousnessComponent comp)

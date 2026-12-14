@@ -6,6 +6,7 @@ using Content.Client._WG.Wolfmed.Overlays;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._WG.Synthetics;
 using Content.Server._WG.Wolfmed.Consciousness;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Medical.SuitSensors;
 using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Wolfmed.CCVar;
@@ -127,6 +128,14 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             wounds.TreatWound(crush.Value, 50);
             s.Consciousness.Refresh(body);
             Assert.That(s.Vitals(body).TraumaLocked, Is.False);
+
+            var severity = SEntMan.GetComponent<WoundComponent>(crush.Value).Severity;
+            wounds.ChangeSeverity(crush.Value, 5 - severity);
+            s.Consciousness.Refresh(body);
+            Assert.That(s.Vitals(body).Trauma, Is.Positive, "a promoted wound still carries trauma at severity five");
+            wounds.CloseWound(crush.Value);
+            s.Consciousness.Refresh(body);
+            Assert.That(s.Vitals(body).Trauma, Is.Zero);
         });
 
     [Test]
@@ -231,6 +240,70 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             });
             await RunSeconds(1);
         }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public Task FireNeedsFreshInjuryToExtendOrRestartFaint(bool duringFaint) =>
+        WithPatient("MobHuman", (s, body, _) =>
+        {
+            var wounds = SEntMan.System<WoundSystem>();
+            var torso = s.Part(body, BodyPartType.Torso);
+            var bruise = wounds.CreateOrMergeWound(torso, "BluntWound", 20);
+            Assert.That(bruise, Is.Not.Null);
+            SEntMan.System<FlammableSystem>().SetFireStacks(body, 5, ignite: true);
+            var pain = SEntMan.System<PainSystem>();
+            pain.SetPain(torso, 100);
+            pain.SetPain(s.Part(body, BodyPartType.Head), 100);
+            var vitals = s.Vitals(body);
+            Assert.That(vitals.PainFaintUntil, Is.Not.Null);
+
+            // Exercise the active timer and its cooldown without advancing the fire simulation.
+            vitals.PainFaintStart = SGameTiming.CurTime - TimeSpan.FromSeconds(1);
+            if (!duringFaint)
+            {
+                vitals.PainFaintUntil = SGameTiming.CurTime;
+                s.Consciousness.Refresh(body);
+                Assert.That(vitals.PainFaintUntil, Is.Null);
+                Assert.That(vitals.PainFaintCooldownUntil, Is.GreaterThan(SGameTiming.CurTime));
+            }
+
+            var deadline = vitals.PainFaintUntil;
+            var trauma = vitals.Trauma;
+            s.SetBlood(body, 0.9f);
+            pain.SetPain(s.Part(body, BodyPartType.Arm, BodyPartSymmetry.Left), 60);
+            s.Consciousness.Refresh(body);
+            Assert.That(vitals.Trauma, Is.GreaterThan(trauma));
+            Assert.That(vitals.PainFaintUntil, Is.EqualTo(deadline));
+
+            wounds.ChangeSeverity(bruise!.Value, 10);
+            s.Consciousness.Refresh(body);
+            Assert.That(vitals.PainFaintUntil, Is.GreaterThan(deadline ?? SGameTiming.CurTime));
+        });
+
+    [Test]
+    public async Task RecoveryEndsBeforeNextRegularPoll()
+    {
+        var map = await CreateTestMap();
+        var body = EntityUid.Invalid;
+        await Server.WaitAssertion(() =>
+        {
+            var s = new WolfmedScenario(SEntMan);
+            body = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
+            s.Consciousness.SetExternalPressure(body, "test", 1f);
+            s.Consciousness.SetExternalPressure(body, "test", 0f);
+            Assert.That(s.State(body), Is.EqualTo(WolfmedConsciousness.Up));
+            Assert.That(SEntMan.HasComponent<WolfmedRecoveringComponent>(body), Is.True);
+        });
+        await RunSeconds(3);
+        await Server.WaitAssertion(() =>
+        {
+            var vitals = SEntMan.GetComponent<WolfmedConsciousnessComponent>(body);
+            Assert.That(vitals.NextEvaluation, Is.LessThanOrEqualTo(vitals.RecoveryUntil));
+            Assert.That(SEntMan.HasComponent<WolfmedRecoveringComponent>(body), Is.True);
+        });
+        await RunSeconds(1.1f);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<WolfmedRecoveringComponent>(body), Is.False));
     }
 
     [Test]
