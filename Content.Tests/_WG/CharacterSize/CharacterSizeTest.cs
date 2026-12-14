@@ -1,3 +1,4 @@
+#nullable enable
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using NUnit.Framework;
