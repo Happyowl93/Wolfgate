@@ -282,7 +282,6 @@ public sealed class CharacterSizeTest : InteractionTest
     [Test]
     public async Task LargeBodyIsSlowerAndSlowsMoreWhenHungry()
     {
-        var fed = 0f;
         await Server.WaitAssertion(() =>
         {
             var movement = SEntMan.System<MovementSpeedModifierSystem>();
@@ -292,14 +291,13 @@ public sealed class CharacterSizeTest : InteractionTest
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
                 profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
             movement.RefreshMovementSpeedModifiers(SPlayer);
-            fed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
+            var fed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
             Assert.That(fed, Is.EqualTo(usual * 0.9f).Within(0.01f));
+            // Same tick, so the test map's cold and vacuum can't add their own slowdowns.
             var hunger = SEntMan.GetComponent<HungerComponent>(SPlayer);
             SEntMan.System<HungerSystem>().SetHunger(SPlayer, hunger.Thresholds[HungerThreshold.Peckish] - 1f, hunger);
-        });
-        await RunTicks(120);
-        await Server.WaitAssertion(() =>
-        {
+            Assert.That(hunger.CurrentThreshold, Is.EqualTo(HungerThreshold.Peckish));
+            movement.RefreshMovementSpeedModifiers(SPlayer);
             var speed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
             Assert.That(speed, Is.EqualTo(fed * 0.9f).Within(0.01f));
         });
