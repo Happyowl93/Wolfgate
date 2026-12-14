@@ -54,12 +54,15 @@ public static class BodyRigSize
     private static BodyMeasurements Shown(BodyRigData rig)
     {
         var shown = new byte[BodyRigRules.SheetBytes(rig.Canvas) / 4];
-        foreach (var part in rig.Parts)
+        var core = BodyRigRules.Core(rig);
+        for (var index = 0; index < rig.Parts.Count; index++)
         {
+            var part = rig.Parts[index];
+            var physical = part.Kind != BodyRigKind.None || (core & (1UL << index)) != 0;
             for (var i = 3; i < part.Pixels.Length; i += 4)
             {
                 if (part.Pixels[i] >= BodyRigRules.SolidAlpha)
-                    shown[i / 4] |= part.Kind == BodyRigKind.None ? (byte) 1 : (byte) 2;
+                    shown[i / 4] |= physical ? (byte) 2 : (byte) 1;
             }
         }
 

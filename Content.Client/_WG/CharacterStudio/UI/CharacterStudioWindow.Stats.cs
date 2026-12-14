@@ -89,7 +89,7 @@ public sealed partial class CharacterStudioWindow
     private CharacterSizeMetrics Measures(BodyRigData? body)
     {
         var appearance = _character?.Appearance;
-        var scale = CharacterScale.Clamp(appearance?.Width ?? 1f, appearance?.Height ?? 1f, body?.Canvas ?? BodyRigRules.FrameSize);
+        var scale = CharacterScale.Clamp(appearance?.Width ?? 1f, appearance?.Height ?? 1f, CharacterFrame.For(body, appearance));
         return BodyRigSize.Preview(body, scale);
     }
 }

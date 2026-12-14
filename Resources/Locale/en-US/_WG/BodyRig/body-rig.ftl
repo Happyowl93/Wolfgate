@@ -19,7 +19,7 @@ wg-body-rig-stats-limbs = Limbs: damage before loss
 
 wg-body-rig-stat-target = Target size
 wg-body-rig-stat-target-value = { $number }%
-wg-body-rig-stat-target-tooltip = The radius of the area in which shots and swings hit you, compared with your species. It depends on the visible pixels and the width and height sliders. You go through doors and reach as your species does.
+wg-body-rig-stat-target-tooltip = The radius of the area in which shots and swings hit you, compared with your species. It depends on the visible pixels and the width and height sliders. Your reach stays the same.
 wg-body-rig-stat-weight = Weight
 wg-body-rig-stat-weight-value = { $number }%
 wg-body-rig-stat-weight-tooltip = { $number }% of the weight of your species.

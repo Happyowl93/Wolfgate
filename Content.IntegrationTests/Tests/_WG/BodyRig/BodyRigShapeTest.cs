@@ -288,7 +288,9 @@ public sealed class BodyRigShapeTest : InteractionTest
             var suit = SEntMan.SpawnEntity("ClothingOuterHardsuitEngineering", SEntMan.GetCoordinates(TargetCoords));
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(SPlayer, suit, "outerClothing", force: true), Is.True);
             Assert.That(barotrauma.LowPressureMultiplier, Is.EqualTo(1f));
-            Fit(Headless());
+            var headless = Headless();
+            headless.Measurements = Content.Shared._WG.CharacterSize.BodyMeasurements.Standard;
+            Fit(headless);
             Assert.That(barotrauma.LowPressureMultiplier, Is.Not.EqualTo(1f));
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
             Assert.That(barotrauma.LowPressureMultiplier, Is.EqualTo(1f));

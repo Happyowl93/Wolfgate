@@ -4,10 +4,15 @@ The character editor and the server use the same body measurements. BodyRig meas
 CharacterScale caps the frame at 64x64 pixels. Width stays within 20% of the height setting, and neither
 slider goes below 80%. CharacterSizeMetrics applies the resulting scales to mass, movement and clearance.
 
+CharacterFrame includes wide or tall marking sheets in the bounds of standard characters. A 64x32 tail
+limits width to 100% and height to 125%. Native wing sheets wider than 64 pixels are scaled down first.
+The packaged server has no textures. When adding an oversized marking, add its native frame dimensions
+to CharacterFrame.Layer. The marking dimensions test compares those entries with the client art.
+
 Players adjust the sliders in the creator, inspect Body Stats and use the Character size guide. In play,
 examine shows unusual builds, a health analyzer shows measurements on the species tooltip, and a weighing
 platform reads fixture mass. Supply sells an accommodation kit with a platform and roomy furniture.
-For a heavy prone patient, one rescuer uses Assist lift, the other uses Carry within 15 seconds.
+For a heavy prone patient, one rescuer uses Assist lift, the other must finish the lift within 15 seconds.
 The helper must stay within 1.8 tiles and keep both hands free.
 
 Examine compares standing heights within detail range. Snow prints scale with body dimensions.
@@ -61,9 +66,11 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 
 ### Shared
 
+- [`Content.Shared/_WG/CharacterSize/CharacterFrame.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterFrame.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterScale.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterScale.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs)
+- [`Content.Shared/_WG/CharacterSize/ClothingSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/ClothingSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs)
@@ -74,6 +81,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeReviewTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeReviewTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterSize/CharacterSizeTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/CharacterSize/IndoorHeightTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterSize/IndoorHeightTest.cs)
 
@@ -98,11 +106,13 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 ## Non-modular edits
 
 - [`Content.Client/HealthAnalyzer/UI/HealthAnalyzerWindow.xaml.cs`](../../../Content.Client/HealthAnalyzer/UI/HealthAnalyzerWindow.xaml.cs): show stature and measured mass
+- [`Content.Client/Humanoid/HumanoidAppearanceSystem.cs`](../../../Content.Client/Humanoid/HumanoidAppearanceSystem.cs): fit native wing sheets wider than the largest character frame
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml): the body canvas and height determine the slider range
 - [`Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs`](../../../Content.Client/Lobby/UI/HumanoidProfileEditor.xaml.cs)
+  - apply the current layer bounds before rebuilding the preview
+  - a marking can change the frame even without a preview rebuild
   - refresh the profile when its body arrives
   - stop listening for custom bodies
-  - preview the scaled body
 - [`Content.Server/_EE/Carrying/CarryingSystem.cs`](../../_EE/Carrying/CarryingSystem.cs)
   - volunteer to support a lift
   - a rescuer can leave during the pickup
@@ -118,11 +128,19 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - cap the adjusted jolt
   - apply the same response below the knockdown threshold
 - [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): account for bulk and indoor headroom when standing
+- [`Content.Shared/Buckle/SharedBuckleSystem.Buckle.cs`](../../../Content.Shared/Buckle/SharedBuckleSystem.Buckle.cs): check the destination before releasing the occupied seat
 - [`Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs`](../../../Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs): use the seat fitting delay for voluntary buckling
 - [`Content.Shared/Climbing/Systems/ClimbSystem.cs`](../../../Content.Shared/Climbing/Systems/ClimbSystem.cs): scale the climb without changing the obstacle
+- [`Content.Shared/Clothing/EntitySystems/ClothingSystem.cs`](../../../Content.Shared/Clothing/EntitySystems/ClothingSystem.cs)
+  - finish a delayed replacement with the old item still worn
+  - wait for a suit swap before removing the old garment
+- [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
+  - cap exertion after stamina modifiers
+  - exertion must leave a reserve even when a trait amplifies the cost
 - [`Content.Shared/Humanoid/HumanoidCharacterAppearance.cs`](../../../Content.Shared/Humanoid/HumanoidCharacterAppearance.cs)
-  - validate saved profile proportions
-  - use the validated slider pair
+  - custom rigs replace the standard layers
+  - constrain the final frame of the validated marking set
+  - use the validated marking list and slider pair
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - compare the two standing heights
   - clear stale scaling
@@ -138,6 +156,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - check indoor headroom and doorway clearance
   - scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
+- [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): custom rigs use their own frame
 - [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration
 - [`Content.Shared/Standing/StandingStateSystem.cs`](../../../Content.Shared/Standing/StandingStateSystem.cs): use the same size response for footsteps and body falls
 - [`Resources/Prototypes/Entities/Structures/Furniture/chairs.yml`](../../../Resources/Prototypes/Entities/Structures/Furniture/chairs.yml)

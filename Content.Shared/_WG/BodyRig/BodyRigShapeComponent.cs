@@ -17,6 +17,9 @@ public sealed partial class BodyRigShapeComponent : Component
     [ViewVariables, AutoNetworkedField]
     public CharacterSizeMetrics Metrics = CharacterSizeMetrics.Standard;
 
+    /// <summary>Threshold before fitting, so later flat bonuses stay independent of body size.</summary>
+    public float? BaseStamina;
+
     /// <summary>What the radius of its species' fixture was multiplied by; never more than 1, so it fits through doors.</summary>
     [ViewVariables]
     public float Girth = 1f;

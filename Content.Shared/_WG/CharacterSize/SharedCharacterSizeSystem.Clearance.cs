@@ -40,19 +40,21 @@ public sealed partial class SharedCharacterSizeSystem
 {
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private WGEnclosureSystem _rooms = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
 
-    private void OnStrap(Entity<WGCloseSeatComponent> ent, ref StrapAttemptEvent args)
+    /// <summary>Reject an overloaded seat before the buckle system releases the current one.</summary>
+    public bool CanSit(EntityUid occupant, EntityUid seat, EntityUid? user, bool popup)
     {
-        if (ent.Comp.MassLimit <= 0f || HasComp<WGReinforcedFurnitureComponent>(ent)
-            || !_cfg.GetCVar(CharacterSizeCVars.Clearance)
-            || !TryComp<PhysicsComponent>(args.Buckle, out var body) || body.FixturesMass <= ent.Comp.MassLimit)
-            return;
+        if (!TryComp<WGCloseSeatComponent>(seat, out var limit) || limit.MassLimit <= 0f
+            || HasComp<WGReinforcedFurnitureComponent>(seat) || !_cfg.GetCVar(CharacterSizeCVars.Clearance)
+            || !TryComp<PhysicsComponent>(occupant, out var body) || body.FixturesMass <= limit.MassLimit)
+            return true;
 
-        args.Cancelled = true;
-        if (args.Popup && args.User is { } user)
-            _popup.PopupClient(Loc.GetString("wg-size-fragile"), ent, user);
+        if (popup && user is { } actor)
+            _popup.PopupClient(Loc.GetString("wg-size-fragile"), seat, actor);
+        return false;
     }
 
     /// <summary>Compare the target and examiner even when only the examiner has a custom size.</summary>
@@ -130,7 +132,8 @@ public sealed partial class SharedCharacterSizeSystem
         if (!door)
             return;
 
-        var across = Math.Abs(wish.X) > Math.Abs(wish.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
+        var local = (-_transform.GetWorldRotation(grid)).RotateVec(wish);
+        var across = Math.Abs(local.X) > Math.Abs(local.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
         var wide = IsDoor(grid, map, tile + across) || IsDoor(grid, map, tile - across);
         var delay = size.Squeeze(prone || stooping, wide);
         if (sprinting && !prone && !stooping && size.Height >= 1.4f)

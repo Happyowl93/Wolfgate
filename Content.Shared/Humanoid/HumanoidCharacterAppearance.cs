@@ -212,7 +212,7 @@ public sealed partial class HumanoidCharacterAppearance : ICharacterAppearance, 
     }
 
     // WOLFGATE(Species): mismatchedParts lets the hair check accept the styles the option opens
-    public static HumanoidCharacterAppearance EnsureValid(HumanoidCharacterAppearance appearance, string species, Sex sex, bool mismatchedParts = false)
+    public static HumanoidCharacterAppearance EnsureValid(HumanoidCharacterAppearance appearance, string species, Sex sex, bool mismatchedParts = false, bool customBody = false) // WOLFGATE(CharacterSize): custom rigs replace the standard layers
     {
         var hairStyleId = appearance.HairStyleId;
         var facialHairStyleId = appearance.FacialHairStyleId;
@@ -268,7 +268,12 @@ public sealed partial class HumanoidCharacterAppearance : ICharacterAppearance, 
             markingSet.EnsureSexes(sex, markingManager);
         }
 
-        var scale = CharacterScale.Clamp(appearance.Width, appearance.Height); // WOLFGATE(CharacterSize): validate saved profile proportions
+        // WOLFGATE(CharacterSize) START: constrain the final frame of the validated marking set
+        var markings = markingSet.GetForwardEnumerator().ToList();
+        var scale = customBody
+            ? CharacterScale.Clamp(appearance.Width, appearance.Height)
+            : CharacterScale.Clamp(appearance.Width, appearance.Height, CharacterFrame.Standard(markings, hairStyleId, facialHairStyleId));
+        // WOLFGATE END
         return new HumanoidCharacterAppearance(
             hairStyleId,
             hairColor,
@@ -276,8 +281,9 @@ public sealed partial class HumanoidCharacterAppearance : ICharacterAppearance, 
             facialHairColor,
             eyeColor,
             skinColor,
-            markingSet.GetForwardEnumerator().ToList(),
-            // WOLFGATE(CharacterSize) START: use the validated slider pair
+            // WOLFGATE(CharacterSize) START: use the validated marking list and slider pair
+            // markingSet.GetForwardEnumerator().ToList(),
+            markings,
             // appearance.Height,
             // appearance.Width);
             scale.Height,

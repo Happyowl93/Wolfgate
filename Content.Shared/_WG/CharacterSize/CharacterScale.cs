@@ -11,6 +11,9 @@ public static class CharacterScale
     /// <summary>Scale the entire frame, including transparent padding, up to 64 pixels.</summary>
     public static float Maximum(int canvas) => (float) BodyRigRules.MaxCanvas / canvas;
 
+    /// <summary>A wide layer also limits height so the width ratio always has a valid solution.</summary>
+    public static float MaxHeight(CharacterFrame frame) => Math.Min(Maximum(frame.Height), Maximum(frame.Width) / Minimum);
+
     /// <summary>Allow a fifth of the height setting in either direction within the frame limits.</summary>
     public static (float Min, float Max) WidthRange(float height, int canvas)
     {
@@ -19,9 +22,13 @@ public static class CharacterScale
 
     /// <summary>Apply the height limit first so the width range is always valid.</summary>
     public static (float Width, float Height) Clamp(float width, float height, int canvas = BodyRigRules.FrameSize)
+        => Clamp(width, height, new CharacterFrame(canvas, canvas));
+
+    /// <summary>Clamp each axis against the rendered layers.</summary>
+    public static (float Width, float Height) Clamp(float width, float height, CharacterFrame frame)
     {
-        height = Math.Clamp(ValidOrDefault(height), Minimum, Maximum(canvas));
-        var range = WidthRange(height, canvas);
+        height = Math.Clamp(ValidOrDefault(height), Minimum, MaxHeight(frame));
+        var range = WidthRange(height, frame.Width);
         return (Math.Clamp(ValidOrDefault(width), range.Min, range.Max), height);
     }
 

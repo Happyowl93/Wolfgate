@@ -1384,6 +1384,7 @@ namespace Content.Client.Lobby.UI
             _entManager.DeleteEntity(PreviewDummy);
             PreviewDummy = EntityUid.Invalid;
 
+            UpdateBodyRigStats(); // WOLFGATE(CharacterSize): apply the current layer bounds before rebuilding the preview
             if (Profile == null || !_prototypeManager.HasIndex(Profile.Species))
                 return;
 
@@ -1955,6 +1956,7 @@ namespace Content.Client.Lobby.UI
                 return;
 
             Profile = Profile.WithCharacterAppearance(Profile.Appearance.WithMarkings(markings.GetForwardEnumerator().ToList()));
+            UpdateBodyRigStats(); // WOLFGATE(CharacterSize): a marking can change the frame even without a preview rebuild
             UpdateGenitalEditor(); // WOLFGATE(Genitals): undergarment and pregnancy notices
             ReloadProfilePreview();
         }
@@ -2260,7 +2262,6 @@ namespace Content.Client.Lobby.UI
         private void SetHeight(float newHeight)
         {
             Profile = Profile?.WithCharacterAppearance(Profile.Appearance.WithHeight(newHeight));
-            UpdateBodyRigStats(); // WOLFGATE(CharacterSize): preview the scaled body
             SetDirty();
             ReloadPreview();
         }
@@ -2274,7 +2275,6 @@ namespace Content.Client.Lobby.UI
         private void SetWidth(float newWidth)
         {
             Profile = Profile?.WithCharacterAppearance(Profile.Appearance.WithWidth(newWidth));
-            UpdateBodyRigStats(); // WOLFGATE(CharacterSize): preview the scaled body
             SetDirty();
             ReloadPreview();
         }

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._WG.Activity;
 using Content.Server.Atmos.EntitySystems;
+using Content.Shared._Mono.Traits.Physical;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared.Damage.Components;
@@ -57,7 +58,10 @@ public sealed partial class CharacterSizeSystem : EntitySystem
             return;
 
         // The server knows the actual canvas only after the saved body has loaded.
-        var scale = CharacterScale.Clamp(appearance.Width, appearance.Height, rig?.Canvas ?? BodyRigRules.FrameSize);
+        var frame = rig == null
+            ? CharacterFrame.Standard(appearance.MarkingSet.GetForwardEnumerator())
+            : new CharacterFrame(rig.Canvas, rig.Canvas);
+        var scale = CharacterScale.Clamp(appearance.Width, appearance.Height, frame);
         if ((appearance.Width, appearance.Height) != scale)
         {
             (appearance.Width, appearance.Height) = scale;
@@ -90,7 +94,10 @@ public sealed partial class CharacterSizeSystem : EntitySystem
             // Replace only our share of the threshold, preserving species and trait modifiers.
             if (shape.Metrics.Stamina != metrics.Stamina && TryComp<StaminaComponent>(uid, out var stamina))
             {
-                stamina.CritThreshold *= metrics.Stamina / shape.Metrics.Stamina;
+                shape.BaseStamina ??= stamina.CritThreshold
+                    - (CompOrNull<VigorComponent>(uid)?.StaminaBonus ?? 0f)
+                    + (CompOrNull<LethargyComponent>(uid)?.StaminaPenalty ?? 0f);
+                stamina.CritThreshold += shape.BaseStamina.Value * (metrics.Stamina - shape.Metrics.Stamina);
                 Dirty(uid, stamina);
             }
 
@@ -99,9 +106,10 @@ public sealed partial class CharacterSizeSystem : EntitySystem
 
             SetFixtures((uid, shape), metrics);
             _shape.SetSize((uid, shape), metrics);
-            _barotrauma.WgRefresh(uid);
         }
 
+        // Slot availability can change even when the new silhouette is identical.
+        _barotrauma.WgRefresh(uid);
         if (reset)
             RemComp(uid, shape);
     }

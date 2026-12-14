@@ -21,6 +21,7 @@ using Content.Shared._WG.RMCCore.Storage;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
 using Content.Shared.Standing;
+using Content.Shared.Stunnable;
 using Content.Shared.Verbs;
 using Robust.Client.GameObjects;
 using Robust.Shared.Audio;
@@ -247,8 +248,9 @@ public sealed class CharacterSizeTest : InteractionTest
 [TestFixture]
 public sealed class AssistedCharacterSizeTest
 {
-    [Test]
-    public async Task RideRequiresCurrentConsentAndEndsOnFall()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RideRequiresCurrentConsentAndEndsOnFall(bool riderKnockedDown)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -296,7 +298,10 @@ public sealed class AssistedCharacterSizeTest
             Select(rider, carrier, "wg-size-ride-offer")();
             Select(carrier, rider, "wg-size-ride-accept")();
             Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.True);
-            server.System<StandingStateSystem>().Down(carrier);
+            if (riderKnockedDown)
+                server.System<SharedStunSystem>().TryKnockdown(rider, TimeSpan.FromSeconds(2), true);
+            else
+                server.System<StandingStateSystem>().Down(carrier);
         });
         await pair.RunSeconds(0.2f);
         await server.WaitAssertion(() =>

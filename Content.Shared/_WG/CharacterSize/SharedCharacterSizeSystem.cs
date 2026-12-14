@@ -7,6 +7,8 @@ using Content.Shared.Buckle.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
 using Robust.Shared.Audio;
@@ -18,6 +20,7 @@ namespace Content.Shared._WG.CharacterSize;
 /// <summary>Applies cached measurements to movement, handling and clearance on both sides.</summary>
 public sealed partial class SharedCharacterSizeSystem : EntitySystem
 {
+    [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private ModSuitSystem _suits = default!;
     [Dependency] private StandingStateSystem _standing = default!;
@@ -34,9 +37,27 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         SubscribeLocalEvent<WGShoulderRideComponent, RefreshMovementSpeedModifiersEvent>(OnRideSpeed);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshFrictionModifiersEvent>(OnFriction);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshWeightlessModifiersEvent>(OnWeightless);
-        SubscribeLocalEvent<WGCloseSeatComponent, StrapAttemptEvent>(OnStrap);
+        Subs.CVar(_cfg, CharacterSizeCVars.Movement, RefreshMotion);
+        Subs.CVar(_cfg, CharacterSizeCVars.Handling, RefreshPullers);
         SubscribeLocalEvent<BodyRigShapeComponent, VentEnterAttemptEvent>(OnVent);
         SubscribeLocalEvent<BodyRigShapeComponent, CEZFallingDamageCalculateEvent>(OnFall);
+    }
+
+    private void RefreshMotion(bool enabled)
+    {
+        var query = AllEntityQuery<BodyRigShapeComponent, MovementSpeedModifierComponent>();
+        while (query.MoveNext(out var uid, out _, out var speed))
+            _movement.RefreshMovementSpeedModifiers(uid, speed, alsoFriction: true);
+    }
+
+    private void RefreshPullers(bool enabled)
+    {
+        var query = AllEntityQuery<PullerComponent, MovementSpeedModifierComponent>();
+        while (query.MoveNext(out var uid, out var puller, out var speed))
+        {
+            if (puller.Pulling != null)
+                _movement.RefreshMovementSpeedModifiers(uid, speed);
+        }
     }
 
     private static void OnRideSpeed(EntityUid uid, WGShoulderRideComponent component, RefreshMovementSpeedModifiersEvent args)

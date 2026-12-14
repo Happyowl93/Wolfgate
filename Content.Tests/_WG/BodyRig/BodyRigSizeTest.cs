@@ -24,6 +24,25 @@ public sealed class BodyRigSizeTest
         return part;
     }
 
+    [TestCase(BodyRigKind.Head)]
+    [TestCase(BodyRigKind.Torso)]
+    public void CoreArtworkCountsButUnrelatedDecorationsDoNot(BodyRigKind kind)
+    {
+        var rig = new BodyRigData();
+        var root = Part(BodyRigKind.None, 64);
+        var core = Part(kind, 0);
+        core.Parent = 0;
+        var decoration = Part(BodyRigKind.None, 64, 128);
+        decoration.Parent = 0;
+        rig.Parts.AddRange(new[] { root, core, decoration });
+
+        var size = BodyRigSize.Dimensions(rig);
+        Assert.That(size.Pixels, Is.EqualTo(128));
+        Assert.That(size.Solid, Is.EqualTo(64));
+        Assert.That(size.Width, Is.Positive);
+        Assert.That(size.Height, Is.Positive);
+    }
+
     /// <summary>A human's size changes nothing, and what it does change comes in steps between two limits.</summary>
     [TestCase(1046, 0.35f, 0.35f, 1f)]
     [TestCase(1190, 0.35f, 0.35f, 1.25f)]

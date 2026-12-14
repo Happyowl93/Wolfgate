@@ -43,8 +43,8 @@ public sealed partial class WGActivitySystem
         if (cost <= 0f)
             return;
 
-        var reserve = stamina.CritThreshold * 0.35f - _stamina.GetStaminaDamage(uid, stamina);
-        if (reserve > 0f)
-            _stamina.TryTakeStamina(uid, Math.Min(cost * rate, reserve), stamina);
+        var limit = stamina.CritThreshold * 0.35f;
+        if (_stamina.GetStaminaDamage(uid, stamina) < limit)
+            _stamina.TakeStaminaDamage(uid, cost * rate, stamina, visual: false, damageLimit: limit);
     }
 }

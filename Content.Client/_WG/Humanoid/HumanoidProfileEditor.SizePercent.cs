@@ -16,13 +16,13 @@ public sealed partial class HumanoidProfileEditor
     }
 
     /// <summary>Set both controls together so a range change cannot overwrite a newly loaded profile.</summary>
-    private (float Width, float Height) UpdateSizeControls(BodyRigData? rig)
+    private (float Width, float Height) UpdateSizeControls(BodyRigData? rig, bool customBody = false)
     {
-        var canvas = rig?.Canvas ?? BodyRigRules.FrameSize;
         var appearance = Profile?.Appearance;
-        var scale = CharacterScale.Clamp(appearance?.Width ?? WidthSlider.Value, appearance?.Height ?? HeightSlider.Value, canvas);
-        var range = CharacterScale.WidthRange(scale.Height, canvas);
-        SetRange(HeightSlider, HeightPercent, CharacterScale.Minimum, CharacterScale.Maximum(canvas), scale.Height);
+        var frame = CharacterFrame.For(rig, customBody ? null : appearance);
+        var scale = CharacterScale.Clamp(appearance?.Width ?? WidthSlider.Value, appearance?.Height ?? HeightSlider.Value, frame);
+        var range = CharacterScale.WidthRange(scale.Height, frame.Width);
+        SetRange(HeightSlider, HeightPercent, CharacterScale.Minimum, CharacterScale.MaxHeight(frame), scale.Height);
         SetRange(WidthSlider, WidthPercent, range.Min, range.Max, scale.Width);
 
         if (Profile != null && appearance != null && (appearance.Width, appearance.Height) != scale)

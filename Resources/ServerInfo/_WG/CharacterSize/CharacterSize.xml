@@ -3,7 +3,7 @@
 
   Change width and height in the character creator and check Body Stats beside the preview. The studio measures the biggest shape you show while moving. Empty space on a 64-pixel canvas adds nothing. Decorations contribute less weight and do not determine whether your body fits a doorway.
 
-  A 32x32 sprite can grow to 200%. A 64x64 sprite can reach 100%. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum and stop at the edge of a 64x64 frame.
+  A 32x32 sprite can grow to 200%. Large markings can lower that limit. A 64x32 tail allows up to 100% width and 125% height. A 64x64 sprite can reach 100%. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum and stop at the edge of a 64x64 frame.
 
   Examine someone nearby to compare your heights. Larger bodies leave wider tracks and take longer strides. Footprints in snow also show foot size.
 
@@ -37,5 +37,5 @@
 
   ## Helping a patient
 
-  If you cannot lift a large patient alone, have another rescuer select Assist lift on the prone patient. Use Carry within 15 seconds. The helper must stay close and keep both hands free. If you separate, the patient is set down. You can also drag a patient or use a stretcher.
+  If you cannot lift a large patient alone, have another rescuer select Assist lift on the prone patient. Use Carry and finish the lift within 15 seconds of the offer. The helper must stay close and keep both hands free. If you separate, the patient is set down. You can also drag a patient or use a stretcher.
 </Document>

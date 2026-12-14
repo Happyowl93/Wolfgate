@@ -111,8 +111,14 @@ public sealed partial class BodyRigSystem
     /// </summary>
     public void FitStored(EntityUid uid, BodyRigData? rig)
     {
-        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) || humanoid.BodyRig is not { } hash)
+        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid))
             return;
+
+        if (humanoid.BodyRig is not { } hash)
+        {
+            _sizes.Fit(uid, null);
+            return;
+        }
 
         if (rig == null || !Enabled || _blocked.Contains(hash))
             TakeOff((uid, humanoid));

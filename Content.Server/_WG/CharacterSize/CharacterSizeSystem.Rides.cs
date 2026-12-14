@@ -9,6 +9,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
+using Content.Shared.Stunnable;
 using Content.Shared.Verbs;
 using Robust.Shared.Physics.Components;
 
@@ -81,7 +82,7 @@ public sealed partial class CharacterSizeSystem
     private bool Ready(EntityUid uid)
     {
         return !TerminatingOrDeleted(uid) && HasComp<HumanoidAppearanceComponent>(uid)
-            && _mobs.IsAlive(uid) && !_standing.IsDown(uid)
+            && _mobs.IsAlive(uid) && !_standing.IsDown(uid) && !HasComp<KnockedDownComponent>(uid)
             && !HasComp<CarryingComponent>(uid) && !HasComp<BeingCarriedComponent>(uid);
     }
 

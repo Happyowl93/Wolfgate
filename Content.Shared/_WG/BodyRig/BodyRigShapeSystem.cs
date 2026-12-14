@@ -1,6 +1,7 @@
 using Content.Shared._DV.Clothing.Events;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared.Inventory.Events;
+using Content.Shared.Humanoid;
 using Content.Shared.Inventory;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.EntitySystems;
@@ -87,9 +88,10 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
     /// <summary>Display real fixture mass and estimated height for medical scans and scales.</summary>
     public string Measurements(EntityUid uid)
     {
-        var size = Metrics(uid);
-        var mass = CompOrNull<PhysicsComponent>(uid)?.FixturesMass ?? 0f;
-        return Loc.GetString("wg-size-measured", ("height", size.Centimetres), ("mass", MathF.Round(mass, 1)));
+        var mass = MathF.Round(CompOrNull<PhysicsComponent>(uid)?.FixturesMass ?? 0f, 1);
+        return HasComp<HumanoidAppearanceComponent>(uid)
+            ? Loc.GetString("wg-size-measured", ("height", Metrics(uid).Centimetres), ("mass", mass))
+            : Loc.GetString("wg-size-mass-only", ("mass", mass));
     }
 
     /// <summary>Mass relative to the species.</summary>

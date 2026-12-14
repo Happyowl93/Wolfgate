@@ -84,7 +84,7 @@ public sealed partial class HumanoidProfileEditor
         if (hash != null)
             bodies.TryGetBody(hash, out rig);
 
-        var scale = UpdateSizeControls(rig);
+        var scale = UpdateSizeControls(rig, hash != null);
         if (Profile == null || !BodyRigStatsBox.Visible)
             return;
 

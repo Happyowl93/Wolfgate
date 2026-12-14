@@ -108,7 +108,9 @@ public sealed class IndoorHeightTest
             Assert.That(size.StandEffort(tall), Is.EqualTo(1.25f).Within(0.001f));
             Assert.That(size.RestFactor(tall, bed), Is.EqualTo(0.7f).Within(0.001f));
             Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo("WGOversizedBed", coords)), Is.EqualTo(1f));
-            Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo("MedicalBed", coords)), Is.EqualTo(1f));
+            foreach (var id in new[] { "MedicalBed", "TgBedMedical", "TgBedMedicalEmergency", "NovaBedMedicalMedigun",
+                         "ShiptestBedRoller", "ParaBedAmbTrolley", "YogBedSurgicalMat" })
+                Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo(id, coords)), Is.EqualTo(1f), id);
             Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo("StasisBed", coords)), Is.EqualTo(1f));
             Assert.That(shape.ShoveResistance(normal, tall), Is.EqualTo(-0.08f).Within(0.001f));
             Assert.That(TooTall(), Is.True);
@@ -121,6 +123,14 @@ public sealed class IndoorHeightTest
                 Assert.That(entities.System<SharedDoorSystem>().TryOpen(door), Is.True);
             }
 
+            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 2, 1));
+            var transform = entities.System<SharedTransformSystem>();
+            transform.SetWorldRotation(grid, Angle.FromDegrees(90));
+            var rotated = Vector2.UnitY;
+            size.ApplyClearance(tall, xform, ref rotated, false);
+            Assert.That(rotated, Is.EqualTo(Vector2.UnitY));
+            transform.SetWorldRotation(grid, Angle.Zero);
+            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 2));
             var walk = Speed();
             Assert.That(walk, Is.LessThan(0.88f));
             Assert.That(stamina.GetStaminaDamage(tall), Is.Zero);
