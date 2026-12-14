@@ -105,10 +105,13 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// </summary>
     public static float Bleeding(float toughness) => toughness > 1f ? 1f + (toughness - 1f) * 0.5f : 1f;
 
-    /// <summary>Hands a carrier needs for a patient: just one when it has at least twice the patient's mass.</summary>
+    /// <summary>A carrier with this many times a patient's mass, about a third taller, carries them in one hand.</summary>
+    public const float OneHandCarry = 1.75f;
+
+    /// <summary>Hands a carrier needs for a patient: just one when it has <see cref="OneHandCarry"/> times their mass.</summary>
     public static int CarryHands(int required, float carrier, float patient)
     {
-        return patient > 0f && carrier >= patient * 2f ? Math.Min(required, 1) : required;
+        return patient > 0f && carrier >= patient * OneHandCarry ? Math.Min(required, 1) : required;
     }
 
     /// <summary>Speed while peckish or thirsty, or while starving or parched, on top of the usual slowdown.</summary>

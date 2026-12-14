@@ -84,7 +84,7 @@ public sealed partial class CarryingSystem
         return body.Mass <= capacity;
     }
 
-    /// <summary>Hands a carrier needs for a patient: one, under the handling setting, when it has twice their mass.</summary>
+    /// <summary>Hands a carrier needs for a patient: one, under the handling setting, when it has 1.75 times their mass.</summary>
     private int HandsToCarry(EntityUid carrier, EntityUid patient, CarriableComponent? carriable = null)
     {
         var required = Resolve(patient, ref carriable, false) ? carriable.FreeHandsRequired : 2;

@@ -41,7 +41,7 @@ or parched. CharacterSizeSystem.Toughness scales the Wolfmed trauma threshold, b
 thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. Each wound bleeds faster by
 half of that (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out
 still takes about 11% longer at 200%. Under the handling setting, melee reach grows up to 20%
-(WGMeleeCombatSystem.SwingRange) and a carrier with at least twice the patient's mass carries them in one
+(WGMeleeCombatSystem.SwingRange) and a carrier with at least 1.75 times the patient's mass carries them in one
 hand. Small bodies keep their existing trade-offs.
 
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
@@ -131,7 +131,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - volunteer to support a lift
   - a rescuer can leave during the pickup
   - include powered suits and a second rescuer
-  - a carrier twice the patient's mass uses one hand
+  - a much larger carrier uses one hand
   - discard stale offers before establishing the pair
   - end the assisted lift
   - two rescuers share the load

@@ -251,12 +251,12 @@ public sealed class CharacterSizeTest
     }
 
     [TestCase(2, 71f, 71f, 2)]
-    [TestCase(2, 141f, 71f, 2)]
-    [TestCase(2, 142f, 71f, 1)]
+    [TestCase(2, 124f, 71f, 2)]
+    [TestCase(2, 124.25f, 71f, 1)]
     [TestCase(2, 190f, 71f, 1)]
     [TestCase(1, 190f, 71f, 1)]
     [TestCase(2, 190f, 0f, 2)]
-    public void TwiceTheMassCarriesInOneHand(int required, float carrier, float patient, int hands)
+    public void MuchLargerCarriersUseOneHand(int required, float carrier, float patient, int hands)
     {
         Assert.That(CharacterSizeMetrics.CarryHands(required, carrier, patient), Is.EqualTo(hands));
     }

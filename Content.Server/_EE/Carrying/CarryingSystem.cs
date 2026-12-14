@@ -308,7 +308,7 @@ namespace Content.Server.Carrying
             _transform.SetParent(carried, carrier);
 
             _virtualItemSystem.TrySpawnVirtualItemInHand(carried, carrier);
-            // WOLFGATE(CharacterSize) START: a carrier twice the patient's mass uses one hand
+            // WOLFGATE(CharacterSize) START: a much larger carrier uses one hand
             if (HandsToCarry(carrier, carried) > 1)
                 _virtualItemSystem.TrySpawnVirtualItemInHand(carried, carrier);
             // WOLFGATE END
@@ -381,7 +381,7 @@ namespace Content.Server.Carrying
                 || HasComp<BeingCarriedComponent>(carrier)
                 || HasComp<BeingCarriedComponent>(carried)
                 || !TryComp<HandsComponent>(carrier, out var hands)
-                || hands.CountFreeHands() < HandsToCarry(carrier, carried, carriedComp)) // WOLFGATE(CharacterSize): a carrier twice the patient's mass uses one hand
+                || hands.CountFreeHands() < HandsToCarry(carrier, carried, carriedComp)) // WOLFGATE(CharacterSize): a much larger carrier uses one hand
                 return false;
 
             return true;
