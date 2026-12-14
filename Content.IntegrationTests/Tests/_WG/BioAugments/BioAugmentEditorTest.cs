@@ -23,6 +23,17 @@ public sealed class BioAugmentEditorTest
     private static IEnumerable<Control> Children(Control parent) =>
         parent.Children.SelectMany(child => new[] { child }.Concat(Children(child)));
 
+    [TestCase(0, "0")]
+    [TestCase(1, "0.01")]
+    [TestCase(13740 * WGBioReserve.Hundredth, "137.4")]
+    [TestCase(13741 * WGBioReserve.Hundredth, "137.41")]
+    [TestCase(WGBioReserve.Capacity, "150")]
+    public void SerumReadoutUsesAtMostTwoDecimals(int fuel, string expected)
+    {
+        var reserve = new WGBioReserve { Fuel = fuel };
+        Assert.That(reserve.DisplayUnits, Is.EqualTo(expected));
+    }
+
     [Test]
     public void CylinderDistinguishesEmptyAndFullFromPartialAmounts()
     {

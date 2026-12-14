@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using Content.Shared.Actions;
 using Content.Shared.FixedPoint;
@@ -122,8 +123,9 @@ public sealed class WGBioReserve
         return result;
     }
 
-    /// <summary>Remaining units rounded up for display, including the last fraction before rejection.</summary>
-    public float DisplayUnits => MathF.Ceiling(Fuel * 10f / Units) / 10f;
+    /// <summary>Show up to two decimals, keeping the last fraction visible until depletion.</summary>
+    public string DisplayUnits =>
+        (Math.Ceiling(Fuel / (double) Hundredth) / 100).ToString("0.##", CultureInfo.InvariantCulture);
 
     /// <summary>Current metabolic state for the HUD and character creator.</summary>
     public string Condition() => Loc.GetString(DormantTicks > 0 ? "wg-bio-dormant" : Fuel == 0 ? "wg-bio-empty" :

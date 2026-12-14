@@ -35,11 +35,32 @@ def render(name, duration, seed):
             gesture(start + offset, rng.uniform(0.025, 0.11), gain, pitch, pitch * 2.6, 0.12, texture=4)
 
     if name == "spines":
-        gesture(0, 0.17, 0.9, 310, 48)
-        gesture(0, 0.09, 0.85, 900, 6900, noise=True)
-        bubbles(0, 0.092, 16, 620, 0.4)
-        gesture(0.03, 0.29, 0.19, 2380, 370, 0.08)
-        gesture(0.025, 0.35, 0.46, 1200, 3900, noise=True)
+        # A short intake, then two closely spaced snaps as the barbs break free.
+        gesture(0, 0.052, 0.55, 1100, 5400, 0.49, 0.8, noise=True)
+        for start, gain in ((0.016, 1.0), (0.046, 0.74)):
+            gesture(start, 0.026, gain, 1800, 8200, 0.035, 2, noise=True)
+            gesture(start, 0.068, gain * 0.82, 420, 1600, 0.045, 2, noise=True)
+            gesture(start, 0.083, gain * 0.52, 480, 123, 0.04, texture=5)
+
+        # Pull a throaty rasp down in pitch with the air rushing out of the gland.
+        speed = np.interp(t, [0, 0.024, 0.071, 0.14, 0.32], [0.65, 1.12, 0.92, 0.56, 0.35])
+        position = np.cumsum(speed)
+        air = rng.standard_normal(len(t))
+        rasp = np.zeros_like(t)
+        for low, high, gain in ((450, 880, 0.56), (1650, 2470, 0.8), (3100, 5200, 0.58)):
+            band = sosfilt(butter(3, (low, high), fs=RATE, btype="bandpass", output="sos"), air)
+            rasp += gain * band / np.std(band)
+        rasp = np.interp(position, np.arange(len(t)), rasp)
+        flutter = 0.72 + 0.28 * np.sin(2 * np.pi * position * 91 / RATE)
+        envelope = np.interp(t, [0, 0.018, 0.025, 0.055, 0.12, 0.21, 0.32], [0, 0.1, 0.57, 0.38, 0.19, 0.055, 0])
+        mix += rasp * flutter * envelope
+        gesture(0.036, 0.26, 0.25, 2650, 6800, 0.035, 2.4, noise=True)
+
+        # A short, uneven chitter as the gland contracts.
+        for start, pitch, strength in ((0.042, 440, 0.53), (0.079, 330, 0.47), (0.122, 245, 0.31), (0.165, 185, 0.16)):
+            gesture(start, 0.079, strength, pitch * 1.4, pitch * 0.6, 0.06, 1.9, texture=7)
+            gesture(start, 0.045, strength * 0.8, pitch * 2.4, pitch * 4.5, 0.1, texture=4)
+        mix = sosfilt(butter(3, (105, 7900), fs=RATE, btype="bandpass", output="sos"), mix)
     elif name == "tendril":
         gesture(0, 0.31, 0.45, 85, 460, 0.61, 0.5)
         gesture(0, 0.34, 0.7, 240, 2800, 0.5, 0.5, True)
