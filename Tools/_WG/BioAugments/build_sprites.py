@@ -14,6 +14,8 @@ RAMPS = {
     "ABCDEFG": "143047 24546a 277790 379ca6 68cbc7 a9e0da d2fffa",
     "abcdef": "100a18 241c34 423556 655784 9282ab c9b6db",
     "lmnop": "283604 465e07 93ad20 c7df78 e9f9b5",
+    # Stem cell serum, from the glass edge to the lit meniscus.
+    "hijkwPQX": "103b36 135944 19764d 239855 40bf64 67db76 99ef98 d3ffc2",
     "qrstuv": "400f32 842043 c43954 ea758b ffab9c ffe6cc",
     # Soot, burnt orange, ember and fresh blood for the two animated effects.
     "HIJKLMNO": "562914 753114 9d3712 b73b0c d44709 f64b06 ff6313 ff962b",
@@ -540,59 +542,79 @@ def gauge():
     """32 x 64. The HUD clips the fluid to rows 10 through 53 and moves its surface."""
     chamber, fluid, surface, glass = (Cell((32, 64)) for _ in range(4))
     chamber.part("Reservoir", 6, 8, "\n".join(["01644444433333333210"] * 48))
-    fluid.part("Resin", 8, 10, "\n".join(["bcbaaaaaaaaaaabb"] * 44))
-    fluid.part("Interference", 8, 10, """
-bccbaaaaaaaaabcc
-bccbaaaaaaaaabdc
-bcdbbaaaaaaaaced
-bcddcbaaaaaabcdd
-bccedcbaaaaacdec
-bbdFedcbaaaacucb
-bbdeFedcbbbctbcb
-bbcdEFedcccdcbbb
-bbccdeEFedccbaab
-bbbcdddeEFutcbaa
-bbabcccdddtFutcb
-baaaabbbccddtuEt
-baaaaaaabbccdtut
-baaaaaaaaabccdtd
-baaaaaaaaaabccdc
-baaaaaaaaaaabbcc
-baaaaaaaaaaaabcb
-baaaaaaaaaaaabbb
-baaaaaaaaaaaaabb
-baaaaaaaaaaaaabb
-baaaaaaaaaaaaabb
-baaaaaaaaaaaabbb
-baaaaaaaaaaabccb
-bbaaaaaaaaabccdb
-bcbaaaaaaabccdec
-bccbaaaaabcdeEed
-bcccbbaabcdeEedc
-bbccccccdeFEdccb
-bbcdtueEFEedccbb
-bbduFEeedddcbbab
-bduEddcccbbbaaab
-bcedccbbbaaaaaab
-bccbcbaaaaaaaaab
-bcbbbaaaaaaaaaab
-bcbaaaaaaaaaaabb
-bbbaaaaaaaaaaabb
-bbaaaaaaaaaaaabb
-bbaaaaaaaaaaaabb
-bbaaaaaaaaaaaabb
-bbbaaaaaaaaaaabb
-bcbaaaaaaaaaabcb
-bccbaaaaaaaabccb
-bcddcbbbbbbbcddb
-bccddccccccddccb
+    fluid.part("Serum", 8, 10, "\n".join(["hiwPwwkkkkjjjiih"] * 44))
+    fluid.part("Refraction", 8, 10, """
+..PQPPwwwkkj....
+..PQQPPPwwkkj...
+..PPQQQPPPwwkk..
+...PPQQQQPPPwwk.
+....wPPQXQQPPPw.
+.....wPPPQQXQPP.
+......kwwPPPQQP.
+.......kkwwwPPP.
+.........jkkwww.
+...........jjkk.
+.............jj.
+""")
+    fluid.part("Refraction", 8, 32, """
+..............j.
+............jkk.
+..........jkwww.
+........jkwwPPP.
+......jkwwPPQQP.
+....jkwPPQQXQPw.
+...kwPPQXQQPPwk.
+..wPPQQQPPwwkj..
+..PQQQPPwwkj....
+..QPPwwkkj......
+..Pwwkkj........
+""")
+    fluid.part("Bubbles", 12, 12, """
+......Q
+.....X.P
+......w
+..........
+..........
+..........
+..........
+..........
+..........
+..........
+..Q
+.X.P
+..w
+..........
+..........
+.......Q
+..........
+..........
+..........
+....XQ
+....Pw
+..........
+..........
+.Q
+..........
+..........
+..........
+..........
+..........
+..........
+..........
+..........
+..........
+.......Q
+......X.P
+.......w
+..........
+...P
 """)
     surface.part("Meniscus", 8, 0, """
-...dEEFFGGFue...
-.dEFeddddddetuEd
-FEedccccccccdeEF
-.edEEEEeeddcccd.
-...bccdddeeee...
+...wPQXXGGXQP...
+.PQXPPPwwwPQQXQw
+XGQwwkkkkkkwwPQX
+.QPwwwwwwwwkkjj.
+...jkkwwPPwwk...
 """)
     glass.part("Walls", 5, 8, "\n".join(["0165..............3210"] * 48))
     glass.part("Reflection", 9, 11, "\n".join(["F"] * 8 + ["E"] * 6 + ["D"] * 4))
@@ -631,6 +653,61 @@ FEedccccccccdeEF
 .00000000.
 """)
     return {"chamber": chamber, "liquid": fluid, "surface": surface, "glass": glass}
+
+
+def goo():
+    cell = Cell()
+    cell.part("resin", 6, 2, """
+..........aa
+.........aeda
+.........adca
+........aecbba
+........adcbba
+.......adccbbba
+......addcbbbbba
+.....aeddcbbbbbba
+....afedccbbbbbbba
+...afeddcbbbbbbbbba
+..afeddccbbbbbbbbba
+..aedccbbbbbbbbbbbca
+.adcbbbbbbbbbbbbbbcca
+.adcbbbbbbbbbbbbbbcca
+adccbbbbbbbbbbbbbbbcca
+adcbbbbbbbbbbbbbbbbcca
+acbbbbbbbbbbbbbbbbbcda
+acbbbbbbbbbbbbbbbbbcda
+acbbbbbbbbbbbbbbbbbcca
+.accbbbbbbbbbbbbbbcda
+.accbbbbbbbbbbbbbcdda
+..accbbbbbbbbbbbccda
+...acccbbbbbbbccdda
+....accccccccdddea
+.....aadddddddeaa
+.......aaaaaaaa
+""")
+    cell.part("sheen", 7, 5, """
+.........F
+........E
+.......E
+......D
+.....D
+....E
+...EF
+..EGG
+..GF..DE
+.EG..D
+.FE.D......cc
+.FED.....cd
+.ED.....c........c
+.D...............D
+................DE
+...............DE
+..c...........DE
+...d........CDE
+....ed....CDE
+......feee
+""")
+    return cell
 
 
 def spines():
@@ -1122,7 +1199,7 @@ def artwork():
     for side in ("left", "right"):
         yield "suppressant", "inhand-" + side, hands(side == "left")
     for implant in (mycelium, dermis, muscle, membrane, heart, surge, clot, sense,
-                    spines, tendril, transfusion, acid, shroud, boil):
+                    spines, tendril, transfusion, acid, shroud, boil, goo):
         yield "implants", implant.__name__, [implant()]
     for effect in (barb, strand):
         yield "effects", effect.__name__, [effect()]

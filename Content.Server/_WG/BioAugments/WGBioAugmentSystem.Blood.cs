@@ -1,6 +1,7 @@
 using Content.Server.Body.Components;
 using Content.Shared._Goobstation.Flashbang;
 using Content.Shared._WG.BioAugments;
+using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
@@ -25,7 +26,21 @@ public sealed partial class WGBioAugmentSystem
 
     private const int BleedLossPercent = 10;
 
-    /// <summary>Absorb new goo immediately so draws, purges and transfusions cannot access stored fuel.</summary>
+    private const string Serum = "WGStemCellSerum";
+
+    /// <summary>Absorb the swallowed fuel once, leaving other ingredients for normal digestion and diet checks.</summary>
+    private void OnDrank(Entity<WGBioHostComponent> ent, ref WGDrankEvent args)
+    {
+        var volume = args.Drunk.GetTotalPrototypeQuantity(Serum);
+        if (volume <= 0)
+            return;
+
+        RemoveReagent(args.Drunk, Serum, volume);
+        ent.Comp.Reserve.Absorb(volume);
+        Refresh(ent, ent.Comp);
+    }
+
+    /// <summary>Consume injected serum and clear xenonid goo without converting it into fuel.</summary>
     private void OnBloodChanged(Entity<BloodstreamComponent> ent, ref SolutionContainerChangedEvent args)
     {
         if (args.SolutionId != ent.Comp.ChemicalSolutionName || TerminatingOrDeleted(ent))
@@ -44,12 +59,19 @@ public sealed partial class WGBioAugmentSystem
             return;
         }
 
-        if (volume <= 0 || !_solutions.ResolveSolution(ent.Owner, ent.Comp.ChemicalSolutionName, ref ent.Comp.ChemicalSolution))
+        var serum = args.Solution.GetTotalPrototypeQuantity(Serum);
+        if (volume <= 0 && serum <= 0
+            || !_solutions.ResolveSolution(ent.Owner, ent.Comp.ChemicalSolutionName, ref ent.Comp.ChemicalSolution))
             return;
 
-        RemoveGoo(ent.Comp.ChemicalSolution.Value, volume);
-        host.Reserve.Absorb(volume);
-        Refresh(ent, host);
+        RemoveReagent(args.Solution, Goo, volume);
+        RemoveReagent(args.Solution, Serum, serum);
+        _solutions.UpdateChemicals(ent.Comp.ChemicalSolution.Value, needsReactionsProcessing: false);
+        if (serum > 0)
+        {
+            host.Reserve.Absorb(serum);
+            Refresh(ent, host);
+        }
     }
 
     /// <summary>Carry sub-unit costs across small bleeds independently of the upkeep timer.</summary>
@@ -78,17 +100,15 @@ public sealed partial class WGBioAugmentSystem
         Dirty(ent, status);
     }
 
-    private void RemoveGoo(Entity<SolutionComponent> stream, FixedPoint2 amount)
+    private static void RemoveReagent(Solution solution, string reagent, FixedPoint2 amount)
     {
         // Removing a fraction across several reagent data variants can round every share to zero.
-        var solution = stream.Comp.Solution;
         for (var i = solution.Contents.Count - 1; i >= 0 && amount > 0; i--)
         {
             var (id, quantity) = solution.Contents[i];
-            if (id.Prototype == Goo)
+            if (id.Prototype == reagent)
                 amount -= solution.RemoveReagent(id, FixedPoint2.Min(amount, quantity));
         }
-        _solutions.UpdateChemicals(stream, needsReactionsProcessing: false);
     }
 
     private void WarnDepletion(EntityUid uid, int before, int after)
@@ -118,7 +138,8 @@ public sealed partial class WGBioAugmentSystem
             var cleared = FixedPoint2.Min(5, stream.GetTotalPrototypeQuantity(Goo));
             if (cleared <= 0)
                 continue;
-            RemoveGoo(blood.ChemicalSolution.Value, cleared);
+            RemoveReagent(stream, Goo, cleared);
+            _solutions.UpdateChemicals(blood.ChemicalSolution.Value, needsReactionsProcessing: false);
             var injury = new DamageSpecifier();
             injury.DamageDict["Poison"] = cleared;
             _damage.TryChangeDamage(uid, injury, ignoreResistances: true);

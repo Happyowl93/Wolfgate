@@ -1,6 +1,8 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server.Body.Components;
+using Content.Server._WG.MeridianTraits.Hemophage;
+using Content.Shared._WG.MeridianTraits.Hemophage;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
@@ -63,6 +65,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         SubscribeLocalEvent<WGBioSuppressantComponent, AfterInteractEvent>(OnInject);
         SubscribeLocalEvent<SolutionContainerManagerComponent, BeforeRangedInteractEvent>(OnDeposit);
         SubscribeLocalEvent<BloodstreamComponent, SolutionContainerChangedEvent>(OnBloodChanged);
+        SubscribeLocalEvent<WGBioHostComponent, WGDrankEvent>(OnDrank, before: new[] { typeof(WGHemophageSystem) });
         SubscribeLocalEvent<WGBioHostComponent, WGBloodLostEvent>(OnBloodLost);
         SubscribeLocalEvent<WGBioExposureComponent, FlashDurationMultiplierEvent>(OnExposureFlash);
         SubscribeLocalEvent<WGBioHostComponent, ExaminedEvent>(OnExamine);
@@ -123,10 +126,10 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
             return;
         }
 
-        var accepted = Math.Min(amount, WGBioReserve.MaxDoses - account.Profile.BankedGoo);
+        var accepted = Math.Min(amount, WGBioOrder.BankCapacity - account.Profile.BankedGoo);
         if (accepted == 0)
         {
-            _popup.PopupEntity(Loc.GetString("wg-bio-bank-full", ("cap", WGBioReserve.MaxDoses)), target, args.User);
+            _popup.PopupEntity(Loc.GetString("wg-bio-bank-full", ("cap", WGBioOrder.BankCapacity)), target, args.User);
             return;
         }
 
@@ -172,7 +175,7 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         _hardware.RefreshGoo(account);
         if (Exists(atm) && Exists(user))
             _popup.PopupEntity(Loc.GetString("wg-bio-deposited", ("amount", amount),
-                ("total", account.Profile.BankedGoo + amount), ("cap", WGBioReserve.MaxDoses)), atm, user);
+                ("total", account.Profile.BankedGoo + amount), ("cap", WGBioOrder.BankCapacity)), atm, user);
         return true;
     }
 
@@ -205,9 +208,9 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
     }
 
     /// <summary>Restore the character’s DNA independently of its anatomy.</summary>
-    internal void Restore(EntityUid uid, string stored)
+    internal void Restore(EntityUid uid, string stored, bool newRound = false)
     {
-        var state = WGBioReserve.Read(stored, _proto);
+        var state = WGBioReserve.Read(stored, _proto, newRound);
         if (state.Stages.Count == 0)
             return;
 
@@ -221,9 +224,9 @@ public sealed partial class WGBioAugmentSystem : EntitySystem
         Refresh(uid, host);
     }
 
-    /// <summary>Cryo and round-end saves must exclude temporary admin changes, even after a clear.</summary>
-    internal string Capture(EntityUid uid) =>
-        CompOrNull<WGBioTemporaryComponent>(uid)?.Original ?? CompOrNull<WGBioHostComponent>(uid)?.Reserve.Pack() ?? "";
+    /// <summary>Persist only stages, excluding temporary grants and live metabolism.</summary>
+    internal string CaptureDna(EntityUid uid) =>
+        CompOrNull<WGBioTemporaryComponent>(uid)?.Original ?? CompOrNull<WGBioHostComponent>(uid)?.Reserve.PackDna() ?? "";
 
     internal void SetSleeping(EntityUid uid, bool sleeping)
     {

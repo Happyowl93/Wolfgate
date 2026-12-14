@@ -22,10 +22,12 @@ public abstract partial class WGBioCommand : LocalizedEntityCommands
     internal const string All = "wg_bioaugments_all";
     internal const string Remove = "wg_bioaugments_remove";
     internal const string Clear = "wg_bioaugments_clear";
-    internal const string Goo = "wg_bioaugments_goo";
+    internal const string Serum = "wg_bioaugments_serum";
     internal const string Bank = "wg_bioaugments_bank";
     internal const string Status = "wg_bioaugments_status";
     private const string Persist = "--persist";
+
+    private int UnitLimit => Command == Bank ? WGBioOrder.BankCapacity : WGBioReserve.MaxDoses;
 
     private int Required => Command switch
     {
@@ -34,7 +36,7 @@ public abstract partial class WGBioCommand : LocalizedEntityCommands
         _ => 2,
     };
 
-    private bool OptionalSave => Command is not (Status or Bank);
+    private bool OptionalSave => Command is not (Status or Bank or Serum);
 
     /// <summary>A completed selection must still refer to the same account and deployed body.</summary>
     internal static IEnumerable<(string Selector, string Account, EntityUid Body)> Selectors(
@@ -87,9 +89,9 @@ public abstract partial class WGBioCommand : LocalizedEntityCommands
             return;
         }
 
-        if (Command is Goo or Bank && (!int.TryParse(args[1], out value) || value is < 0 or > WGBioReserve.MaxDoses))
+        if (Command is Serum or Bank && (!int.TryParse(args[1], out value) || value < 0 || value > UnitLimit))
         {
-            shell.WriteError(Loc.GetString("wg-bio-admin-units", ("cap", WGBioReserve.MaxDoses)));
+            shell.WriteError(Loc.GetString("wg-bio-admin-units", ("cap", UnitLimit)));
             return;
         }
 
@@ -122,8 +124,8 @@ public abstract partial class WGBioCommand : LocalizedEntityCommands
         }
         if (args.Length == Required && Command is Add or All)
             return CompletionResult.FromHintOptions(new[] { "1", "2", "3" }, Loc.GetString("wg-bio-admin-stage"));
-        if (args.Length == 2 && Command is Goo or Bank)
-            return CompletionResult.FromHint(Loc.GetString("wg-bio-admin-units", ("cap", WGBioReserve.MaxDoses)));
+        if (args.Length == 2 && Command is Serum or Bank)
+            return CompletionResult.FromHint(Loc.GetString("wg-bio-admin-units", ("cap", UnitLimit)));
         if (args.Length == Required + 1 && OptionalSave)
             return CompletionResult.FromHintOptions(new[] { Persist }, Loc.GetString("wg-bio-admin-save-hint"));
 
@@ -159,11 +161,11 @@ public sealed class WGBioClearCommand : WGBioCommand
     public override string Command => Clear;
 }
 
-/// <summary>Set the internal black goo reserve to 0–150 whole units.</summary>
+/// <summary>Set the live serum reserve to 0–150 whole units.</summary>
 [AdminCommand(AdminFlags.Admin)]
-public sealed class WGBioGooCommand : WGBioCommand
+public sealed class WGBioSerumCommand : WGBioCommand
 {
-    public override string Command => Goo;
+    public override string Command => Serum;
 }
 
 /// <summary>Set the saved black goo bank to 0–150 whole units. Always persistent.</summary>
@@ -173,7 +175,7 @@ public sealed class WGBioBankCommand : WGBioCommand
     public override string Command => Bank;
 }
 
-/// <summary>Show mutation stages, internal goo, upkeep, rejection and banked goo.</summary>
+/// <summary>Show mutation stages, live serum, upkeep, rejection and banked goo.</summary>
 [AdminCommand(AdminFlags.Admin)]
 public sealed class WGBioStatusCommand : WGBioCommand
 {

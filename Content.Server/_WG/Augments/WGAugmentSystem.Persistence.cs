@@ -109,7 +109,7 @@ public sealed partial class WGAugmentSystem
 
         if (profile.BioAugments.Length > 0 && WGBioOrder.Organic(profile, _proto)
             && !WGBioOrder.HasCyberware(profile, _proto))
-            Bio.Restore(mob, profile.BioAugments);
+            Bio.Restore(mob, profile.BioAugments, newRound: true);
         Track(user, new PlayedCharacter(slot.Slot,
             slot.Mind,
             mob,
@@ -240,7 +240,7 @@ public sealed partial class WGAugmentSystem
     private async Task SaveBodyOffline(NetUserId user, PlayedCharacter played, EntityUid body)
     {
         // Cryo may expire while this write waits for the profile or a previous save.
-        var mutations = Bio.Capture(body);
+        var mutations = Bio.CaptureDna(body);
         var revokes = new List<Task>();
         await Queued(user, async () =>
         {
@@ -287,7 +287,7 @@ public sealed partial class WGAugmentSystem
         HumanoidCharacterProfile profile,
         out Dictionary<WGAugmentOwner, HashSet<WGAugmentPick>> taken)
     {
-        var mutations = Bio.Capture(body);
+        var mutations = Bio.CaptureDna(body);
         if (mutations.Length > 0)
         {
             // DNA cannot inherit a paid mark from a donor, even after forced surgery.

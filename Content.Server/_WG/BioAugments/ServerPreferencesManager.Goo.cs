@@ -12,7 +12,7 @@ public sealed partial class ServerPreferencesManager
     /// <summary>Publish a deposit only after the database accepts it, preserving concurrent profile edits.</summary>
     public async Task<bool> TryCreditGoo(NetUserId user, int slot, HumanoidCharacterProfile expected, int amount)
     {
-        if (amount <= 0 || amount > WGBioReserve.MaxDoses - expected.BankedGoo
+        if (amount <= 0 || amount > WGBioOrder.BankCapacity - expected.BankedGoo
             || !_cachedPlayerPrefs.TryGetValue(user, out var data) || !data.PrefsLoaded
             || !ReferenceEquals(data.Prefs?.Characters.GetValueOrDefault(slot), expected)
             || !_playerManager.TryGetSessionById(user, out var session))

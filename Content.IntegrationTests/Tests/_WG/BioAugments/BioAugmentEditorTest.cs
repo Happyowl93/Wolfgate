@@ -128,7 +128,7 @@ public sealed class BioAugmentEditorTest
     }
 
     [Test]
-    public async Task RefillPreviewAndCompatibility()
+    public async Task FullSerumPreviewAndCompatibility()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
         var client = pair.Client;
@@ -141,36 +141,34 @@ public sealed class BioAugmentEditorTest
             Assert.That(profile.WithBioAugments("", -1).BankedGoo, Is.Zero);
             var editor = new WGAugmentEditor();
             editor.SetProfile(profile);
-            Assert.That(Children(editor).OfType<ProgressBar>().Single().Value, Is.Zero);
+            Assert.That(Children(editor).OfType<ProgressBar>().Single().Value, Is.EqualTo(WGBioReserve.Capacity));
             Assert.That(Children(editor).OfType<WGAugmentRowButton>().Count(), Is.EqualTo(15));
             Children(editor).OfType<WGAugmentDoll>().Single().Selected = (WGAugmentPlace) WGAugmentSlot.RightArm;
-            var draft = profile.WithBioOrder(new(), 150);
+            var draft = profile.WithBioOrder(new() { ["WGSecondaryHeart"] = 3 });
             editor.SetProfile(draft);
             Assert.That(Children(editor).OfType<ProgressBar>().Single().Value, Is.EqualTo(WGBioReserve.Capacity));
-            Assert.That(Children(editor).OfType<WGAugmentIcon>().Count(), Is.EqualTo(15));
-            var order = WGBioOrder.Quote(draft, proto);
+            Assert.That(Children(editor).OfType<WGAugmentIcon>().Count(), Is.EqualTo(16));
+            var order = WGBioOrder.Quote(profile, proto);
             Assert.That(order, Is.Not.Null);
-            Assert.That(order!.Doses, Is.EqualTo(150));
+            Assert.That(order!.GooCost, Is.Zero);
             Assert.That(order.Reserve.EmptyTicks, Is.Zero);
             Assert.That(order.Reserve.Rate(proto), Is.EqualTo(15));
-            var upgrade = WGBioOrder.Quote(profile.WithBioOrder(new() { ["WGSecondaryHeart"] = 3 }, 0), proto);
-            Assert.That(upgrade!.Doses, Is.EqualTo(profile.BankedGoo));
+            var upgrade = WGBioOrder.Quote(draft, proto);
+            Assert.That(upgrade!.GooCost, Is.EqualTo(profile.BankedGoo));
             Assert.That(upgrade.Reserve.Rate(proto), Is.EqualTo(40));
             Assert.That(profile.BioAugments, Is.EqualTo("Bio:0:8:0:0:WGSecondaryHeart=2"));
-            Assert.That(WGBioOrder.Quote(profile.WithBioOrder(new(), 151), proto), Is.Null);
-            Assert.That(WGBioOrder.Quote(profile.WithBioOrder(new(), -1), proto), Is.Null);
-            var removal = WGBioOrder.Quote(profile.WithBioOrder(new() { ["WGSecondaryHeart"] = 0 }, 0),
+            var removal = WGBioOrder.Quote(profile.WithBioOrder(new() { ["WGSecondaryHeart"] = 0 }),
                 proto);
             Assert.That(removal!.Reserve.Pack(), Is.Empty);
-            Assert.That(removal.Doses, Is.Zero);
+            Assert.That(removal.GooCost, Is.Zero);
             var arm = profile.WithAugments(new Dictionary<WGAugmentPlace, WGAugmentChoice>
             {
                 [WGAugmentSlot.LeftArm] = new("WGAugmentCyberLeftArm", "WGAugmentStyleCyborg"),
-            }).WithBioOrder(new() { ["WGRegenerativeMycelium"] = 1 }, 0);
+            }).WithBioOrder(new() { ["WGRegenerativeMycelium"] = 1 });
             Assert.That(WGBioOrder.Quote(arm, proto), Is.Null);
             Assert.That(WGBioOrder.Quote(profile.WithTraitPreference("PrybarProsthetics", proto), proto), Is.Null);
             Assert.That(WGBioOrder.Quote(HumanoidCharacterProfile.DefaultWithSpecies("IPC")
-                .WithBioOrder(new() { ["WGSecondaryHeart"] = 1 }, 0), proto), Is.Null);
+                .WithBioOrder(new() { ["WGSecondaryHeart"] = 1 }), proto), Is.Null);
         });
         await pair.CleanReturnAsync();
     }

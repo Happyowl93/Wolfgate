@@ -3,9 +3,9 @@
 Dissect a xenonid and grind its sealed blood sample for 15u of black goo. Hearts yield 15/35/75/200u
 by tier, a Blood Queen heart yields 350u and a hive plasma sample yields 40u. Grinding consumes the specimen.
 Attach an empty vial or beaker to a standard reagent grinder and select Grind. The entire yield must fit.
-Use a bluespace beaker for royal hearts. Inject goo with a syringe to refill in round, or use a powered
+Use a bluespace beaker for royal hearts. Use a powered
 personal deposit ATM to bank pure goo from a syringe, vial or beaker. One whole unit buys one dose.
-Each character can bank 150u independently of the 150u internal reserve. Excess and fractional units
+Each character can bank 150u independently of serum. Excess and fractional units
 stay in the container. A stage III upgrade spends a full bank. The ATM holds each deposit until the
 profile write succeeds. If the write fails it returns the goo to the vessel, or to beakers at the ATM
 if the original vessel is gone, contaminated or lacks room.
@@ -14,13 +14,18 @@ Mix royal jelly into black goo in a vial or beaker. Each unit of jelly becomes o
 jar added to 15u from a blood sample gives 25u. The reaction requires some goo to start. Wolfmed blocks
 it in the stomach and bloodstream so royal jelly still works as medicine for bioaugmented characters.
 
-Bioaugmented characters absorb injected goo immediately into a separate 150u reserve. Excess is discarded.
-Blood draws, transfusions and chemical purges leave stored goo alone. Bleeding costs 1u of goo per 10u of
+Each round bioaugmented characters start with 150u of stem cell serum. Drink or inject more to refill
+one unit per unit consumed. Excess is discarded. Mix equal parts protein, sugar and iron in a container,
+or order three 50u beakers from Medical cargo for 3,500 credits. Wolfmed blocks the reaction inside bodies.
+A Medical Assembler combines one blank medipen and 50u of serum into a single-use stem cell serum
+injector in five seconds. Use it in hand or apply it to another host to deliver all 50u.
+Hosts absorb the solution before digestion, including hemophages. Other ingredients follow normal diet rules.
+Blood draws, transfusions and chemical purges leave serum alone. Bleeding costs 1u of serum per 10u of
 blood lost, even in small increments. Tune `BleedLossPercent` in `WGBioAugmentSystem.Blood.cs` to change this.
 Order a mutagen suppressant crate under Medical at a cargo request computer (3,500 credits for five doses).
 Use a dose in hand or apply it to a critical patient to pause powers, upkeep and rejection for 15 minutes.
-Bleeding still costs goo and suppression leaves existing injuries in place.
-Unadapted bodies become light-sensitive and clear up to 5u every ten seconds, taking poison damage per unit.
+Bleeding still costs serum and suppression leaves existing injuries in place.
+Black goo does not restore serum. Unadapted bodies exposed to goo become light-sensitive and clear up to 5u every ten seconds, taking poison damage per unit.
 
 In the character creator, open Augments and choose Cyberware or Bioaugments. Organic characters can rewrite
 their DNA by selecting a mutation card. All body shapes use the same list. Remove the old loadout and save
@@ -28,11 +33,10 @@ before switching paths. Cybernetic traits, autosurgeons and grafts carrying cybe
 during suppression. Losing or transplanting tissue never removes or transfers a mutation. As with cyberware,
 survive in your own body or enter cryo to keep your mutations. Death, cloning and respawning forfeit them.
 
-Each mutation costs 25,000 credits and 30 doses, then 75 and 150 doses to evolve. The first primes the reserve
-with one dose. Add one, ten or as many as will fit from the bank and confirm to spend credits and goo together.
-Removal gives no refund. Banked goo survives loss of mutations and never feeds them automatically.
-The shared reserve holds 150 and drains at 5, 15 or 40 doses per hour per mutation. Fourteen fully evolved mutations
-exhaust a full reserve in just over 16 minutes before casting or bleeding. Benefits fade on empty. Pain and hunger increase after two minutes,
+Each xenonid mutation costs 25,000 credits and 30u of black goo, then 75u and 150u to evolve.
+The chemical reserves list shows the saved balance and projected spending. Removal gives no refund.
+Banked goo survives loss of mutations. Upkeep consumes 5, 15 or 40u of serum per hour per mutation.
+Fourteen fully evolved mutations exhaust a full reserve in just over 16 minutes before casting or bleeding. Benefits fade on empty. Pain and hunger increase after two minutes,
 bleeding and tissue loss begin at five minutes, organ damage at ten and cardiac arrest at fifteen.
 Feeding ends rejection but leaves injuries for medics.
 
@@ -56,11 +60,11 @@ list each mutation and its stage under Organs, including suppressed mutations.
 
 ## Targeted powers
 
-These six actions also spend internal goo per cast. Select a hotbar action and click a visible point or a
-creature within range. A rejected target or insufficient goo leaves the reserve and cooldown intact.
+These six actions also spend serum per cast. Select a hotbar action and click a visible point or a
+creature within range. A rejected target or insufficient serum leaves the reserve and cooldown intact.
 Stage values below run from I to III.
 
-| Power | Effect | Goo | Cooldown |
+| Power | Effect | Serum | Cooldown |
 | --- | --- | --- | --- |
 | Spine glands | Fire two barbs for 20/22.5/25 piercing each over 5/7/9 tiles. Remains selected between shots. | 0.5/1/1.5u | 0.4s |
 | Abducting tendril | Pull a mobile creature from up to 4/6/8 tiles away and knock it down for 1/1.5/2s. | 2u | 20s |
@@ -79,9 +83,10 @@ the caster. The slow wears off 0.35 seconds after the last contact and does not 
 refreshes it. Both effects can hurt allies. WGBioAugmentSystem.Casts handles targeting and costs.
 WGBioSwarmSystem handles shot prevention and impacts on the server and client.
 
-WGBioOrder quotes stages and refills. WGAugmentSystem.TrySettleBio validates orders against the saved profile
+WGBioOrder quotes stage purchases. WGAugmentSystem.TrySettleBio validates orders against the saved profile
 and balances. WGBioAugmentSystem handles absorption, bleeding, upkeep and Wolfmed effects. The augment column holds separate
-Bio and Goo entries. The active character's HUD and creator read owner-only status. No markings are added.
+Bio:DNA and Goo entries for stages and banked black goo. Legacy saves keep their stages and discard old
+fuel and timers on deployment. Cryo pauses the same body's live reserve. The active character's HUD and creator read owner-only status. No markings are added.
 
 ## Admin commands
 
@@ -100,12 +105,12 @@ loadout preserve its reserve. Grants skip purchase costs and still require an or
 | `wg_bioaugments_all <character> <stage> [--persist]` | Set every mutation to the same stage. |
 | `wg_bioaugments_remove <character> <mutation> [--persist]` | Remove one mutation. |
 | `wg_bioaugments_clear <character> [--persist]` | Remove all mutations and the internal reserve. |
-| `wg_bioaugments_goo <character> <units> [--persist]` | Set the internal reserve to 0–150 whole units. |
-| `wg_bioaugments_bank <character> <units>` | Set the saved bank to 0–150 whole units. Always persistent. |
+| `wg_bioaugments_serum <character> <units>` | Set live serum to 0–150 whole units. |
+| `wg_bioaugments_bank <character> <units>` | Set the saved black goo bank to 0–150 whole units. Always persistent. |
 | `wg_bioaugments_status <character>` | Inspect live stages, fuel, upkeep, rejection, bank and temporary overrides. |
 
-Body edits are temporary by default. While an override is active, cryo and round-end saves retain the DNA,
-fuel and timers from before the event. Append `--persist` to apply that one edit to both the body and its
+Body edits are temporary by default. While an override is active, cryo and round-end saves retain the DNA
+from before the event. Append `--persist` to a mutation command to apply that edit to both the body and its
 saved state. Other temporary edits stay temporary. Temporarily clearing a saved loadout still blocks cyberware. Saving and banking require a connected player in their
 original character body. The usual death and respawn rules still apply. All changes go to the admin log.
 
@@ -203,5 +208,7 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
 - [`Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs`](../../../Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs): mutations may have changed during the procedure
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): mutation stages for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): retain the balance and pending bioaugment choices
+- [`Resources/migration.yml`](../../../Resources/migration.yml): rename the bioaugment fuel containers to stem cell serum
+- [`Resources/Prototypes/_Mono/Recipes/Lathes/Packs/med_assembler.yml`](../../../Resources/Prototypes/_Mono/Recipes/Lathes/Packs/med_assembler.yml): fill a blank medipen with 50u of stem cell serum
 
 <!-- WOLFGATE-GENERATED END -->

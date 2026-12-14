@@ -159,7 +159,7 @@ public sealed partial class ServerPreferencesManager
             .WithAugments(choices)
             .WithAugmentImplants(implants);
         return changed
-               || sent.BioOrder.Count != 0 || sent.BioRefill != 0
+               || sent.BioOrder.Count != 0
                || sent.BankedGoo != profile.BankedGoo || sent.BioAugments != profile.BioAugments
                || sentBalance != balance
                || !WGAugmentRules.SameCopies(sent.AugmentUnlocks, profile.AugmentUnlocks)

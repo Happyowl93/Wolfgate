@@ -24,11 +24,11 @@ public sealed partial class HumanoidProfileEditor
             ReloadProfilePreview();
         };
 
-        AugmentEditor.OnBioChanged += (order, refill) =>
+        AugmentEditor.OnBioChanged += order =>
         {
             if (Profile == null)
                 return;
-            Profile = Profile.WithBioOrder(order, refill);
+            Profile = Profile.WithBioOrder(order);
             SetDirty();
             AugmentEditor.SetProfile(Profile);
         };

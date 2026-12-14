@@ -7,9 +7,12 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.BioAugments;
 
-/// <summary>Price genetic changes and refills against the saved character.</summary>
-public sealed record WGBioOrder(WGBioReserve Reserve, int Credits, int Doses)
+/// <summary>Price genetic changes against the saved character.</summary>
+public sealed record WGBioOrder(WGBioReserve Reserve, int Credits, int GooCost)
 {
+    /// <summary>Persistent storage limit per mutagen, independent of serum capacity.</summary>
+    public const int BankCapacity = 150;
+
     /// <summary>DNA is independent of the number, position and presence of body parts.</summary>
     public static bool Organic(HumanoidCharacterProfile profile, IPrototypeManager proto) =>
         proto.TryIndex<SpeciesPrototype>(profile.Species, out var species)
@@ -20,13 +23,12 @@ public sealed record WGBioOrder(WGBioReserve Reserve, int Credits, int Doses)
         profile.Augments.Count != 0 || profile.AugmentImplants.Count != 0 || profile.AugmentUnlocks.Count != 0
         || profile.TraitPreferences.Any(id => proto.TryIndex<WGAugmentTraitSlotsPrototype>(id.Id, out var trait) && trait.Cybernetic);
 
-    /// <summary>Only the server's previous state can supply fuel, timers and existing stages.</summary>
+    /// <summary>Preview a fresh deployment and charge only for newly purchased stages.</summary>
     public static WGBioOrder? Quote(HumanoidCharacterProfile profile, IPrototypeManager proto)
     {
-        var state = WGBioReserve.Read(profile.BioAugments, proto);
+        var state = WGBioReserve.Read(profile.BioAugments, proto, newRound: true);
         var credits = 0;
         var doses = 0;
-        var first = state.Stages.Count == 0;
         foreach (var (id, stage) in profile.BioOrder)
         {
             if (!proto.TryIndex<WGBioAugmentPrototype>(id, out var mutation))
@@ -49,11 +51,8 @@ public sealed record WGBioOrder(WGBioReserve Reserve, int Credits, int Doses)
         if (state.Stages.Count > 0 && (!Organic(profile, proto) || HasCyberware(profile, proto)))
             return null;
 
-        if (first && state.Stages.Count != 0)
-            state.Refill(1);
-        if (profile.BioRefill < 0 || profile.BioRefill > WGBioReserve.MaxDoses
-            || profile.BioRefill > 0 && state.Stages.Count == 0 || state.Refill(profile.BioRefill) != profile.BioRefill)
-            return null;
-        return new WGBioOrder(state, credits, doses + profile.BioRefill);
+        if (state.Stages.Count > 0)
+            state.Fuel = WGBioReserve.Capacity;
+        return new WGBioOrder(state, credits, doses);
     }
 }

@@ -39,7 +39,7 @@ public sealed class WGBioReserve
     public int HeartCooldown;
     public readonly Dictionary<string, int> Stages = new();
 
-    /// <summary>Absorb injected reagent up to the reserve cap without rounding away partial upkeep.</summary>
+    /// <summary>Absorb stem cell serum up to the reserve cap without rounding away partial upkeep.</summary>
     public void Absorb(FixedPoint2 volume)
     {
         if (volume <= 0)
@@ -73,19 +73,13 @@ public sealed class WGBioReserve
         return true;
     }
 
-    /// <summary>Transfer whole banked doses into the capped reserve.</summary>
-    public int Refill(int doses)
-    {
-        var used = Math.Min(doses, (Capacity - Fuel + Units - 1) / Units);
-        if (used <= 0)
-            return 0;
+    private string PackStages() =>
+        string.Join(",", Stages.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"));
 
-        Fuel = Math.Min(Capacity, Fuel + used * Units);
-        EmptyTicks = 0;
-        return used;
-    }
+    /// <summary>Character saves contain only the acquired mutation stages.</summary>
+    public string PackDna() => Stages.Count == 0 ? "" : $"Bio:DNA:{PackStages()}";
 
-    /// <summary>A reserved entry in the existing semicolon-delimited augment column.</summary>
+    /// <summary>Live snapshots include metabolism for the owner HUD and temporary admin edits.</summary>
     public string Pack()
     {
         if (Stages.Count == 0)
@@ -93,25 +87,32 @@ public sealed class WGBioReserve
         // Preserve the saved 120ths format. Injections and bleeding can leave a smaller remainder.
         var fraction = Fuel % TickUnits;
         return $"Bio:{Fuel / TickUnits}:{EmptyTicks}:{DormantTicks}:{HeartCooldown}:" +
-               string.Join(",", Stages.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) +
+               PackStages() +
                (fraction == 0 ? "" : $":{fraction}");
     }
 
-    /// <summary>Read only known mutations from a server-owned profile.</summary>
-    public static WGBioReserve Read(string stored, IPrototypeManager proto)
+    /// <summary>Read a live snapshot or start a round with full serum, including from legacy profiles.</summary>
+    public static WGBioReserve Read(string stored, IPrototypeManager proto, bool newRound = false)
     {
         var result = new WGBioReserve();
         var fields = stored.Split(':');
-        if (fields.Length is not (6 or 7) || fields[0] != "Bio")
+        var dna = fields is ["Bio", "DNA", _];
+        if (!dna && (fields.Length is not (6 or 7) || fields[0] != "Bio"))
             return result;
 
-        static int Value(string text, int limit) => int.TryParse(text, out var n) ? Math.Clamp(n, 0, limit) : 0;
-        var fraction = fields.Length == 7 ? Value(fields[6], TickUnits - 1) : 0;
-        result.Fuel = Math.Min(Capacity, Value(fields[1], Capacity / TickUnits) * TickUnits + fraction);
-        result.EmptyTicks = result.Fuel > 0 ? 0 : Value(fields[2], 30);
-        result.DormantTicks = Value(fields[3], SuppressionTicks);
-        result.HeartCooldown = Value(fields[4], 20);
-        foreach (var entry in fields[5].Split(','))
+        if (dna || newRound)
+            result.Fuel = Capacity;
+        else
+        {
+            static int Value(string text, int limit) => int.TryParse(text, out var n) ? Math.Clamp(n, 0, limit) : 0;
+            var fraction = fields.Length == 7 ? Value(fields[6], TickUnits - 1) : 0;
+            result.Fuel = Math.Min(Capacity, Value(fields[1], Capacity / TickUnits) * TickUnits + fraction);
+            result.EmptyTicks = result.Fuel > 0 ? 0 : Value(fields[2], 30);
+            result.DormantTicks = Value(fields[3], SuppressionTicks);
+            result.HeartCooldown = Value(fields[4], 20);
+        }
+
+        foreach (var entry in fields[dna ? 2 : 5].Split(','))
         {
             var pair = entry.Split('=');
             if (pair.Length == 2 && proto.HasIndex<WGBioAugmentPrototype>(pair[0])

@@ -34,7 +34,7 @@ public sealed partial class WGBioOverlaySystem : EntitySystem
     }
 }
 
-/// <summary>Draw the local host's internal goo level in a graduated glass cylinder.</summary>
+/// <summary>Draw the local host's serum level in a graduated glass cylinder.</summary>
 public sealed partial class WGBioOverlay : Overlay
 {
     [Dependency] private IEntityManager _entities = default!;

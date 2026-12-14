@@ -161,7 +161,7 @@ public sealed partial class WGAugmentSystem
     {
         var state = stored?.BioAugments ?? "";
         var bank = stored?.BankedGoo ?? 0;
-        var pending = sent.BioOrder.Count > 0 || sent.BioRefill != 0;
+        var pending = sent.BioOrder.Count > 0;
         if (state.Length == 0 && !pending)
         {
             sent = sent.WithBioAugments("", bank);
@@ -174,10 +174,10 @@ public sealed partial class WGAugmentSystem
             return false;
 
         var order = WGBioOrder.Quote(sent, _proto);
-        if (order == null || order.Doses > bank || order.Credits > sent.BankBalance)
+        if (order == null || order.GooCost > bank || order.Credits > sent.BankBalance)
             return false;
 
-        sent = sent.WithBioAugments(order.Reserve.Pack(), bank - order.Doses)
+        sent = sent.WithBioAugments(order.Reserve.PackDna(), bank - order.GooCost)
             .WithBankBalance(sent.BankBalance - order.Credits);
         return true;
     }

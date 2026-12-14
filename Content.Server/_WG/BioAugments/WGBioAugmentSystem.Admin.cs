@@ -4,14 +4,14 @@ using Content.Shared._WG.Biotype;
 
 namespace Content.Server._WG.BioAugments;
 
-/// <summary>Pre-event DNA and metabolism retained independently of the temporary host.</summary>
+/// <summary>Pre-event DNA retained independently of the temporary host.</summary>
 [RegisterComponent]
 public sealed partial class WGBioTemporaryComponent : Component
 {
     public string Original = "";
 }
 
-/// <summary>One validated change to apply independently to the live and persistent reserves.</summary>
+/// <summary>One validated change to apply independently to the live body and saved DNA.</summary>
 internal readonly record struct WGBioEdit(string Command, string Mutation, int Value);
 
 public sealed partial class WGBioAugmentSystem
@@ -58,24 +58,34 @@ public sealed partial class WGBioAugmentSystem
             (_biotype.GetBiotype(uid) != WGBiotype.Organic || !_hardware.CanGrantBio(uid, account)))
             return "wg-bio-admin-incompatible";
 
-        var original = Capture(uid);
-        var live = WGBioReserve.Read(host?.Reserve.Pack() ?? "", _proto);
+        if (edit.Command == WGBioCommand.Serum)
+        {
+            if (host == null || host.Reserve.Stages.Count == 0)
+                return "wg-bio-admin-no-reserve";
+
+            host.Reserve.Fuel = edit.Value * WGBioReserve.Units;
+            if (host.Reserve.Fuel > 0)
+                host.Reserve.EmptyTicks = 0;
+            Refresh(uid, host);
+            return null;
+        }
+
+        var original = CaptureDna(uid);
+        var live = host?.Reserve ?? new WGBioReserve();
         var saved = WGBioReserve.Read(original, _proto);
         if (edit.Command == WGBioCommand.Remove && !live.Stages.ContainsKey(edit.Mutation)
             && !(persist && saved.Stages.ContainsKey(edit.Mutation)))
             return "wg-bio-admin-missing";
-        if (edit.Command == WGBioCommand.Goo && (live.Stages.Count == 0 || persist && saved.Stages.Count == 0))
-            return "wg-bio-admin-no-reserve";
 
         ApplyEdit(live, edit);
         if (persist)
         {
             ApplyEdit(saved, edit);
-            original = saved.Pack();
+            original = saved.PackDna();
             _hardware.SaveBio(account!, original);
         }
 
-        if (live.Pack() == original)
+        if (live.PackDna() == original)
             RemComp<WGBioTemporaryComponent>(uid);
         else
             EnsureComp<WGBioTemporaryComponent>(uid).Original = original;
@@ -103,11 +113,6 @@ public sealed partial class WGBioAugmentSystem
             case WGBioCommand.Clear:
                 state.Stages.Clear();
                 break;
-            case WGBioCommand.Goo:
-                state.Fuel = edit.Value * WGBioReserve.Units;
-                if (state.Fuel > 0)
-                    state.EmptyTicks = 0;
-                break;
         }
 
         if (first && state.Stages.Count > 0)
@@ -126,7 +131,6 @@ public sealed partial class WGBioAugmentSystem
             return;
         }
 
-        host.Reserve = state;
         if (!state.Stages.ContainsKey(Surge))
             host.SurgeUntil = TimeSpan.Zero;
         if (!state.Stages.ContainsKey(Shell))

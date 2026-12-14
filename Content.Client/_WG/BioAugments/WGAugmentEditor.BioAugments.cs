@@ -5,13 +5,14 @@ using Content.Shared._WG.BioAugments;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Utility;
 
 namespace Content.Client._WG.Augments.UI;
 
 public sealed partial class WGAugmentEditor
 {
     /// <summary>Apply a pending order to the editor copy. Confirmation goes through normal profile saving.</summary>
-    public event Action<Dictionary<string, int>, int>? OnBioChanged;
+    public event Action<Dictionary<string, int>>? OnBioChanged;
 
     private int? _bioSlot;
     private EntityUid? _bioBody;
@@ -67,6 +68,7 @@ public sealed partial class WGAugmentEditor
     private void ShowBio(bool enabled)
     {
         _biological = enabled;
+        RebuildLoadout();
         _partScroll.SetScrollValue(Vector2.Zero);
         RebuildPart();
     }
@@ -78,30 +80,45 @@ public sealed partial class WGAugmentEditor
         return button;
     }
 
+    /// <summary>Each persistent chemical gets its own balance and projected spending row.</summary>
+    private readonly record struct ChemicalRow(LocId Name, SpriteSpecifier Icon, int Bank, int Cost);
+
+    private static IEnumerable<ChemicalRow> Chemicals(HumanoidCharacterProfile profile, WGBioOrder quote)
+    {
+        yield return new ChemicalRow("wg-bio-black-goo",
+            new SpriteSpecifier.Rsi(new ResPath("_WG/BioAugments/implants.rsi"), "goo"), profile.BankedGoo, quote.GooCost);
+    }
+
     /// <summary>Preview the next spawn and itemize all banked doses spent on this save.</summary>
     private bool BioLoadout(HumanoidCharacterProfile profile, WGBioOrder? quote)
     {
         if (quote == null)
         {
             _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-unavailable"), _theme.Bad));
-            _loadout.AddChild(BioButton(Loc.GetString("wg-bio-cancel"), () => OnBioChanged?.Invoke(new(), 0)));
+            _loadout.AddChild(BioButton(Loc.GetString("wg-bio-cancel"), () => OnBioChanged?.Invoke(new())));
             return true;
         }
 
         var live = _entities.TryGetComponent<WGBioStatusComponent>(_bioBody, out var current) ? current : null;
         var state = live == null ? quote.Reserve : WGBioReserve.Read(live.State, _proto);
-        var pending = profile.BioOrder.Count != 0 || profile.BioRefill > 0;
-        if (!pending && profile.BankedGoo == 0 && state.Stages.Count == 0)
+        var pending = profile.BioOrder.Count != 0;
+        if (!_biological && !pending && profile.BankedGoo == 0 && state.Stages.Count == 0)
             return false;
 
-        var left = profile.BankedGoo - quote.Doses;
-        _loadout.AddChild(_theme.Section(Loc.GetString("wg-bio-tab")));
-        _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-bank", ("bank", profile.BankedGoo),
-            ("cap", WGBioReserve.MaxDoses), ("cost", quote.Doses), ("left", left)), left < 0 ? _theme.Bad : _theme.Muted));
-        if (quote.Doses > WGBioReserve.MaxDoses)
-            _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-over-cap", ("cap", WGBioReserve.MaxDoses)), _theme.Bad));
-        else if (left < 0)
-            _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-short", ("missing", -left)), _theme.Bad));
+        _loadout.AddChild(_theme.Section(Loc.GetString("wg-bio-bank")));
+        foreach (var chemical in Chemicals(profile, quote))
+        {
+            var left = chemical.Bank - chemical.Cost;
+            var detail = chemical.Cost == 0 ? Loc.GetString("wg-bio-banked")
+                : Loc.GetString("wg-bio-spending", ("cost", chemical.Cost), ("left", left));
+            _loadout.AddChild(LoadoutEntry(_icons.Of(chemical.Icon), false, Loc.GetString(chemical.Name), detail,
+                Loc.GetString("wg-bio-balance", ("bank", chemical.Bank), ("cap", WGBioOrder.BankCapacity)),
+                left < 0 ? _theme.Bad : _theme.Good));
+            if (chemical.Cost > WGBioOrder.BankCapacity)
+                _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-over-cap", ("cap", WGBioOrder.BankCapacity)), _theme.Bad));
+            else if (left < 0)
+                _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-short", ("missing", -left)), _theme.Bad));
+        }
         if (state.Stages.Count > 0)
         {
             _loadout.AddChild(new ProgressBar { MinValue = 0, MaxValue = WGBioReserve.Capacity, Value = state.Fuel, MinHeight = 8 });
@@ -109,18 +126,6 @@ public sealed partial class WGAugmentEditor
         }
         if (BioLocked)
             _loadout.AddChild(_theme.Wrapped(Loc.GetString("wg-bio-live"), _theme.Muted));
-        else if (state.Stages.Count > 0)
-        {
-            var amount = Math.Min(left, (WGBioReserve.Capacity - state.Fuel + WGBioReserve.Units - 1) / WGBioReserve.Units);
-            var refill = new BoxContainer { Orientation = LayoutOrientation.Horizontal };
-            void Add(int doses) => OnBioChanged?.Invoke(profile.BioOrder, profile.BioRefill + doses);
-            refill.AddChild(BioButton(Loc.GetString("wg-bio-add-one"), () => Add(1), amount < 1));
-            refill.AddChild(BioButton(Loc.GetString("wg-bio-add-ten"), () => Add(10), amount < 10));
-            refill.AddChild(BioButton(Loc.GetString("wg-bio-refill", ("amount", Math.Max(0, amount))), () => Add(amount), amount <= 0));
-            _loadout.AddChild(refill);
-            if (profile.BioRefill > 0)
-                _loadout.AddChild(BioButton(Loc.GetString("wg-bio-undo-fill", ("amount", profile.BioRefill)), () => Add(-profile.BioRefill)));
-        }
 
         foreach (var (id, stage) in state.Stages)
         {
@@ -133,7 +138,7 @@ public sealed partial class WGAugmentEditor
             _loadout.AddChild(row);
         }
         if (pending)
-            _loadout.AddChild(BioButton(Loc.GetString("wg-bio-cancel"), () => OnBioChanged?.Invoke(new(), 0)));
+            _loadout.AddChild(BioButton(Loc.GetString("wg-bio-cancel"), () => OnBioChanged?.Invoke(new())));
         return true;
     }
 
@@ -158,16 +163,9 @@ public sealed partial class WGAugmentEditor
                     order.Remove(id);
                 else
                     order[id] = target;
-                var draft = profile.WithBioOrder(order, 0);
-                if (BioQuote(draft) is { } next && next.Reserve.Stages.Count > 0)
-                    draft.BioRefill = Math.Min(profile.BioRefill, Math.Max(0, profile.BankedGoo - next.Doses));
-                return draft;
+                return profile.WithBioOrder(order);
             }
-            void Select(int target)
-            {
-                var draft = Change(target);
-                OnBioChanged?.Invoke(draft.BioOrder, draft.BioRefill);
-            }
+            void Select(int target) => OnBioChanged?.Invoke(Change(target).BioOrder);
 
             var removing = stage == 0 && original > 0;
             var next = stage < 3 && !removing ? BioQuote(Change(stage + 1)) : null;
