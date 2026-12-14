@@ -171,7 +171,10 @@ public sealed class BodyRigShapeTest : InteractionTest
         });
     }
 
-    /// <summary>A large limb takes more than a small one, but all of a body's together no more than a human's.</summary>
+    /// <summary>
+    /// A large limb takes more than a small one, but a body's arms, hands, legs and feet together no more than a human's.
+    /// Tails and segments come on top, and don't thin out the rest.
+    /// </summary>
     [Test]
     public async Task LimbsShareAHumansToughness()
     {
@@ -200,13 +203,22 @@ public sealed class BodyRigShapeTest : InteractionTest
             }
 
             Fit(rig);
-            var arm = SEntMan.GetComponent<WolfmedBodyPartComponent>(_bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id);
+            var armId = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            var arm = SEntMan.GetComponent<WolfmedBodyPartComponent>(armId);
+            SEntMan.GetComponent<MetaDataComponent>(armId).EntityPrototype!.TryComp(out WolfmedBodyPartComponent stockArm, SEntMan.ComponentFactory);
+            var arms = _bodies.GetBodyChildren(SPlayer)
+                .Where(part => part.Component.PartType is not (BodyPartType.Torso or BodyPartType.Head or BodyPartType.Tail or BodyPartType.Segment))
+                .Sum(part => Takes(part.Id));
+            // The spare parts make the body larger, and CharacterSize makes every limb of a larger body tougher.
+            var size = SEntMan.System<BodyRigShapeSystem>().Toughness(SPlayer);
             Assert.Multiple(() =>
             {
                 Assert.That(Limbs(), Has.Count.EqualTo(12));
-                Assert.That(Limbs().Values.Sum(), Is.EqualTo(human).Within(2f), "Spare limbs make a better tank.");
+                Assert.That(arms, Is.EqualTo(human * size).Within(2f), "Tails and segments thin out the arms and legs.");
+                Assert.That(Limbs().Values.Sum(), Is.GreaterThan(arms), "Tails and segments take nothing of their own.");
                 Assert.That(Takes(Only(BodyPartType.Torso)), Is.EqualTo(torso));
-                Assert.That(arm.AmputationThresholds["Slash"].Float(), Is.LessThan(130f));
+                Assert.That(arm.AmputationThresholds["Slash"].Float(),
+                    Is.EqualTo(stockArm!.AmputationThresholds["Slash"].Float() * size).Within(0.1f));
             });
 
             rig = _human.Clone();
@@ -479,7 +491,7 @@ public sealed class BodyRigShapeTest : InteractionTest
             var large = _human.Clone();
             Add(large, BodyRigKind.None, true);
             Fit(large);
-            Assert.That(Breath(), Is.EqualTo(breath * 1.5f).Within(0.001f));
+            Assert.That(Breath(), Is.EqualTo(breath * 1.12f).Within(0.001f));
             internals.BreathTools.Clear();
             internals.GasTankEntity = null;
         });
@@ -519,9 +531,10 @@ public sealed class BodyRigShapeTest : InteractionTest
             Fit(large);
             Assert.Multiple(() =>
             {
-                Assert.That(shape.Needs(SPlayer), Is.EqualTo(1.5f));
-                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 1.5f).Within(0.0001f));
-                Assert.That(Worn().Walk, Is.EqualTo(0.83f).Within(0.001f));
+                Assert.That(shape.Needs(SPlayer), Is.EqualTo(1.12f).Within(0.0001f));
+                Assert.That(shape.Appetite(SPlayer), Is.EqualTo(1.3f).Within(0.0001f));
+                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 1.3f).Within(0.0001f));
+                Assert.That(Worn().Walk, Is.EqualTo(0.836f).Within(0.001f));
                 Assert.That(Worn().Run, Is.EqualTo(1.1f), "Load relief only applies to penalties.");
                 Assert.That(shape.Burden(SPlayer, 0f, 1f), Is.EqualTo((0f, 1f)));
                 Assert.That(shape.ShoveResistance(other, SPlayer), Is.EqualTo(0.15f).Within(0.001f));

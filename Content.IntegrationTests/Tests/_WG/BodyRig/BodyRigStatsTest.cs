@@ -103,13 +103,15 @@ public sealed class BodyRigStatsTest : InteractionTest
                 {
                     Assert.That(Number("target"), Is.EqualTo(hit.Shape.Radius / own * 100).Within(0.51f));
                     Assert.That(Number("weight"), Is.EqualTo(shape.Size(SPlayer) * 100).Within(0.51f));
-                    Assert.That(Number("food"), Is.EqualTo(shape.Needs(SPlayer) * 100).Within(0.51f));
+                    Assert.That(Number("food"), Is.EqualTo(shape.Appetite(SPlayer) * 100).Within(0.51f));
+                    Assert.That(Number("air"), Is.EqualTo(System.MathF.Max(1f, shape.Needs(SPlayer)) * 100).Within(0.51f));
                     Assert.That(Number("burden"), Is.EqualTo((1 - shape.Burden(SPlayer, 0.9f, 1f).Walk) * 1000).Within(0.51f));
                     Assert.That(shown[i], Is.EqualTo(Stats(SEntMan, rig)), "The two sides differ.");
                     foreach (var stat in shown[i].Where(s => s.Id is "limb" or "limb-bare"))
                     {
                         var index = rig.Parts.FindIndex(p => p.Name == stat.Name);
-                        Assert.That(stat.Number, Is.EqualTo(server.Toughness(rig, index) * 100).Within(0.51f), stat.Name);
+                        // CharacterSize multiplies every limb by the body's size toughness on top of the custom body's own.
+                        Assert.That(stat.Number, Is.EqualTo(server.Toughness(rig, index) * shape.Toughness(SPlayer) * 100).Within(0.51f), stat.Name);
                     }
                 });
             }
