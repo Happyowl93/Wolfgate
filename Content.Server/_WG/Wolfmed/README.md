@@ -22,13 +22,14 @@ the leading cause on hover. Binary sensors still send only life status. The anal
 In `WolfmedConsciousnessSystem.Trauma.cs`, physical wounds count in full while open and at half weight
 when stabilized. Burns use their own progression.
 The worst injury on each part counts most. Brain or core damage, poor circulation and fluid loss compound it.
-At `wolfmed.trauma_threshold` (180) a patient needs treatment. Below `wolfmed.trauma_recovery` (70% of that
-threshold), trauma stops holding them unconscious. A zero threshold disables the rule. No new death timer runs.
+Organic bodies use `wolfmed.trauma_threshold` (180 by default). Mechanical chassis get 15 extra points
+(195 by default). Setting the threshold to zero disables both. Trauma normally stops holding a patient
+unconscious below `wolfmed.trauma_recovery` (70% of their threshold). No new death timer runs.
 `WolfmedCombatRecoveryTest` compares suit and medication combinations and checks sensor privacy.
-Its M-10 synth control takes twelve 20-point blunt torso impacts one second apart. Each applies 12 damage.
-The dent and chassis wound then contribute 179.25 trauma together. Losing 2.5% of the hydraulic fluid
-adds the remaining 0.75. Keeping the fluid full prevents that delayed shutdown, while a thirteenth impact
-crosses the threshold directly. These timings describe a fixed exposure followed by a minute of observation.
+Three M-10 Synth controls take twelve 20-point blunt torso impacts and one 25-point impact, one second apart.
+The resulting 159 damage and capped dent contribute 194.25 trauma. Losing 2.5% of the hydraulic fluid
+adds the remaining 0.75. Keeping the fluid full prevents that delayed shutdown, while a fourteenth impact
+crosses the threshold directly.
 
 What players use: the health analyzer's wound readout, vitals card and treatment advice; the field medicine in
 the Wolfgate vendor (splints, antiseptic, skin grafts, analgesic, stimulant and opiate pens, hydraulic fluid for a

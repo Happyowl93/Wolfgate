@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Content.Client._WG.Wolfmed.Overlays;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._WG.Synthetics;
 using Content.Server._WG.Wolfmed.Consciousness;
 using Content.Server.Medical.SuitSensors;
 using Content.Shared._Onyx.Wounds;
+using Content.Shared._WG.Wolfmed.CCVar;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Reagents;
 using Content.Shared.Body.Part;
@@ -64,6 +66,46 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             Assert.That(vitals.TraumaLocked, Is.False);
             Assert.That(s.State(body), Is.Not.EqualTo(WolfmedConsciousness.Unconscious));
             Assert.That(SEntMan.HasComponent<WolfmedRecoveringComponent>(body), Is.True);
+        });
+
+    [TestCase(85f, 1f)]
+    [TestCase(0f, 0f)]
+    public async Task ChassisTraumaThreshold(float threshold, float expectedLoad)
+    {
+        await OverrideCVar(Side.Server, WolfmedCVars.TraumaThreshold, threshold);
+        await WithPatient("MobIPC", (s, body, _) =>
+        {
+            var torso = s.Part(body, BodyPartType.Torso);
+            Assert.That(SEntMan.System<WoundSystem>().CreateOrMergeWound(torso, "WGWolfmedDentWound", 105), Is.Not.Null);
+            s.Consciousness.Refresh(body);
+            Assert.That(s.Vitals(body).Trauma, Is.EqualTo(expectedLoad));
+        });
+    }
+
+    [TestCase("MobIPC")]
+    [TestCase("MobSynth")]
+    public Task RebootAvailableUntilStructuralFailure(string species) =>
+        WithPatient(species, (s, body, _) =>
+        {
+            var wounds = SEntMan.System<WoundSystem>();
+            var head = wounds.CreateOrMergeWound(s.Part(body, BodyPartType.Head), "WGWolfmedDentWound", 104);
+            Assert.That(head, Is.Not.Null);
+            Assert.That(wounds.CreateOrMergeWound(s.Part(body, BodyPartType.Torso), "WGWolfmedDentWound", 100), Is.Not.Null);
+            s.Consciousness.Refresh(body);
+            var vitals = s.Vitals(body);
+            Assert.That(vitals.Trauma, Is.EqualTo(194f / 195f).Within(0.0001f));
+            var arm = s.Part(body, BodyPartType.Arm, BodyPartSymmetry.Left);
+            var pain = SEntMan.System<PainSystem>();
+            Assert.That(pain.SetPain(arm, 40), Is.True);
+            var panel = SEntMan.System<WGChassisPanelSystem>();
+            Assert.That(panel.TryReboot(body, body), Is.True);
+
+            // Crossing the threshold during startup must prevent the reset from clearing sensor load.
+            wounds.ChangeSeverity(head!.Value, 1);
+            panel.FinishReboot(body);
+            Assert.That(vitals.TraumaLocked, Is.True);
+            Assert.That(vitals.Reading.Condition, Is.EqualTo(WolfmedCondition.Offline));
+            Assert.That(pain.GetPain(arm).Float(), Is.EqualTo(40f));
         });
 
     [Test]
@@ -320,6 +362,7 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
 
             if (exposure == "Blunt")
             {
+                untreated = Spawn("MobSynth", military, "fluid loss");
                 refilled = Spawn("MobSynth", military, "fluid control");
                 extraHit = Spawn("MobSynth", military, "extra impact");
             }
@@ -327,9 +370,7 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             foreach (var species in new[] { "MobHuman", "MobIPC", "MobSynth" })
             foreach (var armor in new[] { "", "ClothingOuterHardsuitEngineering", military })
             {
-                var body = Spawn(species, armor, "None");
-                if (species == "MobSynth" && armor == military)
-                    untreated = body;
+                Spawn(species, armor, "None");
 
                 if (species != "MobHuman" || exposure != "Blunt")
                     continue;
@@ -350,10 +391,12 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
                 {
                     if (sample.Dead != null)
                         continue;
-                    if (second <= (body == extraHit ? 13 : 12) && SEntMan.EntityExists(body))
+                    // Place the three M10 controls at 194.25 trauma, just below the chassis threshold.
+                    var controlHit = second == 13 && (body == untreated || body == refilled || body == extraHit);
+                    if ((second <= 12 || controlHit || second == 14 && body == extraHit) && SEntMan.EntityExists(body))
                     {
                         var hit = exposure == "Mixed" ? WolfmedScenario.Spec("Blunt", 10) +
-                            WolfmedScenario.Spec("Piercing", 10) : WolfmedScenario.Spec(exposure, 20);
+                            WolfmedScenario.Spec("Piercing", 10) : WolfmedScenario.Spec(exposure, controlHit ? 25 : 20);
                         SEntMan.System<WoundDamageRoutingSystem>().TryApplyPartDamage(body,
                             s.Part(body, BodyPartType.Torso), hit);
                     }
@@ -366,7 +409,7 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
                         s.SetBlood(body, 1f);
 
                     var vitals = s.Vitals(body);
-                    if (second == 13)
+                    if (second == 14)
                     {
                         var torso = s.Part(body, BodyPartType.Torso);
                         sample.Damage = SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage.Float();
@@ -389,7 +432,7 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
             TestContext.Out.WriteLine($"{sample.Name} down={sample.Down} trauma={sample.Incapacitated} " +
                                       $"arrest={sample.Arrest} dead={sample.Dead} up={sample.Recovered}");
         }
-        Assert.That(cases.Values, Has.All.Matches<Sample>(sample => sample.Damage > 0 || sample.Dead <= 13));
+        Assert.That(cases.Values, Has.All.Matches<Sample>(sample => sample.Damage > 0 || sample.Dead <= 14));
         if (exposure == "Heat")
             Assert.That(cases.Values, Has.All.Matches<Sample>(sample => sample.Incapacitated == null));
         if (exposure != "Blunt")
@@ -399,12 +442,12 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
         var control = cases[refilled];
         Assert.Multiple(() =>
         {
-            Assert.That(patient.Damage, Is.EqualTo(144f).Within(0.1f));
+            Assert.That(patient.Damage, Is.EqualTo(159f).Within(0.1f));
             Assert.That(control.Damage, Is.EqualTo(patient.Damage));
             Assert.That(patient.Reserve, Is.EqualTo(1), "an upright patient showed zero reserve");
             Assert.That(patient.Incapacitated, Is.InRange(25, 60), "expected delayed failure from fluid loss");
             Assert.That(patient.Recovered, Is.Null);
-            Assert.That(cases[extraHit].Incapacitated, Is.InRange(13, 15), "a further impact should cross the threshold");
+            Assert.That(cases[extraHit].Incapacitated, Is.InRange(14, 16), "a further impact should cross the threshold");
             Assert.That(control.Dead, Is.Null);
             Assert.That(control.Down, Is.Null, "the refilled chassis failed with unchanged wounds");
         });

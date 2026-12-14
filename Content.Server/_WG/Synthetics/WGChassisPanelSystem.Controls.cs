@@ -276,7 +276,7 @@ public sealed partial class WGChassisPanelSystem
             return true;
 
         _frameCondition.Refresh(body);
-        return !comp.TraumaLocked && comp.Trauma < 0.8f;
+        return !comp.TraumaLocked;
     }
 
     private void SetRebootWindow(EntityUid body, TimeSpan end)

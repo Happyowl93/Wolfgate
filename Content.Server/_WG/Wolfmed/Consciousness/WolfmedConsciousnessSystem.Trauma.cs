@@ -31,6 +31,9 @@ public sealed partial class WolfmedConsciousnessSystem
     private void MeasureTrauma(Entity<WolfmedConsciousnessComponent> body, bool mechanical)
     {
         var threshold = _configuration.GetCVar(WolfmedCVars.TraumaThreshold);
+        if (mechanical && threshold > 0f)
+            threshold += 15f;
+
         var severity = 0f;
         foreach (var (part, anatomy) in _body.GetBodyChildren(body))
         {
