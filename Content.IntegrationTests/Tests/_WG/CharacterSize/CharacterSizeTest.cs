@@ -267,7 +267,8 @@ public sealed class CharacterSizeTest : InteractionTest
             system.LoadProfile(SPlayer, profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
             var toughness = SEntMan.System<BodyRigShapeSystem>().Toughness(SPlayer);
             Assert.That(toughness, Is.EqualTo(1.2571f).Within(0.001f));
-            Assert.That(blood.BloodMaxVolume.Float(), Is.EqualTo(bloodMax.Float() * toughness).Within(0.1f));
+            var grown = blood.BloodMaxVolume;
+            Assert.That(grown.Float(), Is.EqualTo(bloodMax.Float() * toughness).Within(0.1f));
             Assert.That(bloodstream.GetBloodLevelPercentage(SPlayer, blood), Is.EqualTo(level).Within(0.01f));
             Assert.That(limb.MaxDamage.Float(), Is.EqualTo(limbMax.Float() * toughness).Within(0.1f));
 
