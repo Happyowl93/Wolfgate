@@ -69,6 +69,7 @@ public sealed partial class CrewMonitoringWindow : FancyWindow
     public void ShowSensors(List<SuitSensorStatus> sensors, EntityUid monitor, EntityCoordinates? monitorCoords)
     {
         ClearOutDatedData();
+        UpdateWolfmedTrends(sensors); // WOLFGATE(Wolfmed): compare consecutive vitals samples
 
         // No server label
         if (sensors.Count == 0)
@@ -219,6 +220,10 @@ public sealed partial class CrewMonitoringWindow : FancyWindow
                 specifier = new SpriteSpecifier.Rsi(new ResPath("Interface/Alerts/human_crew_monitoring.rsi"), "dead");
             }
 
+            // WOLFGATE(Wolfmed) START: distinguish a medical emergency from an empty reserve.
+            else if (sensor.Reading is { } reading)
+                specifier = WolfmedMonitorIcon(reading);
+            // WOLFGATE END
             else if (sensor.DamagePercentage != null)
             {
                 var index = MathF.Round(4f * sensor.DamagePercentage.Value);
@@ -252,6 +257,7 @@ public sealed partial class CrewMonitoringWindow : FancyWindow
             };
 
             statusContainer.AddChild(nameLabel);
+            AddWolfmedStatus(mainContainer, sensor); // WOLFGATE(Wolfmed): show condition and trend alongside location
 
             // User job container
             var jobContainer = new BoxContainer()

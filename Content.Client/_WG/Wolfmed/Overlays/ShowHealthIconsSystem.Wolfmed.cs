@@ -1,4 +1,5 @@
 using Content.Shared._WG.Wolfmed.Life;
+using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.StatusIcon;
 using Robust.Shared.Prototypes;
 
@@ -12,14 +13,20 @@ public sealed partial class ShowHealthIconsSystem
     /// ordinary critical icon.
     /// </summary>
     private static readonly ProtoId<HealthIconPrototype> ArrestIcon = "WGHealthIconWolfmedArrest";
+    private static readonly ProtoId<HealthIconPrototype> CriticalIcon = "HealthIconCritical";
 
     /// <summary>M1a: whether the local player sees health icons, for the Call for help flag.</summary>
     public bool WolfmedHudActive => IsActive;
 
     private HealthIconPrototype? WolfmedArrestIcon(EntityUid uid)
     {
-        return HasComp<WolfmedCardiacArrestComponent>(uid) && _prototypeMan.TryIndex(ArrestIcon, out var icon)
-            ? icon
-            : null;
+        if (HasComp<WolfmedCardiacArrestComponent>(uid) && _prototypeMan.TryIndex(ArrestIcon, out var icon))
+            return icon;
+
+        if (TryComp<WolfmedConsciousnessComponent>(uid, out var vitals) &&
+            vitals.Reading.Condition is WolfmedCondition.Downed or WolfmedCondition.Severe)
+            return _prototypeMan.Index(CriticalIcon);
+
+        return null;
     }
 }
