@@ -11,7 +11,7 @@ namespace Content.Shared._WG.BioAugments;
 public sealed record WGBioOrder(WGBioReserve Reserve, int Credits, int GooCost)
 {
     /// <summary>Persistent storage limit per mutagen, independent of serum capacity.</summary>
-    public const int BankCapacity = 150;
+    public const int BankCapacity = 1000;
 
     /// <summary>DNA is independent of the number, position and presence of body parts.</summary>
     public static bool Organic(HumanoidCharacterProfile profile, IPrototypeManager proto) =>

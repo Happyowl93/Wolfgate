@@ -136,8 +136,8 @@ public sealed class BioAugmentEditorTest
         {
             var proto = client.ResolveDependency<IPrototypeManager>();
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBankBalance(30000)
-                .WithBioAugments("Bio:0:8:0:0:WGSecondaryHeart=2", 300);
-            Assert.That(profile.BankedGoo, Is.EqualTo(150));
+                .WithBioAugments("Bio:0:8:0:0:WGSecondaryHeart=2", 1001);
+            Assert.That(profile.BankedGoo, Is.EqualTo(1000));
             Assert.That(profile.WithBioAugments("", -1).BankedGoo, Is.Zero);
             var editor = new WGAugmentEditor();
             editor.SetProfile(profile);
@@ -154,7 +154,7 @@ public sealed class BioAugmentEditorTest
             Assert.That(order.Reserve.EmptyTicks, Is.Zero);
             Assert.That(order.Reserve.Rate(proto), Is.EqualTo(15));
             var upgrade = WGBioOrder.Quote(draft, proto);
-            Assert.That(upgrade!.GooCost, Is.EqualTo(profile.BankedGoo));
+            Assert.That(upgrade!.GooCost, Is.EqualTo(150));
             Assert.That(upgrade.Reserve.Rate(proto), Is.EqualTo(40));
             Assert.That(profile.BioAugments, Is.EqualTo("Bio:0:8:0:0:WGSecondaryHeart=2"));
             var removal = WGBioOrder.Quote(profile.WithBioOrder(new() { ["WGSecondaryHeart"] = 0 }),

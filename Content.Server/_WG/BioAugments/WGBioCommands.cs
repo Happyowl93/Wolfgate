@@ -168,7 +168,7 @@ public sealed class WGBioSerumCommand : WGBioCommand
     public override string Command => Serum;
 }
 
-/// <summary>Set the saved black goo bank to 0–150 whole units. Always persistent.</summary>
+/// <summary>Set the saved black goo bank to 0–1000 whole units. Always persistent.</summary>
 [AdminCommand(AdminFlags.Admin)]
 public sealed class WGBioBankCommand : WGBioCommand
 {

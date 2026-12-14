@@ -631,7 +631,7 @@ public sealed class BioAugmentTest
             Assert.That(task!.IsCompletedSuccessfully, Is.True);
         }
 
-        await Persist(() => prefs.SetProfile(user, slot, initial.WithBioAugments("", 500)));
+        await Persist(() => prefs.SetProfile(user, slot, initial.WithBioAugments("", 150)));
         const string heart = "WGSecondaryHeart";
         var arm = new Dictionary<WGAugmentPlace, WGAugmentChoice>
         {
@@ -649,7 +649,7 @@ public sealed class BioAugmentTest
             Stored().WithName("Alex Morgan").WithBioOrder(new() { [heart] = 3 }), false));
         Assert.That(Stored().Name, Is.EqualTo("Alex Morgan"));
         Assert.That(Stored().BioOrder, Is.Empty);
-        Assert.That(Stored().BioAugments, Is.Empty, "All three stages together exceed the bank cap.");
+        Assert.That(Stored().BioAugments, Is.Empty, "All three stages cost more than the current balance.");
         Assert.That(Stored().BankedGoo, Is.EqualTo(150));
         Assert.That(Stored().BankBalance, Is.EqualTo(30000));
         var install = Stored().WithBioOrder(new() { [heart] = 1 });
@@ -664,13 +664,9 @@ public sealed class BioAugmentTest
         await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new() { ["WGChitinousDermis"] = 1 }), false));
         Assert.That(Stored().BankedGoo, Is.EqualTo(120), "The character cannot afford another installation.");
 
-        // Replenish the bank between saves to cover the two upgrades separately.
-        await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioAugments(Stored().BioAugments, 150)));
         await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new() { [heart] = 3 }), false));
-        Assert.That(Stored().BankedGoo, Is.EqualTo(150), "Two upgrades cost more than a full bank.");
-        await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new() { [heart] = 2 }), false));
-        Assert.That(Stored().BankedGoo, Is.EqualTo(75));
-        await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioAugments(Stored().BioAugments, 150)));
+        Assert.That(Stored().BankedGoo, Is.EqualTo(120), "An unaffordable upgrade must not spend any goo.");
+        await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioAugments(Stored().BioAugments, 225)));
         await Persist(() => prefs.SetProfile(user, slot, Stored().WithBioOrder(new() { [heart] = 3 }), false));
         Assert.That(Stored().BankedGoo, Is.Zero);
         Assert.That(Stored().BioOrder, Is.Empty);
@@ -725,12 +721,15 @@ public sealed class BioAugmentTest
             Deposit();
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(0.5f)));
             Assert.That(Stored().BankedGoo, Is.EqualTo(2));
+            Assert.That(solutions.TryAddReagent(container.Value, "WGBlackGoo", 850), Is.True);
+            Deposit();
+            Assert.That(Stored().BankedGoo, Is.EqualTo(852));
             Assert.That(solutions.TryAddReagent(container.Value, "WGBlackGoo", 160), Is.True);
             Deposit();
-            Assert.That(Stored().BankedGoo, Is.EqualTo(150));
+            Assert.That(Stored().BankedGoo, Is.EqualTo(1000));
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(12.5f)));
             Deposit();
-            Assert.That(Stored().BankedGoo, Is.EqualTo(150));
+            Assert.That(Stored().BankedGoo, Is.EqualTo(1000));
             Assert.That(liquid.Volume, Is.EqualTo(FixedPoint2.New(12.5f)), "A full bank must leave the beaker untouched.");
         });
         Assert.That(await rejected!, Is.False);
@@ -740,7 +739,7 @@ public sealed class BioAugmentTest
         await server.WaitAssertion(() =>
         {
             Assert.That(Stored().BioAugments, Is.Empty);
-            Assert.That(Stored().BankedGoo, Is.EqualTo(150));
+            Assert.That(Stored().BankedGoo, Is.EqualTo(1000));
             server.PlayerMan.SetAttachedEntity(pair.Player!, null);
             entities.DeleteEntity(mob);
         });
@@ -761,7 +760,7 @@ public sealed class BioAugmentTest
         await db.InitPrefsAsync(user, HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBioAugments(saved, 425), default);
         var loaded = (HumanoidCharacterProfile) (await db.GetPlayerPreferencesAsync(user, default))!.Characters[0];
         Assert.That(loaded.BioAugments, Is.EqualTo(saved));
-        Assert.That(loaded.BankedGoo, Is.EqualTo(150));
+        Assert.That(loaded.BankedGoo, Is.EqualTo(425));
         await server.WaitAssertion(() =>
         {
             var mob = entities.SpawnEntity("MobHuman", map.GridCoords);

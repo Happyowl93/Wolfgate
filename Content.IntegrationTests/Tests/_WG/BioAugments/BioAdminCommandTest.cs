@@ -206,10 +206,10 @@ public sealed class BioAdminCommandTest
             Run("serum", "150");
             Assert.That(hardware.SaveBody(user, played, mob), Is.Null);
             Assert.That(Stored().BioAugments, Is.EqualTo(original));
-            new ValidationShell(console).Reject("bank", selector, "151");
+            new ValidationShell(console).Reject("bank", selector, "1001");
             Assert.That(Stored().BankedGoo, Is.EqualTo(11));
-            Run("bank", "150");
-            Assert.That(Stored().BankedGoo, Is.EqualTo(150));
+            Run("bank", "1000");
+            Assert.That(Stored().BankedGoo, Is.EqualTo(1000));
             Run("add", "WGAmberShroud 1 --persist");
             Assert.That(Stored().BioAugments, Is.EqualTo("Bio:DNA:WGAmberShroud=1,WGSecondaryHeart=2"));
             new ValidationShell(console).Reject("serum", selector, "42 --persist");
@@ -229,7 +229,7 @@ public sealed class BioAdminCommandTest
             Run("clear", "--persist");
             Assert.That(entities.HasComponent<WGBioStatusComponent>(mob), Is.False);
             Assert.That(Stored().BioAugments, Is.Empty);
-            Assert.That(Stored().BankedGoo, Is.EqualTo(150));
+            Assert.That(Stored().BankedGoo, Is.EqualTo(1000));
             Assert.That(bio.CaptureDna(mob), Is.Empty);
             server.PlayerMan.SetAttachedEntity(pair.Player!, null);
             entities.DeleteEntity(mob);

@@ -5,8 +5,8 @@ by tier, a Blood Queen heart yields 350u and a hive plasma sample yields 40u. Gr
 Attach an empty vial or beaker to a standard reagent grinder and select Grind. The entire yield must fit.
 Use a bluespace beaker for royal hearts. Use a powered
 personal deposit ATM to bank pure goo from a syringe, vial or beaker. One whole unit buys one dose.
-Each character can bank 150u independently of serum. Excess and fractional units
-stay in the container. A stage III upgrade spends a full bank. The ATM holds each deposit until the
+Each character can bank 1000u independently of serum. Excess and fractional units
+stay in the container. The ATM holds each deposit until the
 profile write succeeds. If the write fails it returns the goo to the vessel, or to beakers at the ATM
 if the original vessel is gone, contaminated or lacks room.
 
@@ -106,7 +106,7 @@ loadout preserve its reserve. Grants skip purchase costs and still require an or
 | `wg_bioaugments_remove <character> <mutation> [--persist]` | Remove one mutation. |
 | `wg_bioaugments_clear <character> [--persist]` | Remove all mutations and the internal reserve. |
 | `wg_bioaugments_serum <character> <units>` | Set live serum to 0–150 whole units. |
-| `wg_bioaugments_bank <character> <units>` | Set the saved black goo bank to 0–150 whole units. Always persistent. |
+| `wg_bioaugments_bank <character> <units>` | Set the saved black goo bank to 0–1000 whole units. Always persistent. |
 | `wg_bioaugments_status <character>` | Inspect live stages, fuel, upkeep, rejection, bank and temporary overrides. |
 
 Body edits are temporary by default. While an override is active, cryo and round-end saves retain the DNA
