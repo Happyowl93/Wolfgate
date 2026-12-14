@@ -238,16 +238,16 @@ public sealed class CharacterSizeTest
 
     [TestCase(0.8f, 1f, 1f)]
     [TestCase(1f, 1f, 1f)]
-    [TestCase(1.4f, 1.12f, 1.0675f)]
-    [TestCase(2f, 1.2f, 1.1286f)]
+    [TestCase(1.4f, 1.12f, 1.06f)]
+    [TestCase(2f, 1.2f, 1.1f)]
     public void LargeBodiesReachFurtherAndBleedFaster(float scale, float reach, float bleeding)
     {
         var metrics = BodyMeasurements.Standard.Scale(scale, scale);
         var toughness = CharacterSizeMetrics.Toughness(metrics.Radius(0.35f), 0.35f);
         Assert.That(metrics.Reach, Is.EqualTo(reach).Within(0.0001f));
-        Assert.That(CharacterSizeMetrics.Bleeding(toughness), Is.EqualTo(bleeding).Within(0.0001f));
+        Assert.That(metrics.Bleeding, Is.EqualTo(bleeding).Within(0.0001f));
         // A larger body still outlasts a usual one bleeding from the same wounds.
-        Assert.That(toughness / CharacterSizeMetrics.Bleeding(toughness), Is.GreaterThanOrEqualTo(1f));
+        Assert.That(toughness / metrics.Bleeding, Is.GreaterThanOrEqualTo(1f));
     }
 
     [TestCase(2, 71f, 71f, 2)]

@@ -100,10 +100,10 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     public float Reach => 1f + Growth * 0.2f;
 
     /// <summary>
-    /// How much faster each wound bleeds: half of what <paramref name="toughness"/> adds to the blood, so a larger body
-    /// still takes a little longer to bleed out.
+    /// How much faster each wound bleeds: up to a tenth at the largest frame. A larger body holds more blood than that,
+    /// so it still takes longer to bleed out.
     /// </summary>
-    public static float Bleeding(float toughness) => toughness > 1f ? 1f + (toughness - 1f) * 0.5f : 1f;
+    public float Bleeding => 1f + Growth * 0.1f;
 
     /// <summary>A carrier with this many times a patient's mass, about a third taller, carries them in one hand.</summary>
     public const float OneHandCarry = 1.75f;

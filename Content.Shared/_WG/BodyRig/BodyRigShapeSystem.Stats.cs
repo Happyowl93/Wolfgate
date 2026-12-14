@@ -114,7 +114,7 @@ public sealed partial class BodyRigShapeSystem
             Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
         var toughness = CharacterSizeMetrics.Toughness(metrics.Radius(own), own);
         Add("toughness", Percent(toughness), High(toughness, 1f));
-        var bleeding = CharacterSizeMetrics.Bleeding(toughness);
+        var bleeding = metrics.Bleeding;
         if (bleeding > 1f)
             Add("bleeding", Percent(bleeding), BodyRigStatTone.Worse);
         Add("stamina", Percent(metrics.Stamina), High(metrics.Stamina, 1f));

@@ -121,7 +121,7 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
     /// <summary>How much faster each of a body's wounds bleeds, to its species'.</summary>
     public float Bleeding(EntityUid uid)
     {
-        return CharacterSizeMetrics.Bleeding(Toughness(uid));
+        return Metrics(uid).Bleeding;
     }
 
     /// <summary>What the sizes of two bodies add to the chance that one fails to shove the other.</summary>

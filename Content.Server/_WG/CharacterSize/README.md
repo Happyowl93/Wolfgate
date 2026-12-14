@@ -38,9 +38,9 @@ largest frame (200% on both sliders). A large body is up to 10% slower everywher
 and water reach 150%, tank air and jetpack fuel 120%, stamina +20% and the equipment slowdown discount 30%.
 Hunger and thirst slow a large body up to 10% more while peckish or thirsty and up to 20% more once starving
 or parched. CharacterSizeSystem.Toughness scales the Wolfmed trauma threshold, blood volume and limb damage
-thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. Each wound bleeds faster by
-half of that (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out
-still takes about 11% longer at 200%. Under the handling setting, melee reach grows up to 20%
+thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. Each wound bleeds up to 10%
+faster (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out still
+takes about 14% longer at 200%. Under the handling setting, melee reach grows up to 20%
 (WGMeleeCombatSystem.SwingRange) and a carrier with at least 1.75 times the patient's mass carries them in one
 hand. Small bodies keep their existing trade-offs.
 
