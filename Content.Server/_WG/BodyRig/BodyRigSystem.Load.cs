@@ -88,6 +88,8 @@ public sealed partial class BodyRigSystem
         humanoid.BodyRig = hash;
         if (!TryComp<BodyRigLimbsComponent>(uid, out var limbs) || limbs.Hash != hash || !IsWhole((uid, limbs), rig))
             FitLimbs(uid, hash, rig);
+        else
+            _sizes.Fit(uid, rig);
     }
 
     /// <summary>

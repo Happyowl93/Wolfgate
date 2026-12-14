@@ -148,7 +148,7 @@ public sealed class BodyRigData
 
     /// <summary>How many pixels it shows over all facings, where the server keeps it without its art.</summary>
     [NonSerialized]
-    public int? Area;
+    public CharacterSize.BodyMeasurements? Measurements;
 
     /// <summary>What the body does while something happens to it: a walk at most, and any poses and loops.</summary>
     public List<BodyRigAnimation> Animations = new();

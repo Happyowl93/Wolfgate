@@ -1,0 +1,209 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Server._WG.Activity;
+using Content.Server._WG.CharacterSize;
+using Content.Server.Carrying;
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CharacterSize;
+using Content.Shared._WG.RMCCore.Storage;
+using Content.Shared.Humanoid;
+using Content.Shared.Preferences;
+using Content.Shared.Standing;
+using Content.Shared.Verbs;
+using Robust.Client.GameObjects;
+using Robust.Shared.Audio;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Physics.Components;
+
+namespace Content.IntegrationTests.Tests._WG.CharacterSize;
+
+/// <summary>Ordinary characters, copied bodies and restored profiles use the same fitted measurements.</summary>
+public sealed class CharacterSizeTest : InteractionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+
+    [Test]
+    public async Task RandomSpawnerCanLoadBeforeBodyInitialization()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var mob = SEntMan.CreateEntityUninitialized("MobHuman", SEntMan.GetCoordinates(TargetCoords));
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(mob,
+                profile.WithCharacterAppearance(profile.Appearance.WithWidth(1.05f)));
+            SEntMan.InitializeAndStartEntity(mob);
+            var appearance = SEntMan.GetComponent<HumanoidAppearanceComponent>(mob);
+            Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(mob),
+                Is.EqualTo(BodyMeasurements.Standard.Scale(appearance.Width, appearance.Height)));
+        });
+    }
+
+    [Test]
+    public async Task ProfileScalingDoesNotStack()
+    {
+        var expected = BodyMeasurements.Standard.Scale(1.2f, 1.2f);
+        var original = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var large = profile.WithCharacterAppearance(profile.Appearance.WithWidth(1.2f).WithHeight(1.2f));
+            var system = SEntMan.System<SharedHumanoidAppearanceSystem>();
+            system.LoadProfile(SPlayer, profile);
+            Assert.That(SEntMan.HasComponent<WGActivityComponent>(SPlayer), Is.True);
+            var physics = SEntMan.GetComponent<PhysicsComponent>(SPlayer);
+            original = physics.FixturesMass;
+            system.LoadProfile(SPlayer, large);
+            system.LoadProfile(SPlayer, large);
+            Assert.That(physics.FixturesMass, Is.EqualTo(original * expected.Mass).Within(0.01f));
+            var copy = SEntMan.SpawnAttachedTo("MobHuman", SEntMan.GetCoordinates(TargetCoords));
+            system.CloneAppearance(SPlayer, copy);
+            Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(copy), Is.EqualTo(expected));
+        });
+
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer), Is.EqualTo(expected)));
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(SPlayer).FixturesMass, Is.EqualTo(original).Within(0.01f));
+            Assert.That(SEntMan.HasComponent<BodyRigShapeComponent>(SPlayer), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task SpriteAndPhysicsRespectTheSameFrameLimit()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var large = profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f));
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, large);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.GetComponent<SpriteComponent>(CPlayer).Scale, Is.EqualTo(new Vector2(2f)));
+            Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer).Area, Is.EqualTo(4f));
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var rig = new BodyRigData { Canvas = 64, Measurements = BodyMeasurements.Standard };
+            SEntMan.System<CharacterSizeSystem>().Fit(SPlayer, rig);
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.GetComponent<SpriteComponent>(CPlayer).Scale, Is.EqualTo(Vector2.One));
+            Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer), Is.EqualTo(CharacterSizeMetrics.Standard));
+        });
+    }
+
+    [Test]
+    public async Task LargeBodyFitsSuitsAndKeepsFootwearModifiers()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<SharedCharacterSizeSystem>();
+            var suit = SEntMan.SpawnAttachedTo("ClothingOuterHardsuitBasic", SEntMan.GetCoordinates(TargetCoords));
+            var ordinary = AudioParams.Default.WithVolume(-10f).WithPitchScale(1.2f);
+            Assert.That(system.SuitDelay(SPlayer, suit, TimeSpan.Zero), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(system.Footstep(SPlayer, ordinary), Is.EqualTo(ordinary));
+
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
+                profile.WithCharacterAppearance(profile.Appearance.WithWidth(1.2f).WithHeight(1.2f)));
+            Assert.That(system.SuitDelay(SPlayer, suit, TimeSpan.Zero), Is.GreaterThan(TimeSpan.Zero));
+            Assert.That(system.SuitDelay(SPlayer, SPlayer, TimeSpan.Zero), Is.EqualTo(TimeSpan.Zero));
+            var cargo = system.Drag(SPlayer, suit, 0.6f, 0.95f);
+            Assert.That(cargo.Walk, Is.InRange(0.61f, 1f));
+            Assert.That(cargo.Sprint, Is.InRange(0.96f, 1f));
+            Assert.That(system.Drag(SPlayer, suit, 0f, 1f), Is.EqualTo((0f, 1f)));
+            var step = system.Footstep(SPlayer, ordinary);
+            Assert.That(step.Volume, Is.InRange(-9.99f, -1f));
+            Assert.That(step.Pitch, Is.LessThan(ordinary.Pitch));
+            Assert.That(step.MaxDistance, Is.GreaterThan(ordinary.MaxDistance));
+        });
+    }
+
+    [Test]
+    public async Task OversizedStorageAndMedicalAccess()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var shape = SEntMan.EnsureComponent<BodyRigShapeComponent>(SPlayer);
+            SEntMan.System<BodyRigShapeSystem>().SetSize((SPlayer, shape), new CharacterSizeMetrics(3, 3, 2, 1.5f));
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            var system = SEntMan.System<SharedCharacterSizeSystem>();
+            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("Chair", coords)), Is.Positive);
+            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("WGReinforcedChair", coords)), Is.Zero);
+            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("MedicalBed", coords)), Is.Zero);
+            foreach (var id in new[] { "ClosetSteelBase", "WGOversizedLocker" })
+            {
+                var attempt = new RMCInsertIntoEntityStorageAttemptEvent(SEntMan.SpawnAttachedTo(id, coords));
+                SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref attempt);
+                Assert.That(attempt.Cancelled, Is.EqualTo(id == "ClosetSteelBase"), id);
+            }
+        });
+    }
+}
+
+/// <summary>Two rescuers can share a lift, but cannot leave a patient suspended.</summary>
+[TestFixture]
+public sealed class AssistedCharacterSizeTest
+{
+    [Test]
+    public async Task AssistedLiftEndsWhenHelperLeaves()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid helper = default;
+        EntityUid patient = default;
+        await server.WaitAssertion(() =>
+        {
+            var carrier = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            patient = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0.5f, 0)));
+            helper = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0, 0.5f)));
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var profiles = server.System<SharedHumanoidAppearanceSystem>();
+            profiles.LoadProfile(carrier, profile.WithCharacterAppearance(profile.Appearance.WithWidth(0.8f).WithHeight(0.8f)));
+            profiles.LoadProfile(patient, profile.WithCharacterAppearance(profile.Appearance.WithWidth(1.2f).WithHeight(1.2f)));
+            var rig = new BodyRigData();
+            var pixels = new byte[BodyRigRules.SheetBytes(32)];
+            System.Array.Fill(pixels, (byte) 255);
+            rig.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Torso, Pixels = pixels });
+            server.System<Content.Server._WG.CharacterSize.CharacterSizeSystem>().Fit(patient, rig);
+            Assert.That(entities.GetComponent<PhysicsComponent>(patient).Mass,
+                Is.GreaterThan(2 * entities.GetComponent<PhysicsComponent>(carrier).Mass));
+            server.System<StandingStateSystem>().Down(patient);
+            var verbs = server.System<SharedVerbSystem>();
+            var assist = verbs.GetLocalVerbs(patient, helper, typeof(AlternativeVerb))
+                .Single(v => v.Text == Loc.GetString("wg-size-assist"));
+            assist.Act!.Invoke();
+            Assert.That(entities.GetComponent<WGCarryAssistComponent>(patient).Helper, Is.EqualTo(helper));
+            var carry = verbs.GetLocalVerbs(patient, carrier, typeof(AlternativeVerb))
+                .Single(v => v.Text == Loc.GetString("carry-verb"));
+            carry.Act!.Invoke();
+        });
+
+        await pair.RunSeconds(7);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.HasComponent<BeingCarriedComponent>(patient), Is.True);
+            entities.DeleteEntity(helper);
+        });
+        await pair.RunSeconds(0.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.HasComponent<BeingCarriedComponent>(patient), Is.False);
+            Assert.That(entities.HasComponent<WGCarryAssistComponent>(patient), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+}

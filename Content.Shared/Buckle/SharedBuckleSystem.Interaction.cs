@@ -44,7 +44,10 @@ public abstract partial class SharedBuckleSystem
             if (!TryComp(args.User, out BuckleComponent? buckle))
                 return;
 
-            args.Handled = TryBuckle(args.User, args.User, uid, buckle);
+            // WOLFGATE(CharacterSize) START: use the seat fitting delay for voluntary buckling
+            // args.Handled = TryBuckle(args.User, args.User, uid, buckle);
+            args.Handled = Sit(args.User, uid, buckle);
+            // WOLFGATE END
         }
         else
         {
@@ -92,7 +95,10 @@ public abstract partial class SharedBuckleSystem
         // Buckle self
         if (buckle.BuckledTo == null && component.BuckleOnInteractHand && StrapHasSpace(uid, buckle, component))
         {
-            TryBuckle(args.User, args.User, uid, buckle, popup: true);
+            // WOLFGATE(CharacterSize) START: use the seat fitting delay for voluntary buckling
+            // TryBuckle(args.User, args.User, uid, buckle, popup: true);
+            Sit(args.User, uid, buckle, popup: true);
+            // WOLFGATE END
             args.Handled = true;
             args.InteractionParticle = false; // WOLFGATE(InteractionParticles)
             return;
@@ -177,7 +183,10 @@ public abstract partial class SharedBuckleSystem
         {
             InteractionVerb verb = new()
             {
-                Act = () => TryBuckle(args.User, args.User, args.Target, buckle),
+                // WOLFGATE(CharacterSize) START: use the seat fitting delay for voluntary buckling
+                // Act = () => TryBuckle(args.User, args.User, args.Target, buckle),
+                Act = () => Sit(args.User, args.Target, buckle),
+                // WOLFGATE END
                 Category = VerbCategory.Buckle,
                 Text = Loc.GetString("verb-self-target-pronoun")
             };

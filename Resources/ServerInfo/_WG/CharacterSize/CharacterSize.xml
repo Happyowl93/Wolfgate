@@ -1,0 +1,21 @@
+<Document>
+  # Character size
+
+  Change width and height in the character creator and check Body Stats beside the preview. The studio measures the biggest shape you show while moving. Empty space on a 64-pixel canvas adds nothing. Decorations contribute less weight and do not determine whether your body fits a doorway.
+
+  A 32x32 sprite can grow to 200%. A 64x64 sprite can reach 100%. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum and stop at the edge of a 64x64 frame.
+
+  ## Getting around
+
+  Heavy bodies accelerate and brake more slowly and make deeper, louder footsteps. Sprinting, wading and carrying patients can cost stamina. Walking gives you a chance to recover. A powered modsuit helps with the load.
+
+  Wide bodies slow down in single doorways. A tall character can crawl to clear the lintel. Two open doors side by side give more room. A body too wide for a vent cannot enter it.
+
+  ## On board
+
+  Order a large crew accommodation kit from Supply for the weighing platform and furniture. Huge and massive bodies need oversized lockers. Reinforced seating saves time when buckling in. Step on a weighing platform or hover over the species on a health analyzer to check measurements.
+
+  ## Helping a patient
+
+  If you cannot lift a large patient alone, have another rescuer select Assist lift on the prone patient. Use Carry within 15 seconds. The helper must stay close and keep both hands free. If you separate, the patient is set down. You can also drag a patient or use a stretcher.
+</Document>

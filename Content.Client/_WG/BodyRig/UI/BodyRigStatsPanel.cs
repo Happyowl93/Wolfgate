@@ -1,3 +1,4 @@
+using Content.Shared._WG.CharacterSize;
 using System.Linq;
 using Content.Client._WG.Stylesheets;
 using Content.Shared._WG.BodyRig;
@@ -19,9 +20,9 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
     private BodyRigSystem? _bodies;
 
     /// <summary>The saved body shown, and the species that wears it.</summary>
-    private (string Hash, string Species)? _wanted;
+    private (string? Hash, string Species, float Width, float Height)? _wanted;
 
-    private (string Hash, string Species)? _shown;
+    private (string? Hash, string Species, float Width, float Height)? _shown;
 
     /// <summary>What is listed, for the tests.</summary>
     public IReadOnlyList<BodyRigStat> Stats => _stats;
@@ -57,25 +58,23 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
         _bodies = null;
     }
 
+    /// <summary>A pending profile body is available for the editor to check its canvas.</summary>
+    public event Action? BodyReceived;
+
     private void OnBody(string hash)
     {
         if (_wanted?.Hash != hash)
             return;
 
+        BodyReceived?.Invoke();
         _shown = null;
         Fetch();
     }
 
-    /// <summary>Shows a saved body, once it is here. Null shows nothing.</summary>
-    public void Show(string? hash, string species)
+    /// <summary>Refresh on either a new body or a profile slider change.</summary>
+    public void Show(string? hash, string species, float width, float height)
     {
-        _wanted = hash != null ? (hash, species) : null;
-        if (_wanted == null)
-        {
-            _shown = null;
-            Clear(null);
-        }
-
+        _wanted = (hash, species, width, height);
         Fetch();
     }
 
@@ -84,28 +83,26 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
         if (_bodies == null || _wanted is not { } wanted || _shown == wanted)
             return;
 
-        if (!_bodies.TryGetBody(wanted.Hash, out var rig))
+        BodyRigData? rig = null;
+        if (wanted.Hash != null && !_bodies.TryGetBody(wanted.Hash, out rig))
         {
             Clear(_bodies.IsMissing(wanted.Hash) ? "wg-body-rig-stats-missing" : "wg-body-rig-stats-loading");
             return;
         }
 
         _shown = wanted;
-        Show(rig, BodyRigSize.Silhouette(rig), wanted.Species);
+        if (rig != null)
+            rig.Measurements ??= BodyRigSize.Dimensions(rig);
+
+        Show(rig, (rig?.Measurements ?? BodyMeasurements.Standard).Scale(wanted.Width, wanted.Height,
+            rig?.Canvas ?? BodyRigRules.FrameSize), wanted.Species);
     }
 
-    /// <summary>Shows a body, or that there is none.</summary>
-    /// <param name="silhouette">What it shows (<see cref="BodyRigSize.Silhouette"/>).</param>
-    public void Show(BodyRigData? rig, int silhouette, string? species)
+    /// <summary>Show the same metrics used to fit the body at spawn.</summary>
+    public void Show(BodyRigData? rig, CharacterSizeMetrics metrics, string? species)
     {
-        if (rig == null)
-        {
-            Clear("wg-body-rig-stats-species");
-            return;
-        }
-
-        var stats = _entMan.System<BodyRigShapeSystem>().Stats(rig, silhouette, species);
-        if (_differences)
+        var stats = _entMan.System<BodyRigShapeSystem>().Stats(rig, metrics, species);
+        if (_differences && rig != null)
             stats.RemoveAll(stat => stat.Tone == BodyRigStatTone.Same);
 
         if (stats.Count == 0)

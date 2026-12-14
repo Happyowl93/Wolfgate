@@ -1,12 +1,13 @@
 using System.Linq;
 using Content.Shared._WG.Augments;
+using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared.Body.Part;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
 using Robust.Shared.Configuration;
-using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.BodyRig;
@@ -70,7 +71,7 @@ public sealed partial class BodyRigShapeSystem
     }
 
     /// <summary>The radius of the circle that moves a species.</summary>
-    private float SpeciesRadius(string? species)
+    private (float Radius, float Density) SpeciesFixture(string? species)
     {
         return species != null
                && _prototypes.TryIndex<SpeciesPrototype>(species, out var kind)
@@ -78,36 +79,62 @@ public sealed partial class BodyRigShapeSystem
                && mob.TryComp(out FixturesComponent? fixtures, EntityManager.ComponentFactory)
                && fixtures.Fixtures.TryGetValue(BodyFixture, out var body)
                && body.Shape is PhysShapeCircle circle
-            ? circle.Radius
-            : UsualRadius;
+            ? (circle.Radius, body.Density)
+            : (UsualRadius, 0f);
     }
 
     /// <summary>What a body comes to in play, worn by a species.</summary>
-    /// <param name="silhouette">What it shows (<see cref="BodyRigSize.Silhouette"/>).</param>
-    public List<BodyRigStat> Stats(BodyRigData rig, int silhouette, string? species)
+    public List<BodyRigStat> Stats(BodyRigData? rig, CharacterSizeMetrics metrics, string? species)
     {
         var stats = new List<BodyRigStat>();
         var shaped = _cfg.GetCVar(BodyRigCVars.ShapeStats);
         if (shaped)
-            AddSize(stats, silhouette, species);
+            AddSize(stats, metrics, species);
+
+        if (rig == null)
+            return stats;
 
         AddBody(stats, rig, shaped);
         AddLimbs(stats, rig, shaped);
         return stats;
     }
 
-    private void AddSize(List<BodyRigStat> stats, int silhouette, string? species)
+    private void AddSize(List<BodyRigStat> stats, CharacterSizeMetrics metrics, string? species)
     {
-        var size = silhouette > 0 ? BodyRigSize.Mass(silhouette) : 1f;
-        var own = SpeciesRadius(species);
-        var target = silhouette > 0 ? Percent(BodyRigSize.Radius(silhouette, own) / own) : 100;
+        var size = metrics.Mass;
+        var (own, density) = SpeciesFixture(species);
+        var target = Percent(metrics.Radius(own) / own);
+        var tone = metrics.Category == SizeCategory.Average ? BodyRigStatTone.Same : BodyRigStatTone.Note;
+        Add($"size-{metrics.Category.ToString().ToLowerInvariant()}", Percent(metrics.Bulk), tone);
+        Add("height", metrics.Centimetres, tone);
+        if (density > 0)
+            Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
+        if (_cfg.GetCVar(CharacterSizeCVars.Movement))
+        {
+            Add("agility", Percent(metrics.Agility), High(metrics.Agility, 1));
+            Add("effort", Percent(metrics.Effort), Low(metrics.Effort, 1));
+            Add("footfall", Percent(metrics.Footfall), Low(metrics.Footfall, 1));
+        }
+
+        if (_cfg.GetCVar(CharacterSizeCVars.Clearance))
+        {
+            if (metrics.Squeeze(false) > 0)
+                Add("squeeze", metrics.Squeeze(false), BodyRigStatTone.Worse);
+            if (metrics.SeatDelay > 0f)
+                Add("seat", metrics.SeatDelay, BodyRigStatTone.Worse);
+            if (!metrics.FitsVent)
+                Add("vent", 0, BodyRigStatTone.Worse);
+            if (metrics.Category >= SizeCategory.Huge)
+                Add("locker", 0, BodyRigStatTone.Worse);
+        }
+
         Add("target", target, Low(target, 100));
         Add("weight", Percent(size), size == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
-        Add("food", Percent(BodyRigSize.Needs(size)), Low(size, 1f));
-        var air = Math.Max(1f, BodyRigSize.Needs(size));
+        Add("food", Percent(metrics.Needs), Low(size, 1f));
+        var air = Math.Max(1f, metrics.Needs);
         Add("air", Percent(air), Low(air, 1f));
-        Add("burden", Percent(BodyRigSize.Burden(size)), Low(BodyRigSize.Burden(size), 1f));
-        Add("shove", (size - 1f) * ShoveShare * 100f, High(size, 1f));
+        Add("burden", Percent(metrics.Burden), Low(metrics.Burden, 1f));
+        Add("shove", metrics.Resistance * 100f, High(size, 1f));
 
         void Add(string id, float number, BodyRigStatTone tone)
         {

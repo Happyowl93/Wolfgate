@@ -158,16 +158,22 @@ public abstract partial class InventorySystem
             return false;
         }
 
+        // WOLFGATE(CharacterSize) START: include the time to fit a pressure suit during player actions
+        var wgDelay = checkDoafter && clothing != null
+            ? EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().SuitDelay(target, itemUid, clothing.EquipDelay)
+            : TimeSpan.Zero;
         if (checkDoafter &&
             clothing != null &&
-            clothing.EquipDelay > TimeSpan.Zero &&
+            // clothing.EquipDelay > TimeSpan.Zero &&
+            wgDelay > TimeSpan.Zero &&
+            // WOLFGATE END
             (clothing.Slots & slotDefinition.SlotFlags) != 0 &&
             _containerSystem.CanInsert(itemUid, slotContainer))
         {
             var args = new DoAfterArgs(
                 EntityManager,
                 actor,
-                clothing.EquipDelay,
+                wgDelay, // WOLFGATE(CharacterSize): use the adjusted clothing.EquipDelay
                 new ClothingEquipDoAfterEvent(slot),
                 itemUid,
                 target,

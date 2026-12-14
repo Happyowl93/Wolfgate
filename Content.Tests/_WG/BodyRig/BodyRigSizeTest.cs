@@ -1,4 +1,5 @@
 #nullable enable
+using Content.Shared._WG.CharacterSize;
 using System;
 using Content.Shared._WG.BodyRig;
 using Content.Shared.Body.Part;
@@ -27,19 +28,20 @@ public sealed class BodyRigSizeTest
     [TestCase(1046, 0.35f, 0.35f, 1f)]
     [TestCase(1190, 0.35f, 0.35f, 1.25f)]
     [TestCase(240, 0.35f, 0.2625f, 0.5f)]
-    [TestCase(2200, 0.35f, 0.5075f, 2f)]
-    [TestCase(16384, 0.35f, 0.65f, 2f)]
+    [TestCase(2200, 0.35f, 0.5075f, 2.094f)]
+    [TestCase(16384, 0.35f, 0.65f, 2.932f)]
     // A species keeps what it has over a human, or has not, and none is hit in less than the least.
     [TestCase(1046, 0.48f, 0.48f, 1f)]
     [TestCase(240, 0.48f, 0.36f, 0.5f)]
-    [TestCase(16384, 0.48f, 0.65f, 2f)]
+    [TestCase(16384, 0.48f, 0.65f, 2.932f)]
     [TestCase(1046, 0.28f, 0.28f, 1f)]
     [TestCase(240, 0.28f, 0.25f, 0.5f)]
     [TestCase(240, 0.2f, 0.2f, 0.5f)]
     public void SizeComesInSteps(int pixels, float species, float radius, float mass)
     {
-        Assert.That(BodyRigSize.Radius(pixels, species), Is.EqualTo(radius).Within(0.001f));
-        Assert.That(BodyRigSize.Mass(pixels), Is.EqualTo(mass).Within(0.001f));
+        var metrics = new BodyMeasurements(pixels, pixels, 16, 30).Scale(1, 1);
+        Assert.That(metrics.Radius(species), Is.EqualTo(radius).Within(0.001f));
+        Assert.That(metrics.Mass, Is.EqualTo(mass).Within(0.001f));
     }
 
     /// <summary>Parts drawn over one another don't make a body larger, and it keeps its size without its art.</summary>
@@ -98,8 +100,9 @@ public sealed class BodyRigSizeTest
     [TestCase(0.5f, 0.75f, 1.5f)]
     public void SizeIsPaidFor(float size, float needs, float burden)
     {
-        Assert.That(BodyRigSize.Needs(size), Is.EqualTo(needs));
-        Assert.That(BodyRigSize.Burden(size), Is.EqualTo(burden));
+        var metrics = CharacterSizeMetrics.Standard with { Bulk = size };
+        Assert.That(metrics.Needs, Is.EqualTo(needs));
+        Assert.That(metrics.Burden, Is.EqualTo(burden));
     }
 
     [TestCase(BodyRigKind.Arm, 64, 1f)]

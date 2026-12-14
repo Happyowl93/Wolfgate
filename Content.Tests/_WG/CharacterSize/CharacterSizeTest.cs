@@ -1,0 +1,93 @@
+using Content.Shared._WG.BodyRig;
+using Content.Shared._WG.CharacterSize;
+using NUnit.Framework;
+
+namespace Content.Tests._WG.CharacterSize;
+
+/// <summary>Profile dimensions, silhouette measurements and the boundaries of physical effects.</summary>
+[TestFixture]
+public sealed class CharacterSizeTest
+{
+    [TestCase(0.8f, 0.8f, SizeCategory.Tiny, 0.75f)]
+    [TestCase(0.8f, 1f, SizeCategory.Small, 0.75f)]
+    [TestCase(1f, 1f, SizeCategory.Average, 1f)]
+    [TestCase(1.2f, 1.2f, SizeCategory.Large, 1.5f)]
+    public void SlidersApplyOnce(float width, float height, SizeCategory category, float mass)
+    {
+        var metrics = BodyMeasurements.Standard.Scale(width, height);
+        Assert.That(metrics.Area, Is.EqualTo(width * height).Within(0.0001f));
+        Assert.That(metrics.Category, Is.EqualTo(category));
+        Assert.That(metrics.Mass, Is.EqualTo(mass));
+    }
+
+    [TestCase(32, 2f, 2f, 2f, 2f)]
+    [TestCase(32, 3f, 1.5f, 1.8f, 1.5f)]
+    [TestCase(32, 0.8f, 2.5f, 1.6f, 2f)]
+    [TestCase(32, 1.2f, 0.8f, 0.96f, 0.8f)]
+    [TestCase(32, float.NaN, float.PositiveInfinity, 1f, 1f)]
+    [TestCase(64, 2f, 2f, 1f, 1f)]
+    [TestCase(64, 1.2f, 0.8f, 0.96f, 0.8f)]
+    [TestCase(64, 0.1f, 0.1f, 0.8f, 0.8f)]
+    public void SliderLimits(int canvas, float width, float height, float expectedWidth, float expectedHeight)
+    {
+        var metrics = BodyMeasurements.Standard.Scale(width, height, canvas);
+        Assert.That(metrics.Width, Is.EqualTo(expectedWidth).Within(0.0001f));
+        Assert.That(metrics.Height, Is.EqualTo(expectedHeight).Within(0.0001f));
+        Assert.That(metrics.Area, Is.EqualTo(expectedWidth * expectedHeight).Within(0.0001f));
+    }
+
+    [Test]
+    public void DoubleScaleMatchesDoubleResolution()
+    {
+        var large = new BodyMeasurements(4184, 4184, 32, 60);
+        Assert.That(BodyMeasurements.Standard.Scale(2f, 2f), Is.EqualTo(large.Scale(1.2f, 1.2f, 64)));
+    }
+
+    [TestCase(32)]
+    [TestCase(64)]
+    public void FacingBoundsAndDecoration(int side)
+    {
+        var body = new BodyRigData { Canvas = side };
+        var pixels = new byte[BodyRigRules.SheetBytes(side)];
+        body.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Torso, Pixels = pixels });
+        for (var face = 0; face < 4; face++)
+        {
+            for (var x = 0; x < 8; x++)
+            for (var y = 0; y < 16; y++)
+                pixels[BodyRigRules.PixelIndex(side, face, x + face, y + face) + 3] = 255;
+        }
+
+        Assert.That(BodyRigSize.Dimensions(body), Is.EqualTo(new BodyMeasurements(512, 512, 8, 16)));
+        var wings = new byte[pixels.Length];
+        System.Array.Fill(wings, (byte) 255);
+        body.Parts.Add(new BodyRigPart { Kind = BodyRigKind.None, Pixels = wings });
+        var large = BodyRigSize.Dimensions(body).Scale(1, 1);
+        Assert.That(large.Area, Is.GreaterThan(3f));
+        Assert.That(large.Bulk, Is.LessThan(1f));
+        Assert.That(large.Squeeze(false), Is.Zero);
+    }
+
+    [Test]
+    public void HeightAndWidthAffectDifferentClearances()
+    {
+        var tall = new CharacterSizeMetrics(2, 2, 1, 2);
+        var wide = new CharacterSizeMetrics(2, 2, 2, 1);
+        Assert.That(tall.SeatDelay, Is.EqualTo(wide.SeatDelay));
+        Assert.That(tall.Squeeze(true), Is.Zero);
+        Assert.That(tall.FitsVent, Is.True);
+        Assert.That(wide.Squeeze(true), Is.Positive);
+        Assert.That(wide.FitsVent, Is.False);
+    }
+
+    [Test]
+    public void ExtremesStayPlayable()
+    {
+        var giant = new BodyMeasurements(16384, 16384, 64, 64).Scale(1.2f, 1.2f, 64);
+        Assert.That(giant.Mass, Is.InRange(2.9f, 3f));
+        Assert.That(giant.Agility, Is.InRange(0.7f, 1f));
+        Assert.That(giant.Effort, Is.InRange(1f, 1.6f));
+        Assert.That(giant.Squeeze(true), Is.EqualTo(0.75f));
+        Assert.That((giant with { Width = 1 }).Squeeze(true), Is.Zero);
+        Assert.That(BodyMeasurements.Standard.Scale(float.NaN, 0), Is.EqualTo(CharacterSizeMetrics.Standard));
+    }
+}

@@ -2442,7 +2442,9 @@ public sealed class CharacterStudioTest : InteractionTest
         {
             Assert.That(panel.VisibleInTree, Is.True);
             Assert.That(Control<Control>("_inspector").Visible, Is.False);
-            Assert.That(panel.Stats, Is.Empty, "The species' body has none.");
+            Assert.That(panel.Stats.Single(s => s.Id == "size-average").Number, Is.EqualTo(100));
+            Assert.That(panel.Stats.Single(s => s.Id == "weight").Number, Is.EqualTo(100));
+            Assert.That(panel.Stats.Any(s => s.Id == "hands"), Is.False, "An ordinary profile has no custom limbs.");
         });
 
         await Client.WaitPost(() =>

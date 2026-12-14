@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._WG.CharacterSize;
 using Content.Shared.Body.Part;
 using Content.Shared.Inventory;
 
@@ -7,29 +8,10 @@ namespace Content.Shared._WG.BodyRig;
 /// <summary>What the size and make-up of a body's art come to in play, against a human's.</summary>
 public static class BodyRigSize
 {
-    /// <summary>The pixels a human shows, over all facings.</summary>
-    private const float HumanArea = 1046f;
-
-    /// <summary>The steps a body's radius to its species' comes in.</summary>
-    private const float GirthStep = 0.15f;
-
-    /// <summary>The least of its species' radius a body is hit in.</summary>
-    private const float MinGirth = 0.75f;
-
-    private const float MinRadius = 0.25f;
-    private const float MaxRadius = 0.65f;
-
-    /// <summary>What a body needs more, for each time a human's size it is beyond the first.</summary>
-    private const float NeedShare = 0.5f;
-
-    private const float MassStep = 0.25f;
-    private const float MinMass = 0.5f;
-    private const float MaxMass = 2f;
-
     /// <summary>Counts what the parts of a body show, each by itself and all together.</summary>
     public static void Measure(BodyRigData rig)
     {
-        rig.Area = Silhouette(rig);
+        rig.Measurements = Dimensions(rig);
         foreach (var part in rig.Parts)
         {
             part.Area = BodyRigRules.SolidPixels(part);
@@ -40,9 +22,12 @@ public static class BodyRigSize
     /// How many pixels a body shows over all facings, where its parts overlap only once: standing, or in whichever of
     /// its frames shows the most. A pose counts only if it is kept while moving.
     /// </summary>
-    public static int Silhouette(BodyRigData rig)
+    public static int Silhouette(BodyRigData rig) => Dimensions(rig).Pixels;
+
+    /// <summary>Keep the largest physical and visual measurements independently of the current pose.</summary>
+    public static BodyMeasurements Dimensions(BodyRigData rig)
     {
-        if (rig.Area is { } known)
+        if (rig.Measurements is { } known)
             return known;
 
         var most = Shown(rig);
@@ -53,57 +38,66 @@ public static class BodyRigSize
 
             foreach (var frame in animation.Frames)
             {
-                most = Math.Max(most, Shown(BodyRigPose.Apply(rig, frame)));
+                var next = Shown(BodyRigPose.Apply(rig, frame));
+                most = new BodyMeasurements(Math.Max(most.Pixels, next.Pixels), Math.Max(most.Solid, next.Solid),
+                    Math.Max(most.Width, next.Width), Math.Max(most.Height, next.Height));
             }
         }
 
         return most;
     }
 
-    private static int Shown(BodyRigData rig)
+    private static BodyMeasurements Shown(BodyRigData rig)
     {
-        var shown = new bool[BodyRigRules.SheetBytes(rig.Canvas) / 4];
+        var shown = new byte[BodyRigRules.SheetBytes(rig.Canvas) / 4];
         foreach (var part in rig.Parts)
         {
             for (var i = 3; i < part.Pixels.Length; i += 4)
             {
-                shown[i / 4] |= part.Pixels[i] >= BodyRigRules.SolidAlpha;
+                if (part.Pixels[i] >= BodyRigRules.SolidAlpha)
+                    shown[i / 4] |= part.Kind == BodyRigKind.None ? (byte) 1 : (byte) 2;
             }
         }
 
-        return shown.Count(pixel => pixel);
+        var side = rig.Canvas;
+        var visible = 0;
+        var solid = 0;
+        var width = 0;
+        var height = 0;
+        for (var facing = 0; facing < 4; facing++)
+        {
+            var left = side;
+            var top = side;
+            var right = -1;
+            var bottom = -1;
+            for (var i = 0; i < side * side; i++)
+            {
+                var pixel = shown[BodyRigRules.PixelIndex(side, facing, i % side, i / side) / 4];
+                if (pixel == 0)
+                    continue;
+
+                visible++;
+                if (pixel == 1)
+                    continue;
+
+                solid++;
+                left = Math.Min(left, i % side);
+                right = Math.Max(right, i % side);
+                top = Math.Min(top, i / side);
+                bottom = Math.Max(bottom, i / side);
+            }
+
+            width = Math.Max(width, right - left + 1);
+            height = Math.Max(height, bottom - top + 1);
+        }
+
+        return new BodyMeasurements(visible, solid, width, height);
     }
 
     /// <summary>How many pixels a part shows over all facings.</summary>
     public static int Area(BodyRigPart part)
     {
         return part.Area ?? BodyRigRules.SolidPixels(part);
-    }
-
-    /// <summary>The radius of the circle a body is hit in, in steps from that of its species.</summary>
-    public static float Radius(int silhouette, float species)
-    {
-        var girth = MathF.Sqrt(silhouette / HumanArea) - 1f;
-        girth = Math.Max(MinGirth, 1f + MathF.Round(girth / GirthStep) * GirthStep);
-        return Math.Clamp(species * girth, Math.Min(species, MinRadius), Math.Max(species, MaxRadius));
-    }
-
-    /// <summary>What a body of a size uses of food, water, air and fuel, to what a human does.</summary>
-    public static float Needs(float size)
-    {
-        return 1f + (size - 1f) * NeedShare;
-    }
-
-    /// <summary>How much what it wears and holds slows a body of a size, to a human. A large one carries no more.</summary>
-    public static float Burden(float size)
-    {
-        return Math.Max(1f, 2f - size);
-    }
-
-    /// <summary>A body's size to a human's and its mass to that of its species, in steps.</summary>
-    public static float Mass(int silhouette)
-    {
-        return Math.Clamp(MathF.Round(silhouette / HumanArea / MassStep) * MassStep, MinMass, MaxMass);
     }
 
     /// <summary>

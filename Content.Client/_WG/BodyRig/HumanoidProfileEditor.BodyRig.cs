@@ -34,6 +34,7 @@ public sealed partial class HumanoidProfileEditor
 
     private void UpdateBodyRigButton()
     {
+        UpdateSizeControls();
         BodyRigButton.Text = Loc.GetString(Profile?.BodyRig == null
             ? "wg-body-rig-creator-button-none"
             : "wg-body-rig-creator-button-worn");
@@ -45,8 +46,9 @@ public sealed partial class HumanoidProfileEditor
     private void UpdateBodyRigStats()
     {
         var hash = BodyRigButton.Visible ? Profile?.BodyRig : null;
-        BodyRigStatsBox.Visible = hash != null;
-        _bodyRigStats.Show(hash, Profile?.Species.Id ?? string.Empty);
+        BodyRigStatsBox.Visible = Profile != null && (hash != null || _cfgManager.GetCVar(BodyRigCVars.ShapeStats));
+        if (Profile != null)
+            _bodyRigStats.Show(hash, Profile.Species.Id, Profile.Appearance.Width, Profile.Appearance.Height);
     }
 
     private void OpenBodyRig()

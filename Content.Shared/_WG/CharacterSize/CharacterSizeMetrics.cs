@@ -1,0 +1,119 @@
+using Content.Shared._WG.BodyRig;
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._WG.CharacterSize;
+
+/// <summary>Size bands shown in the creator and on examination.</summary>
+public enum SizeCategory : byte
+{
+    Tiny,
+    Small,
+    Average,
+    Large,
+    Huge,
+    Massive,
+}
+
+/// <summary>Unscaled measurements over four facings, excluding decoration from solid pixels and spans.</summary>
+public readonly record struct BodyMeasurements(int Pixels, int Solid, int Width, int Height)
+{
+    /// <summary>A stock body uses its own species physics at unit scale.</summary>
+    public static readonly BodyMeasurements Standard = new(1046, 1046, 16, 30);
+
+    /// <summary>Apply each profile slider once, before rounding or limiting any modifier.</summary>
+    public CharacterSizeMetrics Scale(float width, float height, int canvas = BodyRigRules.FrameSize)
+    {
+        (width, height) = CharacterScale.Clamp(width, height, canvas);
+        var scale = width * height;
+        // Ornament can add bulk, but never more than the body underneath it.
+        var bulk = Solid + Math.Min(Solid, (Pixels - Solid) * 0.4f);
+        return new CharacterSizeMetrics(Pixels * scale / Standard.Pixels, bulk * scale / Standard.Pixels,
+            width * Width / Standard.Width, height * Height / Standard.Height);
+    }
+}
+
+/// <summary>Dimensions relative to baseline. The server and editor use the same modifiers.</summary>
+[Serializable, NetSerializable]
+public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float Width, float Height)
+{
+    /// <summary>Unmodified species baseline.</summary>
+    public static readonly CharacterSizeMetrics Standard = new(1, 1, 1, 1);
+
+    /// <summary>Physical category, excluding excess decoration.</summary>
+    public SizeCategory Category => Bulk switch
+    {
+        < 0.65f => SizeCategory.Tiny,
+        < 0.85f => SizeCategory.Small,
+        < 1.2f => SizeCategory.Average,
+        < 1.6f => SizeCategory.Large,
+        < 2.25f => SizeCategory.Huge,
+        _ => SizeCategory.Massive,
+    };
+
+    /// <summary>Quarter steps through twice normal mass, then a soft cap at three times normal.</summary>
+    public float Mass => Bulk > 2f
+        ? 3f - 1f / (Bulk - 1f)
+        : Math.Max(0.5f, MathF.Round(Bulk * 4f) / 4f);
+
+    /// <summary>Radius for targeting, including visible decorations.</summary>
+    public float Radius(float species)
+    {
+        var girth = Math.Max(0.75f, 1f + MathF.Round((MathF.Sqrt(Area) - 1f) / 0.15f) * 0.15f);
+        return Math.Clamp(species * girth, Math.Min(species, 0.25f), Math.Max(species, 0.65f));
+    }
+
+    /// <summary>Estimated stature at a 1.8 metre baseline.</summary>
+    public int Centimetres => (int) MathF.Round(180f * Height);
+
+    /// <summary>Food, water and propellant usage.</summary>
+    public float Needs => 1f + (Mass - 1f) * 0.5f;
+
+    /// <summary>Slowdown from worn and held gear.</summary>
+    public float Burden => 1f + Math.Max(0f, 1f - Mass);
+
+    /// <summary>Contribution to a shove contest against a baseline opponent.</summary>
+    public float Resistance => (Mass - 1f) * 0.15f;
+
+    // Leave ordinary variation alone, then interpolate continuously to the extremes.
+    private float Load => Math.Clamp(Bulk - Math.Clamp(Bulk, 0.85f, 1.2f), -0.5f, 1.8f);
+
+    /// <summary>Acceleration and braking, including in zero gravity.</summary>
+    public float Agility => 1f - Load * (Load < 0 ? 0.3f : 0.14f);
+
+    /// <summary>Time spent climbing, standing and changing into bulky gear.</summary>
+    public float Effort => 1f + Load * (Load < 0 ? 0.4f : 0.3f);
+
+    /// <summary>Relative footstep amplitude before footwear and terrain.</summary>
+    public float Footfall => 1f + Load * (Load < 0 ? 0.7f : 0.33f);
+
+    /// <summary>Time needed to settle into an ordinary seat.</summary>
+    public float SeatDelay => Category switch
+    {
+        SizeCategory.Huge => 0.35f,
+        SizeCategory.Massive => 0.75f,
+        _ => 0f,
+    };
+
+    /// <summary>Whether the body can enter a vent it already has access to.</summary>
+    public bool FitsVent => Width < 1.4f;
+
+    /// <summary>Time to pass a single door. Crawling clears the lintel.</summary>
+    public float Squeeze(bool prone)
+    {
+        var clearance = Math.Max(Width, prone ? 0f : Height);
+        return clearance >= 1.8f ? 0.75f : clearance >= 1.4f ? 0.35f : 0f;
+    }
+
+    /// <summary>Space used in ordinary lockers, in half-person units.</summary>
+    public int StorageUnits => Category switch
+    {
+        SizeCategory.Tiny => 1,
+        SizeCategory.Large => 3,
+        >= SizeCategory.Huge => 4,
+        _ => 2,
+    };
+}
+
+/// <summary>Copy measurements alongside an appearance without decoding the sprite again.</summary>
+[ByRefEvent]
+public readonly record struct SizeCopiedEvent(EntityUid Source);

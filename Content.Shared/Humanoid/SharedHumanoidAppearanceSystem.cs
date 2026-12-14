@@ -181,13 +181,17 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
             grammar.Gender = sourceHumanoid.Gender;
 
         // Apply scaling (height and width)
-        if (sourceHumanoid.Height != 1.0f || sourceHumanoid.Width != 1.0f)
+        if (sourceHumanoid.Height != 1.0f || sourceHumanoid.Width != 1.0f || HasComp<ScaleVisualsComponent>(target)) // WOLFGATE(CharacterSize): clear stale scaling
         {
             var scaleVisuals = EnsureComp<ScaleVisualsComponent>(target);
             var appearance = EnsureComp<AppearanceComponent>(target);
             _appearance.SetData(target, ScaleVisuals.Scale, new Vector2(sourceHumanoid.Width, sourceHumanoid.Height), appearance);
         }
 
+        // WOLFGATE(CharacterSize) START: copy the fitted measurements alongside the appearance
+        var sizeCopy = new Content.Shared._WG.CharacterSize.SizeCopiedEvent(source);
+        RaiseLocalEvent(target, ref sizeCopy);
+        // WOLFGATE END
         Dirty(target, targetHumanoid);
     }
 
@@ -493,7 +497,7 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
         humanoid.Width = profile.Appearance.Width;
 
         // Apply scaling (height and width)
-        if (profile.Appearance.Height != 1.0f || profile.Appearance.Width != 1.0f)
+        if (profile.Appearance.Height != 1.0f || profile.Appearance.Width != 1.0f || HasComp<ScaleVisualsComponent>(uid)) // WOLFGATE(CharacterSize): clear stale scaling
         {
             var scaleVisuals = EnsureComp<ScaleVisualsComponent>(uid);
             var appearance = EnsureComp<AppearanceComponent>(uid);

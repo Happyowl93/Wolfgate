@@ -1,5 +1,4 @@
 using System.Linq;
-using Content.Server.Atmos.EntitySystems;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.LimbTargeting;
 using Content.Shared._WG.Modsuits.Components;
@@ -13,9 +12,6 @@ using Content.Shared.Inventory;
 using Content.Shared.Roles;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
-using Robust.Shared.Physics;
-using Robust.Shared.Physics.Collision.Shapes;
-using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.BodyRig;
@@ -24,11 +20,9 @@ namespace Content.Server._WG.BodyRig;
 // takes more before it comes off; but all its limbs together take no more than a human's, so none is a better tank.
 public sealed partial class BodyRigSystem
 {
-    [Dependency] private BarotraumaSystem _barotrauma = default!;
-    [Dependency] private FixtureSystem _fixtures = default!;
+    [Dependency] private CharacterSize.CharacterSizeSystem _sizes = default!;
     [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private InventorySystem _inventory = default!;
-    [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
 
     private void InitializeShape()
@@ -43,58 +37,8 @@ public sealed partial class BodyRigSystem
         shape.Closed = BodyRigSize.ClosedSlots(rig);
         Dirty(ent, shape);
 
-        var silhouette = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? BodyRigSize.Silhouette(rig) : 0;
-        var size = silhouette > 0 ? BodyRigSize.Mass(silhouette) : 1f;
-        SetFixtures((ent, shape), silhouette, size);
-        _shape.SetSize((ent, shape), size);
+        _sizes.Fit(ent, rig);
         EmptyClosed((ent, shape));
-        _barotrauma.WgRefresh(ent);
-    }
-
-    /// <summary>Gives a body the fixtures of its species back.</summary>
-    private void GiveUpShape(EntityUid uid)
-    {
-        if (!TryComp<BodyRigShapeComponent>(uid, out var shape) || TerminatingOrDeleted(uid))
-            return;
-
-        SetFixtures((uid, shape), 0, 1f);
-        _shape.SetSize((uid, shape), 1f);
-        RemComp(uid, shape);
-        _barotrauma.WgRefresh(uid);
-    }
-
-    /// <summary>
-    /// Sets what a body is hit in. One smaller than its species' fixture has that shrunk; one larger keeps it to move
-    /// in, as it has to get through doors, and is hit in another around it.
-    /// </summary>
-    /// <param name="silhouette">What it shows, or 0 for its species' own.</param>
-    private void SetFixtures(Entity<BodyRigShapeComponent> ent, int silhouette, float mass)
-    {
-        if (!TryComp<FixturesComponent>(ent, out var fixtures)
-            || !fixtures.Fixtures.TryGetValue(BodyRigShapeSystem.BodyFixture, out var body)
-            || body.Shape is not PhysShapeCircle circle)
-        {
-            return;
-        }
-
-        var own = circle.Radius / ent.Comp.Girth;
-        var density = body.Density / ent.Comp.Heft;
-        var hit = silhouette > 0 ? BodyRigSize.Radius(silhouette, own) : own;
-        ent.Comp.Girth = Math.Min(1f, hit / own);
-        ent.Comp.Heft = mass / (ent.Comp.Girth * ent.Comp.Girth);
-        _physics.SetRadius(ent, BodyRigShapeSystem.BodyFixture, body, circle, own * ent.Comp.Girth, fixtures);
-        _physics.SetDensity(ent, BodyRigShapeSystem.BodyFixture, body, density * ent.Comp.Heft, manager: fixtures);
-
-        _fixtures.DestroyFixture(ent, BodyRigShapeSystem.HitFixture, manager: fixtures);
-        if (hit > own)
-        {
-            _fixtures.TryCreateFixture(ent,
-                new PhysShapeCircle(hit),
-                BodyRigShapeSystem.HitFixture,
-                density: 0f,
-                collisionLayer: BodyRigShapeSystem.HitLayer,
-                manager: fixtures);
-        }
     }
 
     /// <summary>

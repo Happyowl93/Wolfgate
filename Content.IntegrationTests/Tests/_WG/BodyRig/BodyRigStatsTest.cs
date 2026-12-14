@@ -31,7 +31,7 @@ public sealed class BodyRigStatsTest : InteractionTest
 
     private static List<BodyRigStat> Stats(IEntityManager entMan, BodyRigData rig)
     {
-        return entMan.System<BodyRigShapeSystem>().Stats(rig, BodyRigSize.Silhouette(rig), "Human");
+        return entMan.System<BodyRigShapeSystem>().Stats(rig, BodyRigSize.Dimensions(rig).Scale(1, 1), "Human");
     }
 
     private BodyRigData Large()
@@ -148,8 +148,8 @@ public sealed class BodyRigStatsTest : InteractionTest
 
                 var all = new BodyRigStatsPanel(false);
                 var some = new BodyRigStatsPanel(true);
-                all.Show(rig, BodyRigSize.Silhouette(rig), "Human");
-                some.Show(rig, BodyRigSize.Silhouette(rig), "Human");
+                all.Show(rig, BodyRigSize.Dimensions(rig).Scale(1, 1), "Human");
+                some.Show(rig, BodyRigSize.Dimensions(rig).Scale(1, 1), "Human");
                 Assert.That(some.Stats, Is.Not.Empty);
                 Assert.That(some.Stats, Has.None.Matches<BodyRigStat>(s => s.Tone == BodyRigStatTone.Same));
                 Assert.That(all.Stats, Is.SupersetOf(some.Stats));
@@ -167,7 +167,7 @@ public sealed class BodyRigStatsTest : InteractionTest
             }
 
             var human = new BodyRigStatsPanel(true);
-            human.Show(_human, BodyRigSize.Silhouette(_human), "Human");
+            human.Show(_human, BodyRigSize.Dimensions(_human).Scale(1, 1), "Human");
             Assert.That(human.Stats, Is.Empty);
             Assert.That(human.ChildCount, Is.EqualTo(1), "It says so.");
         });

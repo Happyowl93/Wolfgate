@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._WG.CharacterSize; // WOLFGATE(CharacterSize)
 using Content.Shared._WG.Species; // WOLFGATE(Species)
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
@@ -267,6 +268,7 @@ public sealed partial class HumanoidCharacterAppearance : ICharacterAppearance, 
             markingSet.EnsureSexes(sex, markingManager);
         }
 
+        var scale = CharacterScale.Clamp(appearance.Width, appearance.Height); // WOLFGATE(CharacterSize): validate saved profile proportions
         return new HumanoidCharacterAppearance(
             hairStyleId,
             hairColor,
@@ -275,8 +277,12 @@ public sealed partial class HumanoidCharacterAppearance : ICharacterAppearance, 
             eyeColor,
             skinColor,
             markingSet.GetForwardEnumerator().ToList(),
-            appearance.Height,
-            appearance.Width);
+            // WOLFGATE(CharacterSize) START: use the validated slider pair
+            // appearance.Height,
+            // appearance.Width);
+            scale.Height,
+            scale.Width);
+            // WOLFGATE END
     }
 
     public bool MemberwiseEquals(ICharacterAppearance maybeOther)
