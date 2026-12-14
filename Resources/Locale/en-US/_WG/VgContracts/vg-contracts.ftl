@@ -1,0 +1,241 @@
+ent-WGVgContractsCartridge = V.NET contracts cartridge
+    .desc = The Viper Group's contract book on a cartridge. Post the work, name the price.
+
+wg-vg-contracts-program-name = V.NET Contracts
+wg-vg-contracts-store-desc = Hire the Viper Group. Culls, hulls, extractions and other work.
+
+wg-vg-contracts-ranked = {$rank} {$name}
+
+# Refusals, shown as a popup to the one who pressed.
+wg-vg-contracts-error-gone = That contract is off the book.
+wg-vg-contracts-error-no-character = The book takes no orders from you.
+wg-vg-contracts-error-betrayer = The Vipers take nothing more from you until your debt is paid.
+wg-vg-contracts-error-too-many = You have {$max} contracts on the book already.
+wg-vg-contracts-error-price = The price must be between {$min} and {$max} thalers.
+wg-vg-contracts-error-new-player-pay = New arrivals pay in full before the work.
+wg-vg-contracts-error-cover = You need {$amount} thalers in the bank to post this.
+wg-vg-contracts-error-title = Name the work.
+wg-vg-contracts-error-target-count = List one to {$max} targets.
+wg-vg-contracts-error-no-person = Nobody called {$name} is known in the sector.
+wg-vg-contracts-error-repeat = {$name} is on the list twice.
+wg-vg-contracts-error-self = You can't put a cull on yourself.
+wg-vg-contracts-error-new-player-target = {$name} is new to the sector and off limits.
+wg-vg-contracts-error-dead = {$name} is dead already.
+wg-vg-contracts-error-all-dead = Everyone on this contract is dead already.
+wg-vg-contracts-error-no-ship = That ship can't be found.
+wg-vg-contracts-error-signed = A Viper has signed this. The terms stand.
+wg-vg-contracts-error-not-viper = Only a Viper can do that.
+wg-vg-contracts-error-own = You can't sign your own contract.
+wg-vg-contracts-error-targets-gone = Every target on this contract has left the sector.
+wg-vg-contracts-error-already-there = They are on Central already.
+wg-vg-contracts-error-client-cannot-pay = The client can't pay {$amount} thalers right now.
+wg-vg-contracts-error-not-signer = Only the Viper who signed can do that.
+wg-vg-contracts-error-cannot-repay = You need {$amount} thalers to pay the client back.
+wg-vg-contracts-error-cannot-pay = {$amount} thalers could not be paid.
+wg-vg-contracts-error-no-viper = No Viper is here to take the money.
+wg-vg-contracts-error-nothing-owed = Nothing is owed on this contract.
+wg-vg-contracts-error-grace = The client has {$seconds} more seconds to pay.
+wg-vg-contracts-error-marked = They are marked already.
+wg-vg-contracts-error-not-marked = They are not marked.
+wg-vg-contracts-error-slow = Slow down.
+
+# PDA notices.
+wg-vg-contracts-notify-title = V.NET Contracts
+wg-vg-contracts-notify-posted = Contract #{$id} posted for {$price} thalers.
+wg-vg-contracts-notify-cancelled = Contract #{$id} was cancelled by the client.
+wg-vg-contracts-notify-quote = The Vipers ask {$price} thalers for contract #{$id}.
+wg-vg-contracts-notify-agreed = The client agreed to {$price} thalers for contract #{$id}.
+wg-vg-contracts-notify-signed = {$viper} signed contract #{$id}.
+wg-vg-contracts-notify-dropped = The Vipers dropped contract #{$id}. {$amount} thalers returned.
+wg-vg-contracts-notify-job-done = Contract #{$id} is reported done. {$amount} thalers due.
+wg-vg-contracts-notify-paid = {$amount} thalers paid on contract #{$id}.
+wg-vg-contracts-notify-owed = {$amount} thalers owed on contract #{$id}.
+wg-vg-contracts-notify-target-paid = Contract #{$id}: {$name} done. {$amount} thalers paid.
+wg-vg-contracts-notify-target-owed = Contract #{$id}: {$name} done. {$amount} thalers owed.
+wg-vg-contracts-notify-targets-gone = Contract #{$id} is closed. Every ship on it has left the sector.
+wg-vg-contracts-notify-marked = The Vipers have marked you a contract betrayer. You owe {$debt} thalers.
+wg-vg-contracts-notify-pardoned = The Vipers have struck your debt.
+wg-vg-contracts-notify-message = #{$id} {$sender}
+
+# Called on the Viper channel when a client is marked.
+wg-vg-contracts-radio-betrayer = {$name} has broken contract and owes the Group {$debt} thalers. They are marked a contract betrayer.
+
+cmd-vgcontractlist-desc = Lists every Viper Group contract this round.
+cmd-vgcontractlist-help = Usage: vgcontractlist
+cmd-vgcontractlist-none = No Viper Group contracts this round.
+cmd-vgcontractlist-entry = #{$id} {$kind} {$status}: client {$client}, signer {$signer}, price {$price}, paid {$paid}, due {$due}. {$what}
+
+# The band, the tabs and the lines every page shares.
+wg-vg-contracts-ui-band-title = V.NET CONTRACTS
+wg-vg-contracts-ui-band-client = The Viper Group. Any contract that pays, from anyone.
+wg-vg-contracts-ui-band-board = Complete contracts. Get paid.
+wg-vg-contracts-ui-band-open = Take any contract that pays, from anyone.
+wg-vg-contracts-ui-band-signed = Fulfil every contract to the letter. No more, no less.
+wg-vg-contracts-ui-tab-board = BOARD
+wg-vg-contracts-ui-tab-betrayers = BETRAYERS ({$count})
+wg-vg-contracts-ui-tab-mine = MY CONTRACTS
+wg-vg-contracts-ui-tab-new = NEW CONTRACT
+wg-vg-contracts-ui-tab-new-short = NEW
+wg-vg-contracts-ui-waiting = Reaching the book...
+wg-vg-contracts-ui-no-character = The book takes no orders from you.
+wg-vg-contracts-ui-marked = You are marked a contract betrayer. Pay what you owe to post again.
+wg-vg-contracts-ui-confirm = PRESS AGAIN TO CONFIRM
+wg-vg-contracts-ui-thalers = thalers
+wg-vg-contracts-ui-unread = Unread
+wg-vg-contracts-ui-list-join = {", "}
+
+# The four kinds of work and the three pay modes, as a label and as a button.
+wg-vg-contracts-ui-kind-cull = CULL
+wg-vg-contracts-ui-kind-hull = HULL
+wg-vg-contracts-ui-kind-extraction = EXTRACTION
+wg-vg-contracts-ui-kind-custom = OTHER
+wg-vg-contracts-ui-kind-button-cull = CULL
+wg-vg-contracts-ui-kind-button-hull = HULL
+wg-vg-contracts-ui-kind-button-extraction = EXTRACTION
+wg-vg-contracts-ui-kind-button-custom = OTHER WORK
+wg-vg-contracts-ui-mode-before = all before
+wg-vg-contracts-ui-mode-half = half and half
+wg-vg-contracts-ui-mode-after = all when done
+wg-vg-contracts-ui-mode-button-before = ALL BEFORE
+wg-vg-contracts-ui-mode-button-half = HALF AND HALF
+wg-vg-contracts-ui-mode-button-after = ALL WHEN DONE
+
+# A client's own list of contracts.
+wg-vg-contracts-ui-mine = MY CONTRACTS
+wg-vg-contracts-ui-mine-count = {$live} of {$max} live
+wg-vg-contracts-ui-mine-empty = Nothing on the book. Post a contract to hire the Vipers.
+wg-vg-contracts-ui-mine-private = Only you and the Vipers see these.
+wg-vg-contracts-ui-closed = CLOSED
+wg-vg-contracts-ui-closed-none = Closed
+wg-vg-contracts-ui-closed-paid = Done and paid
+wg-vg-contracts-ui-closed-withdrawn = Withdrawn before anyone signed
+wg-vg-contracts-ui-closed-cancelled = Cancelled by the client
+wg-vg-contracts-ui-closed-dropped = Dropped by the Vipers
+wg-vg-contracts-ui-closed-gone = Every target left the list
+wg-vg-contracts-ui-closed-pardoned = The debt was pardoned
+wg-vg-contracts-ui-sub-open = Waiting for a Viper to sign
+wg-vg-contracts-ui-sub-quote = The Vipers ask {$quote} · you offered {$price}
+wg-vg-contracts-ui-sub-signed = Signed by {$signer}
+wg-vg-contracts-ui-sub-signed-progress = Signed by {$signer} · {$done} of {$count} done
+wg-vg-contracts-ui-status-open = OPEN
+wg-vg-contracts-ui-status-quote = QUOTE WAITING
+wg-vg-contracts-ui-status-active = ACTIVE
+wg-vg-contracts-ui-status-confirm = CONFIRM THE JOB
+wg-vg-contracts-ui-status-you-owe = YOU OWE {$due}
+wg-vg-contracts-ui-status-paid = PAID {$paid}
+wg-vg-contracts-ui-status-closed = CLOSED
+
+# The Vipers' board.
+wg-vg-contracts-ui-board-open = OPEN FOR SIGNING
+wg-vg-contracts-ui-take = Group take this round {$take}
+wg-vg-contracts-ui-board-open-empty = Nothing waits for a signature.
+wg-vg-contracts-ui-board-signed = SIGNED
+wg-vg-contracts-ui-board-signed-empty = No contract is in work.
+wg-vg-contracts-ui-sub-board-open = From {$client} · {$mode}
+wg-vg-contracts-ui-sub-board-quote = From {$client} · we asked {$quote}
+wg-vg-contracts-ui-sub-board-signed = From {$client} · {$signer}
+wg-vg-contracts-ui-sub-board-signed-progress = From {$client} · {$signer} · {$done} of {$count} done
+wg-vg-contracts-ui-status-sign = SIGN OR NAME OUR PRICE
+wg-vg-contracts-ui-status-waiting-client = WAITING ON CLIENT
+wg-vg-contracts-ui-status-waiting-client-mark-in = WAITING ON CLIENT · mark in {$time}
+wg-vg-contracts-ui-status-waiting-client-mark-now = WAITING ON CLIENT · mark now
+wg-vg-contracts-ui-status-owed = OWED {$due}
+wg-vg-contracts-ui-status-owed-mark-in = OWED {$due} · mark in {$time}
+wg-vg-contracts-ui-status-owed-mark-now = OWED {$due} · mark now
+
+# The Vipers' page of betrayers and of debts not yet marked.
+wg-vg-contracts-ui-betrayers = CONTRACT BETRAYERS
+wg-vg-contracts-ui-betrayers-side = marked this round
+wg-vg-contracts-ui-betrayers-empty = Nobody is marked.
+wg-vg-contracts-ui-betrayer-sub = Contract #{$id} · left finished work unpaid
+wg-vg-contracts-ui-owes = owes {$debt}
+wg-vg-contracts-ui-owes-timer = owes {$debt} · {$time}
+wg-vg-contracts-ui-pardon = PARDON
+wg-vg-contracts-ui-betrayers-note = A betrayer posts nothing until the debt is paid or pardoned.
+wg-vg-contracts-ui-owing = OWED AND NOT YET MARKED
+wg-vg-contracts-ui-outstanding = {$sum} outstanding
+wg-vg-contracts-ui-owing-empty = Nobody owes the Group.
+wg-vg-contracts-ui-owing-sub = Contract #{$id} · {$what}
+wg-vg-contracts-ui-open = OPEN
+wg-vg-contracts-ui-collect-short = COLLECT
+wg-vg-contracts-ui-mark-short = MARK
+wg-vg-contracts-ui-owing-note = Collect asks the bank again and pays the signer. Mark opens when the grace time has run out.
+
+# The form for a new contract.
+wg-vg-contracts-ui-form-what = WHAT IS THE WORK
+wg-vg-contracts-ui-form-what-cull = people to kill, paid as each one dies
+wg-vg-contracts-ui-form-what-hull = ships to wreck, paid as each one is lost
+wg-vg-contracts-ui-form-what-extraction = people brought to Central alive
+wg-vg-contracts-ui-form-what-custom = anything else, confirmed by you
+wg-vg-contracts-ui-form-targets = TARGETS
+wg-vg-contracts-ui-form-job = THE JOB
+wg-vg-contracts-ui-form-count = {$count} of {$max}
+wg-vg-contracts-ui-form-add = ADD
+wg-vg-contracts-ui-form-no-ships = No ship in the sector can be listed.
+wg-vg-contracts-ui-form-no-people = Nobody in the sector can be listed.
+wg-vg-contracts-ui-form-title-hint = What is the work, in a line...
+wg-vg-contracts-ui-form-custom-details-hint = Where, when and what done looks like...
+wg-vg-contracts-ui-form-price-bar = PRICE AND PAY
+wg-vg-contracts-ui-form-price = Price for the whole contract
+wg-vg-contracts-ui-form-price-hint = Price...
+wg-vg-contracts-ui-form-price-range = Name a price from {$min} to {$max} thalers.
+wg-vg-contracts-ui-form-sum = {$first} {$then}
+wg-vg-contracts-ui-form-sum-before = {$before} moves when a Viper signs.
+wg-vg-contracts-ui-form-sum-nothing = Nothing moves at the signing.
+wg-vg-contracts-ui-form-sum-no-more = Nothing more is owed.
+wg-vg-contracts-ui-form-sum-confirm = Then {$rest} when you confirm the job.
+wg-vg-contracts-ui-form-sum-each-cull = Then {$share} for each target done.
+wg-vg-contracts-ui-form-sum-each-hull = Then {$share} for each ship lost.
+wg-vg-contracts-ui-form-sum-each-extraction = Then {$share} for each one brought in.
+wg-vg-contracts-ui-form-sum-shares = Then {$rest} more, a share as each one is done.
+wg-vg-contracts-ui-form-details-hint = Details for the Vipers (optional)...
+wg-vg-contracts-ui-form-post = POST CONTRACT · nothing is charged until a Viper signs
+wg-vg-contracts-ui-form-full = {$max} live contracts is the limit.
+wg-vg-contracts-ui-form-new-player = New arrivals pay in full before the work.
+wg-vg-contracts-ui-remove = Remove {$name}
+wg-vg-contracts-ui-remove-mark = x
+
+# One contract's page: the letter, the buttons and the thread.
+wg-vg-contracts-ui-back = < BACK
+wg-vg-contracts-ui-contract-number = CONTRACT #{$id}
+wg-vg-contracts-ui-letter = THE LETTER
+wg-vg-contracts-ui-fact-client = Client
+wg-vg-contracts-ui-fact-signer = Signed by
+wg-vg-contracts-ui-fact-work = Work
+wg-vg-contracts-ui-fact-price = Price
+wg-vg-contracts-ui-fact-signing = At the signing
+wg-vg-contracts-ui-fact-paid = Paid so far
+wg-vg-contracts-ui-fact-due = Owed now
+wg-vg-contracts-ui-price-line = {$price} thalers, {$mode}
+wg-vg-contracts-ui-signing-moves = {$before} moves
+wg-vg-contracts-ui-signing-nothing = nothing moves
+wg-vg-contracts-ui-target-pending = PENDING
+wg-vg-contracts-ui-target-pending-share = PENDING · {$share}
+wg-vg-contracts-ui-target-done = DONE
+wg-vg-contracts-ui-target-done-share = DONE · {$share}
+wg-vg-contracts-ui-target-gone = OFF THE LIST
+wg-vg-contracts-ui-quote-ask = The Vipers ask {$quote} for this work.
+wg-vg-contracts-ui-quote-terms = Agree and the price becomes {$quote}. {$before} moves when a Viper signs.
+wg-vg-contracts-ui-quote-terms-nothing = Agree and the price becomes {$quote}. Nothing moves at the signing.
+wg-vg-contracts-ui-agree = AGREE TO {$quote}
+wg-vg-contracts-ui-withdraw = WITHDRAW CONTRACT
+wg-vg-contracts-ui-we-asked = We asked {$quote}. The client has not answered.
+wg-vg-contracts-ui-escalate = A contract is the reason, not a licence. Escalate before you fire.
+wg-vg-contracts-ui-sign = SIGN FOR {$price}
+wg-vg-contracts-ui-quote-hint = Our price...
+wg-vg-contracts-ui-quote = NAME OUR PRICE
+wg-vg-contracts-ui-confirm-job = CONFIRM AND PAY {$rest}
+wg-vg-contracts-ui-cancel = CANCEL CONTRACT
+wg-vg-contracts-ui-pay = PAY {$due}
+wg-vg-contracts-ui-job-done = REPORT JOB DONE
+wg-vg-contracts-ui-drop = DROP AND REPAY {$repay}
+wg-vg-contracts-ui-collect = COLLECT {$due}
+wg-vg-contracts-ui-mark = MARK BETRAYER
+wg-vg-contracts-ui-mark-in = MARK IN {$time}
+wg-vg-contracts-ui-thread = THREAD
+wg-vg-contracts-ui-thread-side-client = you and the Vipers only
+wg-vg-contracts-ui-thread-side-viper = client and Vipers only
+wg-vg-contracts-ui-thread-empty = No word yet.
+wg-vg-contracts-ui-say-vipers = Write to the Vipers...
+wg-vg-contracts-ui-say-client = Write to the client...
+wg-vg-contracts-ui-send = SEND

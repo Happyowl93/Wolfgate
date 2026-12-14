@@ -1,0 +1,283 @@
+using System.Linq;
+using Content.Server._WG.Contracts;
+using Content.Server._WG.Shipyard;
+using Content.Server._WG.TradeGoods.Components;
+using Content.Server.Body.Components;
+using Content.Server.Shuttles.Systems;
+using Content.Server.Station.Systems;
+using Content.Shared._Mono.Ships.Components;
+using Content.Shared._WG.VgContracts;
+using Content.Shared.Mobs;
+using Content.Shared.Station.Components;
+
+namespace Content.Server._WG.VgContracts;
+
+/// <summary>
+/// The three kinds that finish by themselves: who died, which ship was lost, who reached Central. Each asks what
+/// happened and never how, so no rule here looks for the Vipers' part in it.
+/// </summary>
+public sealed partial class WGVgContractSystem
+{
+    [Dependency] private DockingSystem _docking = default!;
+    [Dependency] private StationSystem _station = default!;
+
+    /// <summary>The trade station id Caelestinus Central's grids carry.</summary>
+    public const string Central = "Frontier";
+
+    /// <summary>How long a ship must lie undocked with no powered helm to count as a wreck.</summary>
+    public static readonly TimeSpan WreckTime = TimeSpan.FromHours(2);
+
+    private void InitializeObjectives()
+    {
+        SubscribeLocalEvent<WGVgContractQuarryComponent, MobStateChangedEvent>(OnQuarryState);
+        SubscribeLocalEvent<WGVgContractQuarryComponent, BeingGibbedEvent>(OnQuarryGibbed);
+        SubscribeLocalEvent<WGVgContractQuarryComponent, EntityTerminatingEvent>(OnQuarryTerminating);
+        SubscribeLocalEvent<WGVgContractHullComponent, EntityTerminatingEvent>(OnHullTerminating);
+        SubscribeLocalEvent<ShipSoldEvent>(OnShipSold);
+    }
+
+    /// <summary>Once a second: looks at every pending target of a signed contract and keeps the marks in step.</summary>
+    private void CheckObjectives()
+    {
+        var now = _timing.CurTime;
+        var quarry = new HashSet<EntityUid>();
+        var hulls = new HashSet<EntityUid>();
+        foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Open && c.Kind == WGVgContractKind.Hull).ToList())
+        {
+            StrikeLostShips(contract);
+        }
+
+        foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Active).ToList())
+        {
+            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending).ToList())
+            {
+                switch (contract.Kind)
+                {
+                    case WGVgContractKind.Cull when target.Person is { } person:
+                        // The body they were in at the signing, or the first they are seen in if they had none.
+                        target.Body ??= Body(person);
+                        if (target.Body is not { } body)
+                            break;
+
+                        if (TerminatingOrDeleted(body))
+                            TargetGone(contract, target);
+                        else
+                            quarry.Add(body);
+                        break;
+                    case WGVgContractKind.Extraction when target.Person is { } person:
+                        CheckExtraction(contract, target, person);
+                        break;
+                    case WGVgContractKind.Hull:
+                        if (CheckHull(contract, target, now) && target.Ship is { } ship)
+                            hulls.Add(ship);
+                        break;
+                }
+            }
+        }
+
+        Mark<WGVgContractQuarryComponent>(quarry);
+        Mark<WGVgContractHullComponent>(hulls);
+    }
+
+    /// <summary>Puts a mark on each entity named and takes it off every other that carries one.</summary>
+    private void Mark<T>(HashSet<EntityUid> named) where T : Component, new()
+    {
+        foreach (var uid in named)
+        {
+            if (!TerminatingOrDeleted(uid))
+                EnsureComp<T>(uid);
+        }
+
+        var marked = EntityQueryEnumerator<T>();
+        while (marked.MoveNext(out var uid, out _))
+        {
+            if (!named.Contains(uid))
+                RemCompDeferred<T>(uid);
+        }
+    }
+
+    /// <summary>
+    /// A ship deleted while its contract waits for a signer is struck from the list, where both sides see it before
+    /// any money moves. With no ship left the contract closes.
+    /// </summary>
+    private void StrikeLostShips(WGVgContract contract)
+    {
+        foreach (var target in contract.Targets)
+        {
+            if (target.State == WGVgTargetState.Pending && (target.Ship is not { } ship || TerminatingOrDeleted(ship)))
+                TargetGone(contract, target);
+        }
+
+        CloseIfNoShipIsLeft(contract);
+    }
+
+    /// <summary>Closes an unsigned hull contract that has no ship left on its list.</summary>
+    private void CloseIfNoShipIsLeft(WGVgContract contract)
+    {
+        if (!contract.Live || contract.Targets.Any(t => t.State == WGVgTargetState.Pending))
+            return;
+
+        Close(contract, WGVgCloseReason.Gone);
+        Notify(contract.Client, Loc.GetString("wg-vg-contracts-notify-targets-gone", ("id", contract.Id)));
+        PushAll();
+    }
+
+    /// <summary>The body a signed cull is on has died. How it died is not asked.</summary>
+    private void OnQuarryState(Entity<WGVgContractQuarryComponent> ent, ref MobStateChangedEvent args)
+    {
+        if (args.NewMobState == MobState.Dead)
+            QuarryEnded(ent, dead: true);
+    }
+
+    /// <summary>A living body torn apart has died, though it never lay dead. A corpse torn apart died before.</summary>
+    private void OnQuarryGibbed(Entity<WGVgContractQuarryComponent> ent, ref BeingGibbedEvent args)
+    {
+        if (!_mobState.IsDead(ent))
+            QuarryEnded(ent, dead: true);
+    }
+
+    /// <summary>
+    /// A body that is deleted without having died, as a long cryo sleep deletes one, has left the sector. Nobody
+    /// killed it, so it leaves the list. One that goes with its whole map is left to the next look.
+    /// </summary>
+    private void OnQuarryTerminating(Entity<WGVgContractQuarryComponent> ent, ref EntityTerminatingEvent args)
+    {
+        if (!LostWithItsMap(ent))
+            QuarryEnded(ent, dead: false);
+    }
+
+    /// <summary>Settles every signed cull on a body: done if it died, off the list if it only left.</summary>
+    private void QuarryEnded(EntityUid body, bool dead)
+    {
+        foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Active && c.Kind == WGVgContractKind.Cull).ToList())
+        {
+            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Body == body).ToList())
+            {
+                if (dead)
+                    TargetDone(contract, target);
+                else
+                    TargetGone(contract, target);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether something is being deleted along with the map it is on. Nothing is settled then, so no money moves
+    /// while a server shuts down. In play the next look finds it gone.
+    /// </summary>
+    private bool LostWithItsMap(EntityUid uid)
+    {
+        return Transform(uid).MapUid is not { } map || TerminatingOrDeleted(map);
+    }
+
+    /// <summary>
+    /// A person to bring in is done once alive on Central, having been away from it since the signing. Who brought
+    /// them is not asked. Someone who never left has not arrived.
+    /// </summary>
+    private void CheckExtraction(WGVgContract contract, WGVgTarget target, WGContractHolder person)
+    {
+        if (Body(person) is not { } body)
+            return;
+
+        if (!OnCentral(body))
+        {
+            target.Away = true;
+            return;
+        }
+
+        if (target.Away && !_mobState.IsDead(body))
+            TargetDone(contract, target);
+    }
+
+    /// <summary>Whether something stands on one of Caelestinus Central's own grids. A ship docked there is not Central.</summary>
+    public bool OnCentral(EntityUid uid)
+    {
+        if (Transform(uid).GridUid is not { } grid)
+            return false;
+
+        if (IsCentral(grid))
+            return true;
+
+        return _station.GetOwningStation(grid) is { } station && TryComp<StationDataComponent>(station, out var data)
+            && data.Grids.Any(IsCentral);
+    }
+
+    private bool IsCentral(EntityUid grid)
+    {
+        return TryComp<WGTradeStationComponent>(grid, out var station) && station.Id == Central;
+    }
+
+    /// <summary>
+    /// Follows one ship on a hull contract. Returns whether it still needs its mark. A ship is a wreck once it has
+    /// lain undocked with no powered helm for <see cref="WreckTime"/>, having had a powered helm since the signing.
+    /// The game looks at each helm once a minute. Time in dock is not counted, and the clock starts over after it.
+    /// </summary>
+    private bool CheckHull(WGVgContract contract, WGVgTarget target, TimeSpan now)
+    {
+        if (target.Ship is not { } ship || TerminatingOrDeleted(ship))
+        {
+            TargetDone(contract, target);
+            return false;
+        }
+
+        if (!TryComp<ShipActivityComponent>(ship, out var activity))
+            return true;
+
+        if (!activity.InactiveLastCheck)
+        {
+            target.SeenActive = true;
+            target.DarkSince = null;
+            return true;
+        }
+
+        if (_docking.GetDocks(ship).Any(dock => dock.Comp.Docked))
+        {
+            target.DarkSince = null;
+            return true;
+        }
+
+        target.DarkSince ??= now;
+        if (!target.SeenActive || now - target.DarkSince < WreckTime)
+            return true;
+
+        TargetDone(contract, target);
+        return false;
+    }
+
+    /// <summary>
+    /// A listed ship is being deleted: shot apart, broken up, or cleared away. It is gone, and how is not asked. A
+    /// sold ship left the list at its sale.
+    /// </summary>
+    private void OnHullTerminating(Entity<WGVgContractHullComponent> ent, ref EntityTerminatingEvent args)
+    {
+        if (LostWithItsMap(ent))
+            return;
+
+        foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Active && c.Kind == WGVgContractKind.Hull).ToList())
+        {
+            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Ship == ent.Owner).ToList())
+            {
+                TargetDone(contract, target);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A sold ship leaves every list at its sale, signed for or not, and is never paid for. The yard takes the hull
+    /// apart over the ticks that follow, and that end is no loss in the sector.
+    /// </summary>
+    private void OnShipSold(ref ShipSoldEvent ev)
+    {
+        var ship = ev.Shuttle;
+        foreach (var contract in _contracts.Values.Where(c => c.Live && c.Kind == WGVgContractKind.Hull).ToList())
+        {
+            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Ship == ship).ToList())
+            {
+                TargetGone(contract, target);
+            }
+
+            if (contract.Status == WGVgContractStatus.Open)
+                CloseIfNoShipIsLeft(contract);
+        }
+    }
+}
