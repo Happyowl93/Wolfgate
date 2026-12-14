@@ -63,14 +63,18 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         args.ModifySpeed(0.85f);
     }
 
-    /// <summary>A large body slows down sooner and harder as it goes hungry or thirsty.</summary>
+    /// <summary>
+    /// A large body is slower everywhere, and slows down sooner and harder as it goes hungry or thirsty. A powered suit
+    /// doesn't make up for it: speed is what a large body trades for its toughness.
+    /// </summary>
     private void OnSpeed(EntityUid uid, BodyRigShapeComponent component, RefreshMovementSpeedModifiersEvent args)
     {
         if (!MovementEnabled || component.Metrics.Growth <= 0f)
             return;
 
         var (hunger, thirst) = Appetite(uid);
-        var speed = (hunger > 0 ? component.Metrics.HungerSpeed(hunger > 1) : 1f)
+        var speed = component.Metrics.Speed
+            * (hunger > 0 ? component.Metrics.HungerSpeed(hunger > 1) : 1f)
             * (thirst > 0 ? component.Metrics.HungerSpeed(thirst > 1) : 1f);
         if (speed < 1f)
             args.ModifySpeed(speed);

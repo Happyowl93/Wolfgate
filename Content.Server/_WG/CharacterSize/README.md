@@ -32,7 +32,7 @@ tile that leads indoors; crawling skips it. Height never slows walking, standing
 Open ground, exterior plating and space carry no additional height cost.
 
 Above 100% mass the large-body trade-offs scale with Growth, which runs from 0 at normal mass to 1 at the
-largest frame (200% on both sliders). Food and water reach 150%, tank air and jetpack fuel 120%, stamina
+largest frame (200% on both sliders). A large body is up to 10% slower everywhere, powered suit or not. Food and water reach 150%, tank air and jetpack fuel 120%, stamina
 +20% and the equipment slowdown discount 30%. Hunger and thirst slow a large body up to 10% more while
 peckish or thirsty and up to 20% more once starving or parched. CharacterSizeSystem.Toughness scales the
 Wolfmed trauma threshold, blood volume and limb damage thresholds by 1 + 0.3 x (hit radius / species

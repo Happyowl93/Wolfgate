@@ -90,6 +90,9 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Fraction of each worn or held item's normal slowdown.</summary>
     public float Burden => MassDelta < 0f ? 1f - MassDelta : 1f - Growth * 0.3f;
 
+    /// <summary>Walking and running speed everywhere. A large body loses at most a tenth; a small one keeps its pace.</summary>
+    public float Speed => 1f - Growth * 0.1f;
+
     /// <summary>Speed while peckish or thirsty, or while starving or parched, on top of the usual slowdown.</summary>
     public float HungerSpeed(bool severe) => 1f - Growth * (severe ? 0.2f : 0.1f);
 

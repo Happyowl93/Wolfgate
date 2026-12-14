@@ -273,16 +273,20 @@ public sealed class CharacterSizeTest : InteractionTest
     }
 
     [Test]
-    public async Task LargeBodySlowsWhenHungry()
+    public async Task LargeBodyIsSlowerAndSlowsMoreWhenHungry()
     {
         var fed = 0f;
         await Server.WaitAssertion(() =>
         {
+            var movement = SEntMan.System<MovementSpeedModifierSystem>();
+            movement.RefreshMovementSpeedModifiers(SPlayer);
+            var usual = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
                 profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
-            SEntMan.System<MovementSpeedModifierSystem>().RefreshMovementSpeedModifiers(SPlayer);
+            movement.RefreshMovementSpeedModifiers(SPlayer);
             fed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
+            Assert.That(fed, Is.EqualTo(usual * 0.9f).Within(0.01f));
             var hunger = SEntMan.GetComponent<HungerComponent>(SPlayer);
             SEntMan.System<HungerSystem>().SetHunger(SPlayer, hunger.Thresholds[HungerThreshold.Peckish] - 1f, hunger);
         });

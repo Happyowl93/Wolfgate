@@ -155,20 +155,23 @@ public sealed class CharacterSizeTest
         Assert.That(giant.Mass, Is.InRange(2.9f, 3f));
         Assert.That(giant.Growth, Is.EqualTo(1f));
         Assert.That(giant.Agility, Is.InRange(0.9f, 1f));
+        Assert.That(giant.Speed, Is.EqualTo(0.9f).Within(0.0001f));
         Assert.That(giant.Effort, Is.InRange(1f, 1.6f));
         Assert.That(giant.DoorPause(false), Is.EqualTo(0.15f));
         Assert.That((giant with { Height = 1 }).DoorPause(false), Is.Zero);
         Assert.That(BodyMeasurements.Standard.Scale(float.NaN, 0), Is.EqualTo(CharacterSizeMetrics.Standard));
     }
 
-    [TestCase(0.8f, 0f, 0.875f, 0.875f, 1f, 1f)]
-    [TestCase(1f, 0f, 1f, 1f, 1f, 1f)]
-    [TestCase(1.4f, 0.6f, 1.3f, 1.12f, 0.94f, 0.88f)]
-    [TestCase(2f, 1f, 1.5f, 1.2f, 0.9f, 0.8f)]
-    public void UpkeepGrowsToTheLargestFrame(float scale, float growth, float appetite, float air, float peckish, float starving)
+    [TestCase(0.8f, 0f, 1f, 0.875f, 0.875f, 1f, 1f)]
+    [TestCase(1f, 0f, 1f, 1f, 1f, 1f, 1f)]
+    [TestCase(1.4f, 0.6f, 0.94f, 1.3f, 1.12f, 0.94f, 0.88f)]
+    [TestCase(2f, 1f, 0.9f, 1.5f, 1.2f, 0.9f, 0.8f)]
+    public void CostsGrowToTheLargestFrame(float scale, float growth, float pace, float appetite, float air, float peckish,
+        float starving)
     {
         var metrics = BodyMeasurements.Standard.Scale(scale, scale);
         Assert.That(metrics.Growth, Is.EqualTo(growth).Within(0.0001f));
+        Assert.That(metrics.Speed, Is.EqualTo(pace).Within(0.0001f));
         Assert.That(metrics.Appetite, Is.EqualTo(appetite).Within(0.0001f));
         Assert.That(metrics.Needs, Is.EqualTo(air).Within(0.0001f));
         Assert.That(metrics.HungerSpeed(false), Is.EqualTo(peckish).Within(0.0001f));

@@ -127,6 +127,8 @@ public sealed partial class BodyRigShapeSystem
             Add("agility", Percent(metrics.Agility), High(metrics.Agility, 1));
             Add("effort", Percent(metrics.Effort), Low(metrics.Effort, 1));
             Add("footfall", Percent(metrics.Footfall), Low(metrics.Footfall, 1));
+            if (metrics.Speed < 1f)
+                Add("pace", Percent(metrics.Speed), BodyRigStatTone.Worse);
             var hungry = metrics.HungerSpeed(true);
             if (hungry < 1f)
                 Add("hunger", Percent(hungry), BodyRigStatTone.Worse);

@@ -112,7 +112,7 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             var weightless = speed.WeightlessAcceleration;
             var crate = SEntMan.SpawnAttachedTo("CrateGenericSteel", SEntMan.GetCoordinates(TargetCoords));
             Assert.That(SEntMan.System<PullingSystem>().TryStartPull(SPlayer, crate), Is.True);
-            var walk = speed.CurrentWalkSpeed;
+            var sized = speed.CurrentWalkSpeed;
             var config = Server.CfgMan;
             var movement = config.GetCVar(CharacterSizeCVars.Movement);
             var handling = config.GetCVar(CharacterSizeCVars.Handling);
@@ -121,6 +121,8 @@ public sealed class CharacterSizeReviewTest : InteractionTest
                 config.SetCVar(CharacterSizeCVars.Movement, false);
                 Assert.That(speed.Acceleration, Is.GreaterThan(acceleration));
                 Assert.That(speed.WeightlessAcceleration, Is.GreaterThan(weightless));
+                Assert.That(speed.CurrentWalkSpeed, Is.GreaterThan(sized));
+                var walk = speed.CurrentWalkSpeed;
                 config.SetCVar(CharacterSizeCVars.Handling, false);
                 Assert.That(speed.CurrentWalkSpeed, Is.LessThan(walk));
             }
