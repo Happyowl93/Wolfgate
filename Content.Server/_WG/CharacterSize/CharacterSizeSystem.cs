@@ -32,6 +32,7 @@ public sealed partial class CharacterSizeSystem : EntitySystem
         InitializeDigestion();
         InitializeRides();
         InitializeLandings();
+        InitializeToughness();
         SubscribeLocalEvent<HumanoidAppearanceComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<HumanoidAppearanceComponent, SizeCopiedEvent>(OnCopied);
     }
@@ -105,6 +106,7 @@ public sealed partial class CharacterSizeSystem : EntitySystem
                 FitStomachs(uid, metrics.Stomach);
 
             SetFixtures((uid, shape), metrics);
+            FitToughness((uid, shape), metrics);
             _shape.SetSize((uid, shape), metrics);
         }
 

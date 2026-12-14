@@ -40,8 +40,8 @@ public sealed partial class BodyRigShapeSystem
     private const float UsualRadius = 0.35f;
 
     /// <summary>
-    /// What is left of each limb's toughness: 1, or less where all of a body's limbs together would take more than a
-    /// human's.
+    /// What is left of each limb's toughness: 1, or less where a body's arms, hands, legs and feet together would take
+    /// more than a human's.
     /// </summary>
     public float LimbShare(BodyRigData rig)
     {
@@ -49,10 +49,12 @@ public sealed partial class BodyRigShapeSystem
         var own = 0f;
         foreach (var (type, side) in HumanLimbs.Keys)
         {
-            var stock = Stock(type, side);
-            if (type is not (BodyPartType.Tail or BodyPartType.Segment))
-                human += stock;
+            // A human has no tail or segment to compare them with, so they don't weaken the other limbs.
+            if (type is BodyPartType.Tail or BodyPartType.Segment)
+                continue;
 
+            var stock = Stock(type, side);
+            human += stock;
             foreach (var part in BodyRigRules.Limbs(rig, type, side))
             {
                 own += stock * BodyRigSize.Toughness(rig.Parts[part]);
@@ -94,8 +96,9 @@ public sealed partial class BodyRigShapeSystem
         if (rig == null)
             return stats;
 
+        var (own, _) = SpeciesFixture(species);
         AddBody(stats, rig, shaped);
-        AddLimbs(stats, rig, shaped);
+        AddLimbs(stats, rig, shaped, shaped ? CharacterSizeMetrics.Toughness(metrics.Radius(own), own) : 1f);
         return stats;
     }
 
@@ -109,6 +112,8 @@ public sealed partial class BodyRigShapeSystem
         Add("height", metrics.Centimetres, tone);
         if (density > 0)
             Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
+        var toughness = CharacterSizeMetrics.Toughness(metrics.Radius(own), own);
+        Add("toughness", Percent(toughness), High(toughness, 1f));
         Add("stamina", Percent(metrics.Stamina), High(metrics.Stamina, 1f));
         Add("stomach", Percent(metrics.Stomach), High(metrics.Stomach, 1f));
         Add("footprint", Percent(metrics.Footprint), metrics.Footprint == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
@@ -122,19 +127,18 @@ public sealed partial class BodyRigShapeSystem
             Add("agility", Percent(metrics.Agility), High(metrics.Agility, 1));
             Add("effort", Percent(metrics.Effort), Low(metrics.Effort, 1));
             Add("footfall", Percent(metrics.Footfall), Low(metrics.Footfall, 1));
+            var hungry = metrics.HungerSpeed(true);
+            if (hungry < 1f)
+                Add("hunger", Percent(hungry), BodyRigStatTone.Worse);
         }
 
         if (_cfg.GetCVar(CharacterSizeCVars.Clearance))
         {
-            if (metrics.HeadroomPenalty > 0f)
-                Add("indoor-speed", Percent(metrics.IndoorSpeed), BodyRigStatTone.Worse);
             if (metrics.TooTallForLocker && !metrics.NeedsRoomyLocker)
                 Add("short-locker", 0, BodyRigStatTone.Worse);
-            var squeeze = metrics.Squeeze(false);
-            if (squeeze > 0)
-                Add("squeeze", squeeze, BodyRigStatTone.Worse);
-            if (metrics.SeatDelay > 0f)
-                Add("seat", metrics.SeatDelay, BodyRigStatTone.Worse);
+            var door = metrics.DoorPause(false);
+            if (door > 0)
+                Add("squeeze", door, BodyRigStatTone.Worse);
             if (!metrics.FitsVent)
                 Add("vent", 0, BodyRigStatTone.Worse);
             if (metrics.NeedsRoomyLocker)
@@ -143,7 +147,7 @@ public sealed partial class BodyRigShapeSystem
 
         Add("target", target, Low(target, 100));
         Add("weight", Percent(size), size == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
-        Add("food", Percent(metrics.Needs), Low(size, 1f));
+        Add("food", Percent(metrics.Appetite), Low(metrics.Appetite, 1f));
         var air = Math.Max(1f, metrics.Needs);
         Add("air", Percent(air), Low(air, 1f));
         Add("burden", Percent(metrics.Burden), Low(metrics.Burden, 1f));
@@ -199,7 +203,8 @@ public sealed partial class BodyRigShapeSystem
         }
     }
 
-    private void AddLimbs(List<BodyRigStat> stats, BodyRigData rig, bool shaped)
+    /// <param name="size">The body's size toughness, which every limb is multiplied by.</param>
+    private void AddLimbs(List<BodyRigStat> stats, BodyRigData rig, bool shaped, float size)
     {
         var share = shaped ? LimbShare(rig) : 1f;
         if (share < 1f)
@@ -214,8 +219,8 @@ public sealed partial class BodyRigShapeSystem
             var bare = BodyRigSize.Protects(part, armor) is { Length: 0 };
             stats.Add(new BodyRigStat(BodyRigStatGroup.Limbs,
                 bare ? "limb-bare" : "limb",
-                bare ? BodyRigStatTone.Worse : High(own * share, 1f),
-                Percent(own * share),
+                bare ? BodyRigStatTone.Worse : High(own * share * size, 1f),
+                Percent(own * share * size),
                 Percent(MathF.Sqrt(own)),
                 part.Name));
         }

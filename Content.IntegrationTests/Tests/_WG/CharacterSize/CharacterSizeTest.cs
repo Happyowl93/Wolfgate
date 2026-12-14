@@ -7,6 +7,7 @@ using Content.Server._WG.CharacterSize;
 using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Server.Carrying;
+using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -18,7 +19,12 @@ using Content.Shared.Slippery;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.RMCCore.Storage;
+using Content.Shared._WG.Wolfmed.Body;
 using Content.Shared.Humanoid;
+using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Preferences;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
@@ -162,21 +168,18 @@ public sealed class CharacterSizeTest : InteractionTest
     }
 
     [Test]
-    public async Task LargeBodyFitsSuitsAndKeepsFootwearModifiers()
+    public async Task LargeBodyKeepsFootwearAndCargoModifiers()
     {
         await Server.WaitAssertion(() =>
         {
             var system = SEntMan.System<SharedCharacterSizeSystem>();
             var suit = SEntMan.SpawnAttachedTo("ClothingOuterHardsuitBasic", SEntMan.GetCoordinates(TargetCoords));
             var ordinary = AudioParams.Default.WithVolume(-10f).WithPitchScale(1.2f);
-            Assert.That(system.SuitDelay(SPlayer, suit, TimeSpan.Zero), Is.EqualTo(TimeSpan.Zero));
             Assert.That(system.Footstep(SPlayer, ordinary), Is.EqualTo(ordinary));
 
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
                 profile.WithCharacterAppearance(profile.Appearance.WithWidth(1.2f).WithHeight(1.2f)));
-            Assert.That(system.SuitDelay(SPlayer, suit, TimeSpan.Zero), Is.GreaterThan(TimeSpan.Zero));
-            Assert.That(system.SuitDelay(SPlayer, SPlayer, TimeSpan.Zero), Is.EqualTo(TimeSpan.Zero));
             var cargo = system.Drag(SPlayer, suit, 0.6f, 0.95f);
             Assert.That(cargo.Walk, Is.InRange(0.61f, 1f));
             Assert.That(cargo.Sprint, Is.InRange(0.96f, 1f));
@@ -230,16 +233,64 @@ public sealed class CharacterSizeTest : InteractionTest
             var shape = SEntMan.EnsureComponent<BodyRigShapeComponent>(SPlayer);
             SEntMan.System<BodyRigShapeSystem>().SetSize((SPlayer, shape), new CharacterSizeMetrics(3, 3, 2, 1.5f));
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var system = SEntMan.System<SharedCharacterSizeSystem>();
-            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("Chair", coords)), Is.Positive);
-            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("WGReinforcedChair", coords)), Is.Zero);
-            Assert.That(system.SeatDelay(SPlayer, SEntMan.SpawnAttachedTo("MedicalBed", coords)), Is.Zero);
             foreach (var id in new[] { "ClosetSteelBase", "WGOversizedLocker" })
             {
                 var attempt = new RMCInsertIntoEntityStorageAttemptEvent(SEntMan.SpawnAttachedTo(id, coords));
                 SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref attempt);
                 Assert.That(attempt.Cancelled, Is.EqualTo(id == "ClosetSteelBase"), id);
             }
+        });
+    }
+
+    [Test]
+    public async Task LargeBodyIsTougherAndGrowsBackOnReset()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var arm = SEntMan.System<SharedBodySystem>().GetBodyChildren(SPlayer)
+                .First(part => part.Component.PartType == BodyPartType.Arm).Id;
+            var limb = SEntMan.GetComponent<WolfmedBodyPartComponent>(arm);
+            var blood = SEntMan.GetComponent<BloodstreamComponent>(SPlayer);
+            var bloodstream = SEntMan.System<BloodstreamSystem>();
+            var limbMax = limb.MaxDamage;
+            var bloodMax = blood.BloodMaxVolume;
+            var level = bloodstream.GetBloodLevelPercentage(SPlayer, blood);
+
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var system = SEntMan.System<SharedHumanoidAppearanceSystem>();
+            system.LoadProfile(SPlayer, profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
+            var toughness = SEntMan.System<BodyRigShapeSystem>().Toughness(SPlayer);
+            Assert.That(toughness, Is.EqualTo(1.2571f).Within(0.001f));
+            Assert.That(blood.BloodMaxVolume.Float(), Is.EqualTo(bloodMax.Float() * toughness).Within(0.1f));
+            Assert.That(bloodstream.GetBloodLevelPercentage(SPlayer, blood), Is.EqualTo(level).Within(0.01f));
+            Assert.That(limb.MaxDamage.Float(), Is.EqualTo(limbMax.Float() * toughness).Within(0.1f));
+
+            system.LoadProfile(SPlayer, profile);
+            Assert.That(SEntMan.System<BodyRigShapeSystem>().Toughness(SPlayer), Is.EqualTo(1f));
+            Assert.That(blood.BloodMaxVolume, Is.EqualTo(bloodMax));
+            Assert.That(limb.MaxDamage.Float(), Is.EqualTo(limbMax.Float()).Within(0.1f));
+        });
+    }
+
+    [Test]
+    public async Task LargeBodySlowsWhenHungry()
+    {
+        var fed = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
+                profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
+            SEntMan.System<MovementSpeedModifierSystem>().RefreshMovementSpeedModifiers(SPlayer);
+            fed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
+            var hunger = SEntMan.GetComponent<HungerComponent>(SPlayer);
+            SEntMan.System<HungerSystem>().SetHunger(SPlayer, hunger.Thresholds[HungerThreshold.Peckish] - 1f, hunger);
+        });
+        await RunTicks(120);
+        await Server.WaitAssertion(() =>
+        {
+            var speed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
+            Assert.That(speed, Is.EqualTo(fed * 0.9f).Within(0.01f));
         });
     }
 }

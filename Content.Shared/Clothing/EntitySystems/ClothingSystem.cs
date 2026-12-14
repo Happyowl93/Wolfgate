@@ -31,7 +31,6 @@ public abstract partial class ClothingSystem : EntitySystem
         SubscribeLocalEvent<ClothingComponent, GotUnequippedEvent>(OnGotUnequipped);
 
         SubscribeLocalEvent<ClothingComponent, ClothingEquipDoAfterEvent>(OnEquipDoAfter);
-        SubscribeLocalEvent<ClothingComponent, WGQuickSwapEvent>(OnQuickSwap); // WOLFGATE(CharacterSize): finish a delayed replacement with the old item still worn
         SubscribeLocalEvent<ClothingComponent, ClothingUnequipDoAfterEvent>(OnUnequipDoAfter);
 
         SubscribeLocalEvent<ClothingComponent, BeforeItemStrippedEvent>(OnItemStripped);
@@ -66,11 +65,6 @@ public abstract partial class ClothingSystem : EntitySystem
                 // Item in slot has to be quick equipable as well
                 if (TryComp(slotEntity, out ClothingComponent? item) && !item.QuickEquip)
                     continue;
-
-                // WOLFGATE(CharacterSize) START: wait for a suit swap before removing the old garment
-                if (DelayQuickSwap(userEnt, toEquipEnt, slotDef.Name, slotEntity.Value, item))
-                    return;
-                // WOLFGATE END
 
                 if (!_invSystem.TryUnequip(userEnt, slotDef.Name, true, inventory: userEnt, checkDoafter: true))
                     continue;

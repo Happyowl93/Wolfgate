@@ -117,7 +117,7 @@ public sealed partial class WGActivitySystem : EntitySystem
             sprinting = mover.Sprinting;
             weightless = _gravity.IsWeightless(uid);
             if (!weightless)
-                Exert(uid, sprinting);
+                Exert(uid);
         }
 
         var sample = WGActivityMath.Movement(moving, sprinting, weightless,

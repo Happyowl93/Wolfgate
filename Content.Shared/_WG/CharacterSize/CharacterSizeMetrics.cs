@@ -69,17 +69,35 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Estimated stature at a 1.8 metre baseline.</summary>
     public int Centimetres => (int) MathF.Round(180f * Height);
 
-    /// <summary>Food, water and propellant usage.</summary>
-    public float Needs => 1f + (Mass - 1f) * 0.5f;
+    /// <summary>Tank air and propellant usage. A large body uses at most a fifth more.</summary>
+    public float Needs => Mass < 1f ? 1f + (Mass - 1f) * 0.5f : 1f + Growth * 0.2f;
+
+    /// <summary>Food and water usage. A large body uses at most half as much again.</summary>
+    public float Appetite => Mass < 1f ? 1f + (Mass - 1f) * 0.5f : 1f + Growth * 0.5f;
 
     // Cap the new trade-offs at double mass, even for the largest custom bodies.
     private float MassDelta => Math.Min(Mass, 2f) - 1f;
 
+    /// <summary>Mass of a stock body at 200% height and width.</summary>
+    private const float LargestMass = 8f / 3f;
+
+    /// <summary>Progress from the species baseline to the largest stock frame, from 0 to 1.</summary>
+    public float Growth => Math.Clamp((Mass - 1f) / (LargestMass - 1f), 0f, 1f);
+
     /// <summary>Stamina capacity relative to the species and its other modifiers.</summary>
-    public float Stamina => 1f + MassDelta * 0.1f;
+    public float Stamina => MassDelta < 0f ? 1f + MassDelta * 0.1f : 1f + Growth * 0.2f;
 
     /// <summary>Fraction of each worn or held item's normal slowdown.</summary>
-    public float Burden => 1f - MassDelta * (MassDelta < 0f ? 1f : 0.15f);
+    public float Burden => MassDelta < 0f ? 1f - MassDelta : 1f - Growth * 0.3f;
+
+    /// <summary>Speed while peckish or thirsty, or while starving or parched, on top of the usual slowdown.</summary>
+    public float HungerSpeed(bool severe) => 1f - Growth * (severe ? 0.2f : 0.1f);
+
+    /// <summary>Trauma, blood and limb toughness for a body hit in a circle wider than its species'.</summary>
+    public static float Toughness(float hit, float species)
+    {
+        return species > 0f && hit > species ? 1f + 0.3f * (hit / species - 1f) : 1f;
+    }
 
     /// <summary>Stomach volume changes by at most ten percent down or twenty percent up.</summary>
     public float Stomach => 1f + MassDelta * 0.2f;
@@ -121,31 +139,20 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     // Leave ordinary variation alone, then interpolate continuously to the extremes.
     private float Load => Math.Clamp(Bulk - Math.Clamp(Bulk, 0.85f, 1.2f), -0.5f, 1.8f);
 
-    /// <summary>Acceleration and braking, including in zero gravity.</summary>
-    public float Agility => 1f - Load * (Load < 0 ? 0.3f : 0.14f);
+    /// <summary>Acceleration and braking, including in zero gravity. A large body loses at most a tenth.</summary>
+    public float Agility => 1f - Load * (Load < 0 ? 0.3f : 0.055f);
 
-    /// <summary>Time spent climbing, standing and changing into bulky gear.</summary>
+    /// <summary>Time spent climbing and entering vents.</summary>
     public float Effort => 1f + Load * (Load < 0 ? 0.4f : 0.3f);
 
     /// <summary>Relative footstep amplitude before footwear and terrain.</summary>
     public float Footfall => 1f + Load * (Load < 0 ? 0.7f : 0.33f);
 
-    /// <summary>Time needed to settle into an ordinary seat.</summary>
-    public float SeatDelay => Category switch
-    {
-        SizeCategory.Huge => 0.35f,
-        SizeCategory.Massive => 0.75f,
-        _ => 0f,
-    };
-
     /// <summary>Whether the body can enter a vent it already has access to.</summary>
     public bool FitsVent => Width < 1.4f;
 
-    /// <summary>Extra effort under a ceiling starts above 216 cm and caps at 360 cm.</summary>
+    /// <summary>Lost headroom under a ceiling, from 216 cm up to 360 cm. Affects rest, balance and lockers, not speed.</summary>
     public float HeadroomPenalty => Math.Clamp((Height - 1.2f) / 0.8f, 0f, 1f);
-
-    /// <summary>Fraction of ordinary movement speed under a ceiling.</summary>
-    public float IndoorSpeed => 1f - 0.12f * HeadroomPenalty;
 
     /// <summary>Whether a standard indoor locker is too short.</summary>
     public bool TooTallForLocker => Height >= 1.6f;
@@ -153,12 +160,8 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Tall, narrow bodies lose up to eight percentage points of shove resistance.</summary>
     public float Imbalance => 0.08f * Math.Min(HeadroomPenalty, Math.Clamp((Height - Width) / 0.4f, 0f, 1f));
 
-    /// <summary>Extra doorway time. Ducking clears height and a double door clears width.</summary>
-    public float Squeeze(bool prone, bool doubleDoor = false)
-    {
-        var clearance = Math.Max(doubleDoor ? 0f : Width, prone ? 0f : Height);
-        return clearance >= 1.8f ? 0.75f : clearance >= 1.4f ? 0.35f : 0f;
-    }
+    /// <summary>Seconds added per doorway tile. Only a body standing 324 cm or taller pauses.</summary>
+    public float DoorPause(bool prone) => !prone && Height >= 1.8f ? 0.15f : 0f;
 
     /// <summary>Whether an ordinary locker is too small even when empty.</summary>
     public bool NeedsRoomyLocker => Category >= SizeCategory.Huge;

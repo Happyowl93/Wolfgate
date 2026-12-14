@@ -26,22 +26,28 @@ player ends the ride or falls. Movement slows by 15%. WGBorgRescueClientSystem d
 piggyback, or on the carrier's shoulders at a height ratio of at least 1.5.
 
 WGEnclosureSystem checks enclosed decks and planetary roof tiles for the clearance setting.
-Above 120% standing height, indoor speed, floor pickup time, standing effort, ordinary bed recovery
-and balance change with stature. Runners hit low lintels from 140% height and indoor lockers need
-more room from 160%. Double doors clear width only. The Stoop indoors verb trades speed for headroom.
+Above 120% standing height, ordinary bed recovery and balance change with stature, and indoor lockers
+need more room from 160%. From 180% measured height a standing body pauses 0.15 s on each open doorway
+tile that leads indoors; crawling skips it. Height never slows walking, standing up or picking things up.
 Open ground, exterior plating and space carry no additional height cost.
+
+Above 100% mass the large-body trade-offs scale with Growth, which runs from 0 at normal mass to 1 at the
+largest frame (200% on both sliders). Food and water reach 150%, tank air and jetpack fuel 120%, stamina
++20% and the equipment slowdown discount 30%. Hunger and thirst slow a large body up to 10% more while
+peckish or thirsty and up to 20% more once starving or parched. CharacterSizeSystem.Toughness scales the
+Wolfmed trauma threshold, blood volume and limb damage thresholds by 1 + 0.3 x (hit radius / species
+radius - 1), about 1.26 at 200%. Small bodies keep their existing trade-offs.
 
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
 targeting. Decoration contributes 40% of its additional area up to the solid body area. Solid spans govern
 clearance. CharacterSizeSystem.Fit adjusts species mass and retains normal door collisions. The existing
 wind, crowd, glass table and carrying systems read the resulting mass directly. SharedCharacterSizeSystem
-handles movement and clearance, and WGActivitySystem samples exertion once per second.
+handles movement and clearance, and WGActivitySystem samples exertion (wading and carrying) once per second.
 Pulling and haul frames share WgDragModifiers. Cargo uses its existing speed penalty relative to the
 hauler's size, while dragging a person compares their actual masses. Powered suits help with heavy loads.
 
-Stamina capacity, equipment slowdown, object positioning, slip speed and personal fall damage use the
-same capped mass difference. Bonuses stop at twice normal mass. Equipment still uses its existing speed
-penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates
+Object positioning, slip speed and personal fall damage use the capped mass difference and stop at twice
+normal mass. Equipment still uses its existing speed penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates
 slip and fall effects, and handling gates positioning of pulled objects.
 
 Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.shape_stats` controls fitting.
@@ -55,6 +61,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 
 ### Server
 
+- [`Content.Server/_WG/CharacterSize/BloodstreamSystem.Size.cs`](BloodstreamSystem.Size.cs)
 - [`Content.Server/_WG/CharacterSize/CarryingSystem.Size.cs`](CarryingSystem.Size.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeCommand.cs`](CharacterSizeCommand.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.cs`](CharacterSizeSystem.cs)
@@ -62,6 +69,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Furniture.cs`](CharacterSizeSystem.Furniture.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Landings.cs`](CharacterSizeSystem.Landings.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Rides.cs`](CharacterSizeSystem.Rides.cs)
+- [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Toughness.cs`](CharacterSizeSystem.Toughness.cs)
 - [`Content.Server/_WG/CharacterSize/WGActivitySystem.Size.cs`](WGActivitySystem.Size.cs)
 
 ### Shared
@@ -70,13 +78,11 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Shared/_WG/CharacterSize/CharacterScale.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterScale.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs)
-- [`Content.Shared/_WG/CharacterSize/ClothingSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/ClothingSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs)
-- [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Pickup.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Pickup.cs)
 - [`Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs`](../../../Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs)
 
 ### Integration tests
@@ -127,13 +133,8 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - scale the jolt for each unrestrained passenger
   - cap the adjusted jolt
   - apply the same response below the knockdown threshold
-- [`Content.Shared/_White/Standing/SharedLayingDownSystem.cs`](../../../Content.Shared/_White/Standing/SharedLayingDownSystem.cs): account for bulk and indoor headroom when standing
 - [`Content.Shared/Buckle/SharedBuckleSystem.Buckle.cs`](../../../Content.Shared/Buckle/SharedBuckleSystem.Buckle.cs): check the destination before releasing the occupied seat
-- [`Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs`](../../../Content.Shared/Buckle/SharedBuckleSystem.Interaction.cs): use the seat fitting delay for voluntary buckling
 - [`Content.Shared/Climbing/Systems/ClimbSystem.cs`](../../../Content.Shared/Climbing/Systems/ClimbSystem.cs): scale the climb without changing the obstacle
-- [`Content.Shared/Clothing/EntitySystems/ClothingSystem.cs`](../../../Content.Shared/Clothing/EntitySystems/ClothingSystem.cs)
-  - finish a delayed replacement with the old item still worn
-  - wait for a suit swap before removing the old garment
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - cap exertion after stamina modifiers
   - exertion must leave a reserve even when a trait amplifies the cost
@@ -145,23 +146,15 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - compare the two standing heights
   - clear stale scaling
   - copy the fitted measurements alongside the appearance
-- [`Content.Shared/Inventory/InventorySystem.Equip.cs`](../../../Content.Shared/Inventory/InventorySystem.Equip.cs)
-  - include the time to fit a pressure suit during player actions
-  - use the adjusted clothing.EquipDelay
-- [`Content.Shared/Item/SharedItemSystem.cs`](../../../Content.Shared/Item/SharedItemSystem.cs)
-  - tall characters bend to pick items up from indoor floors
-  - apply the same floor pickup delay from the context menu
 - [`Content.Shared/Movement/Pulling/Systems/PullingSystem.cs`](../../../Content.Shared/Movement/Pulling/Systems/PullingSystem.cs): share drag modifiers with haul frames
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
-  - check indoor headroom and doorway clearance
+  - pause the tallest bodies in doorways
   - scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): custom rigs use their own frame
 - [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration
 - [`Content.Shared/Standing/StandingStateSystem.cs`](../../../Content.Shared/Standing/StandingStateSystem.cs): use the same size response for footsteps and body falls
-- [`Resources/Prototypes/Entities/Structures/Furniture/chairs.yml`](../../../Resources/Prototypes/Entities/Structures/Furniture/chairs.yml)
-  - ordinary seats take longer to settle into
-  - limit the load on wooden chairs
+- [`Resources/Prototypes/Entities/Structures/Furniture/chairs.yml`](../../../Resources/Prototypes/Entities/Structures/Furniture/chairs.yml): limit the load on wooden chairs
 - [`Resources/Prototypes/Guidebook/newplayer.yml`](../../../Resources/Prototypes/Guidebook/newplayer.yml): explain profile measurements and clearance
 
 <!-- WOLFGATE-GENERATED END -->

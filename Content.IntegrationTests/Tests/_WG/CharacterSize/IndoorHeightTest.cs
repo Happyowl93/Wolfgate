@@ -1,24 +1,20 @@
-using System.Linq;
 using System.Numerics;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.RMCCore.Storage;
 using Content.Shared._WG.Roofs;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
-using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._WG.CharacterSize;
 
-/// <summary>Indoor penalties follow actual roofs and hulls, including when a room opens to space.</summary>
+/// <summary>Indoor height costs follow actual roofs and hulls, and never touch movement speed away from doors.</summary>
 [TestFixture]
 public sealed class IndoorHeightTest
 {
@@ -60,7 +56,7 @@ public sealed class IndoorHeightTest
     }
 
     [Test]
-    public async Task RoofControlsEveryHeightCostAndStoopClearsDoubleDoors()
+    public async Task RoofControlsHeightCostsAndOnlyTheTallestPauseInDoors()
     {
         await using var pair = await PoolManager.GetServerClient();
         var map = await pair.CreateTestMap();
@@ -72,7 +68,6 @@ public sealed class IndoorHeightTest
             var roofs = entities.System<SharedRoofSystem>();
             var size = entities.System<SharedCharacterSizeSystem>();
             var shape = entities.System<BodyRigShapeSystem>();
-            var stamina = entities.System<StaminaSystem>();
             var tile = new Vector2i(0, 0);
             var coords = maps.GridTileToLocal(grid, grid.Comp, tile);
             entities.RemoveComponent<ImplicitRoofComponent>(grid);
@@ -84,10 +79,10 @@ public sealed class IndoorHeightTest
             var bed = entities.SpawnAttachedTo("Bed", coords);
             var locker = entities.SpawnAttachedTo("ClosetSteelBase", coords);
 
-            float Speed(bool sprint = false)
+            float Speed()
             {
                 var wish = Vector2.UnitX;
-                size.ApplyClearance(tall, xform, ref wish, sprint);
+                size.ApplyClearance(tall, xform, ref wish);
                 return wish.X;
             }
 
@@ -99,13 +94,11 @@ public sealed class IndoorHeightTest
             }
 
             Assert.That(Speed(), Is.EqualTo(1f));
-            Assert.That(size.StandEffort(tall), Is.EqualTo(1f));
             Assert.That(size.RestFactor(tall, bed), Is.EqualTo(1f));
             Assert.That(shape.ShoveResistance(normal, tall), Is.Zero);
             Assert.That(TooTall(), Is.False);
             roofs.SetRoof((grid, grid.Comp, roof), tile, true);
-            Assert.That(Speed(), Is.EqualTo(0.88f).Within(0.001f));
-            Assert.That(size.StandEffort(tall), Is.EqualTo(1.25f).Within(0.001f));
+            Assert.That(Speed(), Is.EqualTo(1f));
             Assert.That(size.RestFactor(tall, bed), Is.EqualTo(0.7f).Within(0.001f));
             Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo("WGOversizedBed", coords)), Is.EqualTo(1f));
             foreach (var id in new[] { "MedicalBed", "TgBedMedical", "TgBedMedicalEmergency", "NovaBedMedicalMedigun",
@@ -127,57 +120,41 @@ public sealed class IndoorHeightTest
             var transform = entities.System<SharedTransformSystem>();
             transform.SetWorldRotation(grid, Angle.FromDegrees(90));
             var rotated = Vector2.UnitY;
-            size.ApplyClearance(tall, xform, ref rotated, false);
+            size.ApplyClearance(tall, xform, ref rotated);
             Assert.That(rotated, Is.EqualTo(Vector2.UnitY));
             transform.SetWorldRotation(grid, Angle.Zero);
+            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 1.6f));
+            Assert.That(Speed(), Is.EqualTo(1f));
             shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 2));
-            var walk = Speed();
-            Assert.That(walk, Is.LessThan(0.88f));
-            Assert.That(stamina.GetStaminaDamage(tall), Is.Zero);
-            Assert.That(Speed(true), Is.LessThan(walk));
-            Speed(true);
-            Assert.That(stamina.GetStaminaDamage(tall), Is.EqualTo(3f));
-            entities.System<SharedVerbSystem>().GetLocalVerbs(tall, tall, typeof(AlternativeVerb))
-                .Single(v => v.Text == Loc.GetString("wg-size-stoop")).Act!.Invoke();
-            Assert.That(Speed(true), Is.EqualTo(0.85f).Within(0.001f));
+            Assert.That(Speed(), Is.EqualTo(1f / 1.15f).Within(0.001f));
             roofs.SetRoof((grid, grid.Comp, roof), tile, false);
-            Assert.That(Speed(true), Is.EqualTo(1f));
+            Assert.That(Speed(), Is.EqualTo(1f));
         });
         await pair.CleanReturnAsync();
     }
 
     [Test]
-    public async Task OnlyIndoorFloorPickupsWait()
+    public async Task TallBodiesPickUpIndoorsAtOnce()
     {
         await using var pair = await PoolManager.GetServerClient();
         var map = await pair.CreateTestMap();
         var entities = pair.Server.EntMan;
         var grid = map.Grid;
-        EntityUid user = default;
-        EntityUid pen = default;
         await pair.Server.WaitAssertion(() =>
         {
             entities.RemoveComponent<ImplicitRoofComponent>(grid);
             var roof = entities.EnsureComponent<RoofComponent>(grid);
-            var size = entities.System<SharedCharacterSizeSystem>();
             var tile = entities.System<SharedMapSystem>().TileIndicesFor(grid, grid.Comp, map.GridCoords);
-            user = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            entities.System<SharedRoofSystem>().SetRoof((grid, grid.Comp, roof), tile, true);
+            var user = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
             entities.System<BodyRigShapeSystem>().SetSize((user, entities.EnsureComponent<BodyRigShapeComponent>(user)),
                 new CharacterSizeMetrics(1, 1, 1, 2));
-            pen = entities.SpawnAttachedTo("Pen", map.GridCoords);
-            Assert.That(size.BendToPickup(user, pen), Is.False);
-            entities.System<SharedRoofSystem>().SetRoof((grid, grid.Comp, roof), tile, true);
-            var table = entities.SpawnEntity("Table", map.GridCoords);
-            Assert.That(size.BendToPickup(user, pen), Is.False);
-            entities.DeleteEntity(table);
+            var pen = entities.SpawnAttachedTo("Pen", map.GridCoords);
             var click = new InteractHandEvent(user, pen);
             entities.EventBus.RaiseLocalEvent(pen, click);
             Assert.That(click.Handled, Is.True);
-            Assert.That(entities.System<SharedHandsSystem>().IsHolding(user, pen), Is.False);
+            Assert.That(entities.System<SharedHandsSystem>().IsHolding(user, pen), Is.True);
         });
-        await pair.RunSeconds(0.5f);
-        await pair.Server.WaitAssertion(() =>
-            Assert.That(entities.System<SharedHandsSystem>().IsHolding(user, pen), Is.True));
         await pair.CleanReturnAsync();
     }
 }

@@ -1,5 +1,6 @@
 using Content.Shared._WG.CharacterSize;
 using Content.Shared.Body.Part;
+using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Robust.Shared.GameStates;
 
@@ -19,6 +20,16 @@ public sealed partial class BodyRigShapeComponent : Component
 
     /// <summary>Threshold before fitting, so later flat bonuses stay independent of body size.</summary>
     public float? BaseStamina;
+
+    /// <summary>Trauma threshold, blood volume and limb toughness multiplier from a wider target than the species'.</summary>
+    [ViewVariables]
+    public float Toughness = 1f;
+
+    /// <summary>Blood volume before fitting.</summary>
+    public FixedPoint2? BaseBlood;
+
+    /// <summary>Last hunger and thirst band the movement speed was refreshed for.</summary>
+    public int AppetiteBand;
 
     /// <summary>What the radius of its species' fixture was multiplied by; never more than 1, so it fits through doors.</summary>
     [ViewVariables]

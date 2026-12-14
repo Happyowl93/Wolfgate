@@ -91,13 +91,6 @@ public abstract partial class SharedItemSystem : EntitySystem
         if (args.Handled)
             return;
 
-        // WOLFGATE(CharacterSize) START: tall characters bend to pick items up from indoor floors
-        if (EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().BendToPickup(args.User, uid))
-        {
-            args.Handled = true;
-            return;
-        }
-        // WOLFGATE END
         args.Handled = _handsSystem.TryPickup(args.User, uid, animateUser: false);
     }
 
@@ -111,15 +104,8 @@ public abstract partial class SharedItemSystem : EntitySystem
             return;
 
         InteractionVerb verb = new();
-        // WOLFGATE(CharacterSize) START: apply the same floor pickup delay from the context menu
-        // verb.Act = () => _handsSystem.TryPickupAnyHand(args.User, args.Target, checkActionBlocker: false,
-        //     handsComp: args.Hands, item: component);
-        verb.Act = () =>
-        {
-            if (!EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().BendToPickup(args.User, args.Target, true))
-                _handsSystem.TryPickupAnyHand(args.User, args.Target, checkActionBlocker: false, handsComp: args.Hands, item: component);
-        };
-        // WOLFGATE END
+        verb.Act = () => _handsSystem.TryPickupAnyHand(args.User, args.Target, checkActionBlocker: false,
+            handsComp: args.Hands, item: component);
         verb.Icon = new SpriteSpecifier.Texture(new("/Textures/Interface/VerbIcons/pickup.svg.192dpi.png"));
 
         // if the item already in a container (that is not the same as the user's), then change the text.

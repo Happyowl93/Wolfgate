@@ -17,7 +17,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._WG.BodyRig;
 
 // What the shape of a body comes to in play. A large body is hit in a larger circle and weighs more, and a large limb
-// takes more before it comes off; but all its limbs together take no more than a human's, so none is a better tank.
+// takes more before it comes off; but its arms and legs together take no more than a human's. CharacterSize then
+// scales every limb by the body's size toughness, which pays for the larger circle.
 public sealed partial class BodyRigSystem
 {
     [Dependency] private CharacterSize.CharacterSizeSystem _sizes = default!;
@@ -67,25 +68,10 @@ public sealed partial class BodyRigSystem
         SetToughness(limb, Toughness(rig, index));
     }
 
+    /// <summary>A limb's toughness for its custom body, times the size toughness of the body it is on.</summary>
     private void SetToughness(EntityUid limb, float toughness)
     {
-        if (MetaData(limb).EntityPrototype is not { } proto
-            || !proto.TryComp(out WolfmedBodyPartComponent? stock, EntityManager.ComponentFactory)
-            || !TryComp<WolfmedBodyPartComponent>(limb, out var part))
-        {
-            return;
-        }
-
-        part.MaxDamage = stock.MaxDamage * toughness;
-        part.AmputationThresholds = Scale(stock.AmputationThresholds, toughness);
-        part.DismembermentFinishingDamage = Scale(stock.DismembermentFinishingDamage, toughness);
-    }
-
-    private static Dictionary<ProtoId<DamageTypePrototype>, FixedPoint2> Scale(
-        Dictionary<ProtoId<DamageTypePrototype>, FixedPoint2> damage,
-        float by)
-    {
-        return damage.ToDictionary(pair => pair.Key, pair => pair.Value * by);
+        _sizes.SetLimbToughness(limb, toughness, CompOrNull<BodyPartComponent>(limb)?.Body);
     }
 
     private void OnStartingGear(Entity<BodyRigShapeComponent> ent, ref StartingGearEquippedEvent args)

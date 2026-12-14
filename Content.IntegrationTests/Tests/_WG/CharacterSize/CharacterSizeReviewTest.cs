@@ -11,12 +11,9 @@ using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
-using Content.Shared.Interaction.Events;
-using Content.Shared.Inventory;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Preferences;
@@ -52,12 +49,12 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             SEntMan.System<BodyRigSystem>().FitStored(SPlayer, null);
             Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(SPlayer).Height, Is.EqualTo(2f));
             var vigor = SEntMan.EnsureComponent<VigorComponent>(SPlayer);
-            Assert.That(stamina.CritThreshold, Is.EqualTo(baseline * 1.1f + vigor.StaminaBonus).Within(0.001f));
+            Assert.That(stamina.CritThreshold, Is.EqualTo(baseline * 1.2f + vigor.StaminaBonus).Within(0.001f));
             Resize(1f);
             Assert.That(stamina.CritThreshold, Is.EqualTo(baseline + vigor.StaminaBonus).Within(0.001f));
             Resize(2f);
             Resize(2f);
-            Assert.That(stamina.CritThreshold, Is.EqualTo(baseline * 1.1f + vigor.StaminaBonus).Within(0.001f));
+            Assert.That(stamina.CritThreshold, Is.EqualTo(baseline * 1.2f + vigor.StaminaBonus).Within(0.001f));
             SEntMan.RemoveComponent<VigorComponent>(SPlayer);
             var lethargy = SEntMan.EnsureComponent<LethargyComponent>(SPlayer);
             Resize(1f);
@@ -101,33 +98,6 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             Assert.That(seat.BuckledTo, Is.EqualTo(first));
             Assert.That(buckle.TryBuckle(SPlayer, null, next), Is.True);
             Assert.That(seat.BuckledTo, Is.EqualTo(next));
-        });
-    }
-
-    [Test]
-    public async Task QuickSwapKeepsTheOldGarmentUntilCompletion()
-    {
-        EntityUid old = default;
-        EntityUid suit = default;
-        await Server.WaitAssertion(() =>
-        {
-            Resize(2f);
-            var coords = SEntMan.GetCoordinates(TargetCoords);
-            old = SEntMan.SpawnAttachedTo("ClothingOuterCoatLab", coords);
-            suit = SEntMan.SpawnAttachedTo("ClothingOuterHardsuitBasic", coords);
-            var inventory = SEntMan.System<InventorySystem>();
-            Assert.That(inventory.TryEquip(SPlayer, old, "outerClothing", force: true), Is.True);
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(SPlayer, suit), Is.True);
-            SEntMan.EventBus.RaiseLocalEvent(suit, new UseInHandEvent(SPlayer));
-            Assert.That(inventory.TryGetSlotEntity(SPlayer, "outerClothing", out var current), Is.True);
-            Assert.That(current, Is.EqualTo(old));
-        });
-        await RunTicks(200);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(SPlayer, "outerClothing", out var current), Is.True);
-            Assert.That(current, Is.EqualTo(suit));
-            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, old), Is.True);
         });
     }
 

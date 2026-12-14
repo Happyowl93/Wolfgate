@@ -18,7 +18,7 @@ public sealed partial class WGActivitySystem
     [Dependency] private ITileDefinitionManager _tiles = default!;
 
     /// <summary>Sample actual exertion at the activity cadence. Leave a reserve and never exhaust a resting body.</summary>
-    private void Exert(EntityUid uid, bool sprinting)
+    private void Exert(EntityUid uid)
     {
         var rate = _config.GetCVar(CharacterSizeCVars.Exertion);
         if (rate <= 0f || !_sizes.MovementEnabled
@@ -27,7 +27,7 @@ public sealed partial class WGActivitySystem
             return;
 
         var effort = _sizes.Motion(uid).Effort;
-        var cost = sprinting ? Math.Max(0f, effort - 1f) : 0f;
+        var cost = 0f;
         if (TryComp<CarryingComponent>(uid, out var carrying))
         {
             var share = HasComp<WGCarryAssistComponent>(carrying.Carried) ? 0.5f : 1f;

@@ -19,22 +19,14 @@ namespace Content.Shared._WG.CharacterSize;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class WGReinforcedFurnitureComponent : Component;
 
-/// <summary>Ordinary seating that can take longer to settle into.</summary>
+/// <summary>A fragile seat that refuses heavy occupants.</summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class WGCloseSeatComponent : Component
 {
-    /// <summary>Maximum occupant mass for a fragile seat. Zero leaves it unrestricted.</summary>
+    /// <summary>Maximum occupant mass. Zero leaves it unrestricted.</summary>
     [DataField]
     public float MassLimit;
 }
-
-/// <summary>Voluntary ducking takes effect only while under a low ceiling.</summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class WGStoopingComponent : Component;
-
-/// <summary>A sprint into a doorway that is too low for the upright character.</summary>
-[ByRefEvent]
-public readonly record struct WGHeadBumpEvent;
 
 public sealed partial class SharedCharacterSizeSystem
 {
@@ -79,9 +71,6 @@ public sealed partial class SharedCharacterSizeSystem
         return penalty > 0 && _cfg.GetCVar(CharacterSizeCVars.Clearance) && _rooms.Indoors(uid) ? penalty : 0f;
     }
 
-    /// <summary>Standing up under a low ceiling takes extra care even for a light body.</summary>
-    public float StandEffort(EntityUid uid) => Motion(uid).Effort + 0.25f * IndoorPenalty(uid);
-
     /// <summary>Medical beds and oversized furniture always grant full rest.</summary>
     public float RestFactor(EntityUid uid, EntityUid bed)
     {
@@ -108,40 +97,20 @@ public sealed partial class SharedCharacterSizeSystem
         return size;
     }
 
-    /// <summary>Only voluntary movement under a roof slows down. Thresholds border an enclosed room.</summary>
-    public void ApplyClearance(EntityUid uid, TransformComponent xform, ref Vector2 wish, bool sprinting)
+    /// <summary>The tallest bodies pause briefly in an open doorway that leads indoors. Lying down clears it.</summary>
+    public void ApplyClearance(EntityUid uid, TransformComponent xform, ref Vector2 wish)
     {
         if (wish == Vector2.Zero || (!HasComp<BodyRigShapeComponent>(uid) && !HasComp<WGShoulderRideComponent>(uid))
             || !_cfg.GetCVar(CharacterSizeCVars.Clearance) || xform.GridUid is not { } grid)
             return;
 
-        var size = ClearanceSize(uid);
-        var prone = _standing.IsDown(uid);
-        var penalty = prone ? 0f : size.HeadroomPenalty;
-        if ((penalty == 0f && size.Width < 1.4f) || !TryComp<MapGridComponent>(grid, out var map))
+        var delay = ClearanceSize(uid).DoorPause(_standing.IsDown(uid));
+        if (delay <= 0f || !TryComp<MapGridComponent>(grid, out var map))
             return;
 
         var tile = _map.TileIndicesFor(grid, map, xform.Coordinates);
-        var door = size.Squeeze(prone) > 0f && IsDoor(grid, map, tile);
-        if (!_rooms.Indoors((grid, map), tile) && (!door || !BordersRoom((grid, map), tile)))
+        if (!IsDoor(grid, map, tile) || !_rooms.Indoors((grid, map), tile) && !BordersRoom((grid, map), tile))
             return;
-
-        var stooping = penalty > 0 && HasComp<WGStoopingComponent>(uid);
-        if (!prone)
-            wish *= stooping ? 0.85f : size.IndoorSpeed;
-        if (!door)
-            return;
-
-        var local = (-_transform.GetWorldRotation(grid)).RotateVec(wish);
-        var across = Math.Abs(local.X) > Math.Abs(local.Y) ? new Vector2i(0, 1) : new Vector2i(1, 0);
-        var wide = IsDoor(grid, map, tile + across) || IsDoor(grid, map, tile - across);
-        var delay = size.Squeeze(prone || stooping, wide);
-        if (sprinting && !prone && !stooping && size.Height >= 1.4f)
-        {
-            delay += 0.2f;
-            var bump = new WGHeadBumpEvent();
-            RaiseLocalEvent(uid, ref bump);
-        }
 
         wish /= 1f + wish.Length() * delay;
     }
@@ -161,15 +130,5 @@ public sealed partial class SharedCharacterSizeSystem
         }
 
         return false;
-    }
-
-    /// <summary>Time to settle into a close-fitting seat. Medical straps and assisted transfers stay immediate.</summary>
-    public float SeatDelay(EntityUid user, EntityUid seat)
-    {
-        if (!HasComp<WGCloseSeatComponent>(seat) || HasComp<WGReinforcedFurnitureComponent>(seat)
-            || !_cfg.GetCVar(CharacterSizeCVars.Clearance))
-            return 0f;
-
-        return _shape.Metrics(user).SeatDelay;
     }
 }

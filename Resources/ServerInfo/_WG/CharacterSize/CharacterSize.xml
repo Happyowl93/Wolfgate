@@ -9,19 +9,23 @@
 
   Food and drink share the same stomach. Capacity ranges from 90% to 120% of normal. Digestion speed and the effects of each dose stay the same.
 
+  ## Toughness and upkeep
+
+  A larger body is a bigger target, so it is also tougher. The more your target size grows, the more injury you take before you go down, the more blood you have and the more damage your limbs take before they come off. At 200% that is about a quarter more. Check Toughness in Body Stats.
+
+  A larger body eats and drinks up to half as much again and uses up to a fifth more tank air and jetpack fuel. It also slows down sooner when it goes hungry or thirsty, by up to 10%, and by up to 20% more once it is starving or parched. Eat and drink to keep your speed.
+
   ## Getting around
 
-  Heavy bodies accelerate and brake more slowly and make deeper, louder footsteps and landing sounds. Sprinting, wading and carrying patients can cost stamina. Walking gives you a chance to recover. A powered modsuit helps with the load.
+  Heavy bodies accelerate and brake a little more slowly and make deeper, louder footsteps and landing sounds. Wading and carrying patients cost stamina. A powered modsuit helps with the load.
 
-  Wide bodies slow down in single doorways. A body too wide for a vent cannot enter it.
+  A body too wide for a vent cannot enter it.
 
   A heavier body has more stamina in reserve and loses less speed to bulky gear. It can reposition crates more easily, but slips faster and takes more damage from hard landings between levels. Heavy bodies heat up and cool down more slowly.
 
   ## Low ceilings
 
-  Inside ships, stations and roofed buildings, characters taller than 216 cm move up to 12% slower. Standing up and picking things up from the floor take longer. Items on tables are still easy to reach. Tall, narrow characters are easier to shove indoors. These height penalties stop on open ground, exposed decks and in space.
-
-  At 252 cm or taller, walk through doorways to avoid hitting your head and losing stamina. Double doors give you more width but the same headroom. Choose Stoop indoors from your own context menu to duck automatically at the cost of 15% movement speed indoors. Choose Stop stooping to stand upright again. Crawling clears the lintel too.
+  Height never slows you down indoors. Characters 324 cm or taller pause briefly, about 0.15 seconds, in each open doorway that leads indoors. Crawling avoids the pause. Tall, narrow characters are easier to shove indoors. These height effects stop on open ground, exposed decks and in space.
 
   At 288 cm or taller you need a taller locker indoors. An ordinary indoor bed also gives tall sleepers up to 30% less healing. Oversized beds and medical beds give their full benefit.
 
@@ -29,11 +33,11 @@
 
   If you are at least 25% taller and 50% heavier than a nearby crewmate, choose Offer a ride in their context menu. They have 15 seconds to choose Accept ride in yours. Stay close until they accept.
 
-  They ride piggyback, or on your shoulders if you are at least 50% taller. You move 15% slower. Your passenger adds to the height you need to clear a doorway. Either of you can select End ride on the other. Falling ends the ride too.
+  They ride piggyback, or on your shoulders if you are at least 50% taller. You move 15% slower. Your passenger adds to your height in doorways. Either of you can select End ride on the other. Falling ends the ride too.
 
   ## On board
 
-  Order a large crew accommodation kit from Supply for the weighing platform and furniture. Huge and massive bodies need oversized lockers. Reinforced seating saves time when buckling in. Step on a weighing platform or hover over the species on a health analyzer to check measurements.
+  Order a large crew accommodation kit from Supply for the weighing platform and furniture. Huge and massive bodies need oversized lockers. Wooden chairs cannot hold very heavy bodies, but reinforced seating can. Step on a weighing platform or hover over the species on a health analyzer to check measurements.
 
   ## Helping a patient
 

@@ -6,7 +6,6 @@
   placement:
     mode: PlaceFree
   components:
-  - type: WGCloseSeat # WOLFGATE(CharacterSize): ordinary seats take longer to settle into
   - type: WGCockpitSeat # WOLFGATE(Cockpit): allow every seat family to host the buckled piloting HUD.
   # WOLFGATE(SprayPainting): seats accept furniture paint.
   - type: SprayPaintable

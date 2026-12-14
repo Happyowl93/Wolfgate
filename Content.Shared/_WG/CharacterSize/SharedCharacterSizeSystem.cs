@@ -2,14 +2,13 @@ using Content.Shared._CE.ZLevels.Damage;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Modsuits.Systems;
 using Content.Shared._WG.RMCCore.Vents;
-using Content.Shared._WG.SuitTank;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Humanoid;
-using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Nutrition.Components;
 using Content.Shared.Standing;
 using Robust.Shared.Audio;
 using Robust.Shared.Configuration;
@@ -32,7 +31,6 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<ItemComponent, WGBendToPickupEvent>(OnPickup);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
         SubscribeLocalEvent<WGShoulderRideComponent, RefreshMovementSpeedModifiersEvent>(OnRideSpeed);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshFrictionModifiersEvent>(OnFriction);
@@ -65,10 +63,35 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         args.ModifySpeed(0.85f);
     }
 
+    /// <summary>A large body slows down sooner and harder as it goes hungry or thirsty.</summary>
     private void OnSpeed(EntityUid uid, BodyRigShapeComponent component, RefreshMovementSpeedModifiersEvent args)
     {
-        if (_standing.IsDown(uid))
-            args.ModifySpeed(Motion(uid, component.Metrics).Agility);
+        if (!MovementEnabled || component.Metrics.Growth <= 0f)
+            return;
+
+        var (hunger, thirst) = Appetite(uid);
+        var speed = (hunger > 0 ? component.Metrics.HungerSpeed(hunger > 1) : 1f)
+            * (thirst > 0 ? component.Metrics.HungerSpeed(thirst > 1) : 1f);
+        if (speed < 1f)
+            args.ModifySpeed(speed);
+    }
+
+    /// <summary>How hungry and how thirsty a body is: 0 fed, 1 peckish or thirsty, 2 starving or parched.</summary>
+    public (int Hunger, int Thirst) Appetite(EntityUid uid)
+    {
+        var hunger = CompOrNull<HungerComponent>(uid)?.CurrentThreshold switch
+        {
+            HungerThreshold.Peckish => 1,
+            HungerThreshold.Starving or HungerThreshold.Dead => 2,
+            _ => 0,
+        };
+        var thirst = CompOrNull<ThirstComponent>(uid)?.CurrentThirstThreshold switch
+        {
+            ThirstThreshold.Thirsty => 1,
+            ThirstThreshold.Parched or ThirstThreshold.Dead => 2,
+            _ => 0,
+        };
+        return (hunger, thirst);
     }
 
     private void OnFriction(Entity<BodyRigShapeComponent> ent, ref RefreshFrictionModifiersEvent args)
@@ -118,18 +141,6 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         return !MovementEnabled || metrics.Effort > 1f && _suits.SupportsLoad(uid)
             ? CharacterSizeMetrics.Standard
             : metrics;
-    }
-
-    /// <summary>SuitTank marks pressure suits on both sides. Most have no built-in equip delay.</summary>
-    public TimeSpan SuitDelay(EntityUid wearer, EntityUid item, TimeSpan normal)
-    {
-        if (!HasComp<WGSuitTankStorageComponent>(item))
-            return normal;
-
-        var effort = Motion(wearer).Effort;
-        return normal > TimeSpan.Zero
-            ? normal * effort
-            : TimeSpan.FromSeconds(Math.Max(0f, effort - 1f) * 2f);
     }
 
     /// <summary>Keep footwear, terrain and stealth modifiers when adjusting a step.</summary>

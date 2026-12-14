@@ -100,10 +100,22 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
         return Metrics(uid).Mass;
     }
 
-    /// <summary>What a body uses of food, water, the air in its tank and a jetpack's fuel, to what a human does.</summary>
+    /// <summary>What a body uses of the air in its tank and a jetpack's fuel, to what a human does.</summary>
     public float Needs(EntityUid? uid)
     {
         return uid is { } body ? Metrics(body).Needs : 1f;
+    }
+
+    /// <summary>What a body uses of food and water, to what a human does.</summary>
+    public float Appetite(EntityUid? uid)
+    {
+        return uid is { } body ? Metrics(body).Appetite : 1f;
+    }
+
+    /// <summary>Trauma threshold, blood volume and limb toughness, to its species'. Set by the server when it fits the body.</summary>
+    public float Toughness(EntityUid uid)
+    {
+        return CompOrNull<BodyRigShapeComponent>(uid)?.Toughness ?? 1f;
     }
 
     /// <summary>What the sizes of two bodies add to the chance that one fails to shove the other.</summary>

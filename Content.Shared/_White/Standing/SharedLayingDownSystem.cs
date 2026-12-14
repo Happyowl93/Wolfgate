@@ -152,7 +152,6 @@ public abstract partial class SharedLayingDownSystem : EntitySystem
 
         var args = new DoAfterArgs(EntityManager, uid, standTime, new StandingUpDoAfterEvent(), uid)
         {
-            Delay = TimeSpan.FromSeconds(standTime * EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().StandEffort(uid)), // WOLFGATE(CharacterSize): account for bulk and indoor headroom when standing
             // WOLFGATE(Standing) START: hitting a body each time it rose kept it down for good; a fresh knockdown still can
             // BreakOnDamage = true,
             BreakOnDamage = false,

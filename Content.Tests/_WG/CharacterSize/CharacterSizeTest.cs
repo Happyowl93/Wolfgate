@@ -9,19 +9,19 @@ namespace Content.Tests._WG.CharacterSize;
 [TestFixture]
 public sealed class CharacterSizeTest
 {
-    [TestCase(1.2f, 1f, false)]
-    [TestCase(1.6f, 0.94f, true)]
-    [TestCase(2f, 0.88f, true)]
-    [TestCase(2.2f, 0.88f, true)]
-    public void LowCeilingsUseHeightEvenForLightCharacters(float height, float speed, bool tooTall)
+    [TestCase(1.2f, 0f, false)]
+    [TestCase(1.6f, 0f, true)]
+    [TestCase(1.8f, 0.15f, true)]
+    [TestCase(2.2f, 0.15f, true)]
+    public void HeightAloneDecidesDoorsAndLockers(float height, float pause, bool tooTall)
     {
         var tall = CharacterSizeMetrics.Standard with { Height = height };
-        Assert.That(tall.IndoorSpeed, Is.EqualTo(speed).Within(0.001f));
+        Assert.That(tall.DoorPause(false), Is.EqualTo(pause));
+        Assert.That(tall.DoorPause(true), Is.Zero);
+        Assert.That((tall with { Width = 2f }).DoorPause(false), Is.EqualTo(pause));
         Assert.That(tall.TooTallForLocker, Is.EqualTo(tooTall));
         Assert.That(tall.Imbalance, Is.InRange(0f, 0.08f));
         Assert.That((tall with { Width = height }).Imbalance, Is.Zero);
-        Assert.That(tall.Squeeze(false, true), Is.EqualTo(tall.Squeeze(false)));
-        Assert.That((tall with { Width = 2f }).Squeeze(true, true), Is.Zero);
     }
 
     [TestCase(1.09f, null, null)]
@@ -104,7 +104,7 @@ public sealed class CharacterSizeTest
         var large = BodyRigSize.Dimensions(body).Scale(1, 1);
         Assert.That(large.Area, Is.GreaterThan(3f));
         Assert.That(large.Bulk, Is.LessThan(1f));
-        Assert.That(large.Squeeze(false), Is.Zero);
+        Assert.That(large.DoorPause(false), Is.Zero);
     }
 
     [Test]
@@ -127,23 +127,22 @@ public sealed class CharacterSizeTest
     {
         var tall = new CharacterSizeMetrics(2, 2, 1, 2);
         var wide = new CharacterSizeMetrics(2, 2, 2, 1);
-        Assert.That(tall.SeatDelay, Is.EqualTo(wide.SeatDelay));
-        Assert.That(tall.Squeeze(true), Is.Zero);
+        Assert.That(tall.DoorPause(false), Is.Positive);
         Assert.That(tall.FitsVent, Is.True);
-        Assert.That(wide.Squeeze(true), Is.Positive);
+        Assert.That(wide.DoorPause(false), Is.Zero);
         Assert.That(wide.FitsVent, Is.False);
     }
 
-    [TestCase(0.5f, 0.95f, 1.5f, 0.9f)]
-    [TestCase(1f, 1f, 1f, 1f)]
-    [TestCase(1.5f, 1.05f, 0.925f, 1.1f)]
-    [TestCase(2f, 1.1f, 0.85f, 1.2f)]
-    [TestCase(12f, 1.1f, 0.85f, 1.2f)]
-    public void MassEffectsAreBounded(float bulk, float stamina, float burden, float push)
+    [TestCase(0.5f, 0.95f, 0.95f, 1.5f, 0.9f)]
+    [TestCase(1f, 1f, 1f, 1f, 1f)]
+    [TestCase(1.5f, 1.06f, 1.05f, 0.91f, 1.1f)]
+    [TestCase(2f, 1.12f, 1.1f, 0.82f, 1.2f)]
+    [TestCase(12f, 1.2f, 1.1f, 0.7f, 1.2f)]
+    public void MassEffectsAreBounded(float bulk, float stamina, float slip, float burden, float push)
     {
         var metrics = CharacterSizeMetrics.Standard with { Bulk = bulk };
         Assert.That(metrics.Stamina, Is.EqualTo(stamina).Within(0.0001f));
-        Assert.That(metrics.SlipMomentum, Is.EqualTo(stamina).Within(0.0001f));
+        Assert.That(metrics.SlipMomentum, Is.EqualTo(slip).Within(0.0001f));
         Assert.That(metrics.Burden, Is.EqualTo(burden).Within(0.0001f));
         Assert.That(metrics.ObjectPush, Is.EqualTo(push).Within(0.0001f));
         Assert.That(metrics.FallImpact, Is.EqualTo(push).Within(0.0001f));
@@ -154,10 +153,37 @@ public sealed class CharacterSizeTest
     {
         var giant = new BodyMeasurements(16384, 16384, 64, 64).Scale(1.2f, 1.2f, 64);
         Assert.That(giant.Mass, Is.InRange(2.9f, 3f));
-        Assert.That(giant.Agility, Is.InRange(0.7f, 1f));
+        Assert.That(giant.Growth, Is.EqualTo(1f));
+        Assert.That(giant.Agility, Is.InRange(0.9f, 1f));
         Assert.That(giant.Effort, Is.InRange(1f, 1.6f));
-        Assert.That(giant.Squeeze(true), Is.EqualTo(0.75f));
-        Assert.That((giant with { Width = 1 }).Squeeze(true), Is.Zero);
+        Assert.That(giant.DoorPause(false), Is.EqualTo(0.15f));
+        Assert.That((giant with { Height = 1 }).DoorPause(false), Is.Zero);
         Assert.That(BodyMeasurements.Standard.Scale(float.NaN, 0), Is.EqualTo(CharacterSizeMetrics.Standard));
+    }
+
+    [TestCase(0.8f, 0f, 0.875f, 0.875f, 1f, 1f)]
+    [TestCase(1f, 0f, 1f, 1f, 1f, 1f)]
+    [TestCase(1.4f, 0.6f, 1.3f, 1.12f, 0.94f, 0.88f)]
+    [TestCase(2f, 1f, 1.5f, 1.2f, 0.9f, 0.8f)]
+    public void UpkeepGrowsToTheLargestFrame(float scale, float growth, float appetite, float air, float peckish, float starving)
+    {
+        var metrics = BodyMeasurements.Standard.Scale(scale, scale);
+        Assert.That(metrics.Growth, Is.EqualTo(growth).Within(0.0001f));
+        Assert.That(metrics.Appetite, Is.EqualTo(appetite).Within(0.0001f));
+        Assert.That(metrics.Needs, Is.EqualTo(air).Within(0.0001f));
+        Assert.That(metrics.HungerSpeed(false), Is.EqualTo(peckish).Within(0.0001f));
+        Assert.That(metrics.HungerSpeed(true), Is.EqualTo(starving).Within(0.0001f));
+    }
+
+    [TestCase(0.8f, 0.35f, 1f)]
+    [TestCase(1f, 0.35f, 1f)]
+    [TestCase(1.4f, 0.35f, 1.135f)]
+    [TestCase(2f, 0.35f, 1.2571f)]
+    [TestCase(2f, 0.42f, 1.1643f)]
+    [TestCase(2f, 0.28f, 1.315f)]
+    public void ToughnessFollowsTheTarget(float scale, float species, float toughness)
+    {
+        var metrics = BodyMeasurements.Standard.Scale(scale, scale);
+        Assert.That(CharacterSizeMetrics.Toughness(metrics.Radius(species), species), Is.EqualTo(toughness).Within(0.0001f));
     }
 }
