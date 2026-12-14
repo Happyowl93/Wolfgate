@@ -76,6 +76,11 @@ public sealed partial class MobBarkSystem : EntitySystem
     public bool TryBark(EntityUid uid, MobBarkKind kind, int count = 0, EntityUid? target = null,
         string? variant = null)
     {
+        var attempt = new MobBarkAttemptEvent(kind);
+        RaiseLocalEvent(uid, ref attempt);
+        if (attempt.Result is { } spoke)
+            return spoke;
+
         if (!TryComp<MobBarkComponent>(uid, out var bark)
             || !HasComp<ActiveNPCComponent>(uid)
             || !_mobState.IsAlive(uid))

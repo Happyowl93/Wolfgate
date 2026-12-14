@@ -33,6 +33,8 @@ public sealed partial class MobInventorySystem
 
         if (worse && state is MobAmmoState.Low or MobAmmoState.Last)
             _bark.TryBark(uid, MobBarkKind.LowAmmo);
+        else if (worse && state == MobAmmoState.Dry)
+            _bark.TryBark(uid, MobBarkKind.Dry);
 
         return state;
     }

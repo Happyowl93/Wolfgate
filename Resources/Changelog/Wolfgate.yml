@@ -12111,3 +12111,234 @@ Entries:
   id: 100742
   time: '2026-12-13T11:40:39.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1098
+- author: FurmanSak
+  changes:
+    - type: Fix
+      message: The CPR sound no longer keeps playing after you stop giving CPR.
+  id: 100743
+  time: '2026-12-13T12:40:00.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1106
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Xenonids can now reset their specialization without devolving to a lower
+        caste.
+    - type: Add
+      message: >-
+        Added hive chat watch links, Queen ovipositor notifications and a
+        Defender crest indicator.
+    - type: Add
+      message: >-
+        Carriers can now directly transfer eggs and parasites between their
+        storage and egg morphers.
+    - type: Add
+      message: Xenonids can now catch fish with their tails.
+    - type: Add
+      message: >-
+        Tanks, APCs and other grid vehicles can now traverse cavern stairs using
+        a new driver action.
+    - type: Tweak
+      message: >-
+        Consolidated the Queen's psychic communication abilities into a single
+        contextual action.
+    - type: Tweak
+      message: >-
+        Improved examination feedback for Xenonid structures, tunnels and resin
+        fruit.
+    - type: Tweak
+      message: >-
+        Xenonids now automatically stand up when attempting to move while
+        resting.
+    - type: Tweak
+      message: >-
+        Xenonid construction, weed growth and trap placement are now restricted
+        within four tiles of cavern openings on both levels.
+    - type: Tweak
+      message: >-
+        Xenonids must now use Devour to carry living non-Xenonids up or down
+        cavern stairs, even if the victim is unconscious or in critical
+        condition.
+    - type: Fix
+      message: Mechs can now traverse cavern stairs with their pilots aboard.
+    - type: Fix
+      message: >-
+        Egg morphers no longer lose excess parasites when a Carrier reaches
+        capacity.
+  id: 100744
+  time: '2026-12-13T15:18:22.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1107
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Added the Despoiler, a new Tier 3 Xenonid caste specializing in acid
+        barrages, mobility and area denial.
+    - type: Add
+      message: >-
+        Added the Dissolver, a new Spitter strain that trades armor for
+        rapid-fire acid attacks.
+    - type: Add
+      message: Added paratoxin accumulation and Draining Bite to Sentinels.
+    - type: Add
+      message: >-
+        Players can now manually wipe acid off themselves through the context
+        menu.
+    - type: Add
+      message: Mature wild hives on Aerumna can now spawn Dissolvers and Despoilers.
+    - type: Add
+      message: >-
+        Charged Spitter spit and acid attacks from Dissolvers and Despoilers can
+        now corrode mechs and vehicle frames.
+    - type: Add
+      message: >-
+        Pilots and drivers get a corrosion warning. Crewmates outside the
+        vehicle can wipe off the acid in two seconds.
+    - type: Tweak
+      message: >-
+        Prolonged acid exposure now deals progressively more damage to living
+        targets.
+    - type: Tweak
+      message: >-
+        Acid on mechs and vehicles lasts eight seconds. Repeated hits do not
+        stack or extend the coating.
+    - type: Tweak
+      message: >-
+        Reworked Sentinel combat abilities around toxin accumulation and
+        debilitating prey.
+    - type: Remove
+      message: Removed Scattered Spit from the Sentinel's ability set.
+    - type: Fix
+      message: >-
+        Applying corrosive acid directly to a mech now wears down its integrity
+        and can no longer dissolve the entire mech.
+  id: 100745
+  time: '2026-12-13T15:18:56.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1108
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Added the Blood Queen, a combat-oriented Xenonid boss available for
+        administrative events.
+    - type: Add
+      message: >-
+        Wild Xenonids can now use caste-specific abilities against their
+        enemies.
+    - type: Add
+      message: Queens can now banish and readmit individual hive members.
+    - type: Add
+      message: >-
+        Xenonid dissections now provide caste-specific blood samples for
+        research or sale.
+    - type: Add
+      message: Mature wild hive cores now drop valuable plasma samples.
+    - type: Add
+      message: >-
+        Added a unique Blood Queen heart worth 200,000 research points or
+        150,000 credits.
+    - type: Tweak
+      message: >-
+        Overlapping weed nodes belonging to the same hive can now preserve weed
+        coverage when another node is destroyed.
+    - type: Tweak
+      message: >-
+        Expanded the research and monetary rewards available from Xenonid
+        expeditions.
+  id: 100746
+  time: '2026-12-13T15:19:26.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1109
+- author: Happyowl93
+  changes:
+    - type: Tweak
+      message: >-
+        Wild xenonid hives replace one body every eight minutes. Each loss
+        restarts the wait. Ghosts can still take the hive's guards, but roaming
+        wildlife stays AI-controlled.
+    - type: Tweak
+      message: >-
+        Built cores and pylons need a living queen to offer lesser drones and
+        take longer to replace losses.
+    - type: Fix
+      message: Wild drones now respect the five-minute wait after a queen dies.
+  id: 100747
+  time: '2026-12-14T13:49:23.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1115
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Severe physical injuries can now leave you incapacitated until you
+        receive treatment.
+    - type: Add
+      message: >-
+        Reworked health bars with distinct indicators for injuries, knockouts,
+        incapacitation, dying and death.
+    - type: Add
+      message: >-
+        Crew monitoring now displays patient conditions, functional health and
+        recovery trends.
+    - type: Add
+      message: Characters show visible and audible signs of regaining consciousness.
+    - type: Add
+      message: Synthetics and IPCs can suffer structural failure requiring repairs.
+    - type: Add
+      message: >-
+        Added an illustrated health bar and crew monitoring guide to the Medical
+        guidebook.
+    - type: Tweak
+      message: Significant new injuries can extend knockouts and interrupt recovery.
+    - type: Tweak
+      message: >-
+        Recently awakened characters temporarily move and perform actions more
+        slowly.
+    - type: Tweak
+      message: >-
+        Repeated synthetic overloads increase reboot duration and can cause
+        persistent shutdowns.
+    - type: Tweak
+      message: >-
+        Painkillers are less effective against severe injuries and have reduced
+        stacking effectiveness.
+    - type: Tweak
+      message: Stim pens now last 15 seconds and cause a 15-second crash.
+    - type: Tweak
+      message: >-
+        Reduced the availability of opiates and stimulants and increased their
+        prices.
+    - type: Tweak
+      message: >-
+        Reduced the delay before collapsing during cardiac arrest from 45 to 20
+        seconds.
+    - type: Tweak
+      message: >-
+        Updated the Wounds, Wound Treatment and Synths and You guidebook
+        entries.
+    - type: Fix
+      message: >-
+        Worsening injuries could sometimes cause unconscious patients to wake
+        up.
+    - type: Fix
+      message: >-
+        Isolating damaged synthetic limbs no longer conceals their structural
+        damage.
+    - type: Fix
+      message: >-
+        Health bars no longer display zero functional reserve on otherwise
+        upright patients.
+  id: 100748
+  time: '2026-12-14T13:49:42.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1114
+- author: Layla-Veridian
+  changes:
+    - type: Fix
+      message: >-
+        Loadout items too large for your bag, such as a sword with a modsuit on
+        your back, spawn in your hand instead of on the floor.
+    - type: Fix
+      message: >-
+        The laminar cartel blade keeps the color picked in the loadout when it
+        doesn't fit in your bag.
+  id: 100749
+  time: '2026-12-14T18:15:37.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1119

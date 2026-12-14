@@ -6,6 +6,7 @@ using System.Numerics;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.NpcSquads;
 using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 using Content.Server.Damage.Systems;
@@ -30,6 +31,58 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>A squad shares an attacker's location, but only counts enemies its members can see.</summary>
+    [Test]
+    public async Task SquadSharesReportsWithoutClaimingSight()
+    {
+        var deck = await CreateDeck(new Vector2(220, 0), 7, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var squads = Server.System<WGSquadSystem>();
+            var squad = squads.Form(MapData.MapUid, "tsf");
+            var lead = ConvoyCrew(deck, "WGCrewDeckhand", "patrol", new Vector2(1.5f));
+            var mate = ConvoyCrew(deck, "WGCrewDeckhand", "patrol");
+            squads.Join(squad, lead);
+            squads.Join(squad, mate);
+            var hostile = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(5.5f)));
+            var hit = new DamageSpecifier { DamageDict = { ["Blunt"] = 10 } };
+            Server.System<DamageableSystem>().TryChangeDamage(lead, hit, ignoreResistances: true, origin: hostile);
+            Assert.That(Server.System<MobSensesSystem>().GetKnown(mate, hostile), Is.Not.Null);
+
+            var senses = SEntMan.GetComponent<MobSensesComponent>(mate);
+            senses.Hostile = hostile;
+            senses.HostileVisible = false;
+            squad.Comp.NextThink = TimeSpan.Zero;
+            squads.Update(0);
+            Assert.That(squad.Comp.EnemiesSeen, Is.Zero);
+
+            senses.HostileVisible = true;
+            squad.Comp.NextThink = TimeSpan.Zero;
+            squads.Update(0);
+            Assert.That(squad.Comp.EnemiesSeen, Is.EqualTo(1));
+        });
+    }
+
+    /// <summary>Squad callouts have their own voice and cooldown even without a nearby listener.</summary>
+    [TestCase(MobBarkKind.Reload, "reloading")]
+    [TestCase(MobBarkKind.Dry, "empty")]
+    [TestCase(MobBarkKind.FallBack, "hit")]
+    public async Task SquadVoicesNumobActions(MobBarkKind kind, string line)
+    {
+        var deck = await CreateDeck(new Vector2(240, 0), 5, gravity: true);
+        await Server.WaitAssertion(() =>
+        {
+            var squads = Server.System<WGSquadSystem>();
+            var squad = squads.Form(MapData.MapUid, "tsf");
+            var hand = ConvoyCrew(deck, "WGCrewDeckhand", "patrol");
+            squads.Join(squad, hand);
+            var barks = Server.System<MobBarkSystem>();
+            Assert.That(barks.TryBark(hand, kind), Is.True);
+            Assert.That(squad.Comp.Spoken.ContainsKey(line), Is.True);
+            Assert.That(barks.TryBark(hand, kind), Is.False);
+        });
+    }
+
     /// <summary>A pirate crew with cover nearby answers an armed boarder and keeps fighting after the first burst.</summary>
     [Test]
     public async Task ReaversAnswerVisibleBoarder()

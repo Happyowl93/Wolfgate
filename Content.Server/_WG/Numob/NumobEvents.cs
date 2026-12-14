@@ -11,6 +11,10 @@ public readonly record struct MobNearMissEvent(EntityUid Shooter);
 [ByRefEvent]
 public readonly record struct MobFiredEvent;
 
+/// <summary>Raised before local bark checks. A custom voice sets Result to whether it spoke, including false on cooldown.</summary>
+[ByRefEvent]
+public record struct MobBarkAttemptEvent(MobBarkKind Kind, bool? Result = null);
+
 /// <summary>Raised on an item a mob considers using, with the search that found it. A handler sets cancelled to skip it.</summary>
 [ByRefEvent]
 public record struct MobItemCandidateEvent(EntityUid User, MobItemQuery Query, bool Cancelled = false);

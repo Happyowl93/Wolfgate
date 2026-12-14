@@ -121,6 +121,8 @@
     "WGCrewKitSlot",
     "WGHostile",
     "WGPlanFailed",
+    "WGSquadMove",
+    "WGSquadMoveRange",
     "WGVerdaFleeRange",
     "WGVerdaMinFleeRange",
     "WGVerdaStartleRange",
@@ -378,6 +380,7 @@
     "WGRemadeSkirmishHuntCompound",
     "WGRemadeWallCompound",
     "WGRouteCleanerCompound",
+    "WGSquadCompound",
     "WGTestNumobSlotSubtree",
     "WGTraderCompound",
     "WGVerdaSkittishCompound",
@@ -7573,6 +7576,38 @@
         }
       ],
       "requires": []
+    },
+    "WGSquadMoveOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.NpcSquads.WGSquadMoveOperator",
+      "numob": false,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "WGSquadMove"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "WGSquadMoveRange"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "rangeKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "WGSquadMember"
+      ]
     },
     "WGTakeConsoleOperator": {
       "kind": "operator",

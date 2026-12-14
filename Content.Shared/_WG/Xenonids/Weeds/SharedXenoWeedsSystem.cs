@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using Content.Shared._WG.Caverns;
 using Content.Shared._WG.RMCCore.Armor;
 using Content.Shared._WG.Barricades;
 using Content.Shared._RMC14.CCVar;
@@ -50,6 +51,7 @@ namespace Content.Shared._WG.Xenonids.Weeds;
 public abstract partial class SharedXenoWeedsSystem : EntitySystem
 {
 
+    [Dependency] private EntityLookupSystem _weedLookup = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private SharedContainerSystem _container = default!;
@@ -66,6 +68,7 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private RMCMapSystem _rmcMap = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
+    [Dependency] private SharedWGCavernStairsSystem _stairs = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
     [Dependency] private ITileDefinitionManager _tile = default!;
@@ -170,6 +173,15 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
         _toUpdate.UnionWith(_physics.GetContactingEntities(ent, phys));
     }
 
+    private int _largestWeedRange;
+
+    /// <summary>Spread and adoption use the same square of grid tiles around a node.</summary>
+    protected static bool InWeedRange(Vector2i tile, Vector2i source, int range)
+    {
+        var offset = Vector2.Abs(tile - source);
+        return offset.X < range && offset.Y < range;
+    }
+
     private void OnWeedsTerminating(Entity<XenoWeedsComponent> ent, ref EntityTerminatingEvent args)
     {
         _designerBinding.CleanupWeeds(ent.Owner);
@@ -192,6 +204,30 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
             return;
         }
 
+        // During recursive deletion the grid's spatial index can be gone before its weed nodes.
+        var xform = Transform(ent);
+        if (TerminatingOrDeleted(xform.MapUid) || xform.GridUid is { } parent && TerminatingOrDeleted(parent))
+            return;
+
+        // Find alternatives once per dying node. Natural patches and wild cores have no player hive.
+        var alternatives = new List<(Entity<XenoWeedsComponent> Node, Vector2i Tile)>();
+        var grid = xform.GridUid.GetValueOrDefault();
+        MapGridComponent? gridComp = null;
+        if (_net.IsServer && ent.Comp.Spread.Count > 0 && ent.Comp.Level > 0 &&
+            TryComp(xform.GridUid, out gridComp) && _hive.HasHive(ent.Owner))
+        {
+            // Two square footprints can overlap at their far corners, even for unequal ranges.
+            var radius = 2 * MathF.Sqrt(2) * _largestWeedRange * gridComp.TileSize;
+            var position = _transform.GetMapCoordinates(ent);
+            foreach (var node in _weedLookup.GetEntitiesInRange<XenoWeedsComponent>(position, radius))
+            {
+                if (node.Owner != ent.Owner && node.Comp.IsSource && node.Comp.Level == ent.Comp.Level &&
+                    !TerminatingOrDeleted(node.Owner) && !EntityManager.IsQueuedForDeletion(node.Owner) &&
+                    Transform(node.Owner).GridUid == grid && _hive.FromSameHive(ent.Owner, node.Owner))
+                    alternatives.Add((node, _mapSystem.CoordinatesToTile(grid, gridComp, Transform(node).Coordinates)));
+            }
+        }
+
         foreach (var spread in ent.Comp.Spread)
         {
             if (TerminatingOrDeleted(spread))
@@ -199,6 +235,23 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
             if (_weedsQuery.TryComp(spread, out var weeds))
             {
+                var adopted = false;
+                if (alternatives.Count > 0 && gridComp != null && Transform(spread).GridUid == grid)
+                {
+                    var tile = _mapSystem.CoordinatesToTile(grid, gridComp, Transform(spread).Coordinates);
+                    foreach (var (node, source) in alternatives)
+                    {
+                        if (!InWeedRange(tile, source, node.Comp.Range))
+                            continue;
+
+                        AssignSource((spread, weeds), (node.Owner, node.Comp));
+                        adopted = true;
+                        break;
+                    }
+                }
+
+                if (adopted)
+                    continue;
                 weeds.Source = null;
                 Dirty(spread, weeds);
             }
@@ -226,6 +279,8 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
     private void OnWeedsMapInit(Entity<XenoWeedsComponent> ent, ref MapInitEvent args)
     {
+        _largestWeedRange = Math.Max(_largestWeedRange, ent.Comp.Range);
+
         // Weedbound structures register themselves on their own MapInit/Startup.
         // Only do the expensive rebuild pass if we have serialized runtime bookkeeping to clear.
         if (ent.Comp.WeedboundStructures.Count > 0)
@@ -308,7 +363,7 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
     /// <summary>The RMC tier marker can outlive the armor that granted it.</summary>
     private bool HasWeedProtection(EntityUid wearer)
     {
-        return TryComp<RMCArmorSpeedTierUserComponent>(wearer, out var tier) && tier.SpeedTier != null ||
+        return TryComp<RMCArmorSpeedTierUserComponent>(wearer, out var tier) && !string.IsNullOrEmpty(tier.SpeedTier) ||
                _inventory.TryGetSlotEntity(wearer, "outerClothing", out var suit) && HasComp<ArmorComponent>(suit);
     }
 
@@ -580,7 +635,10 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
 
     public bool CanSpreadWeedsPopup(Entity<MapGridComponent> grid, Vector2 tile, EntityUid? user, EntityUid? spreadFrom, bool semiWeedable = false, bool source = false)
     {
-        var tileIndex = (Vector2i)tile;
+        var tileIndex = tile.Floored();
+        if (BlocksCavernAccess(grid.Owner, tileIndex, user))
+            return false;
+
         if (!_mapSystem.TryGetTileRef(grid, grid, tileIndex, out var tileRef) ||
             !_tile.TryGetDefinition(tileRef.Tile.TypeId, out var tileDef) ||
             tileDef.ID == ContentTileDefinition.SpaceID ||
@@ -624,12 +682,34 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
         }
     }
 
+    /// <summary>Keep both sides of cavern entrances free of hive growth, including pre-existing weed beds.</summary>
+    public bool BlocksCavernAccess(EntityCoordinates target, EntityUid? user)
+    {
+        return _transform.GetGrid(target) is { } grid && TryComp<MapGridComponent>(grid, out var map) &&
+               BlocksCavernAccess(grid, _mapSystem.TileIndicesFor(grid, map, target), user);
+    }
+
+    /// <summary>Automatic spread and placement previews have no user to notify.</summary>
+    public bool BlocksCavernAccess(EntityUid grid, Vector2i tile, EntityUid? user)
+    {
+        if (!_stairs.IsNearOpening(grid, tile))
+            return false;
+
+        if (user is { } recipient)
+            _popup.PopupEntity(Loc.GetString("wg-xeno-cavern-access"), recipient, recipient, PopupType.SmallCaution);
+
+        return true;
+    }
+
     public bool CanPlaceWeedsPopup(EntityUid xeno,
         Entity<MapGridComponent> grid,
         EntityCoordinates coordinates,
         bool limitDistance,
         EntityCoordinates? popupAt = null)
     {
+        if (BlocksCavernAccess(coordinates, xeno))
+            return false;
+
         if (_rmcMap.HasAnchoredEntityEnumerator<XenoWeedsComponent>(coordinates, out var oldWeeds))
         {
             if (oldWeeds.Comp.IsSource)

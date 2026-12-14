@@ -7,6 +7,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.DoAfter;
 using Content.Shared.Item;
+using Content.Shared.Mech.Components;
 using Content.Shared._WG.Xenonids.Weeds;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -62,6 +63,7 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        InitializeMachineAcid();
 
         SubscribeLocalEvent<XenoAcidComponent, XenoCorrosiveAcidEvent>(OnXenoCorrosiveAcid);
         SubscribeLocalEvent<XenoAcidComponent, DoAfterAttemptEvent<XenoCorrosiveAcidDoAfterEvent>>(OnXenoCorrosiveAcidDoAfterAttempt);
@@ -157,27 +159,9 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
         if (!xeno.Comp.CanMeltStructures && corrodible.Structure)
             return;
 
-        if (HasComp<HardpointSlotsComponent>(target))
-        {
-            if (args.PlasmaCost != 0 && !_xenoPlasma.TryRemovePlasmaPopup(xeno.Owner, args.PlasmaCost))
-                return;
-
-            if (args.EnergyCost != 0 && !_xenoEnergy.TryRemoveEnergyPopup(xeno.Owner, args.EnergyCost))
-                return;
-
-            if (_net.IsClient)
-                return;
-
-            args.Handled = true;
-
-            var vehicleDamage = args.VehicleDamage ?? GetDefaultVehicleAcidDamage(args.Strength);
-            _hardpoints.DamageHardpoint(target, target, vehicleDamage);
-            return;
-        }
-
         // Re-check if acid can be replaced at DoAfter end to prevent race conditions
         // (e.g., weak acid downgrading strong acid if both DoAfters were started before any completed)
-        if (IsMelted(target) && !CanReplaceAcid(target, args.Strength))
+        if (HasComp<WGMachineAcidComponent>(target) || IsMelted(target) && !CanReplaceAcid(target, args.Strength))
             return;
 
         var mult = corrodible.MeltTimeMult;
@@ -192,6 +176,13 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
             return;
 
         args.Handled = true;
+
+        if (HasComp<HardpointSlotsComponent>(target))
+        {
+            var vehicleDamage = args.VehicleDamage ?? GetDefaultVehicleAcidDamage(args.Strength);
+            _hardpoints.DamageHardpoint(target, target, vehicleDamage);
+            return;
+        }
 
         // Remove existing acid if present (we validated we can replace it above)
         if (_net.IsServer && IsMelted(target))
@@ -266,13 +257,10 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
         }
 
         // Check if acid already exists and if new acid can replace it
-        if (IsMelted(target))
+        if (HasComp<WGMachineAcidComponent>(target) || IsMelted(target) && !CanReplaceAcid(target, newStrength))
         {
-            if (!CanReplaceAcid(target, newStrength))
-            {
-                _popup.PopupClient(Loc.GetString("cm-xeno-acid-already-corroding", ("target", target)), xeno, xeno);
-                return false;
-            }
+            _popup.PopupClient(Loc.GetString("cm-xeno-acid-already-corroding", ("target", target)), xeno, xeno);
+            return false;
         }
 
         if (!xeno.Comp.CanMeltStructures && corrodible.Structure)
@@ -336,6 +324,13 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
         if (_net.IsClient)
             return;
 
+        // A chassis must never take the timed deletion path, even when occupied.
+        if (HasComp<MechComponent>(target) || HasComp<HardpointSlotsComponent>(target))
+        {
+            CoatMachine(target);
+            return;
+        }
+
         EntityUid acid;
         if (HasComp<VisiblyAcidOutsideContainerComponent>(target) &&
             _container.TryGetContainingContainer(target, out var container))
@@ -378,6 +373,7 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
             return;
 
         var time = _timing.CurTime;
+        UpdateMachineAcid(time);
 
         var damageableCorrodingQuery = EntityQueryEnumerator<DamageableCorrodingComponent>();
         while (damageableCorrodingQuery.MoveNext(out var uid, out var damageableCorrodingComponent))
