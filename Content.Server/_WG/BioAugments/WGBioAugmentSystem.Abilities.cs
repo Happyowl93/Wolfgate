@@ -4,6 +4,7 @@ using Content.Server.Body.Components;
 using Content.Shared.Actions;
 using Content.Shared.Localizations;
 using Content.Shared.Mobs.Components;
+using Robust.Shared.Map;
 using Content.Shared._WG.BioAugments;
 
 namespace Content.Server._WG.BioAugments;
@@ -69,6 +70,7 @@ public sealed partial class WGBioAugmentSystem
 
     private void OnHostShutdown(Entity<WGBioHostComponent> ent, ref ComponentShutdown args)
     {
+        QueueDel(ent.Comp.SurgeVisual);
         foreach (var action in ent.Comp.Actions.Values)
             QueueDel(action);
     }
@@ -84,14 +86,22 @@ public sealed partial class WGBioAugmentSystem
             host.SenseUntil = TimeSpan.Zero;
             status.Pulses = Array.Empty<WGBioPulse>();
         }
-        if (!enabled || host.SurgeUntil <= _time.CurTime)
+        if (!enabled || host.SurgeUntil <= _time.CurTime || Level(host, Surge) == 0)
+        {
             host.SurgeUntil = TimeSpan.Zero;
+            QueueDel(host.SurgeVisual);
+            host.SurgeVisual = null;
+        }
         status.Surge = host.SurgeUntil == TimeSpan.Zero ? 0 : Level(host, Surge);
     }
 
     private int ActiveStage(Entity<WGBioHostComponent> ent, string mutation) =>
         ent.Comp.Sleeping || ent.Comp.Reserve.Fuel == 0 || !_mobs.IsAlive(ent)
             ? 0 : Level(ent.Comp, mutation);
+
+    /// <summary>Show the activated mutation above the caster for nearby observers.</summary>
+    private void ShowCast(EntityUid caster, string power) =>
+        SpawnAttachedTo("WGBioCast" + power, new EntityCoordinates(caster, Vector2.Zero));
 
     private void OnSurge(Entity<WGBioHostComponent> ent, ref WGBioSurgeEvent args)
     {
@@ -100,6 +110,8 @@ public sealed partial class WGBioAugmentSystem
 
         args.Handled = true;
         ent.Comp.SurgeUntil = _time.CurTime + TimeSpan.FromSeconds(6);
+        ent.Comp.SurgeVisual = SpawnAttachedTo("WGBioRush", new EntityCoordinates(ent, Vector2.Zero));
+        ShowCast(ent, "Surge");
         Refresh(ent, ent.Comp);
         _popup.PopupEntity(Loc.GetString("wg-bio-surge-start"), ent, ent);
     }
@@ -111,6 +123,8 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         args.Handled = _bleeding.ApplyReagentBleeding(ent, -0.5f * stage);
+        if (args.Handled)
+            ShowCast(ent, "Clot");
         _popup.PopupEntity(Loc.GetString(args.Handled ? "wg-bio-clot-applied" : "wg-bio-clot-none"), ent, ent);
     }
 
@@ -121,6 +135,7 @@ public sealed partial class WGBioAugmentSystem
             return;
 
         args.Handled = true;
+        ShowCast(ent, "Sense");
         ent.Comp.SenseUntil = _time.CurTime + TimeSpan.FromSeconds(3 + 3 * stage);
         var (count, nearest) = SamplePulses(ent, stage);
         var message = count == 0 ? Loc.GetString("wg-bio-sense-none")

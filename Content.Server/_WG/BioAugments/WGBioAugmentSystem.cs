@@ -32,6 +32,7 @@ public sealed partial class WGBioHostComponent : Component
     public int BleedRemainder;
     public readonly Dictionary<string, EntityUid> Actions = new();
     public TimeSpan SurgeUntil;
+    public EntityUid? SurgeVisual;
     public TimeSpan SenseUntil;
     public TimeSpan NextSense;
     public bool Sleeping;

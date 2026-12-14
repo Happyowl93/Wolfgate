@@ -10,7 +10,8 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: WorldTargetAction
-    useDelay: 5
+    useDelay: 0.4
+    repeat: true
     range: 5
     itemIconStyle: NoItem
     icon: { sprite: _WG/BioAugments/implants.rsi, state: spines }
@@ -23,7 +24,6 @@
   components:
   - type: WorldTargetAction
     range: 7
-    useDelay: 4
 
 - type: entity
   id: WGActionBioSpinesIII
@@ -32,7 +32,6 @@
   components:
   - type: WorldTargetAction
     range: 9
-    useDelay: 3
 
 - type: wgBioAugment
   id: WGAbductingTendril
@@ -81,7 +80,7 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: EntityTargetAction
-    useDelay: 25
+    useDelay: 12
     range: 3
     canTargetSelf: false
     itemIconStyle: NoItem
@@ -158,7 +157,7 @@
     soundHit: null
     damage:
       types:
-        Piercing: 10
+        Piercing: 20
   - type: TimedDespawn
     lifetime: 0.5
 
@@ -167,11 +166,9 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
-    sprite: _WG/BioAugments/effects.rsi
+    sprite: _WG/BioAugments/acid.rsi
     state: pool
     drawdepth: FloorObjects
-    scale: 3, 3
-    color: "#FFFFFFB0"
   - type: TimedDespawn
     lifetime: 4
 
@@ -207,13 +204,110 @@
   - type: Sprite
     sprite: _WG/BioAugments/effects.rsi
     drawdepth: Effects
-    layers:
-    - state: strand
-  - type: Physics
-    canCollide: false
-  - type: Beam
+    state: hook
+    noRot: true
+  - type: RMCTether
+    rsiPath: /Textures/_WG/BioAugments/effects.rsi
+    tetherState: strand
   - type: TimedDespawn
-    lifetime: 0.45
+    lifetime: 0.65
   - type: Tag
     tags:
     - HideContextMenu
+
+- type: entity
+  id: WGBioRush
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _WG/BioAugments/effects.rsi
+    state: rush
+    drawdepth: Effects
+    noRot: true
+  - type: TimedDespawn
+    lifetime: 6
+  - type: Tag
+    tags:
+    - HideContextMenu
+
+- type: entity
+  abstract: true
+  id: WGBioCast
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _WG/BioAugments/implants.rsi
+    drawdepth: Effects
+    noRot: true
+    scale: 0.65, 0.65
+    offset: 0, 0.88
+  - type: TimedDespawn
+    lifetime: 0.8
+  - type: Tag
+    tags:
+    - HideContextMenu
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastSurge
+  components:
+  - type: Sprite
+    state: surge
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastClot
+  components:
+  - type: Sprite
+    state: clot
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastSense
+  components:
+  - type: Sprite
+    state: sense
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastSpines
+  components:
+  - type: Sprite
+    state: spines
+  - type: TimedDespawn
+    lifetime: 0.38
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastTendril
+  components:
+  - type: Sprite
+    state: tendril
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastTransfusion
+  components:
+  - type: Sprite
+    state: transfusion
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastAcid
+  components:
+  - type: Sprite
+    state: acid
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastShroud
+  components:
+  - type: Sprite
+    state: shroud
+
+- type: entity
+  parent: WGBioCast
+  id: WGBioCastBoil
+  components:
+  - type: Sprite
+    state: boil

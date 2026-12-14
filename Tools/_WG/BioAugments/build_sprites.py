@@ -907,28 +907,122 @@ asrrutsq
     return cell
 
 
-def pool(frame):
-    """Keep the acid footprint still while the bubbles change phase."""
+def hook():
+    """A curved chitin barb growing from the end of the vascular cord."""
     cell = Cell()
-    for y in range(32):
-        for x in range(32):
-            u, v = 2 * x - 31, 2 * y - 31
-            r = u * u + v * v
-            grain = (x * 79 + y * 137 + x * y * 39) % 97
-            phase = (x * 7 + y * 13 + grain + frame) % 4
-            if r > 960 - grain:
-                continue
-            tone = "l" if r > 810 else "n" if r > 680 else "m"
-            if grain < 9:
-                tone = "lnmn"[phase]
-            cell.part("film", x, y, tone)
+    cell.part("root", 8, 4, """
+..aaa..aa
+..artaaura
+...artusrra
+....atuutsra
+....arstutsa
+....aqrsstsa
+.....aqrrrsa
+......aqrrra
+.......aqrra
+.......aqrra
+""")
+    cell.part("hook", 7, 9, """
+.......aaaaaa
+......aefedcba
+......afedccba
+.......aedcbba
+.......aedcbba
+.......aedcbba
+.a.....aedcbba
+.aa....aedcbba
+.afa...aedccba
+.afeaa.aedcba
+.afedaaaedcba
+.adefeedecbba
+.abdeeeecbba
+..abcddcbba
+...abbbbaa
+....aaaa
+""")
+    cell.part("collar", 13, 9, """
+..atutsra
+.asttsrqa
+.arrqaa
+.a
+""")
+    return cell
 
-    centers = ((5, 14), (9, 8), (9, 19), (14, 24), (16, 5), (21, 21),
-               (23, 9), (24, 16), (13, 12), (18, 16), (8, 24), (18, 26))
-    for index, (x, y) in enumerate(centers):
-        phase = (frame + index * 3) % 4
-        art = ("n", "on\nnm", ".on.\nopnn\nnnmm\n.mm.", "n..n\n.mm.")
-        cell.part("foam", x, y, art[phase])
+
+def rush(frame):
+    """Paired rising chevrons and sparks leave the middle free for the host."""
+    cell = Cell()
+    for side in range(2):
+        for start in (0, 4):
+            age = (frame + start) % 8
+            x = 1 if not side else 30
+            y = 24 - 3 * age
+            cell.part("arrows", x, y, """
+...q
+..qzq
+.qzvyq
+qzx.xyq
+qx...xq
+q.....q
+""", mirror=bool(side))
+            if age in (0, 7):
+                cell.part("arrows", x, y, "...x\n..xyx\n.xyzyx\nxy...yx", mirror=bool(side))
+
+        for px, start in ((1, 0), (8, 2), (5, 6), (10, 4)):
+            age = (frame + start + side * 3) % 8
+            cell.part("streaks", px if not side else 31 - px, 28 - 3 * age,
+                      ("x", "y\nx", "z\ny\nx", "v\nz\ny\nx", "z\ny\nx", "y\nx", "x", ".")[age])
+    return cell
+
+
+def pool(frame):
+    """An uneven three-tile slick with a bright meniscus and staggered bubble bursts."""
+    cell = Cell((96, 96))
+    film = cell.layers["film"] = Image.new("RGBA", cell.size)
+    edge = cell.layers["rim"] = Image.new("RGBA", cell.size)
+    phase = tau * frame / 8
+    for y in range(96):
+        for x in range(96):
+            u, v = x - 47.5, y - 47.5
+            ripple = sin(x * 0.39 + y * 0.17) + cos(y * 0.49 - x * 0.12)
+            curl = sin(y * 0.23 + x * 0.22) + cos(x * 0.24 - y * 0.07)
+            depth = 44.8 + ripple + 1.35 * curl - (u * u + v * v) ** 0.5
+            if depth < 0:
+                continue
+            if depth < 4:
+                lit = depth + 0.45 * sin(phase + x * 0.24 + y * 0.25)
+                key = "a" if depth < 1 and v > 0 else "l" if depth < 1 else "n" if lit < 3 else "m"
+                if 1 <= depth < 2 and ripple > 0:
+                    key = "p" if lit < 1.6 and v < 0 else "o"
+                edge.putpixel((x, y), (*PAL[key], 245))
+                continue
+            wave = sin(phase + depth * 0.55 + curl) + ripple * 0.6 + curl
+            key, alpha = (("o", 190) if wave > 3 else ("n", 185) if wave > 1.5 else
+                          ("m", 180) if wave > -1 else ("l", 180) if wave > -2.5 else ("a", 145))
+            film.putpixel((x, y), (*PAL[key], alpha))
+
+    for x, y in ((5, 23), (20, 10), (77, 12), (88, 30), (92, 54),
+                 (82, 77), (40, 92), (15, 77), (10, 70), (1, 40)):
+        cell.part("spatter", x, y, ".ln.\nlpon\nlnml\n.ll.")
+        cell.part("spatter", min(x + 3, 95), y - 3, "n\nl")
+
+    bubbles = (
+        "...on.\n..nmmn\n...ll",
+        "..noon\n.nopomn\n.nnmmln\n..llll",
+        "..nooon\n.nppnnon\n.opnnnmn\n.nnnmmml\n.lmmmlll\n..lllll",
+        "..nooon\n.nppnoon\n.opnonnn\n.onnnmmm\n.nnnmmml\n.lmmllll\n..lllll",
+        ".o..p..n\n...n.n\nn..lll..o\n.nmmllln\n..nnnnn",
+        "...o....p\n.o.....n\n..nnnnn\n.n.....n\n.l.....l\n..nnnnn",
+        "p......n\n....o\n..nn.nn\nn.......n\nl.......l\n.n.....n\n...nnn",
+        ".........\n..n...n\nn.......n\n.........\n.n.....n",
+    )
+    sites = ((25, 30, 2), (48, 17, 7), (69, 24, 4), (79, 45, 0), (66, 65, 3),
+             (44, 77, 5), (24, 66, 1), (12, 49, 6), (38, 48, 0), (52, 33, 6),
+             (52, 59, 2), (61, 46, 4), (35, 18, 5), (33, 58, 7), (22, 43, 3))
+    for x, y, start in sites:
+        age = (frame + start) % 8
+        cell.part("bubbles", x - 4, y - (1, 2, 4, 5, 5, 5, 6, 3)[age], bubbles[age])
+        cell.part("bubbles", x + 3, y + 3, (".n.\nnon\n.l.", ".o\nnn\nll", "o.n", ".")[age % 4])
     return cell
 
 
@@ -1032,7 +1126,9 @@ def artwork():
         yield "implants", implant.__name__, [implant()]
     for effect in (barb, strand):
         yield "effects", effect.__name__, [effect()]
-    yield "effects", "pool", [pool(phase) for phase in range(4)]
+    yield "effects", "hook", [hook()]
+    yield "effects", "rush", [rush(phase) for phase in range(8)]
+    yield "acid", "pool", [pool(phase) for phase in range(8)]
     yield "effects", "scald", [scald(phase) for phase in range(8)]
     yield "shroud", "swarm", list(shroud_cloud())
     for name, layer in gauge().items():

@@ -83,30 +83,30 @@ wg-bio-gauge-time = { $rate }u/h · { $minutes } min
 wg-bio-gauge-paused = Upkeep paused
 
 wg-bio-spines = Spine glands
-wg-bio-spines-desc = Launch 1/2/3 barbs for 10 piercing each. Range 5/7/9 tiles. Costs 0.5/1/1.5u. Recharges in 5/4/3s.
+wg-bio-spines-desc = Launch two barbs for 20/22.5/25 piercing damage each every 0.4s. Range 5/7/9 tiles. Costs 0.5/1/1.5u per volley. Stays selected between shots.
 ent-WGActionBioSpines = { wg-bio-spines } I
-    .desc = Launch one barb for 10 piercing damage. Range 5 tiles. Costs 0.5u. Recharges in 5s.
+    .desc = Launch two barbs for 20 piercing damage each. Range 5 tiles. Costs 0.5u. Fire again after 0.4s without reselecting.
 ent-WGActionBioSpinesII = { wg-bio-spines } II
-    .desc = Launch two barbs for 10 piercing damage each. Range 7 tiles. Costs 1u. Recharges in 4s.
+    .desc = Launch two barbs for 22.5 piercing damage each. Range 7 tiles. Costs 1u. Fire again after 0.4s without reselecting.
 ent-WGActionBioSpinesIII = { wg-bio-spines } III
-    .desc = Launch three barbs for 10 piercing damage each. Range 9 tiles. Costs 1.5u. Recharges in 3s.
+    .desc = Launch two barbs for 25 piercing damage each. Range 9 tiles. Costs 1.5u. Fire again after 0.4s without reselecting.
 
 wg-bio-tendril = Abducting tendril
-wg-bio-tendril-desc = Drag an unrestrained creature toward you from up to 4/6/8 tiles away. Costs 2u. Recharges in 20s.
+wg-bio-tendril-desc = Hook a creature up to 4/6/8 tiles away, drag it toward you and knock it down for 1/1.5/2s. Costs 2u. Recharges in 20s.
 ent-WGActionBioTendril = { wg-bio-tendril } I
-    .desc = Pull an unrestrained creature toward you from up to 4 tiles away. Costs 2u. Recharges in 20s.
+    .desc = Hook a creature up to 4 tiles away, drag it toward you and knock it down for 1s. Costs 2u. Recharges in 20s.
 ent-WGActionBioTendrilII = { wg-bio-tendril } II
-    .desc = Pull an unrestrained creature toward you from up to 6 tiles away. Costs 2u. Recharges in 20s.
+    .desc = Hook a creature up to 6 tiles away, drag it toward you and knock it down for 1.5s. Costs 2u. Recharges in 20s.
 ent-WGActionBioTendrilIII = { wg-bio-tendril } III
-    .desc = Pull an unrestrained creature toward you from up to 8 tiles away. Costs 2u. Recharges in 20s.
+    .desc = Hook a creature up to 8 tiles away, drag it toward you and knock it down for 2s. Costs 2u. Recharges in 20s.
 
 wg-bio-transfusion = Symbiotic transfusion
-wg-bio-transfusion-desc = Treat another living creature within 3 tiles. Mend wounds and up to 4/6/8 of each physical damage type and restore up to 5/10/15u of lost blood. Costs 3u. Recharges in 25s.
+wg-bio-transfusion-desc = Treat another living creature within 3 tiles. Mend wounds, heal up to 12/18/24 of each physical damage type and restore up to 15/30/45u of lost blood. Costs 3u. Recharges in 12s.
 ent-WGActionBioTransfusion = { wg-bio-transfusion }
     .desc = { wg-bio-transfusion-desc }
 
 wg-bio-acid = Corrosive secretion
-wg-bio-acid-desc = Coat a 1.5-tile radius in acid. Everyone inside takes 3/5/7 caustic damage each second for 4s. Range 6 tiles. Costs 2u. Recharges in 18s.
+wg-bio-acid-desc = Coat a 1.5-tile radius in acid. For 4s, everyone inside moves 50% slower and takes 8/12/16 caustic damage per second. Range 6 tiles. Costs 2u. Recharges in 18s.
 ent-WGActionBioAcid = { wg-bio-acid }
     .desc = { wg-bio-acid-desc }
 
@@ -132,7 +132,18 @@ ent-WGBioShroud = amber shroud
 ent-WGBioScald = seething blood
     .desc = Drops of boiling blood spatter across the skin.
 ent-WGBioTether = fleshy tendril
-    .desc = A glistening cord of muscle.
+    .desc = A glistening cord of muscle tipped with a chitin hook.
+ent-WGBioRush = adrenaline rush
+ent-WGBioCast = mutation flare
+ent-WGBioCastSurge = { wg-bio-surge }
+ent-WGBioCastClot = { wg-bio-clot }
+ent-WGBioCastSense = { wg-bio-sense }
+ent-WGBioCastSpines = { wg-bio-spines }
+ent-WGBioCastTendril = { wg-bio-tendril }
+ent-WGBioCastTransfusion = { wg-bio-transfusion }
+ent-WGBioCastAcid = { wg-bio-acid }
+ent-WGBioCastShroud = { wg-bio-shroud }
+ent-WGBioCastBoil = { wg-bio-boil }
 
 wg-bio-scan-header = Genetic mutations
 wg-bio-scan-row = { $name } · Stage { $stage }

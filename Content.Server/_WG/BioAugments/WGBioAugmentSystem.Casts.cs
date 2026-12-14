@@ -1,5 +1,7 @@
 using System.Numerics;
-using Content.Server.Beam;
+using Content.Shared._WG.RMCCore.Tether;
+using Content.Shared.Projectiles;
+using Content.Shared.Stunnable;
 using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Shared._Onyx.Wounds;
@@ -36,7 +38,7 @@ public sealed partial class WGBioAugmentSystem
     [Dependency] private BloodstreamSystem _blood = default!;
     [Dependency] private GunSystem _gun = default!;
     [Dependency] private ThrowingSystem _throwing = default!;
-    [Dependency] private BeamSystem _beam = default!;
+    [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private WGBioSwarmSystem _swarm = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -45,7 +47,7 @@ public sealed partial class WGBioAugmentSystem
     private const string Tendril = "WGAbductingTendril";
 
     /// <summary>Charge only after the action system validates access and the mutation accepts the target.</summary>
-    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string sound, Func<bool>? apply = null)
+    private bool Spend(Entity<WGBioHostComponent> ent, BaseActionEvent args, float doses, string power, Func<bool>? apply = null)
     {
         var state = ent.Comp.Reserve;
         var cost = (int) (doses * WGBioReserve.Units);
@@ -63,7 +65,8 @@ public sealed partial class WGBioAugmentSystem
         state.Fuel -= cost;
         WarnDepletion(ent, before, state.Fuel);
         Refresh(ent, ent.Comp);
-        _audio.PlayPvs(new SoundPathSpecifier($"/Audio/_WG/BioAugments/{sound}.ogg"), ent);
+        ShowCast(ent, power);
+        _audio.PlayPvs(new SoundPathSpecifier($"/Audio/_WG/BioAugments/{power.ToLowerInvariant()}.ogg"), ent);
         return true;
     }
 
@@ -83,15 +86,16 @@ public sealed partial class WGBioAugmentSystem
         var offset = _transform.ToMapCoordinates(args.Target).Position - origin.Position;
         var range = 3 + 2 * stage;
         if (offset.LengthSquared() < 0.01f || offset.LengthSquared() > range * range ||
-            !Spend(ent, args, stage * 0.5f, "spines"))
+            !Spend(ent, args, stage * 0.5f, "Spines"))
             return;
 
         const float speed = 18f;
-        for (var i = 0; i < stage; i++)
+        for (var i = 0; i < 2; i++)
         {
             var barb = Spawn("WGBioBarb", origin);
             Comp<TimedDespawnComponent>(barb).Lifetime = range / speed;
-            var angle = Angle.FromDegrees((i - (stage - 1) / 2f) * 2);
+            Comp<ProjectileComponent>(barb).Damage.DamageDict["Piercing"] = FixedPoint2.New(17.5f + 2.5f * stage);
+            var angle = Angle.FromDegrees(i == 0 ? -1 : 1);
             _gun.ShootProjectile(barb, angle.RotateVec(offset), default, ent, ent, speed);
         }
     }
@@ -107,10 +111,14 @@ public sealed partial class WGBioAugmentSystem
 
         var offset = _transform.GetWorldPosition(ent) - _transform.GetWorldPosition(target);
         var distance = offset.Length();
-        if (distance <= 1f || distance > 2 + 2 * stage || !Spend(ent, args, 2, "tendril"))
+        if (distance <= 1f || distance > 2 + 2 * stage || !Spend(ent, args, 2, "Tendril"))
             return;
 
-        _beam.TryCreateBeam(ent, target, "WGBioTether");
+        var hook = SpawnAttachedTo("WGBioTether", new EntityCoordinates(target, Vector2.Zero));
+        var tether = Comp<RMCTetherComponent>(hook);
+        tether.TetherOrigin = ent.Owner;
+        Dirty(hook, tether);
+        _stun.TryKnockdown(target, TimeSpan.FromSeconds(0.5 + 0.5 * stage), true);
         _throwing.TryThrow(target, offset * ((distance - 0.8f) / distance), 12f, ent, pushbackRatio: 0f,
             compensateFriction: true, recoil: false, animated: false, playSound: false, doSpin: false);
     }
@@ -129,7 +137,7 @@ public sealed partial class WGBioAugmentSystem
             return;
         }
 
-        if (!Spend(ent, args, 3, "transfusion", () => Transfuse(ent, target, blood, stage)))
+        if (!Spend(ent, args, 3, "Transfusion", () => Transfuse(ent, target, blood, stage)))
             return;
 
         _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-sent", ("patient", target)), ent, ent);
@@ -139,7 +147,7 @@ public sealed partial class WGBioAugmentSystem
     /// <summary>Treat open wounds independently of part damage and replenish the patient's own blood type.</summary>
     private bool Transfuse(EntityUid user, EntityUid target, BloodstreamComponent blood, int stage)
     {
-        var budget = FixedPoint2.New(2 + 2 * stage);
+        var budget = FixedPoint2.New(6 + 6 * stage);
         var heal = new DamageSpecifier();
         var treated = false;
         foreach (var type in Physical)
@@ -155,7 +163,7 @@ public sealed partial class WGBioAugmentSystem
 
         if (_solutions.ResolveSolution(target, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
             && solution.AvailableVolume > 0)
-            treated |= _blood.TryModifyBloodLevel(target, FixedPoint2.Min(solution.AvailableVolume, 5 * stage), blood);
+            treated |= _blood.TryModifyBloodLevel(target, FixedPoint2.Min(solution.AvailableVolume, 15 * stage), blood);
 
         if (!treated)
             _popup.PopupEntity(Loc.GetString("wg-bio-transfusion-healthy"), user, user);
@@ -165,7 +173,7 @@ public sealed partial class WGBioAugmentSystem
     private void OnShroud(Entity<WGBioHostComponent> ent, ref WGBioShroudEvent args)
     {
         var stage = ActiveStage(ent, "WGAmberShroud");
-        if (args.Handled || stage == 0 || !Spend(ent, args, 4, "shroud"))
+        if (args.Handled || stage == 0 || !Spend(ent, args, 4, "Shroud"))
             return;
 
         var cloud = Spawn("WGBioShroud", _transform.ToMapCoordinates(args.Target));
@@ -175,22 +183,22 @@ public sealed partial class WGBioAugmentSystem
     private void OnAcid(Entity<WGBioHostComponent> ent, ref WGBioAcidEvent args)
     {
         var stage = ActiveStage(ent, "WGCorrosiveSecretion");
-        if (args.Handled || stage == 0 || !Spend(ent, args, 2, "acid"))
+        if (args.Handled || stage == 0 || !Spend(ent, args, 2, "Acid"))
             return;
 
         var pool = Spawn("WGBioPool", _transform.ToMapCoordinates(args.Target));
         var acid = AddComp<WGBioSecretionComponent>(pool);
         acid.Source = ent;
         acid.Pool = true;
-        acid.Damage = 1 + 2 * stage;
-        acid.Pulses = 4;
+        acid.Damage = 1 + stage;
+        acid.Pulses = 16;
         acid.NextPulse = _time.CurTime;
     }
 
     private void OnBoil(Entity<WGBioHostComponent> ent, ref WGBioBoilEvent args)
     {
         var stage = ActiveStage(ent, "WGBloodBoil");
-        if (args.Handled || stage == 0 || !Spend(ent, args, 4, "boil"))
+        if (args.Handled || stage == 0 || !Spend(ent, args, 4, "Boil"))
             return;
 
         var center = _transform.ToMapCoordinates(args.Target);
@@ -231,7 +239,7 @@ public sealed partial class WGBioAugmentSystem
         }
     }
 
-    /// <summary>Acid checks occupancy each pulse. Blood boil stays on one victim and never stacks.</summary>
+    /// <summary>Acid checks occupancy four times a second. Blood boil stays on one victim.</summary>
     private void UpdateSecretions(TimeSpan now)
     {
         var query = EntityQueryEnumerator<WGBioSecretionComponent>();
@@ -240,14 +248,18 @@ public sealed partial class WGBioAugmentSystem
             if (effect.Pulses == 0 || effect.NextPulse > now)
                 continue;
 
-            effect.NextPulse += TimeSpan.FromSeconds(1);
+            effect.NextPulse += TimeSpan.FromSeconds(effect.Pool ? 0.25 : 1);
             var damage = new DamageSpecifier();
             damage.DamageDict[effect.Pool ? "Caustic" : "Heat"] = FixedPoint2.New(effect.Damage);
             EntityUid? source = Exists(effect.Source) ? effect.Source : null;
             if (effect.Pool)
             {
                 foreach (var target in Exposed(_transform.GetMapCoordinates(uid), 1.5f))
+                {
                     _damage.TryChangeDamage(target, damage, origin: source);
+                    // Refresh only the duration. Extra multipliers would stack on every pulse.
+                    _stun.TrySlowdown(target, TimeSpan.FromSeconds(0.35), true);
+                }
             }
             else if (!_mobs.IsDead(uid))
                 _damage.TryChangeDamage(uid, damage, origin: source);

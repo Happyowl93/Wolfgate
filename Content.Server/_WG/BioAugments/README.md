@@ -38,7 +38,9 @@ At stage III, musculature matches the 15% sprint bonus of S.P.E.E.D legs and imp
 redundancy reduces pain gain by 24% (the pain editor gives 25%) and can reverse cardiac arrest. Dermis provides
 15% physical resistance and a renewable shell. Regeneration and spectral perception add recovery and scouting.
 
-Adrenal glands grant a six-second sprint boost (10/20/30%, 45s cooldown). Coagulant glands slow the
+Each successful activation briefly shows its mutation icon above the caster. Adrenal glands grant a
+six-second sprint boost (10/20/30%, 45s cooldown). Rising amber chevrons follow the host until the
+boost ends or is suppressed. Coagulant glands slow the
 worst bleeds first (0.5/1/1.5u per second, 60s cooldown). Pulse sense reports the nearest heartbeat
 and marks living creatures through walls once per second for 6/9/12 seconds. Only the user sees the marks.
 Pink rings show heartbeats and amber crosses flag critical patients. Range is 6/10/14 meters with a 30s
@@ -58,16 +60,20 @@ Stage values below run from I to III.
 
 | Power | Effect | Goo | Cooldown |
 | --- | --- | --- | --- |
-| Spine glands | Fire 1/2/3 barbs for 10 piercing each over 5/7/9 tiles. | 0.5/1/1.5u | 5/4/3s |
-| Abducting tendril | Pull a mobile creature from up to 4/6/8 tiles away. | 2u | 20s |
-| Symbiotic transfusion | Treat another living creature within 3 tiles. Mend wounds, heal up to 4/6/8 each of blunt, slash and piercing damage and restore up to 5/10/15u of lost blood. | 3u | 25s |
-| Corrosive secretion | Place acid within 6 tiles. Everyone in its 1.5-tile radius takes 3/5/7 caustic damage per second for 4s. | 2u | 18s |
+| Spine glands | Fire two barbs for 20/22.5/25 piercing each over 5/7/9 tiles. Remains selected between shots. | 0.5/1/1.5u | 0.4s |
+| Abducting tendril | Pull a mobile creature from up to 4/6/8 tiles away and knock it down for 1/1.5/2s. | 2u | 20s |
+| Symbiotic transfusion | Treat another living creature within 3 tiles. Mend wounds, heal up to 12/18/24 each of blunt, slash and piercing damage and restore up to 15/30/45u of lost blood. | 3u | 12s |
+| Corrosive secretion | Place acid within 6 tiles. Everyone in its 1.5-tile radius moves at half speed and takes 8/12/16 caustic damage per second for 4s. | 2u | 18s |
 | Amber shroud | Cast within 7 tiles. A 3-tile radius protects all occupants from shots for 6/9/12s. | 4u | 40s |
 | Blood boil | Cast within 6 tiles. Other blood-bearing creatures in a 2-tile radius take 3/4/5 heat per second for 6s. | 4u | 35s |
 
+If both barbs connect every volley, Spine glands deal 100/112.5/125 raw damage per second before
+armor. The first and last stages match the Mk58 and AKM with their default ammunition, excluding
+reloads. The tendril uses an RMC tether to keep the hook on the victim as they move.
+
 The shroud prevents gunfire and spine volleys from inside. It intercepts incoming projectiles and beams at
-creatures, leaving melee and area effects available. Acid checks who is standing in it every second, including
-the caster. Blood boil follows those caught in the initial splash. Another cast of equal or greater strength
+creatures, leaving melee and area effects available. Acid checks everyone in the pool four times a second, including
+the caster. The slow wears off 0.35 seconds after the last contact and does not stack. Blood boil follows those caught in the initial splash. Another cast of equal or greater strength
 refreshes it. Both effects can hurt allies. WGBioAugmentSystem.Casts handles targeting and costs.
 WGBioSwarmSystem handles shot prevention and impacts on the server and client.
 
@@ -158,6 +164,7 @@ mono Vorbis cues. The original art and sounds in this module are CC-BY-SA-3.0.
 
 ### Textures
 
+- [`Resources/Textures/_WG/BioAugments/acid.rsi/`](../../../Resources/Textures/_WG/BioAugments/acid.rsi/)
 - [`Resources/Textures/_WG/BioAugments/effects.rsi/`](../../../Resources/Textures/_WG/BioAugments/effects.rsi/)
 - [`Resources/Textures/_WG/BioAugments/gauge.rsi/`](../../../Resources/Textures/_WG/BioAugments/gauge.rsi/)
 - [`Resources/Textures/_WG/BioAugments/implants.rsi/`](../../../Resources/Textures/_WG/BioAugments/implants.rsi/)
