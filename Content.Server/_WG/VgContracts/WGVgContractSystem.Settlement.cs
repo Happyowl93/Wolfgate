@@ -1,4 +1,8 @@
 using System.Linq;
+using System.Threading.Tasks;
+using Content.Server.Database;
+using Content.Shared._Mono.CCVar;
+using Content.Shared.Preferences;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.RoundSetup;
 using Content.Server._WG.ShiftEnd;
@@ -30,7 +34,7 @@ public sealed partial class WGVgContractSystem
         if (contract.PayMode != WGVgPayMode.Secured || contract.Reserved == amount)
             return;
 
-        _bank.ChangeViperHold(contract.Client.User, contract.Client.Character, amount - contract.Reserved);
+        _bank.ChangeViperHold(contract.Client.User, contract.Accounts[contract.Client].Slot, amount - contract.Reserved);
         contract.Reserved = amount;
     }
 
@@ -54,32 +58,109 @@ public sealed partial class WGVgContractSystem
         return crew;
     }
 
-    /// <summary>Collect once, then split earned pay between available signatories. Advances stay with the signer for refunds.</summary>
-    private bool Disburse(WGVgContract contract, int amount)
+    /// <summary>Pay the frozen crew directly. The client's hold stays in place until the whole batch commits.</summary>
+    private string? Disburse(WGVgContract contract, int amount, WGVgTarget? target = null)
     {
-        if (Receiver(contract) is not { } lead)
-            return false;
+        var release = contract.PayMode == WGVgPayMode.Secured ? amount : 0;
+        var error = Loc.GetString("wg-vg-contracts-error-cannot-pay", ("amount", amount));
+        return BeginTransfer(contract, contract.Client, contract.Crew, amount, release,
+            () => Settled(contract, amount, target), error);
+    }
 
-        var held = contract.Reserved;
-        if (contract.PayMode == WGVgPayMode.Secured && held < amount)
-            return false;
-        Hold(contract, held - amount);
-        if (!Transfer(contract.Client, lead, amount))
+    /// <summary>A null error accepts a request. Only the completion callback can sign, drop or settle work.</summary>
+    private string? BeginTransfer(WGVgContract contract, WGContractHolder payer, IReadOnlyList<WGContractHolder> recipients,
+        int amount, int release, Action committed, string error)
+    {
+        if (contract.Saving)
+            return NoContract;
+        if (amount == 0)
         {
-            Hold(contract, held);
-            return false;
+            committed();
+            return null;
         }
 
-        var mates = contract.Crew.Where(m => m != lead && CanReceive(m)).ToList();
-        for (var i = 0; i < mates.Count; i++)
+        if (release > contract.Reserved || recipients.Count == 0 || !_cfg.GetCVar(MonoCVars.DepositEnabled)
+            || !CanCover(payer, amount - release, contract) || !BindAccount(contract, payer))
+            return error;
+
+        var persistent = contract.Accounts[payer].Persistent;
+        var batch = new List<WGVgPayment>();
+        for (var i = -1; i < recipients.Count; i++)
         {
-            var share = WGVgContractRules.Share(amount, i + 1, mates.Count + 1);
-            if (!Transfer(lead, mates[i], share))
-                _adminLog.Add(LogType.Action, LogImpact.High,
-                    $"Viper contract #{contract.Id}: {lead.Character} retained {mates[i].Character}'s share of {share}");
+            var holder = i < 0 ? payer : recipients[i];
+            var delta = i < 0 ? -amount : WGVgContractRules.Share(amount, i, recipients.Count);
+            if (delta == 0)
+                continue;
+            if (batch.Any(p => p.User == holder.User) || !BindAccount(contract, holder))
+                return error;
+
+            var account = contract.Accounts[holder];
+            if (account.Persistent != persistent || _bank.ViperPaymentPending(holder.User))
+                return error;
+
+            int? balance = null;
+            if (_prefs.TryGetCachedPreferences(holder.User, out var prefs)
+                && prefs.Characters.GetValueOrDefault(account.Slot) is HumanoidCharacterProfile profile)
+            {
+                balance = profile.BankBalance;
+                var minimum = i < 0 ? _bank.ViperHold(holder.User, account.Slot) - release : 0;
+                if ((long) profile.BankBalance + delta < minimum || (long) profile.BankBalance + delta > int.MaxValue)
+                    return error;
+            }
+            else if (!persistent)
+                return error;
+
+            batch.Add(new WGVgPayment(holder.User, account.Slot, delta, balance));
         }
 
-        return true;
+        contract.Saving = true;
+        var task = _bank.PayVipers(batch.ToArray(), persistent);
+        if (!task.IsCompletedSuccessfully)
+        {
+            _ = FinishTransfer(task, contract, committed, error);
+            return null;
+        }
+
+        contract.Saving = false;
+        if (!task.GetAwaiter().GetResult())
+            return error;
+
+        committed();
+        return null;
+    }
+
+    private async Task FinishTransfer(Task<bool> task, WGVgContract contract, Action committed, string error)
+    {
+        var success = false;
+        try
+        {
+            success = await task;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Viper payment #{contract.Id}: {e}");
+        }
+
+        contract.Saving = false;
+        contract.Dropping = false;
+        if (Get(contract.Id) != contract)
+            return;
+
+        if (success)
+            committed();
+        else
+        {
+            Notify(contract.Client, error);
+            NotifyVipers(contract, error);
+        }
+
+        if (contract.Queued > 0)
+        {
+            var queued = contract.Queued;
+            contract.Queued = 0;
+            Disburse(contract, queued);
+        }
+        PushAll();
     }
 
     /// <summary>Settle confirmed debts during emergency shutdown and release unearned balances.</summary>
@@ -87,10 +168,13 @@ public sealed partial class WGVgContractSystem
     {
         foreach (var contract in _contracts.Values.Where(c => c.Live).ToList())
         {
+            if (contract.Saving)
+                continue;
+
             if (ending && contract.Due > 0 && Body(contract.Client) is { } client)
                 Pay(client, contract.Id);
 
-            if (!contract.Live || contract.Status == WGVgContractStatus.Owed
+            if (contract.Saving || !contract.Live || contract.Status == WGVgContractStatus.Owed
                 || !ending && contract.Expires > _timing.CurTime)
                 continue;
 
@@ -99,16 +183,20 @@ public sealed partial class WGVgContractSystem
                 var refund = contract.Targets.Count == 0 ? contract.Before : contract.Targets
                     .Select((t, i) => t.State == WGVgTargetState.Done ? 0
                         : WGVgContractRules.Share(contract.Before, i, contract.Targets.Count)).Sum();
-                if (refund > 0 && Transfer(signer, contract.Client, refund))
+                if (refund > 0)
                 {
-                    contract.Paid -= refund;
-                    _take -= refund;
-                }
-                else if (refund > 0)
-                {
-                    _adminLog.Add(LogType.Action, LogImpact.High, $"Viper contract #{contract.Id}: could not refund {refund} at shift end");
+                    var error = Loc.GetString("wg-vg-contracts-error-cannot-repay", ("amount", refund));
+                    if (BeginTransfer(contract, signer, new[] { contract.Client }, refund, 0, () =>
+                        {
+                            contract.Paid -= refund;
+                            _take -= refund;
+                        }, error) != null)
+                        _adminLog.Add(LogType.Action, LogImpact.High, $"Viper contract #{contract.Id}: could not refund {refund} at shift end");
                 }
             }
+
+            foreach (var target in contract.Targets.Where(t => t.State is WGVgTargetState.Pending or WGVgTargetState.Review))
+                target.State = WGVgTargetState.Gone;
 
             Hold(contract, contract.Due);
             if (contract.Due > 0)

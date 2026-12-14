@@ -1,7 +1,8 @@
 using System.Linq;
 using Content.Server._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Systems;
-using Content.Shared._Onyx.Wounds;
+using Content.Server.Shuttles.Events;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Damage;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Shipyard;
@@ -38,13 +39,16 @@ public sealed partial class WGVgContractSystem
         SubscribeLocalEvent<WGVgContractHullComponent, EntityTerminatingEvent>(OnHullTerminating);
         SubscribeLocalEvent<ShipSoldEvent>(OnShipSold);
         SubscribeLocalEvent<WGCrewHullHitEvent>(OnHullHit);
-        SubscribeLocalEvent<WGVgContractQuarryComponent, BeforeDamageChangedEvent>(OnQuarryDamage,
-            before: [typeof(WoundDamageRoutingSystem)]);
+        SubscribeLocalEvent<DockEvent>(OnDock);
+        SubscribeLocalEvent<WGVgExtractionComponent, EntParentChangedMessage>(OnExtractionMoved);
+        SubscribeLocalEvent<WGVgExtractionComponent, MobStateChangedEvent>(OnExtractionState);
+        SubscribeLocalEvent<WGVgContractQuarryComponent, DamageChangedEvent>(OnQuarryDamage,
+            before: [typeof(MobThresholdSystem)]);
     }
 
-    private void OnQuarryDamage(Entity<WGVgContractQuarryComponent> ent, ref BeforeDamageChangedEvent args)
+    private void OnQuarryDamage(EntityUid uid, WGVgContractQuarryComponent component, DamageChangedEvent args)
     {
-        if (args.Cancelled || !args.Damage.AnyPositive() || args.Origin is not { } source ||
+        if (!args.DamageIncreased || args.Origin is not { } source ||
             _holders.HolderOf(_npcCrew.Wielder(source)) is not { } attacker)
             return;
 
@@ -55,7 +59,7 @@ public sealed partial class WGVgContractSystem
                 continue;
             foreach (var target in contract.Targets)
             {
-                if (target.Body == ent.Owner)
+                if (target.Body == uid)
                     target.Participated = true;
             }
         }
@@ -83,6 +87,9 @@ public sealed partial class WGVgContractSystem
     /// <summary>An outcome without evidence goes to the client for review and cannot create a debt.</summary>
     private void FinishObjective(WGVgContract contract, WGVgTarget target)
     {
+        if (contract.Dropping || !CanWork(contract))
+            return;
+
         if (contract.Kind == WGVgContractKind.Cull && target.Person is { } person && !Eligible(person)
             || target.Ship is { } ship && HasComp<Content.Shared._WG.Newbie.WGNewbieShipComponent>(ship))
         {
@@ -107,6 +114,7 @@ public sealed partial class WGVgContractSystem
         var now = _timing.CurTime;
         var quarry = new HashSet<EntityUid>();
         var hulls = new HashSet<EntityUid>();
+        var rescues = new HashSet<EntityUid>();
         foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Open && c.Kind == WGVgContractKind.Hull).ToList())
         {
             StrikeLostShips(contract);
@@ -130,7 +138,11 @@ public sealed partial class WGVgContractSystem
                             quarry.Add(body);
                         break;
                     case WGVgContractKind.Extraction when target.Person is { } person:
-                        CheckExtraction(contract, target, person);
+                        if (Body(person) is { } rescued)
+                        {
+                            rescues.Add(rescued);
+                            CheckExtraction(contract, target, rescued);
+                        }
                         break;
                     case WGVgContractKind.Hull:
                         if (CheckHull(contract, target, now) && target.Ship is { } ship)
@@ -142,6 +154,7 @@ public sealed partial class WGVgContractSystem
 
         Mark<WGVgContractQuarryComponent>(quarry);
         Mark<WGVgContractHullComponent>(hulls);
+        Mark<WGVgExtractionComponent>(rescues);
     }
 
     /// <summary>Puts a mark on each entity named and takes it off every other that carries one.</summary>
@@ -179,8 +192,19 @@ public sealed partial class WGVgContractSystem
     /// <summary>Closes an unsigned hull contract that has no ship left on its list.</summary>
     private void CloseIfNoShipIsLeft(WGVgContract contract)
     {
-        if (!contract.Live || contract.Targets.Any(t => t.State == WGVgTargetState.Pending))
+        if (!contract.Live || contract.Saving)
             return;
+
+        if (contract.Targets.Any(t => t.State == WGVgTargetState.Pending))
+        {
+            // A new revision needs fresh signatures and a new quote for the remaining ships.
+            if (contract.Targets.RemoveAll(t => t.State == WGVgTargetState.Gone) > 0)
+            {
+                contract.Quote = 0;
+                PushAll();
+            }
+            return;
+        }
 
         Close(contract, WGVgCloseReason.Gone);
         Notify(contract.Client, Loc.GetString("wg-vg-contracts-notify-targets-gone", ("id", contract.Id)));
@@ -235,15 +259,35 @@ public sealed partial class WGVgContractSystem
         return Transform(uid).MapUid is not { } map || TerminatingOrDeleted(map);
     }
 
-    /// <summary>
-    /// A person to bring in is done once alive on Central, having been away from it since the signing. Who brought
-    /// them is not asked. Someone who never left has not arrived.
-    /// </summary>
-    private void CheckExtraction(WGVgContract contract, WGVgTarget target, WGContractHolder person)
+    private void OnExtractionMoved(Entity<WGVgExtractionComponent> ent, ref EntParentChangedMessage args)
     {
-        if (Body(person) is not { } body)
+        CheckArrivals(ent.Owner);
+    }
+
+    private void OnExtractionState(Entity<WGVgExtractionComponent> ent, ref MobStateChangedEvent args)
+    {
+        if (args.NewMobState != MobState.Dead)
+            CheckArrivals(ent.Owner);
+    }
+
+    /// <summary>Capture the escort at arrival or revival before anyone can walk up afterwards.</summary>
+    private void CheckArrivals(EntityUid body)
+    {
+        if (LostWithItsMap(body) || TerminatingOrDeleted(body))
             return;
 
+        foreach (var contract in _contracts.Values.Where(c => c.Status == WGVgContractStatus.Active && c.Kind == WGVgContractKind.Extraction).ToList())
+        {
+            foreach (var target in contract.Targets)
+            {
+                if (target.State == WGVgTargetState.Pending && target.Person is { } person && Body(person) == body)
+                    CheckExtraction(contract, target, body);
+            }
+        }
+    }
+
+    private void CheckExtraction(WGVgContract contract, WGVgTarget target, EntityUid body)
+    {
         if (!OnCentral(body))
         {
             target.Away = true;
@@ -276,10 +320,28 @@ public sealed partial class WGVgContractSystem
         return TryComp<WGTradeStationComponent>(grid, out var station) && station.Id == Central;
     }
 
+    private void OnDock(DockEvent args)
+    {
+        if (!HasComp<WGVgContractHullComponent>(args.GridAUid) && !HasComp<WGVgContractHullComponent>(args.GridBUid))
+            return;
+
+        foreach (var contract in _contracts.Values)
+        {
+            if (contract.Status != WGVgContractStatus.Active || contract.Kind != WGVgContractKind.Hull)
+                continue;
+
+            foreach (var target in contract.Targets)
+            {
+                if (target.Ship == args.GridAUid || target.Ship == args.GridBUid)
+                    target.DarkSince = null;
+            }
+        }
+    }
+
     /// <summary>
     /// Follows one ship on a hull contract. Returns whether it still needs its mark. A ship is a wreck once it has
     /// lain undocked with no powered helm for <see cref="WreckTime"/>, having had a powered helm since the signing.
-    /// The game looks at each helm once a minute. Time in dock is not counted, and the clock starts over after it.
+    /// Time in dock is not counted, and the clock starts over after it.
     /// </summary>
     private bool CheckHull(WGVgContract contract, WGVgTarget target, TimeSpan now)
     {
@@ -295,7 +357,8 @@ public sealed partial class WGVgContractSystem
             return false;
         }
 
-        if (!TryComp<ShipActivityComponent>(ship, out var activity))
+        if (!TryComp<ShipActivityComponent>(ship, out var activity)
+            || activity.LastChecked < contract.SignedAt || activity.LastChecked == TimeSpan.Zero)
             return true;
 
         if (!activity.InactiveLastCheck)
@@ -346,7 +409,7 @@ public sealed partial class WGVgContractSystem
         var ship = ev.Shuttle;
         foreach (var contract in _contracts.Values.Where(c => c.Live && c.Kind == WGVgContractKind.Hull).ToList())
         {
-            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Ship == ship).ToList())
+            foreach (var target in contract.Targets.Where(t => t.Ship == ship && t.State is WGVgTargetState.Pending or WGVgTargetState.Review).ToList())
             {
                 TargetGone(contract, target);
             }

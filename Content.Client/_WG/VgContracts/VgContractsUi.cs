@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.Contracts;
@@ -116,6 +115,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
     /// <summary>The step that has been pressed once and acts on the second press.</summary>
     private string? _confirm;
+    private (int Id, int Revision, string Text)? _leadDraft;
     private TimeSpan _nextTick;
 
     private readonly bool _dispatch;
@@ -239,6 +239,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
     private void OpenContract(int id)
     {
+        _leadDraft = null;
         _open = id;
         _threadFor = 0;
         _scrollDown = 0;
@@ -447,7 +448,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             var id = betrayer.Contract;
             var pardon = Confirmed($"pardon{id}", Loc.GetString("wg-vg-contracts-ui-pardon"), VgButton.Look.Plain,
                 () => Act(WGVgContractAction.Pardon, id));
-            pardon.Disabled = !book.CanPardon;
+            pardon.Disabled = !book.CanPardon || book.Mine.Any(c => c.Id == id);
             _list.AddChild(new VgDebtRow(betrayer.Name,
                 Loc.GetString("wg-vg-contracts-ui-betrayer-sub", ("id", id)),
                 Loc.GetString("wg-vg-contracts-ui-owes", ("debt", VgStyle.Money(betrayer.Debt))),
@@ -690,6 +691,9 @@ public sealed partial class VgContractsFragment : BoxContainer
             };
             button.OnPressed += _ =>
             {
+                if (_kind == kind)
+                    return;
+
                 _kind = kind;
 
                 _target.Clear();
@@ -874,9 +878,7 @@ public sealed partial class VgContractsFragment : BoxContainer
     /// <summary>The price as typed, with or without marks between its thousands.</summary>
     private bool TryPrice(out int price)
     {
-        var digits = _price.Text.Replace(",", string.Empty).Replace(".", string.Empty).Replace(" ", string.Empty);
-        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out price)
-               && price >= WGVgContractRules.MinPrice && price <= WGVgContractRules.MaxPrice;
+        return WGVgContractRules.TryPrice(_price.Text, out price);
     }
 
     /// <summary>When the money moves, in a line, for the price and pay mode as they stand.</summary>
@@ -1093,6 +1095,10 @@ public sealed partial class VgContractsFragment : BoxContainer
         {
             var row = VgStyle.Row();
             var lead = VgStyle.Field(Loc.GetString("wg-vg-contracts-lead"), WGVgContractRules.MaxName);
+            lead.Text = _leadDraft is { } draft && draft.Id == contract.Id && draft.Revision == contract.Revision
+                ? draft.Text
+                : contract.Assigned;
+            lead.OnTextChanged += _ => _leadDraft = (contract.Id, contract.Revision, lead.Text);
             row.AddChild(lead);
             var assign = new VgButton(Loc.GetString("wg-vg-contracts-assign"));
             assign.OnPressed += _ => Act(WGVgContractAction.Assign, contract.Id, text: lead.Text);
@@ -1233,7 +1239,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
             if (custom && contract.Status is WGVgContractStatus.Active or WGVgContractStatus.Awaiting)
             {
-                Add(Confirmed($"cancel{id}", Loc.GetString(contract.Status == WGVgContractStatus.Awaiting ? "wg-vg-contracts-ui-dispute" : "wg-vg-contracts-ui-cancel"), VgButton.Look.Plain,
+                Add(Confirmed($"cancel{id}-{contract.Status}", Loc.GetString(contract.Status == WGVgContractStatus.Awaiting ? "wg-vg-contracts-ui-dispute" : "wg-vg-contracts-ui-cancel"), VgButton.Look.Plain,
                     () => Act(WGVgContractAction.Cancel, id)));
             }
 
@@ -1339,8 +1345,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
     private void SendQuote()
     {
-        var digits = _quote.Text.Replace(",", string.Empty).Replace(".", string.Empty).Replace(" ", string.Empty);
-        if (_open == 0 || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var amount))
+        if (_open == 0 || !WGVgContractRules.TryPrice(_quote.Text, out var amount))
             return;
 
         Act(WGVgContractAction.Quote, _open, amount);

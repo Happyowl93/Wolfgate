@@ -12,6 +12,8 @@ using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Drydock;
 using Content.IntegrationTests.Tests._WG.Roles;
 using Content.Server._WG.Contracts;
+using Content.Server.Database;
+using Robust.Shared.Network;
 using Content.Server._WG.Newbie;
 using Content.Server._WG.PdaStorage;
 using Content.Server._WG.Shipyard;
@@ -642,6 +644,10 @@ public sealed partial class WGVgContractTest
                 var board = scene.Track(scene.Em.SpawnAtPosition("WGContractBoardVG", scene.Map.GridCoords));
                 Assert.That(scene.Book.CanDispatch(client.Body, board), Is.False);
                 Assert.That(scene.Book.CanDispatch(signer.Body, board), Is.True);
+                Assert.That(scene.Book.Say(client.Body, id, "Meet at Central."), Is.Null);
+                Assert.That(scene.Book.Book(officer.Body).Board.Single().Unread, Is.True);
+                Assert.That(scene.Book.DeliveredBook(officer.Body, id).Board.Single().Unread, Is.False);
+                Assert.That(scene.Book.Book(officer.Body).Board.Single().Unread, Is.False);
                 Assert.That(scene.Book.Assign(signer.Body, id, signer.Name), Is.Not.Null);
                 Assert.That(scene.Book.Assign(officer.Body, id, signer.Name), Is.Null);
                 Assert.That(scene.Book.Accept(officer.Body, id), Is.Not.Null);
@@ -657,6 +663,81 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.ResolveDispute(rejected, false, "test"), Is.True);
                 Assert.That(scene.Book.CanCover(client.Holder, 6_000), Is.True);
                 Assert.That(scene.Total, Is.EqualTo(12_000));
+            });
+        }
+        finally
+        {
+            await scene.End();
+        }
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A failed credit leaves the payer and every earlier recipient untouched.</summary>
+    [Test]
+    public async Task BankCommitsAllCrewSharesTogether()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var db = pair.Server.ResolveDependency<IServerDbManager>();
+        var client = new NetUserId(Guid.NewGuid());
+        var lead = new NetUserId(Guid.NewGuid());
+        var mate = new NetUserId(Guid.NewGuid());
+        HumanoidCharacterProfile profile = default!;
+        await pair.Server.WaitPost(() => profile = HumanoidCharacterProfile.DefaultWithSpecies("Human"));
+        await db.InitPrefsAsync(client, profile.WithBankBalance(10000), default);
+        await db.InitPrefsAsync(lead, profile.WithBankBalance(0), default);
+
+        async Task<int> Balance(NetUserId user)
+        {
+            var prefs = await db.GetPlayerPreferencesAsync(user, default);
+            return ((HumanoidCharacterProfile) prefs!.Characters[0]).BankBalance;
+        }
+
+        var payments = new[]
+        {
+            new WGVgPayment(client, 0, -8001, 10000),
+            new WGVgPayment(lead, 0, 4000, 0),
+            new WGVgPayment(mate, 0, 4001, null),
+        };
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await db.SaveViperPaymentAsync(payments));
+        Assert.That(await Balance(client), Is.EqualTo(10000));
+        Assert.That(await Balance(lead), Is.Zero);
+
+        await db.InitPrefsAsync(mate, profile.WithBankBalance(0), default);
+        await db.SaveViperPaymentAsync(payments);
+        Assert.That(await Balance(client), Is.EqualTo(1999));
+        Assert.That(await Balance(lead), Is.EqualTo(4000));
+        Assert.That(await Balance(mate), Is.EqualTo(4001));
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await db.SaveViperPaymentAsync(payments));
+        Assert.That(await Balance(client), Is.EqualTo(1999));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ExpiryKeepsOnlyEarnedDebt()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var scene = await Scene.Start(pair, ("Cy Client", 10000, false), ("Vera Viper", 0, true), ("Fay Friend", 0, false));
+        var (client, signer) = (scene[0], scene[1]);
+        try
+        {
+            await scene.Server.WaitAssertion(() =>
+            {
+                var id = scene.PostPeople(client, WGVgContractKind.Extraction, 2000, WGVgPayMode.After, "Cy Client", "Fay Friend");
+                Assert.That(scene.Book.Accept(signer.Body, id), Is.Null);
+                var contract = scene.Book.Get(id)!;
+                contract.Targets[0].State = WGVgTargetState.Done;
+                contract.Due = 1000;
+                contract.Targets[1].State = WGVgTargetState.Review;
+                contract.Expires = TimeSpan.Zero;
+                Assert.That(scene.Book.Review(client.Body, id, 1, true), Is.Not.Null);
+                Assert.That(scene.Book.Drop(signer.Body, id), Is.Not.Null);
+                scene.Book.ExpireContracts();
+                Assert.That(contract.Targets[1].State, Is.EqualTo(WGVgTargetState.Gone));
+                Assert.That(contract.Status, Is.EqualTo(WGVgContractStatus.Owed));
+                Assert.That(scene.Book.Pay(client.Body, id), Is.Null);
+                Assert.That(contract.Live, Is.False);
+                Assert.That(scene.Bank(signer), Is.EqualTo(1000));
             });
         }
         finally
@@ -690,12 +771,19 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.Collect(signer.Body, id), Is.Not.Null);
                 Assert.That(scene.Book.Mark(mate.Body, id), Is.Not.Null);
                 Assert.That(contract.Reserved, Is.EqualTo(8_001));
+                var profile = (HumanoidCharacterProfile) scene.Prefs.GetPreferences(client.Session.UserId).Characters[client.Slot];
+                scene.Prefs.SetProfile(client.Session.UserId, client.Slot, profile.WithName("Renamed Client")).Wait();
+                Assert.That(scene.Book.UsesSlot(client.Session.UserId, client.Slot), Is.True);
+                Assert.That(scene.Em.System<Content.Server._NF.Bank.BankSystem>().TryBankWithdraw(client.Body, 2000), Is.False);
                 contract.Crew.Add(mate.Holder);
                 Assert.That(scene.Book.Confirm(client.Body, id), Is.Null);
                 Assert.That(scene.Bank(signer), Is.EqualTo(4_000));
                 Assert.That(scene.Bank(mate), Is.EqualTo(4_001));
                 Assert.That(contract.Reserved, Is.Zero);
                 Assert.That(scene.Total, Is.EqualTo(10_000));
+                var renamed = (HumanoidCharacterProfile) scene.Prefs.GetPreferences(client.Session.UserId).Characters[client.Slot];
+                scene.Prefs.SetProfile(client.Session.UserId, client.Slot, renamed.WithName(client.Name)).Wait();
+                Assert.That(scene.Book.UsesSlot(client.Session.UserId, client.Slot), Is.False);
                 var expiring = scene.PostCustom(client, 1_999, WGVgPayMode.Secured);
                 Assert.That(scene.Book.Accept(signer.Body, expiring), Is.Null);
                 scene.Book.Get(expiring)!.Expires = TimeSpan.Zero;
@@ -824,6 +912,7 @@ public sealed partial class WGVgContractTest
                 Assert.That(clientSide.Book.IsViper, Is.False);
             });
 
+            await pair.Client.WaitPost(() => stale = clientSide.Book);
             // The client's PDA changes hands. It shows its new carrier their own book and nothing of the old one's.
             await scene.Server.WaitAssertion(() =>
             {
@@ -831,6 +920,17 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Em.System<SharedHandsSystem>().TryPickupAnyHand(third.Body, client.Pda, checkActionBlocker: false),
                     "The bystander could not pick the PDA up.");
                 scene.Em.EventBus.RaiseLocalEvent(client.App, new CartridgeUiReadyEvent(client.Pda));
+            });
+            await pair.RunTicksSync(10);
+            await pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(clientSide.Book, Is.Not.Null.And.Not.SameAs(stale));
+                Assert.That(clientSide.Book!.Mine, Is.Empty);
+                Assert.That(clientSide.Book.Thread, Is.Empty);
+                Assert.That(clientSide.Book.Open, Is.Zero);
+            });
+            await scene.Server.WaitAssertion(() =>
+            {
                 scene.Act(third, WGVgContractAction.View, signed, through: client);
                 scene.Act(third, WGVgContractAction.Withdraw, open, through: client);
                 Assert.That(scene.Book.Get(open)!.Status, Is.EqualTo(WGVgContractStatus.Open), "A found PDA withdrew its old carrier's contract.");
@@ -973,6 +1073,11 @@ public sealed partial class WGVgContractTest
                     Assert.That(told.Mine, Is.Empty, "A target was told of the contract on them.");
                     Assert.That(told.Board, Is.Empty, "A target was told of the contract on them.");
                 }
+
+                scene.Em.EnsureComponent<Content.Shared.Damage.Components.GodmodeComponent>(two.Body);
+                Credit(scene, viper, two);
+                Assert.That(Target(scene, id, "Tom Two").Participated, Is.False);
+                scene.Em.RemoveComponent<Content.Shared.Damage.Components.GodmodeComponent>(two.Body);
 
                 // Both Vipers leave the map. Nobody of the Group is near any death that follows.
                 Move(scene, viper.Body, far.Grid, 0.5f);
@@ -1145,6 +1250,7 @@ public sealed partial class WGVgContractTest
 
                 // The friend steps onto Central alone, and the client is carried in dead.
                 Move(scene, friend.Body, central.Grid, 6.5f, 6.5f);
+                Move(scene, viper.Body, central.Grid, 6.5f, 6.5f);
                 Kill(scene, client.Body);
                 Move(scene, client.Body, central.Grid, 1.5f, 1.5f);
             });
@@ -1238,6 +1344,8 @@ public sealed partial class WGVgContractTest
                 Assert.That(id, Is.Not.Zero);
                 Assert.That(scene.Book.Accept(viper.Body, id), Is.Null);
 
+                Assert.That(Target(scene, id, "Curlew").SeenActive, Is.False, "A reading from before signing counted.");
+
                 // Two contracts nobody has signed. One ship is gone before anyone does.
                 waiting = scene.PostShips(client, 2_000, WGVgPayMode.Before, early);
                 listed = scene.PostShips(client, 2_000, WGVgPayMode.Before, traded);
@@ -1246,7 +1354,7 @@ public sealed partial class WGVgContractTest
                 scene.Em.DeleteEntity(early);
             });
 
-            await pair.RunTicksSync(45);
+            await Pass(scene, 65);
             await scene.Server.WaitAssertion(() =>
             {
                 foreach (var ship in new[] { destroyed, sold, wrecked, cold })
@@ -1282,6 +1390,27 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.Get(listed)!.Closed, Is.EqualTo(WGVgCloseReason.Gone), "A sold ship stayed on an unsigned contract.");
                 Assert.That(scene.Book.Accept(viper.Body, listed), Is.Not.Null, "A contract on a sold ship was signed.");
 
+                var other = Ship(scene, "Kestrel", 180f, true, out _);
+                var partial = scene.PostShips(client, 2000, WGVgPayMode.After, wrecked, other);
+                Assert.That(scene.Book.Quote(viper.Body, partial, 3000), Is.Null);
+                var partialOffer = scene.Book.Get(partial)!;
+                var revision = partialOffer.Revision;
+                var pending = scene.PostShips(client, 1000, WGVgPayMode.Secured, other);
+                Assert.That(scene.Book.Accept(viper.Body, pending), Is.Null);
+                var reviewed = scene.Book.Get(pending)!;
+                reviewed.Targets.Single().State = WGVgTargetState.Review;
+                var partialSale = new ShipSoldEvent(other, EntityUid.Invalid, EntityUid.Invalid, 0);
+                scene.Em.EventBus.RaiseEvent(EventSource.Local, ref partialSale);
+                Assert.That(reviewed.Closed, Is.EqualTo(WGVgCloseReason.Gone));
+                Assert.That(reviewed.Reserved, Is.Zero);
+                Assert.That(scene.Book.Review(client.Body, pending, 0, true), Is.Not.Null);
+                Assert.That(partialOffer.Revision, Is.GreaterThan(revision));
+                Assert.That(partialOffer.Quote, Is.Zero);
+                Assert.That(partialOffer.Targets.Single().Ship, Is.EqualTo(wrecked));
+                Assert.That(scene.Book.Accept(viper.Body, partial), Is.Null);
+                Assert.That(scene.Book.Drop(viper.Body, partial), Is.Null);
+                Assert.That(scene.Book.Withdraw(client.Body, partial), Is.Null);
+
                 // The third ship's helm loses its power.
                 Power(scene, helm, false);
             });
@@ -1301,7 +1430,7 @@ public sealed partial class WGVgContractTest
                 // It ties up at a tug with the wreck time run out. Time in dock is no time adrift.
                 port = CargoDeck.AddPort(scene.Em, wrecked, new Vector2(5.5f, 2.5f), 90f);
                 CargoDeck.Dock(scene.Em, port, CargoDeck.AddPort(scene.Em, tug, new Vector2(0.5f, 2.5f), -90f));
-                target.DarkSince -= WGVgContractSystem.WreckTime;
+                Assert.That(target.DarkSince, Is.Null, "Docking must reset the timer before the next poll.");
             });
 
             await pair.RunTicksSync(45);
@@ -1518,12 +1647,13 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Bank(viper), Is.EqualTo(3_000 + 2_001), "A pardon moved money.");
                 Assert.That(scene.Total, Is.EqualTo(total));
 
-                // An automatic contract is not the client's to cancel once signed.
-                var cull = scene.PostPeople(client, WGVgContractKind.Cull, 2_000, WGVgPayMode.Before, "Vera Viper");
-                Assert.That(cull, Is.Not.Zero);
-                Assert.That(scene.Book.Cancel(client.Body, cull), Is.Not.Null);
-                Assert.That(scene.Book.Get(cull)!.Live, Is.True);
-                Assert.That(scene.Book.Withdraw(client.Body, cull), Is.Null, "An unsigned contract could not be withdrawn.");
+                var rescue = scene.PostPeople(client, WGVgContractKind.Extraction, 2_000, WGVgPayMode.After, "Cy Client");
+                Assert.That(rescue, Is.Not.Zero);
+                Assert.That(scene.Book.Accept(viper.Body, rescue), Is.Null);
+                Assert.That(scene.Book.Get(rescue)!.Status, Is.EqualTo(WGVgContractStatus.Active));
+                Assert.That(scene.Book.Cancel(client.Body, rescue), Is.Not.Null);
+                Assert.That(scene.Book.Withdraw(client.Body, rescue), Is.Not.Null);
+                Assert.That(scene.Book.Get(rescue)!.Status, Is.EqualTo(WGVgContractStatus.Active));
             });
         }
         finally
@@ -1575,6 +1705,13 @@ public sealed partial class WGVgContractTest
                 Assert.That(contract.Due, Is.EqualTo(6_000));
                 scene.Server.CfgMan.SetCVar(MonoCVars.DepositEnabled, true);
 
+                scene.SetBank(viper, int.MaxValue - 1);
+                Assert.That(scene.Book.Pay(client.Body, id), Is.Not.Null);
+                Assert.That(scene.Bank(client), Is.EqualTo(20_000));
+                Assert.That(scene.Bank(viper), Is.EqualTo(int.MaxValue - 1));
+                Assert.That(contract.Due, Is.EqualTo(6_000));
+                scene.SetBank(viper, 0);
+
                 // Another Viper collects. It is the signer who is paid.
                 Assert.That(scene.Book.Collect(client.Body, id), Is.Not.Null, "A client collected their own debt.");
                 Assert.That(scene.Book.Collect(second.Body, id), Is.Null);
@@ -1614,9 +1751,12 @@ public sealed partial class WGVgContractTest
 
             await scene.Server.WaitAssertion(() =>
             {
-                Assert.That(scene.Book.Confirm(client.Body, gone), Is.Null);
-                Assert.That(scene.Bank(second), Is.EqualTo(2_500), "With the signer gone the money did not reach a Viper who was there.");
-                Assert.That(scene.Book.Get(gone)!.Closed, Is.EqualTo(WGVgCloseReason.Paid));
+                var before = scene.Bank(client);
+                scene.Book.Confirm(client.Body, gone);
+                Assert.That(scene.Bank(second), Is.Zero, "A non-signer took an offline signer's payment.");
+                var contract = scene.Book.Get(gone)!;
+                Assert.That(scene.Bank(client) + contract.Paid, Is.EqualTo(before));
+                Assert.That(contract.Paid + contract.Due, Is.EqualTo(2_500));
             });
         }
         finally

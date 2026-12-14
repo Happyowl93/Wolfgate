@@ -30,10 +30,12 @@ stays with the signer if the client cancels an active custom job.
 
 The signer and eligible Vipers in their Crew Setup crew at signing share final payments. The client
 and any concealed target are excluded. The signer handles advance refunds when dropping a job.
-If the signer is offline, payment goes through an available crew member, then the senior available Viper.
-Unpaid verified shares can be retried from the contract. After five minutes a Viper can flag overdue
-unsecured debt. Flagging announces the debt on Viper radio and blocks new posts. Payment clears the
-flag. A lieutenant or commander can waive a flagged client's outstanding balances.
+Each account is tied to its character slot. A rename keeps the hold, and a live contract prevents
+deletion of that slot. The bank saves the debit and every crew credit together. Persistent characters
+can receive payment offline. If any share cannot be delivered, the payment stays due for retry.
+After five minutes a Viper can flag overdue unsecured debt. Flagging announces the debt on Viper radio
+and blocks new posts. The flag clears once all debts are settled. A lieutenant or commander can waive
+a flagged client's outstanding balances.
 
 Work expires four hours after signing. Emergency shift end stops new work, retries confirmed payments,
 releases unused holds and attempts to return unearned advances. A failed advance refund is logged for
@@ -41,9 +43,11 @@ admins. Neither messages nor unpaid balances carry into the next round.
 
 ## Verification and dispatch
 
-- A cull tracks the body at signing. Crew damage to that body counts as participation.
-- A hull job tracks crew involvement through ship hit events. A sale removes a target. A destroyed
-  ship or a ship left undocked with a dark helm for two hours after activity qualifies for review.
+- A cull tracks the body at signing. Only damage that lands counts as participation.
+- A hull hit counts when a signing crew member is aboard the attacking ship, including as a passenger.
+  A sale removes the ship, even during review. If an unsigned offer loses a ship, the total price stays
+  the same and any quote is cleared. A destroyed ship qualifies for review. A wreck must have had a
+  powered helm since signing, then spent two uninterrupted hours undocked with no powered helm.
 - A rescue requires a living arrival on Central after time away. A living crew member within six metres
   at arrival counts as escort. Docked ships do not count as Central.
 - Without participation evidence, the client can approve or decline each result. A contract never
@@ -69,6 +73,8 @@ PDA state is empty because a normal screen update can be visible to nearby playe
 ### Server
 
 - [`Content.Server/_WG/VgContracts/BankSystem.Holds.cs`](BankSystem.Holds.cs)
+- [`Content.Server/_WG/VgContracts/ServerDbManager.VgContracts.cs`](ServerDbManager.VgContracts.cs)
+- [`Content.Server/_WG/VgContracts/ServerPreferencesManager.VgContracts.cs`](ServerPreferencesManager.VgContracts.cs)
 - [`Content.Server/_WG/VgContracts/WGVgContract.cs`](WGVgContract.cs)
 - [`Content.Server/_WG/VgContracts/WGVgContractSystem.cs`](WGVgContractSystem.cs)
 - [`Content.Server/_WG/VgContracts/WGVgContractSystem.Dispatch.cs`](WGVgContractSystem.Dispatch.cs)
@@ -106,5 +112,11 @@ PDA state is empty because a normal screen update can be visible to nearby playe
 - [`Content.Server/_NF/Bank/BankSystem.cs`](../../_NF/Bank/BankSystem.cs)
   - keep signed contracts covered until the bank releases their holds
   - reserved funds remain in the account
+  - reject overflowing credits and concurrent balance changes
+- [`Content.Server/Preferences/Managers/IServerPreferencesManager.cs`](../../Preferences/Managers/IServerPreferencesManager.cs): mirror committed balances without a second profile write
+- [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs)
+  - serialize character edits with a pending contract payment
+  - a live contract stays with its original profile slot
+  - load a returning crew member after their payment
 
 <!-- WOLFGATE-GENERATED END -->

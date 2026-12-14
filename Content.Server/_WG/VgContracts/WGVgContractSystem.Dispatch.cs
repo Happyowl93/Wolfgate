@@ -94,7 +94,7 @@ public sealed class WGVgDispatchEui(WGVgContractSystem system, EntityUid board, 
 
     public override EuiStateBase GetNewState()
     {
-        var book = InRange() ? system.Book(user, _open) : new WGVgContractsBook();
+        var book = InRange() ? system.DeliveredBook(user, _open) : new WGVgContractsBook();
         book.Dispatch = true;
         return new WGVgDispatchState(book);
     }

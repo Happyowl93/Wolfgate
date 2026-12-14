@@ -108,6 +108,34 @@ public static class WGVgContractRules
     /// <summary>Contracts one client may have open or in work at a time.</summary>
     public const int MaxLive = 3;
 
+    /// <summary>Accept whole prices, optionally grouped in thousands with a single separator.</summary>
+    public static bool TryPrice(string text, out int price)
+    {
+        price = 0;
+        var group = 0;
+        var separator = '\0';
+        foreach (var ch in text.Trim())
+        {
+            if (ch is >= '0' and <= '9')
+            {
+                price = price * 10 + (ch - '0');
+                if (price > MaxPrice)
+                    return false;
+                group++;
+                continue;
+            }
+
+            if (ch is not (',' or '.' or ' ') || group is < 1 or > 3
+                || separator != '\0' && (separator != ch || group != 3))
+                return false;
+
+            separator = ch;
+            group = 0;
+        }
+
+        return price >= MinPrice && (separator == '\0' || group == 3);
+    }
+
     /// <summary>The part of a price that moves when a Viper signs.</summary>
     public static int Before(int price, WGVgPayMode mode)
     {

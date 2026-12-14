@@ -46,6 +46,11 @@ public sealed class WGVgContract
     /// <summary>Incremented whenever the terms on the open offer change.</summary>
     public int Revision;
     public int Reserved;
+    internal bool Saving;
+    internal bool Dropping;
+    internal int Queued;
+    internal readonly Dictionary<WGContractHolder, (int Slot, bool Persistent)> Accounts = new();
+    public TimeSpan SignedAt;
     public TimeSpan Expires;
     public List<WGContractHolder> Crew = new();
 
@@ -108,6 +113,10 @@ public sealed partial class WGVgContractsCartridgeComponent : Component
 /// <summary>On the body a signed cull contract is on, so that body's death is heard.</summary>
 [RegisterComponent]
 public sealed partial class WGVgContractQuarryComponent : Component;
+
+/// <summary>Tracks the instant an extraction target changes grids.</summary>
+[RegisterComponent]
+public sealed partial class WGVgExtractionComponent : Component;
 
 /// <summary>On a ship a signed hull contract names, so its end is heard.</summary>
 [RegisterComponent]

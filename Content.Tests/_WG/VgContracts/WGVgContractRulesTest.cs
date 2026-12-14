@@ -10,6 +10,23 @@ public sealed class WGVgContractRulesTest
 {
     private static readonly int[] Sums = { 0, 1, 2, 5, 999, 1_000, 1_001, 3_001, 4_999_999, WGVgContractRules.MaxPrice };
 
+    [TestCase("3000", 3000)]
+    [TestCase("3,000", 3000)]
+    [TestCase("3.000", 3000)]
+    [TestCase("5 000 000", 5000000)]
+    [TestCase("3000.1", 0)]
+    [TestCase("3,00,000", 0)]
+    [TestCase("3,000.000", 0)]
+    [TestCase("1,,000", 0)]
+    [TestCase("999", 0)]
+    [TestCase("999999999999", 0)]
+    public void WholePricesOnly(string text, int expected)
+    {
+        Assert.That(WGVgContractRules.TryPrice(text, out var amount), Is.EqualTo(expected != 0));
+        if (expected != 0)
+            Assert.That(amount, Is.EqualTo(expected));
+    }
+
     /// <summary>However a sum divides, the shares are whole, within one of each other, and add to it exactly.</summary>
     [Test]
     public void SharesAddToTheSumExactly()

@@ -39,7 +39,7 @@ public sealed partial class ServerPreferencesManager
             : WGAugmentRules.Picked(stored).Where(pick => !picked.Contains(pick)).OrderByDescending(pick => pick.Index).ToList();
         var unlocks = new List<ProtoId<WGAugmentPrototype>>();
         var balance = profile.BankBalance;
-        var held = _entityManager.System<Content.Server._NF.Bank.BankSystem>().ViperHold(userId, stored?.Name ?? profile.Name);
+        var held = _entityManager.System<Content.Server._NF.Bank.BankSystem>().ViperHold(userId, character);
         var name = profile.Name;
         var changed = false;
 
