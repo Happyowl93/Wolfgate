@@ -297,7 +297,6 @@ public sealed class CharacterSizeTest : InteractionTest
             var hunger = SEntMan.GetComponent<HungerComponent>(SPlayer);
             SEntMan.System<HungerSystem>().SetHunger(SPlayer, hunger.Thresholds[HungerThreshold.Peckish] - 1f, hunger);
             Assert.That(hunger.CurrentThreshold, Is.EqualTo(HungerThreshold.Peckish));
-            movement.RefreshMovementSpeedModifiers(SPlayer);
             var speed = SEntMan.GetComponent<MovementSpeedModifierComponent>(SPlayer).CurrentSprintSpeed;
             Assert.That(speed, Is.EqualTo(fed * 0.9f).Within(0.01f));
         });
