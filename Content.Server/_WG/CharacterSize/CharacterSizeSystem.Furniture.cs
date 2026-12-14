@@ -31,14 +31,15 @@ public sealed partial class CharacterSizeSystem
             return;
 
         var roomy = HasComp<WGReinforcedFurnitureComponent>(args.Container);
-        var units = _shape.Metrics(ent).StorageUnits;
-        if (!roomy && units >= 4)
+        var size = _shape.Metrics(ent);
+        if (!roomy && size.NeedsRoomyLocker)
         {
             args.Cancelled = true;
             _popup.PopupEntity(Loc.GetString("wg-size-too-large"), args.Container, ent);
             return;
         }
 
+        var units = size.StorageUnits;
         foreach (var other in storage.Contents.ContainedEntities)
         {
             if (other != ent.Owner && HasComp<HumanoidAppearanceComponent>(other))

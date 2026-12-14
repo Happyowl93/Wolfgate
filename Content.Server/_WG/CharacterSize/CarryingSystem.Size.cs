@@ -63,9 +63,9 @@ public sealed partial class CarryingSystem
     }
 
     /// <summary>Check capacity at the start and end of pickup, including a willing second rescuer.</summary>
-    private bool CanLift(EntityUid carrier, EntityUid patient)
+    private bool CanLift(EntityUid carrier, EntityUid patient, PhysicsComponent? actor = null, PhysicsComponent? body = null)
     {
-        if (!TryComp<PhysicsComponent>(carrier, out var actor) || !TryComp<PhysicsComponent>(patient, out var body))
+        if (!Resolve(carrier, ref actor, false) || !Resolve(patient, ref body, false))
             return false;
 
         var capacity = actor.Mass * 2f;

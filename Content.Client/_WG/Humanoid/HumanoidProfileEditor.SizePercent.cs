@@ -1,5 +1,4 @@
 using System.Globalization;
-using Content.Client._WG.BodyRig;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Robust.Client.UserInterface.Controls;
@@ -9,65 +8,58 @@ namespace Content.Client.Lobby.UI;
 /// <summary>A typed percentage beside the height and width sliders, kept in step with them both ways.</summary>
 public sealed partial class HumanoidProfileEditor
 {
-    private bool _syncingSize;
-
     private void InitializeSizePercent()
     {
-        UpdateSizeControls();
-        _bodyRigStats.BodyReceived += UpdateSizeControls;
+        UpdateSizeControls(null);
         BindPercent(HeightSlider, HeightPercent);
         BindPercent(WidthSlider, WidthPercent);
     }
 
     /// <summary>Set both controls together so a range change cannot overwrite a newly loaded profile.</summary>
-    private void UpdateSizeControls()
+    private (float Width, float Height) UpdateSizeControls(BodyRigData? rig)
     {
-        var canvas = BodyRigRules.FrameSize;
-        if (Profile?.BodyRig is { } hash && _cfgManager.GetCVar(BodyRigCVars.Enabled)
-            && _entManager.System<BodyRigSystem>().TryGetBody(hash, out var rig))
-            canvas = rig.Canvas;
-
+        var canvas = rig?.Canvas ?? BodyRigRules.FrameSize;
         var appearance = Profile?.Appearance;
         var scale = CharacterScale.Clamp(appearance?.Width ?? WidthSlider.Value, appearance?.Height ?? HeightSlider.Value, canvas);
         var range = CharacterScale.WidthRange(scale.Height, canvas);
-        _syncingSize = true;
-        try
-        {
-            HeightSlider.MinValue = CharacterScale.Minimum;
-            HeightSlider.MaxValue = CharacterScale.Maximum(canvas);
-            HeightSlider.Value = scale.Height;
-            // Expand before shrinking so the two ranges need not intersect.
-            WidthSlider.MinValue = CharacterScale.Minimum;
-            WidthSlider.MaxValue = range.Max;
-            WidthSlider.MinValue = range.Min;
-            WidthSlider.Value = scale.Width;
-        }
-        finally
-        {
-            _syncingSize = false;
-        }
+        SetRange(HeightSlider, HeightPercent, CharacterScale.Minimum, CharacterScale.Maximum(canvas), scale.Height);
+        SetRange(WidthSlider, WidthPercent, range.Min, range.Max, scale.Width);
 
         if (Profile != null && appearance != null && (appearance.Width, appearance.Height) != scale)
             Profile = Profile.WithCharacterAppearance(appearance.WithHeight(scale.Height).WithWidth(scale.Width));
+
+        return scale;
+    }
+
+    /// <summary>Expand first so tightening the bounds never fires a second profile change.</summary>
+    private static void SetRange(Slider slider, LineEdit edit, float min, float max, float value)
+    {
+        if (slider.Value < min || slider.Value > max)
+        {
+            slider.MinValue = Math.Min(slider.MinValue, min);
+            slider.MaxValue = Math.Max(slider.MaxValue, max);
+            slider.SetValueWithoutEvent(value);
+        }
+
+        // Reposition the thumb after changing the range, even if the value is unchanged.
+        slider.MinValue = min;
+        slider.MaxValue = max;
+        slider.SetValueWithoutEvent(value);
+        edit.Text = Percent(value);
     }
 
     private static void BindPercent(Slider slider, LineEdit edit)
     {
-        edit.Text = Percent(slider.Value);
-        slider.OnValueChanged += _ => edit.Text = Percent(slider.Value);
         edit.OnTextEntered += _ => Apply(slider, edit);
         edit.OnFocusExit += _ => Apply(slider, edit);
     }
 
-    /// <summary>
-    /// Sets the slider from typed text, rounded to a whole percent and clamped to its range; text that isn't a finite
-    /// number is put back.
-    /// </summary>
+    /// <summary>Round typed percentages and let the slider enforce its current range.</summary>
     private static void Apply(Slider slider, LineEdit edit)
     {
         var text = edit.Text.Trim().TrimEnd('%').Trim();
         if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var percent) && float.IsFinite(percent))
-            slider.Value = Math.Clamp(MathF.Round(percent) / 100f, slider.MinValue, slider.MaxValue);
+            slider.Value = MathF.Round(percent) / 100f;
 
         edit.Text = Percent(slider.Value);
     }

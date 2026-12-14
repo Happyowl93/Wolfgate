@@ -81,6 +81,9 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
         return CompOrNull<BodyRigShapeComponent>(uid)?.Metrics ?? CharacterSizeMetrics.Standard;
     }
 
+    /// <summary>Use the same localized build in the editor and on examination.</summary>
+    public string BuildName(SizeCategory category) => Loc.GetString($"wg-size-{category.ToString().ToLowerInvariant()}");
+
     /// <summary>Display real fixture mass and estimated height for medical scans and scales.</summary>
     public string Measurements(EntityUid uid)
     {

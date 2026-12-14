@@ -92,8 +92,9 @@ public sealed class SizePercentTest
             var body = bodies.Template("Human", profile.Sex)!;
             StudioBody.Resize(body, 64);
             var hash = Content.Server._WG.BodyRig.BodyRigSystem.Hash(body);
-            bodies.Remember(hash, body);
+            client.ResolveDependency<IUserInterfaceManager>().RootControl.AddChild(editor);
             editor.SetProfile(large.WithBodyRig(hash), null);
+            bodies.Remember(hash, body);
             Assert.That(slider.MaxValue, Is.EqualTo(1f));
             Assert.That(width.MaxValue, Is.EqualTo(1f));
             Assert.That(editor.Profile!.Appearance.Width, Is.EqualTo(1f));

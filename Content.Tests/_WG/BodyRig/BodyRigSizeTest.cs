@@ -52,7 +52,7 @@ public sealed class BodyRigSizeTest
         rig.Parts.Add(Part(BodyRigKind.Torso, 300));
         rig.Parts.Add(Part(BodyRigKind.Arm, 300));
         rig.Parts.Add(Part(BodyRigKind.Leg, 100, 250));
-        Assert.That(BodyRigSize.Silhouette(rig), Is.EqualTo(350));
+        Assert.That(BodyRigSize.Dimensions(rig).Pixels, Is.EqualTo(350));
 
         BodyRigSize.Measure(rig);
         foreach (var part in rig.Parts)
@@ -60,7 +60,7 @@ public sealed class BodyRigSizeTest
             part.Pixels = Array.Empty<byte>();
         }
 
-        Assert.That(BodyRigSize.Silhouette(rig), Is.EqualTo(350));
+        Assert.That(BodyRigSize.Dimensions(rig).Pixels, Is.EqualTo(350));
         Assert.That(BodyRigSize.Area(rig.Parts[2]), Is.EqualTo(100));
     }
 
@@ -75,7 +75,7 @@ public sealed class BodyRigSizeTest
             rig.Parts[0].Pixels[i * 4 + 3] = BodyRigRules.SolidAlpha - 1;
         }
 
-        Assert.That(BodyRigSize.Silhouette(rig), Is.EqualTo(300));
+        Assert.That(BodyRigSize.Dimensions(rig).Pixels, Is.EqualTo(300));
         Assert.That(BodyRigSize.Area(rig.Parts[0]), Is.EqualTo(300));
     }
 
@@ -91,7 +91,7 @@ public sealed class BodyRigSizeTest
         var frame = new BodyRigFrame();
         frame.Ensure(0).Pixels = Part(BodyRigKind.Torso, 900).Pixels;
         rig.Animations.Add(new BodyRigAnimation { Trigger = trigger, Stays = stays, Part = trigger == BodyRigTrigger.Loop ? 0 : -1, Frames = { frame } });
-        Assert.That(BodyRigSize.Silhouette(rig), Is.EqualTo(area));
+        Assert.That(BodyRigSize.Dimensions(rig).Pixels, Is.EqualTo(area));
     }
 
     /// <summary>A human needs and carries what it always did; a large body needs more, and a small one carries less.</summary>

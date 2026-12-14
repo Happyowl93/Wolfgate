@@ -68,6 +68,21 @@ public sealed class CharacterSizeTest
     }
 
     [Test]
+    public void PreviewReusesOnlyUnscaledMeasurements()
+    {
+        var rig = new BodyRigData();
+        var pixels = new byte[BodyRigRules.SheetBytes(rig.Canvas)];
+        pixels[3] = 255;
+        rig.Parts.Add(new BodyRigPart { Kind = BodyRigKind.Torso, Pixels = pixels });
+        var normal = BodyRigSize.Preview(rig, (1f, 1f));
+        Assert.That(BodyRigSize.Preview(rig, (2f, 2f)).Area, Is.EqualTo(normal.Area * 4f));
+
+        var edited = rig.Clone();
+        edited.Parts[0].Pixels[7] = 255;
+        Assert.That(BodyRigSize.Preview(edited, (1f, 1f)).Area, Is.EqualTo(normal.Area * 2f));
+    }
+
+    [Test]
     public void HeightAndWidthAffectDifferentClearances()
     {
         var tall = new CharacterSizeMetrics(2, 2, 1, 2);

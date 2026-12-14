@@ -63,9 +63,8 @@ public sealed partial class CharacterSizeSystem : EntitySystem
             _appearance.SetData(uid, ScaleVisuals.Scale, new Vector2(scale.Width, scale.Height), EnsureComp<AppearanceComponent>(uid));
         }
 
-        var dimensions = rig == null ? BodyMeasurements.Standard : BodyRigSize.Dimensions(rig);
         var metrics = _cfg.GetCVar(BodyRigCVars.ShapeStats)
-            ? dimensions.Scale(appearance.Width, appearance.Height)
+            ? (rig == null ? BodyMeasurements.Standard : BodyRigSize.Dimensions(rig)).Scale(scale)
             : CharacterSizeMetrics.Standard;
         Apply(uid, metrics, rig != null);
     }

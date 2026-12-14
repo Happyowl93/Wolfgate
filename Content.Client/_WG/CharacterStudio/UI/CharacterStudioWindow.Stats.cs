@@ -26,9 +26,6 @@ public sealed partial class CharacterStudioWindow
 
     private bool _statsBeside;
 
-    /// <summary>The body last measured, and what it shows: a body is never changed in place.</summary>
-    private (BodyRigData Body, BodyMeasurements Dimensions)? _measured;
-
     private void InitializeStats(Vector2 screen)
     {
         _statsBeside = screen.X >= WantedSize.X + StatsRoom.X;
@@ -89,14 +86,10 @@ public sealed partial class CharacterStudioWindow
         _stats.Show(body, Measures(body), _character?.Species);
     }
 
-    /// <summary>Count pixels once per immutable draft, even while the preview animates.</summary>
     private CharacterSizeMetrics Measures(BodyRigData? body)
     {
-        if (body != null && (_measured == null || !ReferenceEquals(_measured.Value.Body, body)))
-            _measured = (body, BodyRigSize.Dimensions(body));
-
-        var dimensions = body == null ? BodyMeasurements.Standard : _measured!.Value.Dimensions;
-        return dimensions.Scale(_character?.Appearance.Width ?? 1, _character?.Appearance.Height ?? 1,
-            body?.Canvas ?? BodyRigRules.FrameSize);
+        var appearance = _character?.Appearance;
+        var scale = CharacterScale.Clamp(appearance?.Width ?? 1f, appearance?.Height ?? 1f, body?.Canvas ?? BodyRigRules.FrameSize);
+        return BodyRigSize.Preview(body, scale);
     }
 }

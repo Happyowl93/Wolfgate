@@ -105,7 +105,7 @@ public sealed partial class BodyRigShapeSystem
         var (own, density) = SpeciesFixture(species);
         var target = Percent(metrics.Radius(own) / own);
         var tone = metrics.Category == SizeCategory.Average ? BodyRigStatTone.Same : BodyRigStatTone.Note;
-        Add($"size-{metrics.Category.ToString().ToLowerInvariant()}", Percent(metrics.Bulk), tone);
+        stats.Add(new BodyRigStat(BodyRigStatGroup.Size, "build", tone, Percent(metrics.Bulk), Name: BuildName(metrics.Category)));
         Add("height", metrics.Centimetres, tone);
         if (density > 0)
             Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
@@ -118,13 +118,14 @@ public sealed partial class BodyRigShapeSystem
 
         if (_cfg.GetCVar(CharacterSizeCVars.Clearance))
         {
-            if (metrics.Squeeze(false) > 0)
-                Add("squeeze", metrics.Squeeze(false), BodyRigStatTone.Worse);
+            var squeeze = metrics.Squeeze(false);
+            if (squeeze > 0)
+                Add("squeeze", squeeze, BodyRigStatTone.Worse);
             if (metrics.SeatDelay > 0f)
                 Add("seat", metrics.SeatDelay, BodyRigStatTone.Worse);
             if (!metrics.FitsVent)
                 Add("vent", 0, BodyRigStatTone.Worse);
-            if (metrics.Category >= SizeCategory.Huge)
+            if (metrics.NeedsRoomyLocker)
                 Add("locker", 0, BodyRigStatTone.Worse);
         }
 
@@ -228,7 +229,7 @@ public sealed partial class BodyRigShapeSystem
 
 /// <summary>Something a body comes to in play, as Fluent has it under wg-body-rig-stat and its id.</summary>
 /// <param name="Extra">A limb's size to aim at, in percent.</param>
-/// <param name="Name">The limb it is about.</param>
+/// <param name="Name">The localized build or the name of the limb.</param>
 public readonly record struct BodyRigStat(
     BodyRigStatGroup Group,
     string Id,

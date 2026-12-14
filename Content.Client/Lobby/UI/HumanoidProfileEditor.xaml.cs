@@ -524,8 +524,6 @@ namespace Content.Client.Lobby.UI
 
             HeightSlider.OnValueChanged += args =>
             {
-                if (_syncingSize) // WOLFGATE(CharacterSize): ignore dependent slider updates
-                    return; // WOLFGATE(CharacterSize)
                 SetHeight((float)args.Value);
             };
 
@@ -540,8 +538,6 @@ namespace Content.Client.Lobby.UI
 
             WidthSlider.OnValueChanged += args =>
             {
-                if (_syncingSize) // WOLFGATE(CharacterSize): ignore dependent slider updates
-                    return; // WOLFGATE(CharacterSize)
                 SetWidth((float)args.Value);
             };
 
@@ -2094,12 +2090,14 @@ namespace Content.Client.Lobby.UI
         protected override void EnteredTree()
         {
             base.EnteredTree();
+            WatchBodyRig(); // WOLFGATE(CharacterSize): refresh the profile when its body arrives
             ReloadPreview();
         }
 
         protected override void ExitedTree()
         {
             base.ExitedTree();
+            UnwatchBodyRig(); // WOLFGATE(CharacterSize): stop listening for custom bodies
             _entManager.DeleteEntity(PreviewDummy);
             PreviewDummy = EntityUid.Invalid;
             _anatomySaveConfirm?.Close(); // WOLFGATE(Genitals): the editor left the lobby, so there is nothing left to save
@@ -2262,7 +2260,6 @@ namespace Content.Client.Lobby.UI
         private void SetHeight(float newHeight)
         {
             Profile = Profile?.WithCharacterAppearance(Profile.Appearance.WithHeight(newHeight));
-            UpdateSizeControls(); // WOLFGATE(CharacterSize): enforce frame and proportion limits
             UpdateBodyRigStats(); // WOLFGATE(CharacterSize): preview the scaled body
             SetDirty();
             ReloadPreview();
@@ -2277,7 +2274,6 @@ namespace Content.Client.Lobby.UI
         private void SetWidth(float newWidth)
         {
             Profile = Profile?.WithCharacterAppearance(Profile.Appearance.WithWidth(newWidth));
-            UpdateSizeControls(); // WOLFGATE(CharacterSize): enforce frame and proportion limits
             UpdateBodyRigStats(); // WOLFGATE(CharacterSize): preview the scaled body
             SetDirty();
             ReloadPreview();

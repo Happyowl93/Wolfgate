@@ -43,15 +43,18 @@ public sealed partial class SharedCharacterSizeSystem
     private void OnExamine(EntityUid uid, BodyRigShapeComponent component, ExaminedEvent args)
     {
         if (args.IsInDetailsRange && component.Metrics.Category != SizeCategory.Average)
-            args.PushMarkup(Loc.GetString("wg-size-examine", ("build", Loc.GetString($"wg-size-{component.Metrics.Category.ToString().ToLowerInvariant()}"))));
+            args.PushMarkup(Loc.GetString("wg-size-examine", ("build", _shape.BuildName(component.Metrics.Category))));
     }
 
     /// <summary>Slow only voluntary movement on a narrow threshold. A drag or stretcher can always pass.</summary>
     public void CrossDoor(EntityUid uid, TransformComponent xform, ref Vector2 wish)
     {
         if (wish == Vector2.Zero || !TryComp<BodyRigShapeComponent>(uid, out var shape)
-            || shape.Metrics.Squeeze(false) == 0f || !_cfg.GetCVar(CharacterSizeCVars.Clearance)
-            || xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            || !_cfg.GetCVar(CharacterSizeCVars.Clearance) || xform.GridUid is not { } grid)
+            return;
+
+        var delay = shape.Metrics.Squeeze(_standing.IsDown(uid));
+        if (delay == 0f || !TryComp<MapGridComponent>(grid, out var map))
             return;
 
         var tile = _map.TileIndicesFor(grid, map, xform.Coordinates);
@@ -62,7 +65,6 @@ public sealed partial class SharedCharacterSizeSystem
         if (IsDoor(grid, map, tile + across) || IsDoor(grid, map, tile - across))
             return;
 
-        var delay = shape.Metrics.Squeeze(_standing.IsDown(uid));
         wish /= 1f + wish.Length() * delay;
     }
 

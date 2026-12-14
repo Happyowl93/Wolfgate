@@ -18,13 +18,17 @@ public static class BodyRigSize
         }
     }
 
-    /// <summary>
-    /// How many pixels a body shows over all facings, where its parts overlap only once: standing, or in whichever of
-    /// its frames shows the most. A pose counts only if it is kept while moving.
-    /// </summary>
-    public static int Silhouette(BodyRigData rig) => Dimensions(rig).Pixels;
+    /// <summary>Cache only immutable editor snapshots. Cloning a draft discards its measurements.</summary>
+    public static CharacterSizeMetrics Preview(BodyRigData? rig, (float Width, float Height) scale)
+    {
+        if (rig == null)
+            return BodyMeasurements.Standard.Scale(scale);
 
-    /// <summary>Keep the largest physical and visual measurements independently of the current pose.</summary>
+        rig.Measurements ??= Dimensions(rig);
+        return rig.Measurements.Value.Scale(scale);
+    }
+
+    /// <summary>Measure the largest spans and pixel counts across standing and persistent moving frames.</summary>
     public static BodyMeasurements Dimensions(BodyRigData rig)
     {
         if (rig.Measurements is { } known)

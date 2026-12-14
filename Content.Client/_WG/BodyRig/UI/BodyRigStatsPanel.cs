@@ -17,13 +17,6 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
 
     private readonly List<BodyRigStat> _stats = new();
 
-    private BodyRigSystem? _bodies;
-
-    /// <summary>The saved body shown, and the species that wears it.</summary>
-    private (string? Hash, string Species, float Width, float Height)? _wanted;
-
-    private (string? Hash, string Species, float Width, float Height)? _shown;
-
     /// <summary>What is listed, for the tests.</summary>
     public IReadOnlyList<BodyRigStat> Stats => _stats;
 
@@ -36,66 +29,10 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
         HorizontalExpand = true;
     }
 
-    protected override void EnteredTree()
+    /// <summary>Replace stale measurements while the profile waits for its custom body.</summary>
+    public void ShowPending(bool missing)
     {
-        base.EnteredTree();
-        if (!_entMan.TrySystem(out _bodies))
-            return;
-
-        _bodies.BodyLoaded += OnBody;
-        _bodies.BodyMissing += OnBody;
-        Fetch();
-    }
-
-    protected override void ExitedTree()
-    {
-        base.ExitedTree();
-        if (_bodies == null)
-            return;
-
-        _bodies.BodyLoaded -= OnBody;
-        _bodies.BodyMissing -= OnBody;
-        _bodies = null;
-    }
-
-    /// <summary>A pending profile body is available for the editor to check its canvas.</summary>
-    public event Action? BodyReceived;
-
-    private void OnBody(string hash)
-    {
-        if (_wanted?.Hash != hash)
-            return;
-
-        BodyReceived?.Invoke();
-        _shown = null;
-        Fetch();
-    }
-
-    /// <summary>Refresh on either a new body or a profile slider change.</summary>
-    public void Show(string? hash, string species, float width, float height)
-    {
-        _wanted = (hash, species, width, height);
-        Fetch();
-    }
-
-    private void Fetch()
-    {
-        if (_bodies == null || _wanted is not { } wanted || _shown == wanted)
-            return;
-
-        BodyRigData? rig = null;
-        if (wanted.Hash != null && !_bodies.TryGetBody(wanted.Hash, out rig))
-        {
-            Clear(_bodies.IsMissing(wanted.Hash) ? "wg-body-rig-stats-missing" : "wg-body-rig-stats-loading");
-            return;
-        }
-
-        _shown = wanted;
-        if (rig != null)
-            rig.Measurements ??= BodyRigSize.Dimensions(rig);
-
-        Show(rig, (rig?.Measurements ?? BodyMeasurements.Standard).Scale(wanted.Width, wanted.Height,
-            rig?.Canvas ?? BodyRigRules.FrameSize), wanted.Species);
+        Clear(missing ? "wg-body-rig-stats-missing" : "wg-body-rig-stats-loading");
     }
 
     /// <summary>Show the same metrics used to fit the body at spawn.</summary>
@@ -150,7 +87,8 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
     {
         var loc = $"wg-body-rig-stat-{stat.Id}";
         var name = Loc.GetString(loc, ("name", stat.Name));
-        var value = new Label { Text = Loc.GetString($"{loc}-value", Arguments(stat)) };
+        var args = Arguments(stat);
+        var value = new Label { Text = Loc.GetString($"{loc}-value", args) };
         switch (stat.Tone)
         {
             case BodyRigStatTone.Better:
@@ -168,7 +106,7 @@ public sealed partial class BodyRigStatsPanel : BoxContainer
             HorizontalExpand = true,
             // Controls get no tooltip otherwise.
             MouseFilter = MouseFilterMode.Pass,
-            ToolTip = $"{name}: {Loc.GetString($"{loc}-tooltip", Arguments(stat))}",
+            ToolTip = $"{name}: {Loc.GetString($"{loc}-tooltip", args)}",
             Children = { new Label { Text = name, ClipText = true, HorizontalExpand = true }, value },
         };
     }

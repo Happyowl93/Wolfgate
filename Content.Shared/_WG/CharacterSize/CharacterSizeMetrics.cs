@@ -22,8 +22,12 @@ public readonly record struct BodyMeasurements(int Pixels, int Solid, int Width,
 
     /// <summary>Apply each profile slider once, before rounding or limiting any modifier.</summary>
     public CharacterSizeMetrics Scale(float width, float height, int canvas = BodyRigRules.FrameSize)
+        => Scale(CharacterScale.Clamp(width, height, canvas));
+
+    /// <summary>Reuse the validated slider pair that was applied to the sprite.</summary>
+    public CharacterSizeMetrics Scale((float Width, float Height) sliders)
     {
-        (width, height) = CharacterScale.Clamp(width, height, canvas);
+        var (width, height) = sliders;
         var scale = width * height;
         // Ornament can add bulk, but never more than the body underneath it.
         var bulk = Solid + Math.Min(Solid, (Pixels - Solid) * 0.4f);
@@ -103,6 +107,9 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
         var clearance = Math.Max(Width, prone ? 0f : Height);
         return clearance >= 1.8f ? 0.75f : clearance >= 1.4f ? 0.35f : 0f;
     }
+
+    /// <summary>Whether an ordinary locker is too small even when empty.</summary>
+    public bool NeedsRoomyLocker => Category >= SizeCategory.Huge;
 
     /// <summary>Space used in ordinary lockers, in half-person units.</summary>
     public int StorageUnits => Category switch

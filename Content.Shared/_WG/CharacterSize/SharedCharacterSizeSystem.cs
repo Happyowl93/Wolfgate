@@ -38,19 +38,19 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     private void OnSpeed(EntityUid uid, BodyRigShapeComponent component, RefreshMovementSpeedModifiersEvent args)
     {
         if (_standing.IsDown(uid))
-            args.ModifySpeed(Motion(uid).Agility);
+            args.ModifySpeed(Motion(uid, component.Metrics).Agility);
     }
 
     private void OnFriction(Entity<BodyRigShapeComponent> ent, ref RefreshFrictionModifiersEvent args)
     {
-        var agility = Motion(ent).Agility;
+        var agility = Motion(ent, ent.Comp.Metrics).Agility;
         args.ModifyFriction(agility);
         args.ModifyAcceleration(agility);
     }
 
     private void OnWeightless(Entity<BodyRigShapeComponent> ent, ref RefreshWeightlessModifiersEvent args)
     {
-        var agility = Motion(ent).Agility;
+        var agility = Motion(ent, ent.Comp.Metrics).Agility;
         args.WeightlessAcceleration *= agility;
         args.WeightlessFriction *= agility;
         args.WeightlessFrictionNoInput *= agility;
@@ -63,9 +63,10 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     }
 
     /// <summary>Powered suits compensate for movement penalties without changing physical mass or clearance.</summary>
-    public CharacterSizeMetrics Motion(EntityUid uid)
+    public CharacterSizeMetrics Motion(EntityUid uid) => Motion(uid, _shape.Metrics(uid));
+
+    private CharacterSizeMetrics Motion(EntityUid uid, CharacterSizeMetrics metrics)
     {
-        var metrics = _shape.Metrics(uid);
         return !MovementEnabled || metrics.Effort > 1f && _suits.SupportsLoad(uid)
             ? CharacterSizeMetrics.Standard
             : metrics;

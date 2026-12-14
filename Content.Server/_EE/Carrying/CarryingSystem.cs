@@ -256,7 +256,7 @@ namespace Content.Server.Carrying
                 || !TryComp<PhysicsComponent>(carried, out var carriedPhysics)
                 // WOLFGATE(CharacterSize) START: include powered suits and a second rescuer
                 // || carriedPhysics.Mass > carrierPhysics.Mass * 2f)
-                || !CanLift(carrier, carried))
+                || !CanLift(carrier, carried, carrierPhysics, carriedPhysics))
                 // WOLFGATE END
             {
                 _popupSystem.PopupEntity(Loc.GetString("carry-too-heavy"), carried, carrier, Shared.Popups.PopupType.SmallCaution);
