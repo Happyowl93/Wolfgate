@@ -28,6 +28,9 @@ public sealed partial class CharacterSizeSystem : EntitySystem
     {
         base.Initialize();
         InitializeFurniture();
+        InitializeDigestion();
+        InitializeRides();
+        InitializeLandings();
         SubscribeLocalEvent<HumanoidAppearanceComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<HumanoidAppearanceComponent, SizeCopiedEvent>(OnCopied);
     }
@@ -90,6 +93,9 @@ public sealed partial class CharacterSizeSystem : EntitySystem
                 stamina.CritThreshold *= metrics.Stamina / shape.Metrics.Stamina;
                 Dirty(uid, stamina);
             }
+
+            if (shape.Metrics.Stomach != metrics.Stomach)
+                FitStomachs(uid, metrics.Stomach);
 
             SetFixtures((uid, shape), metrics);
             _shape.SetSize((uid, shape), metrics);

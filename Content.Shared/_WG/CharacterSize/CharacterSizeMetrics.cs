@@ -81,6 +81,31 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Fraction of each worn or held item's normal slowdown.</summary>
     public float Burden => 1f - MassDelta * (MassDelta < 0f ? 1f : 0.15f);
 
+    /// <summary>Stomach volume changes by at most ten percent down or twenty percent up.</summary>
+    public float Stomach => 1f + MassDelta * 0.2f;
+
+    /// <summary>Linear print size and lateral spacing. Ornaments never widen a footprint.</summary>
+    public float Footprint => Math.Clamp(MathF.Round(MathF.Sqrt(Width * Height), 1), 0.8f, 1.5f);
+
+    /// <summary>How far the next footprint lands from the previous one.</summary>
+    public float Stride => Math.Clamp(1f + (Height - 1f) * 0.4f, 0.8f, 1.4f);
+
+    /// <summary>Compare standing heights symmetrically, ignoring minor differences.</summary>
+    public string? HeightDescription(CharacterSizeMetrics observer)
+    {
+        if (Height <= 0f || observer.Height <= 0f)
+            return null;
+
+        var ratio = Math.Max(Height, observer.Height) / Math.Min(Height, observer.Height);
+        return ratio switch
+        {
+            >= 1.75f => Height > observer.Height ? "wg-size-towers" : "wg-size-waist",
+            >= 1.3f => Height > observer.Height ? "wg-size-much-taller" : "wg-size-much-shorter",
+            >= 1.1f => Height > observer.Height ? "wg-size-taller" : "wg-size-shorter",
+            _ => null,
+        };
+    }
+
     /// <summary>Acceleration when positioning an object being pulled.</summary>
     public float ObjectPush => 1f + MassDelta * 0.2f;
 

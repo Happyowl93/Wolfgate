@@ -10,6 +10,16 @@ platform reads fixture mass. Supply sells an accommodation kit with a platform a
 For a heavy prone patient, one rescuer uses Assist lift, the other uses Carry within 15 seconds.
 The helper must stay within 1.8 tiles and keep both hands free.
 
+Examine compares standing heights within detail range. Snow prints scale with body dimensions.
+Stained tracks share the stride and lateral spacing. Landings use the footstep sound modifiers.
+CharacterSizeSystem adjusts stomach capacity between 90% and 120% of the organ's original volume.
+When a body shrinks, existing contents digest normally before the lower limit takes effect.
+
+Under the handling setting, a character at least 25% taller and 50% heavier can offer a ride.
+The passenger accepts within 15 seconds. SharedBuckleSystem attaches one passenger until either
+player ends the ride or falls. Movement slows by 15%. WGBorgRescueClientSystem draws the passenger
+piggyback, or on the carrier's shoulders at a height ratio of at least 1.5.
+
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
 targeting. Decoration contributes 40% of its additional area up to the solid body area. Solid spans govern
 clearance. CharacterSizeSystem.Fit adjusts species mass and retains normal door collisions. The existing
@@ -37,7 +47,10 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Server/_WG/CharacterSize/CarryingSystem.Size.cs`](CarryingSystem.Size.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeCommand.cs`](CharacterSizeCommand.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.cs`](CharacterSizeSystem.cs)
+- [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Digestion.cs`](CharacterSizeSystem.Digestion.cs)
 - [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Furniture.cs`](CharacterSizeSystem.Furniture.cs)
+- [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Landings.cs`](CharacterSizeSystem.Landings.cs)
+- [`Content.Server/_WG/CharacterSize/CharacterSizeSystem.Rides.cs`](CharacterSizeSystem.Rides.cs)
 - [`Content.Server/_WG/CharacterSize/WGActivitySystem.Size.cs`](WGActivitySystem.Size.cs)
 
 ### Shared
@@ -50,6 +63,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.Clearance.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs`](../../../Content.Shared/_WG/CharacterSize/SharedCharacterSizeSystem.cs)
+- [`Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs`](../../../Content.Shared/_WG/CharacterSize/WGShoulderRideComponent.cs)
 
 ### Integration tests
 
@@ -101,6 +115,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - validate saved profile proportions
   - use the validated slider pair
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
+  - compare the two standing heights
   - clear stale scaling
   - copy the fitted measurements alongside the appearance
 - [`Content.Shared/Inventory/InventorySystem.Equip.cs`](../../../Content.Shared/Inventory/InventorySystem.Equip.cs)
@@ -112,6 +127,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
 - [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration
+- [`Content.Shared/Standing/StandingStateSystem.cs`](../../../Content.Shared/Standing/StandingStateSystem.cs): use the same size response for footsteps and body falls
 - [`Resources/Prototypes/Entities/Structures/Furniture/chairs.yml`](../../../Resources/Prototypes/Entities/Structures/Furniture/chairs.yml)
   - ordinary seats take longer to settle into
   - limit the load on wooden chairs

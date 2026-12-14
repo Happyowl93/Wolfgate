@@ -110,6 +110,8 @@ public sealed partial class BodyRigShapeSystem
         if (density > 0)
             Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
         Add("stamina", Percent(metrics.Stamina), High(metrics.Stamina, 1f));
+        Add("stomach", Percent(metrics.Stomach), High(metrics.Stomach, 1f));
+        Add("footprint", Percent(metrics.Footprint), metrics.Footprint == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
         Add("heat-capacity", Percent(size), size == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
         if (_cfg.GetCVar(CharacterSizeCVars.Handling))
             Add("object-push", Percent(metrics.ObjectPush), High(metrics.ObjectPush, 1f));

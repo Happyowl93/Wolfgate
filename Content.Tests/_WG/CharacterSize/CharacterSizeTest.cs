@@ -8,6 +8,30 @@ namespace Content.Tests._WG.CharacterSize;
 [TestFixture]
 public sealed class CharacterSizeTest
 {
+    [TestCase(1.09f, null, null)]
+    [TestCase(1.1f, "wg-size-taller", "wg-size-shorter")]
+    [TestCase(1.3f, "wg-size-much-taller", "wg-size-much-shorter")]
+    [TestCase(1.75f, "wg-size-towers", "wg-size-waist")]
+    public void HeightIsRelative(float height, string? taller, string? shorter)
+    {
+        var average = CharacterSizeMetrics.Standard;
+        var other = average with { Height = height };
+        Assert.That(other.HeightDescription(average), Is.EqualTo(taller));
+        Assert.That(average.HeightDescription(other), Is.EqualTo(shorter));
+    }
+
+    [TestCase(0.25f, 0.9f, 0.8f, 0.8f)]
+    [TestCase(1f, 1f, 1f, 1f)]
+    [TestCase(1.01f, 1f, 1f, 1.004f)]
+    [TestCase(3f, 1.2f, 1.5f, 1.4f)]
+    public void TracksAndCapacityAreBounded(float scale, float stomach, float print, float stride)
+    {
+        var metrics = new CharacterSizeMetrics(scale, scale, scale, scale);
+        Assert.That(metrics.Stomach, Is.EqualTo(stomach).Within(0.0001f));
+        Assert.That(metrics.Footprint, Is.EqualTo(print));
+        Assert.That(metrics.Stride, Is.EqualTo(stride));
+    }
+
     [TestCase(0.8f, 0.8f, SizeCategory.Tiny, 0.75f)]
     [TestCase(0.8f, 1f, SizeCategory.Small, 0.75f)]
     [TestCase(1f, 1f, SizeCategory.Average, 1f)]

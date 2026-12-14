@@ -5,13 +5,23 @@
 
   A 32x32 sprite can grow to 200%. A 64x64 sprite can reach 100%. Width stays between 80% and 120% of the height setting. Both sliders have an 80% minimum and stop at the edge of a 64x64 frame.
 
+  Examine someone nearby to compare your heights. Larger bodies leave wider tracks and take longer strides. Footprints in snow also show foot size.
+
+  Food and drink share the same stomach. Capacity ranges from 90% to 120% of normal. Digestion speed and the effects of each dose stay the same.
+
   ## Getting around
 
-  Heavy bodies accelerate and brake more slowly and make deeper, louder footsteps. Sprinting, wading and carrying patients can cost stamina. Walking gives you a chance to recover. A powered modsuit helps with the load.
+  Heavy bodies accelerate and brake more slowly and make deeper, louder footsteps and landing sounds. Sprinting, wading and carrying patients can cost stamina. Walking gives you a chance to recover. A powered modsuit helps with the load.
 
   Wide bodies slow down in single doorways. A tall character can crawl to clear the lintel. Two open doors side by side give more room. A body too wide for a vent cannot enter it.
 
   A heavier body has more stamina in reserve and loses less speed to bulky gear. It can reposition crates more easily, but slips faster and takes more damage from hard landings between levels. Heavy bodies heat up and cool down more slowly.
+
+  ## Riding along
+
+  If you are at least 25% taller and 50% heavier than a nearby crewmate, choose Offer a ride in their context menu. They have 15 seconds to choose Accept ride in yours. Stay close until they accept.
+
+  They ride piggyback, or on your shoulders if you are at least 50% taller. You move 15% slower. Either of you can select End ride on the other. Falling ends the ride too.
 
   ## On board
 

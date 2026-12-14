@@ -125,6 +125,7 @@ public abstract partial class SharedHumanoidAppearanceSystem : EntitySystem
 
         args.PushText(Loc.GetString(locale, ("user", identity), ("age", age), ("species", species)), 100); // priority for examine
         // WWDP EDIT END
+        EntityManager.System<Content.Shared._WG.CharacterSize.SharedCharacterSizeSystem>().Examine(args); // WOLFGATE(CharacterSize): compare the two standing heights
     }
 
     /// <summary>

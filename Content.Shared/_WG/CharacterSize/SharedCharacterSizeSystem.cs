@@ -4,7 +4,6 @@ using Content.Shared._WG.Modsuits.Systems;
 using Content.Shared._WG.RMCCore.Vents;
 using Content.Shared._WG.SuitTank;
 using Content.Shared.Buckle.Components;
-using Content.Shared.Examine;
 using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Systems;
@@ -30,12 +29,17 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshMovementSpeedModifiersEvent>(OnSpeed);
+        SubscribeLocalEvent<WGShoulderRideComponent, RefreshMovementSpeedModifiersEvent>(OnRideSpeed);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshFrictionModifiersEvent>(OnFriction);
         SubscribeLocalEvent<BodyRigShapeComponent, RefreshWeightlessModifiersEvent>(OnWeightless);
         SubscribeLocalEvent<WGCloseSeatComponent, StrapAttemptEvent>(OnStrap);
-        SubscribeLocalEvent<BodyRigShapeComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<BodyRigShapeComponent, VentEnterAttemptEvent>(OnVent);
         SubscribeLocalEvent<BodyRigShapeComponent, CEZFallingDamageCalculateEvent>(OnFall);
+    }
+
+    private static void OnRideSpeed(EntityUid uid, WGShoulderRideComponent component, RefreshMovementSpeedModifiersEvent args)
+    {
+        args.ModifySpeed(0.85f);
     }
 
     private void OnSpeed(EntityUid uid, BodyRigShapeComponent component, RefreshMovementSpeedModifiersEvent args)

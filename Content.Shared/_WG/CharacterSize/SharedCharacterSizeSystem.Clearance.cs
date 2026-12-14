@@ -3,6 +3,7 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Examine;
+using Content.Shared.Humanoid;
 using Content.Shared.Popups;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map.Components;
@@ -40,10 +41,19 @@ public sealed partial class SharedCharacterSizeSystem
             _popup.PopupClient(Loc.GetString("wg-size-fragile"), ent, user);
     }
 
-    private void OnExamine(EntityUid uid, BodyRigShapeComponent component, ExaminedEvent args)
+    /// <summary>Compare the target and examiner even when only the examiner has a custom size.</summary>
+    public void Examine(ExaminedEvent args)
     {
-        if (args.IsInDetailsRange && component.Metrics.Category != SizeCategory.Average)
-            args.PushMarkup(Loc.GetString("wg-size-examine", ("build", _shape.BuildName(component.Metrics.Category))));
+        if (!args.IsInDetailsRange)
+            return;
+
+        var target = _shape.Metrics(args.Examined);
+        if (target.Category != SizeCategory.Average)
+            args.PushText(Loc.GetString("wg-size-examine", ("build", _shape.BuildName(target.Category))));
+
+        if (args.Examiner != args.Examined && HasComp<HumanoidAppearanceComponent>(args.Examiner)
+            && target.HeightDescription(_shape.Metrics(args.Examiner)) is { } description)
+            args.PushText(Loc.GetString(description));
     }
 
     /// <summary>Slow only voluntary movement on a narrow threshold. A drag or stretcher can always pass.</summary>

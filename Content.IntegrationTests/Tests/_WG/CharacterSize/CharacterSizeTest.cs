@@ -4,7 +4,13 @@ using System.Numerics;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.Activity;
 using Content.Server._WG.CharacterSize;
+using Content.Server.Body.Components;
+using Content.Server.Body.Systems;
 using Content.Server.Carrying;
+using Content.Shared.Body.Systems;
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Server.Temperature.Systems;
 using Content.Shared._CE.ZLevels.Damage;
 using Content.Shared.Damage.Components;
@@ -44,6 +50,36 @@ public sealed class CharacterSizeTest : InteractionTest
             var appearance = SEntMan.GetComponent<HumanoidAppearanceComponent>(mob);
             Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(mob),
                 Is.EqualTo(BodyMeasurements.Standard.Scale(appearance.Width, appearance.Height)));
+        });
+    }
+
+    [Test]
+    public async Task ShrinkingPreservesStomachContents()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var bodies = SEntMan.System<SharedBodySystem>();
+            Assert.That(bodies.TryGetBodyOrganEntityComps<StomachComponent>(SPlayer, out var organs), Is.True);
+            var stomach = organs!.First().Owner;
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            Assert.That(solutions.TryGetSolution(stomach, StomachSystem.DefaultSolutionName, out var solution, out var contents), Is.True);
+            var original = contents!.MaxVolume;
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            void Resize(float scale) => SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
+                profile.WithCharacterAppearance(profile.Appearance.WithWidth(scale).WithHeight(scale)));
+
+            Resize(2f);
+            Resize(2f);
+            var full = original * 1.2f;
+            Assert.That(contents.MaxVolume, Is.EqualTo(full));
+            solutions.TryAddReagent(solution!.Value, "Water", full);
+            Resize(0.8f);
+            Assert.That(contents.Volume, Is.EqualTo(full));
+            Assert.That(contents.MaxVolume, Is.EqualTo(full));
+            solutions.RemoveAllSolution(solution.Value);
+            Assert.That(contents.MaxVolume, Is.EqualTo(original * 0.95f));
+            Resize(1f);
+            Assert.That(contents.MaxVolume, Is.EqualTo(original));
         });
     }
 
@@ -211,6 +247,63 @@ public sealed class CharacterSizeTest : InteractionTest
 [TestFixture]
 public sealed class AssistedCharacterSizeTest
 {
+    [Test]
+    public async Task RideRequiresCurrentConsentAndEndsOnFall()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid carrier = default;
+        EntityUid rider = default;
+        Action Select(EntityUid target, EntityUid user, string key) => server.System<SharedVerbSystem>()
+            .GetLocalVerbs(target, user, typeof(AlternativeVerb)).Single(v => v.Text == Loc.GetString(key)).Act!;
+
+        await server.WaitAssertion(() =>
+        {
+            carrier = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            rider = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0.5f, 0)));
+            var other = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0, 0.5f)));
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            server.System<SharedHumanoidAppearanceSystem>().LoadProfile(carrier,
+                profile.WithCharacterAppearance(profile.Appearance.WithWidth(2f).WithHeight(2f)));
+            Select(rider, carrier, "wg-size-ride-offer")();
+            Assert.That(entities.HasComponent<StrapComponent>(carrier), Is.False);
+            Assert.That(server.System<SharedVerbSystem>().GetLocalVerbs(carrier, other, typeof(AlternativeVerb))
+                .Any(v => v.Text == Loc.GetString("wg-size-ride-accept")), Is.False);
+            var stale = Select(carrier, rider, "wg-size-ride-accept");
+            Select(carrier, carrier, "wg-size-ride-cancel")();
+            Select(rider, carrier, "wg-size-ride-offer")();
+            stale();
+            Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.False);
+            Select(carrier, rider, "wg-size-ride-accept")();
+        });
+        await pair.RunSeconds(0.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.True);
+            Select(carrier, rider, "wg-size-ride-end")();
+            Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.False);
+        });
+        await pair.RunSeconds(0.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.HasComponent<StrapComponent>(carrier), Is.False);
+            Select(rider, carrier, "wg-size-ride-offer")();
+            Select(carrier, rider, "wg-size-ride-accept")();
+            Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.True);
+            server.System<StandingStateSystem>().Down(carrier);
+        });
+        await pair.RunSeconds(0.2f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<SharedBuckleSystem>().IsBuckled(rider), Is.False);
+            Assert.That(entities.HasComponent<WGShoulderRideComponent>(carrier), Is.False);
+            Assert.That(entities.HasComponent<StrapComponent>(carrier), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task AssistedLiftEndsWhenHelperLeaves()
     {
