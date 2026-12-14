@@ -114,14 +114,15 @@ public sealed class BodyRigSizeTest
     }
 
     /// <summary>A human needs and carries what it always did; a large body needs more, and a small one carries less.</summary>
-    [TestCase(1f, 1f, 1f)]
-    [TestCase(2f, 1.5f, 0.85f)]
-    [TestCase(0.5f, 0.75f, 1.5f)]
-    public void SizeIsPaidFor(float size, float needs, float burden)
+    [TestCase(1f, 1f, 1f, 1f)]
+    [TestCase(2f, 1.12f, 1.3f, 0.82f)]
+    [TestCase(0.5f, 0.75f, 0.75f, 1.5f)]
+    public void SizeIsPaidFor(float size, float needs, float appetite, float burden)
     {
         var metrics = CharacterSizeMetrics.Standard with { Bulk = size };
-        Assert.That(metrics.Needs, Is.EqualTo(needs));
-        Assert.That(metrics.Burden, Is.EqualTo(burden));
+        Assert.That(metrics.Needs, Is.EqualTo(needs).Within(0.0001f));
+        Assert.That(metrics.Appetite, Is.EqualTo(appetite).Within(0.0001f));
+        Assert.That(metrics.Burden, Is.EqualTo(burden).Within(0.0001f));
     }
 
     [TestCase(BodyRigKind.Arm, 64, 1f)]
