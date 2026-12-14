@@ -220,10 +220,6 @@ public sealed partial class CrewMonitoringWindow : FancyWindow
                 specifier = new SpriteSpecifier.Rsi(new ResPath("Interface/Alerts/human_crew_monitoring.rsi"), "dead");
             }
 
-            // WOLFGATE(Wolfmed) START: distinguish a medical emergency from an empty reserve.
-            else if (sensor.Reading is { } reading)
-                specifier = WolfmedMonitorIcon(reading);
-            // WOLFGATE END
             else if (sensor.DamagePercentage != null)
             {
                 var index = MathF.Round(4f * sensor.DamagePercentage.Value);
@@ -243,7 +239,12 @@ public sealed partial class CrewMonitoringWindow : FancyWindow
                 Margin = new Thickness(0, 1, 3, 0),
             };
 
-            statusIcon.SetFromSpriteSpecifier(specifier);
+            // WOLFGATE(Wolfmed) START: share condition symbols with medical HUDs for vitals transmissions.
+            if (sensor.Reading is { } reading)
+                SetWolfmedMeter(statusIcon, reading);
+            else
+                statusIcon.SetFromSpriteSpecifier(specifier);
+            // WOLFGATE END
             statusIcon.DisplayRect.TextureScale = new Vector2(2f, 2f);
 
             statusContainer.AddChild(statusIcon);

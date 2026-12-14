@@ -11,7 +11,9 @@ all read those wounds instead of the flat damage total. NPCs re-roll the part th
 
 The health bar and vitals-enabled crew sensors show remaining function. A down arrow means conscious but down,
 a Z means a timed faint and a cross means an unconscious patient with no predictable wake time. On a chassis,
-a circular arrow means rebooting and an X means offline. The monitor compares consecutive readings and gives
+a lightning bolt means rebooting and a power symbol means offline. The HUD pulses the side lights on a timed
+knockout or reboot. A flat line means dying and a skull means dead. A standing patient keeps at least one
+pixel of reserve. The monitor compares consecutive readings and gives
 the leading cause on hover. Binary sensors still send only life status. The analyzer lists additional causes.
 
 In `WolfmedConsciousnessSystem.Trauma.cs`, physical wounds count in full while open and at half weight
@@ -20,6 +22,10 @@ The worst injury on each part counts most. Brain or core damage, poor circulatio
 At `wolfmed.trauma_threshold` (180) a patient needs treatment. Below `wolfmed.trauma_recovery` (70% of that
 threshold), trauma stops holding them unconscious. A zero threshold disables the rule. No new death timer runs.
 `WolfmedCombatRecoveryTest` compares suit and medication combinations and checks sensor privacy.
+Its M-10 synth control takes twelve 20-point blunt torso impacts one second apart. Each applies 12 damage.
+The dent and chassis wound then contribute 179.25 trauma together. Losing 2.5% of the hydraulic fluid
+adds the remaining 0.75. Keeping the fluid full prevents that delayed shutdown, while a thirteenth impact
+crosses the threshold directly. These timings describe a fixed exposure followed by a minute of observation.
 
 What players use: the health analyzer's wound readout, vitals card and treatment advice; the field medicine in
 the Wolfgate vendor (splints, antiseptic, skin grafts, analgesic, stimulant and opiate pens, hydraulic fluid for a
@@ -387,6 +393,7 @@ Skipped ("dirty-disposed").
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedDyingOverlay.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedDyingOverlay.cs)
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedExplanationCardOverlay.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedExplanationCardOverlay.cs)
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedExplanationCardSystem.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedExplanationCardSystem.cs)
+- [`Content.Client/_WG/Wolfmed/Overlays/WolfmedMeterSystem.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedMeterSystem.cs)
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedPostureSystem.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedPostureSystem.cs)
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedSyntheticHudLayout.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedSyntheticHudLayout.cs)
 - [`Content.Client/_WG/Wolfmed/Overlays/WolfmedSyntheticHudOverlay.cs`](../../../Content.Client/_WG/Wolfmed/Overlays/WolfmedSyntheticHudOverlay.cs)
@@ -984,14 +991,16 @@ Skipped ("dirty-disposed").
   - HOOK 26 - the framed box around the alerts, so an empty one costs the overview pane no height.
 - [`Content.Client/Medical/CrewMonitoring/CrewMonitoringWindow.xaml.cs`](../../../Content.Client/Medical/CrewMonitoring/CrewMonitoringWindow.xaml.cs)
   - compare consecutive vitals samples
-  - distinguish a medical emergency from an empty reserve.
+  - share condition symbols with medical HUDs for vitals transmissions.
   - show condition and trend alongside location
 - [`Content.Client/Overlays/EntityHealthBarOverlay.cs`](../../../Content.Client/Overlays/EntityHealthBarOverlay.cs)
   - functional bar and condition glyphs
   - draw the reserve and state rather than a legacy damage ratio.
   - wound hosts can carry damage past the threshold
   - clamp, projected damage can exceed the dead threshold
-- [`Content.Client/Overlays/ShowHealthIconsSystem.cs`](../../../Content.Client/Overlays/ShowHealthIconsSystem.cs): ARREST: a stopped heart reads as a flatline, not as ordinary crit.
+- [`Content.Client/Overlays/ShowHealthIconsSystem.cs`](../../../Content.Client/Overlays/ShowHealthIconsSystem.cs)
+  - the meter already carries its own condition badge.
+  - ARREST: a stopped heart reads as a flatline, not as ordinary crit.
 - [`Content.Client/UserInterface/Systems/Alerts/Controls/AlertControl.cs`](../../../Content.Client/UserInterface/Systems/Alerts/Controls/AlertControl.cs)
   - INFECTION: the name gets the severity too, so the sepsis alert can say septic shock
   - VISUALS: the severity reaches the text, so the pain HUD's hover names its band

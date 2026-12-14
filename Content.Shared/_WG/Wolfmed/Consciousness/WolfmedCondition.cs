@@ -31,7 +31,8 @@ public readonly record struct WolfmedReading(
     public static WolfmedReading Measure(WolfmedConsciousness state, WolfmedCause cause,
         WolfmedCauseFlags blockers, float load, bool mechanical, bool dying, bool rebooting, WolfmedCauseSource source)
     {
-        var reserve = (byte) Math.Clamp(MathF.Round(100f * (1f - load)), 0f, 100f);
+        // Zero belongs to loss of function, even when an upright patient has less than half a percent left.
+        var reserve = (byte) Math.Clamp(MathF.Round(100f * (1f - load)), 1f, 100f);
         var timed = WolfmedCauses.IsFaint(cause) &&
                     (blockers & ~(WolfmedCauseFlags.HeadBlow | WolfmedCauseFlags.PainFaint)) == 0;
         var condition = state switch

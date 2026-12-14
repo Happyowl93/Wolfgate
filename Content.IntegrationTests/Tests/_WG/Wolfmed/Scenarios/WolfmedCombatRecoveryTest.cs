@@ -1,7 +1,9 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._WG.Wolfmed.Overlays;
 using Content.Server._WG.Synthetics;
 using Content.Server._WG.Wolfmed.Consciousness;
 using Content.Server.Medical.SuitSensors;
@@ -9,6 +11,7 @@ using Content.Shared._Onyx.Wounds;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared._WG.Wolfmed.Reagents;
 using Content.Shared.Body.Part;
+using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Medical.SuitSensor;
@@ -242,25 +245,92 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
         });
     }
 
-    /// <summary>Sample a fixed exposure followed by a minute without intervention. Missing events stay null.</summary>
+    /// <summary>Every state has a distinct silhouette, even with color removed.</summary>
     [Test]
-    public async Task CombatTimings()
+    public async Task MeterStates()
+    {
+        var marks = new HashSet<string>();
+        foreach (var state in Enum.GetValues<WolfmedCondition>())
+        {
+            using var image = WolfmedMeter.Render(state, 0, false);
+            var mark = new System.Text.StringBuilder();
+            for (var y = 2; y <= 6; y++)
+            for (var x = 12; x <= 16; x++)
+                mark.Append(image[x, y].R == 255 && image[x, y].G == 255 && image[x, y].B == 255 ? '#' : '.');
+
+            Assert.That(marks.Add(mark.ToString()), Is.True, state.ToString());
+        }
+
+        Assert.That(WolfmedMeter.Fill(0), Is.Zero);
+        Assert.That(WolfmedMeter.Fill(1), Is.EqualTo(1));
+        Assert.That(WolfmedMeter.Fill(100), Is.EqualTo(16));
+
+        await Client.WaitAssertion(() =>
+        {
+            var meters = CEntMan.System<WolfmedMeterSystem>();
+            foreach (var state in Enum.GetValues<WolfmedCondition>())
+            {
+                var reading = new WolfmedReading(state, state switch
+                {
+                    WolfmedCondition.Functional => 100,
+                    WolfmedCondition.Wounded => 70,
+                    WolfmedCondition.Severe => 1,
+                    _ => 0,
+                });
+                var texture = meters.Meter(reading);
+                Assert.That(texture.Width, Is.EqualTo(WolfmedMeter.Width));
+                Assert.That(texture.Height, Is.EqualTo(WolfmedMeter.Height));
+                Assert.That(meters.Meter(reading), Is.SameAs(texture));
+            }
+        });
+    }
+
+    /// <summary>Sample twelve impacts and a minute of recovery. The fluid control isolates delayed failure.</summary>
+    [TestCase("Blunt")]
+    [TestCase("Piercing")]
+    [TestCase("Heat")]
+    [TestCase("Mixed")]
+    public async Task CombatTimings(string exposure)
     {
         var map = await CreateTestMap();
         var s = new WolfmedScenario(SEntMan);
         var cases = new Dictionary<EntityUid, Sample>();
+        const string military = "ClothingOuterHardsuitUsspM10";
+        EntityUid extraHit = default;
+        EntityUid refilled = default;
+        EntityUid untreated = default;
         await Server.WaitAssertion(() =>
         {
             s.SetAir(map.MapUid, true);
             s.KeepGrid(map.Grid);
+            if (exposure == "Blunt")
+            {
+                EntityUid SpawnControl(string label)
+                {
+                    var body = SEntMan.SpawnAtPosition("MobSynth", map.GridCoords);
+                    var suit = SEntMan.SpawnAtPosition(military, map.GridCoords);
+                    Assert.That(SEntMan.System<InventorySystem>().TryEquip(body, suit, "outerClothing", force: true));
+                    cases.Add(body, new Sample($"Blunt MobSynth M10 {label}"));
+                    return body;
+                }
+
+                refilled = SpawnControl("fluid control");
+                extraHit = SpawnControl("extra impact");
+            }
+
             foreach (var species in new[] { "MobHuman", "MobIPC", "MobSynth" })
-            foreach (var armor in new[] { "", "ClothingOuterHardsuitEngineering", "ClothingOuterHardsuitUsspM10" })
+            foreach (var armor in new[] { "", "ClothingOuterHardsuitEngineering", military })
             foreach (var tier in species == "MobHuman"
                          ? new[] { WolfmedPainReliefTier.None, WolfmedPainReliefTier.Strong, WolfmedPainReliefTier.Emergency }
                          : new[] { WolfmedPainReliefTier.None })
             {
+                if (tier != WolfmedPainReliefTier.None && exposure != "Blunt")
+                    continue;
+
                 var body = SEntMan.SpawnAtPosition(species, map.GridCoords);
-                cases.Add(body, new Sample($"{species} {armor} {tier}"));
+                if (species == "MobSynth" && armor == military)
+                    untreated = body;
+                cases.Add(body, new Sample($"{exposure} {species} {armor} {tier}"));
                 if (armor != "")
                 {
                     var suit = SEntMan.SpawnAtPosition(armor, map.GridCoords);
@@ -281,15 +351,37 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
                 {
                     if (sample.Dead != null)
                         continue;
-                    if (second <= 12 && SEntMan.EntityExists(body))
+                    if (second <= (body == extraHit ? 13 : 12) && SEntMan.EntityExists(body))
+                    {
+                        var hit = exposure == "Mixed" ? WolfmedScenario.Spec("Blunt", 10) +
+                            WolfmedScenario.Spec("Piercing", 10) : WolfmedScenario.Spec(exposure, 20);
                         SEntMan.System<WoundDamageRoutingSystem>().TryApplyPartDamage(body,
-                            s.Part(body, BodyPartType.Torso), WolfmedScenario.Spec("Blunt", 20));
+                            s.Part(body, BodyPartType.Torso), hit);
+                    }
                     if (!SEntMan.EntityExists(body) || SEntMan.System<MobStateSystem>().IsDead(body))
                     {
                         sample.Dead = second;
                         continue;
                     }
+                    if (body == refilled && second > 12)
+                        s.SetBlood(body, 1f);
+
                     var vitals = s.Vitals(body);
+                    if (second is 1 or 13 or 41 or 72)
+                    {
+                        var torso = s.Part(body, BodyPartType.Torso);
+                        var wounds = SEntMan.System<WoundSystem>().GetWounds((torso, SEntMan.GetComponent<WoundableComponent>(torso)));
+                        var findings = string.Join(",", wounds.Select(w => $"{w.Comp.Prototype.Id}={w.Comp.Severity}"));
+                        if (second == 13)
+                        {
+                            sample.Damage = SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage.Float();
+                            sample.Reserve = vitals.Reading.Reserve;
+                        }
+                        sample.Trace.Add($"{sample.Name} t={second} {vitals.Reading.Condition}/{vitals.Cause} " +
+                            $"damage={SEntMan.GetComponent<DamageableComponent>(torso).TotalDamage} " +
+                            $"pain={s.Consciousness.GetUncappedPain(body):F1} load={vitals.Trauma:F3} " +
+                            $"fluid={vitals.BloodFraction:F3} core={s.Life.GetBrainActivity(body):F3} {findings}");
+                    }
                     if (vitals.State != WolfmedConsciousness.Up)
                         sample.Down ??= second;
                     else if (sample.Down != null)
@@ -303,14 +395,39 @@ public sealed class WolfmedCombatRecoveryTest : WolfmedGameTest
         }
 
         foreach (var sample in cases.Values)
+        {
+            foreach (var line in sample.Trace)
+                TestContext.Out.WriteLine(line);
             TestContext.Out.WriteLine($"{sample.Name} down={sample.Down} trauma={sample.Incapacitated} " +
                                       $"arrest={sample.Arrest} dead={sample.Dead} up={sample.Recovered}");
-        Assert.That(cases.Values, Has.Some.Matches<Sample>(sample => sample.Down != null));
+        }
+        Assert.That(cases.Values, Has.All.Matches<Sample>(sample => sample.Damage > 0 || sample.Dead <= 13));
+        if (exposure == "Heat")
+            Assert.That(cases.Values, Has.All.Matches<Sample>(sample => sample.Incapacitated == null));
+        if (exposure != "Blunt")
+            return;
+
+        var patient = cases[untreated];
+        var control = cases[refilled];
+        Assert.Multiple(() =>
+        {
+            Assert.That(patient.Damage, Is.EqualTo(144f).Within(0.1f));
+            Assert.That(control.Damage, Is.EqualTo(patient.Damage));
+            Assert.That(patient.Reserve, Is.EqualTo(1), "an upright patient showed zero reserve");
+            Assert.That(patient.Incapacitated, Is.InRange(25, 60), "expected delayed failure from fluid loss");
+            Assert.That(patient.Recovered, Is.Null);
+            Assert.That(cases[extraHit].Incapacitated, Is.InRange(13, 15), "a further impact should cross the threshold");
+            Assert.That(control.Dead, Is.Null);
+            Assert.That(control.Down, Is.Null, "the refilled chassis failed with unchanged wounds");
+        });
     }
 
     private sealed class Sample(string name)
     {
         public readonly string Name = name;
+        public readonly List<string> Trace = new();
+        public float Damage;
+        public byte Reserve;
         public int? Down, Incapacitated, Arrest, Dead, Recovered;
     }
 }

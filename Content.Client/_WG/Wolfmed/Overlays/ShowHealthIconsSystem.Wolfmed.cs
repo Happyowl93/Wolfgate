@@ -1,5 +1,6 @@
 using Content.Shared._WG.Wolfmed.Life;
-using Content.Shared._WG.Wolfmed.Consciousness;
+using Content.Shared.Damage;
+using Robust.Client.Graphics;
 using Content.Shared.StatusIcon;
 using Robust.Shared.Prototypes;
 
@@ -13,7 +14,14 @@ public sealed partial class ShowHealthIconsSystem
     /// ordinary critical icon.
     /// </summary>
     private static readonly ProtoId<HealthIconPrototype> ArrestIcon = "WGHealthIconWolfmedArrest";
-    private static readonly ProtoId<HealthIconPrototype> CriticalIcon = "HealthIconCritical";
+    [Dependency] private IOverlayManager _wolfmedOverlays = default!;
+
+    /// <summary>Suppress the stock badge only when this equipment already draws a Wolfmed reading.</summary>
+    private bool WolfmedMeterVisible(Entity<DamageableComponent> entity) =>
+        entity.Comp.DamageContainerID is { } container &&
+        _wolfmedOverlays.TryGetOverlay<EntityHealthBarOverlay>(out var bars) &&
+        bars.DamageContainers.Contains(container) && bars.HasWolfmedReading(entity.Owner, out var reading) &&
+        reading.Reserve < 100;
 
     /// <summary>M1a: whether the local player sees health icons, for the Call for help flag.</summary>
     public bool WolfmedHudActive => IsActive;
@@ -22,10 +30,6 @@ public sealed partial class ShowHealthIconsSystem
     {
         if (HasComp<WolfmedCardiacArrestComponent>(uid) && _prototypeMan.TryIndex(ArrestIcon, out var icon))
             return icon;
-
-        if (TryComp<WolfmedConsciousnessComponent>(uid, out var vitals) &&
-            vitals.Reading.Condition is WolfmedCondition.Downed or WolfmedCondition.Severe)
-            return _prototypeMan.Index(CriticalIcon);
 
         return null;
     }

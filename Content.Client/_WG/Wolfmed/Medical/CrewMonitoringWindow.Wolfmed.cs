@@ -3,7 +3,7 @@ using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.Medical.SuitSensor;
 using Content.Shared._WG.Wolfmed.Life;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.Utility;
+using Content.Client._WG.Wolfmed.Overlays;
 
 namespace Content.Client.Medical.CrewMonitoring;
 
@@ -44,10 +44,9 @@ public sealed partial class CrewMonitoringWindow
         _ => sample.Reserve,
     };
 
-    private static SpriteSpecifier.Rsi WolfmedMonitorIcon(WolfmedReading reading)
+    private void SetWolfmedMeter(AnimatedTextureRect icon, WolfmedReading reading)
     {
-        var state = Score(reading) <= -3 ? "critical" : $"health{MathF.Round(4f * (100 - reading.Reserve) / 100f)}";
-        return new SpriteSpecifier.Rsi(new ResPath("Interface/Alerts/human_crew_monitoring.rsi"), state);
+        icon.DisplayRect.Texture = _entManager.System<WolfmedMeterSystem>().Meter(reading);
     }
 
     private static string Details(WolfmedReading reading)
