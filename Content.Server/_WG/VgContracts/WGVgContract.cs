@@ -21,6 +21,7 @@ public sealed class WGVgContract
 
     /// <summary>The Viper who signed and is paid. Null while open.</summary>
     public WGContractHolder? Signer;
+    public WGContractHolder? Assigned;
 
     /// <summary>The signer's rank and name as the contract shows them.</summary>
     public string SignerName = string.Empty;
@@ -42,8 +43,11 @@ public sealed class WGVgContract
     /// <summary>The Vipers' counter-offer while open, 0 for none.</summary>
     public int Quote;
 
-    /// <summary>The client cancelled after the job was reported done, so the grace time does not apply.</summary>
-    public bool Reneged;
+    /// <summary>Incremented whenever the terms on the open offer change.</summary>
+    public int Revision;
+    public int Reserved;
+    public TimeSpan Expires;
+    public List<WGContractHolder> Crew = new();
 
     public TimeSpan? JobDoneAt;
 
@@ -80,6 +84,7 @@ public sealed class WGVgTarget
 
     /// <summary>An extraction target has been seen away from Central since the signing.</summary>
     public bool Away;
+    public bool Participated;
 
     /// <summary>The ship has had a powered helm since the signing, so losing it means something.</summary>
     public bool SeenActive;
@@ -142,5 +147,31 @@ public sealed partial class VgContractListCommand : LocalizedEntityCommands
                 ("due", contract.Due),
                 ("what", contract.Targets.Count > 0 ? string.Join(", ", contract.Targets.Select(t => $"{t.Name} ({t.State})")) : contract.Title)));
         }
+    }
+}
+
+/// <summary>Settle an unconfirmed report after reviewing the contract and its messages.</summary>
+[AdminCommand(AdminFlags.Admin)]
+public sealed partial class VgContractResolveCommand : LocalizedEntityCommands
+{
+    [Dependency] private WGVgContractSystem _contracts = default!;
+
+    public override string Command => "vgcontractresolve";
+
+    public override void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (args.Length != 2 || !int.TryParse(args[0], out var id) || args[1] is not ("approve" or "dismiss"))
+        {
+            shell.WriteError(Loc.GetString("cmd-vgcontractresolve-help"));
+            return;
+        }
+
+        if (!_contracts.ResolveDispute(id, args[1] == "approve", shell.Player?.Name ?? "console"))
+        {
+            shell.WriteError(Loc.GetString("cmd-vgcontractresolve-invalid"));
+            return;
+        }
+
+        shell.WriteLine(Loc.GetString("cmd-vgcontractresolve-success", ("id", id)));
     }
 }

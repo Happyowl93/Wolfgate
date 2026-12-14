@@ -44,7 +44,7 @@ namespace Content.Server._WG.VgContracts;
 
 /// <summary>
 /// The Viper Group's contract book. A client posts work, a Viper signs it, and money moves from one bank to the
-/// other as the terms say. Nothing is held in between, so nothing is owed back when the round ends.
+/// other on the agreed terms. Secured funds stay in the client account until verified.
 /// </summary>
 public sealed partial class WGVgContractSystem : EntitySystem
 {
@@ -76,6 +76,8 @@ public sealed partial class WGVgContractSystem : EntitySystem
     private int _nextId = 1;
 
     /// <summary>Money that has reached the Vipers this round, less what drops paid back.</summary>
+    private readonly Dictionary<NetUserId, Queue<TimeSpan>> _posts = new();
+    private readonly Dictionary<NetUserId, Queue<TimeSpan>> _lookups = new();
     private int _take;
     private TimeSpan _nextCheck;
 
@@ -88,6 +90,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        InitializeDispatch();
         InitializeObjectives();
         InitializeUi();
     }
@@ -98,7 +101,13 @@ public sealed partial class WGVgContractSystem : EntitySystem
     /// </summary>
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
+        _bank.ClearViperHolds();
+        _posts.Clear();
+        _lookups.Clear();
+        foreach (var panel in _panels.ToArray())
+            panel.Close();
         _contracts.Clear();
+        _nextCheck = TimeSpan.Zero;
         _betrayers.Clear();
         _lastSaid.Clear();
         _nextId = 1;
@@ -112,9 +121,15 @@ public sealed partial class WGVgContractSystem : EntitySystem
             return;
 
         _nextCheck = _timing.CurTime + TimeSpan.FromSeconds(1);
+        foreach (var panel in _panels.ToArray())
+        {
+            if (!panel.InRange())
+                panel.Close();
+        }
         if (_contracts.Count == 0)
             return;
 
+        ExpireContracts(_shift.Active);
         CheckObjectives();
         KeepBetrayersMarked();
     }
@@ -158,6 +173,26 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (_holders.HolderOf(mob) is not { } client)
             return Loc.GetString("wg-vg-contracts-error-no-character");
 
+        if (_shift.Active)
+            return Loc.GetString("wg-vg-contracts-error-shift");
+
+        if (!_posts.TryGetValue(client.User, out var posts))
+            _posts[client.User] = posts = new Queue<TimeSpan>();
+        while (posts.TryPeek(out var postedAt) && postedAt + TimeSpan.FromMinutes(1) <= _timing.CurTime)
+            posts.Dequeue();
+        if (posts.Count >= 6)
+            return Loc.GetString("wg-vg-contracts-error-post-limit");
+        if (form.Kind != WGVgContractKind.Custom)
+        {
+            if (!_lookups.TryGetValue(client.User, out var lookups))
+                _lookups[client.User] = lookups = new Queue<TimeSpan>();
+            while (lookups.TryPeek(out var lookup) && lookup + TimeSpan.FromMinutes(1) <= _timing.CurTime)
+                lookups.Dequeue();
+            if (lookups.Count >= 16)
+                return Loc.GetString("wg-vg-contracts-error-post-limit");
+            lookups.Enqueue(_timing.CurTime);
+        }
+
         if (_betrayers.ContainsKey(client))
             return Loc.GetString("wg-vg-contracts-error-betrayer");
 
@@ -173,12 +208,13 @@ public sealed partial class WGVgContractSystem : EntitySystem
                 ("max", WGVgContractRules.MaxPrice));
         }
 
-        // A marked client becomes a target, which the new player rule forbids, so a new player never owes.
-        if (IsNew(client.User) && form.PayMode != WGVgPayMode.Before)
+        // A bank hold protects new players from advances and debt flags.
+        if (IsNew(client.User) && form.PayMode != WGVgPayMode.Secured)
             return Loc.GetString("wg-vg-contracts-error-new-player-pay");
 
         var contract = new WGVgContract
         {
+            Expires = _timing.CurTime + OfferLifetime,
             Kind = form.Kind,
             PayMode = form.PayMode,
             Client = client,
@@ -195,9 +231,11 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (error != null)
             return error;
 
-        if (!CanCover(client, contract.Before))
-            return Loc.GetString("wg-vg-contracts-error-cover", ("amount", contract.Before));
+        var required = SigningCost(contract, contract.Price);
+        if (!CanCover(client, required))
+            return Loc.GetString("wg-vg-contracts-error-cover", ("amount", required));
 
+        posts.Enqueue(_timing.CurTime);
         contract.Id = _nextId++;
         _contracts[contract.Id] = contract;
         posted = contract;
@@ -234,7 +272,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
                 if (found == contract.Client)
                     return Loc.GetString("wg-vg-contracts-error-self");
 
-                if (IsNew(found.User))
+                if (!Eligible(found))
                     return Loc.GetString("wg-vg-contracts-error-new-player-target", ("name", found.Character));
 
                 if (Body(found) is { } body && _mobState.IsDead(body))
@@ -252,19 +290,28 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (form.Ships.Count == 0 || form.Ships.Count > WGVgContractRules.MaxTargets)
             return Loc.GetString("wg-vg-contracts-error-target-count", ("max", WGVgContractRules.MaxTargets));
 
-        foreach (var net in form.Ships)
+        foreach (var sent in form.Ships)
         {
-            if (!TryGetEntity(net, out var ship) || !Listed(ship.Value))
+            var name = Clean(sent, WGVgContractRules.MaxName);
+            EntityUid? ship = null;
+            var grids = EntityQueryEnumerator<MapGridComponent>();
+            while (grids.MoveNext(out var grid, out _))
+            {
+                if (!string.Equals(Name(grid), name, StringComparison.OrdinalIgnoreCase) || !Listed(grid))
+                    continue;
+
+                if (ship != null)
+                    return Loc.GetString("wg-vg-contracts-error-no-ship");
+                ship = grid;
+            }
+
+            if (ship == null || HasComp<WGNewbieShipComponent>(ship.Value))
                 return Loc.GetString("wg-vg-contracts-error-no-ship");
 
-            var name = Name(ship.Value);
             if (contract.Targets.Any(t => t.Ship == ship))
                 return Loc.GetString("wg-vg-contracts-error-repeat", ("name", name));
 
-            if (HasComp<WGNewbieShipComponent>(ship))
-                return Loc.GetString("wg-vg-contracts-error-new-player-target", ("name", name));
-
-            contract.Targets.Add(new WGVgTarget { Name = name, Ship = ship });
+            contract.Targets.Add(new WGVgTarget { Name = Name(ship.Value), Ship = ship });
         }
 
         return null;
@@ -279,14 +326,18 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (name.Length == 0)
             return null;
 
+        WGContractHolder? match = null;
         var minds = EntityQueryEnumerator<MindComponent>();
         while (minds.MoveNext(out var mindId, out var mind))
         {
-            if (Character(mindId, mind) is { } found && string.Equals(found.Character, name, StringComparison.OrdinalIgnoreCase))
-                return found;
+            if (Character(mindId, mind) is not { } found || !string.Equals(found.Character, name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (match != null && match != found)
+                return null;
+            match = found;
         }
 
-        return null;
+        return match;
     }
 
     /// <summary>The character a mind plays in this round, if it has a player and is in a body or holds a job.</summary>
@@ -302,7 +353,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
     /// <summary>Whether a player carries the new player tag. The tag on a body comes and goes with its player, so the player is asked.</summary>
     private bool IsNew(NetUserId user)
     {
-        return _players.TryGetSessionById(user, out var session) && _newbie.IsTagged(session);
+        return !_players.TryGetSessionById(user, out var session) || !_newbie.TryGetTagged(session, out var tagged) || tagged;
     }
 
     /// <summary>
@@ -335,8 +386,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
     }
 
     /// <summary>
-    /// The client cancels a custom contract. Money already paid stays with the Vipers, and cancelling after the
-    /// job was reported done leaves the rest owed.
+    /// A reported job can be disputed. Only the client or an admin can release its final payment.
     /// </summary>
     public string? Cancel(EntityUid mob, int id)
     {
@@ -355,10 +405,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
                 Close(contract, WGVgCloseReason.Cancelled);
                 break;
             case WGVgContractStatus.Awaiting:
-                contract.Status = WGVgContractStatus.Owed;
-                contract.Due = contract.Rest;
-                contract.DueSince = _timing.CurTime;
-                contract.Reneged = true;
+                contract.Status = WGVgContractStatus.Disputed;
                 break;
             default:
                 return NoContract;
@@ -366,7 +413,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
         _adminLog.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(mob):player} cancelled Viper contract #{id}, now {contract.Status} with {contract.Due} due");
-        NotifyVipers(contract, Loc.GetString("wg-vg-contracts-notify-cancelled", ("id", id)));
+        NotifyVipers(contract, Loc.GetString(contract.Status == WGVgContractStatus.Disputed ? "wg-vg-contracts-notify-disputed" : "wg-vg-contracts-notify-cancelled", ("id", id)));
         PushAll();
         return null;
     }
@@ -381,12 +428,16 @@ public sealed partial class WGVgContractSystem : EntitySystem
             || _holders.HolderOf(mob) is not { } viper || Hidden(contract, viper))
             return NoContract;
 
+        if (viper == contract.Client || contract.Assigned is { } lead && lead != viper)
+            return NoContract;
+
         if (amount < WGVgContractRules.MinPrice || amount > WGVgContractRules.MaxPrice)
         {
             return Loc.GetString("wg-vg-contracts-error-price", ("min", WGVgContractRules.MinPrice),
                 ("max", WGVgContractRules.MaxPrice));
         }
 
+        contract.Revision++;
         contract.Quote = amount == contract.Price ? 0 : amount;
         _adminLog.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(mob):player} quoted {amount} on Viper contract #{id}");
         Notify(contract.Client, Loc.GetString("wg-vg-contracts-notify-quote", ("id", id), ("price", amount)));
@@ -395,16 +446,20 @@ public sealed partial class WGVgContractSystem : EntitySystem
     }
 
     /// <summary>The client takes the Vipers' price.</summary>
-    public string? Agree(EntityUid mob, int id)
+    public string? Agree(EntityUid mob, int id, int expected, int revision)
     {
         if (!TryLive(id, out var contract) || _holders.HolderOf(mob) != contract.Client
             || contract.Status != WGVgContractStatus.Open || contract.Quote == 0)
             return NoContract;
 
-        var before = WGVgContractRules.Before(contract.Quote, contract.PayMode);
+        if (expected != contract.Quote || revision != contract.Revision)
+            return Loc.GetString("wg-vg-contracts-error-stale");
+
+        var before = SigningCost(contract, expected);
         if (!CanCover(contract.Client, before))
             return Loc.GetString("wg-vg-contracts-error-cover", ("amount", before));
 
+        contract.Revision++;
         contract.Price = contract.Quote;
         contract.Quote = 0;
         _adminLog.Add(LogType.Action, LogImpact.Low,
@@ -426,6 +481,14 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (!TryLive(id, out var contract) || contract.Status != WGVgContractStatus.Open)
             return NoContract;
 
+        if (_shift.Active || contract.Expires <= _timing.CurTime)
+            return NoContract;
+
+        if (IsNew(contract.Client.User) && contract.PayMode != WGVgPayMode.Secured)
+            return Loc.GetString("wg-vg-contracts-error-new-player-pay");
+        if (contract.Assigned is { } assigned && assigned != viper && !Hidden(contract, viper))
+            return Loc.GetString("wg-vg-contracts-error-assigned");
+
         if (contract.Client == viper)
             return Loc.GetString("wg-vg-contracts-error-own");
 
@@ -437,19 +500,21 @@ public sealed partial class WGVgContractSystem : EntitySystem
             // Asked again at the signing: a target may have been away, and so untagged, when the contract was posted.
             foreach (var target in contract.Targets)
             {
-                if (target.Person is { } person && IsNew(person.User))
+                if (target.Person is { } person && !Eligible(person))
                     return Loc.GetString("wg-vg-contracts-error-new-player-target", ("name", target.Name));
             }
 
-            // A cull whose targets are all dead already has no work in it.
-            if (contract.Targets.All(t => t.Person is { } person && Body(person) is { } body && _mobState.IsDead(body)))
+            // A cull cannot charge for a death before signing.
+            if (contract.Targets.Any(t => t.Person is { } person && (Body(person) is not { } body || _mobState.IsDead(body))))
                 return Loc.GetString("wg-vg-contracts-error-all-dead");
         }
 
-        // A ship that left the sector while the contract waited is off the list before any money moves.
+        // Check the ship again before taking an advance.
         if (contract.Kind == WGVgContractKind.Hull)
         {
             StrikeLostShips(contract);
+            if (contract.Targets.Any(t => t.State == WGVgTargetState.Pending && t.Ship is { } grid && HasComp<WGNewbieShipComponent>(grid)))
+                return Loc.GetString("wg-vg-contracts-error-no-ship");
             if (!contract.Live)
                 return Loc.GetString("wg-vg-contracts-error-targets-gone");
         }
@@ -459,11 +524,22 @@ public sealed partial class WGVgContractSystem : EntitySystem
             && contract.Targets.All(t => t.Person is { } person && Body(person) is { } body && OnCentral(body)))
             return Loc.GetString("wg-vg-contracts-error-already-there");
 
-        if (!Transfer(contract.Client, viper, contract.Before))
+        if (contract.Targets.Any(t => t.State == WGVgTargetState.Gone))
+            return Loc.GetString("wg-vg-contracts-error-targets-gone");
+
+        if (contract.PayMode == WGVgPayMode.Secured)
+        {
+            if (!CanCover(contract.Client, contract.Price))
+                return Loc.GetString("wg-vg-contracts-error-client-cannot-pay", ("amount", contract.Price));
+            Hold(contract, contract.Price);
+        }
+        else if (!Transfer(contract.Client, viper, contract.Before))
             return Loc.GetString("wg-vg-contracts-error-client-cannot-pay", ("amount", contract.Before));
 
         contract.Status = WGVgContractStatus.Active;
         contract.Signer = viper;
+        contract.Expires = _timing.CurTime + WorkLifetime;
+        contract.Crew = Signers(contract, viper);
         contract.SignerName = Ranked(mob, viper);
         contract.Paid = contract.Before;
         contract.Quote = 0;
@@ -472,6 +548,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
         {
             target.Body = null;
             target.Away = false;
+            target.Participated = false;
             target.SeenActive = false;
             target.DarkSince = null;
         }
@@ -511,15 +588,20 @@ public sealed partial class WGVgContractSystem : EntitySystem
         _adminLog.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(mob):player} dropped Viper contract #{id} and paid back {repay}");
 
-        if (contract.Targets.All(t => t.State != WGVgTargetState.Done))
+        Hold(contract, contract.Due);
+        if (contract.Targets.All(t => t.State == WGVgTargetState.Pending))
         {
             contract.Status = WGVgContractStatus.Open;
+            contract.Crew.Clear();
+            contract.Assigned = null;
+            contract.Revision++;
+            contract.Expires = _timing.CurTime + OfferLifetime;
             contract.Signer = null;
             contract.SignerName = string.Empty;
         }
         else
         {
-            foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending))
+            foreach (var target in contract.Targets.Where(t => t.State is WGVgTargetState.Pending or WGVgTargetState.Review))
             {
                 target.State = WGVgTargetState.Gone;
             }
@@ -559,16 +641,43 @@ public sealed partial class WGVgContractSystem : EntitySystem
         return null;
     }
 
-    /// <summary>The client confirms a custom job and the rest moves. If it cannot move, it is owed from the report.</summary>
+    /// <summary>Confirmed work can be collected even if the transfer has to wait.</summary>
     public string? Confirm(EntityUid mob, int id)
     {
-        if (!TryLive(id, out var contract) || contract.Status != WGVgContractStatus.Awaiting
+        if (!TryLive(id, out var contract) || contract.Status is not (WGVgContractStatus.Awaiting or WGVgContractStatus.Disputed)
             || _holders.HolderOf(mob) != contract.Client)
             return NoContract;
 
+        return ConfirmWork(contract);
+    }
+
+    /// <summary>Admin arbitration never takes an advance twice.</summary>
+    internal bool ResolveDispute(int id, bool approve, string admin)
+    {
+        if (!TryLive(id, out var contract) || contract.Status is not (WGVgContractStatus.Disputed or WGVgContractStatus.Awaiting))
+            return false;
+
+        _adminLog.Add(LogType.AdminCommands, LogImpact.High,
+            $"{admin} resolved Viper contract #{id}, payment approved: {approve}");
+        if (approve)
+            ConfirmWork(contract);
+        else
+        {
+            Close(contract, WGVgCloseReason.Cancelled);
+            NotifyVipers(contract, Loc.GetString("wg-vg-contracts-notify-dismissed", ("id", id)));
+            PushAll();
+        }
+
+        Notify(contract.Client, Loc.GetString(approve ? "wg-vg-contracts-notify-approved" : "wg-vg-contracts-notify-dismissed", ("id", id)));
+        return true;
+    }
+
+    private string? ConfirmWork(WGVgContract contract)
+    {
+        var id = contract.Id;
         var rest = contract.Rest;
         string? error = null;
-        if (Receiver(contract) is { } to && Transfer(contract.Client, to, rest))
+        if (Disburse(contract, rest))
         {
             contract.Paid += rest;
             _take += rest;
@@ -578,12 +687,12 @@ public sealed partial class WGVgContractSystem : EntitySystem
         {
             contract.Status = WGVgContractStatus.Owed;
             contract.Due = rest;
-            contract.DueSince = contract.JobDoneAt ?? _timing.CurTime;
+            contract.DueSince = _timing.CurTime;
             error = Loc.GetString("wg-vg-contracts-error-cannot-pay", ("amount", rest));
         }
 
         _adminLog.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(mob):player} confirmed Viper contract #{id}: {(error == null ? $"paid {rest}" : $"{rest} could not be paid")}");
+            $"Viper contract #{id} confirmed for {contract.Client.Character}: {(error == null ? $"paid {rest}" : $"{rest} could not be paid")}");
         NotifyVipers(contract,
             Loc.GetString(error == null ? "wg-vg-contracts-notify-paid" : "wg-vg-contracts-notify-owed", ("id", id), ("amount", rest)));
         PushAll();
@@ -599,7 +708,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (Receiver(contract) is not { } to)
             return Loc.GetString("wg-vg-contracts-error-no-viper");
 
-        if (!Transfer(contract.Client, to, contract.Due))
+        if (!Disburse(contract, contract.Due))
             return Loc.GetString("wg-vg-contracts-error-cannot-pay", ("amount", contract.Due));
 
         Settled(contract, mob);
@@ -612,13 +721,13 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (!IsViper(mob) || _holders.HolderOf(mob) is not { } viper)
             return Loc.GetString("wg-vg-contracts-error-not-viper");
 
-        if (!TryLive(id, out var contract) || contract.Due <= 0 || contract.Client == viper)
+        if (!TryLive(id, out var contract) || contract.Due <= 0 || contract.Client == viper || Hidden(contract, viper))
             return NoContract;
 
         if (Receiver(contract) is not { } to)
             return Loc.GetString("wg-vg-contracts-error-no-viper");
 
-        if (!Transfer(contract.Client, to, contract.Due))
+        if (!Disburse(contract, contract.Due))
             return Loc.GetString("wg-vg-contracts-error-client-cannot-pay", ("amount", contract.Due));
 
         Settled(contract, mob);
@@ -633,7 +742,6 @@ public sealed partial class WGVgContractSystem : EntitySystem
         _take += amount;
         contract.Due = 0;
         contract.DueSince = null;
-        contract.Reneged = false;
         _adminLog.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(by):player} settled {amount} due on Viper contract #{contract.Id}");
         Settle(contract);
@@ -651,7 +759,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
         target.State = WGVgTargetState.Done;
         var share = WGVgContractRules.Share(contract.Rest, contract.Targets.IndexOf(target), contract.Targets.Count);
-        var paid = share == 0 || Receiver(contract) is { } to && Transfer(contract.Client, to, share);
+        var paid = share == 0 || Disburse(contract, share);
         if (paid)
         {
             contract.Paid += share;
@@ -679,10 +787,13 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (target.State != WGVgTargetState.Pending)
             return;
 
+        ReleaseShare(contract, target);
         target.State = WGVgTargetState.Gone;
         _adminLog.Add(LogType.Action, LogImpact.Low, $"Viper contract #{contract.Id}: {target.Name} is gone");
         if (contract.Status == WGVgContractStatus.Active)
             Settle(contract);
+        else
+            contract.Revision++;
 
         PushAll();
     }
@@ -692,7 +803,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
     {
         return contract.Kind == WGVgContractKind.Custom
             ? contract.Status == WGVgContractStatus.Owed
-            : contract.Targets.All(t => t.State != WGVgTargetState.Pending);
+            : contract.Targets.All(t => t.State is WGVgTargetState.Done or WGVgTargetState.Gone);
     }
 
     /// <summary>Closes a contract whose work is over, or leaves it owed while money is due.</summary>
@@ -713,6 +824,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
     private void Close(WGVgContract contract, WGVgCloseReason reason)
     {
+        Hold(contract, 0);
         contract.Status = WGVgContractStatus.Closed;
         contract.Closed = reason;
         contract.Quote = 0;
@@ -720,19 +832,12 @@ public sealed partial class WGVgContractSystem : EntitySystem
             $"Viper contract #{contract.Id} closed ({reason}) with {contract.Paid} of {contract.Price} paid");
     }
 
-    /// <summary>When the Vipers may mark the client: after the grace time, or at once if the client cancelled on finished work.</summary>
+    /// <summary>Only confirmed, unsecured debts can lead to a mark.</summary>
     public TimeSpan? MarkAt(WGVgContract contract)
     {
-        if (!contract.Live)
-            return null;
-
-        if (contract.Due > 0 && contract.DueSince is { } since)
-            return contract.Reneged ? since : since + Grace;
-
-        if (contract.Status == WGVgContractStatus.Awaiting && contract.JobDoneAt is { } done)
-            return done + Grace;
-
-        return null;
+        return contract.Live && contract.PayMode != WGVgPayMode.Secured && contract.Due > 0 && contract.DueSince is { } since
+            ? since + Grace
+            : null;
     }
 
     /// <summary>A Viper's rank and name as a contract shows them.</summary>
@@ -790,7 +895,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
         if (amount <= 0)
             return true;
 
-        if (Account(holder) is not { } account || account.Profile.BankBalance < amount)
+        if (Account(holder) is not { } account || account.Profile.BankBalance - _bank.ViperHold(holder.User, holder.Character) < amount)
             return false;
 
         return BankBody(account.Session) is not { } body || !HasComp<IronmanComponent>(body);
@@ -850,11 +955,14 @@ public sealed partial class WGVgContractSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Who a contract's money goes to: its signer, or with the signer out of the round the highest Viper who is in it.</summary>
+    /// <summary>Prefer the signer and their crew before falling back to the senior available Viper.</summary>
     private WGContractHolder? Receiver(WGVgContract contract)
     {
-        if (contract.Signer is { } signer && CanReceive(signer))
-            return signer;
+        foreach (var signer in contract.Crew)
+        {
+            if (CanReceive(signer))
+                return signer;
+        }
 
         WGContractHolder? best = null;
         var bestRank = int.MinValue;
@@ -862,7 +970,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
         while (vipers.MoveNext(out var uid, out var company, out _))
         {
             if (company.CompanyName != ViperCompany || _holders.HolderOf(uid) is not { } viper
-                || viper == contract.Client || !CanReceive(viper))
+                || viper == contract.Client || Hidden(contract, viper) || !CanReceive(viper))
                 continue;
 
             var rank = ViperRank(uid);
@@ -999,15 +1107,14 @@ public sealed partial class WGVgContractSystem : EntitySystem
     }
 
     /// <summary>
-    /// A Viper marks the client of a contract whose finished work is unpaid. A custom job nobody confirmed becomes
-    /// a debt here. The Group hears it on its own channel and nobody else does.
+    /// Marks a confirmed overdue account and announces it on Viper radio.
     /// </summary>
     public string? Mark(EntityUid mob, int id)
     {
-        if (!IsViper(mob))
+        if (!IsViper(mob) || _holders.HolderOf(mob) is not { } viper)
             return Loc.GetString("wg-vg-contracts-error-not-viper");
 
-        if (!TryLive(id, out var contract) || MarkAt(contract) is not { } from)
+        if (!TryLive(id, out var contract) || contract.Client == viper || Hidden(contract, viper) || MarkAt(contract) is not { } from)
             return Loc.GetString("wg-vg-contracts-error-nothing-owed");
 
         var now = _timing.CurTime;
@@ -1016,13 +1123,6 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
         if (_betrayers.ContainsKey(contract.Client))
             return Loc.GetString("wg-vg-contracts-error-marked");
-
-        if (contract.Status == WGVgContractStatus.Awaiting)
-        {
-            contract.Status = WGVgContractStatus.Owed;
-            contract.Due = contract.Rest;
-            contract.DueSince = contract.JobDoneAt ?? now;
-        }
 
         _betrayers[contract.Client] = now;
         KeepBetrayersMarked();
@@ -1040,10 +1140,10 @@ public sealed partial class WGVgContractSystem : EntitySystem
     /// <summary>A Viper forgives a marked client: every debt of theirs is struck and the mark comes off.</summary>
     public string? Pardon(EntityUid mob, int id)
     {
-        if (!IsViper(mob))
-            return Loc.GetString("wg-vg-contracts-error-not-viper");
+        if (!IsViper(mob) || ViperRank(mob) < 2 || _holders.HolderOf(mob) is not { } officer)
+            return Loc.GetString("wg-vg-contracts-error-officer");
 
-        if (!_contracts.TryGetValue(id, out var named) || !_betrayers.ContainsKey(named.Client))
+        if (!_contracts.TryGetValue(id, out var named) || named.Client == officer || Hidden(named, officer) || !_betrayers.ContainsKey(named.Client))
             return Loc.GetString("wg-vg-contracts-error-not-marked");
 
         var client = named.Client;
@@ -1051,9 +1151,9 @@ public sealed partial class WGVgContractSystem : EntitySystem
         foreach (var contract in _contracts.Values.Where(c => c.Live && c.Client == client && c.Due > 0).ToList())
         {
             forgiven += contract.Due;
+            Hold(contract, contract.Reserved - Math.Min(contract.Reserved, contract.Due));
             contract.Due = 0;
             contract.DueSince = null;
-            contract.Reneged = false;
             if (WorkOver(contract))
                 Close(contract, WGVgCloseReason.Pardoned);
         }
@@ -1157,24 +1257,38 @@ public sealed partial class WGVgContractSystem : EntitySystem
         var loader = GetEntity(args.LoaderUid);
         var actor = args.Actor;
         // Only the PDA's carrier acts through it.
-        if (LoaderViewer(loader) != actor)
+        if (LoaderViewer(loader) != actor || !TryComp<CartridgeComponent>(ent.Owner, out var cart) || cart.LoaderUid != loader)
             return;
 
+        HandleRequest(actor, args, ref ent.Comp.Open, false);
+        Push(loader, ent);
+    }
+
+    /// <summary>Use the actual session's body for all actions, including board requests.</summary>
+    internal void HandleRequest(EntityUid actor, CartridgeMessageEvent args, ref int open, bool dispatch)
+    {
         string? error;
         switch (args)
         {
             case WGVgContractPostMessage post:
                 error = Post(actor, post, out _);
                 break;
+            case WGVgContractActionMessage { Action: WGVgContractAction.View } view:
+                open = Get(view.Id) is { } shown && CanSee(actor, shown) ? view.Id : 0;
+                return;
             case WGVgContractActionMessage action:
                 error = action.Action switch
                 {
-                    WGVgContractAction.View => OpenPage(ent, actor, action.Id),
+                    WGVgContractAction.Assign when dispatch => Assign(actor, action.Id, action.Text),
                     WGVgContractAction.Withdraw => Withdraw(actor, action.Id),
                     WGVgContractAction.Cancel => Cancel(actor, action.Id),
                     WGVgContractAction.Quote => Quote(actor, action.Id, action.Amount),
-                    WGVgContractAction.Agree => Agree(actor, action.Id),
-                    WGVgContractAction.Accept => Accept(actor, action.Id),
+                    WGVgContractAction.Agree => Agree(actor, action.Id, action.Amount, action.Revision),
+                    WGVgContractAction.Accept => Get(action.Id) is { } offer && offer.Price == action.Amount && offer.Revision == action.Revision
+                        ? Accept(actor, action.Id)
+                        : Loc.GetString("wg-vg-contracts-error-stale"),
+                    WGVgContractAction.ApproveTarget => Review(actor, action.Id, action.Amount, true),
+                    WGVgContractAction.RejectTarget => Review(actor, action.Id, action.Amount, false),
                     WGVgContractAction.Drop => Drop(actor, action.Id),
                     WGVgContractAction.JobDone => JobDone(actor, action.Id),
                     WGVgContractAction.Confirm => Confirm(actor, action.Id),
@@ -1192,15 +1306,6 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
         if (error != null)
             _popup.PopupEntity(error, actor, actor);
-
-        Push(loader, ent);
-    }
-
-    /// <summary>Opens a contract's page on this PDA, which is what sends its thread. Id 0 closes it.</summary>
-    private string? OpenPage(Entity<WGVgContractsCartridgeComponent> ent, EntityUid actor, int id)
-    {
-        ent.Comp.Open = _contracts.TryGetValue(id, out var contract) && CanSee(actor, contract) ? id : 0;
-        return null;
     }
 
     /// <summary>Whose book a PDA shows: a cyborg's built-in one is the cyborg, any other its carrier.</summary>
@@ -1235,6 +1340,8 @@ public sealed partial class WGVgContractSystem : EntitySystem
     /// <summary>Sends every PDA that has the app on screen its carrier's book.</summary>
     private void PushAll()
     {
+        foreach (var panel in _panels)
+            panel.StateDirty();
         var apps = EntityQueryEnumerator<WGVgContractsCartridgeComponent, CartridgeComponent>();
         while (apps.MoveNext(out var uid, out var app, out var cartridge))
         {
@@ -1254,10 +1361,11 @@ public sealed partial class WGVgContractSystem : EntitySystem
             return book;
 
         var viper = IsViper(viewer);
-        book.CanPost = true;
+        book.CanPost = !_shift.Active;
+        book.CanPardon = viper && ViperRank(viewer) >= 2;
         book.IsViper = viper;
         book.Betrayer = _betrayers.ContainsKey(holder);
-        book.PayBeforeOnly = IsNew(holder.User);
+        book.SecuredOnly = IsNew(holder.User);
         // The newest come first. A live contract is kept however old, so nothing its client must still act on is cut.
         book.Mine = _contracts.Values.Where(c => c.Client == holder)
             .OrderByDescending(c => c.Live)
@@ -1266,8 +1374,6 @@ public sealed partial class WGVgContractSystem : EntitySystem
             .OrderByDescending(c => c.Id)
             .Select(c => ViewOf(c, holder))
             .ToList();
-        book.Ships = ShipList();
-        book.People = PeopleList(holder);
 
         if (viper)
         {
@@ -1290,6 +1396,23 @@ public sealed partial class WGVgContractSystem : EntitySystem
 
         if (open == 0 || !_contracts.TryGetValue(open, out var shown) || !CanSee(viewer, shown))
             return book;
+
+        var detail = book.Mine.Concat(book.Board).FirstOrDefault(c => c.Id == open);
+        if (detail == null)
+            return book;
+        var other = shown.Client == holder ? shown.Signer : shown.Client;
+        if (other is { } party)
+        {
+            foreach (var previous in _contracts.Values)
+            {
+                if (previous == shown || Hidden(previous, holder) || (shown.Client == holder ? previous.Signer != party : previous.Client != party))
+                    continue;
+                if (previous.Closed == WGVgCloseReason.Paid)
+                    detail.Completed++;
+                if (shown.Client == holder ? previous.Closed == WGVgCloseReason.Dropped : previous.Due > 0)
+                    detail.Defaults++;
+            }
+        }
 
         book.Open = open;
         book.Thread = shown.Thread
@@ -1317,65 +1440,14 @@ public sealed partial class WGVgContractSystem : EntitySystem
             Paid = contract.Paid,
             Due = contract.Due,
             Quote = contract.Quote,
+            Revision = contract.Revision,
+            Reserved = contract.Reserved,
+            Crew = string.Join(", ", contract.Crew.Select(m => m.Character)),
+            Assigned = contract.Assigned?.Character ?? string.Empty,
             Mine = mine,
             Signed = contract.Signer == viewer,
             MarkAt = MarkAt(contract),
             Unread = (mine ? contract.ClientSeen : contract.VipersSeen) < contract.Thread.Count,
         };
-    }
-
-    /// <summary>
-    /// The people a form offers, by name. A character is listed once they hold a job this round, whatever company
-    /// they serve, so the list gives away nobody who came by another road. The viewer is always listed, to ask for
-    /// their own rescue.
-    /// </summary>
-    private List<WGVgPersonView> PeopleList(WGContractHolder viewer)
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var people = new List<WGVgPersonView>();
-        var minds = EntityQueryEnumerator<MindComponent>();
-        while (minds.MoveNext(out var mindId, out var mind))
-        {
-            // A post resolves a name to the first mind that carries it, so that is the one described here.
-            if (Character(mindId, mind) is not { } person || !seen.Add(person.Character))
-                continue;
-
-            var self = person == viewer;
-            if (!self && !_jobs.MindTryGetJobId(mindId, out _))
-                continue;
-
-            // A cull on these would be refused, so the form does not offer it.
-            var dead = Body(person) is { } body && _mobState.IsDead(body);
-            people.Add(new WGVgPersonView { Name = person.Character, Cull = !self && !dead && !IsNew(person.User) });
-        }
-
-        people.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        return people;
-    }
-
-    /// <summary>A ship the form offers. A new player's ship would be refused, so it is not shown.</summary>
-    private bool Offered(EntityUid grid) => Listed(grid) && !HasComp<WGNewbieShipComponent>(grid);
-
-    /// <summary>Every ship that can go on a hull contract, by name.</summary>
-    private List<WGVgShipView> ShipList()
-    {
-        var ships = new Dictionary<EntityUid, string>();
-        var deeded = EntityQueryEnumerator<ShuttleDeedComponent, MapGridComponent>();
-        while (deeded.MoveNext(out var uid, out _, out _))
-        {
-            if (Offered(uid))
-                ships[uid] = Name(uid);
-        }
-
-        var vessels = EntityQueryEnumerator<VesselComponent, MapGridComponent>();
-        while (vessels.MoveNext(out var uid, out _, out _))
-        {
-            if (!ships.ContainsKey(uid) && Offered(uid))
-                ships[uid] = Name(uid);
-        }
-
-        return ships.OrderBy(ship => ship.Value)
-            .Select(ship => new WGVgShipView { Ship = GetNetEntity(ship.Key), Name = ship.Value })
-            .ToList();
     }
 }

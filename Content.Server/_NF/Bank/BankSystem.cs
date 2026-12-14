@@ -209,6 +209,12 @@ public sealed partial class BankSystem : SharedBankSystem
         }
 
         int balance = profile.BankBalance;
+        // WOLFGATE(VgContracts) START: keep signed contracts covered until the bank releases their holds
+        var held = ViperHold(session.UserId, profile.Name);
+        if (held > balance)
+            return false;
+        balance -= held;
+        // WOLFGATE END
         long totalBalance = balance;
 
         if (spendLongTerm)
@@ -240,6 +246,7 @@ public sealed partial class BankSystem : SharedBankSystem
         }
         // WOLFGATE END
         balance -= leftoverAmount;
+        balance += held; // WOLFGATE(VgContracts): reserved funds remain in the account
 
         var newProfile = profile.WithBankBalance(balance);
         var index = prefs.IndexOfCharacter(profile);
@@ -308,6 +315,10 @@ public sealed partial class BankSystem : SharedBankSystem
         }
 
         int balance = profile.BankBalance;
+        // WOLFGATE(VgContracts) START: keep signed contracts covered until the bank releases their holds
+        if (ViperHold(userId, profile.Name) is > 0 and var held && balance - held < amount)
+            return false;
+        // WOLFGATE END
 
         if (balance < amount)
         {

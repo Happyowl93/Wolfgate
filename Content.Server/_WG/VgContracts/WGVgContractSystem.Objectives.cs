@@ -1,4 +1,8 @@
 using System.Linq;
+using Content.Server._WG.NpcCrew;
+using Content.Server._WG.NpcCrew.Systems;
+using Content.Shared._Onyx.Wounds;
+using Content.Shared.Damage;
 using Content.Server._WG.Contracts;
 using Content.Server._WG.Shipyard;
 using Content.Server._WG.TradeGoods.Components;
@@ -12,12 +16,11 @@ using Content.Shared.Station.Components;
 
 namespace Content.Server._WG.VgContracts;
 
-/// <summary>
-/// The three kinds that finish by themselves: who died, which ship was lost, who reached Central. Each asks what
-/// happened and never how, so no rule here looks for the Vipers' part in it.
-/// </summary>
+/// <summary>Automatic objectives and evidence of crew participation.</summary>
 public sealed partial class WGVgContractSystem
 {
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private WGCrewSystem _npcCrew = default!;
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private StationSystem _station = default!;
 
@@ -34,6 +37,68 @@ public sealed partial class WGVgContractSystem
         SubscribeLocalEvent<WGVgContractQuarryComponent, EntityTerminatingEvent>(OnQuarryTerminating);
         SubscribeLocalEvent<WGVgContractHullComponent, EntityTerminatingEvent>(OnHullTerminating);
         SubscribeLocalEvent<ShipSoldEvent>(OnShipSold);
+        SubscribeLocalEvent<WGCrewHullHitEvent>(OnHullHit);
+        SubscribeLocalEvent<WGVgContractQuarryComponent, BeforeDamageChangedEvent>(OnQuarryDamage,
+            before: [typeof(WoundDamageRoutingSystem)]);
+    }
+
+    private void OnQuarryDamage(Entity<WGVgContractQuarryComponent> ent, ref BeforeDamageChangedEvent args)
+    {
+        if (args.Cancelled || !args.Damage.AnyPositive() || args.Origin is not { } source ||
+            _holders.HolderOf(_npcCrew.Wielder(source)) is not { } attacker)
+            return;
+
+        foreach (var contract in _contracts.Values)
+        {
+            if (contract.Status != WGVgContractStatus.Active || contract.Kind != WGVgContractKind.Cull
+                || !contract.Crew.Contains(attacker))
+                continue;
+            foreach (var target in contract.Targets)
+            {
+                if (target.Body == ent.Owner)
+                    target.Participated = true;
+            }
+        }
+    }
+
+    private void OnHullHit(ref WGCrewHullHitEvent args)
+    {
+        if (!HasComp<WGVgContractHullComponent>(args.Grid) || args.Grid == args.AttackerGrid)
+            return;
+
+        var attacker = args.AttackerGrid;
+        foreach (var contract in _contracts.Values)
+        {
+            if (contract.Status != WGVgContractStatus.Active || contract.Kind != WGVgContractKind.Hull
+                || !contract.Crew.Any(m => Body(m) is { } member && Transform(member).GridUid == attacker))
+                continue;
+            foreach (var target in contract.Targets)
+            {
+                if (target.Ship == args.Grid)
+                    target.Participated = true;
+            }
+        }
+    }
+
+    /// <summary>An outcome without evidence goes to the client for review and cannot create a debt.</summary>
+    private void FinishObjective(WGVgContract contract, WGVgTarget target)
+    {
+        if (contract.Kind == WGVgContractKind.Cull && target.Person is { } person && !Eligible(person)
+            || target.Ship is { } ship && HasComp<Content.Shared._WG.Newbie.WGNewbieShipComponent>(ship))
+        {
+            TargetGone(contract, target);
+            return;
+        }
+
+        if (target.Participated)
+        {
+            TargetDone(contract, target);
+            return;
+        }
+
+        target.State = WGVgTargetState.Review;
+        Notify(contract.Client, Loc.GetString("wg-vg-contracts-notify-review", ("id", contract.Id), ("name", target.Name)));
+        PushAll();
     }
 
     /// <summary>Once a second: looks at every pending target of a signed contract and keeps the marks in step.</summary>
@@ -59,7 +124,7 @@ public sealed partial class WGVgContractSystem
                         if (target.Body is not { } body)
                             break;
 
-                        if (TerminatingOrDeleted(body))
+                        if (TerminatingOrDeleted(body) || !Eligible(person))
                             TargetGone(contract, target);
                         else
                             quarry.Add(body);
@@ -122,7 +187,7 @@ public sealed partial class WGVgContractSystem
         PushAll();
     }
 
-    /// <summary>The body a signed cull is on has died. How it died is not asked.</summary>
+    /// <summary>The body a signed cull is on has died. Evidence of participation determines whether the client must review it.</summary>
     private void OnQuarryState(Entity<WGVgContractQuarryComponent> ent, ref MobStateChangedEvent args)
     {
         if (args.NewMobState == MobState.Dead)
@@ -154,7 +219,7 @@ public sealed partial class WGVgContractSystem
             foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Body == body).ToList())
             {
                 if (dead)
-                    TargetDone(contract, target);
+                    FinishObjective(contract, target);
                 else
                     TargetGone(contract, target);
             }
@@ -186,7 +251,11 @@ public sealed partial class WGVgContractSystem
         }
 
         if (target.Away && !_mobState.IsDead(body))
-            TargetDone(contract, target);
+        {
+            target.Participated = contract.Crew.Any(member => Body(member) is { } escort && escort != body &&
+                !_mobState.IsDead(escort) && _transform.InRange(Transform(escort).Coordinates, Transform(body).Coordinates, 6f));
+            FinishObjective(contract, target);
+        }
     }
 
     /// <summary>Whether something stands on one of Caelestinus Central's own grids. A ship docked there is not Central.</summary>
@@ -216,7 +285,13 @@ public sealed partial class WGVgContractSystem
     {
         if (target.Ship is not { } ship || TerminatingOrDeleted(ship))
         {
-            TargetDone(contract, target);
+            FinishObjective(contract, target);
+            return false;
+        }
+
+        if (HasComp<Content.Shared._WG.Newbie.WGNewbieShipComponent>(ship))
+        {
+            TargetGone(contract, target);
             return false;
         }
 
@@ -240,7 +315,7 @@ public sealed partial class WGVgContractSystem
         if (!target.SeenActive || now - target.DarkSince < WreckTime)
             return true;
 
-        TargetDone(contract, target);
+        FinishObjective(contract, target);
         return false;
     }
 
@@ -257,7 +332,7 @@ public sealed partial class WGVgContractSystem
         {
             foreach (var target in contract.Targets.Where(t => t.State == WGVgTargetState.Pending && t.Ship == ent.Owner).ToList())
             {
-                TargetDone(contract, target);
+                FinishObjective(contract, target);
             }
         }
     }

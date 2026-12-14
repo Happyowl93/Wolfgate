@@ -118,8 +118,11 @@ public sealed partial class VgContractsFragment : BoxContainer
     private string? _confirm;
     private TimeSpan _nextTick;
 
-    public VgContractsFragment()
+    private readonly bool _dispatch;
+
+    public VgContractsFragment(bool dispatch = false)
     {
+        _dispatch = dispatch;
         IoCManager.InjectDependencies(this);
         _books = _entities.System<WGVgContractsBookSystem>();
         Orientation = LayoutOrientation.Vertical;
@@ -187,6 +190,8 @@ public sealed partial class VgContractsFragment : BoxContainer
     protected override void EnteredTree()
     {
         base.EnteredTree();
+        if (_dispatch)
+            return;
         _books.Updated += OnBook;
         OnBook();
     }
@@ -197,9 +202,11 @@ public sealed partial class VgContractsFragment : BoxContainer
         _books.Updated -= OnBook;
     }
 
-    private void OnBook()
+    private void OnBook() => Display(_books.Book);
+
+    internal void Display(WGVgContractsBook? book)
     {
-        _book = _books.Book;
+        _book = book;
         if (_book != null && !_placed)
         {
             _placed = true;
@@ -226,7 +233,8 @@ public sealed partial class VgContractsFragment : BoxContainer
 
     private void Act(WGVgContractAction action, int id, int amount = 0, string text = "")
     {
-        OnSend?.Invoke(new WGVgContractActionMessage(action, id, amount, text));
+        var view = Find(id);
+        OnSend?.Invoke(new WGVgContractActionMessage(action, id, amount, text, view?.Revision ?? 0));
     }
 
     private void OpenContract(int id)
@@ -439,6 +447,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             var id = betrayer.Contract;
             var pardon = Confirmed($"pardon{id}", Loc.GetString("wg-vg-contracts-ui-pardon"), VgButton.Look.Plain,
                 () => Act(WGVgContractAction.Pardon, id));
+            pardon.Disabled = !book.CanPardon;
             _list.AddChild(new VgDebtRow(betrayer.Name,
                 Loc.GetString("wg-vg-contracts-ui-betrayer-sub", ("id", id)),
                 Loc.GetString("wg-vg-contracts-ui-owes", ("debt", VgStyle.Money(betrayer.Debt))),
@@ -604,6 +613,8 @@ public sealed partial class VgContractsFragment : BoxContainer
     {
         // A Viper reads their own posted contract as its client.
         var theirs = board && !contract.Mine;
+        if (contract.Status == WGVgContractStatus.Disputed)
+            return (Loc.GetString("wg-vg-contracts-ui-disputed"), PdaPalette.Caution);
         if (contract.Status == WGVgContractStatus.Closed)
         {
             return contract.Paid > 0
@@ -642,27 +653,13 @@ public sealed partial class VgContractsFragment : BoxContainer
     private readonly Dictionary<WGVgContractKind, VgButton> _kindButtons = new();
     private readonly Dictionary<WGVgPayMode, VgButton> _modeButtons = new();
     private readonly List<string> _people = new();
-    private readonly List<WGVgShipView> _hulls = new();
-
-    /// <summary>The ships the picker offers, in the order it lists them.</summary>
-    private readonly List<WGVgShipView> _offered = new();
-
-    /// <summary>How many letters of a name the picker shows.</summary>
-    private const int NameShown = 32;
-
-    /// <summary>The names the picker offers, in the order it lists them.</summary>
-    private readonly List<string> _named = new();
-
+    private readonly List<string> _hulls = new();
     private ScrollContainer _form = default!;
     private VgSectionBar _whatBar = default!;
     private VgSectionBar _targetsBar = default!;
     private GridContainer _chips = default!;
     private BoxContainer _nameRow = default!;
-    private OptionButton _namePick = default!;
-    private Control _noPeople = default!;
-    private BoxContainer _shipRow = default!;
-    private OptionButton _shipPick = default!;
-    private Control _noShips = default!;
+    private LineEdit _target = default!;
     private BoxContainer _customBox = default!;
     private LineEdit _title = default!;
     private LineEdit _customDetails = default!;
@@ -672,15 +669,8 @@ public sealed partial class VgContractsFragment : BoxContainer
     private LineEdit _details = default!;
     private VgButton _post = default!;
 
-    private WGVgContractKind _kind = WGVgContractKind.Cull;
-    private WGVgPayMode _mode = WGVgPayMode.Half;
-
-    /// <summary>What the picker was last filled from, so it is refilled only when the ships change. Null fills it afresh.</summary>
-    private string? _offeredKey;
-
-    /// <summary>The same for the names, which also change with the kind of work.</summary>
-    private string? _namedKey;
-
+    private WGVgContractKind _kind = WGVgContractKind.Extraction;
+    private WGVgPayMode _mode = WGVgPayMode.Secured;
     /// <summary>A post is on its way. The newest contract the client had when it was sent.</summary>
     private int? _postedAfter;
 
@@ -702,9 +692,8 @@ public sealed partial class VgContractsFragment : BoxContainer
             {
                 _kind = kind;
 
-                // A name chosen for a rescue may be one a cull would refuse, and it does not follow the form there.
-                if (kind == WGVgContractKind.Cull && _book is { } book)
-                    _people.RemoveAll(name => book.People.Any(p => p.Name == name && !p.Cull));
+                _target.Clear();
+                _people.Clear();
 
                 RefreshForm();
             };
@@ -720,33 +709,28 @@ public sealed partial class VgContractsFragment : BoxContainer
         _chips = new GridContainer { Columns = 3, HorizontalExpand = true, HSeparationOverride = 3, VSeparationOverride = 3 };
         column.AddChild(_chips);
 
-        // Both pickers open with a search box, since a sector holds more names and ships than a list shows at once.
         _nameRow = VgStyle.Row();
-        _namePick = new OptionButton { HorizontalExpand = true, MinHeight = 22, Filterable = true };
-        _namePick.OnItemSelected += args => Choose(_namePick, args.Id);
-        _nameRow.AddChild(_namePick);
-        var addName = new VgButton(Loc.GetString("wg-vg-contracts-ui-form-add")) { MinWidth = 64 };
-        addName.OnPressed += _ => AddPerson();
-        _nameRow.AddChild(addName);
+        _target = VgStyle.Field(string.Empty, WGVgContractRules.MaxName);
+        _nameRow.AddChild(_target);
+        var add = new VgButton(Loc.GetString("wg-vg-contracts-ui-form-add")) { MinWidth = 64 };
+        add.OnPressed += _ => AddTarget();
+        _target.OnTextEntered += _ => AddTarget();
+        _nameRow.AddChild(add);
         column.AddChild(_nameRow);
 
-        _noPeople = Note(Loc.GetString("wg-vg-contracts-ui-form-no-people"));
-        column.AddChild(_noPeople);
-
-        _shipRow = VgStyle.Row();
-        _shipPick = new OptionButton { HorizontalExpand = true, MinHeight = 22, Filterable = true };
-        _shipPick.OnItemSelected += args => Choose(_shipPick, args.Id);
-        _shipRow.AddChild(_shipPick);
-        var addShip = new VgButton(Loc.GetString("wg-vg-contracts-ui-form-add")) { MinWidth = 64 };
-        addShip.OnPressed += _ => AddShip();
-        _shipRow.AddChild(addShip);
-        column.AddChild(_shipRow);
-
-        _noShips = Note(Loc.GetString("wg-vg-contracts-ui-form-no-ships"));
-        column.AddChild(_noShips);
-
         _customBox = VgStyle.Column();
+        var services = new OptionButton { HorizontalExpand = true };
+        var options = new[] { "other", "escort", "guard", "recovery", "transport", "investigation", "security", "salvage" };
+        foreach (var service in options)
+            services.AddItem(Loc.GetString($"wg-vg-contracts-service-{service}"));
+        services.SelectId(0);
+        _customBox.AddChild(services);
         _title = VgStyle.Field(Loc.GetString("wg-vg-contracts-ui-form-title-hint"), WGVgContractRules.MaxTitle);
+        services.OnItemSelected += args =>
+        {
+            services.SelectId(args.Id);
+            _title.Text = args.Id == 0 ? string.Empty : Loc.GetString($"wg-vg-contracts-service-{options[args.Id]}");
+        };
         _title.OnTextChanged += _ => RefreshForm();
         _customBox.AddChild(_title);
         _customDetails = VgStyle.Field(Loc.GetString("wg-vg-contracts-ui-form-custom-details-hint"), WGVgContractRules.MaxDetails);
@@ -807,8 +791,8 @@ public sealed partial class VgContractsFragment : BoxContainer
     private void RefreshForm()
     {
         var book = _book;
-        if (book?.PayBeforeOnly == true)
-            _mode = WGVgPayMode.Before;
+        if (book?.SecuredOnly == true)
+            _mode = WGVgPayMode.Secured;
 
         foreach (var (kind, button) in _kindButtons)
         {
@@ -818,7 +802,7 @@ public sealed partial class VgContractsFragment : BoxContainer
         foreach (var (mode, button) in _modeButtons)
         {
             button.Lit = mode == _mode;
-            button.Disabled = book?.PayBeforeOnly == true && mode != WGVgPayMode.Before;
+            button.Disabled = book?.SecuredOnly == true && mode != WGVgPayMode.Secured;
         }
 
         var custom = _kind == WGVgContractKind.Custom;
@@ -831,42 +815,25 @@ public sealed partial class VgContractsFragment : BoxContainer
             ? string.Empty
             : Loc.GetString("wg-vg-contracts-ui-form-count", ("count", count), ("max", WGVgContractRules.MaxTargets));
 
-        RefreshShips(book);
-        var listed = RefreshNames(book);
         _chips.RemoveAllChildren();
-        if (hull)
+        var targets = hull ? _hulls : _people;
+        if (!custom)
         {
-            foreach (var ship in _hulls.ToList())
+            foreach (var name in targets)
             {
-                var chip = new VgChip(ship.Name);
+                var chip = new VgChip(name);
                 chip.OnRemove += () =>
                 {
-                    _hulls.Remove(ship);
-                    RefreshForm();
-                };
-                _chips.AddChild(chip);
-            }
-        }
-        else if (!custom)
-        {
-            foreach (var person in _people.ToList())
-            {
-                var chip = new VgChip(person);
-                chip.OnRemove += () =>
-                {
-                    _people.Remove(person);
+                    targets.Remove(name);
                     RefreshForm();
                 };
                 _chips.AddChild(chip);
             }
         }
 
-        var room = count < WGVgContractRules.MaxTargets;
         _chips.Visible = count > 0;
-        _nameRow.Visible = !custom && !hull && room && listed;
-        _noPeople.Visible = !custom && !hull && !listed && _people.Count == 0;
-        _shipRow.Visible = hull && room && _offered.Count > 0;
-        _noShips.Visible = hull && _offered.Count == 0 && _hulls.Count == 0;
+        _nameRow.Visible = !custom && count < WGVgContractRules.MaxTargets;
+        _target.PlaceHolder = Loc.GetString(hull ? "wg-vg-contracts-ui-ship" : "wg-vg-contracts-ui-person");
         _customBox.Visible = custom;
         _details.Visible = !custom;
 
@@ -882,7 +849,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             { CanPost: false } => Loc.GetString("wg-vg-contracts-ui-no-character"),
             { Betrayer: true } => Loc.GetString("wg-vg-contracts-ui-marked"),
             _ when live >= WGVgContractRules.MaxLive => Loc.GetString("wg-vg-contracts-ui-form-full", ("max", WGVgContractRules.MaxLive)),
-            { PayBeforeOnly: true } => Loc.GetString("wg-vg-contracts-ui-form-new-player"),
+            { SecuredOnly: true } => Loc.GetString("wg-vg-contracts-ui-form-new-player"),
             _ => string.Empty,
         };
         _formNote.Text = note;
@@ -892,99 +859,15 @@ public sealed partial class VgContractsFragment : BoxContainer
         _post.Disabled = book is not { CanPost: true, Betrayer: false } || live >= WGVgContractRules.MaxLive || !priced || !filled;
     }
 
-    /// <summary>Refills the ship picker when the ships on offer have changed, and leaves the client's choice alone otherwise.</summary>
-    private void RefreshShips(WGVgContractsBook? book)
+    private void AddTarget()
     {
-        var offered = book?.Ships.Where(s => _hulls.All(h => h.Ship != s.Ship)).ToList() ?? new List<WGVgShipView>();
-        var key = string.Join(',', offered.Select(s => s.Ship.Id));
-        if (key == _offeredKey)
+        var list = _kind == WGVgContractKind.Hull ? _hulls : _people;
+        var name = _target.Text.Trim();
+        if (name.Length == 0 || list.Count >= WGVgContractRules.MaxTargets || list.Contains(name, StringComparer.OrdinalIgnoreCase))
             return;
 
-        // Every book carries the list anew, and the ship the client had chosen stays chosen through it.
-        var chosen = _shipPick.SelectedId;
-        var kept = chosen >= 0 && chosen < _offered.Count ? offered.FindIndex(s => s.Ship == _offered[chosen].Ship) : -1;
-
-        _offeredKey = key;
-        _offered.Clear();
-        _offered.AddRange(offered);
-        _shipPick.Clear();
-        for (var i = 0; i < _offered.Count; i++)
-        {
-            _shipPick.AddItem(_offered[i].Name, i);
-        }
-
-        if (_offered.Count > 0)
-            _shipPick.SelectId(Math.Max(kept, 0));
-    }
-
-    /// <summary>
-    /// Refills the name picker when the names on offer have changed: with the book, the kind of work or the targets
-    /// already chosen. Says whether anyone is on offer.
-    /// </summary>
-    private bool RefreshNames(WGVgContractsBook? book)
-    {
-        var cull = _kind == WGVgContractKind.Cull;
-        var offered = book?.People
-            .Where(p => (!cull || p.Cull) && !_people.Contains(p.Name))
-            .Select(p => p.Name)
-            .ToList() ?? new List<string>();
-
-        var key = string.Join('\n', offered);
-        if (key == _namedKey)
-            return offered.Count > 0;
-
-        var chosen = _namePick.SelectedId;
-        var kept = chosen >= 0 && chosen < _named.Count ? offered.IndexOf(_named[chosen]) : -1;
-
-        _namedKey = key;
-        _named.Clear();
-        _named.AddRange(offered);
-        _namePick.Clear();
-        for (var i = 0; i < _named.Count; i++)
-        {
-            // The picker grows with its words, so a name too long for the row is shown cut.
-            _namePick.AddItem(_named[i].Length > NameShown ? _named[i][..NameShown] + "..." : _named[i], i);
-        }
-
-        if (_named.Count > 0)
-            _namePick.SelectId(Math.Max(kept, 0));
-
-        return offered.Count > 0;
-    }
-
-    /// <summary>
-    /// Takes the line pressed as a picker's choice and empties its search box. The engine keeps the letters and
-    /// hides every line that lacks them, so the list would next open narrowed to what was last searched for.
-    /// </summary>
-    private static void Choose(OptionButton pick, int id)
-    {
-        pick.SelectId(id);
-        foreach (var search in pick.OptionsScroll.Children.SelectMany(c => c.Children).OfType<LineEdit>())
-        {
-            search.SetText(string.Empty, true);
-        }
-    }
-
-    private void AddPerson()
-    {
-        if (_named.Count == 0 || _people.Count >= WGVgContractRules.MaxTargets)
-            return;
-
-        var index = _namePick.SelectedId;
-        if (index < 0 || index >= _named.Count)
-            return;
-
-        _people.Add(_named[index]);
-        RefreshForm();
-    }
-
-    private void AddShip()
-    {
-        var index = _shipPick.SelectedId;
-        if (index < 0 || index >= _offered.Count || _hulls.Count >= WGVgContractRules.MaxTargets)
-            return;
-
-        _hulls.Add(_offered[index]);
+        list.Add(name);
+        _target.Clear();
         RefreshForm();
     }
 
@@ -999,6 +882,8 @@ public sealed partial class VgContractsFragment : BoxContainer
     /// <summary>When the money moves, in a line, for the price and pay mode as they stand.</summary>
     private string Summary(int price, int count)
     {
+        if (_mode == WGVgPayMode.Secured)
+            return Loc.GetString("wg-vg-contracts-ui-reserve", ("price", VgStyle.Money(price)));
         var before = WGVgContractRules.Before(price, _mode);
         var rest = price - before;
         var first = before > 0
@@ -1033,7 +918,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             Details = (custom ? _customDetails.Text : _details.Text).Trim(),
         };
         if (_kind == WGVgContractKind.Hull)
-            post.Ships.AddRange(_hulls.Select(s => s.Ship));
+            post.Ships.AddRange(_hulls);
         else if (!custom)
             post.People.AddRange(_people);
 
@@ -1054,8 +939,7 @@ public sealed partial class VgContractsFragment : BoxContainer
         _customDetails.Clear();
         _details.Clear();
         _price.Clear();
-        _offeredKey = null;
-        _namedKey = null;
+        _target.Clear();
         if (_tab == Tab.New)
             _tab = Tab.Mine;
     }
@@ -1112,7 +996,11 @@ public sealed partial class VgContractsFragment : BoxContainer
 
         _signRow = VgStyle.Row();
         _sign = new VgButton(string.Empty, VgButton.Look.Go) { HorizontalExpand = true };
-        _sign.OnPressed += _ => Act(WGVgContractAction.Accept, _open);
+        _sign.OnPressed += _ =>
+        {
+            if (Find(_open) is { } view)
+                Act(WGVgContractAction.Accept, _open, view.Price);
+        };
         _signRow.AddChild(_sign);
         _quote = VgStyle.Field(Loc.GetString("wg-vg-contracts-ui-quote-hint"), 12);
         _quote.HorizontalExpand = false;
@@ -1196,6 +1084,25 @@ public sealed partial class VgContractsFragment : BoxContainer
         var rest = contract.Price - before;
 
         _letter.AddChild(VgStyle.Fact(Loc.GetString("wg-vg-contracts-ui-fact-client"), contract.Client, PdaPalette.Text, false));
+        if (contract.Completed > 0 || contract.Defaults > 0)
+            _letter.AddChild(VgStyle.Wrapped(Loc.GetString("wg-vg-contracts-record",
+                ("paid", contract.Completed), ("issues", contract.Defaults)), PdaPalette.TextSoft));
+        if (open && viper && contract.Assigned.Length > 0)
+            _letter.AddChild(VgStyle.Wrapped(Loc.GetString("wg-vg-contracts-assigned", ("name", contract.Assigned)), PdaPalette.TextSoft));
+        if (open && viper && _book is { Dispatch: true, CanPardon: true })
+        {
+            var row = VgStyle.Row();
+            var lead = VgStyle.Field(Loc.GetString("wg-vg-contracts-lead"), WGVgContractRules.MaxName);
+            row.AddChild(lead);
+            var assign = new VgButton(Loc.GetString("wg-vg-contracts-assign"));
+            assign.OnPressed += _ => Act(WGVgContractAction.Assign, contract.Id, text: lead.Text);
+            row.AddChild(assign);
+            _letter.AddChild(row);
+        }
+        if (contract.Reserved > 0)
+            _letter.AddChild(VgStyle.Fact(Loc.GetString("wg-vg-contracts-ui-held"), VgStyle.Money(contract.Reserved), PdaPalette.Accent));
+        if (contract.Crew.Length > 0 && viper)
+            _letter.AddChild(VgStyle.Wrapped(Loc.GetString("wg-vg-contracts-ui-crew", ("names", contract.Crew)), PdaPalette.TextSoft));
         if (contract.Signer.Length > 0)
             _letter.AddChild(VgStyle.Fact(Loc.GetString("wg-vg-contracts-ui-fact-signer"), contract.Signer, PdaPalette.Text, false));
 
@@ -1209,7 +1116,9 @@ public sealed partial class VgContractsFragment : BoxContainer
         if (open)
         {
             _letter.AddChild(VgStyle.Fact(Loc.GetString("wg-vg-contracts-ui-fact-signing"),
-                before > 0
+                contract.PayMode == WGVgPayMode.Secured
+                    ? Loc.GetString("wg-vg-contracts-ui-signing-hold")
+                    : before > 0
                     ? Loc.GetString("wg-vg-contracts-ui-signing-moves", ("before", VgStyle.Money(before)))
                     : Loc.GetString("wg-vg-contracts-ui-signing-nothing"),
                 PdaPalette.TextMuted));
@@ -1231,6 +1140,16 @@ public sealed partial class VgContractsFragment : BoxContainer
                 ? Loc.GetString($"wg-vg-contracts-ui-target-{state}-share", ("share", VgStyle.Money(share)))
                 : Loc.GetString($"wg-vg-contracts-ui-target-{state}");
             _letter.AddChild(new VgLine(target.Name, text, target.State == WGVgTargetState.Done ? PdaPalette.Good : PdaPalette.TextMuted));
+            if (contract.Mine && target.State == WGVgTargetState.Review)
+            {
+                var index = i;
+                var row = VgStyle.Row();
+                row.AddChild(Confirmed($"approve{contract.Id}-{index}", Loc.GetString("wg-vg-contracts-ui-approve"), VgButton.Look.Go,
+                    () => Act(WGVgContractAction.ApproveTarget, contract.Id, index)));
+                row.AddChild(Confirmed($"reject{contract.Id}-{index}", Loc.GetString("wg-vg-contracts-ui-reject"), VgButton.Look.Plain,
+                    () => Act(WGVgContractAction.RejectTarget, contract.Id, index)));
+                _letter.AddChild(row);
+            }
         }
 
         if (contract.Details.Length > 0)
@@ -1257,13 +1176,15 @@ public sealed partial class VgContractsFragment : BoxContainer
 
         var column = VgStyle.Column(3);
         column.AddChild(VgStyle.Text(Loc.GetString("wg-vg-contracts-ui-quote-ask", ("quote", quote)), VgStyle.Bold(11), PdaPalette.Caution, true));
-        column.AddChild(VgStyle.Text(before > 0
+        column.AddChild(VgStyle.Text(contract.PayMode == WGVgPayMode.Secured
+            ? Loc.GetString("wg-vg-contracts-ui-reserve", ("price", quote))
+            : before > 0
             ? Loc.GetString("wg-vg-contracts-ui-quote-terms", ("quote", quote), ("before", VgStyle.Money(before)))
             : Loc.GetString("wg-vg-contracts-ui-quote-terms-nothing", ("quote", quote)), VgStyle.Sans(10), PdaPalette.TextSoft, true));
 
         var buttons = VgStyle.Row();
         var agree = new VgButton(Loc.GetString("wg-vg-contracts-ui-agree", ("quote", quote)), VgButton.Look.Go) { HorizontalExpand = true };
-        agree.OnPressed += _ => Act(WGVgContractAction.Agree, id);
+        agree.OnPressed += _ => OnSend?.Invoke(new WGVgContractActionMessage(WGVgContractAction.Agree, id, contract.Quote, revision: contract.Revision));
         buttons.AddChild(agree);
         var withdraw = new VgButton(Loc.GetString("wg-vg-contracts-ui-withdraw")) { HorizontalExpand = true };
         withdraw.OnPressed += _ => Act(WGVgContractAction.Withdraw, id);
@@ -1304,7 +1225,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             if (contract.Status == WGVgContractStatus.Open && contract.Quote == 0)
                 Add(Step(Loc.GetString("wg-vg-contracts-ui-withdraw"), WGVgContractAction.Withdraw));
 
-            if (custom && contract.Status == WGVgContractStatus.Awaiting)
+            if (custom && contract.Status is WGVgContractStatus.Awaiting or WGVgContractStatus.Disputed)
             {
                 Add(Step(Loc.GetString("wg-vg-contracts-ui-confirm-job", ("rest", VgStyle.Money(contract.Price - contract.Paid))),
                     WGVgContractAction.Confirm, VgButton.Look.Go));
@@ -1312,7 +1233,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
             if (custom && contract.Status is WGVgContractStatus.Active or WGVgContractStatus.Awaiting)
             {
-                Add(Confirmed($"cancel{id}", Loc.GetString("wg-vg-contracts-ui-cancel"), VgButton.Look.Plain,
+                Add(Confirmed($"cancel{id}", Loc.GetString(contract.Status == WGVgContractStatus.Awaiting ? "wg-vg-contracts-ui-dispute" : "wg-vg-contracts-ui-cancel"), VgButton.Look.Plain,
                     () => Act(WGVgContractAction.Cancel, id)));
             }
 

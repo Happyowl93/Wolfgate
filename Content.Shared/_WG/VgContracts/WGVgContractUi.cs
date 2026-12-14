@@ -1,4 +1,5 @@
 using Content.Shared.CartridgeLoader;
+using Content.Shared.Eui;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._WG.VgContracts;
@@ -27,6 +28,9 @@ public enum WGVgPayMode : byte
     /// <summary>The whole price when a Viper signs.</summary>
     Before,
 
+    /// <summary>The bank holds the price until the work is verified.</summary>
+    Secured,
+
     /// <summary>Half when a Viper signs, the rest as the work is done.</summary>
     Half,
 
@@ -45,6 +49,7 @@ public enum WGVgContractStatus : byte
 
     /// <summary>A custom job reported done and waiting for the client to confirm.</summary>
     Awaiting,
+    Disputed,
 
     /// <summary>The work is over and money is still due.</summary>
     Owed,
@@ -75,12 +80,14 @@ public enum WGVgCloseReason : byte
 
     /// <summary>The Vipers forgave what was still due.</summary>
     Pardoned,
+    Expired,
 }
 
 [Serializable, NetSerializable]
 public enum WGVgTargetState : byte
 {
     Pending,
+    Review,
     Done,
 
     /// <summary>It can no longer be done, such as a ship that was sold. Its share is never owed.</summary>
@@ -167,6 +174,12 @@ public sealed class WGVgContractView
 
     /// <summary>The Vipers' counter-offer on an open contract, 0 for none.</summary>
     public int Quote;
+    public int Revision;
+    public int Reserved;
+    public string Crew = string.Empty;
+    public string Assigned = string.Empty;
+    public int Completed;
+    public int Defaults;
 
     /// <summary>The viewer posted it.</summary>
     public bool Mine;
@@ -177,23 +190,6 @@ public sealed class WGVgContractView
     /// <summary>Server time from which the Vipers may mark the client a betrayer. Null while they may not.</summary>
     public TimeSpan? MarkAt;
     public bool Unread;
-}
-
-[Serializable, NetSerializable]
-public sealed class WGVgShipView
-{
-    public NetEntity Ship;
-    public string Name = string.Empty;
-}
-
-/// <summary>A character the form offers as a target.</summary>
-[Serializable, NetSerializable]
-public sealed class WGVgPersonView
-{
-    public string Name = string.Empty;
-
-    /// <summary>Whether a cull may name them. An extraction may name anyone on the list.</summary>
-    public bool Cull;
 }
 
 [Serializable, NetSerializable]
@@ -213,12 +209,14 @@ public sealed class WGVgContractsBook
     /// <summary>The viewer is a played character and so can post.</summary>
     public bool CanPost;
     public bool IsViper;
+    public bool CanPardon;
+    public bool Dispatch;
 
     /// <summary>The viewer is marked and can post nothing until the debt is settled.</summary>
     public bool Betrayer;
 
-    /// <summary>The viewer is a tagged new player and can only pay before.</summary>
-    public bool PayBeforeOnly;
+    /// <summary>The viewer is a tagged new player and must reserve the price.</summary>
+    public bool SecuredOnly;
 
     /// <summary>The viewer's own contracts, newest first.</summary>
     public List<WGVgContractView> Mine = new();
@@ -231,12 +229,6 @@ public sealed class WGVgContractsBook
 
     /// <summary>Money the Group has taken in this round. Filled for Vipers only.</summary>
     public int Take;
-
-    /// <summary>Ships that can be put on a hull contract.</summary>
-    public List<WGVgShipView> Ships = new();
-
-    /// <summary>People who can be put on a cull or an extraction, by name.</summary>
-    public List<WGVgPersonView> People = new();
 
     /// <summary>The contract whose thread is in <see cref="Thread"/>, 0 for none.</summary>
     public int Open;
@@ -274,6 +266,9 @@ public enum WGVgContractAction : byte
     Drop,
     JobDone,
     Confirm,
+    Assign,
+    ApproveTarget,
+    RejectTarget,
     Pay,
     Collect,
     Mark,
@@ -285,11 +280,12 @@ public enum WGVgContractAction : byte
 
 /// <summary>A button press or a thread line on one contract.</summary>
 [Serializable, NetSerializable]
-public sealed class WGVgContractActionMessage(WGVgContractAction action, int id, int amount = 0, string text = "") : CartridgeMessageEvent
+public sealed class WGVgContractActionMessage(WGVgContractAction action, int id, int amount = 0, string text = "", int revision = 0) : CartridgeMessageEvent
 {
     public readonly WGVgContractAction Action = action;
     public readonly int Id = id;
     public readonly int Amount = amount;
+    public readonly int Revision = revision;
     public readonly string Text = text;
 }
 
@@ -307,5 +303,19 @@ public sealed class WGVgContractPostMessage : CartridgeMessageEvent
     public List<string> People = new();
 
     /// <summary>Ships, for a hull contract.</summary>
-    public List<NetEntity> Ships = new();
+    public List<string> Ships = new();
+}
+
+/// <summary>Private state for a Viper using the Camelot board.</summary>
+[Serializable, NetSerializable]
+public sealed class WGVgDispatchState(WGVgContractsBook book) : EuiStateBase
+{
+    public readonly WGVgContractsBook Book = book;
+}
+
+/// <summary>Dispatch uses the same server actions as the PDA.</summary>
+[Serializable, NetSerializable]
+public sealed class WGVgDispatchMessage(CartridgeMessageEvent request) : EuiMessageBase
+{
+    public readonly CartridgeMessageEvent Request = request;
 }

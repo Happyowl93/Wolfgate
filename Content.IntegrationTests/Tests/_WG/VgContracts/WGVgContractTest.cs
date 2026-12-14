@@ -177,13 +177,6 @@ public sealed partial class WGVgContractTest
 
         public Party this[int index] => Cast[index];
 
-        /// <summary>The names a party's form offers, and those among them it offers for a cull.</summary>
-        public (List<string> All, List<string> Cull) Offered(Party party)
-        {
-            var people = Book.Book(party.Body).People;
-            return (people.Select(p => p.Name).ToList(), people.Where(p => p.Cull).Select(p => p.Name).ToList());
-        }
-
         public int Bank(Party who)
         {
             return ((HumanoidCharacterProfile) Prefs.GetPreferences(who.Session.UserId).Characters[who.Slot]).BankBalance;
@@ -209,7 +202,12 @@ public sealed partial class WGVgContractTest
 
         public void Act(Party who, WGVgContractAction action, int id, int amount = 0, string text = "", Party? through = null)
         {
-            Send(who, new WGVgContractActionMessage(action, id, amount, text), through);
+            var view = Book.Get(id);
+            if (action == WGVgContractAction.Accept)
+                amount = view?.Price ?? 0;
+            if (action == WGVgContractAction.Agree)
+                amount = view?.Quote ?? 0;
+            Send(who, new WGVgContractActionMessage(action, id, amount, text, view?.Revision ?? 0), through);
         }
 
         /// <summary>Posts a custom contract through the app and returns its id, or 0 if it was refused.</summary>
@@ -235,7 +233,7 @@ public sealed partial class WGVgContractTest
             var before = Book.All.Select(c => c.Id).ToHashSet();
             Send(client, new WGVgContractPostMessage
             {
-                Kind = WGVgContractKind.Hull, PayMode = mode, Price = price, Ships = ships.Select(s => Em.GetNetEntity(s)).ToList(),
+                Kind = WGVgContractKind.Hull, PayMode = mode, Price = price, Ships = ships.Select(s => Em.GetComponent<MetaDataComponent>(s).EntityName).ToList(),
             });
             return Book.All.Select(c => c.Id).FirstOrDefault(id => !before.Contains(id));
         }
@@ -459,6 +457,7 @@ public sealed partial class WGVgContractTest
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
         var scene = await Scene.Start(pair, ("Cy Client", 100_000, false), ("Vera Viper", 5_000, true), ("Vic Viper", 0, true), ("Pat Poor", 2_000, false));
         var (client, viper, second, poor) = (scene[0], scene[1], scene[2], scene[3]);
+        var kept = 0;
         try
         {
             await scene.Server.WaitAssertion(() =>
@@ -479,6 +478,9 @@ public sealed partial class WGVgContractTest
                 scene.Act(viper, WGVgContractAction.Agree, id);
                 scene.Act(poor, WGVgContractAction.Agree, id);
                 Assert.That(contract.Price, Is.EqualTo(10_000), "Someone other than the client agreed to the quote.");
+                scene.Send(client, new WGVgContractActionMessage(WGVgContractAction.Agree, id, 30_001, revision: contract.Revision - 1));
+                scene.Send(client, new WGVgContractActionMessage(WGVgContractAction.Agree, id, 31_000, revision: contract.Revision));
+                Assert.That(contract.Price, Is.EqualTo(10_000), "The client accepted terms they never saw.");
                 scene.Act(client, WGVgContractAction.Agree, id);
                 Assert.That(contract.Price, Is.EqualTo(30_001));
                 Assert.That(contract.Quote, Is.Zero);
@@ -548,14 +550,29 @@ public sealed partial class WGVgContractTest
                 scene.Act(client, WGVgContractAction.Withdraw, open.Id);
                 Assert.That(open.Closed, Is.EqualTo(WGVgCloseReason.Withdrawn));
 
-                // A live contract stays on its client's own list, however many they have posted and withdrawn since.
-                var kept = scene.Book.All.First(c => c.Client == client.Holder && c.Live).Id;
-                for (var i = 0; i < 21; i++)
-                {
+                kept = scene.Book.All.First(c => c.Client == client.Holder && c.Live).Id;
+                for (var i = 0; i < 2; i++)
                     Assert.That(scene.Book.Withdraw(client.Body, scene.PostCustom(client, 1_000, WGVgPayMode.After)), Is.Null);
-                }
+                Assert.That(scene.PostCustom(client, 1_000, WGVgPayMode.After), Is.Zero, "A seventh post bypassed the cooldown.");
 
-                Assert.That(scene.Book.Book(client.Body).Mine.Select(c => c.Id), Does.Contain(kept), "A live contract fell off its client's list.");
+            });
+
+            // The live job must survive a full history of withdrawn offers.
+            for (var batch = 0; batch < 3; batch++)
+            {
+                await Pass(scene, 61);
+                await scene.Server.WaitAssertion(() =>
+                {
+                    for (var i = 0; i < 6; i++)
+                        Assert.That(scene.Book.Withdraw(client.Body, scene.PostCustom(client, 1_000, WGVgPayMode.After)), Is.Null);
+                });
+            }
+
+            await scene.Server.WaitAssertion(() =>
+            {
+                var history = scene.Book.Book(client.Body).Mine;
+                Assert.That(history, Has.Count.EqualTo(20));
+                Assert.That(history.Select(c => c.Id), Does.Contain(kept));
             });
         }
         finally
@@ -566,10 +583,7 @@ public sealed partial class WGVgContractTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>
-    /// A tagged new player cannot be put on a cull and pays in full before the work, so they can never owe the
-    /// Vipers and be marked. A rescue is open to them and for them.
-    /// </summary>
+    /// <summary>Tagged players use secured payment and can still request rescue.</summary>
     [Test]
     public async Task NewPlayersAreKeptOutOfHarm()
     {
@@ -584,20 +598,22 @@ public sealed partial class WGVgContractTest
                 scene.Server.CfgMan.SetCVar(WGNewbieCVars.Hours, 8f);
                 Assert.That(scene.Em.System<WGNewbieTagSystem>().IsTagged(client.Session), Is.True, "The test's players are not tagged as new.");
 
-                Assert.That(scene.Book.Book(client.Body).PayBeforeOnly, Is.True);
+                Assert.That(scene.Book.Book(client.Body).SecuredOnly, Is.True);
                 Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Half), Is.Zero, "A new player posted work they could come to owe.");
                 Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.After), Is.Zero, "A new player posted work they could come to owe.");
-                Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Before), Is.Not.Zero);
+                Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Before), Is.Zero);
+                Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Secured), Is.Not.Zero);
 
-                Assert.That(scene.PostPeople(client, WGVgContractKind.Cull, 2_000, WGVgPayMode.Before, "Ned New"), Is.Zero,
+                Assert.That(scene.PostPeople(client, WGVgContractKind.Cull, 2_000, WGVgPayMode.Secured, "Ned New"), Is.Zero,
                     "A new player went on a cull list.");
-                var rescue = scene.PostPeople(client, WGVgContractKind.Extraction, 2_000, WGVgPayMode.Before, "Ned New", "Nia New");
+                var rescue = scene.PostPeople(client, WGVgContractKind.Extraction, 2_000, WGVgPayMode.Secured, "Ned New", "Nia New");
                 Assert.That(rescue, Is.Not.Zero, "A new player could not ask for a rescue.");
                 Assert.That(scene.Book.Accept(viper.Body, rescue), Is.Null);
-                Assert.That(scene.Bank(viper), Is.EqualTo(2_000));
+                Assert.That(scene.Bank(viper), Is.Zero);
+                Assert.That(scene.Book.Get(rescue)!.Reserved, Is.EqualTo(2_000));
 
                 scene.Server.CfgMan.SetCVar(WGNewbieCVars.Hours, 0f);
-                Assert.That(scene.Book.Book(client.Body).PayBeforeOnly, Is.False);
+                Assert.That(scene.Book.Book(client.Body).SecuredOnly, Is.False);
             });
         }
         finally
@@ -608,63 +624,90 @@ public sealed partial class WGVgContractTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>
-    /// The form offers names from a list: everyone who holds a job this round, whatever company they serve, and the
-    /// viewer. A character with no job is not given away, and nobody a cull would refuse is offered for one. Every
-    /// name offered can be posted.
-    /// </summary>
+    /// <summary>Command can assign an offer at dispatch. A dispute cannot be paid twice.</summary>
     [Test]
-    public async Task TheFormListsWhoCanBeNamed()
+    public async Task DispatchAndArbitration()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
-        var scene = await Scene.Start(pair, ("Cy Client", 50_000, false), ("Vera Viper", 0, true), ("Dee Doomed", 0, false),
-            ("Dru Drifter", 0, false), ("Ana Envoy", 0, false));
-        var (client, viper, doomed, drifter, envoy) = (scene[0], scene[1], scene[2], scene[3], scene[4]);
+        var scene = await Scene.Start(pair, ("Cy Client", 12_000, false), ("Vera Viper", 0, true), ("Vic Viper", 0, true));
+        var (client, signer, officer) = (scene[0], scene[1], scene[2]);
         try
         {
             await scene.Server.WaitAssertion(() =>
             {
-                // One came by another road and holds no job, and one serves the company the sector's records leave out.
                 var roles = scene.Em.System<SharedRoleSystem>();
-                Assert.That(roles.MindRemoveRole<JobRoleComponent>(drifter.Mind), Is.True);
-                Assert.That(roles.MindRemoveRole<JobRoleComponent>(envoy.Mind), Is.True);
-                roles.MindAddJobRole(envoy.Mind, silent: true, jobPrototype: "WGAsfEnvoy");
+                roles.MindRemoveRole<JobRoleComponent>(officer.Mind);
+                roles.MindAddJobRole(officer.Mind, silent: true, jobPrototype: "VGLieutenant");
+                var id = scene.PostCustom(client, 6_000, WGVgPayMode.Secured);
+                var board = scene.Track(scene.Em.SpawnAtPosition("WGContractBoardVG", scene.Map.GridCoords));
+                Assert.That(scene.Book.CanDispatch(client.Body, board), Is.False);
+                Assert.That(scene.Book.CanDispatch(signer.Body, board), Is.True);
+                Assert.That(scene.Book.Assign(signer.Body, id, signer.Name), Is.Not.Null);
+                Assert.That(scene.Book.Assign(officer.Body, id, signer.Name), Is.Null);
+                Assert.That(scene.Book.Accept(officer.Body, id), Is.Not.Null);
+                Assert.That(scene.Book.Accept(signer.Body, id), Is.Null);
+                Assert.That(scene.Book.JobDone(signer.Body, id), Is.Null);
+                Assert.That(scene.Book.Cancel(client.Body, id), Is.Null);
+                Assert.That(scene.Book.ResolveDispute(id, true, "test"), Is.True);
+                Assert.That(scene.Book.ResolveDispute(id, true, "test"), Is.False);
+                Assert.That(scene.Bank(signer), Is.EqualTo(6_000));
+                var rejected = scene.PostCustom(client, 5_000, WGVgPayMode.Secured);
+                Assert.That(scene.Book.Accept(signer.Body, rejected), Is.Null);
+                Assert.That(scene.Book.JobDone(signer.Body, rejected), Is.Null);
+                Assert.That(scene.Book.ResolveDispute(rejected, false, "test"), Is.True);
+                Assert.That(scene.Book.CanCover(client.Holder, 6_000), Is.True);
+                Assert.That(scene.Total, Is.EqualTo(12_000));
+            });
+        }
+        finally
+        {
+            await scene.End();
+        }
 
-                var (all, cull) = scene.Offered(client);
-                Assert.Multiple(() =>
-                {
-                    Assert.That(all, Is.EqualTo(new[] { "Ana Envoy", "Cy Client", "Dee Doomed", "Vera Viper" }),
-                        "The list of names is wrong, or out of order.");
-                    Assert.That(cull, Is.EqualTo(new[] { "Ana Envoy", "Dee Doomed", "Vera Viper" }),
-                        "A client was offered their own name for a cull, or a job holder was left off.");
-                    Assert.That(scene.Offered(viper).All, Is.EqualTo(all), "A Viper is offered other names than a client.");
-                    Assert.That(scene.Offered(drifter).All, Is.EqualTo(new[] { "Ana Envoy", "Cy Client", "Dee Doomed", "Dru Drifter", "Vera Viper" }),
-                        "A character with no job could not ask for their own rescue.");
-                    Assert.That(scene.Offered(drifter).Cull, Does.Not.Contain("Dru Drifter"));
-                    Assert.That(scene.Offered(envoy).All, Is.EqualTo(all), "The ASF's crew are offered other names than a client.");
-                });
+        await pair.CleanReturnAsync();
+    }
 
-                // Every name offered goes on a contract of the kind it was offered for.
-                var kill = scene.PostPeople(client, WGVgContractKind.Cull, 2_000, WGVgPayMode.Before, cull.ToArray());
-                Assert.That(kill, Is.Not.Zero, "A name offered for a cull was refused.");
-                Assert.That(scene.Book.Get(kill)!.Targets.Select(t => t.Name), Is.EqualTo(cull));
-                var rescue = scene.PostPeople(client, WGVgContractKind.Extraction, 2_000, WGVgPayMode.Before, all.ToArray());
-                Assert.That(rescue, Is.Not.Zero, "A name offered for an extraction was refused.");
-                Assert.That(scene.Book.Withdraw(client.Body, kill), Is.Null);
-                Assert.That(scene.Book.Withdraw(client.Body, rescue), Is.Null);
-
-                // The dead stay on the list, to be brought in, and leave the names offered for a cull.
-                scene.Em.System<MobStateSystem>().ChangeMobState(doomed.Body, MobState.Dead);
-                (all, cull) = scene.Offered(client);
-                Assert.That(all, Does.Contain("Dee Doomed"));
-                Assert.That(cull, Is.EqualTo(new[] { "Ana Envoy", "Vera Viper" }), "Someone dead was offered for a cull.");
-
-                // Dummy players have no playtime, so with the rule's hours back on everyone is new and nobody is offered.
-                scene.Server.CfgMan.SetCVar(WGNewbieCVars.Hours, 8f);
-                (all, cull) = scene.Offered(client);
-                Assert.That(all, Has.Count.EqualTo(4));
-                Assert.That(cull, Is.Empty, "A new player was offered for a cull.");
-                scene.Server.CfgMan.SetCVar(WGNewbieCVars.Hours, 0f);
+    /// <summary>Holds protect the full sum until the client accepts or a dispute is resolved.</summary>
+    [Test]
+    public async Task SecuredWorkReservesOnlyAvailableMoney()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
+        var scene = await Scene.Start(pair, ("Cy Client", 10_000, false), ("Vera Viper", 0, true), ("Vic Viper", 0, true));
+        var (client, signer, mate) = (scene[0], scene[1], scene[2]);
+        try
+        {
+            await scene.Server.WaitAssertion(() =>
+            {
+                var id = scene.PostCustom(client, 8_001, WGVgPayMode.Secured);
+                Assert.That(scene.Book.Accept(signer.Body, id), Is.Null);
+                var contract = scene.Book.Get(id)!;
+                Assert.That(scene.Bank(client), Is.EqualTo(10_000));
+                Assert.That(scene.Em.System<Content.Server._NF.Bank.BankSystem>().TryBankWithdraw(client.Body, 2_000), Is.False);
+                Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Secured), Is.Zero);
+                Assert.That(scene.Book.JobDone(signer.Body, id), Is.Null);
+                Assert.That(scene.Book.Cancel(client.Body, id), Is.Null);
+                Assert.That(contract.Status, Is.EqualTo(WGVgContractStatus.Disputed));
+                Assert.That(scene.Book.Collect(signer.Body, id), Is.Not.Null);
+                Assert.That(scene.Book.Mark(mate.Body, id), Is.Not.Null);
+                Assert.That(contract.Reserved, Is.EqualTo(8_001));
+                contract.Crew.Add(mate.Holder);
+                Assert.That(scene.Book.Confirm(client.Body, id), Is.Null);
+                Assert.That(scene.Bank(signer), Is.EqualTo(4_000));
+                Assert.That(scene.Bank(mate), Is.EqualTo(4_001));
+                Assert.That(contract.Reserved, Is.Zero);
+                Assert.That(scene.Total, Is.EqualTo(10_000));
+                var expiring = scene.PostCustom(client, 1_999, WGVgPayMode.Secured);
+                Assert.That(scene.Book.Accept(signer.Body, expiring), Is.Null);
+                scene.Book.Get(expiring)!.Expires = TimeSpan.Zero;
+                scene.Book.ExpireContracts();
+                Assert.That(scene.Book.Get(expiring)!.Reserved, Is.Zero);
+                Assert.That(scene.Book.CanCover(client.Holder, 1_999), Is.True);
+                var shift = scene.PostCustom(client, 1_999, WGVgPayMode.Secured);
+                Assert.That(scene.Book.Accept(signer.Body, shift), Is.Null);
+                scene.Book.ExpireContracts(ending: true);
+                Assert.That(scene.Book.Get(shift)!.Live, Is.False);
+                Assert.That(scene.Book.Get(shift)!.Reserved, Is.Zero);
+                Assert.That(scene.Bank(client), Is.EqualTo(1_999));
             });
         }
         finally
@@ -858,7 +901,14 @@ public sealed partial class WGVgContractTest
         await scene.Pair.RunTicksSync((int) Math.Ceiling(seconds * rate));
     }
 
-    /// <summary>A ship as the shipyard leaves one: a vessel with a deed and a helm. The helm is given power or denied it.</summary>
+    private static void Credit(Scene scene, Party attacker, Party target)
+    {
+        var blunt = scene.Server.ProtoMan.Index<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+        scene.Em.System<Content.Shared.Damage.DamageableSystem>().TryChangeDamage(target.Body,
+            new Content.Shared.Damage.DamageSpecifier(blunt, 1), true, origin: attacker.Body);
+    }
+
+    /// <summary>A vessel with a deed and a helm.</summary>
     private static EntityUid Ship(Scene scene, string name, float x, bool powered, out EntityUid helm)
     {
         var ship = scene.Track(CargoDeck.Create(scene.Em, scene.Map, new Vector2(x, 0f), 6));
@@ -877,10 +927,7 @@ public sealed partial class WGVgContractTest
         receiver.NeedsPower = false;
     }
 
-    /// <summary>
-    /// A cull lists up to six people and pays a share as each one dies. How they die is not asked, and nobody of
-    /// the Group has to be near. The contract is on the body a target had at the signing.
-    /// </summary>
+    /// <summary>Only the signed body counts. Unverified outcomes require explicit approval.</summary>
     [Test]
     public async Task ACullPaysAShareForEachDeath()
     {
@@ -944,17 +991,22 @@ public sealed partial class WGVgContractTest
                 Kill(scene, newBody);
                 Assert.That(Target(scene, id, "Tia One").State, Is.EqualTo(WGVgTargetState.Pending), "The death of a new body was paid for.");
                 Kill(scene, one.Body);
+                Assert.That(Target(scene, id, "Tia One").State, Is.EqualTo(WGVgTargetState.Review));
+                Assert.That(scene.Bank(viper), Is.EqualTo(2_001));
+                Assert.That(scene.Book.Review(client.Body, id, 0, true), Is.Null);
                 Assert.That(Target(scene, id, "Tia One").State, Is.EqualTo(WGVgTargetState.Done), "A death with no Viper near was not paid for.");
                 Assert.That(scene.Bank(viper), Is.EqualTo(2_501));
                 Assert.That(scene.Book.Get(id)!.Status, Is.EqualTo(WGVgContractStatus.Active), "One target of four closed the contract.");
 
                 // Two dies the way the game itself ends a life, by the life system's own call.
+                Credit(scene, viper, two);
                 Assert.That(scene.Em.System<WolfmedLifeSystem>().Kill(two.Body), Is.True);
                 Assert.That(scene.Em.System<MobStateSystem>().IsDead(two.Body), Is.True);
                 Assert.That(Target(scene, id, "Tom Two").State, Is.EqualTo(WGVgTargetState.Done), "A death the game itself declared was not paid for.");
                 Assert.That(scene.Bank(viper), Is.EqualTo(3_001));
 
                 // Three is torn apart, and never lies dead.
+                Credit(scene, viper, three);
                 scene.Em.System<BodySystem>().GibBody(three.Body);
                 Assert.That(Target(scene, id, "Tye Three").State, Is.EqualTo(WGVgTargetState.Done), "A body torn apart was not paid for.");
                 Assert.That(scene.Bank(viper), Is.EqualTo(3_501));
@@ -984,6 +1036,8 @@ public sealed partial class WGVgContractTest
                 var again = scene.PostPeople(client, WGVgContractKind.Cull, 1_000, WGVgPayMode.After, "Tad Five");
                 Assert.That(scene.Book.Accept(viper.Body, twice), Is.Null);
                 Assert.That(scene.Book.Accept(second.Body, again), Is.Null);
+                Credit(scene, viper, five);
+                Credit(scene, second, five);
                 Kill(scene, five.Body);
                 Assert.That(scene.Book.Get(twice)!.Closed, Is.EqualTo(WGVgCloseReason.Paid));
                 Assert.That(scene.Book.Get(again)!.Closed, Is.EqualTo(WGVgCloseReason.Paid), "One death did not settle both contracts on the dead.");
@@ -1000,6 +1054,7 @@ public sealed partial class WGVgContractTest
             await pair.RunTicksSync(5);
             await scene.Server.WaitAssertion(() =>
             {
+                Credit(scene, viper, seven);
                 Kill(scene, seven.Body);
                 var contract = scene.Book.Get(id)!;
                 Assert.That(contract.Targets[0].State, Is.EqualTo(WGVgTargetState.Done));
@@ -1017,10 +1072,7 @@ public sealed partial class WGVgContractTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>
-    /// An extraction is a rescue. A listed person is done when alive on Caelestinus Central, having been away from
-    /// it since the signing. Who brought them is not asked, and a ship docked at Central is not Central.
-    /// </summary>
+    /// <summary>A rescue requires a living arrival on Central and evidence of an escort or approval.</summary>
     [Test]
     public async Task AnExtractionPaysForEachPersonWhoReachesCentralAlive()
     {
@@ -1100,7 +1152,10 @@ public sealed partial class WGVgContractTest
             await pair.RunTicksSync(45);
             await scene.Server.WaitAssertion(() =>
             {
-                Assert.That(Target(scene, id, "Fay Friend").State, Is.EqualTo(WGVgTargetState.Done), "Someone who reached Central with no Viper near was not paid for.");
+                Assert.That(Target(scene, id, "Fay Friend").State, Is.EqualTo(WGVgTargetState.Review));
+                Assert.That(scene.Bank(viper), Is.Zero);
+                Assert.That(scene.Book.Review(client.Body, id, 1, true), Is.Null);
+                Move(scene, viper.Body, central.Grid, 1.5f, 2.5f);
                 Assert.That(scene.Bank(viper), Is.EqualTo(1_000));
                 Assert.That(Target(scene, id, "Cy Client").State, Is.EqualTo(WGVgTargetState.Pending), "A body brought in dead was paid for.");
 
@@ -1125,10 +1180,7 @@ public sealed partial class WGVgContractTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>
-    /// A hull contract lists ships and pays a share as each is lost: destroyed by any road but a sale, or left
-    /// lying undocked with a dark helm for the wreck time. The helm is read as the game itself reads it.
-    /// </summary>
+    /// <summary>Ship sales, unverified losses and crew involvement have different payment rules.</summary>
     [Test]
     public async Task AHullPaysForEachShipDestroyedOrLeftAWreck()
     {
@@ -1164,11 +1216,8 @@ public sealed partial class WGVgContractTest
                 scene.Em.System<SharedShuttleSystem>().AddIFFFlag(hidden, IFFFlags.HideLabel);
                 scene.Em.EnsureComponent<WGNewbieShipComponent>(fresh);
 
-                // The list a client picks from: deeded ships that show their name. A bare grid is no ship.
-                var offered = scene.Book.Book(client.Body).Ships.Select(s => s.Name).ToList();
-                Assert.That(offered, Does.Contain("Albatross").And.Contain("Dunlin"));
-                Assert.That(offered, Does.Not.Contain("Egret"), "A ship that hides its name was offered as a target.");
-                Assert.That(offered, Does.Not.Contain("Fulmar"), "A new player's ship was offered as a target.");
+                Assert.That(scene.Book.Listed(destroyed), Is.True);
+                Assert.That(scene.Book.Listed(hidden), Is.False);
                 Assert.That(scene.Book.Listed(stranger), Is.False);
                 Assert.That(scene.PostShips(client, 4_000, WGVgPayMode.After, hidden), Is.Zero, "A ship running dark went on a list.");
                 Assert.That(scene.PostShips(client, 4_000, WGVgPayMode.After, fresh), Is.Zero, "A new player's ship went on a list.");
@@ -1211,9 +1260,14 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Total, Is.EqualTo(total));
                 Assert.That(scene.Bank(viper), Is.Zero);
 
-                // Lost with no Viper near it and by nobody's guns. It is gone, and no more is asked.
                 scene.Em.DeleteEntity(destroyed);
-                Assert.That(Target(scene, id, "Albatross").State, Is.EqualTo(WGVgTargetState.Done), "A ship that was destroyed was not paid for.");
+                Assert.That(Target(scene, id, "Albatross").State, Is.EqualTo(WGVgTargetState.Review));
+                Assert.That(scene.Bank(viper), Is.Zero);
+                Assert.That(scene.Book.Review(viper.Body, id, 0, true), Is.Not.Null);
+                Assert.That(scene.Book.Review(client.Body, id, 0, true), Is.Null);
+                Assert.That(scene.Book.Review(client.Body, id, 0, true), Is.Not.Null);
+                var hit = new Content.Server._WG.NpcCrew.WGCrewHullHitEvent(wrecked, scene.Map.Grid);
+                scene.Em.EventBus.RaiseEvent(EventSource.Local, ref hit);
                 Assert.That(scene.Bank(viper), Is.EqualTo(1_000));
 
                 // Sold at the shipyard, which announces the sale and then takes the hull apart over the ticks that follow.
@@ -1350,14 +1404,15 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.Mark(viper.Body, id), Is.Not.Null);
                 scene.Act(viper, WGVgContractAction.JobDone, id);
 
-                // The client has the grace time to confirm.
-                Assert.That(scene.Book.MarkAt(contract), Is.EqualTo(contract.JobDoneAt + WGVgContractSystem.Grace));
-                Assert.That(scene.Book.Mark(viper.Body, id), Is.Not.Null, "A client was marked inside the grace time.");
-                Assert.That(scene.Book.IsBetrayer(client.Holder), Is.False);
-                Assert.That(scene.Book.Mark(client.Body, id), Is.Not.Null, "Someone who is not a Viper marked a client.");
-
-                // Any Viper may mark once it is over, and the job nobody confirmed becomes a debt.
                 contract.JobDoneAt -= WGVgContractSystem.Grace;
+                Assert.That(scene.Book.MarkAt(contract), Is.Null);
+                Assert.That(scene.Book.Mark(viper.Body, id), Is.Not.Null);
+                Assert.That(scene.Book.Collect(viper.Body, id), Is.Not.Null);
+                scene.SetBank(client, 0);
+                Assert.That(scene.Book.Confirm(client.Body, id), Is.Not.Null);
+                scene.SetBank(client, total);
+                Assert.That(scene.Book.Mark(viper.Body, id), Is.Not.Null);
+                contract.DueSince -= WGVgContractSystem.Grace;
                 Assert.That(scene.Book.Mark(second.Body, id), Is.Null);
                 Assert.That(scene.Book.IsBetrayer(client.Holder), Is.True);
                 Assert.That(contract.Status, Is.EqualTo(WGVgContractStatus.Owed));
@@ -1407,12 +1462,9 @@ public sealed partial class WGVgContractTest
         await pair.CleanReturnAsync();
     }
 
-    /// <summary>
-    /// A custom contract is its client's to cancel. What was paid stays with the Vipers, and cancelling after the
-    /// job was reported leaves the rest owed with no grace. A pardon strikes the debt.
-    /// </summary>
+    /// <summary>Only confirmed work can become collectible. Only officers may waive it.</summary>
     [Test]
-    public async Task CancellingKeepsWhatWasPaidAndOwesFinishedWork()
+    public async Task DisputesRequireApprovalAndWaiversRequireRank()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Dirty = true });
         var scene = await Scene.Start(pair, ("Cy Client", 20_000, false), ("Vera Viper", 0, true));
@@ -1435,20 +1487,30 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.MarkAt(first), Is.Null);
                 Assert.That(scene.Bank(viper), Is.EqualTo(3_000));
 
-                // Cancelled after the report: the rest is owed and the client can be marked at once.
+                // Disputing a report cannot authorize a withdrawal.
                 var late = scene.PostCustom(client, 4_001, WGVgPayMode.Half);
                 scene.Act(viper, WGVgContractAction.Accept, late);
                 scene.Act(viper, WGVgContractAction.JobDone, late);
                 scene.Act(client, WGVgContractAction.Cancel, late);
                 var second = scene.Book.Get(late)!;
-                Assert.That(second.Status, Is.EqualTo(WGVgContractStatus.Owed));
-                Assert.That(second.Due, Is.EqualTo(2_000));
-                Assert.That(scene.Bank(viper), Is.EqualTo(3_000 + 2_001));
-                Assert.That(scene.Book.Mark(viper.Body, late), Is.Null, "A client who cancelled on finished work had a grace time.");
+                Assert.That(second.Status, Is.EqualTo(WGVgContractStatus.Disputed));
+                Assert.That(second.Due, Is.Zero);
+                Assert.That(scene.Book.Mark(viper.Body, late), Is.Not.Null);
+                Assert.That(scene.Book.Collect(viper.Body, late), Is.Not.Null);
+                var balance = scene.Bank(client);
+                scene.SetBank(client, 0);
+                Assert.That(scene.Book.Confirm(client.Body, late), Is.Not.Null);
+                scene.SetBank(client, balance);
+                second.DueSince -= WGVgContractSystem.Grace;
+                Assert.That(scene.Book.Mark(viper.Body, late), Is.Null);
                 Assert.That(scene.Book.IsBetrayer(client.Holder), Is.True);
 
                 // The Vipers forgive it: nothing more is owed and the mark is off.
                 Assert.That(scene.Book.Pardon(client.Body, late), Is.Not.Null, "A client pardoned themselves.");
+                Assert.That(scene.Book.Pardon(viper.Body, late), Is.Not.Null);
+                var roles = scene.Em.System<SharedRoleSystem>();
+                roles.MindRemoveRole<JobRoleComponent>(viper.Mind);
+                roles.MindAddJobRole(viper.Mind, silent: true, jobPrototype: "VGCommander");
                 Assert.That(scene.Book.Pardon(viper.Body, late), Is.Null);
                 Assert.That(second.Due, Is.Zero);
                 Assert.That(second.Closed, Is.EqualTo(WGVgCloseReason.Pardoned));
@@ -1500,7 +1562,7 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.Confirm(client.Body, id), Is.Not.Null);
                 Assert.That(contract.Status, Is.EqualTo(WGVgContractStatus.Owed));
                 Assert.That(contract.Due, Is.EqualTo(6_000));
-                Assert.That(contract.DueSince, Is.EqualTo(contract.JobDoneAt));
+                Assert.That(contract.DueSince, Is.Not.Null);
                 Assert.That(scene.Bank(client), Is.EqualTo(100));
                 Assert.That(scene.Bank(viper), Is.Zero);
                 scene.SetBank(client, 20_000);
@@ -1664,28 +1726,6 @@ public sealed partial class WGVgContractTest
         Assert.That(tried, Is.GreaterThan(0), $"{when}: no button was on screen to be clicked.");
     }
 
-    /// <summary>The picker on screen and the names or ships it offers, as its list holds them.</summary>
-    private static (OptionButton Pick, List<string> Offered) Picker(Control root)
-    {
-        var pick = Tree(root).OfType<OptionButton>().Single(o => o.VisibleInTree);
-        return (pick, Tree(pick.OptionsScroll).OfType<Button>().Select(b => b.Text!).ToList());
-    }
-
-    /// <summary>The lines of a picker's list that its search box has not hidden.</summary>
-    private static List<string> Shown(OptionButton pick) => Tree(pick.OptionsScroll).OfType<Button>().Where(b => b.Visible).Select(b => b.Text!).ToList();
-
-    /// <summary>What a picker shows as chosen. The engine sets it a space in from the picker's edge.</summary>
-    private static string Chosen(OptionButton pick) => Tree(pick).OfType<Label>().First().Text!.Trim();
-
-    /// <summary>Chooses from a picker as a player does: a press opens its list under a search box, and a press on a line chooses it.</summary>
-    private static void Choose(OptionButton pick, string line)
-    {
-        Press(pick);
-        var list = Tree(pick.OptionsScroll).ToList();
-        Assert.That(list.OfType<LineEdit>().Single().VisibleInTree, Is.True, "The list opened with no search box.");
-        Press(list.OfType<Button>().Single(b => b.Text == line));
-        Assert.That(Chosen(pick), Is.EqualTo(line), "Pressing a line of the list did not choose it.");
-    }
 
     /// <summary>The scroll bar of the page on screen, shown or not.</summary>
     private static VScrollBar PageBar(Control root)
@@ -1800,118 +1840,15 @@ public sealed partial class WGVgContractTest
 
             await client.WaitAssertion(() =>
             {
-                // The form for a list of people offers names to pick, never the client's own for a cull, and no
-                // field to type one in.
                 Press(Button(fragment, "wg-vg-contracts-ui-kind-button-cull"));
-                var (pick, offered) = Picker(fragment);
-                Assert.That(offered, Is.EqualTo(new[] { "Holt Hauler", "Tess Tug", "Vera Viper" }));
-                Assert.That(pick.Filterable, Is.True, "The list of names cannot be searched.");
-                Assert.That(Tree(fragment).OfType<LineEdit>().Count(e => e.VisibleInTree), Is.EqualTo(2), "The cull form has a field besides its price and its details.");
-
-                Choose(pick, "Vera Viper");
-
-                // Letters in the search box narrow the open list. They choose nobody and put no name on it.
-                Press(pick);
-                var search = Tree(pick.OptionsScroll).OfType<LineEdit>().Single();
-                search.InsertAtCursor("zz");
-                Assert.That(Shown(pick), Is.Empty, "Letters that match nobody left a name in the list.");
-                Assert.That(Chosen(pick), Is.EqualTo("Vera Viper"), "Letters in the search box changed the choice.");
-                Assert.That(Picker(fragment).Offered, Is.EqualTo(offered), "Letters in the search box changed the names on offer.");
-                search.SetText("te", true);
-                Assert.That(Shown(pick), Is.EqualTo(new[] { "Tess Tug" }), "The search box did not narrow the list.");
-
-                // A name found by searching is chosen by pressing its line, and the list is whole when it next opens.
-                Press(Tree(pick.OptionsScroll).OfType<Button>().Single(b => b.Text == "Tess Tug"));
-                Assert.That(Chosen(pick), Is.EqualTo("Tess Tug"), "Pressing a line the search had found did not choose it.");
-                Assert.That(Shown(pick), Is.EqualTo(offered), "A search that had found its name left the list narrowed.");
-                Choose(pick, "Vera Viper");
-            });
-
-            // A book that arrives with one more name, and one more ship, leaves the client's choice where it was.
-            await scene.Server.WaitPost(() =>
-            {
-                var more = scene.Book.Book(cy.Body);
-                more.People.Insert(0, new WGVgPersonView { Name = "Abel Early", Cull = true });
-                scene.Em.EntityNetManager.SendSystemNetworkMessage(new WGVgContractsBookEvent(more), cy.Session.Channel);
-            });
-            await pair.RunTicksSync(10);
-            await client.WaitAssertion(() =>
-            {
-                var (pick, offered) = Picker(fragment);
-                Assert.That(offered, Is.EqualTo(new[] { "Abel Early", "Holt Hauler", "Tess Tug", "Vera Viper" }));
-                Assert.That(Chosen(pick), Is.EqualTo("Vera Viper"), "A new book moved the client's choice of name.");
-            });
-            await scene.Server.WaitPost(() => scene.Em.EntityNetManager.SendSystemNetworkMessage(
-                new WGVgContractsBookEvent(scene.Book.Book(cy.Body)), cy.Session.Channel));
-            await pair.RunTicksSync(10);
-
-            await client.WaitAssertion(() =>
-            {
-                // A name is added by choosing it, and a name chosen is not offered again.
-                Assert.That(Chosen(Picker(fragment).Pick), Is.EqualTo("Vera Viper"));
+                Edit(fragment, "wg-vg-contracts-ui-person").Text = "Vera Viper";
                 Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
-                Assert.That(Picker(fragment).Offered, Is.EqualTo(new[] { "Holt Hauler", "Tess Tug" }));
-                Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
-                Assert.That(Tree(fragment).OfType<VgChip>().Count(c => c.VisibleInTree), Is.EqualTo(2));
-                Assert.That(Labels(fragment), Has.Some.EqualTo(Loc.GetString("wg-vg-contracts-ui-form-count", ("count", 2), ("max", 6))));
-
-                // What is posted carries the names as they were chosen.
-                Press(Button(fragment, "wg-vg-contracts-ui-form-post"));
-                var cull = sent.OfType<WGVgContractPostMessage>().Single();
-                Assert.That(cull.Kind, Is.EqualTo(WGVgContractKind.Cull));
-                Assert.That(cull.People, Is.EqualTo(new[] { "Vera Viper", "Holt Hauler" }));
-                sent.Remove(cull);
-
-                // An extraction may name the client, who can ask for their own rescue. A cull may not, so the
-                // client's own name does not follow the form back to one.
-                Press(Button(fragment, "wg-vg-contracts-ui-kind-button-extraction"));
-                Assert.That(Picker(fragment).Offered, Is.EqualTo(new[] { "Cy Client", "Tess Tug" }));
-                Choose(Picker(fragment).Pick, "Cy Client");
-                Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
-                Assert.That(Tree(fragment).OfType<VgChip>().Count(c => c.VisibleInTree), Is.EqualTo(3));
-                Press(Button(fragment, "wg-vg-contracts-ui-kind-button-cull"));
-                Assert.That(Tree(fragment).OfType<VgChip>().Count(c => c.VisibleInTree), Is.EqualTo(2), "The client's own name stayed on a cull.");
-                Assert.That(Picker(fragment).Offered, Is.EqualTo(new[] { "Tess Tug" }));
-            });
-            await Fits("the form for a cull");
-
-            // The form for hulls offers ships the same way. The scene has none, so the book is sent with three.
-            await scene.Server.WaitPost(() =>
-            {
-                var ships = scene.Book.Book(cy.Body);
-                foreach (var (name, net) in new[] { ("Heron", 9001), ("Marrow", 9002), ("Skua", 9003) })
-                {
-                    ships.Ships.Add(new WGVgShipView { Ship = new NetEntity(net), Name = name });
-                }
-
-                scene.Em.EntityNetManager.SendSystemNetworkMessage(new WGVgContractsBookEvent(ships), cy.Session.Channel);
-            });
-            await pair.RunTicksSync(10);
-            await client.WaitAssertion(() =>
-            {
+                Assert.That(Labels(fragment), Has.Some.EqualTo("Vera Viper"));
+                Assert.That(Tree(fragment).OfType<OptionButton>().Any(b => b.VisibleInTree), Is.False);
                 Press(Button(fragment, "wg-vg-contracts-ui-kind-button-hull"));
-                var (pick, offered) = Picker(fragment);
-                Assert.That(offered, Is.EqualTo(new[] { "Heron", "Marrow", "Skua" }));
-                Choose(pick, "Skua");
-            });
-            await scene.Server.WaitPost(() =>
-            {
-                var ships = scene.Book.Book(cy.Body);
-                foreach (var (name, net) in new[] { ("Auk", 9000), ("Heron", 9001), ("Marrow", 9002), ("Skua", 9003) })
-                {
-                    ships.Ships.Add(new WGVgShipView { Ship = new NetEntity(net), Name = name });
-                }
-
-                scene.Em.EntityNetManager.SendSystemNetworkMessage(new WGVgContractsBookEvent(ships), cy.Session.Channel);
-            });
-            await pair.RunTicksSync(10);
-            await client.WaitAssertion(() =>
-            {
-                var pick = Picker(fragment).Pick;
-                Assert.That(Chosen(pick), Is.EqualTo("Skua"), "A new book moved the client's choice of ship.");
+                Edit(fragment, "wg-vg-contracts-ui-ship").Text = "Skua";
                 Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
                 Assert.That(Labels(fragment), Has.Some.EqualTo("Skua"));
-                Assert.That(Picker(fragment).Offered, Is.EqualTo(new[] { "Auk", "Heron", "Marrow" }));
             });
             await Fits("the form for hulls");
 
@@ -2078,11 +2015,11 @@ public sealed partial class WGVgContractTest
                 Assert.That(pressed, Is.EqualTo(new[]
                 {
                     (WGVgContractAction.View, waiting, 0),
-                    (WGVgContractAction.Accept, waiting, 0),
+                    (WGVgContractAction.Accept, waiting, 2_000),
                     (WGVgContractAction.Quote, waiting, 7_500),
                 }));
 
-                // The reported job is on the betrayers page as a debt, and cannot be marked inside the grace time.
+                // A report alone never creates a debt.
                 Press(Button(fragment, "wg-vg-contracts-ui-back"));
                 Press(Button(fragment, "wg-vg-contracts-ui-tab-betrayers", ("count", 0)));
             });
@@ -2090,16 +2027,15 @@ public sealed partial class WGVgContractTest
 
             await client.WaitAssertion(() =>
             {
-                var debt = Tree(fragment).OfType<VgDebtRow>().Single(r => r.VisibleInTree);
-                Assert.That(debt.Owes.Text, Does.Contain("4,000"));
-                Assert.That(Button(fragment, "wg-vg-contracts-ui-mark-short").Disabled, Is.True,
-                    "A client could be marked inside the grace time.");
+                Assert.That(Tree(fragment).OfType<VgDebtRow>().Any(r => r.VisibleInTree), Is.False);
             });
 
-            // The client walks away from the reported job and is marked. The Vipers' pages show the debt and the mark.
+            // The client confirms but cannot pay. The debt can be marked after the grace period.
             await scene.Server.WaitAssertion(() =>
             {
-                Assert.That(scene.Book.Cancel(cy.Body, reported), Is.Null);
+                scene.SetBank(cy, 0);
+                Assert.That(scene.Book.Confirm(cy.Body, reported), Is.Not.Null);
+                scene.Book.Get(reported)!.DueSince -= WGVgContractSystem.Grace;
                 Assert.That(scene.Book.Mark(viper.Body, reported), Is.Null);
                 scene.Em.EntityNetManager.SendSystemNetworkMessage(
                     new WGVgContractsBookEvent(scene.Book.Book(viper.Body)), cy.Session.Channel);
@@ -2111,7 +2047,7 @@ public sealed partial class WGVgContractTest
                 Assert.That(Button(fragment, "wg-vg-contracts-ui-tab-betrayers", ("count", 1)).Lit, Is.True);
                 var row = Tree(fragment).OfType<VgDebtRow>().Single(r => r.VisibleInTree);
                 Assert.That(row.Owes.Text, Is.EqualTo(Loc.GetString("wg-vg-contracts-ui-owes", ("debt", "4,000"))));
-                Assert.That(Button(fragment, "wg-vg-contracts-ui-pardon").Disabled, Is.False);
+                Assert.That(Button(fragment, "wg-vg-contracts-ui-pardon").Disabled, Is.True);
                 var mark = Loc.GetString("wg-vg-contracts-ui-mark-short");
                 Assert.That(Tree(fragment).OfType<VgButton>().Any(b => b.VisibleInTree && b.Text == mark), Is.False,
                     "A marked client was offered for marking again.");
