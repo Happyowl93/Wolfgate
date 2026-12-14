@@ -18,6 +18,11 @@ handles movement and clearance, and WGActivitySystem samples exertion once per s
 Pulling and haul frames share WgDragModifiers. Cargo uses its existing speed penalty relative to the
 hauler's size, while dragging a person compares their actual masses. Powered suits help with heavy loads.
 
+Stamina capacity, equipment slowdown, object positioning, slip speed and personal fall damage use the
+same capped mass difference. Bonuses stop at twice normal mass. Equipment still uses its existing speed
+penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates
+slip and fall effects, and handling gates positioning of pulled objects.
+
 Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.shape_stats` controls fitting.
 `wg.size.movement`, `wg.size.clearance` and `wg.size.handling` switch groups of effects.
 `wg.size.exertion` sets stamina cost per second of extra effort. Zero turns it off.
@@ -84,6 +89,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - end the assisted lift
   - two rescuers share the load
   - set the patient down when a helper steps away
+- [`Content.Server/Movement/Systems/PullController.cs`](../../Movement/Systems/PullController.cs): scale object positioning within the controller's existing acceleration limits
 - [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs)
   - scale the jolt for each unrestrained passenger
   - cap the adjusted jolt
@@ -105,6 +111,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - squeeze through single doors
   - scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
+- [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration
 - [`Resources/Prototypes/Entities/Structures/Furniture/chairs.yml`](../../../Resources/Prototypes/Entities/Structures/Furniture/chairs.yml)
   - ordinary seats take longer to settle into
   - limit the load on wooden chairs

@@ -1,3 +1,4 @@
+using Content.Shared._CE.ZLevels.Damage;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.Modsuits.Systems;
 using Content.Shared._WG.RMCCore.Vents;
@@ -5,6 +6,7 @@ using Content.Shared._WG.SuitTank;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Examine;
 using Content.Shared.Humanoid;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
 using Robust.Shared.Audio;
@@ -33,6 +35,7 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         SubscribeLocalEvent<WGCloseSeatComponent, StrapAttemptEvent>(OnStrap);
         SubscribeLocalEvent<BodyRigShapeComponent, ExaminedEvent>(OnExamine);
         SubscribeLocalEvent<BodyRigShapeComponent, VentEnterAttemptEvent>(OnVent);
+        SubscribeLocalEvent<BodyRigShapeComponent, CEZFallingDamageCalculateEvent>(OnFall);
     }
 
     private void OnSpeed(EntityUid uid, BodyRigShapeComponent component, RefreshMovementSpeedModifiersEvent args)
@@ -54,6 +57,24 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         args.WeightlessAcceleration *= agility;
         args.WeightlessFriction *= agility;
         args.WeightlessFrictionNoInput *= agility;
+    }
+
+    private void OnFall(EntityUid uid, BodyRigShapeComponent shape, CEZFallingDamageCalculateEvent args)
+    {
+        // CE also raises this event on anyone underneath the falling entity.
+        if (args.Fallen == uid && MovementEnabled)
+            args.DamageMultiplier *= shape.Metrics.FallImpact;
+    }
+
+    /// <summary>Scale a successful slip once, after footwear and surface checks.</summary>
+    public float SlipMomentum(EntityUid uid) => MovementEnabled ? _shape.Metrics(uid).SlipMomentum : 1f;
+
+    /// <summary>Only repositioning cargo uses leverage. Moving a person uses the existing mass contest.</summary>
+    public float ObjectPush(EntityUid user, EntityUid target)
+    {
+        return _cfg.GetCVar(CharacterSizeCVars.Handling) && !HasComp<MobStateComponent>(target)
+            ? _shape.Metrics(user).ObjectPush
+            : 1f;
     }
 
     private void OnVent(EntityUid uid, BodyRigShapeComponent component, VentEnterAttemptEvent args)

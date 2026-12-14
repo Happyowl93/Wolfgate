@@ -109,8 +109,14 @@ public sealed partial class BodyRigShapeSystem
         Add("height", metrics.Centimetres, tone);
         if (density > 0)
             Add("kg", MathF.Round(MathF.PI * own * own * density * size, 1), tone);
+        Add("stamina", Percent(metrics.Stamina), High(metrics.Stamina, 1f));
+        Add("heat-capacity", Percent(size), size == 1f ? BodyRigStatTone.Same : BodyRigStatTone.Note);
+        if (_cfg.GetCVar(CharacterSizeCVars.Handling))
+            Add("object-push", Percent(metrics.ObjectPush), High(metrics.ObjectPush, 1f));
         if (_cfg.GetCVar(CharacterSizeCVars.Movement))
         {
+            Add("slip", Percent(metrics.SlipMomentum), Low(metrics.SlipMomentum, 1f));
+            Add("fall", Percent(metrics.FallImpact), Low(metrics.FallImpact, 1f));
             Add("agility", Percent(metrics.Agility), High(metrics.Agility, 1));
             Add("effort", Percent(metrics.Effort), Low(metrics.Effort, 1));
             Add("footfall", Percent(metrics.Footfall), Low(metrics.Footfall, 1));

@@ -519,7 +519,9 @@ public sealed class BodyRigShapeTest : InteractionTest
             {
                 Assert.That(shape.Needs(SPlayer), Is.EqualTo(1.5f));
                 Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 1.5f).Within(0.0001f));
-                Assert.That(Worn(), Is.EqualTo((0.8f, 1.1f)), "It carries what a human does.");
+                Assert.That(Worn().Walk, Is.EqualTo(0.83f).Within(0.001f));
+                Assert.That(Worn().Run, Is.EqualTo(1.1f), "Load relief only applies to penalties.");
+                Assert.That(shape.Burden(SPlayer, 0f, 1f), Is.EqualTo((0f, 1f)));
                 Assert.That(shape.ShoveResistance(other, SPlayer), Is.EqualTo(0.15f).Within(0.001f));
                 Assert.That(shape.ShoveResistance(SPlayer, other), Is.EqualTo(-0.15f).Within(0.001f));
             });

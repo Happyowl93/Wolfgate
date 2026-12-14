@@ -72,8 +72,23 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Food, water and propellant usage.</summary>
     public float Needs => 1f + (Mass - 1f) * 0.5f;
 
-    /// <summary>Slowdown from worn and held gear.</summary>
-    public float Burden => 1f + Math.Max(0f, 1f - Mass);
+    // Cap the new trade-offs at double mass, even for the largest custom bodies.
+    private float MassDelta => Math.Min(Mass, 2f) - 1f;
+
+    /// <summary>Stamina capacity relative to the species and its other modifiers.</summary>
+    public float Stamina => 1f + MassDelta * 0.1f;
+
+    /// <summary>Fraction of each worn or held item's normal slowdown.</summary>
+    public float Burden => 1f - MassDelta * (MassDelta < 0f ? 1f : 0.15f);
+
+    /// <summary>Acceleration when positioning an object being pulled.</summary>
+    public float ObjectPush => 1f + MassDelta * 0.2f;
+
+    /// <summary>Initial speed after losing footing.</summary>
+    public float SlipMomentum => 1f + MassDelta * 0.1f;
+
+    /// <summary>Damage to the falling character on a hard landing.</summary>
+    public float FallImpact => 1f + MassDelta * 0.2f;
 
     /// <summary>Contribution to a shove contest against a baseline opponent.</summary>
     public float Resistance => (Mass - 1f) * 0.15f;

@@ -5,6 +5,10 @@ using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._WG.Activity;
 using Content.Server._WG.CharacterSize;
 using Content.Server.Carrying;
+using Content.Server.Temperature.Systems;
+using Content.Shared._CE.ZLevels.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Slippery;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.RMCCore.Storage;
@@ -18,6 +22,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.IntegrationTests.Tests._WG.CharacterSize;
 
@@ -47,6 +52,8 @@ public sealed class CharacterSizeTest : InteractionTest
     {
         var expected = BodyMeasurements.Standard.Scale(1.2f, 1.2f);
         var original = 0f;
+        var capacity = 0f;
+        var heat = 0f;
         await Server.WaitAssertion(() =>
         {
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
@@ -56,21 +63,35 @@ public sealed class CharacterSizeTest : InteractionTest
             Assert.That(SEntMan.HasComponent<WGActivityComponent>(SPlayer), Is.True);
             var physics = SEntMan.GetComponent<PhysicsComponent>(SPlayer);
             original = physics.FixturesMass;
+            var stamina = SEntMan.GetComponent<StaminaComponent>(SPlayer);
+            stamina.CritThreshold *= 1.2f;
+            capacity = stamina.CritThreshold;
+            var temperature = SEntMan.System<TemperatureSystem>();
+            heat = temperature.GetHeatCapacity(SPlayer);
             system.LoadProfile(SPlayer, large);
             system.LoadProfile(SPlayer, large);
             Assert.That(physics.FixturesMass, Is.EqualTo(original * expected.Mass).Within(0.01f));
+            Assert.That(stamina.CritThreshold, Is.EqualTo(capacity * expected.Stamina).Within(0.001f));
+            Assert.That(temperature.GetHeatCapacity(SPlayer), Is.EqualTo(heat * expected.Mass).Within(0.01).Percent);
             var copy = SEntMan.SpawnAttachedTo("MobHuman", SEntMan.GetCoordinates(TargetCoords));
             system.CloneAppearance(SPlayer, copy);
             Assert.That(SEntMan.System<BodyRigShapeSystem>().Metrics(copy), Is.EqualTo(expected));
         });
 
         await RunTicks(10);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer), Is.EqualTo(expected)));
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer), Is.EqualTo(expected));
+            Assert.That(CEntMan.GetComponent<StaminaComponent>(CPlayer).CritThreshold,
+                Is.EqualTo(capacity * expected.Stamina).Within(0.001f));
+        });
         await Server.WaitAssertion(() =>
         {
             SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer, HumanoidCharacterProfile.DefaultWithSpecies("Human"));
             Assert.That(SEntMan.GetComponent<PhysicsComponent>(SPlayer).FixturesMass, Is.EqualTo(original).Within(0.01f));
             Assert.That(SEntMan.HasComponent<BodyRigShapeComponent>(SPlayer), Is.False);
+            Assert.That(SEntMan.GetComponent<StaminaComponent>(SPlayer).CritThreshold, Is.EqualTo(capacity).Within(0.001f));
+            Assert.That(SEntMan.System<TemperatureSystem>().GetHeatCapacity(SPlayer), Is.EqualTo(heat).Within(0.01).Percent);
         });
     }
 
@@ -127,6 +148,40 @@ public sealed class CharacterSizeTest : InteractionTest
             Assert.That(step.Volume, Is.InRange(-9.99f, -1f));
             Assert.That(step.Pitch, Is.LessThan(ordinary.Pitch));
             Assert.That(step.MaxDistance, Is.GreaterThan(ordinary.MaxDistance));
+        });
+    }
+
+    [Test]
+    public async Task MomentumAffectsCargoAndSelfOnly()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
+                profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
+            var sizes = SEntMan.System<SharedCharacterSizeSystem>();
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            var other = SEntMan.SpawnAttachedTo("MobHuman", coords);
+            var crate = SEntMan.SpawnAttachedTo("CrateGeneric", coords);
+            Assert.That(sizes.ObjectPush(SPlayer, crate), Is.EqualTo(1.2f));
+            Assert.That(sizes.ObjectPush(SPlayer, other), Is.EqualTo(1f));
+
+            var fall = new CEZFallingDamageCalculateEvent(SPlayer, 5f) { DamageMultiplier = 0.5f };
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, fall);
+            Assert.That(fall.DamageMultiplier, Is.EqualTo(0.6f).Within(0.001f));
+            Assert.That(fall.StunMultiplier, Is.EqualTo(1f));
+            var landedOn = new CEZFallingDamageCalculateEvent(other, 5f);
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, landedOn);
+            Assert.That(landedOn.DamageMultiplier, Is.EqualTo(1f));
+
+            var peel = SEntMan.SpawnAttachedTo("TrashBananaPeel", coords);
+            var surface = SEntMan.GetComponent<SlipperyComponent>(peel);
+            var launch = surface.SlipData.LaunchForwardsMultiplier;
+            SEntMan.System<SharedPhysicsSystem>().SetLinearVelocity(SPlayer, Vector2.UnitX);
+            SEntMan.System<SlipperySystem>().TrySlip(peel, surface, SPlayer, false);
+            var speed = SEntMan.GetComponent<PhysicsComponent>(SPlayer).LinearVelocity.X;
+            Assert.That(speed, Is.EqualTo(launch * 1.1f).Within(0.001f));
+            Assert.That(surface.SlipData.LaunchForwardsMultiplier, Is.EqualTo(launch));
         });
     }
 

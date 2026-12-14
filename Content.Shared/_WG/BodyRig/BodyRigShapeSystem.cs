@@ -118,7 +118,7 @@ public sealed partial class BodyRigShapeSystem : EntitySystem
 
         float Slowed(float modifier)
         {
-            return modifier < 1f ? Math.Max(0f, 1f - (1f - modifier) * burden) : modifier;
+            return modifier is > 0f and < 1f ? Math.Max(0f, 1f - (1f - modifier) * burden) : modifier;
         }
     }
 

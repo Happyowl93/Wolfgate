@@ -94,6 +94,21 @@ public sealed class CharacterSizeTest
         Assert.That(wide.FitsVent, Is.False);
     }
 
+    [TestCase(0.5f, 0.95f, 1.5f, 0.9f)]
+    [TestCase(1f, 1f, 1f, 1f)]
+    [TestCase(1.5f, 1.05f, 0.925f, 1.1f)]
+    [TestCase(2f, 1.1f, 0.85f, 1.2f)]
+    [TestCase(12f, 1.1f, 0.85f, 1.2f)]
+    public void MassEffectsAreBounded(float bulk, float stamina, float burden, float push)
+    {
+        var metrics = CharacterSizeMetrics.Standard with { Bulk = bulk };
+        Assert.That(metrics.Stamina, Is.EqualTo(stamina).Within(0.0001f));
+        Assert.That(metrics.SlipMomentum, Is.EqualTo(stamina).Within(0.0001f));
+        Assert.That(metrics.Burden, Is.EqualTo(burden).Within(0.0001f));
+        Assert.That(metrics.ObjectPush, Is.EqualTo(push).Within(0.0001f));
+        Assert.That(metrics.FallImpact, Is.EqualTo(push).Within(0.0001f));
+    }
+
     [Test]
     public void ExtremesStayPlayable()
     {

@@ -96,7 +96,7 @@ public sealed class BodyRigSizeTest
 
     /// <summary>A human needs and carries what it always did; a large body needs more, and a small one carries less.</summary>
     [TestCase(1f, 1f, 1f)]
-    [TestCase(2f, 1.5f, 1f)]
+    [TestCase(2f, 1.5f, 0.85f)]
     [TestCase(0.5f, 0.75f, 1.5f)]
     public void SizeIsPaidFor(float size, float needs, float burden)
     {

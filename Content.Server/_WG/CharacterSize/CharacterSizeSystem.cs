@@ -84,6 +84,13 @@ public sealed partial class CharacterSizeSystem : EntitySystem
 
         if (shape.Metrics != metrics)
         {
+            // Replace only our share of the threshold, preserving species and trait modifiers.
+            if (shape.Metrics.Stamina != metrics.Stamina && TryComp<StaminaComponent>(uid, out var stamina))
+            {
+                stamina.CritThreshold *= metrics.Stamina / shape.Metrics.Stamina;
+                Dirty(uid, stamina);
+            }
+
             SetFixtures((uid, shape), metrics);
             _shape.SetSize((uid, shape), metrics);
             _barotrauma.WgRefresh(uid);
