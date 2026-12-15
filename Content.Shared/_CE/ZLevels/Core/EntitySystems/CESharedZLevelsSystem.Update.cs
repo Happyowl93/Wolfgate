@@ -4,6 +4,7 @@
  */
 
 using Content.Shared._CE.ZLevels.Core.Components;
+using Content.Shared._WG.Xenonids.Leap; // WOLFGATE(Xenonids)
 using Content.Shared.Throwing;
 using Robust.Shared.Physics.Components;
 
@@ -176,7 +177,8 @@ public abstract partial class CESharedZLevelsSystem
         {
             var targetStatus = distanceToGround > AirborneHeightThreshold ? BodyStatus.InAir : BodyStatus.OnGround;
             // WOLFGATE(Planets): a thrown body stays InAir until the throw lands, or friction eats a jump at once.
-            if (targetStatus == BodyStatus.OnGround && HasComp<ThrownItemComponent>(entity))
+            if (targetStatus == BodyStatus.OnGround && (HasComp<ThrownItemComponent>(entity) ||
+                HasComp<XenoLeapingComponent>(entity))) // WOLFGATE(Xenonids): preserve airborne leaps until the leap system lands them
                 targetStatus = entity.Comp2.BodyStatus;
 
             if (entity.Comp2.BodyStatus != targetStatus)
