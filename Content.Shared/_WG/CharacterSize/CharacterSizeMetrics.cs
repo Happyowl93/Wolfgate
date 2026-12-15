@@ -103,6 +103,12 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Fraction of each worn or held item's normal slowdown: a tenth more at the smallest slider size.</summary>
     public float Burden => MassDelta < 0f ? 1f - MassDelta * 0.4f : 1f - Growth * 0.3f;
 
+    /// <summary>
+    /// Weight when handling another body or being handled, relative to the species: the stepped mass above it and the
+    /// smooth curve below it, down to half at the smallest drawn bodies.
+    /// </summary>
+    public float Bodyweight => MassDelta < 0f ? 1f + MassDelta : Math.Max(1f, Mass);
+
     /// <summary>Fraction of a dragged object's slowdown: a tenth more at the smallest slider size, less for a larger body.</summary>
     public float Haul => MassDelta < 0f ? 1f - MassDelta * 0.4f : 1f / Math.Max(1f, Mass);
 

@@ -213,6 +213,9 @@ public sealed class CharacterSizeTest
         Assert.That(smallest.Burden, Is.EqualTo(1.1f).Within(0.0001f));
         Assert.That(smallest.Appetite, Is.EqualTo(0.875f).Within(0.0001f));
         Assert.That(smallest.Resistance, Is.EqualTo(-0.0375f).Within(0.0001f));
+        Assert.That(smallest.Bodyweight, Is.EqualTo(0.75f).Within(0.0001f));
+        Assert.That(slim.Bodyweight, Is.EqualTo(1f));
+        Assert.That(BodyMeasurements.Standard.Scale(2f, 2f).Bodyweight, Is.EqualTo(8f / 3f).Within(0.0001f));
 
         var last = 1f;
         for (var size = 0.95f; size >= 0.8f; size -= 0.01f)

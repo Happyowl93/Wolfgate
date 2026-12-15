@@ -198,6 +198,33 @@ public sealed class CharacterSizeTest : InteractionTest
     }
 
     [Test]
+    public async Task LightSpeciesHandleBodiesBySize()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var sizes = SEntMan.System<SharedCharacterSizeSystem>();
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            var harpy = SEntMan.SpawnAttachedTo("MobHarpy", coords);
+            var rodent = SEntMan.SpawnAttachedTo("MobRodentia", coords);
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(harpy).Mass,
+                Is.LessThan(SEntMan.GetComponent<PhysicsComponent>(SPlayer).Mass / 2f), "A harpy is light for its species.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(sizes.LoadRatio(harpy, SPlayer), Is.EqualTo(1f), "Species weight doesn't slow a drag.");
+                Assert.That(sizes.LoadRatio(SPlayer, harpy), Is.EqualTo(1f));
+                Assert.That(sizes.LoadRatio(rodent, harpy), Is.EqualTo(1f));
+            });
+
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            SEntMan.System<SharedHumanoidAppearanceSystem>().LoadProfile(SPlayer,
+                profile.WithCharacterAppearance(profile.Appearance.WithHeight(2f).WithWidth(2f)));
+            var large = SEntMan.System<BodyRigShapeSystem>().Metrics(SPlayer).Bodyweight;
+            Assert.That(sizes.LoadRatio(harpy, SPlayer), Is.EqualTo(large).Within(0.001f), "Size still counts.");
+            Assert.That(sizes.LoadRatio(SPlayer, harpy), Is.EqualTo(0.5f), "A light load is no faster than half.");
+        });
+    }
+
+    [Test]
     public async Task MomentumAffectsCargoAndSelfOnly()
     {
         await Server.WaitAssertion(() =>

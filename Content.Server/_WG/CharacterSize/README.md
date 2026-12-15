@@ -56,7 +56,10 @@ clearance. CharacterSizeSystem.Fit adjusts species mass and retains normal door 
 wind, crowd, glass table and carrying systems read the resulting mass directly. SharedCharacterSizeSystem
 handles movement and clearance, and WGActivitySystem samples exertion (wading and carrying) once per second.
 Pulling and haul frames share WgDragModifiers. Cargo uses its existing speed penalty relative to the
-hauler's size, while dragging a person compares their actual masses. Powered suits help with heavy loads.
+hauler's size, while dragging a person, the stamina cost of carrying one and the time to break a grab
+(SharedCharacterSizeSystem.LoadRatio) compare sizes, each against its own species, so a light species is not slowed
+again for its species weight. The real-weight version stays commented out there for a later species balance pass;
+upstream's carry weight limit and the one-handed carry still go by real weight. Powered suits help with heavy loads.
 
 Object positioning, slip speed and personal fall damage use the capped mass difference and stop at twice
 normal mass; below normal they follow Shrink. Equipment still uses its existing speed penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates

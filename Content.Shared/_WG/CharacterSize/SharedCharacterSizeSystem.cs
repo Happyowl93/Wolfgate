@@ -163,15 +163,23 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
             .WithMaxDistance(audio.MaxDistance * MathF.Sqrt(amplitude));
     }
 
-    /// <summary>Relative load, limited so even the heaviest patient can still be dragged.</summary>
+    /// <summary>
+    /// Relative load, limited so even the heaviest patient can still be dragged. Bodies compare by size within their
+    /// species, so a light species is not slowed again for its species weight; anything without a body counts as
+    /// ordinary.
+    /// </summary>
     public float LoadRatio(EntityUid carrier, EntityUid load)
     {
-        if (!_cfg.GetCVar(CharacterSizeCVars.Handling)
-            || !TryComp<PhysicsComponent>(carrier, out var actor) || actor.Mass <= 0f
-            || !TryComp<PhysicsComponent>(load, out var cargo) || cargo.Mass <= 0f)
+        if (!_cfg.GetCVar(CharacterSizeCVars.Handling))
             return 1f;
 
-        var ratio = cargo.Mass / actor.Mass;
+        // Real weight, kept for the species balance pass: it would make light species drag, carry and break grabs
+        // slower on top of the upstream carry limits.
+        // if (!TryComp<PhysicsComponent>(carrier, out var actor) || actor.Mass <= 0f
+        //     || !TryComp<PhysicsComponent>(load, out var cargo) || cargo.Mass <= 0f)
+        //     return 1f;
+        // var ratio = cargo.Mass / actor.Mass;
+        var ratio = _shape.Metrics(load).Bodyweight / _shape.Metrics(carrier).Bodyweight;
         if (ratio > 1f && _suits.SupportsLoad(carrier))
             ratio = Math.Max(1f, ratio * 0.5f);
         return Math.Clamp(ratio, 0.5f, 3f);
@@ -184,7 +192,7 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
             || !HasComp<BodyRigShapeComponent>(carrier) && !HasComp<BodyRigShapeComponent>(load))
             return (walk, sprint);
 
-        // Patients have a physical mass. Cargo already encodes its burden in the held speed modifier.
+        // Patients compare by size. Cargo already encodes its burden in the held speed modifier.
         var ratio = HasComp<HumanoidAppearanceComponent>(load)
             ? LoadRatio(carrier, load)
             : _shape.Metrics(carrier).Haul;
