@@ -84,6 +84,7 @@ public sealed partial class NumobSystem
         aim.PauseMin /= scale;
         aim.PauseMax /= scale;
         aim.RampTime /= scale;
+        aim.HitGap /= scale;
     }
 
     private void ApplyAwareness(EntityUid uid, float scale)

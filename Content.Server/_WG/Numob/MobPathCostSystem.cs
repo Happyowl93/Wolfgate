@@ -70,8 +70,8 @@ public sealed partial class MobPathCostSystem : EntitySystem
         if (_crowdCost > 0f && _crowdNodes > 0)
         {
             _walkers.Clear();
-            var query = EntityQueryEnumerator<NumobComponent, NPCSteeringComponent, ActiveNPCComponent>();
-            while (query.MoveNext(out _, out _, out var steering, out _))
+            var query = EntityQueryEnumerator<ActiveNPCComponent, NumobComponent, NPCSteeringComponent>();
+            while (query.MoveNext(out _, out _, out _, out var steering))
             {
                 var left = _crowdNodes;
                 foreach (var poly in steering.CurrentPath)

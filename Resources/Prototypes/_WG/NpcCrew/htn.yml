@@ -32,6 +32,14 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobDutyCompound
+  # An ally down or hurt nearby (numob's aid, MobAidComponent). The helm and the guns are not left for it.
+  - preconditions:
+    - !type:WGCrewDutyPrecondition
+      duties: [ Pilot, Gunnery ]
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobAidCompound
   # Hurt, out of a fight: he treats his own wounds (numob's calm treatment, MobItemUseComponent.TreatsCalm).
   - preconditions:
     - !type:MobInContactPrecondition
@@ -91,6 +99,11 @@
   - tasks:
     - !type:HTNCompoundTask
       task: WGNumobNeedsCompound
+  # Numob's pressure gear (WGNumobGearCompound): a crewman with a reason to be in gear he lacks fetches it from the
+  # ship's lockers, and puts it back once things are safe.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobGearCompound
   # Off his ship: back aboard to his post, which WGCrewSystem.SyncHome keeps as his leash home, through docks.
   - tasks:
     - !type:HTNPrimitiveTask

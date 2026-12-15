@@ -28,6 +28,32 @@ public sealed partial class MobAidComponent : Component
     [DataField]
     public bool Revivable = true;
 
+    /// <summary>
+    /// How far a mob with nothing to treat an ally looks for an item once the fight is over: on the floor, on
+    /// furniture, in supply points and on other fallen allies. 0 is its whole home area, or its home grid when it
+    /// has no area.
+    /// </summary>
+    [DataField]
+    public float FetchRange;
+
+    /// <summary>Time between two such looks.</summary>
+    [DataField]
+    public TimeSpan FetchInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Whether the mob takes what it needs from a fallen ally's own kit.</summary>
+    [DataField]
+    public bool TakesFromFallen = true;
+
+    /// <summary>When the mob next looks far for an item, and what the last looks found.</summary>
+    [ViewVariables]
+    public TimeSpan NextFetch;
+
+    [ViewVariables]
+    public EntityUid? FetchedDefib;
+
+    [ViewVariables]
+    public EntityUid? FetchedHealing;
+
     /// <summary>Time between two looks for an ally to treat.</summary>
     [DataField]
     public TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
@@ -58,9 +84,72 @@ public sealed partial class MobAidComponent : Component
     [DataField]
     public int SeekTries = 3;
 
+    /// <summary>
+    /// Starts for one ally closer together than this count as one, so a move that fails at once is one try.
+    /// </summary>
+    [DataField]
+    public TimeSpan SeekGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Throws a healing item to a hurt ally that has none, when the way to it lies in a hostile's sight.
+    /// </summary>
+    [DataField]
+    public bool Throws;
+
+    /// <summary>Share of its health an ally must have lost before the mob throws it an item.</summary>
+    [DataField]
+    public float ThrowHurt = 0.4f;
+
+    /// <summary>The mob keeps its items once it has lost more than this share of its own health.</summary>
+    [DataField]
+    public float ThrowOwnHurt = 0.2f;
+
+    /// <summary>The farthest ally the mob throws an item to.</summary>
+    [DataField]
+    public float ThrowRange = 7f;
+
+    /// <summary>The wait between two throws.</summary>
+    [DataField]
+    public TimeSpan ThrowCooldown = TimeSpan.FromSeconds(20);
+
+    public TimeSpan NextThrow;
+    public TimeSpan NextThrowCheck;
+    public bool ThrowReady;
+
+    /// <summary>Whether the mob calls for help over its comms for an ally it has nothing to treat with.</summary>
+    [DataField]
+    public bool CallsForAid = true;
+
+    /// <summary>The wait between two such calls.</summary>
+    [DataField]
+    public TimeSpan CallCooldown = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long a mob that heard a call counts the ally as one of its own to treat, whatever the range.
+    /// </summary>
+    [DataField]
+    public TimeSpan CallTime = TimeSpan.FromSeconds(120);
+
+    /// <summary>
+    /// How long a mob with nothing on it to treat an ally waits for a medic it called before it goes to fetch an
+    /// item itself. Zero has it fetch at once.
+    /// </summary>
+    [DataField]
+    public TimeSpan MedicWait = TimeSpan.FromSeconds(20);
+
+    public TimeSpan NextCall;
+
+    /// <summary>Whether the mob looks far for an item to treat an ally with when it has none.</summary>
+    [DataField]
+    public bool Fetches = true;
+
+    /// <summary>Allies the mob was called to, until when.</summary>
+    public Dictionary<EntityUid, TimeSpan> Called = new();
+
     /// <summary>The ally the mob last set out for, and how many times in a row.</summary>
     public EntityUid? Seeking;
     public int SeekCount;
+    public TimeSpan LastSeek;
 
     public TimeSpan NextCheck;
     public EntityUid? Patient;

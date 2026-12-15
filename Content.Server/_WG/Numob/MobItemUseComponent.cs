@@ -14,9 +14,12 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public float SearchRange = 6f;
 
-    /// <summary>How far the mob goes to a supply point on its home grid, or 0 to never use one.</summary>
+    /// <summary>
+    /// How far the mob goes to a supply point. 0 is any point in its home area, or on its home grid when it has no
+    /// area. Below 0 it never uses one.
+    /// </summary>
     [DataField]
-    public float SupplyRange = 30f;
+    public float SupplyRange;
 
     /// <summary>How long before a failed item search is tried again.</summary>
     [DataField]
@@ -47,6 +50,12 @@ public sealed partial class MobItemUseComponent : Component
     /// </summary>
     [DataField]
     public List<EntProtoId> ConjureTreatment = new();
+
+    /// <summary>
+    /// Whether the conjure cheat first ties off a limb whose bleed no dressing stops, as a tourniquet does.
+    /// </summary>
+    [DataField]
+    public bool ConjureTourniquet;
 
     /// <summary>How many times in a row the mob sets off for the same item before it skips it for a while.</summary>
     [DataField]

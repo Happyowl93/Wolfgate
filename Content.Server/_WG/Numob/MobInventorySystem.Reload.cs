@@ -5,6 +5,7 @@ using Content.Server.PowerCell;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Power.Components;
 using Content.Shared.PowerCell.Components;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Whitelist;
@@ -36,7 +37,10 @@ public sealed partial class MobInventorySystem
             return;
         }
 
-        if (GetAmmo(ent) <= args.Query.MinRounds || boxFor != null && !(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, boxFor)))
+        // A magazine for the gun is never a box, or the mob would pour its magazines into each other.
+        if (GetAmmo(ent) <= args.Query.MinRounds || boxFor != null
+            && (!(ent.Comp.MayTransfer && SharesTag(ent.Comp.Whitelist, boxFor))
+                || _whitelist.IsWhitelistPass(args.Query.NotFor, ent)))
             args.Cancelled = true;
     }
 
@@ -292,10 +296,30 @@ public sealed partial class MobInventorySystem
         return true;
     }
 
-    /// <summary>True when the held gun isn't dry and is out of the active hand or can be wielded but isn't.</summary>
+    /// <summary>
+    /// Whether a calm mob holds something that is no weapon in its active hand, such as gauze, cuffs or a
+    /// defibrillator. It is using that, so its weapons wait. A hostile ends it.
+    /// </summary>
+    public bool HandsBusy(EntityUid uid)
+    {
+        if (_hands.GetActiveItem(uid) is not { } active
+            || HasComp<GunComponent>(active)
+            || HasComp<MeleeWeaponComponent>(active))
+            return false;
+
+        return _senses.Sense(uid) is { Hostile: null };
+    }
+
+    /// <summary>
+    /// True when the held gun isn't dry and is out of the active hand or can be wielded but isn't. A calm mob with
+    /// something else in its active hand is using that, so its gun waits.
+    /// </summary>
     public bool NeedsReady(EntityUid uid)
     {
         if (!TryGetHeldGun(uid, out var gun) || IsDry(uid))
+            return false;
+
+        if (HandsBusy(uid))
             return false;
 
         return _hands.GetActiveItem(uid) != gun
@@ -316,7 +340,7 @@ public sealed partial class MobInventorySystem
             if (comp != null)
                 comp.EmptySince = TimeSpan.Zero;
 
-            return ReloadsEarly(uid, gun) && PositionAllowsReload(uid);
+            return !HandsBusy(uid) && ReloadsEarly(uid, gun) && PositionAllowsReload(uid);
         }
 
         if (NeedsAmmo(gun) && !TryFindAmmo(uid, gun, out _))
@@ -392,7 +416,10 @@ public sealed partial class MobInventorySystem
             || !TryGetFillTarget((uid, use), gun, out target, out var rounds))
             return false;
 
-        return _items.TryFindItem((uid, use), new MobItemQuery(_boxes, AmmoFor: rounds), out box, remember);
+        var magazine = TryGetSlot(gun, MagazineSlot, out var slot) ? slot.Whitelist : null;
+        var query = new MobItemQuery(_boxes, AmmoFor: rounds, NotFor: magazine);
+        return _items.TryFindItem((uid, use), query, out box, remember)
+            && box != target;
     }
 
     /// <summary>What loose rounds go into for this gun, and the whitelist of those rounds.</summary>
@@ -485,6 +512,7 @@ public sealed partial class MobInventorySystem
     public bool CanRefill(EntityUid uid)
     {
         return TryGetHeldGun(uid, out var gun)
+            && !HandsBusy(uid)
             && (IsEmpty(gun) || TryComp<MobInventoryComponent>(uid, out var comp) && GetAmmoState(uid) >= comp.RefillAt)
             && !TryFindAmmo(uid, gun, out _)
             && TryFindRefill(uid, out _, out _)
@@ -501,6 +529,7 @@ public sealed partial class MobInventorySystem
         if (!TryComp<MobInventoryComponent>(uid, out var comp)
             || now < comp.NextTopUp
             || !IsCalm(uid)
+            || HandsBusy(uid)
             || TryGetHeldGun(uid, out _) && GetAmmoState(uid) < MobAmmoState.Low)
             return false;
 

@@ -42,7 +42,15 @@ public sealed partial class MobNeedsCoverPrecondition : HTNPrecondition
         if (_morale.GetState(owner) >= MobMoraleState.Cover)
             return true;
 
-        if (_senses.Sense(owner) is not { Hostile: not null } senses || _senses.IsRushed(owner) || _combat.StandsAndFires(owner))
+        // Flashed or blinded with a fight on: get behind something until it can see again.
+        if (_senses.Sense(owner) is { Blinded: true } blind
+            && (blind.Hostile != null || _timing.CurTime < blind.ThreatUntil))
+            return true;
+
+        if (_senses.Sense(owner) is not { Hostile: not null } senses)
+            return false;
+
+        if (_senses.IsRushed(owner) || _combat.StandsAndFires(owner) || _senses.IsLeaving(owner))
             return false;
 
         if (senses.Threat is { } threat

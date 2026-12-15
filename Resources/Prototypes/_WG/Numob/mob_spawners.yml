@@ -1,7 +1,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnDS13MobInfector
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: DS13MobInfector
   components:
   - type: Sprite
@@ -15,7 +15,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnDS13MobPuker
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: DS13MobPuker
   components:
   - type: Sprite
@@ -29,7 +29,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnDS13MobTwitcher
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: DS13MobTwitcher
   components:
   - type: Sprite
@@ -43,7 +43,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobArgocyteCrawler
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobArgocyteCrawler
   components:
   - type: Sprite
@@ -57,7 +57,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobArgocyteEnforcer
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobArgocyteEnforcer
   components:
   - type: Sprite
@@ -71,7 +71,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobArgocyteSwiper
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobArgocyteSwiper
   components:
   - type: Sprite
@@ -85,7 +85,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobBearSpace
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobBearSpace
   components:
   - type: Sprite
@@ -99,7 +99,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobBloodCultistZealotMelee
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobBloodCultistZealotMelee
   components:
   - type: Sprite
@@ -113,7 +113,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobBloodCultistZealotRanged
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobBloodCultistZealotRanged
   components:
   - type: Sprite
@@ -127,7 +127,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobCarp
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobCarp
   components:
   - type: Sprite
@@ -141,7 +141,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobCat
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobCat
   components:
   - type: Sprite
@@ -155,7 +155,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobCatCalico
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobCatCalico
   components:
   - type: Sprite
@@ -169,7 +169,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobCatCaracal
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobCatCaracal
   components:
   - type: Sprite
@@ -183,7 +183,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobCow
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobCow
   components:
   - type: Sprite
@@ -197,7 +197,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurRaptorExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurRaptorExpeditions
   components:
   - type: Sprite
@@ -211,7 +211,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobExperimentationVictim
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobExperimentationVictim
   components:
   - type: Sprite
@@ -225,7 +225,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobExplorerMeleeT1
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobExplorerMeleeT1
   components:
   - type: Sprite
@@ -239,7 +239,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobExplorerMeleeT2
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobExplorerMeleeT2
   components:
   - type: Sprite
@@ -253,7 +253,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobExplorerRangedT1
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobExplorerRangedT1
   components:
   - type: Sprite
@@ -267,7 +267,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobExplorerRangedT2
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobExplorerRangedT2
   components:
   - type: Sprite
@@ -281,7 +281,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobFleshClampExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobFleshClampExpeditions
   components:
   - type: Sprite
@@ -295,7 +295,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobFleshGolemExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobFleshGolemExpeditions
   components:
   - type: Sprite
@@ -309,7 +309,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobFleshJaredExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobFleshJaredExpeditions
   components:
   - type: Sprite
@@ -323,7 +323,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobFleshLoverExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobFleshLoverExpeditions
   components:
   - type: Sprite
@@ -337,7 +337,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobGrimForged
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobGrimForged
   components:
   - type: Sprite
@@ -351,7 +351,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobHivebot
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobHivebot
   components:
   - type: Sprite
@@ -365,7 +365,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobHivebotRanged
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobHivebotRanged
   components:
   - type: Sprite
@@ -379,7 +379,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobIronCrab
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobIronCrab
   components:
   - type: Sprite
@@ -393,7 +393,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobKangarooSpace
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobKangarooSpace
   components:
   - type: Sprite
@@ -407,7 +407,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenaryBreacherMachete
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenaryBreacherMachete
   components:
   - type: Sprite
@@ -421,7 +421,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenaryBreacherShotgun
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenaryBreacherShotgun
   components:
   - type: Sprite
@@ -435,7 +435,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySoldierKnife
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySoldierKnife
   components:
   - type: Sprite
@@ -449,7 +449,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySoldierNovalite
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySoldierNovalite
   components:
   - type: Sprite
@@ -463,7 +463,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySoldierPistol
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySoldierPistol
   components:
   - type: Sprite
@@ -477,7 +477,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySoldierRevolver
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySoldierRevolver
   components:
   - type: Sprite
@@ -491,7 +491,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySpecialistAssault
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySpecialistAssault
   components:
   - type: Sprite
@@ -505,7 +505,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMercenarySpecialistMedic
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMercenarySpecialistMedic
   components:
   - type: Sprite
@@ -519,7 +519,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMonolithicGestalt
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMonolithicGestalt
   components:
   - type: Sprite
@@ -533,7 +533,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMonolithicGolom
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMonolithicGolom
   components:
   - type: Sprite
@@ -547,7 +547,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMonolithicGolomRanged
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMonolithicGolomRanged
   components:
   - type: Sprite
@@ -561,7 +561,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMonolithicHellLocust
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMonolithicHellLocust
   components:
   - type: Sprite
@@ -575,7 +575,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobMouse
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobMouse
   components:
   - type: Sprite
@@ -589,7 +589,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPDVBaseA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPDVBaseA
   components:
   - type: Sprite
@@ -603,7 +603,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPDVBaseB
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPDVBaseB
   components:
   - type: Sprite
@@ -617,7 +617,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPDVBaseC
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPDVBaseC
   components:
   - type: Sprite
@@ -631,7 +631,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPunkGangerMeleeT1
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPunkGangerMeleeT1
   components:
   - type: Sprite
@@ -645,7 +645,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPunkGangerMeleeT2
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPunkGangerMeleeT2
   components:
   - type: Sprite
@@ -659,7 +659,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPunkGangerPistol
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPunkGangerPistol
   components:
   - type: Sprite
@@ -673,7 +673,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPunkGangerShotgun
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPunkGangerShotgun
   components:
   - type: Sprite
@@ -687,7 +687,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPunkGangerSmg
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPunkGangerSmg
   components:
   - type: Sprite
@@ -701,7 +701,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobPurpleSnake
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobPurpleSnake
   components:
   - type: Sprite
@@ -715,7 +715,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobRogueSiliconViscerator
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobRogueSiliconViscerator
   components:
   - type: Sprite
@@ -729,7 +729,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobSyndicateNavalDeckhandA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobSyndicateNavalDeckhandA
   components:
   - type: Sprite
@@ -743,7 +743,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobSyndicateNavalEngineerA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobSyndicateNavalEngineerA
   components:
   - type: Sprite
@@ -757,7 +757,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobSyndicateNavalMedicA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobSyndicateNavalMedicA
   components:
   - type: Sprite
@@ -771,7 +771,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobSyndicateNavalOperatorA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobSyndicateNavalOperatorA
   components:
   - type: Sprite
@@ -785,7 +785,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobTSFMCBaseA
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobTSFMCBaseA
   components:
   - type: Sprite
@@ -799,7 +799,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobTSFMCBaseB
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobTSFMCBaseB
   components:
   - type: Sprite
@@ -813,7 +813,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobTSFMCBaseC
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobTSFMCBaseC
   components:
   - type: Sprite
@@ -827,7 +827,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobTSFMCBaseD
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobTSFMCBaseD
   components:
   - type: Sprite
@@ -841,7 +841,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobTick
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobTick
   components:
   - type: Sprite
@@ -855,7 +855,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobVoidBasePDV
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobVoidBasePDV
   components:
   - type: Sprite
@@ -869,7 +869,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobVoidBasePDVB
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobVoidBasePDVB
   components:
   - type: Sprite
@@ -883,7 +883,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobVoidBaseTSF
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobVoidBaseTSF
   components:
   - type: Sprite
@@ -897,7 +897,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobVoidBaseTSFB
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobVoidBaseTSFB
   components:
   - type: Sprite
@@ -911,7 +911,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobWizFedWizardBlue
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobWizFedWizardBlue
   components:
   - type: Sprite
@@ -925,7 +925,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobWizFedWizardRed
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobWizFedWizardRed
   components:
   - type: Sprite
@@ -939,7 +939,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobWizFedWizardSoap
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobWizFedWizardSoap
   components:
   - type: Sprite
@@ -953,7 +953,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobWizFedWizardViolet
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobWizFedWizardViolet
   components:
   - type: Sprite
@@ -967,7 +967,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXenoDrone
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXenoDrone
   components:
   - type: Sprite
@@ -981,7 +981,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXenoRunner
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXenoRunner
   components:
   - type: Sprite
@@ -995,7 +995,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXenoSpitter
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXenoSpitter
   components:
   - type: Sprite
@@ -1009,7 +1009,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXeno
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXeno
   components:
   - type: Sprite
@@ -1023,7 +1023,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXenoPraetorian
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXenoPraetorian
   components:
   - type: Sprite
@@ -1037,7 +1037,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnNFMobXenoRavager
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: NFMobXenoRavager
   components:
   - type: Sprite
@@ -1051,7 +1051,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobXenoQueen
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobXenoQueen
   components:
   - type: Sprite
@@ -1065,7 +1065,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnPolarisMobGiantSpiderHunter
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: PolarisMobGiantSpiderHunter
   components:
   - type: Sprite
@@ -1079,7 +1079,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnPolarisMobGiantSpiderWebslinger
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: PolarisMobGiantSpiderWebslinger
   components:
   - type: Sprite
@@ -1093,7 +1093,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnShiptestMobBasiliskWhitesands
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: ShiptestMobBasiliskWhitesands
   components:
   - type: Sprite
@@ -1107,7 +1107,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobCroakerLord
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobCroakerLord
   components:
   - type: Sprite
@@ -1121,7 +1121,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobDiyaab
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobDiyaab
   components:
   - type: Sprite
@@ -1135,7 +1135,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobHakhma
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobHakhma
   components:
   - type: Sprite
@@ -1149,7 +1149,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobPanther
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobPanther
   components:
   - type: Sprite
@@ -1163,7 +1163,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobSamak
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobSamak
   components:
   - type: Sprite
@@ -1177,7 +1177,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobTahca
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobTahca
   components:
   - type: Sprite
@@ -1191,7 +1191,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnSojournMobViper
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: SojournMobViper
   components:
   - type: Sprite
@@ -1205,7 +1205,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobBlindCrawler
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobBlindCrawler
   components:
   - type: Sprite
@@ -1219,7 +1219,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobCavernEcho
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobCavernEcho
   components:
   - type: Sprite
@@ -1233,7 +1233,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobChoirist
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobChoirist
   components:
   - type: Sprite
@@ -1247,7 +1247,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobCinderSpider
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobCinderSpider
   components:
   - type: Sprite
@@ -1261,7 +1261,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobDweller
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobDweller
   components:
   - type: Sprite
@@ -1275,7 +1275,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobDwellerHooded
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobDwellerHooded
   components:
   - type: Sprite
@@ -1289,7 +1289,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobEmberViper
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobEmberViper
   components:
   - type: Sprite
@@ -1303,7 +1303,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobLamplighter
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobLamplighter
   components:
   - type: Sprite
@@ -1317,7 +1317,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGMobLaserRaptorFervidus
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGMobLaserRaptorFervidus
   components:
   - type: Sprite
@@ -1331,7 +1331,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGTempleSkeleton
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGTempleSkeleton
   components:
   - type: Sprite
@@ -1345,7 +1345,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGWreckZombieMerak
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGWreckZombieMerak
   components:
   - type: Sprite
@@ -1359,7 +1359,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnWGWreckZombieVerda
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: WGWreckZombieVerda
   components:
   - type: Sprite
@@ -1373,7 +1373,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurCompyExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurCompyExpeditions
   components:
   - type: Sprite
@@ -1387,7 +1387,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurDiloExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurDiloExpeditions
   components:
   - type: Sprite
@@ -1401,7 +1401,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurParaExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurParaExpeditions
   components:
   - type: Sprite
@@ -1415,7 +1415,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurKentroExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurKentroExpeditions
   components:
   - type: Sprite
@@ -1429,7 +1429,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurTrikeExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurTrikeExpeditions
   components:
   - type: Sprite
@@ -1443,7 +1443,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurAnkiExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurAnkiExpeditions
   components:
   - type: Sprite
@@ -1457,7 +1457,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurSpinoExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurSpinoExpeditions
   components:
   - type: Sprite
@@ -1471,7 +1471,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurStegoExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurStegoExpeditions
   components:
   - type: Sprite
@@ -1485,7 +1485,7 @@
 - type: entity
   parent: MarkerBase
   id: WGNumobSpawnMobDinosaurTrexExpeditions
-  name: numob arena spawner
+  name: numob mob spawner
   suffix: MobDinosaurTrexExpeditions
   components:
   - type: Sprite

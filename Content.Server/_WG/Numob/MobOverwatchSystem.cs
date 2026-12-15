@@ -15,7 +15,6 @@ public sealed class MobOverwatchSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private NumobSystem _ai = default!;
-    [Dependency] private RotateToFaceSystem _rotateToFace = default!;
 
     /// <summary>Whether the mob may cover the hostile: it covers at all and has not covered it in vain too long.</summary>
     public bool MayCover(EntityUid uid, EntityUid target)
@@ -81,7 +80,7 @@ public sealed class MobOverwatchSystem : EntitySystem
         Cover(ent, target);
         // The remembered spot, not the hostile's real one, so an unseen hostile isn't tracked through walls.
         if (known != null && _ai.ToMap(known.Position) is var position && position.MapId != MapId.Nullspace)
-            _rotateToFace.TryFaceCoordinates(ent, position.Position);
+            _ai.FaceTo(ent, position.Position);
         return true;
     }
 

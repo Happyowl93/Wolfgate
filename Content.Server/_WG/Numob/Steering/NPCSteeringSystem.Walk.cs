@@ -27,9 +27,22 @@ public sealed partial class NPCSteeringSystem
     {
         // Cleared before any return, so turning numob off or ending a walk leaves no walk input behind.
         mover.CurTickWalkMovement = Vector2.Zero;
-        if (!_numob.Running
-            || mover.CurTickSprintMovement == Vector2.Zero
-            || HasComp<NPCRangedCombatComponent>(uid)
+        if (!_numob.Running || mover.CurTickSprintMovement == Vector2.Zero)
+            return;
+
+        // A mob whose footwork says so walks the last tiles to its hostile.
+        if (TryComp<MobMeleeFootworkComponent>(uid, out var footwork)
+            && footwork.WalkRange > 0f
+            && TryComp<MobSensesComponent>(uid, out var senses)
+            && senses.Hostile != null
+            && senses.HostileDistance <= footwork.WalkRange)
+        {
+            mover.CurTickWalkMovement = mover.CurTickSprintMovement;
+            mover.CurTickSprintMovement = Vector2.Zero;
+            return;
+        }
+
+        if (HasComp<NPCRangedCombatComponent>(uid)
             || HasComp<NPCMeleeCombatComponent>(uid)
             || !SearchWalks(uid) && !(HasComp<MobHazardComponent>(uid) && IsSlipNear(uid)))
             return;

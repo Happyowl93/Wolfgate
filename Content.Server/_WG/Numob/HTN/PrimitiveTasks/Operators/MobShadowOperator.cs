@@ -13,10 +13,9 @@ public sealed partial class MobShadowOperator : MobOperator
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private MobPackSystem _pack = default!;
-    private RotateToFaceSystem _rotate = default!;
+    private NumobSystem _ai = default!;
     private SharedTransformSystem _transform = default!;
 
-    private static readonly Angle TurnTolerance = Angle.FromDegrees(5);
 
     /// <summary>Seconds the task runs.</summary>
     [DataField]
@@ -34,7 +33,7 @@ public sealed partial class MobShadowOperator : MobOperator
     {
         base.Initialize(sysManager);
         _pack = sysManager.GetEntitySystem<MobPackSystem>();
-        _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
@@ -55,8 +54,7 @@ public sealed partial class MobShadowOperator : MobOperator
 
         var own = _transform.GetMapCoordinates(owner);
         if ((own.Position - slot.Position).Length() <= FaceWithin)
-            _rotate.TryRotateTo(owner, (target.Position - own.Position).ToWorldAngle(), frameTime, TurnTolerance,
-                float.MaxValue);
+            _ai.Face(owner, (target.Position - own.Position).ToWorldAngle());
 
         return HTNOperatorStatus.Continuing;
     }

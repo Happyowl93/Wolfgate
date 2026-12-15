@@ -28,7 +28,7 @@ public sealed partial class MobInventorySystem
         if (!TryComp<MobInventoryComponent>(uid, out var comp) || !TryComp<HandsComponent>(uid, out var hands) || hands.Count == 0)
             return false;
 
-        if (TryGetHeldGun(uid, out _) && !IsDry(uid))
+        if (TryGetHeldGun(uid, out _) && !IsDry(uid) || HandsBusy(uid))
             return false;
 
         if (comp.DrawSlots.Count > 0 && FindSlotWeapon(uid, comp, out _, out _))
@@ -49,7 +49,8 @@ public sealed partial class MobInventorySystem
         return TryComp<MobInventoryComponent>(uid, out var comp)
             && comp.Gunner
             && (!TryGetHeldGun(uid, out _) || IsDry(uid))
-            && !HasSlotGun(uid, comp);
+            && !HasSlotGun(uid, comp)
+            && !HandsBusy(uid);
     }
 
     /// <summary>

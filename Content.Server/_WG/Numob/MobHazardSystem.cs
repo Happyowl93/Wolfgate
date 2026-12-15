@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Content.Server._WG.Numob.Ship;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Components;
@@ -31,6 +32,8 @@ public sealed partial class MobHazardSystem : EntitySystem
     [Dependency] private FlammableSystem _flammable = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobEvaSystem _eva = default!;
+    [Dependency] private MobEvaGearSystem _gear = default!;
+    [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private SharedInternalsSystem _internals = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -294,6 +297,23 @@ public sealed partial class MobHazardSystem : EntitySystem
         return false;
     }
 
+    /// <summary>Whether any node of the path lies in the blast of a primed explosive the mob runs from.</summary>
+    public bool PathInBlast(Entity<MobHazardComponent?> mob, PathResultEvent path)
+    {
+        if (!Resolve(mob, ref mob.Comp, false) || !mob.Comp.Explosives || _loose.Count == 0)
+            return false;
+
+        foreach (var node in path.Path)
+        {
+            if (node.Coordinates.EntityId is { Valid: true } grid
+                && TryComp<MapGridComponent>(grid, out var gridComp)
+                && InBlast(mob.Comp, grid, _map.CoordinatesToTile(grid, gridComp, node.Coordinates)))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Whether the mob stands on a hazard or was hurt by its surroundings a moment ago.</summary>
     public bool InHazard(Entity<MobHazardComponent?> mob)
     {
@@ -318,17 +338,29 @@ public sealed partial class MobHazardSystem : EntitySystem
         _flammable.Resist(uid);
     }
 
-    /// <summary>The free tiles within the mob's escape range that would not hurt it, nearest first.</summary>
-    public IEnumerable<EntityCoordinates> SafeTiles(Entity<MobHazardComponent> mob, PathfindingSystem pathfinding)
+    /// <summary>
+    /// The free tiles within the mob's escape range that would not hurt it, nearest first. Tiles closer than
+    /// <paramref name="min"/> are left out, so the walk there is a real move. A mob hurt by something it cannot see
+    /// also keeps its <see cref="MobHazardComponent.HurtClearance"/>.
+    /// </summary>
+    public IEnumerable<EntityCoordinates> SafeTiles(Entity<MobHazardComponent> mob, PathfindingSystem pathfinding,
+        float min = 0f)
     {
         var xform = Transform(mob);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
             yield break;
 
         var origin = _map.CoordinatesToTile(grid, gridComp, xform.Coordinates);
+        if (_timing.CurTime < mob.Comp.HurtUntil && !OnHazardEntity(mob, grid, gridComp, origin))
+            min = Math.Max(min, mob.Comp.HurtClearance);
+
+        var minSquared = min * min;
         foreach (var tile in TilesOutward(origin, mob.Comp.EscapeRange))
         {
             var coordinates = _map.GridTileToLocal(grid, gridComp, tile);
+            if ((coordinates.Position - xform.LocalPosition).LengthSquared() < minSquared)
+                continue;
+
             if (pathfinding.GetPoly(coordinates) is not { Data.IsFreeSpace: true }
                 || IsHazard((mob, mob.Comp), grid, tile))
                 continue;
@@ -353,6 +385,20 @@ public sealed partial class MobHazardSystem : EntitySystem
                 }
             }
         }
+    }
+
+    /// <summary>Whether a hazard from the mob's set stands on the tile, not harm with no source in sight.</summary>
+    private bool OnHazardEntity(Entity<MobHazardComponent> mob, EntityUid grid, MapGridComponent gridComp,
+        Vector2i tile)
+    {
+        var anchored = _map.GetAnchoredEntitiesEnumerator(grid, gridComp, tile);
+        while (anchored.MoveNext(out var uid))
+        {
+            if (Matches(uid.Value, mob.Comp.Set))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Remembers the mob's tile as a hazard when damage with no attacker hurt it there.</summary>
@@ -476,7 +522,8 @@ public sealed partial class MobHazardSystem : EntitySystem
         if (_atmos.IsHotspotActive(grid, tile))
             return true;
 
-        if (_atmos.GetTileMixture(grid, null, tile) is not { } air)
+        // With the map given, a tile the grid keeps no air for reads as the planet's air, not as vacuum.
+        if (_atmos.GetTileMixture(grid, Transform(grid).MapUid, tile) is not { } air)
             return false;
 
         // As with pressure: a mob already burning or freezing flees bad air, and otherwise only a mob in tolerable
@@ -502,7 +549,8 @@ public sealed partial class MobHazardSystem : EntitySystem
                 return true;
         }
 
-        if (!TryComp<BarotraumaComponent>(mob, out var barotrauma))
+        // Pressure cannot hurt a mob sealed in a suit and helmet and breathing from a tank.
+        if (!TryComp<BarotraumaComponent>(mob, out var barotrauma) || _gear.IsSealed(mob))
             return false;
 
         var pressure = air.Pressure;

@@ -186,6 +186,15 @@ public sealed partial class MobHiveSystem : EntitySystem
         else if (hive.Mode == MobHiveMode.Retreat && now >= hive.ModeUntil)
         {
             hive.Mode = MobHiveMode.Ambush;
+            hive.ModeUntil = now + settings.AmbushTime;
+        }
+        else if (hive.Mode == MobHiveMode.Ambush
+                 && settings.AmbushTime > TimeSpan.Zero
+                 && now >= hive.ModeUntil
+                 && hive.Known.Count == 0)
+        {
+            hive.Mode = MobHiveMode.Hunt;
+            hive.Start = hive.Members.Count;
         }
 
         if (hive.Mode != MobHiveMode.Hunt)

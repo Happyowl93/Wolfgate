@@ -51,6 +51,11 @@ public sealed partial class MobPickWanderOperator : MobPointOperator
         if (!Ai.IsInsideLeash(owner, xform.GridUid, own))
             return await GoHome(owner, blackboard, cancelToken);
 
+        // Weightless with no magboots, a stroll is a crawl on the pack that never arrives.
+        if (EntManager.TryGetComponent<MobEvaGearComponent>(owner, out var gear)
+            && EntManager.System<MobEvaGearSystem>().Floats((owner, gear), xform))
+            return (false, null);
+
         var limit = _random.Prob(RoamChance) ? RoamLimit : Limit;
         var heading = blackboard.TryGetValue<Vector2>(HeadingKey, out var last, EntManager)
             ? Ai.ToWorldDirection(xform.Coordinates, last)

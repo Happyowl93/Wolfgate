@@ -216,6 +216,12 @@ public sealed partial class NPCSteeringSystem
 
                     return SteeringObstacleStatus.Continuing;
                 }
+                // WOLFGATE(Numob) START: between two swings the smash is still going, not failed
+                else if (meleeWeapon != null && meleeWeapon.NextAttack > _timing.CurTime && obstacleEnts.Count > 0)
+                {
+                    return SteeringObstacleStatus.Continuing;
+                }
+                // WOLFGATE END
             }
 
             return SteeringObstacleStatus.Failed;

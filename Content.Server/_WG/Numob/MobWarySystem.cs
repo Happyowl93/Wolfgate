@@ -233,7 +233,11 @@ public sealed partial class MobWarySystem : EntitySystem
         var own = _transform.GetMapCoordinates(uid);
         var fight = CurrentThreat(uid, now) is { } threat
             && HasComp<MeleeWeaponComponent>(uid)
-            && (_transform.GetMapCoordinates(threat).Position - own.Position).Length() <= wary.PanicRange;
+            && (_transform.GetMapCoordinates(threat).Position - own.Position).Length() <= wary.PanicRange
+            && (!wary.FightsOnlyAttacker
+                || TryComp<MobSensesComponent>(uid, out var senses)
+                && senses.Threat == threat
+                && now < senses.ThreatUntil);
 
         Set((uid, wary), fight ? MobWaryState.Fight : MobWaryState.Hold, now, false);
     }

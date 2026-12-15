@@ -2,7 +2,6 @@ using Robust.Shared.Physics.Components;
 using System.Numerics;
 using Content.Shared._WG.Wolfmed.Consciousness;
 using Content.Shared.Damage;
-using Content.Shared.Examine;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Components;
@@ -39,19 +38,19 @@ public sealed partial class MobSensesSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobAggroSystem _aggro = default!;
     [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private MobCommsSystem _comms = default!;
     [Dependency] private MobGroupSystem _groups = default!;
     [Dependency] private MobDormantSystem _dormant = default!;
+    [Dependency] private MobMemorySystem _memory = default!;
+    [Dependency] private MobMercySystem _mercy = default!;
     [Dependency] private MobPatrolSystem _patrol = default!;
     [Dependency] private MobHazardSystem _hazard = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MobWarySystem _wary = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
-    [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedStealthSystem _stealth = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -178,6 +177,10 @@ public sealed partial class MobSensesSystem : EntitySystem
             }
 
             _ai.Log(mob, MobDecisionKind.NoPath, _ai.ToMap(target));
+            // No way round what it was stuck at, so the detour ends and a mob that breaks obstacles may break it.
+            if (now < senses.DetourUntil)
+                senses.DetourUntil = TimeSpan.Zero;
+
             // One the mob sensed itself, seen or struck by, is kept and tried again after the no-path memory.
             if (!visible && hostile is { } unseen && Find(senses.Known, unseen) is not { SensedAt.Ticks: > 0 })
             {

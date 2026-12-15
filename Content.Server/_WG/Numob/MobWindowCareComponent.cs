@@ -8,6 +8,12 @@ public sealed partial class MobWindowCareComponent : Component
     [DataField]
     public bool Enabled = true;
 
+    /// <summary>
+    /// Whether the mob still cares while it stands in vacuum itself. It has no air of its own to lose.
+    /// </summary>
+    [DataField]
+    public bool CaresInVacuum;
+
     /// <summary>Suppression above which the mob is under attack and fires through a venting window.</summary>
     [DataField]
     public float Suppression = 0.05f;

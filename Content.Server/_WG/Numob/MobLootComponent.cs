@@ -53,6 +53,19 @@ public sealed partial class MobLootComponent : Component
     [DataField]
     public TimeSpan StorageScanInterval = TimeSpan.FromSeconds(10);
 
+    /// <summary>Starts for one body or item that never reach it before the mob is done with it.</summary>
+    [DataField]
+    public int SeekTries = 3;
+
+    /// <summary>The shortest time between two starts for the same body or item.</summary>
+    [DataField]
+    public TimeSpan SeekGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>The body or item the mob last set out for, how many times in a row, and when.</summary>
+    public EntityUid? Seeking;
+    public int SeekCount;
+    public TimeSpan LastSeek;
+
     /// <summary>The body the mob means to loot.</summary>
     [ViewVariables]
     public EntityUid? Body;

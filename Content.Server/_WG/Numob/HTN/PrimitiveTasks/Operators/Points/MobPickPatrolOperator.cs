@@ -17,6 +17,7 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
     private readonly List<EntityCoordinates> _points = new();
 
     [Dependency] private IGameTiming _timing = default!;
+    private MobMemorySystem _memory = default!;
     private MobPatrolSystem _patrol = default!;
     private SharedMapSystem _map = default!;
     private const double NeverWalked = 3600;
@@ -27,6 +28,7 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
+        _memory = sysManager.GetEntitySystem<MobMemorySystem>();
         _patrol = sysManager.GetEntitySystem<MobPatrolSystem>();
         _map = sysManager.GetEntitySystem<SharedMapSystem>();
     }
@@ -87,6 +89,7 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
         var bestDistance = -1f;
         var bestOther = false;
         var hasLast = blackboard.TryGetValue<bool>(RoofedKey, out var lastRoofed, EntManager);
+        var biased = _memory.TryGetPatrolBias(owner, out var contact, out var biasRange, out var bias);
 
         for (var i = 0; i < Samples; i++)
         {
@@ -110,6 +113,9 @@ public sealed partial class MobPickPatrolOperator : MobPointOperator
                 : NeverWalked;
             if (TransformSystem.GetGrid(end) is { } endGrid && _patrol.Matters(record, endGrid, patrol.AreaSize, area))
                 age *= 2;
+
+            if (biased && contact.MapId == endMap.MapId && (contact.Position - endMap.Position).Length() <= biasRange)
+                age *= bias;
 
             var other = hasLast
                 && TransformSystem.GetGrid(end) is { } roofGrid

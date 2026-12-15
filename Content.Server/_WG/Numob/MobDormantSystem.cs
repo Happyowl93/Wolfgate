@@ -1,3 +1,4 @@
+using Content.Server.NPC.HTN;
 using Content.Shared.Damage;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
@@ -18,6 +19,8 @@ public sealed partial class MobDormantSystem : EntitySystem
 
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(0.5);
     private const int ReturnShare = 2;
+    private const string VisionKey = "VisionRadius";
+    private const string AggroVisionKey = "AggroVisionRadius";
 
     public override void Initialize()
     {
@@ -134,6 +137,10 @@ public sealed partial class MobDormantSystem : EntitySystem
             dormant.ReturnFailed = false;
             dormant.Awake = false;
             dormant.WakeAt = TimeSpan.Zero;
+            if (dormant.SleepVision is { } vision && TryComp<HTNComponent>(ent, out var asleep))
+                asleep.Blackboard.SetValue(VisionKey, vision);
+
+            dormant.SleepVision = null;
             return true;
         }
 
@@ -145,6 +152,18 @@ public sealed partial class MobDormantSystem : EntitySystem
 
         dormant.Awake = true;
         dormant.QuietSince = now;
+        // A mob that sees a short way while it sleeps looks as far as its aggro sight once awake.
+        if (TryComp<HTNComponent>(ent, out var htn))
+        {
+            var near = htn.Blackboard.GetValueOrDefault<float>(VisionKey, EntityManager);
+            var far = htn.Blackboard.GetValueOrDefault<float>(AggroVisionKey, EntityManager);
+            if (far > near)
+            {
+                dormant.SleepVision = near;
+                htn.Blackboard.SetValue(VisionKey, far);
+            }
+        }
+
         return false;
     }
 

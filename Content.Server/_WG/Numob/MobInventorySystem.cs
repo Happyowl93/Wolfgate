@@ -32,6 +32,7 @@ public sealed partial class MobInventorySystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityTableSystem _tables = default!;
+    [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobAimSystem _aim = default!;
     [Dependency] private MobBarkSystem _bark = default!;

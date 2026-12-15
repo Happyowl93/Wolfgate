@@ -23,4 +23,11 @@ public sealed class NpcCrewCVars
     /// </summary>
     public static readonly CVarDef<bool> SleepIdle =
         CVarDef.Create("wg.crew.sleep_idle", true, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Whether a crew's deckhands and engineers repair their own ship as soon as it is damaged, with no order queued.
+    /// Off leaves repair to orders.
+    /// </summary>
+    public static readonly CVarDef<bool> StandingRepair =
+        CVarDef.Create("wg.crew.standing_repair", true, CVar.SERVERONLY);
 }

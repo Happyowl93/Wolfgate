@@ -13,6 +13,73 @@
   - RuminantHostileCompound
   - MouseCompound
 
+# Root tasks whose own behaviour numob's traits already cover.
+- type: mobConvertRoots
+  id: SpecialHostiles
+  roots:
+  - GoliathCompound
+  - CP14MonsterCompound
+  - ElderCompound
+  - GlockroachCompound
+  - N14RangedHostileCompound
+  - FaunaRangedKiteCompound
+  - FaunaLurkCompound
+  - FaunaHostileFleeWhenHurtCompound
+  - FaunaHostileFleeDyingCompound
+  - FaunaHostileFleeAnnounceCompound
+  - FaunaRangedFleeWhenHurtCompound
+  - PolarisKururakCompound
+  - FaunaFleeCompound
+  - FaunaTimidFleeCompound
+  - WGVerdaSkittishCompound
+
+# Root tasks with a habit of their own for quiet times. WGNumobIdleCompound keeps that habit for them.
+- type: mobConvertRoots
+  id: KeptHabits
+  roots:
+  - FaunaCorpseEaterCompound
+  - FaunaLurkCorpseEaterCompound
+  - FaunaDownedCorpseEaterCompound
+  - FaunaGourmongerCompound
+  - PolarisGrafadrekaCompound
+  - ShiptestWatcherCompound
+  - CitadelRPGoldgrubCompound
+  - MoproachCompound
+  - DragonCarpCompound
+  - KillerTomatoCompound
+  - FollowCompound
+  - WGRemadeHuntCompound
+  - WGRemadeHopperCompound
+  - WGRemadeLeaperCompound
+  - WGRemadeHeadCompound
+
+# Mobs no family converts: turrets, utility bots, ship crew, and people with a dialogue menu.
+- type: mobConvertRoots
+  id: Kept
+  keepRoots:
+  - TurretCompound
+  - LaserTurretCompound
+  - StunTurretCompound
+  - CleanbotCompound
+  - MedibotCompound
+  - FirebotCompound
+  - HonkbotCompound
+  - WGTraderCompound
+  - WGCrewCompound
+  - DebugCounterCompound
+  - DebugRandomCounterCompound
+  - DebugRandomLessCompound
+  - MoveToPathfindPointCompound
+  keepParents:
+  - WGCityResidentBase
+  - WGShipSquatter
+  - WGCavernPersonBase
+  keepWhitelist:
+    components:
+    - Trader
+    - WGStranger
+    - WGCrew
+
 - type: mobFamily
   id: Bosses
   desc: Never backs off. Left on its original root task until bosses get their own doctrine.
@@ -283,6 +350,7 @@
   - RealWeapons
   - Radio
   - SoldierBarks
+  - Eva
 
 - type: mobFamily
   id: Punks
@@ -380,6 +448,7 @@
   - Hive
   - Hivemind
   - HiveStrike
+  - Cunning
 
 - type: mobFamily
   id: Flesh
@@ -525,9 +594,47 @@
   - Prey
 
 - type: mobFamily
+  id: FaunaLurkers
+  desc: Creatures that wait in one place for prey to come to them.
+  priority: 59
+  parents:
+  - ShiptestMobGoliathWhitesandsAncient
+  - VirgoMobMimicCrate
+  - VirgoMobMimicCloset
+  - VirgoMobMimicAirlock
+  - ShiptestMobHierophant
+  - N14MobCazador
+  - N14MobSporeplant
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - Dormant
+  - Lurks
+
+- type: mobFamily
+  id: FaunaKiters
+  desc: Creatures that shoot and back away from whatever closes in.
+  priority: 59
+  parents:
+  - CitadelRPMobSkallaxWorker
+  - CitadelRPMobChameleon
+  - CitadelRPMobGeist
+  - CitadelRPMobVortex
+  - OnyxBayMobHoverhead
+  - ShiptestMobIceDemon
+  - VoidcrewMobCrystalHivelord
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - KeepsDistance
+
+- type: mobFamily
   id: AnyUndead
   desc: Fallback for an undead mob with no family of its own.
   priority: 30
+  convert: true
   whitelist:
     components:
     - Zombie
@@ -539,6 +646,7 @@
   id: AnyConstruct
   desc: Fallback for a machine with no family of its own.
   priority: 20
+  convert: true
   whitelist:
     components:
     - Silicon
@@ -548,9 +656,36 @@
   - Suicidal
 
 - type: mobFamily
+  id: AnyMonster
+  desc: Fallback for an unnatural creature with no family of its own. Hunts alone and never backs off.
+  priority: 16
+  factions:
+  - Chimera
+  - WGRemade
+  convert: true
+  traits:
+  - Animal
+  - Predator
+  - Suicidal
+
+- type: mobFamily
+  id: AnyPrey
+  desc: Fallback for a peaceful animal with no family of its own. Freezes when someone comes near, then runs.
+  priority: 15
+  factions:
+  - Passive
+  roots:
+  - IdleCompound
+  convert: true
+  traits:
+  - Animal
+  - Prey
+
+- type: mobFamily
   id: AnyHumanoid
   desc: Fallback for a human-shaped mob with no family of its own.
   priority: 10
+  convert: true
   whitelist:
     components:
     - HumanoidAppearance
@@ -565,6 +700,7 @@
   id: AnyAnimal
   desc: Fallback for everything else.
   priority: 0
+  convert: true
   traits:
   - Animal
   - Predator

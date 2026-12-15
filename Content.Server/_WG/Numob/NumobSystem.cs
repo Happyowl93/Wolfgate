@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob.Ship;
@@ -8,7 +9,9 @@ using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Interaction;
 using Content.Shared.Movement.Components;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Zombies;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
@@ -42,6 +45,10 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private RotateToFaceSystem _rotate = default!;
+    [Dependency] private SharedMeleeWeaponSystem _meleeWeapon = default!;
+    [Dependency] private MobAidSystem _aid = default!;
+    [Dependency] private MobEvaGearSystem _gear = default!;
 
     /// <summary>The HTN root task a mob runs when neither it nor its family names one.</summary>
     public static readonly ProtoId<HTNCompoundPrototype> DefaultRoot = "WGNumobCompound";
@@ -105,6 +112,8 @@ public sealed partial class NumobSystem : EntitySystem
         InitializeTrace();
 
         Subs.CVar(_cfg, NumobCVars.NumobPlanEarlyExit, OnPlanEarlyExitChanged, true);
+        Subs.CVar(_cfg, NumobCVars.NumobLowPower, value => _lowPower = value, true);
+        Subs.CVar(_cfg, NumobCVars.NumobLowPowerBudget, value => _lowPowerBudget = value, true);
 
         // Read as each mob spawns: switching it leaves the mobs already spawned as they are.
         Subs.CVar(_cfg, NumobCVars.NumobEnabled, enabled => Enabled = enabled, true);
@@ -150,12 +159,15 @@ public sealed partial class NumobSystem : EntitySystem
             RestoreVision(ent, htn);
             RestoreDoorUse(ent, htn);
             if (ent.Comp.ActiveRoot != null
+                && !ent.Comp.KeptRoot
                 && MetaData(ent).EntityPrototype is { } prototype
                 && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
                 SetRoot((ent, htn), original.RootTask.Task);
         }
 
         ent.Comp.ActiveRoot = null;
+        ent.Comp.OriginalRoot = null;
+        ent.Comp.KeptRoot = false;
         RemoveTraits(ent);
     }
 
@@ -174,7 +186,7 @@ public sealed partial class NumobSystem : EntitySystem
         while (query.MoveNext(out var uid, out var numob, out var htn))
         {
             // A dead mob takes its root as it rises.
-            if (numob.ActiveRoot is not { } active || !numob.TraitsApplied || !numob.Live)
+            if (numob.ActiveRoot is not { } active || !numob.TraitsApplied || !numob.Live || numob.KeptRoot)
                 continue;
 
             var root = ResolveRoot(numob);
@@ -369,10 +381,28 @@ public sealed partial class NumobSystem : EntitySystem
 
         SyncVision(ent, htn);
 
-        var root = ResolveRoot(ent.Comp);
-        ent.Comp.ActiveRoot = root;
-        if (htn.RootTask.Task != root)
-            SetRoot((ent, htn), root);
+        if (ent.Comp.ActiveRoot == null)
+        {
+            ent.Comp.OriginalRoot = htn.RootTask.Task;
+            if (ent.Comp.OriginalRoot == ResolveRoot(ent.Comp).Id
+                && MetaData(ent).EntityPrototype is { } prototype
+                && prototype.TryGetComponent<HTNComponent>(out var original, _factory))
+                ent.Comp.OriginalRoot = original.RootTask.Task;
+        }
+
+        // A family that keeps its members' own root task adds the traits on top of it.
+        if (_proto.TryIndex(ent.Comp.ActiveFamily, out var kept) && kept.KeepRoot)
+        {
+            ent.Comp.KeptRoot = true;
+            ent.Comp.ActiveRoot = htn.RootTask.Task;
+        }
+        else
+        {
+            var root = ResolveRoot(ent.Comp);
+            ent.Comp.ActiveRoot = root;
+            if (htn.RootTask.Task != root)
+                SetRoot((ent, htn), root);
+        }
 
         SetLive(ent, true);
     }
@@ -658,6 +688,11 @@ public sealed partial class NumobSystem : EntitySystem
             || !_proto.TryIndex(id, out var trait))
             return false;
 
+        foreach (var included in trait.Includes)
+        {
+            AddTrait(ent, included);
+        }
+
         foreach (var name in trait.Components.Keys)
         {
             if (!HasComp(ent, _factory.GetRegistration(name).Type))
@@ -720,8 +755,24 @@ public sealed partial class NumobSystem : EntitySystem
         var merged = new Dictionary<string, MappingDataNode>();
         var existingData = prototype == null ? null : _proto.GetPrototypeData(prototype);
 
-        void Merge(MobTraitPrototype trait, bool tuning)
+        var seen = new HashSet<string>();
+
+        void Merge(MobTraitPrototype trait)
         {
+            if (!seen.Add(trait.ID))
+                return;
+
+            // Included traits go first, so the trait that includes them overrides their values.
+            foreach (var id in trait.Includes)
+            {
+                if (family != null && family.Without.Contains(id))
+                    continue;
+
+                if (_proto.TryIndex(id, out var included))
+                    Merge(included);
+            }
+
+            var tuning = trait.Layer == MobTraitLayer.Tuning;
             plan.Traits.Add(trait.ID);
             foreach (var (name, mapping) in TraitData(trait))
             {
@@ -735,19 +786,19 @@ public sealed partial class NumobSystem : EntitySystem
         // Layers merge in order body, doctrine, abilities, tunings. A tuning only touches components the mob
         // already has or an earlier layer adds.
         if (body != null)
-            Merge(body, false);
+            Merge(body);
 
         if (doctrine != null)
-            Merge(doctrine, false);
+            Merge(doctrine);
 
         foreach (var trait in abilities)
         {
-            Merge(trait, false);
+            Merge(trait);
         }
 
         foreach (var trait in tunings)
         {
-            Merge(trait, true);
+            Merge(trait);
         }
 
         foreach (var (name, mapping) in merged)
@@ -827,7 +878,11 @@ public sealed partial class NumobSystem : EntitySystem
         var position = _transform.GetWorldPosition(uid);
         if (!TryComp<NPCSteeringComponent>(uid, out var steering)
             || steering.Status != SteeringStatus.Moving
-            || (position - senses.StuckPosition).Length() > senses.StuckDistance)
+            || (position - senses.StuckPosition).Length() > senses.StuckDistance
+            // A mob standing beside what it walks to, such as its melee target, is where it wants to be.
+            || (_transform.ToMapCoordinates(steering.Coordinates).Position - position).Length() <= senses.StuckNear
+            // A mob breaking through an obstacle stands still while its swings land.
+            || senses.Smashing && _meleeWeapon.TryGetWeapon(uid, out _, out var weapon) && weapon.NextAttack > now)
         {
             senses.StuckPosition = position;
             senses.StuckSince = now;
@@ -857,9 +912,13 @@ public sealed partial class NumobSystem : EntitySystem
             PollTrace(now);
 
         var rethinks = 0;
-        var query = EntityQueryEnumerator<NumobComponent, HTNComponent, ActiveNPCComponent>();
-        while (query.MoveNext(out var uid, out var ai, out var htn, out _))
+        // Awake mobs are few and numobs many, so the per-tick query starts from ActiveNPC.
+        var query = EntityQueryEnumerator<ActiveNPCComponent, NumobComponent, HTNComponent>();
+        while (query.MoveNext(out var uid, out _, out var ai, out var htn))
         {
+            if (!Thinks(uid, frameTime, out _))
+                continue;
+
             _sensesQuery.TryComp(uid, out var senses);
             if (senses != null)
             {
@@ -877,6 +936,13 @@ public sealed partial class NumobSystem : EntitySystem
                     htn.PlanCooldown = calm ? senses.CalmPlanInterval : senses.OwnPlanInterval;
                 }
                 UpdateSmashing(senses, htn, (senses.CalmSmash || !calm) && now >= senses.DetourUntil);
+
+                // A fight has started: the walk to a downed foe ends, as its treatment does.
+                if (!calm && htn.Plan != null && _aid.DropFoe(uid))
+                {
+                    senses.Rethink = true;
+                    senses.DropPlan = true;
+                }
             }
 
             if (senses?.Rethink ?? ai.Rethink)
@@ -892,7 +958,18 @@ public sealed partial class NumobSystem : EntitySystem
                     rethinks++;
                     ai.Rethink = false;
                     if (senses != null)
+                    {
+                        // A new plan only replaces a running one that ranks lower, so a plan that must stop is
+                        // ended here.
+                        if (senses.DropPlan && htn.Plan != null)
+                        {
+                            _htn.ShutdownTask(htn.Plan.CurrentOperator, htn.Blackboard, HTNOperatorStatus.Failed);
+                            _htn.ShutdownPlan(htn);
+                        }
+
+                        senses.DropPlan = false;
                         MobSensesSystem.MarkPlanned(senses);
+                    }
 
                     _htn.Replan(htn);
                 }
@@ -986,12 +1063,48 @@ public sealed partial class NumobSystem : EntitySystem
 
     }
 
+    /// <summary>
+    /// Whether the mob already faces the angle within its <see cref="MobSensesComponent.FaceTolerance"/>, so a turn
+    /// to it can be left out.
+    /// </summary>
+    public bool Faces(EntityUid uid, Angle goal, TransformComponent xform)
+    {
+        return _sensesQuery.TryComp(uid, out var senses)
+            && senses.FaceTolerance > 0f
+            && Math.Abs(Angle.ShortestDistance(_transform.GetWorldRotation(xform), goal).Degrees)
+            <= senses.FaceTolerance;
+    }
+
+    /// <summary>Turns the mob to the angle, unless it faces near enough to it already.</summary>
+    public void Face(EntityUid uid, Angle goal, TransformComponent? xform = null)
+    {
+        if (Resolve(uid, ref xform) && !Faces(uid, goal, xform))
+            _rotate.TryFaceAngle(uid, goal, xform);
+    }
+
+    /// <summary>Turns the mob to the point on its map, unless it faces near enough to it already.</summary>
+    public void FaceTo(EntityUid uid, Vector2 point)
+    {
+        var xform = Transform(uid);
+        var offset = point - _transform.GetWorldPosition(xform);
+        if (offset.LengthSquared() > 0.01f)
+            Face(uid, offset.ToWorldAngle(), xform);
+    }
+
     /// <summary>Whether the mob can fly, swims through space or uses a jetpack.</summary>
     public bool CanMoveInSpace(EntityUid uid)
     {
         return HasComp<CanMoveInAirComponent>(uid)
             || HasComp<MovementAlwaysTouchingComponent>(uid)
-            || HasComp<JetpackUserComponent>(uid);
+            || HasComp<JetpackUserComponent>(uid)
+            // The pack is off while the mob stands still, and goes on once it moves off a grid.
+            || _gear.HasJetpack(uid);
+    }
+
+    /// <summary>Whether the mob can move at all. A plant with no speed cannot.</summary>
+    public bool CanWalk(EntityUid uid)
+    {
+        return !TryComp<MovementSpeedModifierComponent>(uid, out var speed) || speed.CurrentSprintSpeed > 0f;
     }
 
     /// <summary>The point relative to the grid under it, or to its map off a grid, as the pathfinder needs.</summary>
@@ -1042,9 +1155,12 @@ public sealed partial class NumobSystem : EntitySystem
     /// </summary>
     public bool CanReach(EntityUid uid, MapCoordinates target)
     {
-        if (CanMoveInSpace(uid))
-            return true;
+        return CanMoveInSpace(uid) || CanWalkTo(uid, target);
+    }
 
+    /// <summary>Whether the target is on the mob's grid or one joined to it through docks.</summary>
+    public bool CanWalkTo(EntityUid uid, MapCoordinates target)
+    {
         if (Transform(uid).GridUid is not { } ownGrid || !_map.TryFindGridAt(target, out var targetGrid, out _))
             return false;
 
@@ -1067,10 +1183,71 @@ public sealed partial class NumobSystem : EntitySystem
     }
 
     /// <summary>
-    /// True if on the home grid and within leash range of home, or within Stray of the home area for a leash that
-    /// uses one, or with no leash. Sets home first if unset.
+    /// The circle round the place the mob fetches things from: its home area when it has one, else its home grid,
+    /// else the grid it stands on. False off any grid.
     /// </summary>
-    public bool IsInsideLeash(EntityUid uid, EntityUid? grid, MapCoordinates position)
+    public bool TryGetHomeReach(EntityUid uid, out MapCoordinates centre, out float radius)
+    {
+        centre = MapCoordinates.Nullspace;
+        radius = 0f;
+        Box2 box;
+        TryComp<MobLeashComponent>(uid, out var leash);
+        var grid = leash?.HomeGrid ?? Transform(uid).GridUid;
+        if (leash != null && _area.TryGetArea((uid, leash), out var area, out var areaGrid))
+        {
+            grid = areaGrid;
+            box = area.Enlarged(leash.Stray);
+        }
+        else if (TryComp<MapGridComponent>(grid, out var gridComp))
+        {
+            box = gridComp.LocalAABB;
+        }
+        else
+        {
+            return false;
+        }
+
+        var xform = Transform(grid!.Value);
+        centre = new MapCoordinates(Vector2.Transform(box.Center, _transform.GetWorldMatrix(xform)), xform.MapID);
+        radius = box.Size.Length() / 2f;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the position is in the place the mob fetches things from: on its home grid, and inside its home area
+    /// when it has one. With no leash, on the grid it stands on.
+    /// </summary>
+    public bool IsInHome(EntityUid uid, EntityUid? grid, MapCoordinates position)
+    {
+        if (grid == null)
+            return false;
+
+        if (!TryComp<MobLeashComponent>(uid, out var leash) || leash.HomeGrid == null)
+            return grid == Transform(uid).GridUid;
+
+        if (grid != leash.HomeGrid)
+            return false;
+
+        return !_area.TryGetArea((uid, leash), out var box, out var areaGrid)
+            || _area.IsInBox(areaGrid, box.Enlarged(leash.Stray), position);
+    }
+
+    /// <summary>Whether the position is within leash range of home, whatever is under it. True with no leash.</summary>
+    public bool IsInLeashRange(EntityUid uid, MapCoordinates position)
+    {
+        if (!TryComp<MobLeashComponent>(uid, out var leash) || leash.Range <= 0f || !TrySetHome(uid, leash))
+            return true;
+
+        var home = _transform.ToMapCoordinates(leash.Home);
+        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range;
+    }
+
+    /// <summary>
+    /// True if on the home grid and within leash range of home, or within Stray of the home area for a leash that
+    /// uses one, or with no leash. Sets home first if unset. With <paramref name="search"/> the leash is longer by
+    /// its search stray.
+    /// </summary>
+    public bool IsInsideLeash(EntityUid uid, EntityUid? grid, MapCoordinates position, bool search = false)
     {
         if (!TryComp<MobLeashComponent>(uid, out var leash) || leash.Range <= 0f)
             return true;
@@ -1081,10 +1258,11 @@ public sealed partial class NumobSystem : EntitySystem
         if (grid != leash.HomeGrid)
             return false;
 
+        var extra = search ? leash.SearchStray : 0f;
         if (leash.Area && _area.TryGetArea((uid, leash), out var box, out var areaGrid))
-            return _area.IsInBox(areaGrid, box.Enlarged(leash.Stray), position);
+            return _area.IsInBox(areaGrid, box.Enlarged(leash.Stray + extra), position);
 
         var home = _transform.ToMapCoordinates(leash.Home);
-        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range;
+        return position.MapId == home.MapId && (position.Position - home.Position).Length() <= leash.Range + extra;
     }
 }

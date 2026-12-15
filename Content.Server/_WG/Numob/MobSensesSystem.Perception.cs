@@ -1,8 +1,8 @@
+using Robust.Server.GameObjects;
 using Content.Shared.GameTicking;
 using System.Linq;
 using System.Numerics;
 using Content.Shared.NPC.Components;
-using Content.Server._WG.Fauna;
 using Content.Shared._WG.Explosion;
 using Content.Shared._WG.Numob;
 using Content.Shared.Doors;
@@ -24,7 +24,6 @@ namespace Content.Server._WG.Numob;
 
 public sealed partial class MobSensesSystem
 {
-    [Dependency] private FaunaDarknessSystem _darkness = default!;
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private OccluderSystem _occluder = default!;
 
@@ -38,6 +37,7 @@ public sealed partial class MobSensesSystem
     private const float FootstepSound = 0.6f;
     private const float BlastSound = 2f;
     private TimeSpan _nextSoundSweep;
+    private TimeSpan _nextLitSweep;
     private const int SweepAt = 256;
     private const float OpenerRange = 1.5f;
     private const float HeardAwarenessCap = 0.99f;
@@ -46,12 +46,13 @@ public sealed partial class MobSensesSystem
     private static readonly TimeSpan SoundGap = TimeSpan.FromSeconds(0.75);
 
     private readonly HashSet<EntityUid> _noticed = new();
+    private readonly HashSet<Entity<PointLightComponent>> _lights = new();
     private readonly List<EntityUid> _fading = new();
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
     private readonly HashSet<Entity<MobSensesComponent>> _watchers = new();
     private readonly Dictionary<EntityUid, (bool Lit, TimeSpan Until)> _lit = new();
     private readonly Dictionary<EntityUid, TimeSpan> _soundAt = new();
-    private readonly List<EntityUid> _expiredSounds = new();
+    private readonly List<EntityUid> _expired = new();
     private readonly HashSet<Entity<MobStateComponent>> _openers = new();
     private readonly List<RayCastResults> _wallHits = new();
 
@@ -160,16 +161,32 @@ public sealed partial class MobSensesSystem
     /// <summary>Drops sources whose gap is over, so the throttle never lapses for the ones still inside it.</summary>
     private void SweepSounds(TimeSpan now)
     {
-        _expiredSounds.Clear();
+        _expired.Clear();
         foreach (var (source, until) in _soundAt)
         {
             if (now >= until)
-                _expiredSounds.Add(source);
+                _expired.Add(source);
         }
 
-        foreach (var source in _expiredSounds)
+        foreach (var source in _expired)
         {
             _soundAt.Remove(source);
+        }
+    }
+
+    /// <summary>Drops light reads whose second is over, so the ones still fresh are not worked out again.</summary>
+    private void SweepLit(TimeSpan now)
+    {
+        _expired.Clear();
+        foreach (var (uid, cached) in _lit)
+        {
+            if (now >= cached.Until)
+                _expired.Add(uid);
+        }
+
+        foreach (var uid in _expired)
+        {
+            _lit.Remove(uid);
         }
     }
 
@@ -324,6 +341,8 @@ public sealed partial class MobSensesSystem
             vision > 0f ? Math.Clamp(distance / vision, 0f, 1f) : 0f);
         if (now < senses.TenseUntil)
             time *= senses.TenseNotice;
+        else
+            time *= _memory.Notice(uid);
 
         var before = senses.Awareness.GetValueOrDefault(hostile);
         var value = time > 0f ? before + score * step / time : 1f;
@@ -378,20 +397,91 @@ public sealed partial class MobSensesSystem
         return score;
     }
 
+    /// <summary>How far the mob sees the target: the range, cut to its dark sight when the target is unlit.</summary>
+    public float SightRange(MobSensesComponent senses, EntityUid target, float range, TimeSpan now)
+    {
+        return senses.DarkSight < 1f && !IsLit(target, senses.LightRange, now) ? range * senses.DarkSight : range;
+    }
+
     /// <summary>Whether the map's ambient light or a nearby light shows the entity, cached for a second.</summary>
     public bool IsLit(EntityUid uid, float range, TimeSpan now)
     {
         if (_lit.TryGetValue(uid, out var cached) && now < cached.Until)
             return cached.Lit;
 
-        if (_lit.Count >= SweepAt)
-            _lit.Clear();
+        if (_lit.Count >= SweepAt && now >= _nextLitSweep)
+        {
+            _nextLitSweep = now + LitMemory;
+            SweepLit(now);
+        }
 
         var lit = TryComp<MapLightComponent>(Transform(uid).MapUid, out var map)
                 && (map.AmbientLightColor.R + map.AmbientLightColor.G + map.AmbientLightColor.B) / 3f >= AmbientLit
-            || _darkness.IsLit(uid, range);
+            || LightFalls(uid, range);
         _lit[uid] = (lit, now + LitMemory);
         return lit;
+    }
+
+    /// <summary>
+    /// Whether a working light shines on the entity: one it holds or wears that is not shut away in a bag, or one
+    /// within the range whose radius reaches it with nothing opaque between.
+    /// </summary>
+    private bool LightFalls(EntityUid uid, float range)
+    {
+        if (Carries(uid, CarryDepth))
+            return true;
+
+        var own = _transform.GetMapCoordinates(uid);
+        _lights.Clear();
+        _lookup.GetEntitiesInRange(own, range, _lights, LookupFlags.All | LookupFlags.Approximate);
+        foreach (var light in _lights)
+        {
+            // The engine marks a light shut inside a closed container, so a lit PDA in a pocket slot that shows it
+            // counts and a flashlight in a backpack does not.
+            if (!light.Comp.Enabled
+                || light.Comp.ContainerOccluded
+                || light.Comp.Radius < 1f
+                || light.Comp.Energy <= 0f)
+                continue;
+
+            if (light.Owner == uid || Transform(light).ParentUid == uid)
+                return true;
+
+            var position = _transform.GetMapCoordinates(light);
+            var distance = (position.Position - own.Position).Length();
+            if (position.MapId == own.MapId
+                && distance <= light.Comp.Radius
+                && (distance < 1f || CanSee(position, own)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>How deep under the entity a carried light is looked for: its gear, then what that gear holds.</summary>
+    private const int CarryDepth = 2;
+
+    /// <summary>Whether the entity is, holds or wears a working light that nothing shuts away.</summary>
+    private bool Carries(EntityUid uid, int depth)
+    {
+        if (TryComp<PointLightComponent>(uid, out var light)
+            && light.Enabled
+            && !light.ContainerOccluded
+            && light.Radius >= 1f
+            && light.Energy > 0f)
+            return true;
+
+        if (depth <= 0)
+            return false;
+
+        var children = Transform(uid).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (Carries(child, depth - 1))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Lowers awareness of every hostile that was not in sight this pass.</summary>
@@ -421,7 +511,7 @@ public sealed partial class MobSensesSystem
     {
         _hearingSample = TimeSpan.MinValue;
         _lit.Clear();
-        _nextSightSweep = _nextSoundSweep = _nextRevealSweep = TimeSpan.Zero;
+        _nextSightSweep = _nextSoundSweep = _nextLitSweep = _nextRevealSweep = TimeSpan.Zero;
         _soundAt.Clear();
         _sight.Clear();
         _revealed.Clear();

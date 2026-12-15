@@ -322,10 +322,18 @@ public sealed partial class HTNSystem : EntitySystem
                 comp.PlanningToken = null;
             }
 
+            // WOLFGATE(Numob) START: a numob in low energy steps its plan less often
+            if (!_wgNumob.Thinks(uid, frameTime, out var wgStep))
+            {
+                count++;
+                continue;
+            }
+            // WOLFGATE END
+
             // WOLFGATE(Traders) START: one broken NPC must not take the whole update loop down with it.
             try
             {
-                Update(comp, frameTime);
+                Update(comp, wgStep); // WOLFGATE(Numob): the time since its last step
             }
             catch (Exception e)
             {
@@ -465,6 +473,10 @@ public sealed partial class HTNSystem : EntitySystem
                 // Operator completed so go to the next one.
                 case HTNOperatorStatus.Finished:
                     ShutdownTask(currentOperator, blackboard, status);
+                    // WOLFGATE(Numob) START: a task whose shutdown ended the plan has none to advance
+                    if (component.Plan == null)
+                        break;
+                    // WOLFGATE END
                     component.Plan.Index++;
 
                     // Plan finished!

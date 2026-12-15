@@ -345,7 +345,9 @@ public sealed partial class MobSquadSystem
         var cap = ent.Comp.MaxSize;
         foreach (var group in _roster.Groups.Values)
         {
+            // A squad that gave up takes nobody in, or a fresh arrival would give up with it at first sight.
             if (group.Key != key
+                || group.Surrendered
                 || cap > 0 && group.Members.Count >= cap
                 || !Near(group, position, ent.Comp.SquadRange))
                 continue;

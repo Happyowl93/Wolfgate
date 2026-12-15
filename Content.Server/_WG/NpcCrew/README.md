@@ -156,6 +156,10 @@ hit from a vessel of another faction counts as an attack, the crew ask (`WGCrewF
 vouches for it as a friend of the ship; the encounter it is fighting in does, by alliance or by whom it has been
 shooting, and a friend's fire is let pass outright.
 
+A damaged ship is repaired with no order (`WGCrewWorkSystem.Standing.cs`, `wg.crew.standing_repair`): a lost tile, a
+destroyed snapshot structure or damage to repairable equipment marks the ship, and its deckhands and engineers take
+repair jobs until nothing is left. A marked ship is looked at 3 s after the first hit and then every 5 s, a crew works
+at most three jobs at once, and a queued work order hands out the jobs instead.
 Repair orders assign deckhands physical work through HTN navigation. Deckhands have a built-in unlimited SRD and
 repair tool, disabled permanently on death; no unlimited item drops. The ship's existing SRD snapshot is preserved,
 or initialized when its first crew member spawns. Repair restores missing snapshot tiles/structures and uses normal
@@ -174,7 +178,8 @@ ship and fills the tank to ten atmospheres from it (`WGCrewEvaSystem.UpdateRefil
 Default crew loadouts include pressure suits, helmets, masks and finite oxygen tanks. Internals connect before
 work and in unsafe air. Below the reserve threshold, crew replace the tank from a reachable loose spare or leave
 work for safe air; once safe they can seek a filled tank on their home ship. Oxygen is not replenished magically.
-Custom loadouts without suitable protection or air cannot start work orders.
+A repair where the worker and the spot are both in breathable air needs no suit. Any other job, and a repair in bad
+air, cannot start for a crewman without suitable protection or air.
 
 Crew Setup also lists active crews and their remaining objectives, refreshing every two seconds. Select a crew
 and build a queue of Hold, GoTo coordinates (repeat for patrol waypoints), Dock, Undock, Loiter or Circle at a grid, Escort,
@@ -560,6 +565,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Components/WGPilotDutyComponent.cs`](Components/WGPilotDutyComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGRadioOperatorComponent.cs`](Components/WGRadioOperatorComponent.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewAtStationsPrecondition.cs`](HTN/WGCrewAtStationsPrecondition.cs)
+- [`Content.Server/_WG/NpcCrew/HTN/WGCrewDutyPrecondition.cs`](HTN/WGCrewDutyPrecondition.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGCrewRedressNodes.cs`](HTN/WGCrewRedressNodes.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGPickConsoleOperator.cs`](HTN/WGPickConsoleOperator.cs)
 - [`Content.Server/_WG/NpcCrew/HTN/WGTakeConsoleOperator.cs`](HTN/WGTakeConsoleOperator.cs)
@@ -624,6 +630,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.cs`](Systems/WGCrewWorkSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Engineer.cs`](Systems/WGCrewWorkSystem.Engineer.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Repair.cs`](Systems/WGCrewWorkSystem.Repair.cs)
+- [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Standing.cs`](Systems/WGCrewWorkSystem.Standing.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGGunnerDutySystem.cs`](Systems/WGGunnerDutySystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGGunnerDutySystem.LineOfFire.cs`](Systems/WGGunnerDutySystem.LineOfFire.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGPilotDutySystem.cs`](Systems/WGPilotDutySystem.cs)
@@ -816,6 +823,7 @@ crew never turns on what it carries, such as the Remade aboard a flesh ship.
   - carry the NPC controlling this burst; public so a gunner can lay part of the guns on a second target.
   - attribute crew bursts without changing the muzzle.
 - [`Content.Server/_Mono/SpaceArtillery/SpaceArtillerySystem.cs`](../../_Mono/SpaceArtillery/SpaceArtillerySystem.cs): notify crew of damaging impacts from other ships.
+- [`Content.Server/NPC/Systems/NPCSteeringSystem.cs`](../../NPC/Systems/NPCSteeringSystem.cs): a mob that cannot move but is where it was going has arrived
 - [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs): a mob someone plays, such as a possessing admin, has no AI to wake
 - [`Content.Server/Shuttles/Systems/ShuttleSystem.Impact.cs`](../../Shuttles/Systems/ShuttleSystem.Impact.cs): crews take a ramming for an attack
 - [`Content.Server/Verbs/VerbSystem.cs`](../../Verbs/VerbSystem.cs): opt-in tracing for missing menu replies after ghosting.

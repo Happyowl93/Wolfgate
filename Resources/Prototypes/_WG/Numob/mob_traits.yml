@@ -10,40 +10,75 @@
     alertMemory: 15
     visionAngle: 240
     calmPlanInterval: 1
-  - type: MobPullBack
   - type: MobLeash
     range: 15
-  - type: MobBark
-    events:
-      Contact:
-        priority: 2
-        emote: Growl
-      Hit:
-        priority: 2
-        emote: Scream
-      Flee:
-        priority: 3
-        emote: Whimper
-  - type: MobHazard
+  includes:
+  - PullsBack
+  - Leashed
+  - AnimalNoises
+  - AvoidsHazards
 
 - type: mobTrait
   id: Humanoid
   layer: Body
   components:
+  - type: MobStatusEffects
+    allow:
+    - Flashed
+    - Stun
+    - KnockedDown
   - type: MobSenses
     safePursuit: true
-    guardTime: 90
     visionAngle: 200
     calmPlanInterval: 1
-  - type: MobPullBack
   - type: MobLeash
     range: 25
     area: true
     margin: 12
     stray: 8
+  includes:
+  - ReadsWeapons
+  - PullsBack
+  - Leashed
+  - KnowsExplosives
+  - SparesWindows
+  - Aims
+  - OpensDoors
+  - HeavyMelee
+  - UsesItems
+  - Searches
+  - IdleLife
+  - Talks
+  - Remembers
+
+- type: mobTrait
+  id: PullsBack
+  layer: Ability
+  components:
+  - type: MobPullBack
+
+- type: mobTrait
+  id: Leashed
+  layer: Ability
+  components:
+  - type: MobLeash
+
+- type: mobTrait
+  id: AvoidsHazards
+  layer: Ability
+  components:
   - type: MobHazard
-    explosives: true
+
+- type: mobTrait
+  id: SparesWindows
+  layer: Ability
+  components:
   - type: MobWindowCare
+
+- type: mobTrait
+  id: Aims
+  layer: Ability
+  components:
   - type: MobAim
     reactionMin: 0.2
     reactionMax: 0.3
@@ -51,13 +86,44 @@
     missStart: 0.5
     missEnd: 0.1
     rampTime: 2
+    hitGap: 0.2
+    firstMiss: true
+
+- type: mobTrait
+  id: OpensDoors
+  layer: Ability
+  components:
   - type: MobDoorUse
+
+- type: mobTrait
+  id: HeavyMelee
+  layer: Ability
+  components:
   - type: MobHeavyAttack
     cooldown: 2.5
-  - type: MobEngageRange
   - type: WGMeleeCombatant
+
+- type: mobTrait
+  id: UsesItems
+  layer: Ability
+  components:
+  - type: MobEngageRange
   - type: MobItemUse
+
+- type: mobTrait
+  id: Searches
+  layer: Ability
+  components:
+  - type: MobSenses
+    guardTime: 90
   - type: MobSearch
+    coverExits: true
+    holdBack: 2
+
+- type: mobTrait
+  id: IdleLife
+  layer: Ability
+  components:
   - type: MobHaunt
     calmTime: 120
     uses:
@@ -91,6 +157,53 @@
       minutes: 6
     - activity: Rest
       minutes: 4
+
+- type: mobTrait
+  id: Dormant
+  layer: Ability
+  components:
+  - type: MobDormant
+    homeRange: 0.5
+
+- type: mobTrait
+  id: MeleeCrowd
+  layer: Ability
+  components:
+  - type: MobSquad
+    melee: true
+    attackSlots: 6
+    closeRange: 2.5
+    slotMin: 3
+    slotMax: 6
+    restMin: 0
+    restMax: 0
+
+- type: mobTrait
+  id: AnimalNoises
+  layer: Ability
+  components:
+  - type: MobBark
+    events:
+      Contact:
+        priority: 2
+        emote: Growl
+      Hit:
+        priority: 2
+        emote: Scream
+      Flee:
+        priority: 3
+        emote: Whimper
+
+- type: mobTrait
+  id: Remembers
+  layer: Ability
+  components:
+  - type: MobMemory
+
+- type: mobTrait
+  id: Talks
+  layer: Ability
+  components:
   - type: Speech
   - type: MobBark
     events:
@@ -155,9 +268,10 @@
   - type: MobLeash
     range: 12
     hard: true
-  - type: MobHazard
-    explosives: true
-  - type: MobDormant
+  includes:
+  - Leashed
+  - KnowsExplosives
+  - Dormant
 
 - type: mobTrait
   id: Undead
@@ -168,31 +282,42 @@
     alertRange: 0
     hearAllies: false
     calmPlanInterval: 1
-  - type: MobLeash
-  - type: MobDormant
-  - type: MobSquad
-    melee: true
-    attackSlots: 3
-    closeRange: 2.5
-    slotMin: 3
-    slotMax: 6
-    restMin: 1
-    restMax: 2
+  includes:
+  - Leashed
+  - Dormant
+  - MeleeCrowd
+  - PressesInMelee
 
-# Tactics: cover, squad turns, flanking, orders and suppression. Flee, regroup, surrender and rout are SoldierMorale,
-# which every Soldier family but Crew lists.
+# Treats, revives and fetches medicine for allies that need it.
 - type: mobTrait
-  id: Soldier
-  layer: Doctrine
+  id: HelpsAllies
+  layer: Ability
   components:
   - type: MobAid
-  - type: MobSenses
-    alertRange: 18
+  includes:
+  - UsesItems
+
+- type: mobTrait
+  id: TakesCover
+  layer: Ability
+  components:
   - type: MobCover
     duckMin: 0.75
     duckMax: 1.5
     duckChance: 0.5
+
+- type: mobTrait
+  id: Flanks
+  layer: Ability
+  components:
   - type: MobFlank
+  includes:
+  - TakesCover
+
+- type: mobTrait
+  id: FightsAsSquad
+  layer: Ability
+  components:
   - type: MobSquad
     attackSlots: 3
     slotMin: 2
@@ -201,18 +326,6 @@
     restMax: 1.5
     orders: true
     electLeader: true
-  - type: MobKeepDistance
-  - type: MobMeleeFootwork
-  # Suppression and the pinned-down Cover state are tactics; flee, regroup and surrender come from SoldierMorale.
-  - type: MobMorale
-    base: 0.6
-    outnumberedPenalty: 0.1
-    damagePenalty: 0.7
-    allyDeathPenalty: 0.3
-    nearMissGain: 0.1
-    damageGain: 0.2
-    regroupBelow: 0
-    fleeBelow: 0
 
 # The Soldier doctrine's morale: it regroups, flees, surrenders, and its squad routs.
 - type: mobTrait
@@ -231,8 +344,132 @@
     electMinSize: 2
 
 - type: mobTrait
+  id: KeepsDistance
+  layer: Ability
+  components:
+  - type: MobKeepDistance
+    distance: 3
+
+- type: mobTrait
+  id: CirclesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+
+- type: mobTrait
+  id: ReadsWeapons
+  layer: Ability
+  components:
+  - type: MobSenses
+    readsWeapons: true
+
+- type: mobTrait
+  id: LungesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+    style: Lunge
+
+- type: mobTrait
+  id: PressesInMelee
+  layer: Ability
+  components:
+  - type: MobMeleeFootwork
+    style: Press
+    walkRange: 3
+
+- type: mobTrait
+  id: FlanksInMelee
+  layer: Tuning
+  components:
+  - type: MobMeleeFootwork
+    flankAllies: true
+
+- type: mobTrait
+  id: Lurks
+  layer: Ability
+  components:
+  - type: MobLurk
+    range: 5
+    notice: 12
+    patience: 20
+    maxAllies: 0
+
+- type: mobTrait
+  id: Ambusher
+  layer: Ability
+  includes:
+  - Lurks
+  components:
+  - type: MobLurk
+    group: true
+    groupRange: 15
+    zone: 6
+    minInReach: 2
+    blockShare: 0.34
+    blockTime: 12
+
+- type: mobTrait
+  id: HiveRegroups
+  layer: Tuning
+  components:
+  - type: MobHive
+    ambushTime: 180
+
+- type: mobTrait
+  id: Cunning
+  layer: Ability
+  includes:
+  - Searches
+  - OpensDoors
+  - Ambusher
+  - HiveRegroups
+  components:
+  - type: MobSenses
+    hurtWeight: 0.3
+    isolatedWeight: 0.3
+  - type: MobLurk
+    letPass: true
+
+- type: mobTrait
+  id: HuntsInPack
+  layer: Ability
+  components:
+  - type: MobPack
+  - type: MobHerd
+
+# Tactics: cover, squad turns, flanking, orders and suppression. Flee, regroup, surrender and rout are SoldierMorale,
+# which every Soldier family but Crew lists.
+- type: mobTrait
+  id: Soldier
+  layer: Doctrine
+  includes:
+  - HelpsAllies
+  - Flanks
+  - FightsAsSquad
+  - KeepsDistance
+  - CirclesInMelee
+  components:
+  - type: MobAid
+    throws: true
+  - type: MobSenses
+    alertRange: 18
+  # Suppression and the pinned-down Cover state are tactics; flee, regroup and surrender come from SoldierMorale.
+  - type: MobMorale
+    base: 0.6
+    outnumberedPenalty: 0.1
+    damagePenalty: 0.7
+    allyDeathPenalty: 0.3
+    nearMissGain: 0.1
+    damageGain: 0.2
+    regroupBelow: 0
+    fleeBelow: 0
+
+- type: mobTrait
   id: Fanatic
   layer: Doctrine
+  includes:
+  - CirclesInMelee
   components:
   - type: MobSenses
     alertRange: 20
@@ -247,13 +484,17 @@
     burstMax: 8
     pauseMin: 0.2
     pauseMax: 0.6
-  - type: MobMeleeFootwork
 
 - type: mobTrait
   id: Raider
   layer: Doctrine
+  includes:
+  - HelpsAllies
+  - Flanks
+  - FightsAsSquad
+  - KeepsDistance
+  - CirclesInMelee
   components:
-  - type: MobAid
   - type: MobMorale
     base: 0.55
     allyBonus: 0.15
@@ -278,23 +519,18 @@
     cooldownMax: 6
   - type: MobSquad
     attackSlots: 4
-    slotMin: 2
-    slotMax: 4
-    restMin: 0.5
-    restMax: 1.5
-    orders: true
     advancers: 3
-    electLeader: true
     leaderTrait: ElectedLeader
     succession: 20
     electMinSize: 2
   - type: MobKeepDistance
     distance: 2
-  - type: MobMeleeFootwork
 
 - type: mobTrait
   id: Predator
   layer: Doctrine
+  includes:
+  - CirclesInMelee
   components:
   - type: MobMorale
     base: 0.6
@@ -308,13 +544,18 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     lungeMin: 0.2
     lungeMax: 0.8
 
 - type: mobTrait
   id: Hive
   layer: Doctrine
+  includes:
+  - ReadsWeapons
+  - CirclesInMelee
+  - FlanksInMelee
+  - Lurks
   components:
   - type: MobSenses
     alertMode: Callout
@@ -330,13 +571,15 @@
     fleeMax: 5
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     flinchChance: 0.3
-  - type: MobLurk
 
 - type: mobTrait
   id: Pack
   layer: Doctrine
+  includes:
+  - CirclesInMelee
+  - HuntsInPack
   components:
   - type: MobMorale
     base: 0.45
@@ -349,11 +592,9 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     lungeMin: 0.6
     lungeMax: 2
-  - type: MobPack
-  - type: MobHerd
 
 # What a wary mob fears, for traits to build on (parent). Monsters: hostile mobs, xenos, dragons, zombies and the like.
 - type: mobTrait
@@ -377,6 +618,7 @@
   layer: Doctrine
   components:
   - type: MobWary
+    fightsOnlyAttacker: true
     fears:
     - NanoTrasen
     - Syndicate
@@ -430,6 +672,8 @@
   id: Territorial
   parent: WGFearsEveryone
   layer: Doctrine
+  includes:
+  - CirclesInMelee
   components:
   - type: MobWary
     reaction: Fight
@@ -450,14 +694,14 @@
     fleeMax: 60
     rallyTime: 10
   - type: MobMeleeFootwork
-    style: Lunge
+    style: Circle
     standoff: 1.2
     retreatTime: 0.4
     flinchChance: 0.2
 
 - type: mobTrait
   id: Suicidal
-  layer: Doctrine
+  layer: Ability
   components:
   - type: MobWindowCare
     enabled: false
@@ -475,8 +719,16 @@
       - Meat
 
 - type: mobTrait
+  id: Patrols
+  layer: Ability
+  components:
+  - type: MobPatrol
+
+- type: mobTrait
   id: KnowsExplosives
   layer: Ability
+  includes:
+  - AvoidsHazards
   components:
   - type: MobHazard
     explosives: true
@@ -666,6 +918,9 @@
   layer: Ability
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.1
+    guardBreakChance: 0.25
+    backstabChance: 0.25
     reactMin: 0.45
     reactMax: 0.8
     guard: 3
@@ -677,8 +932,13 @@
 - type: mobTrait
   id: MeleeTrained
   layer: Ability
+  includes:
+  - FlanksInMelee
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.3
+    guardBreakChance: 0.4
+    backstabChance: 0.5
     guard: 2
     parry: 0.5
     stepBack: 1.5
@@ -690,8 +950,13 @@
 - type: mobTrait
   id: MeleeDuelist
   layer: Ability
+  includes:
+  - FlanksInMelee
   components:
   - type: MobMeleeReact
+    itemPunishChance: 0.3
+    guardBreakChance: 0.6
+    backstabChance: 0.7
     reactMin: 0.2
     reactMax: 0.4
     guard: 1
@@ -722,6 +987,36 @@
     homeScale: 0
 
 - type: mobTrait
+  id: Merciful
+  layer: Ability
+  components:
+  - type: MobMercy
+  includes:
+  - HelpsAllies
+
+- type: mobTrait
+  id: Arrests
+  layer: Tuning
+  components:
+  - type: MobMercy
+    arrest: true
+  - type: MobInventory
+    extraSupplies:
+    - id: Handcuffs
+      amount: 2
+  includes:
+  - Merciful
+
+- type: mobTrait
+  id: Disarms
+  layer: Tuning
+  components:
+  - type: MobMercy
+    disarm: true
+  includes:
+  - Merciful
+
+- type: mobTrait
   id: Medic
   layer: Tuning
   components:
@@ -735,7 +1030,10 @@
 
 - type: mobTrait
   id: SoldierBarks
-  layer: Tuning
+  layer: Ability
+  includes:
+  - Talks
+  - OwnVoice
   components:
   - type: MobBark
     sets:
@@ -743,11 +1041,19 @@
     idleMax: 120
     voicePitchMin: 0.75
     voicePitchMax: 1.1
+
+- type: mobTrait
+  id: OwnVoice
+  layer: Tuning
+  components:
   - type: SpeechVoice
 
 - type: mobTrait
   id: PunkBarks
-  layer: Tuning
+  layer: Ability
+  includes:
+  - Talks
+  - OwnVoice
   components:
   - type: MobBark
     sets:
@@ -756,7 +1062,6 @@
     idleMax: 90
     voicePitchMin: 0.9
     voicePitchMax: 1.3
-  - type: SpeechVoice
 
 - type: mobTrait
   id: Radio
@@ -764,6 +1069,24 @@
   components:
   - type: MobComms
     kind: Radio
+
+- type: mobTrait
+  id: Eva
+  layer: Ability
+  components:
+  - type: MobEva
+  - type: MobEvaGear
+    dressOnBadAir: true
+    dressOnHostileAway: true
+    awayRange: 40
+    keeps: [ Magboots ]
+    afterSuit: [ Helmet, Tank, Magboots, Jetpack ]
+    searchCooldown: 5
+    gearRefresh: 20
+    claimTime: 30
+    toggleInterval: 1
+    returnGear: true
+    returnDelay: 60
 
 - type: mobTrait
   id: Hivemind
@@ -780,6 +1103,8 @@
     coverAbove: 0
     canSurrender: false
     fleeMax: 600
+  includes:
+  - Remembers
 
 - type: mobTrait
   id: HiveStrike

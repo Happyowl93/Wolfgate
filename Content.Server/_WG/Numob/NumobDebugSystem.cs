@@ -33,7 +33,9 @@ public sealed partial class NumobDebugSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private MobAimSystem _aim = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
+    [Dependency] private MobMemorySystem _memory = default!;
     [Dependency] private MobMoraleSystem _moraleSystem = default!;
+    [Dependency] private Content.Shared.Mobs.Systems.MobStateSystem _mobState = default!;
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSquadSystem _squadSystem = default!;
@@ -44,11 +46,15 @@ public sealed partial class NumobDebugSystem : EntitySystem
 
     private const float Range = 20f;
     private const int Lines = 5;
+    private const int TraitsPerLine = 4;
     private const int WatchRecords = 8;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan ReportShown = TimeSpan.FromSeconds(3);
 
     private readonly HashSet<ICommonSession> _subscribers = new();
+
+    /// <summary>The mob each subscriber has its cursor on.</summary>
+    private readonly Dictionary<ICommonSession, NetEntity?> _detail = new();
     private readonly List<ICommonSession> _dropped = new();
     private readonly HashSet<Entity<NumobComponent>> _mobs = new();
     private readonly StringBuilder _text = new();
@@ -79,9 +85,15 @@ public sealed partial class NumobDebugSystem : EntitySystem
     private void OnRequest(RequestNumobDebugMessage msg, EntitySessionEventArgs args)
     {
         if (msg.Enabled && _admin.HasAdminFlag(args.SenderSession, AdminFlags.Debug))
+        {
             _subscribers.Add(args.SenderSession);
+            _detail[args.SenderSession] = msg.Detail;
+        }
         else
+        {
             _subscribers.Remove(args.SenderSession);
+            _detail.Remove(args.SenderSession);
+        }
     }
 
     public override void Update(float frameTime)
@@ -116,9 +128,18 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 _mobs.Clear();
                 _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(attached), Range, _mobs);
 
+                var wanted = _detail.GetValueOrDefault(session);
                 foreach (var mob in _mobs)
                 {
-                    message.Text[GetNetEntity(mob)] = Describe(mob);
+                    // A dead mob has lost its traits and decides nothing.
+                    if (_mobState.IsDead(mob))
+                        continue;
+
+                    var net = GetNetEntity(mob);
+                    var (brief, detail) = Describe(mob, net == wanted);
+                    message.Text[net] = brief;
+                    if (net == wanted)
+                        message.Detail[net] = detail;
                 }
             }
 
@@ -128,6 +149,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
         foreach (var session in _dropped)
         {
             _subscribers.Remove(session);
+            _detail.Remove(session);
         }
 
         _dropped.Clear();
@@ -136,12 +158,18 @@ public sealed partial class NumobDebugSystem : EntitySystem
     /// <summary>Builds the readout for one mob, with its last <paramref name="logLines"/> decisions.</summary>
     public string Describe(Entity<NumobComponent> mob, int logLines = Lines)
     {
+        var (brief, rest) = Describe(mob, true, logLines);
+        return rest.Length > 0 ? brief + "\n" + rest : brief;
+    }
+
+    /// <summary>
+    /// Builds the readout for one mob: a short part with its family, state, task and target, and the rest.
+    /// </summary>
+    private (string Short, string Detail) Describe(Entity<NumobComponent> mob, bool detail, int logLines = Lines)
+    {
         var ai = mob.Comp;
         _text.Clear();
         _text.Append(ai.ActiveFamily?.Id ?? "-");
-
-        if (ai.ActiveTraits.Count > 0)
-            _text.Append("  ").AppendJoin('+', ai.ActiveTraits);
 
         var state = false;
 
@@ -202,16 +230,27 @@ public sealed partial class NumobDebugSystem : EntitySystem
         else if (CompOrNull<MobWorkerComponent>(mob)?.Post is { } post && Exists(post))
             AppendLine(Loc.GetString("numob-debug-post", ("post", Name(post))));
 
-        if (TryComp<MobSensesComponent>(mob, out var senses))
+        TryComp<MobSensesComponent>(mob, out var senses);
+        if (senses?.Hostile is { } hostile && Exists(hostile))
         {
-            if (senses.Hostile is { } hostile && Exists(hostile))
-            {
-                var seen = senses.HostileVisible ? "numob-debug-target-seen" : "numob-debug-target-hidden";
-                AppendLine(Loc.GetString(seen,
-                    ("name", Name(hostile)),
-                    ("distance", senses.HostileDistance.ToString("F1"))));
-            }
+            var seen = senses.HostileVisible ? "numob-debug-target-seen" : "numob-debug-target-hidden";
+            AppendLine(Loc.GetString(seen,
+                ("name", Name(hostile)),
+                ("distance", senses.HostileDistance.ToString("F1"))));
+        }
 
+        var brief = _text.ToString();
+        if (!detail)
+            return (brief, string.Empty);
+
+        _text.Clear();
+        for (var i = 0; i < ai.ActiveTraits.Count; i++)
+        {
+            _text.Append(i == 0 ? string.Empty : i % TraitsPerLine == 0 ? "\n" : "+").Append(ai.ActiveTraits[i].Id);
+        }
+
+        if (senses != null)
+        {
             if (TryComp<MobHiveComponent>(mob, out var body) && _hive.TryGetHive(mob, out var hive))
             {
                 var task = body.Withdrawing ? "numob-debug-hive-withdrawing"
@@ -249,6 +288,14 @@ public sealed partial class NumobDebugSystem : EntitySystem
             if (now < senses.TenseUntil)
                 AppendLine(Loc.GetString("numob-debug-tense",
                     ("seconds", (senses.TenseUntil - now).TotalSeconds.ToString("F0"))));
+
+            if (TryComp<MobMemoryComponent>(mob, out var memory)
+                && _memory.GetPhase((mob, memory)) is var phase and not MobAlertPhase.Calm)
+            {
+                AppendLine(Loc.GetString("numob-debug-phase",
+                    ("phase", phase.ToString()),
+                    ("seconds", (memory.PhaseUntil - now).TotalSeconds.ToString("F0"))));
+            }
 
             if (senses.Awareness.Count > 0)
             {
@@ -321,7 +368,13 @@ public sealed partial class NumobDebugSystem : EntitySystem
         if (_squadSystem.GetOrder(mob) is var order and not MobSquadOrderKind.None)
             AppendLine(Loc.GetString("numob-debug-order", ("kind", order.ToString())));
 
-        for (var i = 1; i <= Math.Min(logLines, ai.Log.Length); i++)
+        if (TryComp<MobMercyComponent>(mob, out var mercy) && (mercy.Foe != null || mercy.Taken.Count > 0))
+        {
+            AppendLine(Loc.GetString("numob-debug-mercy",
+                ("name", mercy.Foe is { } foe && Exists(foe) ? Name(foe) : "-"),
+                ("taken", mercy.Taken.Count)));
+        }
+
         if (TryComp<MobAreaComponent>(mob, out var area))
         {
             AppendLine(Loc.GetString("numob-debug-area",
@@ -331,7 +384,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
                 ("top", area.Box.Top.ToString("F0"))));
         }
 
-        for (var i = 1; i <= Lines; i++)
+        for (var i = 1; i <= Math.Min(logLines, ai.Log.Length); i++)
         {
             var decision = ai.Log[(ai.LogNext - i + ai.Log.Length) % ai.Log.Length];
             if (decision.Kind == null)
@@ -341,7 +394,7 @@ public sealed partial class NumobDebugSystem : EntitySystem
             _text.Append('\n').Append($"{decision.Kind,-15}{decision.Score,6:F2}{age,7:F1}s");
         }
 
-        return _text.ToString();
+        return (brief, _text.ToString());
     }
 
     /// <summary>

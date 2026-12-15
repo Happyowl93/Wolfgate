@@ -89,6 +89,8 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
         }
 
         var flags = Pathfinding.GetFlags(blackboard);
+        var tried = 0;
+        var pathed = 0;
 
         foreach (var degrees in Angles)
         {
@@ -105,14 +107,17 @@ public sealed partial class MobPickBoltOperator : MobPointOperator
                 if (cancelToken.IsCancellationRequested)
                     return (false, null);
 
-                if (path.Result == PathResult.Path
-                    && path.Path.Count > 0
-                    && !Senses.PathApproaches(path, threat, distance - 1.5f)
-                    && Tactics.Safe(owner, path, target))
+                tried++;
+                if (path.Result != PathResult.Path || path.Path.Count == 0)
+                    continue;
+
+                pathed++;
+                if (!Senses.PathApproaches(path, threat, distance - 1.5f) && Tactics.Safe(owner, path, target))
                     return Result(path, target);
             }
         }
 
+        Ai.Log(owner, MobDecisionKind.NoBolt, threat, tried * 100 + pathed);
         HoldRetry(owner, FailCooldown);
         return (false, null);
     }

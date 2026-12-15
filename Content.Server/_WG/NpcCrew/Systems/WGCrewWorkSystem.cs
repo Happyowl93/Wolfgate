@@ -168,6 +168,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     public override void Initialize()
     {
         base.Initialize();
+        InitializeStanding();
         SubscribeLocalEvent<WGCrewComponent, PlayerAttachedEvent>((Entity<WGCrewComponent> ent, ref PlayerAttachedEvent _) => CancelWorker(ent));
         SubscribeLocalEvent<WGCrewComponent, MobTraitsRemovedEvent>((Entity<WGCrewComponent> ent, ref MobTraitsRemovedEvent _) => CancelWorker(ent));
         SubscribeLocalEvent<WGCrewComponent, MobStandDownEvent>((Entity<WGCrewComponent> ent, ref MobStandDownEvent _) => CancelWorker(ent));
@@ -180,6 +181,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             _lootCandidates.Clear();
             _timer = 0;
             _phased = false;
+            _standing.Clear();
+            _damaged.Clear();
         });
     }
 
@@ -231,6 +234,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return;
         _timer = 0;
         TendPower();
+        UpdateStanding();
         foreach (var (worker, job) in _jobs.ToArray())
         {
             if (KeepAssignment(worker, job) && Validate(worker, job))
@@ -346,7 +350,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                     blocked = true;
                     continue;
                 }
-                if (!ready)
+                if (!ready && !SafeToMend(mob, at))
                     return "no-eva";
                 return Assign(mob, new Job(grid, group, kind, grid, home, null, _timing.CurTime) { SrdCoordinates = at }) ? "working" : "work-blocked";
             }
@@ -367,7 +371,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                     noTool = true;
                     continue;
                 }
-                if (!ready)
+                if (!ready && !SafeToMend(mob, xform.Coordinates))
                     return "no-eva";
                 return Assign(mob, new Job(grid, group, kind, target, home, tool, _timing.CurTime)) ? "working" : "work-blocked";
             }
@@ -635,7 +639,23 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// <summary>Whether the job's leg takes the worker out of breathable air: cargo carried home through good air does not.</summary>
     private bool NeedsEva(EntityUid mob, Job job)
     {
-        return job.Kind != WGCrewObjectiveKind.Loot && job.Deliver == null && !(job.Returning && InSafeAir(mob));
+        if (job.Kind == WGCrewObjectiveKind.Loot || job.Deliver != null || job.Returning && InSafeAir(mob))
+            return false;
+        if (job.Kind != WGCrewObjectiveKind.Repair)
+            return true;
+        if (job.SrdCoordinates is { } at)
+            return !SafeToMend(mob, at);
+        return TerminatingOrDeleted(job.Target) || !SafeToMend(mob, Transform(job.Target).Coordinates);
+    }
+
+    /// <summary>Whether a repair needs no suit: the worker and the spot he mends are both in air he can breathe.</summary>
+    private bool SafeToMend(EntityUid mob, EntityCoordinates at)
+    {
+        if (_mobEva.IsImmune(mob))
+            return true;
+        return _mobEva.InBreathableAir(mob, 0.1f) && at.EntityId is { Valid: true } grid
+            && TryComp<MapGridComponent>(grid, out var map)
+            && _mobEva.BreathableAt(mob, grid, _maps.TileIndicesFor(grid, map, at), 0.1f);
     }
 
     /// <summary>Close invalid assignments before counting workers or checking their progress.</summary>
@@ -770,7 +790,15 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     public bool Rebuild(EntityUid mob)
     {
         if (Ready(mob, WGCrewWorkStage.Rebuild) is not { SrdCoordinates: { } at } job)
+        {
+            // Beside the spot with something between him and it: no step from here rebuilds it, so it is skipped.
+            if (Stage(mob) == WGCrewWorkStage.Rebuild && _jobs.TryGetValue(mob, out var blocked)
+                && LegDestination(mob, out var leg) && _navigation.Waypoint(mob, leg, Reach).Equals(leg)
+                && _transform.InRange(Transform(mob).Coordinates, leg, Reach))
+                Fail(blocked, true);
+
             return true;
+        }
 
         if (_timing.CurTime >= job.NextUse)
         {

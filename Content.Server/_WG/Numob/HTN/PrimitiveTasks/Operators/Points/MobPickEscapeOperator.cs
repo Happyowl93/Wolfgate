@@ -15,6 +15,10 @@ public sealed partial class MobPickEscapeOperator : MobPointOperator
     [DataField]
     public int Samples;
 
+    /// <summary>How far past the move's arrival range the picked tile has to lie.</summary>
+    [DataField]
+    public float EscapeMargin = 0.5f;
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
@@ -30,7 +34,9 @@ public sealed partial class MobPickEscapeOperator : MobPointOperator
         var xform = EntManager.GetComponent<TransformComponent>(owner);
         var flags = Pathfinding.GetFlags(blackboard);
         var tries = 0;
-        foreach (var target in _hazard.SafeTiles((owner, hazard), Pathfinding))
+        // A tile inside the move's arrival range would count as reached without a step taken.
+        var reach = blackboard.GetValueOrDefault<float>(MoveRangeKey, EntManager) + EscapeMargin;
+        foreach (var target in _hazard.SafeTiles((owner, hazard), Pathfinding, reach))
         {
             if (++tries > Samples)
                 break;
@@ -47,6 +53,8 @@ public sealed partial class MobPickEscapeOperator : MobPointOperator
             return Result(path, target);
         }
 
+        // Penned in or with nowhere safe in reach: the next look waits, so it is not repeated every plan.
+        HoldRetry(owner, hazard.EscapeRetry);
         Ai.Log(owner, MobDecisionKind.EscapeFail, TransformSystem.GetMapCoordinates(owner, xform));
         return (false, null);
     }

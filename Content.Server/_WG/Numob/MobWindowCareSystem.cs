@@ -4,6 +4,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Destructible;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Atmos;
+using Content.Shared._Crescent.ShipShields;
 using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
@@ -35,10 +36,13 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     private readonly List<RayCastResults> _rayHits = new();
     private readonly HashSet<Entity<AirtightComponent>> _nearby = new();
 
-    /// <summary>Whether the mob minds venting windows right now: it has window care and isn't under attack.</summary>
+    /// <summary>
+    /// Whether the mob minds venting windows right now: it has window care, isn't under attack and doesn't stand in
+    /// vacuum already.
+    /// </summary>
     public bool Cares(EntityUid uid, MobWindowCareComponent? care = null)
     {
-        if (!Resolve(uid, ref care, false) || !care.Enabled)
+        if (!Resolve(uid, ref care, false) || !care.Enabled || !care.CaresInVacuum && InVacuum(uid))
             return false;
 
         return _morale.GetSuppression(uid) <= care.Suppression
@@ -48,7 +52,10 @@ public sealed partial class MobWindowCareSystem : EntitySystem
     /// <summary>Whether a caring mob leaves the obstacle whole, marking its hostile unreachable for a while.</summary>
     public bool SparesObstacle(EntityUid uid, EntityUid obstacle)
     {
-        if (!TryComp<MobWindowCareComponent>(uid, out var care) || !care.Enabled || !IsVentingWindow(obstacle))
+        if (!TryComp<MobWindowCareComponent>(uid, out var care)
+            || !care.Enabled
+            || !care.CaresInVacuum && InVacuum(uid)
+            || !IsVentingWindow(obstacle))
             return false;
 
         if (TryComp<MobSensesComponent>(uid, out var senses) && senses.Hostile is { } hostile)
@@ -156,13 +163,26 @@ public sealed partial class MobWindowCareSystem : EntitySystem
         foreach (var hit in _rayHits)
         {
             if (HasComp<MobStateComponent>(hit.HitEntity)
-                || TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+                || TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active
+                || HasComp<ShipShieldComponent>(hit.HitEntity))
                 continue;
 
             return IsVentingWindow(hit.HitEntity);
         }
 
         return false;
+    }
+
+    /// <summary>Whether the mob stands off any grid or on a tile with near vacuum.</summary>
+    private bool InVacuum(EntityUid uid)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid)
+            return true;
+
+        var tile = _transform.GetGridTilePositionOrDefault((uid, xform));
+        return _atmos.GetTileMixture(grid, xform.MapUid, tile) is not { } mixture
+            || mixture.Pressure < Atmospherics.HazardLowPressure;
     }
 
     /// <summary>Whether the entity is breakable airtight glass with air on one side and vacuum on another.</summary>

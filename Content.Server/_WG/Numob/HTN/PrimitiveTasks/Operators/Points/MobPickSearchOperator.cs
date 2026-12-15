@@ -78,7 +78,7 @@ public sealed partial class MobPickSearchOperator : MobPointOperator
                 }
             }
 
-            if (!Ai.IsInsideLeash(owner, state.Grid, point))
+            if (!Ai.IsInsideLeash(owner, state.Grid, point, true))
                 continue;
 
             if (cover != null)

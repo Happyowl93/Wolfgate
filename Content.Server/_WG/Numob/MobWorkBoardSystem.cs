@@ -139,6 +139,7 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
     [Dependency] private MobCommandSystem _commands = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private MobBarkSystem _bark = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -420,8 +421,9 @@ public sealed partial class MobWorkBoardSystem : EntitySystem, IMobJob
         post.Comp.Completed++;
         post.Comp.LastWorker = worker;
         Release(worker);
-        if (post.Comp.Emote is { } emote)
-            _chat.TrySendInGameICMessage(worker, Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal);
+        if (post.Comp.Emote is { } emote && _bark.PlayerNear(worker))
+            _chat.TrySendInGameICMessage(worker, Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal,
+                hideLog: true);
 
         var ev = new MobWorkCompletedEvent(worker);
         RaiseLocalEvent(post, ref ev);

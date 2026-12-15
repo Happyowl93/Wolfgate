@@ -30,6 +30,9 @@ public abstract partial class MobPointOperator : MobOperator
     protected const string DockDirectKey = NumobBlackboard.DirectMoveTarget;
     internal const string RouteKey = "MobDockRoute";
 
+    /// <summary>The blackboard key the stock move task reads its arrival range from.</summary>
+    protected const string MoveRangeKey = "MovementRange";
+
     /// <summary>Blackboard key the picked point goes in.</summary>
     [DataField]
     public string TargetKey = NumobBlackboard.TacticalCoordinates;
@@ -47,6 +50,12 @@ public abstract partial class MobPointOperator : MobOperator
         Pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
         TransformSystem = sysManager.GetEntitySystem<SharedTransformSystem>();
         Navigation = sysManager.GetEntitySystem<MobNavigationSystem>();
+    }
+
+    /// <summary>A mob that cannot move plans no walk. It can still turn.</summary>
+    protected override bool MayPlan(EntityUid owner)
+    {
+        return Ai.CanWalk(owner);
     }
 
     public override void Startup(NPCBlackboard blackboard)
@@ -117,6 +126,16 @@ public abstract partial class MobPointOperator : MobOperator
         var home = EntManager.GetComponent<MobLeashComponent>(owner).Home;
         if (!home.IsValid(EntManager))
             return (false, null);
+
+        // No path leads home from open space, so a mob that can fly goes straight at it.
+        if (EntManager.GetComponent<TransformComponent>(owner).GridUid == null && Ai.CanMoveInSpace(owner))
+        {
+            return (true, new Dictionary<string, object>
+            {
+                { TargetKey, home },
+                { DockDirectKey, true },
+            });
+        }
 
         var leg = Navigation.PlanLeg(owner, home, WaypointReach, out var route);
         if (route is { } crossing)

@@ -14,6 +14,7 @@ public sealed partial class MobFindLootOperator : MobOperator
 {
     [Dependency] private IEntityManager _entManager = default!;
     private MobItemUseSystem _items = default!;
+    private MobLootSystem _loot = default!;
     private NumobSystem _ai = default!;
     private PathfindingSystem _pathfinding = default!;
 
@@ -35,6 +36,16 @@ public sealed partial class MobFindLootOperator : MobOperator
         _items = sysManager.GetEntitySystem<MobItemUseSystem>();
         _ai = sysManager.GetEntitySystem<NumobSystem>();
         _pathfinding = sysManager.GetEntitySystem<PathfindingSystem>();
+        _loot = sysManager.GetEntitySystem<MobLootSystem>();
+    }
+
+    public override void Startup(NPCBlackboard blackboard)
+    {
+        base.Startup(blackboard);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (blackboard.TryGetValue<EntityUid>(Key, out var target, _entManager)
+            && _entManager.TryGetComponent<MobLootComponent>(owner, out var loot))
+            _loot.NoteSeek((owner, loot), target);
     }
 
     protected override async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanMob(NPCBlackboard blackboard,
@@ -43,7 +54,8 @@ public sealed partial class MobFindLootOperator : MobOperator
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!_entManager.TryGetComponent<MobLootComponent>(owner, out var loot)
             || (loot.Body ?? loot.Item) is not { } target
-            || !_entManager.EntityExists(target))
+            || !_entManager.EntityExists(target)
+            || _loot.InSeekGap(loot, target))
             return (false, null);
 
         var spot = _items.TakeSpot(target);

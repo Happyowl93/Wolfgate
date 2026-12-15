@@ -36,6 +36,13 @@ public sealed partial class MobPickAdvanceOperator : MobPointOperator
 
         var target = senses.HostilePosition;
         var xform = EntManager.GetComponent<TransformComponent>(owner);
+        // Already where the hostile was last known: a move there ends at once and would be planned again and again.
+        var own = TransformSystem.GetMapCoordinates(owner, xform);
+        if (own.MapId == position.MapId
+            && (position.Position - own.Position).Length()
+            <= blackboard.GetValueOrDefault<float>(MoveRangeKey, EntManager))
+            return (false, null);
+
         if (Ai.CanMoveInSpace(owner) && (xform.GridUid is not { } ownGrid || TransformSystem.GetGrid(target) != ownGrid))
         {
             Senses.ReportAdvancePath(owner, hostile, target, senses.HostileVisible, true);

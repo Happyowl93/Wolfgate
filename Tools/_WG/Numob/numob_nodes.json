@@ -72,6 +72,9 @@
     "MedibotInjectRange",
     "MeleeMissChance",
     "MeleeRange",
+    "MercyCoordinates",
+    "MercyDoAfter",
+    "MercyTarget",
     "MinimumIdleTime",
     "MobJobFilter",
     "MobJobGoalJob",
@@ -111,6 +114,7 @@
     "TakeWait",
     "Target",
     "TargetCoordinates",
+    "ThrowAlly",
     "UtilityTarget",
     "VendItem",
     "Vendor",
@@ -281,6 +285,7 @@
     "WGCrewWorkCompound",
     "WGGrazeCompound",
     "WGIntentCompound",
+    "WGNumobAidCompound",
     "WGNumobAirErrandCompound",
     "WGNumobApproachCompound",
     "WGNumobBeforeMeleeCompound",
@@ -300,14 +305,17 @@
     "WGNumobDutyCompound",
     "WGNumobEscapeHazardCompound",
     "WGNumobFallBackCompound",
+    "WGNumobFetchGearCompound",
     "WGNumobFightCompound",
     "WGNumobFindGunCompound",
     "WGNumobFindMeleeCompound",
     "WGNumobFleeCompound",
+    "WGNumobGearCompound",
     "WGNumobGlanceCompound",
     "WGNumobGoHomeCompound",
     "WGNumobGrenadeCompound",
     "WGNumobGuardCompound",
+    "WGNumobHabitsCompound",
     "WGNumobHazardCompound",
     "WGNumobHealCompound",
     "WGNumobHideCompound",
@@ -328,6 +336,7 @@
     "WGNumobMeleeAttackCompound",
     "WGNumobMeleeCombatCompound",
     "WGNumobMeleeFootworkCompound",
+    "WGNumobMercyCompound",
     "WGNumobMoveNoFightCompound",
     "WGNumobNeedsCompound",
     "WGNumobOpeningCompound",
@@ -359,6 +368,7 @@
     "WGNumobSurvivalCompound",
     "WGNumobSwingCompound",
     "WGNumobTakeFoundCompound",
+    "WGNumobThrowAidCompound",
     "WGNumobWaitCompound",
     "WGNumobWaryCompound",
     "WGNumobWaryWatchCompound",
@@ -1271,6 +1281,16 @@
         "MobPatrol"
       ]
     },
+    "MobBlockPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobBlockPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobLurk"
+      ]
+    },
     "MobChancePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobChancePrecondition",
@@ -1412,6 +1432,14 @@
         "MobWary"
       ]
     },
+    "MobCrewHuntsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobCrewHuntsPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": []
+    },
     "MobDisposeMealOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobDisposeMealOperator",
@@ -1483,6 +1511,231 @@
       "fields": [],
       "keys": [],
       "requires": []
+    },
+    "MobEquipOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobEquipOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobEvaGear"
+      ]
+    },
+    "MobEvaGearPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobEvaGearPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "away",
+          "member": "Away",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "air",
+          "member": "Air",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "adrift",
+          "member": "Adrift",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobEvaGear"
+      ],
+      "requiresWhen": [
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": false,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": true,
+            "adrift": false
+          },
+          "requires": [
+            "MobEvaGear"
+          ]
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": false,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": false,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": false,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": false,
+            "away": true,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        },
+        {
+          "when": {
+            "return": true,
+            "away": true,
+            "air": true,
+            "adrift": true
+          },
+          "requires": []
+        }
+      ]
     },
     "MobFaceOperator": {
       "kind": "operator",
@@ -1935,6 +2188,44 @@
       ],
       "requires": []
     },
+    "MobFindEvaOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindEvaOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "return",
+          "member": "Return",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobEvaGear"
+      ]
+    },
     "MobFindItemOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindItemOperator",
@@ -2296,6 +2587,64 @@
         "MobLoot"
       ]
     },
+    "MobFindMercyOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindMercyOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "stash",
+          "member": "Stash",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        },
+        {
+          "name": "targetCoordinatesKey",
+          "member": "TargetCoordinatesKey",
+          "type": "string",
+          "default": "MercyCoordinates"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        },
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "targetCoordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobMercy"
+      ]
+    },
     "MobFindPlaceOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindPlaceOperator",
@@ -2515,6 +2864,48 @@
         }
       ],
       "requires": []
+    },
+    "MobFindThrowAidOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindThrowAidOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "ItemCoordinates"
+        },
+        {
+          "name": "allyKey",
+          "member": "AllyKey",
+          "type": "string",
+          "default": "ThrowAlly"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        },
+        {
+          "field": "allyKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
     },
     "MobFindVendorOperator": {
       "kind": "operator",
@@ -2758,7 +3149,24 @@
             "PullBackStay",
             "PullBackReturn",
             "LeaderElected",
-            "Aid"
+            "Aid",
+            "CoverExit",
+            "Block",
+            "KnownAgain",
+            "MeleeItemPunish",
+            "MeleeGuardBreak",
+            "MeleeBackstab",
+            "CoverExitNoRoute",
+            "Blinded",
+            "AidCall",
+            "BlockHold",
+            "BlastDrop",
+            "Mercy",
+            "MercyBroken",
+            "Disarm",
+            "Cuff",
+            "Stash",
+            "NoBolt"
           ],
           "default": "None"
         },
@@ -3441,6 +3849,29 @@
       "keys": [],
       "requires": []
     },
+    "MobMercyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMercyPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "cuffs",
+          "member": "Cuffs",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "stash",
+          "member": "Stash",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "MobMercy"
+      ]
+    },
     "MobMoralePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobMoralePrecondition",
@@ -3688,6 +4119,23 @@
         "MobSenses"
       ]
     },
+    "MobOriginalRootPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobOriginalRootPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "roots",
+          "member": "Roots",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        }
+      ],
+      "keys": [],
+      "requires": []
+    },
     "MobOverwatchOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobOverwatchOperator",
@@ -3799,6 +4247,38 @@
         "MobCover",
         "MobFlank",
         "MobSenses"
+      ]
+    },
+    "MobPickBlockOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickBlockOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobLurk"
       ]
     },
     "MobPickBoltOperator": {
@@ -3938,6 +4418,48 @@
       ],
       "requires": []
     },
+    "MobPickCoverExitOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCoverExitOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "rotateKey",
+          "member": "RotateKey",
+          "type": "string",
+          "default": "RotateTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        },
+        {
+          "field": "rotateKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobSearch"
+      ]
+    },
     "MobPickCoverOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickCoverOperator",
@@ -3999,6 +4521,12 @@
           "member": "Samples",
           "type": "int",
           "default": 0
+        },
+        {
+          "name": "escapeMargin",
+          "member": "EscapeMargin",
+          "type": "float",
+          "default": 0.5
         }
       ],
       "keys": [
@@ -5231,6 +5759,28 @@
         "MobPullBack"
       ]
     },
+    "MobStashOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStashOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobMercy"
+      ]
+    },
     "MobStowGunOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobStowGunOperator",
@@ -5259,6 +5809,48 @@
       ],
       "requires": [
         "MobInventory"
+      ]
+    },
+    "MobSubdueOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobSubdueOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "MercyTarget"
+        },
+        {
+          "name": "doAfterKey",
+          "member": "DoAfterKey",
+          "type": "string",
+          "default": "MercyDoAfter"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "doAfterKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobMercy"
       ]
     },
     "MobSuppressOperator": {
@@ -5495,6 +6087,36 @@
         "MobSenses"
       ]
     },
+    "MobTargetInReachPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetInReachPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "Target"
+        },
+        {
+          "name": "rangeKey",
+          "member": "RangeKey",
+          "type": "string",
+          "default": "MeleeRange"
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "rangeKey",
+          "role": "read"
+        }
+      ],
+      "requires": []
+    },
     "MobTargetVisiblePrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTargetVisiblePrecondition",
@@ -5629,6 +6251,54 @@
           },
           "requires": []
         }
+      ]
+    },
+    "MobThrowAidOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobThrowAidOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "Item"
+        },
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "ThrowAlly"
+        },
+        {
+          "name": "minClear",
+          "member": "MinClear",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        },
+        {
+          "field": "targetKey",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobAid"
+      ]
+    },
+    "MobThrowAidPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobThrowAidPrecondition",
+      "numob": true,
+      "fields": [],
+      "keys": [],
+      "requires": [
+        "MobAid"
       ]
     },
     "MobTraitPrecondition": {
@@ -7034,11 +7704,21 @@
           "member": "AllowLineOfSight",
           "type": "bool",
           "default": false
+        },
+        {
+          "name": "touchRangeKey",
+          "member": "TouchRangeKey",
+          "type": "string",
+          "default": "MeleeRange"
         }
       ],
       "keys": [
         {
           "field": "targetKey",
+          "role": "read"
+        },
+        {
+          "field": "touchRangeKey",
           "role": "read"
         }
       ],
@@ -7174,6 +7854,31 @@
         {
           "name": "arms",
           "member": "Arms",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": [
+        "WGCrew"
+      ]
+    },
+    "WGCrewDutyPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.NpcCrew.HTN.WGCrewDutyPrecondition",
+      "numob": false,
+      "fields": [
+        {
+          "name": "duties",
+          "member": "Duties",
+          "type": "list",
+          "item": "string",
+          "required": true,
+          "default": []
+        },
+        {
+          "name": "invert",
+          "member": "Invert",
           "type": "bool",
           "default": false
         }

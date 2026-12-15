@@ -44,9 +44,20 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public List<ProtoId<HTNCompoundPrototype>> Roots = new();
 
+    /// <summary>
+    /// Members keep their own root task, whatever it is, and get the family's traits on top of it. For mobs whose
+    /// own behaviour numob has no match for.
+    /// </summary>
+    [DataField]
+    public bool KeepRoot;
+
     /// <summary>Traits every member gets.</summary>
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Traits = new();
+
+    /// <summary>Traits that members do not get from another trait's includes.</summary>
+    [DataField]
+    public List<ProtoId<MobTraitPrototype>> Without = new();
 
     /// <summary>
     /// The HTN root task members run, listing the subtrees the family uses in priority order. Null runs
@@ -105,7 +116,7 @@ public enum MobFamilyRelation : byte
     Spared,
 }
 
-/// <summary>A list of root tasks that any converting family may replace.</summary>
+/// <summary>A list of root tasks that any converting family may replace, and of mobs no family converts.</summary>
 [Prototype]
 public sealed partial class MobConvertRootsPrototype : IPrototype
 {
@@ -113,6 +124,18 @@ public sealed partial class MobConvertRootsPrototype : IPrototype
     public string ID { get; private set; } = default!;
 
     /// <summary>The HTN root tasks a converting family may replace.</summary>
-    [DataField(required: true)]
+    [DataField]
     public List<ProtoId<HTNCompoundPrototype>> Roots = new();
+
+    /// <summary>Root tasks no family converts, such as a turret's or a trader's.</summary>
+    [DataField]
+    public List<ProtoId<HTNCompoundPrototype>> KeepRoots = new();
+
+    /// <summary>Mobs whose prototype is or inherits one of these are never converted.</summary>
+    [DataField]
+    public List<string> KeepParents = new();
+
+    /// <summary>Mobs that pass this whitelist are never converted, such as one with a dialogue menu.</summary>
+    [DataField]
+    public EntityWhitelist? KeepWhitelist;
 }

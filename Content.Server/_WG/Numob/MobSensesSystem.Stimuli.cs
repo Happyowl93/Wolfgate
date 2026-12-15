@@ -17,6 +17,8 @@ public sealed partial class MobSensesSystem
             return;
 
         ent.Comp.Resting = false;
+        // Any harm, with an attacker or none, ends low energy until the next sleep pass finds the mob quiet again.
+        ent.Comp.LowEnergy = false;
         if (_ai.Tracing && args.DamageDelta != null)
         {
             EntityUid? dealer = args.Origin is { } source ? _ai.Attacker(source) : null;
@@ -36,6 +38,9 @@ public sealed partial class MobSensesSystem
             _ai.Log(origin, MobDecisionKind.FriendlyHit, _transform.GetMapCoordinates(ent), damage);
             Log.Info($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
         }
+
+        if (damage > 0f)
+            _mercy.OnHit(ent, origin);
 
         if (_mobState.IsAlive(ent))
             RecordThreat(ent, origin, damage);
@@ -145,6 +150,9 @@ public sealed partial class MobSensesSystem
             entry.PositionAt = now;
             entry.SensedAt = now;
             entry.Damage += damage;
+            if (damage > 0f)
+                _memory.Fought(ent, threat);
+
             // Known as long as a hostile it saw, though it counts as the mob's threat only for its threat memory.
             var known = now + (ent.Comp.ThreatMemory > ent.Comp.HostileMemory ? ent.Comp.ThreatMemory : ent.Comp.HostileMemory);
             if (entry.KnownUntil < known)

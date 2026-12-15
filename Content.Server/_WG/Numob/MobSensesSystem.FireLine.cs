@@ -2,6 +2,9 @@ using System.Numerics;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Damage.Components;
+using Content.Shared.Examine;
+using Content.Shared.Hands.Components;
+using Content.Shared._Crescent.ShipShields;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Content.Shared.Stealth.Components;
@@ -39,6 +42,15 @@ public sealed partial class MobSensesSystem
         }
     }
 
+    /// <summary>
+    /// Whether the mob's hostile was moving away from it a moment ago and nobody has just hit the mob.
+    /// </summary>
+    public bool IsLeaving(EntityUid uid)
+    {
+        var now = _timing.CurTime;
+        return Sense(uid) is { Hostile: not null } senses && now < senses.LeavingUntil && now >= senses.ThreatUntil;
+    }
+
     /// <summary>Whether a hostile charged the mob recently, by its last sense pass.</summary>
     public bool IsRushed(EntityUid uid)
     {
@@ -51,9 +63,15 @@ public sealed partial class MobSensesSystem
         if (HasComp<GunComponent>(uid))
             return MobThreatWeapon.Gun;
 
+        if (!TryComp<HandsComponent>(uid, out var hands))
+            return MobThreatWeapon.None;
+
         var weapon = MobThreatWeapon.None;
-        foreach (var held in _hands.EnumerateHeld(uid))
+        foreach (var hand in hands.Hands.Values)
         {
+            if (hand.HeldEntity is not { } held)
+                continue;
+
             if (HasComp<GunComponent>(held))
                 return MobThreatWeapon.Gun;
 
@@ -161,9 +179,14 @@ public sealed partial class MobSensesSystem
         var end = from.Position + direction * length;
         _fireLine.Clear();
         _lookup.GetEntitiesIntersecting(from.MapId, Box2.FromTwoPoints(from.Position, end).Enlarged(margin), _fireLine);
+        var spare = SparesSurrendered(uid);
         foreach (var ally in _fireLine)
         {
-            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp) || !IsAllyCached(uid, ally.Owner))
+            // A surrendered mob the shooter spares blocks the shot like an ally, so stray rounds don't hit it.
+            if (ally.Owner == uid || !_mobState.IsAlive(ally.Owner, ally.Comp)
+                || !IsAllyCached(uid, ally.Owner)
+                && !(spare && TryComp<MobMoraleComponent>(ally.Owner, out var yielded)
+                    && yielded.State == MobMoraleState.Surrender))
                 continue;
 
             var position = _transform.GetMapCoordinates(ally.Owner).Position;
@@ -239,11 +262,15 @@ public sealed partial class MobSensesSystem
         if (_fireLineRays > 0)
             _fireLineRays--;
 
+        _ai.Tally(NumobStat.Rays);
         var distance = offset.Length();
         var ray = new CollisionRay(from.Position, offset / distance, (int) CollisionGroup.BulletImpassable);
         foreach (var hit in _physics.IntersectRay(from.MapId, ray, distance, uid, false))
         {
-            if (!HasComp<MobStateComponent>(hit.HitEntity) && !(TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active))
+            // A ship's shield only stops ship weapons.
+            if (!HasComp<MobStateComponent>(hit.HitEntity)
+                && !(TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+                && !HasComp<ShipShieldComponent>(hit.HitEntity))
                 return true;
         }
 
@@ -253,13 +280,15 @@ public sealed partial class MobSensesSystem
     /// <summary>Whether the ray hits a living ally before any wall.</summary>
     private bool AllyOnRay(EntityUid uid, MapId map, Vector2 origin, Vector2 direction, float length)
     {
+        _ai.Tally(NumobStat.Rays);
         var ray = new CollisionRay(origin, direction, (int) CollisionGroup.BulletImpassable);
         _rayHits.Clear();
         _rayHits.AddRange(_physics.IntersectRay(map, ray, length, uid, false));
         _rayHits.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
         foreach (var hit in _rayHits)
         {
-            if (TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active)
+            if (TryComp<RequireProjectileTargetComponent>(hit.HitEntity, out var low) && low.Active
+                || HasComp<ShipShieldComponent>(hit.HitEntity))
                 continue;
 
             if (!HasComp<MobStateComponent>(hit.HitEntity))
@@ -278,7 +307,26 @@ public sealed partial class MobSensesSystem
         if (from.MapId != to.MapId)
             return false;
 
-        var range = (to.Position - from.Position).Length() + 1f;
-        return _examine.InRangeUnOccluded(from, to, range, null);
+        var delta = to.Position - from.Position;
+        var length = delta.Length();
+        if (length < 0.0001f)
+            return true;
+
+        _ai.Tally(NumobStat.Rays);
+        var reach = Math.Min(length, ExamineSystemShared.MaxRaycastRange);
+        _occluder.IntersectRay(_wallHits, from.MapId, new Ray(from.Position, delta / length), reach);
+
+        // An occluder standing on either end does not block, as in ExamineSystemShared.InRangeUnOccluded.
+        foreach (var hit in _wallHits)
+        {
+            if (!TryComp<OccluderComponent>(hit.HitEntity, out var occluder))
+                continue;
+
+            var box = occluder.LocalBounds.Translated(_transform.GetWorldPosition(hit.HitEntity));
+            if (!box.Contains(from.Position) && !box.Contains(to.Position))
+                return false;
+        }
+
+        return true;
     }
 }

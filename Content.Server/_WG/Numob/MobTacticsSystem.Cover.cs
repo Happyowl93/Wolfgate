@@ -602,7 +602,9 @@ public sealed partial class MobTacticsSystem
         {
             index = cursor++;
             var (_, _, tile, coordinates) = candidates[index];
+            // A tile the mob was refused a move to a moment ago is passed over until the refusal runs out.
             if (IsFree(coordinates)
+                && !(search.Cover!.Refused.TryGetValue(tile, out var refused) && _timing.CurTime < refused)
                 && !_errands.TileClaimedByOther(search.Owner, search.Grid, tile)
                 && !_hazard.IsHazard(search.Owner, search.Grid, tile))
                 return true;
@@ -624,6 +626,7 @@ public sealed partial class MobTacticsSystem
         if (path.Result != PathResult.Path
             || search.PathLimit > 0f && _senses.PathApproaches(path, search.Threat, search.PathLimit)
             || _windowCare.PathBreaksVentingWindow(search.Owner, path)
+            || _hazard.PathInBlast(search.Owner, path)
             || search.Fire && NeedsSmash(path))
             return (false, null, null);
 

@@ -45,9 +45,10 @@ public sealed partial class MobWaitOperator : MobOperator
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        if (Emote is { } emote)
-            _entManager.System<ChatSystem>().TrySendInGameICMessage(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
-                Loc.GetString(emote), InGameICChatType.Emote, ChatTransmitRange.Normal);
+        var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (Emote is { } emote && _entManager.System<MobBarkSystem>().PlayerNear(owner))
+            _entManager.System<ChatSystem>().TrySendInGameICMessage(owner, Loc.GetString(emote), InGameICChatType.Emote,
+                ChatTransmitRange.Normal, hideLog: true);
 
         var min = Seconds(blackboard, MinKey, Min);
         var seconds = _random.NextFloat(min, MathF.Max(min, Seconds(blackboard, MaxKey, Max)));

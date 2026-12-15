@@ -494,7 +494,11 @@ public sealed partial class MobMoraleSystem : EntitySystem
             return previous;
 
         if (desired == MobMoraleState.Surrender)
+        {
+            // Hits taken while it ran don't count towards the last stand of a mob that has given up since.
+            morale.FleeHits = 0;
             Surrender(uid, morale);
+        }
         else if (desired == MobMoraleState.Flee)
             _bark.TryBark(uid, MobBarkKind.Flee);
         else if (desired == MobMoraleState.Regroup)

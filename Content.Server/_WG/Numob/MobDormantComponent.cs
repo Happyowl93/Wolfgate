@@ -46,6 +46,12 @@ public sealed partial class MobDormantComponent : Component
     [ViewVariables]
     public TimeSpan QuietSince;
 
+    /// <summary>
+    /// The sight the mob had asleep, put back when it sleeps again. Unset while awake sight is unchanged.
+    /// </summary>
+    [ViewVariables]
+    public float? SleepVision;
+
     /// <summary>When the mob is next checked.</summary>
     [ViewVariables]
     public TimeSpan NextCheck;

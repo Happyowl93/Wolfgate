@@ -203,6 +203,33 @@ public sealed partial class MobLootSystem : EntitySystem
         }
     }
 
+    /// <summary>Whether the last start for this body or item is too recent for another one.</summary>
+    public bool InSeekGap(MobLootComponent comp, EntityUid target)
+    {
+        return comp.Seeking == target && comp.SeekCount > 0 && _timing.CurTime - comp.LastSeek < comp.SeekGap;
+    }
+
+    /// <summary>
+    /// Counts a start towards a body or item. After too many in a row that never reach it the mob is done with it.
+    /// </summary>
+    public void NoteSeek(Entity<MobLootComponent> ent, EntityUid target)
+    {
+        var comp = ent.Comp;
+        if (comp.Seeking != target)
+        {
+            comp.Seeking = target;
+            comp.SeekCount = 0;
+        }
+
+        comp.LastSeek = _timing.CurTime;
+        if (++comp.SeekCount <= comp.SeekTries)
+            return;
+
+        comp.Seeking = null;
+        comp.Done.Add(target);
+        SetTarget(comp, null, null);
+    }
+
     /// <summary>
     /// Whether the body is out of the fight, not an ally, not done with and holds something the mob wants.
     /// </summary>
@@ -234,12 +261,22 @@ public sealed partial class MobLootSystem : EntitySystem
     public TimeSpan Begin(Entity<MobLootComponent> ent, EntityUid body)
     {
         ent.Comp.Pending = null;
+        ent.Comp.Seeking = null;
         if (!CanLoot(ent, body) || !TryFindOn(ent, body, out var item))
             return ent.Comp.Interval;
 
         ent.Comp.Pending = item;
-        if (!ent.Comp.StripTime || Transform(item).ParentUid != body)
-            return ent.Comp.Interval;
+        return ent.Comp.StripTime ? StripTime(ent, body, item, ent.Comp.Interval) : ent.Comp.Interval;
+    }
+
+    /// <summary>
+    /// How long taking the item off the body lasts, never less than <paramref name="least"/>. An item the body wears
+    /// or holds takes as long as a strip of it, and the body's owner is warned as a strip warns them.
+    /// </summary>
+    public TimeSpan StripTime(EntityUid user, EntityUid body, EntityUid item, TimeSpan least)
+    {
+        if (Transform(item).ParentUid != body)
+            return least;
 
         TimeSpan time;
         if (_inventory.TryGetContainingSlot(item, out var slot))
@@ -247,17 +284,17 @@ public sealed partial class MobLootSystem : EntitySystem
         else if (TryComp<StrippableComponent>(body, out var strippable))
             time = strippable.HandStripDelay;
         else
-            return ent.Comp.Interval;
+            return least;
 
-        var (modified, stealth) = _strippable.GetStripTimeModifiers(ent, body, item, time);
+        var (modified, stealth) = _strippable.GetStripTimeModifiers(user, body, item, time);
         if (!stealth)
         {
             var text = Loc.GetString("strippable-component-alert-owner",
-                ("user", Identity.Entity(ent, EntityManager)), ("item", item));
+                ("user", Identity.Entity(user, EntityManager)), ("item", item));
             _popup.PopupEntity(text, body, body, PopupType.Large);
         }
 
-        return modified > ent.Comp.Interval ? modified : ent.Comp.Interval;
+        return modified > least ? modified : least;
     }
 
     /// <summary>

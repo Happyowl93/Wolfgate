@@ -83,6 +83,10 @@ public sealed partial class MobTakeItemOperator : MobOperator
                 return HTNOperatorStatus.Failed;
 
             var stored = _items.TryGetSupplyPoint(item, out var point);
+            // An item in a fallen ally's kit is taken from the ally, the way one in a supply point is.
+            if (!stored && _items.TryGetFallen(item, out point))
+                stored = true;
+
             if (!_items.IsFree(owner, item)
                 || !carried && !_interaction.InRangeUnobstructed(owner, stored ? point : item, Reach)
                 || stored && !_items.OpenFor(owner, item))

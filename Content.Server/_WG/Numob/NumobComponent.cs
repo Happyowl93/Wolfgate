@@ -82,6 +82,14 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public bool Rethink;
 
+    /// <summary>The root task the mob ran before numob took it over.</summary>
+    [ViewVariables]
+    public string? OriginalRoot;
+
+    /// <summary>Whether the mob's family left it on its own root task, so there is none to restore.</summary>
+    [ViewVariables]
+    public bool KeptRoot;
+
     /// <summary>Beyond this distance from every living player on its map the mob plans and senses less often. Zero or less turns it off.</summary>
     [DataField]
     public float FarRange = 20f;
@@ -183,4 +191,26 @@ public enum MobDecisionKind : byte
     PullBackReturn,
     LeaderElected,
     Aid,
+    CoverExit,
+    Block,
+    KnownAgain,
+    MeleeItemPunish,
+    MeleeGuardBreak,
+    MeleeBackstab,
+    CoverExitNoRoute,
+    Blinded,
+    AidCall,
+    BlockHold,
+    BlastDrop,
+    Mercy,
+    MercyBroken,
+    Disarm,
+    Cuff,
+    Stash,
+
+    /// <summary>
+    /// A flight found nowhere to go. The position is the threat, the score is points tried times 100 plus those
+    /// with a path.
+    /// </summary>
+    NoBolt,
 }

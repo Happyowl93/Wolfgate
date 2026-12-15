@@ -1,16 +1,17 @@
-using System.Linq;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
 using Content.Server.Weapons.Melee;
-using Content.Shared._WG.MeleeCombat;
-using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Damage;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
+using Content.Shared.NPC;
+using Content.Shared._WG.MeleeCombat;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
+using System.Linq;
 
 namespace Content.Server._WG.Numob;
 
@@ -53,8 +54,8 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
         Release(now);
 
         var query =
-            EntityQueryEnumerator<MobHeavyAttackComponent, NPCMeleeCombatComponent, WGMeleeCombatantComponent>();
-        while (query.MoveNext(out var uid, out var heavy, out var npc, out var combatant))
+            EntityQueryEnumerator<NPCMeleeCombatComponent, MobHeavyAttackComponent, WGMeleeCombatantComponent>();
+        while (query.MoveNext(out var uid, out var npc, out var heavy, out var combatant))
         {
             // The roll waits for a moment the blow could start, so a weapon still cooling costs no try.
             if (combatant.WindupWeapon != null || now < heavy.NextTry || !Exists(npc.Target) || !Ready(uid, npc.Target))
@@ -148,8 +149,9 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     /// </summary>
     private void Release(TimeSpan now)
     {
-        var query = EntityQueryEnumerator<MobHeavyAttackComponent, WGMeleeCombatantComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var heavy, out var combatant, out var xform))
+        var query = EntityQueryEnumerator<ActiveNPCComponent, MobHeavyAttackComponent, WGMeleeCombatantComponent,
+            TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var heavy, out var combatant, out var xform))
         {
             if (combatant.WindupWeapon is not { } winding)
             {

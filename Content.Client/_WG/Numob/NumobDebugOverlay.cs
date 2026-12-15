@@ -1,12 +1,16 @@
 using System.Numerics;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Shared.Enums;
 
 namespace Content.Client._WG.Numob;
 
-/// <summary>Draws each numob's debug text above it, stacking labels so they don't overlap.</summary>
+/// <summary>
+/// Draws each numob's short debug text above it, stacking labels so they don't overlap. The mob nearest the cursor
+/// shows its whole text.
+/// </summary>
 public sealed class NumobDebugOverlay : Overlay
 {
     private const float Padding = 4f;
@@ -14,6 +18,7 @@ public sealed class NumobDebugOverlay : Overlay
     private const float HeadOffset = 0.75f;
     private const int MaxTries = 256;
     private const float ReferenceHeight = 1080f;
+    private const float HoverRange = 64f;
 
     private static readonly Color Fill = Color.FromHex("#101014E6");
     private static readonly Color Outline = Color.FromHex("#C8C8C8");
@@ -22,6 +27,11 @@ public sealed class NumobDebugOverlay : Overlay
     private readonly SharedTransformSystem _transform;
     private readonly EntityQuery<TransformComponent> _xformQuery;
     private readonly Font _font;
+    private readonly IInputManager _input;
+
+    private string? _fullBrief;
+    private string? _fullDetail;
+    private string _full = string.Empty;
 
     private readonly List<Label> _labels = new();
     private readonly List<UIBox2> _placed = new();
@@ -29,9 +39,11 @@ public sealed class NumobDebugOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.ScreenSpace;
 
-    public NumobDebugOverlay(IEntityManager entManager, IResourceCache cache, NumobDebugSystem system)
+    public NumobDebugOverlay(IEntityManager entManager, IResourceCache cache, IInputManager input,
+        NumobDebugSystem system)
     {
         _system = system;
+        _input = input;
         _transform = entManager.System<SharedTransformSystem>();
         _xformQuery = entManager.GetEntityQuery<TransformComponent>();
         _font = new VectorFont(cache.GetResource<FontResource>("/Fonts/RobotoMono/RobotoMono-Regular.ttf"), 12);
@@ -44,8 +56,22 @@ public sealed class NumobDebugOverlay : Overlay
             return;
 
         var handle = args.ScreenHandle;
-        var bounds = args.ViewportBounds;
-        var scale = MathF.Max((args.ViewportControl as Control)?.UIScale ?? 1f, bounds.Height / ReferenceHeight);
+        var control = args.ViewportControl as Control;
+        var scale = MathF.Max(control?.UIScale ?? 1f, args.ViewportBounds.Height / ReferenceHeight);
+        // The viewport can be wider than the part of it on screen, so boxes are kept inside what shows.
+        var view = args.ViewportBounds;
+        var bounds = new UIBox2(view.Left, view.Top, view.Right, view.Bottom);
+        if (control != null)
+        {
+            var shown = control.GlobalPixelRect;
+            bounds = new UIBox2(
+                // The outline is drawn one pixel left of the box.
+                MathF.Max(bounds.Left, shown.Left) + 1f,
+                MathF.Max(bounds.Top, shown.Top),
+                MathF.Min(bounds.Right, shown.Right),
+                MathF.Min(bounds.Bottom, shown.Bottom));
+        }
+
         scale = MathF.Round(scale * 4f) / 4f;
         var padding = MathF.Round(Padding * scale);
         var gap = MathF.Round(Gap * scale);
@@ -53,7 +79,26 @@ public sealed class NumobDebugOverlay : Overlay
         _labels.Clear();
         _placed.Clear();
 
-        foreach (var (uid, text) in _system.Text)
+        // Only the mob nearest the cursor shows its whole text, or the labels cover the screen.
+        var mouse = _input.MouseScreenPosition.Position;
+        EntityUid? hovered = null;
+        var nearest = HoverRange * scale;
+        foreach (var uid in _system.Text.Keys)
+        {
+            if (!_xformQuery.TryGetComponent(uid, out var at) || at.MapID != args.MapId)
+                continue;
+
+            var distance = (args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(at)) - mouse).Length();
+            if (distance >= nearest)
+                continue;
+
+            nearest = distance;
+            hovered = uid;
+        }
+
+        _system.Hover(hovered);
+
+        foreach (var (uid, brief) in _system.Text)
         {
             if (!_xformQuery.TryGetComponent(uid, out var xform) || xform.MapID != args.MapId)
                 continue;
@@ -61,6 +106,19 @@ public sealed class NumobDebugOverlay : Overlay
             var world = _transform.GetWorldPosition(xform);
             if (!args.WorldAABB.Contains(world))
                 continue;
+
+            var text = brief;
+            if (uid == hovered && _system.Detail.TryGetValue(uid, out var detail))
+            {
+                if (!ReferenceEquals(_fullBrief, brief) || !ReferenceEquals(_fullDetail, detail))
+                {
+                    _fullBrief = brief;
+                    _fullDetail = detail;
+                    _full = $"{brief}\n{detail}";
+                }
+
+                text = _full;
+            }
 
             var mob = args.ViewportControl.WorldToScreen(world);
             var lift = (args.ViewportControl.WorldToScreen(world + new Vector2(HeadOffset, 0f)) - mob).Length();
@@ -120,6 +178,9 @@ public sealed class NumobDebugOverlay : Overlay
                     left += size.X + gap;
                 }
             }
+
+            // A box pushed sideways stays on screen, over another box if there is no room left.
+            left = Math.Clamp(left, bounds.Left, Math.Max(bounds.Left, bounds.Right - size.X));
 
             var box = UIBox2.FromDimensions(new Vector2(left, top), size);
             _placed.Add(box);

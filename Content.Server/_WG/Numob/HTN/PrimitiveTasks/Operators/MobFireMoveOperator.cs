@@ -148,11 +148,25 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
             StopFiring(owner);
         }
 
-        return steering.Status switch
+        if (steering.Status == SteeringStatus.NoPath)
         {
-            SteeringStatus.InRange => HTNOperatorStatus.Finished,
-            SteeringStatus.NoPath => HTNOperatorStatus.Failed,
-            _ => HTNOperatorStatus.Continuing,
-        };
+            Refuse(owner, blackboard);
+            return HTNOperatorStatus.Failed;
+        }
+
+        return steering.Status == SteeringStatus.InRange ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
+    }
+
+    /// <summary>Keeps a cover point the mob found no way to out of its next picks.</summary>
+    private void Refuse(EntityUid owner, NPCBlackboard blackboard)
+    {
+        if (!_entManager.TryGetComponent<MobCoverComponent>(owner, out var cover)
+            || !blackboard.TryGetValue<EntityCoordinates>(TargetKey, out var coordinates, _entManager))
+            return;
+
+        if (cover.Refused.Count >= cover.MaxRefused)
+            cover.Refused.Clear();
+
+        cover.Refused[coordinates.Position.Floored()] = _timing.CurTime + cover.RefuseTime;
     }
 }

@@ -45,10 +45,16 @@ public abstract partial class MobOperator : HTNOperator
                 return InvalidPlan;
         }
 
-        if (!_retries.MayRetry(owner, RetryKey))
+        if (!_retries.MayRetry(owner, RetryKey) || !MayPlan(owner))
             return InvalidPlan;
 
         return PlanMob(blackboard, cancelToken);
+    }
+
+    /// <summary>Whether the mob can do what this node plans at all, asked before <see cref="PlanMob"/>.</summary>
+    protected virtual bool MayPlan(EntityUid owner)
+    {
+        return true;
     }
 
     /// <summary>Plans the task for a mob that has every required component.</summary>

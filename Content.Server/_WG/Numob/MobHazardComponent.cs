@@ -31,6 +31,14 @@ public sealed partial class MobHazardComponent : Component
     [DataField]
     public int EscapeRange = 8;
 
+    /// <summary>Tiles the mob puts between itself and a spot where something it cannot see hurt it.</summary>
+    [DataField]
+    public float HurtClearance = 3f;
+
+    /// <summary>The wait before the mob looks for a way out again after it found none.</summary>
+    [DataField]
+    public TimeSpan EscapeRetry = TimeSpan.FromSeconds(3);
+
     /// <summary>Different tiles hurt within <see cref="AreaWindow"/> that show the hurt follows the mob.</summary>
     [DataField]
     public int AreaTiles = 3;

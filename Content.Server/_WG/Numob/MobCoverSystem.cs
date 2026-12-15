@@ -1,5 +1,6 @@
 using Content.Shared.GameTicking;
 using Content.Shared.Damage.Components;
+using Content.Shared._Crescent.ShipShields;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
@@ -52,6 +53,7 @@ public sealed partial class MobCoverSystem : EntitySystem
     private readonly HashSet<Entity<ActorComponent>> _players = new();
     private EntityQuery<MobStateComponent> _mobQuery;
     private EntityQuery<RequireProjectileTargetComponent> _passQuery;
+    private EntityQuery<ShipShieldComponent> _shieldQuery;
     private SharedInteractionSystem.Ignored _ignored = default!;
 
     public override void Initialize()
@@ -61,7 +63,11 @@ public sealed partial class MobCoverSystem : EntitySystem
 
         _mobQuery = GetEntityQuery<MobStateComponent>();
         _passQuery = GetEntityQuery<RequireProjectileTargetComponent>();
-        _ignored = uid => _mobQuery.HasComp(uid) || _passQuery.TryComp(uid, out var pass) && pass.Active;
+        _shieldQuery = GetEntityQuery<ShipShieldComponent>();
+        // A ship's shield only stops ship weapons, so it is no cover from a gun.
+        _ignored = uid => _mobQuery.HasComp(uid)
+            || _passQuery.TryComp(uid, out var pass) && pass.Active
+            || _shieldQuery.HasComp(uid);
 
         UpdatesAfter.Add(typeof(MobSensesSystem));
         UpdatesBefore.Add(typeof(NPCSystem));

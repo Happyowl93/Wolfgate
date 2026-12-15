@@ -46,8 +46,14 @@ public sealed partial class NumobSystem
 
     private void OnProjectileHit(Entity<PhysicsComponent> ent, ref ProjectileHitEvent args)
     {
-        if (args.Shooter is { } shooter && HasComp<NumobComponent>(shooter) && HasComp<MobStateComponent>(args.Target))
-            Tally(NumobStat.Hits);
+        if (args.Shooter is not { } shooter
+            || !HasComp<NumobComponent>(shooter)
+            || !HasComp<MobStateComponent>(args.Target))
+            return;
+
+        Tally(NumobStat.Hits);
+        var hit = new MobShotHitEvent(shooter, args.Target);
+        RaiseLocalEvent(ref hit);
     }
 
     /// <summary>Adds to one of the numob work counters.</summary>
@@ -91,8 +97,8 @@ public sealed partial class NumobSystem
     private void UpdateStats(TimeSpan now)
     {
         var awake = 0;
-        var query = EntityQueryEnumerator<NumobComponent, HTNComponent, ActiveNPCComponent>();
-        while (query.MoveNext(out _, out var ai, out var htn, out _))
+        var query = EntityQueryEnumerator<ActiveNPCComponent, NumobComponent, HTNComponent>();
+        while (query.MoveNext(out _, out _, out var ai, out var htn))
         {
             awake++;
             var job = htn.PlanningJob;

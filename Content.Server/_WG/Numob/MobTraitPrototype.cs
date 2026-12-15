@@ -20,6 +20,10 @@ public sealed partial class MobTraitPrototype : IPrototype, IInheritingPrototype
     [DataField(required: true)]
     public MobTraitLayer Layer;
 
+    /// <summary>Traits this one brings along. Each merges just before it, so this trait's own values win.</summary>
+    [DataField]
+    public List<ProtoId<MobTraitPrototype>> Includes = new();
+
     // NumobSystem reads these from the raw prototype YAML, so it can merge fields across traits.
     /// <summary>The components the trait adds or changes.</summary>
     [DataField]

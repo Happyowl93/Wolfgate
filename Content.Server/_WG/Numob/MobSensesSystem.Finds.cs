@@ -51,6 +51,7 @@ public sealed partial class MobSensesSystem
             _ai.Log(ent, MobDecisionKind.Found, position);
             _bark.TryBark(ent, MobBarkKind.ManDown);
             ent.Comp.TenseUntil = now + ent.Comp.TenseTime;
+            _memory.Lost(ent);
             SetAlert(ent, ent.Comp, position, now, MobAlertKind.Loud, true);
             AlertAllies(ent, position, null, now);
             return;

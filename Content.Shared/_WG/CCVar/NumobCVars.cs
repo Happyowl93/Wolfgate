@@ -17,6 +17,17 @@ public sealed class NumobCVars
     public static readonly CVarDef<bool> NumobConvert =
         CVarDef.Create("wg.npc.numob_convert", true, CVar.SERVERONLY);
 
+    /// <summary>
+    /// Whether numobs with no player near stay awake in low energy, thinking less often, instead of sleeping, so
+    /// they still patrol, help allies and work.
+    /// </summary>
+    public static readonly CVarDef<bool> NumobLowPower =
+        CVarDef.Create("wg.npc.numob_low_power", true, CVar.SERVERONLY);
+
+    /// <summary>How many numobs in low energy may think in one tick. The rest think on a later tick.</summary>
+    public static readonly CVarDef<int> NumobLowPowerBudget =
+        CVarDef.Create("wg.npc.numob_low_power_budget", 40, CVar.SERVERONLY);
+
     /// <summary>Path cost added per recent death in a tile's 3 by 3 block. 0 turns it off.</summary>
     public static readonly CVarDef<float> NumobPathDeathCost =
         CVarDef.Create("wg.npc.numob_path_death_cost", 2f, CVar.SERVERONLY);

@@ -208,7 +208,9 @@ public sealed partial class NPCCombatSystem
             var goalRotation = (targetSpot - worldPos).ToWorldAngle();
             var rotationSpeed = comp.RotationSpeed;
 
-            if (!_rotate.TryRotateTo(uid, goalRotation, frameTime, comp.AccuracyThreshold, rotationSpeed?.Theta ?? double.MaxValue, xform))
+            // WOLFGATE(Numob): a turn within the mob's tolerance is not made or sent
+            if (!MobFacesShot(uid, goalRotation, xform, comp) &&
+                !_rotate.TryRotateTo(uid, goalRotation, frameTime, comp.AccuracyThreshold, rotationSpeed?.Theta ?? double.MaxValue, xform))
             {
                 UpdatePointerLine(gunUid, targetPos, worldPos, comp.Target); // Goobstation
                 continue;
@@ -273,6 +275,13 @@ public sealed partial class NPCCombatSystem
     {
         if (TryComp(gunUid, out LaserPointerComponent? pointer) && TryComp(gunUid, out WieldableComponent? wieldable))
         {
+            // WOLFGATE(Performance) START: an NPC's pointer line is redrawn at most 20 times a second
+            var wgSince = _timing.CurTime - pointer.LastNetworkEventTime;
+            if (wgSince < Content.Shared._WG.Performance.WGAimThrottle.ServerMinInterval)
+                return;
+
+            pointer.LastNetworkEventTime = _timing.CurTime;
+            // WOLFGATE END
             _pointer.AddOrRemoveLine(GetNetEntity(gunUid),
                 pointer,
                 wieldable,
