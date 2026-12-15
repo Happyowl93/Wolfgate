@@ -44,7 +44,7 @@ T3 50, T4 30 and T5 20 degrees per second. Guns without a tier parent and fixed 
 ## Non-modular edits
 
 - [`Content.Client/_Mono/FireControl/UI/FireControlConsoleBoundUserInterface.cs`](../../../Content.Client/_Mono/FireControl/UI/FireControlConsoleBoundUserInterface.cs): selected guns with a turn rate follow the cursor before firing.
-- [`Content.Server/_Mono/FireControl/FireControlSystem.Console.cs`](../../_Mono/FireControl/FireControlSystem.Console.cs): explain the planetary restriction at most once per log interval
+- [`Content.Server/_Mono/FireControl/FireControlSystem.Console.cs`](../../_Mono/FireControl/FireControlSystem.Console.cs): warn each gunner independently of the console log interval
 - [`Content.Server/_Mono/FireControl/FireControlSystem.cs`](../../_Mono/FireControl/FireControlSystem.cs)
   - check direct fire before spending the cooldown
   - a gun with a turn rate turns toward the target and holds fire until laid on it.

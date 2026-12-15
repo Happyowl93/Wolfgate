@@ -7,13 +7,23 @@ using Content.Shared._WG.AsteroidMining;
 using Content.Shared._WG.Planets;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Ranged.Systems;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.ShipCombat;
+
+/// <summary>Limits planetary fire warnings for one operator across consoles.</summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class WGPlanetFireWarningComponent : Component
+{
+    /// <summary>When this operator can receive the next warning.</summary>
+    public TimeSpan NextWarning;
+}
 
 /// <summary>Blocks ship weapons on planetary layers below orbit and in the gaps between them.</summary>
 public sealed partial class WGPlanetFireSystem : EntitySystem
 {
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -34,7 +44,8 @@ public sealed partial class WGPlanetFireSystem : EntitySystem
     /// <summary>Explain silent mounts to the console or cockpit operator.</summary>
     public void WarnGunner(EntityUid console, EntityUid actor, FireControlServerComponent server, List<NetEntity> selected)
     {
-        if (!BelowOrbit(Transform(console).MapUid))
+        if (selected.Count == 0 || !BelowOrbit(Transform(console).MapUid) ||
+            TryComp<WGPlanetFireWarningComponent>(actor, out var warning) && _timing.CurTime < warning.NextWarning)
             return;
 
         foreach (var net in selected)
@@ -43,6 +54,7 @@ public sealed partial class WGPlanetFireSystem : EntitySystem
                 continue;
 
             _popup.PopupEntity(Loc.GetString("wg-ship-guns-below-orbit"), console, actor);
+            EnsureComp<WGPlanetFireWarningComponent>(actor).NextWarning = _timing.CurTime + TimeSpan.FromSeconds(1);
             return;
         }
     }

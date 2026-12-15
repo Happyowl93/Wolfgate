@@ -1,12 +1,16 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
+using Content.IntegrationTests.Tests._WG.CargoLoad;
 using Content.Server._Mono.FireControl;
 using Content.Server._WG.ShipCombat;
 using Content.Server.Power.Components;
 using Content.Shared._CE.ZLevels.Core.Components;
+using Content.Shared._Mono.FireControl;
 using Content.Shared._WG.Planets;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 
@@ -61,6 +65,52 @@ public sealed class WGTurretTraverseTest
             Assert.That(Blocked(gun), Is.False);
             Assert.That(fire.AttemptFire(gun, gun, target, noServer: true), Is.True);
         });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Utility commands advance the console log but leave the first warning available to the gunner.</summary>
+    [Test]
+    public async Task PlanetaryWarningIgnoresLogThrottle()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var popups = pair.Client.System<WGCargoPopupProbeSystem>();
+        var message = server.ResolveDependency<ILocalizationManager>().GetString("wg-ship-guns-below-orbit");
+        await pair.Client.WaitPost(popups.Start);
+        await server.WaitAssertion(() =>
+        {
+            var actor = em.SpawnEntity("MobHuman", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, actor);
+            var console = em.SpawnEntity("ComputerGunneryConsole", map.GridCoords);
+            var control = em.GetComponent<FireControlConsoleComponent>(console);
+            var host = em.SpawnEntity(null, map.GridCoords);
+            var link = em.AddComponent<FireControlServerComponent>(host);
+            link.ConnectedGrid = map.Grid.Owner;
+            link.Consoles.Add(console);
+            control.ConnectedServer = host;
+            em.AddComponent<WGPlanetLayerComponent>(map.MapUid);
+            var target = em.GetNetCoordinates(new EntityCoordinates(map.Grid.Owner, new Vector2(10, 10)));
+            void Command(EntityUid mount)
+            {
+                link.Controlled.Add(mount);
+                var command = new FireControlConsoleFireMessage(new() { em.GetNetEntity(mount) }, target) { Actor = actor };
+                em.EventBus.RaiseLocalEvent(console, command);
+            }
+
+            Command(em.SpawnEntity("WeaponTurretFlare", map.GridCoords));
+            Command(em.SpawnEntity("WGWeaponTurretMiningBeam", map.GridCoords));
+            Assert.That(control.NextLog, Is.Not.Null);
+            Assert.That(em.HasComponent<WGPlanetFireWarningComponent>(actor), Is.False);
+            var gun = Spawn(em, map.GridCoords);
+            Command(gun);
+            Command(gun);
+        });
+        await pair.RunTicksSync(30);
+        await pair.Client.WaitAssertion(() => Assert.That(popups.Received.Count(text => text == message), Is.EqualTo(1)));
+        await pair.Client.WaitPost(popups.Stop);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
     }
 
