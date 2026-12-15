@@ -163,7 +163,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - use the validated marking list and slider pair
 - [`Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs`](../../../Content.Shared/Humanoid/SharedHumanoidAppearanceSystem.cs)
   - compare the two standing heights
-  - clear stale scaling
+  - back at 100%, drop stale scaling so the species' own sprite scale returns
   - copy the fitted measurements alongside the appearance
 - [`Content.Shared/Movement/Pulling/Systems/PullingSystem.cs`](../../../Content.Shared/Movement/Pulling/Systems/PullingSystem.cs): share drag modifiers with haul frames
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)

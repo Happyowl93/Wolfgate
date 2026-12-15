@@ -16,6 +16,7 @@ using Content.Server.Temperature.Systems;
 using Content.Shared._CE.ZLevels.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Slippery;
+using Content.Shared.Sprite;
 using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.RMCCore.Storage;
@@ -194,6 +195,21 @@ public sealed class CharacterSizeTest : InteractionTest
             Assert.That(step.Volume, Is.InRange(-9.99f, -1f));
             Assert.That(step.Pitch, Is.LessThan(ordinary.Pitch));
             Assert.That(step.MaxDistance, Is.GreaterThan(ordinary.MaxDistance));
+        });
+    }
+
+    [Test]
+    public async Task ResettingSizeRestoresSpeciesScale()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            var humanoid = SEntMan.System<SharedHumanoidAppearanceSystem>();
+            humanoid.LoadProfile(SPlayer, profile.WithCharacterAppearance(profile.Appearance.WithHeight(0.8f).WithWidth(0.8f)));
+            Assert.That(SEntMan.HasComponent<ScaleVisualsComponent>(SPlayer), Is.True);
+            humanoid.LoadProfile(SPlayer, profile);
+            Assert.That(SEntMan.HasComponent<ScaleVisualsComponent>(SPlayer), Is.False,
+                "Back at 100%, the sprite returns to its species' own scale.");
         });
     }
 
