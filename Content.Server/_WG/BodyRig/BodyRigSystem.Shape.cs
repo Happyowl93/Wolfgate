@@ -64,7 +64,7 @@ public sealed partial class BodyRigSystem
         if (part.Kind is BodyRigKind.Torso or BodyRigKind.Head)
             return;
 
-        comp.Aim = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? MathF.Sqrt(BodyRigSize.Toughness(part)) : 1f;
+        comp.Aim = _cfg.GetCVar(BodyRigCVars.ShapeStats) ? MathF.Sqrt(BodyRigSize.LimbSize(part)) : 1f;
         SetToughness(limb, Toughness(rig, index));
     }
 

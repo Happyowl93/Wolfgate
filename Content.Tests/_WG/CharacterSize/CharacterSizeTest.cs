@@ -36,7 +36,7 @@ public sealed class CharacterSizeTest
         Assert.That(average.HeightDescription(other), Is.EqualTo(shorter));
     }
 
-    [TestCase(0.25f, 0.9f, 0.8f, 0.8f)]
+    [TestCase(0.25f, 1f, 0.8f, 0.8f)]
     [TestCase(1f, 1f, 1f, 1f)]
     [TestCase(1.01f, 1f, 1f, 1.004f)]
     [TestCase(3f, 1.2f, 1.5f, 1.4f)]
@@ -179,19 +179,48 @@ public sealed class CharacterSizeTest
         Assert.That(wide.FitsVent, Is.False);
     }
 
-    [TestCase(0.5f, 0.95f, 0.95f, 1.5f, 0.9f)]
-    [TestCase(1f, 1f, 1f, 1f, 1f)]
-    [TestCase(1.5f, 1.06f, 1.05f, 0.91f, 1.1f)]
-    [TestCase(2f, 1.12f, 1.1f, 0.82f, 1.2f)]
-    [TestCase(12f, 1.2f, 1.1f, 0.7f, 1.2f)]
-    public void MassEffectsAreBounded(float bulk, float stamina, float slip, float burden, float push)
+    [TestCase(0.2f, 1f, 0.95f, 1.2f, 1f, 0.9f)]
+    [TestCase(0.43f, 1f, 0.95f, 1.2f, 1f, 0.9f)]
+    [TestCase(0.64f, 1f, 0.975f, 1.1f, 1f, 0.95f)]
+    [TestCase(0.86f, 1f, 1f, 1f, 1f, 1f)]
+    [TestCase(1f, 1f, 1f, 1f, 1f, 1f)]
+    [TestCase(1.5f, 1.06f, 1.05f, 0.91f, 1.1f, 1.1f)]
+    [TestCase(2f, 1.12f, 1.1f, 0.82f, 1.2f, 1.2f)]
+    [TestCase(12f, 1.2f, 1.1f, 0.7f, 1.2f, 1.2f)]
+    public void MassEffectsAreBounded(float bulk, float stamina, float slip, float burden, float push, float fall)
     {
         var metrics = CharacterSizeMetrics.Standard with { Bulk = bulk };
         Assert.That(metrics.Stamina, Is.EqualTo(stamina).Within(0.0001f));
         Assert.That(metrics.SlipMomentum, Is.EqualTo(slip).Within(0.0001f));
         Assert.That(metrics.Burden, Is.EqualTo(burden).Within(0.0001f));
+        Assert.That(metrics.Haul, Is.EqualTo(bulk < 1f ? burden : 1f / metrics.Mass).Within(0.0001f));
         Assert.That(metrics.ObjectPush, Is.EqualTo(push).Within(0.0001f));
-        Assert.That(metrics.FallImpact, Is.EqualTo(push).Within(0.0001f));
+        Assert.That(metrics.FallImpact, Is.EqualTo(fall).Within(0.0001f));
+    }
+
+    /// <summary>A slightly slim body is ordinary; below that, every small-body trade-off grows smoothly with no step.</summary>
+    [Test]
+    public void SmallBodiesShrinkSmoothly()
+    {
+        var slim = BodyMeasurements.Standard.Scale(0.9f, 0.97f);
+        Assert.That(slim.Mass, Is.EqualTo(0.75f), "Physical weight still goes in quarter steps.");
+        Assert.That(slim.Shrink, Is.Zero);
+        Assert.That((slim.Burden, slim.Haul, slim.Appetite, slim.Needs, slim.Stamina, slim.Stomach, slim.Resistance),
+            Is.EqualTo((1f, 1f, 1f, 1f, 1f, 1f, 0f)));
+
+        var smallest = BodyMeasurements.Standard.Scale(0.8f, 0.8f);
+        Assert.That(smallest.Shrink, Is.EqualTo(1f).Within(0.0001f));
+        Assert.That(smallest.Burden, Is.EqualTo(1.1f).Within(0.0001f));
+        Assert.That(smallest.Appetite, Is.EqualTo(0.875f).Within(0.0001f));
+        Assert.That(smallest.Resistance, Is.EqualTo(-0.0375f).Within(0.0001f));
+
+        var last = 1f;
+        for (var size = 0.95f; size >= 0.8f; size -= 0.01f)
+        {
+            var burden = BodyMeasurements.Standard.Scale(size, size).Burden;
+            Assert.That(burden - last, Is.InRange(0f, 0.02f), $"Gear slowdown jumps at {size:P0}.");
+            last = burden;
+        }
     }
 
     [Test]

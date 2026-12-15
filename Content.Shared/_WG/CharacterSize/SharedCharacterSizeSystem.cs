@@ -187,7 +187,7 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
         // Patients have a physical mass. Cargo already encodes its burden in the held speed modifier.
         var ratio = HasComp<HumanoidAppearanceComponent>(load)
             ? LoadRatio(carrier, load)
-            : 1f / _shape.Size(carrier);
+            : _shape.Metrics(carrier).Haul;
         return (Adjusted(walk), Adjusted(sprint));
 
         float Adjusted(float modifier)

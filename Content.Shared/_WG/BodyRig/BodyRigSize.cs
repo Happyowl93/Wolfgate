@@ -134,10 +134,16 @@ public static class BodyRigSize
     }
 
     /// <summary>
-    /// How tough a limb is for its kind, by its size in steps: what it takes before it is cut off, to a human's. A part
-    /// that isn't a limb has no size.
+    /// How tough a limb is for its kind: what it takes before it is cut off, to a human's. A larger limb takes more in
+    /// steps; a smaller one takes as much as a human's.
     /// </summary>
     public static float Toughness(BodyRigPart part)
+    {
+        return Math.Max(1f, LimbSize(part));
+    }
+
+    /// <summary>A limb's size for its kind in steps, to a human's. A part that isn't a limb has no size.</summary>
+    public static float LimbSize(BodyRigPart part)
     {
         // What the human's limb of its kind shows. There is no human tail or segment: an arm with its hand, a torso's half.
         var human = part.Kind switch

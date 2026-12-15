@@ -228,7 +228,7 @@ public sealed partial class BodyRigShapeSystem
                 bare ? "limb-bare" : "limb",
                 bare ? BodyRigStatTone.Worse : High(own * share * size, 1f),
                 Percent(own * share * size),
-                Percent(MathF.Sqrt(own)),
+                Percent(MathF.Sqrt(shaped ? BodyRigSize.LimbSize(part) : 1f)),
                 part.Name));
         }
     }

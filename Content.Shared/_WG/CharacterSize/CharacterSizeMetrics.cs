@@ -73,13 +73,23 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     public int Centimetres => (int) MathF.Round(180f * Height);
 
     /// <summary>Tank air and propellant usage. A large body uses at most a fifth more.</summary>
-    public float Needs => Mass < 1f ? 1f + (Mass - 1f) * 0.5f : 1f + Growth * 0.2f;
+    public float Needs => MassDelta < 0f ? 1f + MassDelta * 0.5f : 1f + Growth * 0.2f;
 
     /// <summary>Food and water usage. A large body uses at most half as much again.</summary>
-    public float Appetite => Mass < 1f ? 1f + (Mass - 1f) * 0.5f : 1f + Growth * 0.5f;
+    public float Appetite => MassDelta < 0f ? 1f + MassDelta * 0.5f : 1f + Growth * 0.5f;
 
-    // Cap the new trade-offs at double mass, even for the largest custom bodies.
-    private float MassDelta => Math.Min(Mass, 2f) - 1f;
+    // Mass change for the trade-offs: stepped above the species, capped at double mass even for the largest custom
+    // bodies, and a smooth curve below it that reaches a quarter less at the smallest slider size.
+    private float MassDelta => Shrink > 0f ? -0.25f * Shrink : Math.Max(0f, Math.Min(Mass, 2f) - 1f);
+
+    /// <summary>Bulk below which a body counts as small. A slightly slim body is ordinary.</summary>
+    private const float SmallBulk = 0.85f;
+
+    /// <summary>Bulk of a stock body at the smallest slider size, 80% by 80%.</summary>
+    private const float SmallestBulk = 0.64f;
+
+    /// <summary>Progress from an ordinary body to the smallest slider size, from 0 to 1, and up to 2 for smaller drawn bodies.</summary>
+    public float Shrink => Math.Clamp((SmallBulk - Bulk) / (SmallBulk - SmallestBulk), 0f, 2f);
 
     /// <summary>Mass of a stock body at 200% height and width.</summary>
     private const float LargestMass = 8f / 3f;
@@ -88,10 +98,13 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     public float Growth => Math.Clamp((Mass - 1f) / (LargestMass - 1f), 0f, 1f);
 
     /// <summary>Stamina capacity relative to the species and its other modifiers.</summary>
-    public float Stamina => MassDelta < 0f ? 1f + MassDelta * 0.1f : 1f + Growth * 0.2f;
+    public float Stamina => 1f + Growth * 0.2f;
 
-    /// <summary>Fraction of each worn or held item's normal slowdown.</summary>
-    public float Burden => MassDelta < 0f ? 1f - MassDelta : 1f - Growth * 0.3f;
+    /// <summary>Fraction of each worn or held item's normal slowdown: a tenth more at the smallest slider size.</summary>
+    public float Burden => MassDelta < 0f ? 1f - MassDelta * 0.4f : 1f - Growth * 0.3f;
+
+    /// <summary>Fraction of a dragged object's slowdown: a tenth more at the smallest slider size, less for a larger body.</summary>
+    public float Haul => MassDelta < 0f ? 1f - MassDelta * 0.4f : 1f / Math.Max(1f, Mass);
 
     /// <summary>Melee reach. A large body reaches up to a fifth further.</summary>
     public float Reach => 1f + Growth * 0.2f;
@@ -120,8 +133,8 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
         return species > 0f && hit > species ? 1f + 0.3f * (hit / species - 1f) : 1f;
     }
 
-    /// <summary>Stomach volume changes by at most ten percent down or twenty percent up.</summary>
-    public float Stomach => 1f + MassDelta * 0.2f;
+    /// <summary>Stomach volume grows by at most twenty percent; a small body keeps its species' stomach.</summary>
+    public float Stomach => 1f + Math.Max(0f, MassDelta) * 0.2f;
 
     /// <summary>Linear print size and lateral spacing. Ornaments never widen a footprint.</summary>
     public float Footprint => Math.Clamp(MathF.Round(MathF.Sqrt(Width * Height), 1), 0.8f, 1.5f);
@@ -146,7 +159,7 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     }
 
     /// <summary>Acceleration when positioning an object being pulled.</summary>
-    public float ObjectPush => 1f + MassDelta * 0.2f;
+    public float ObjectPush => 1f + Math.Max(0f, MassDelta) * 0.2f;
 
     /// <summary>Initial speed after losing footing.</summary>
     public float SlipMomentum => 1f + MassDelta * 0.1f;
@@ -155,7 +168,7 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     public float FallImpact => 1f + MassDelta * 0.2f;
 
     /// <summary>Contribution to a shove contest against a baseline opponent.</summary>
-    public float Resistance => (Mass - 1f) * 0.15f;
+    public float Resistance => (MassDelta > 0f ? Mass - 1f : MassDelta) * 0.15f;
 
     // Leave ordinary variation alone, then interpolate continuously to the extremes.
     private float Load => Math.Clamp(Bulk - Math.Clamp(Bulk, 0.85f, 1.2f), -0.5f, 1.8f);

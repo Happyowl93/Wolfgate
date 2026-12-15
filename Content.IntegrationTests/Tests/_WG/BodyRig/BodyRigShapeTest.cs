@@ -228,7 +228,8 @@ public sealed class BodyRigShapeTest : InteractionTest
             hands[1].Pixels[3] = 255;
             Fit(rig);
             var sides = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).ToDictionary(part => part.Component.Symmetry, part => Takes(part.Id));
-            Assert.That(sides[BodyPartSymmetry.Right], Is.GreaterThan(sides[BodyPartSymmetry.Left] * 2));
+            // The large arm takes half as much again; the one-pixel arm still takes as much as a human's would here.
+            Assert.That(sides[BodyPartSymmetry.Right], Is.EqualTo(sides[BodyPartSymmetry.Left] * 1.5f).Within(0.5f));
         });
     }
 
@@ -544,10 +545,14 @@ public sealed class BodyRigShapeTest : InteractionTest
             var small = _human.Clone();
             small.Parts.RemoveAll(p => p.Kind != BodyRigKind.Torso);
             Fit(small);
+            // A torso alone is 480 of a human's 1046 pixels, smaller than the sliders go.
+            var shrunk = shape.Metrics(SPlayer);
             Assert.Multiple(() =>
             {
-                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * 0.75f).Within(0.0001f));
-                Assert.That(Worn().Walk, Is.EqualTo(0.7f).Within(0.001f));
+                Assert.That(shrunk.Shrink, Is.InRange(1.8f, 1.9f));
+                Assert.That(hunger.ActualDecayRate, Is.EqualTo(rate * shrunk.Appetite).Within(0.0001f));
+                Assert.That(shrunk.Appetite, Is.EqualTo(0.767f).Within(0.001f));
+                Assert.That(Worn().Walk, Is.EqualTo(0.763f).Within(0.001f));
                 Assert.That(Worn().Run, Is.EqualTo(1.1f), "It is slowed more, and sped up as much.");
             });
 

@@ -9,13 +9,17 @@
 
   Examine someone nearby to compare your heights. Larger bodies leave wider tracks and take longer strides. Footprints in snow also show foot size.
 
-  Food and drink share the same stomach. Capacity ranges from 90% to 120% of normal. Digestion speed and the effects of each dose stay the same.
+  Food and drink share the same stomach. Capacity is normal for a small body and grows up to 120% for a large one. Digestion speed and the effects of each dose stay the same.
 
   ## Toughness and upkeep
 
   A larger body is a bigger target, so it is also tougher. The more your target size grows, the more injury you take before you go down, the more blood you have and the more damage your limbs take before they come off. At 200% that is about a quarter more. Each wound also bleeds faster, by up to 10% at the largest size, but your extra blood more than makes up for it, so you still take longer to bleed out. Check Toughness and Bleeding in Body Stats.
 
   A larger body eats and drinks up to half as much again and uses up to a fifth more tank air and jetpack fuel. It also slows down when it goes hungry or thirsty: up to 10% while peckish or thirsty, and up to 20% once starving or parched, on top of the slowdown everyone gets. Eat and drink to keep your speed.
+
+  ## Small bodies
+
+  A body only counts as small below 85% of normal bulk, about 92% on both sliders, so a slightly slim build is ordinary. Below that, the effects grow smoothly down to the smallest slider size. A small body eats, drinks and burns jetpack fuel up to 12.5% less, accelerates and brakes more nimbly, climbs and crawls through vents faster, steps more quietly, slips and falls more softly and is a smaller target. Bulky gear and dragged crates slow it up to 10% more, and it is a little easier to shove. It keeps its species' toughness, blood, stamina and stomach.
 
   ## Getting around
 

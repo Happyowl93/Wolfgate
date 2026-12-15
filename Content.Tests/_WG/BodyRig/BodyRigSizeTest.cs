@@ -116,7 +116,7 @@ public sealed class BodyRigSizeTest
     /// <summary>A human needs and carries what it always did; a large body needs more, and a small one carries less.</summary>
     [TestCase(1f, 1f, 1f, 1f)]
     [TestCase(2f, 1.12f, 1.3f, 0.82f)]
-    [TestCase(0.5f, 0.75f, 0.75f, 1.5f)]
+    [TestCase(0.43f, 0.75f, 0.75f, 1.2f)]
     public void SizeIsPaidFor(float size, float needs, float appetite, float burden)
     {
         var metrics = CharacterSizeMetrics.Standard with { Bulk = size };
@@ -125,15 +125,17 @@ public sealed class BodyRigSizeTest
         Assert.That(metrics.Burden, Is.EqualTo(burden).Within(0.0001f));
     }
 
-    [TestCase(BodyRigKind.Arm, 64, 1f)]
-    [TestCase(BodyRigKind.Arm, 20, 0.6f)]
-    [TestCase(BodyRigKind.Arm, 400, 1.5f)]
-    [TestCase(BodyRigKind.Leg, 200, 1.25f)]
-    [TestCase(BodyRigKind.Torso, 4000, 1f)]
-    [TestCase(BodyRigKind.Head, 10, 1f)]
-    public void LimbsAreAsToughAsTheyAreLarge(BodyRigKind kind, int pixels, float toughness)
+    [TestCase(BodyRigKind.Arm, 64, 1f, 1f)]
+    [TestCase(BodyRigKind.Arm, 40, 0.8f, 1f)]
+    [TestCase(BodyRigKind.Arm, 20, 0.6f, 1f)]
+    [TestCase(BodyRigKind.Arm, 400, 1.5f, 1.5f)]
+    [TestCase(BodyRigKind.Leg, 200, 1.25f, 1.25f)]
+    [TestCase(BodyRigKind.Torso, 4000, 1f, 1f)]
+    [TestCase(BodyRigKind.Head, 10, 1f, 1f)]
+    public void LimbsAreAsToughAsTheyAreLarge(BodyRigKind kind, int pixels, float size, float toughness)
     {
-        Assert.That(BodyRigSize.Toughness(Part(kind, pixels)), Is.EqualTo(toughness));
+        Assert.That(BodyRigSize.LimbSize(Part(kind, pixels)), Is.EqualTo(size));
+        Assert.That(BodyRigSize.Toughness(Part(kind, pixels)), Is.EqualTo(toughness), "A small limb takes as much as a human's.");
     }
 
     /// <summary>Without a head nothing goes on it; but a mask, glasses and a headset do, as it breathes, sees and hears.</summary>

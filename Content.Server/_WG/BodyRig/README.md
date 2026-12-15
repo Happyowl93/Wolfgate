@@ -49,10 +49,11 @@ The shape counts in play:
   looks for bodies by their fixtures asks `BodyRigShapeSystem.Room.cs` where they are.
 - A large body eats, drinks, breathes from its tank and burns jetpack fuel (or a modsuit's ion charge) faster, by half of
   what it is larger, and is harder to shove. A small one is cheaper to keep (but breathes as any) and easier to shove, and is slowed more by
-  what it wears and holds: up to half as much again. All use `BodyRigShapeComponent.Metrics`. CharacterSize applies both profile sliders to ordinary and custom bodies.
+  what it wears and holds: up to a fifth more for the smallest drawn bodies. All use `BodyRigShapeComponent.Metrics`. CharacterSize applies both profile sliders to ordinary and custom bodies.
 - Each hand after the second takes one of the torso's implant slots. What no longer fits stays on the character, as for a
   limb the body lacks. The studio's summary says what the size and the hands come to.
-- A large limb takes more before it comes off and is hit more often, a small one the reverse. All the limbs of a body
+- A large limb takes more before it comes off and is hit more often. A small one is hit less often but takes as much as a
+  human's (`BodyRigSize.LimbSize` sets the aim, `BodyRigSize.Toughness` what it takes). All the limbs of a body
   together take no more than a human's (but no limb less than a quarter of what it would), and the torso and the head
   take what they always do.
 - Armour protects no part that is drawn bare of its garment. A tail or a segment is protected by what it is drawn in:

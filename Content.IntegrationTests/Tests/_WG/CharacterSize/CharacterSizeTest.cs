@@ -84,7 +84,7 @@ public sealed class CharacterSizeTest : InteractionTest
             Assert.That(contents.Volume, Is.EqualTo(full));
             Assert.That(contents.MaxVolume, Is.EqualTo(full));
             solutions.RemoveAllSolution(solution.Value);
-            Assert.That(contents.MaxVolume, Is.EqualTo(original * 0.95f));
+            Assert.That(contents.MaxVolume, Is.EqualTo(original), "A small body keeps its species' stomach.");
             Resize(1f);
             Assert.That(contents.MaxVolume, Is.EqualTo(original));
         });

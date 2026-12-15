@@ -42,7 +42,13 @@ thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. E
 faster (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out still
 takes about 14% longer at 200%. Under the handling setting, melee reach grows up to 20%
 (WGMeleeCombatSystem.SwingRange) and a carrier with at least 1.75 times the patient's mass carries them in one
-hand. Small bodies keep their existing trade-offs.
+hand.
+
+Below 85% bulk (about 92% on both sliders) the small-body trade-offs scale with Shrink, from 0 to 1 at the smallest
+slider size (80% on both) and up to 2 for smaller drawn bodies, so a slightly slim body counts as ordinary and nothing
+steps. Food, water and jetpack fuel go down to 87.5% (75%), equipment and cargo slowdown up to 10% (20%) more, shoves
+are slightly weaker and slips and falls softer. Stamina, stomach and object positioning keep the species' values, and
+blood, trauma threshold and limbs are never lowered for size. Physical mass still goes in quarter steps.
 
 BodyRigSize.Dimensions measures four facings and the largest persistent frames. Visible pixels determine
 targeting. Decoration contributes 40% of its additional area up to the solid body area. Solid spans govern
@@ -53,7 +59,7 @@ Pulling and haul frames share WgDragModifiers. Cargo uses its existing speed pen
 hauler's size, while dragging a person compares their actual masses. Powered suits help with heavy loads.
 
 Object positioning, slip speed and personal fall damage use the capped mass difference and stop at twice
-normal mass. Equipment still uses its existing speed penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates
+normal mass; below normal they follow Shrink. Equipment still uses its existing speed penalties. Heat capacity follows the mass already used by TemperatureSystem. The movement setting gates
 slip and fall effects, and handling gates positioning of pulled objects.
 
 Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.shape_stats` controls fitting.
