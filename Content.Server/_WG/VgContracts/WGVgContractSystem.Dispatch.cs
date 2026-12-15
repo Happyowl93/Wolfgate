@@ -86,6 +86,7 @@ public sealed partial class WGVgContractSystem
 public sealed class WGVgDispatchEui(WGVgContractSystem system, EntityUid board, EntityUid user) : BaseEui
 {
     private int _open;
+    private WGVgContractKind? _browse;
 
     internal bool InRange() => Player.AttachedEntity == user && system.CanDispatch(user, board);
 
@@ -94,7 +95,8 @@ public sealed class WGVgDispatchEui(WGVgContractSystem system, EntityUid board, 
 
     public override EuiStateBase GetNewState()
     {
-        var book = InRange() ? system.DeliveredBook(user, _open) : new WGVgContractsBook();
+        var book = InRange() ? system.DeliveredBook(user, _open, _browse) : new WGVgContractsBook();
+        _browse = null;
         book.Dispatch = true;
         return new WGVgDispatchState(book);
     }
@@ -111,6 +113,8 @@ public sealed class WGVgDispatchEui(WGVgContractSystem system, EntityUid board, 
         }
 
         system.HandleRequest(user, request.Request, ref _open, true);
+        if (request.Request is WGVgBrowseMessage browse)
+            _browse = browse.Kind;
         StateDirty();
     }
 }

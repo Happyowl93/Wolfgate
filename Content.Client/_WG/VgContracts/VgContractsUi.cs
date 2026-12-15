@@ -207,6 +207,11 @@ public sealed partial class VgContractsFragment : BoxContainer
     internal void Display(WGVgContractsBook? book)
     {
         _book = book;
+        if (book == null || !book.CanPost || book.Betrayer)
+            _choices = Array.Empty<string>();
+        else if (_tab == Tab.New && book.ChoicesFor == _kind)
+            _choices = book.Choices;
+
         if (_book != null && !_placed)
         {
             _placed = true;
@@ -224,9 +229,10 @@ public sealed partial class VgContractsFragment : BoxContainer
         _tab = tab;
         _confirm = null;
 
-        // The form's lists of names and ships are as old as the last book, so opening it asks for a new one.
         if (tab == Tab.New)
-            Act(WGVgContractAction.View, 0);
+            Browse();
+        else
+            _choices = Array.Empty<string>();
 
         Refresh();
     }
@@ -661,6 +667,11 @@ public sealed partial class VgContractsFragment : BoxContainer
     private GridContainer _chips = default!;
     private BoxContainer _nameRow = default!;
     private LineEdit _target = default!;
+    private OptionButton _picker = default!;
+    private VgButton _entryMode = default!;
+    private IReadOnlyList<string> _choices = Array.Empty<string>();
+    private List<string> _offered = new();
+    private bool _manual;
     private BoxContainer _customBox = default!;
     private LineEdit _title = default!;
     private LineEdit _customDetails = default!;
@@ -698,6 +709,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
                 _target.Clear();
                 _people.Clear();
+                Browse();
 
                 RefreshForm();
             };
@@ -714,8 +726,24 @@ public sealed partial class VgContractsFragment : BoxContainer
         column.AddChild(_chips);
 
         _nameRow = VgStyle.Row();
+        _picker = new OptionButton { Filterable = true, HorizontalExpand = true, MinHeight = 22 };
+        _picker.OnItemSelected += args => _picker.SelectId(args.Id);
+        foreach (var label in _picker.Children.SelectMany(c => c.Children).OfType<Label>())
+            label.ClipText = true;
+        _nameRow.AddChild(_picker);
         _target = VgStyle.Field(string.Empty, WGVgContractRules.MaxName);
+        _target.OnTextChanged += _ => _manual = true;
         _nameRow.AddChild(_target);
+        _entryMode = new VgButton(string.Empty);
+        _entryMode.OnPressed += _ =>
+        {
+            if (_picker.Visible)
+                _manual = true;
+            else
+                Browse();
+            RefreshForm();
+        };
+        _nameRow.AddChild(_entryMode);
         var add = new VgButton(Loc.GetString("wg-vg-contracts-ui-form-add")) { MinWidth = 64 };
         add.OnPressed += _ => AddTarget();
         _target.OnTextEntered += _ => AddTarget();
@@ -837,6 +865,7 @@ public sealed partial class VgContractsFragment : BoxContainer
 
         _chips.Visible = count > 0;
         _nameRow.Visible = !custom && count < WGVgContractRules.MaxTargets;
+        RefreshPicker(targets);
         _target.PlaceHolder = Loc.GetString(hull ? "wg-vg-contracts-ui-ship" : "wg-vg-contracts-ui-person");
         _customBox.Visible = custom;
         _details.Visible = !custom;
@@ -863,10 +892,42 @@ public sealed partial class VgContractsFragment : BoxContainer
         _post.Disabled = book is not { CanPost: true, Betrayer: false } || live >= WGVgContractRules.MaxLive || !priced || !filled;
     }
 
+    /// <summary>Fetch one list when the form opens or the service changes.</summary>
+    private void Browse()
+    {
+        _manual = false;
+        _choices = Array.Empty<string>();
+        if (_kind != WGVgContractKind.Custom)
+            OnSend?.Invoke(new WGVgBrowseMessage(_kind));
+    }
+
+    /// <summary>Keep the current choice and search intact across unrelated book updates.</summary>
+    private void RefreshPicker(List<string> selected)
+    {
+        var names = _choices.Where(name => !selected.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (!_offered.SequenceEqual(names))
+        {
+            var previous = _offered.ElementAtOrDefault(_picker.SelectedId);
+            _offered = names;
+            _picker.Clear();
+            foreach (var search in _picker.OptionsScroll.Children.SelectMany(c => c.Children).OfType<LineEdit>())
+                search.SetText(string.Empty, true);
+            foreach (var name in names)
+                _picker.AddItem(name);
+            var index = previous == null ? -1 : names.IndexOf(previous);
+            if (index >= 0)
+                _picker.SelectId(index);
+        }
+
+        _picker.Visible = !_manual && _offered.Count > 0;
+        _target.Visible = !_picker.Visible;
+        _entryMode.Text = Loc.GetString(_picker.Visible ? "wg-vg-contracts-ui-type-name" : "wg-vg-contracts-ui-browse");
+    }
+
     private void AddTarget()
     {
         var list = _kind == WGVgContractKind.Hull ? _hulls : _people;
-        var name = _target.Text.Trim();
+        var name = _picker.Visible ? _offered[_picker.SelectedId] : _target.Text.Trim();
         if (name.Length == 0 || list.Count >= WGVgContractRules.MaxTargets || list.Contains(name, StringComparer.OrdinalIgnoreCase))
             return;
 
@@ -935,6 +996,7 @@ public sealed partial class VgContractsFragment : BoxContainer
             return;
 
         _postedAfter = null;
+        _choices = Array.Empty<string>();
         _people.Clear();
         _hulls.Clear();
         _title.Clear();

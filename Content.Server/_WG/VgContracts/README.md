@@ -10,10 +10,12 @@ Post a fee between 1,000 and 5,000,000 thalers. An offer lasts 45 minutes. A cli
 jobs and post six per minute. A Viper can quote a different price before signing. Both parties must
 accept the terms shown on their own screen. A change to an offer invalidates old quotes and signatures.
 
-Enter up to six full names for a cull, hull job or extraction. Names must match a single character or
-ship. The app sends no crew manifest or ship list. A ship needs a deed or vessel ID and a visible radar
-label. A character can request their own rescue. New players with the learner tag use secured payment.
-They and their ships are ineligible for hostile jobs.
+Search the dropdown or choose **Type name** to enter a full name. Add up to six targets. The PDA and
+dispatch request names only for the selected service. Crew suggestions use the public manifest and
+require a job, except that clients can always request their own rescue. Hull suggestions require a
+player ship with a deed or vessel ID and a visible radar label. Ambiguous names are omitted. The server
+checks each name again when posted. New players with the learner tag use secured payment. They and
+their ships are ineligible for hostile jobs.
 
 For other work, pick a service or type a title. Use the details and the private thread to agree on the
 destination, schedule and what counts as completion. The Viper reports the work and the client approves

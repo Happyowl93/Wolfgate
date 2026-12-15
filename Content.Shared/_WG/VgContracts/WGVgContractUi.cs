@@ -246,6 +246,10 @@ public sealed class WGVgContractsBook
     /// <summary>The viewer is a tagged new player and must reserve the price.</summary>
     public bool SecuredOnly;
 
+    /// <summary>Only a reply to the new contract form includes a list of eligible names.</summary>
+    public WGVgContractKind? ChoicesFor;
+    public List<string> Choices = new();
+
     /// <summary>The viewer's own contracts, newest first.</summary>
     public List<WGVgContractView> Mine = new();
 
@@ -315,6 +319,13 @@ public sealed class WGVgContractActionMessage(WGVgContractAction action, int id,
     public readonly int Amount = amount;
     public readonly int Revision = revision;
     public readonly string Text = text;
+}
+
+/// <summary>Request the choices for one service from the current PDA or dispatch board.</summary>
+[Serializable, NetSerializable]
+public sealed class WGVgBrowseMessage(WGVgContractKind kind) : CartridgeMessageEvent
+{
+    public readonly WGVgContractKind Kind = kind;
 }
 
 /// <summary>The filled-in form for a new contract.</summary>

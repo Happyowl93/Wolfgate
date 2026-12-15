@@ -6,6 +6,7 @@ using Content.Server._WG.Encounters.Systems;
 using Content.Server._WG.Newbie;
 using Content.Server.Administration.Logs;
 using Content.Server.CartridgeLoader;
+using Content.Server.CrewManifest;
 using Content.Server.Crescent.Chat;
 using Content.Server.Popups;
 using Content.Server.Preferences.Managers;
@@ -18,6 +19,7 @@ using Content.Shared._WG.Newbie;
 using Content.Shared._WG.RoundSetup;
 using Content.Shared._WG.VgContracts;
 using Content.Shared.CartridgeLoader;
+using Content.Shared.CCVar;
 using Content.Shared.Database;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
@@ -61,6 +63,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedJobSystem _jobs = default!;
     [Dependency] private CartridgeLoaderSystem _cartridgeLoader = default!;
+    [Dependency] private CrewManifestSystem _manifest = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -368,7 +371,50 @@ public sealed partial class WGVgContractSystem : EntitySystem
             || !_ships.IsPlayerShip(grid))
             return false;
 
-        return !TryComp<IFFComponent>(grid, out var iff) || (iff.Flags & (IFFFlags.HideLabel | IFFFlags.Hide)) == 0;
+        return !TryComp<IFFComponent>(grid, out var iff)
+            || (iff.Flags & (IFFFlags.HideLabel | IFFFlags.HideLabelAlways | IFFFlags.Hide)) == 0;
+    }
+
+    /// <summary>Offer only names that can resolve to one target. Posting checks the current state again.</summary>
+    private List<string> TargetChoices(WGContractHolder viewer, WGVgContractKind kind)
+    {
+        var choices = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (kind == WGVgContractKind.Hull)
+        {
+            var grids = EntityQueryEnumerator<MapGridComponent>();
+            while (grids.MoveNext(out var grid, out _))
+            {
+                if (!Listed(grid))
+                    continue;
+
+                var name = Name(grid);
+                choices[name] = !choices.ContainsKey(name) && !HasComp<WGNewbieShipComponent>(grid);
+            }
+        }
+        else if (kind is WGVgContractKind.Cull or WGVgContractKind.Extraction)
+        {
+            var visible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_cfg.GetCVar(CCVars.CrewManifestUnsecure) && _manifest.GetCrewManifest() is { } manifest)
+            {
+                foreach (var entry in manifest.Entries)
+                    visible.Add(entry.Name);
+            }
+
+            var minds = EntityQueryEnumerator<MindComponent>();
+            while (minds.MoveNext(out var id, out var mind))
+            {
+                if (Character(id, mind) is not { } person)
+                    continue;
+
+                var name = person.Character;
+                var listed = person == viewer || visible.Contains(name) && _jobs.MindTryGetJobId(id, out _);
+                choices[name] = !choices.ContainsKey(name) && listed && (kind == WGVgContractKind.Extraction
+                    || person != viewer && Eligible(person) && Body(person) is { } body && !_mobState.IsDead(body));
+            }
+        }
+
+        return choices.Where(p => p.Value && p.Key.Length > 0 && Clean(p.Key, WGVgContractRules.MaxName) == p.Key)
+            .Select(p => p.Key).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>The client takes an unsigned contract off the book.</summary>
@@ -1183,7 +1229,7 @@ public sealed partial class WGVgContractSystem : EntitySystem
             return;
 
         HandleRequest(actor, args, ref ent.Comp.Open, false);
-        Push(loader, ent);
+        Push(loader, ent, (args as WGVgBrowseMessage)?.Kind);
     }
 
     /// <summary>Use the actual session's body for all actions, including board requests.</summary>
@@ -1192,6 +1238,9 @@ public sealed partial class WGVgContractSystem : EntitySystem
         string? error;
         switch (args)
         {
+            case WGVgBrowseMessage:
+                open = 0;
+                return;
             case WGVgContractPostMessage post:
                 error = Post(actor, post, out _);
                 break;
@@ -1240,19 +1289,26 @@ public sealed partial class WGVgContractSystem : EntitySystem
     /// Sends the carrier their book, to their own connection and to nobody else. Nothing of it is left on the
     /// PDA, so a PDA that changes hands has nothing to give away.
     /// </summary>
-    private void Push(EntityUid loader, Entity<WGVgContractsCartridgeComponent> ent)
+    private void Push(EntityUid loader, Entity<WGVgContractsCartridgeComponent> ent, WGVgContractKind? browse = null)
     {
         var viewer = LoaderViewer(loader);
         if (!TryComp<ActorComponent>(viewer, out var actor))
             return;
 
-        RaiseNetworkEvent(new WGVgContractsBookEvent(DeliveredBook(viewer, ent.Comp.Open)), actor.PlayerSession);
+        RaiseNetworkEvent(new WGVgContractsBookEvent(DeliveredBook(viewer, ent.Comp.Open, browse)), actor.PlayerSession);
     }
 
     /// <summary>Only a thread actually sent to its viewer counts as read.</summary>
-    internal WGVgContractsBook DeliveredBook(EntityUid viewer, int open)
+    internal WGVgContractsBook DeliveredBook(EntityUid viewer, int open, WGVgContractKind? browse = null)
     {
         var book = Book(viewer, open);
+        if (browse is WGVgContractKind.Cull or WGVgContractKind.Extraction or WGVgContractKind.Hull
+            && book.CanPost && !book.Betrayer && _holders.HolderOf(viewer) is { } client)
+        {
+            book.ChoicesFor = browse;
+            book.Choices = TargetChoices(client, browse.Value);
+        }
+
         if (book.Open != 0 && _contracts.TryGetValue(book.Open, out var shown) && _holders.HolderOf(viewer) is { } reader)
         {
             if (shown.Client == reader)

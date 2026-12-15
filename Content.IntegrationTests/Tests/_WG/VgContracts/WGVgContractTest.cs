@@ -37,6 +37,7 @@ using Content.Shared._WG.PdaStorage;
 using Content.Shared._WG.PdaStorage.Prototypes;
 using Content.Shared._WG.VgContracts;
 using Content.Shared.CartridgeLoader;
+using Content.Shared.CCVar;
 using Content.Shared.GameTicking;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -146,6 +147,7 @@ public sealed partial class WGVgContractTest
                 Prefs.SetProfile(session.UserId, party.Slot, party.Original.WithName(name).WithBankBalance(balance)).Wait();
 
                 party.Body = Em.SpawnAtPosition("MobHuman", new EntityCoordinates(Map.Grid, 0.5f + Cast.Count * 0.5f, 0.5f));
+                Em.System<MetaDataSystem>().SetEntityName(party.Body, name);
                 Em.EnsureComponent<BankAccountComponent>(party.Body);
                 if (viper)
                     Em.EnsureComponent<CompanyComponent>(party.Body).CompanyName = WGVgContractSystem.ViperCompany;
@@ -601,6 +603,21 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Em.System<WGNewbieTagSystem>().IsTagged(client.Session), Is.True, "The test's players are not tagged as new.");
 
                 Assert.That(scene.Book.Book(client.Body).SecuredOnly, Is.True);
+                Assert.That(scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Cull).Choices, Does.Not.Contain("Ned New"));
+                Assert.That(scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Extraction).Choices,
+                    Does.Contain("Ned New").And.Contain("Nia New"));
+                var previous = scene.Server.CfgMan.GetCVar(CCVars.CrewManifestUnsecure);
+                try
+                {
+                    scene.Server.CfgMan.SetCVar(CCVars.CrewManifestUnsecure, false);
+                    Assert.That(scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Extraction).Choices,
+                        Is.EqualTo(new[] { "Nia New" }));
+                }
+                finally
+                {
+                    scene.Server.CfgMan.SetCVar(CCVars.CrewManifestUnsecure, previous);
+                }
+
                 Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Half), Is.Zero, "A new player posted work they could come to owe.");
                 Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.After), Is.Zero, "A new player posted work they could come to owe.");
                 Assert.That(scene.PostCustom(client, 2_000, WGVgPayMode.Before), Is.Zero);
@@ -861,6 +878,7 @@ public sealed partial class WGVgContractTest
                 Assert.That(strangers.Board, Is.Empty);
                 Assert.That(strangers.Betrayers, Is.Empty);
                 Assert.That(strangers.Thread, Is.Empty);
+                Assert.That(strangers.Choices, Is.Empty);
                 Assert.That(strangers.Open, Is.Zero);
                 Assert.That(strangers.Take, Is.Zero);
 
@@ -1325,6 +1343,16 @@ public sealed partial class WGVgContractTest
                 Assert.That(scene.Book.Listed(destroyed), Is.True);
                 Assert.That(scene.Book.Listed(hidden), Is.False);
                 Assert.That(scene.Book.Listed(stranger), Is.False);
+                var choices = scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Hull).Choices;
+                Assert.That(choices, Does.Contain("Albatross").And.Not.Contain("Egret").And.Not.Contain("Fulmar"));
+                scene.Em.System<MetaDataSystem>().SetEntityName(sold, "ALBATROSS");
+                Assert.That(scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Hull).Choices,
+                    Does.Not.Contain("Albatross").And.Not.Contain("ALBATROSS"));
+                scene.Em.System<MetaDataSystem>().SetEntityName(sold, "Bittern");
+                scene.Em.System<SharedShuttleSystem>().AddIFFFlag(sold, IFFFlags.HideLabelAlways);
+                Assert.That(scene.Book.DeliveredBook(client.Body, 0, WGVgContractKind.Hull).Choices, Does.Not.Contain("Bittern"));
+                scene.Em.System<SharedShuttleSystem>().RemoveIFFFlag(sold, IFFFlags.HideLabelAlways);
+
                 Assert.That(scene.PostShips(client, 4_000, WGVgPayMode.After, hidden), Is.Zero, "A ship running dark went on a list.");
                 Assert.That(scene.PostShips(client, 4_000, WGVgPayMode.After, fresh), Is.Zero, "A new player's ship went on a list.");
                 Assert.That(scene.PostShips(client, 4_000, WGVgPayMode.After, destroyed, destroyed), Is.Zero, "A ship went on a list twice.");
@@ -1952,7 +1980,11 @@ public sealed partial class WGVgContractTest
             });
 
             // The app opens and asks for its book.
-            await scene.Server.WaitPost(() => scene.Em.EventBus.RaiseLocalEvent(cy.App, new CartridgeUiReadyEvent(cy.Pda)));
+            await scene.Server.WaitPost(() =>
+            {
+                Ship(scene, "Skua", 40f, true, out _);
+                scene.Em.EventBus.RaiseLocalEvent(cy.App, new CartridgeUiReadyEvent(cy.Pda));
+            });
             await Fits("the empty list");
 
             await client.WaitAssertion(() =>
@@ -1978,15 +2010,44 @@ public sealed partial class WGVgContractTest
             });
             await Fits("the form for other work");
 
+            await client.WaitAssertion(() => Press(Button(fragment, "wg-vg-contracts-ui-kind-button-cull")));
+            await Relay();
+            await Fits("the crew picker");
             await client.WaitAssertion(() =>
             {
-                Press(Button(fragment, "wg-vg-contracts-ui-kind-button-cull"));
-                Edit(fragment, "wg-vg-contracts-ui-person").Text = "Vera Viper";
+                var picker = Tree(fragment).OfType<OptionButton>().Single(b => b.VisibleInTree);
+                Assert.That(picker.Filterable, Is.True);
+                var search = Tree(picker.OptionsScroll).OfType<LineEdit>().Single();
+                search.SetText("viPER", true);
+                var rows = Tree(picker.OptionsScroll).OfType<Robust.Client.UserInterface.Controls.Button>().ToList();
+                Assert.That(rows.Where(row => row.Visible).Select(row => row.Text), Is.EqualTo(new[] { "Vera Viper" }));
+                Assert.That(rows.Select(row => row.Text), Does.Not.Contain("Cy Client"));
+                picker.Select(rows.FindIndex(row => row.Text == "Vera Viper"));
                 Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
                 Assert.That(Labels(fragment), Has.Some.EqualTo("Vera Viper"));
-                Assert.That(Tree(fragment).OfType<OptionButton>().Any(b => b.VisibleInTree), Is.False);
+                Assert.That(search.Text, Is.Empty);
+                Assert.That(picker.ItemCount, Is.EqualTo(rows.Count - 1));
+                Press(Button(fragment, "wg-vg-contracts-ui-type-name"));
+                Edit(fragment, "wg-vg-contracts-ui-person").Text = "Pat Pilot";
+                Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
+                Assert.That(Labels(fragment), Has.Some.EqualTo("Pat Pilot"));
+                Press(Button(fragment, "wg-vg-contracts-ui-browse"));
+            });
+            await Relay();
+            await client.WaitAssertion(() =>
+            {
+                var picker = Tree(fragment).OfType<OptionButton>().Single(b => b.VisibleInTree);
+                var rows = Tree(picker.OptionsScroll).OfType<Robust.Client.UserInterface.Controls.Button>();
+                Assert.That(rows.Select(row => row.Text), Does.Not.Contain("Vera Viper"));
                 Press(Button(fragment, "wg-vg-contracts-ui-kind-button-hull"));
-                Edit(fragment, "wg-vg-contracts-ui-ship").Text = "Skua";
+            });
+            await Relay();
+            await client.WaitAssertion(() =>
+            {
+                var picker = Tree(fragment).OfType<OptionButton>().Single(b => b.VisibleInTree);
+                Assert.That(picker.Filterable, Is.True);
+                var rows = Tree(picker.OptionsScroll).OfType<Robust.Client.UserInterface.Controls.Button>().ToList();
+                picker.Select(rows.FindIndex(row => row.Text == "Skua"));
                 Press(Button(fragment, "wg-vg-contracts-ui-form-add"));
                 Assert.That(Labels(fragment), Has.Some.EqualTo("Skua"));
             });
