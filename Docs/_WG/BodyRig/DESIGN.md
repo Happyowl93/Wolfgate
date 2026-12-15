@@ -102,8 +102,8 @@ Where the code differs from the plan below, and why:
   A larger body has a second fixture to be hit in, without a mask. Systems that give every fixture one (space wind)
   are refused at `PreventCollideEvent`. The species fixture still handles movement through doorways. A limb's
   toughness goes by its area to a
-  human's, and where the sum passes a human's all of them are scaled down, so more limbs or larger ones are never a
-  better tank. `BodyRigWearsComponent` on each part says what armour protects it, or that it is bare and none does.
+  human's, and where the arms, hands, legs and feet together pass a human's all of them are scaled down. Tails and
+  segments count for nothing in that sum and are not scaled down with it. `BodyRigWearsComponent` on each part says what armour protects it, or that it is bare and none does.
 - **Headless is a look.** The head of a body that draws none stays, as the brain has to be somewhere, but
   `WGLimbPlacesComponent.HidesHead` puts it in the torso: hits on either go to it as often as a head is hit with no aim
   (`WoundTargetResolver.HiddenHeadShare`), through the torso's armour, and it can't come off. With no head to hit at all,

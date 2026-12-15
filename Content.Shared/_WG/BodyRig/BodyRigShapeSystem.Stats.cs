@@ -64,6 +64,15 @@ public sealed partial class BodyRigShapeSystem
         return own > human && human > 0f ? Math.Max(MinShare, human / own) : 1f;
     }
 
+    /// <summary>
+    /// What is left of one part's toughness. Tails and segments come on top of a human's limbs: they weaken none, and
+    /// none weakens them.
+    /// </summary>
+    public float LimbShare(BodyRigData rig, BodyRigPart part)
+    {
+        return part.Kind is BodyRigKind.Tail or BodyRigKind.Segment ? 1f : LimbShare(rig);
+    }
+
     /// <summary>What a human's limb takes, or the tail or segment that a human would have.</summary>
     private float Stock(BodyPartType type, BodyPartSymmetry side)
     {
@@ -210,21 +219,22 @@ public sealed partial class BodyRigShapeSystem
     /// <param name="size">The body's size toughness, which every limb is multiplied by.</param>
     private void AddLimbs(List<BodyRigStat> stats, BodyRigData rig, bool shaped, float size)
     {
+        // The limbs below it include this, so it explains them and is no penalty of its own.
         var share = shaped ? LimbShare(rig) : 1f;
         if (share < 1f)
-            stats.Add(new BodyRigStat(BodyRigStatGroup.Limbs, "limb-share", BodyRigStatTone.Worse, Percent(share)));
+            stats.Add(new BodyRigStat(BodyRigStatGroup.Limbs, "limb-share", BodyRigStatTone.Note, Percent(share)));
 
         // Armour is worn over the rest.
         var armor = Array.IndexOf(BodyRigRules.WarpedSlots, "outerClothing");
         foreach (var index in HumanLimbs.Keys.SelectMany(limb => BodyRigRules.Limbs(rig, limb.Type, limb.Side)).Order())
         {
             var part = rig.Parts[index];
-            var own = shaped ? BodyRigSize.Toughness(part) : 1f;
+            var takes = shaped ? BodyRigSize.Toughness(part) * LimbShare(rig, part) * size : 1f;
             var bare = BodyRigSize.Protects(part, armor) is { Length: 0 };
             stats.Add(new BodyRigStat(BodyRigStatGroup.Limbs,
                 bare ? "limb-bare" : "limb",
-                bare ? BodyRigStatTone.Worse : High(own * share * size, 1f),
-                Percent(own * share * size),
+                bare ? BodyRigStatTone.Worse : High(takes, 1f),
+                Percent(takes),
                 Percent(MathF.Sqrt(shaped ? BodyRigSize.LimbSize(part) : 1f)),
                 part.Name));
         }

@@ -221,6 +221,23 @@ public sealed class BodyRigShapeTest : InteractionTest
                     Is.EqualTo(stockArm!.AmputationThresholds["Slash"].Float() * size).Within(0.1f));
             });
 
+            // Spare legs thin out the arms and legs, and leave what comes on top of them alone.
+            rig = _human.Clone();
+            foreach (var kind in new[] { BodyRigKind.Leg, BodyRigKind.Leg, BodyRigKind.Tail, BodyRigKind.Segment })
+            {
+                Add(rig, kind, true);
+            }
+
+            Fit(rig);
+            size = SEntMan.System<BodyRigShapeSystem>().Toughness(SPlayer);
+            armId = _bodies.GetBodyChildrenOfType(SPlayer, BodyPartType.Arm).First().Id;
+            Assert.That(Takes(armId), Is.LessThan(Stock(armId) * size), "Spare legs are free.");
+            foreach (var type in new[] { BodyPartType.Tail, BodyPartType.Segment })
+            {
+                var extra = Only(type);
+                Assert.That(Takes(extra), Is.EqualTo(Stock(extra) * 1.5f * size).Within(0.5f), $"Spare legs thin out the {type}.");
+            }
+
             rig = _human.Clone();
             var hands = rig.Parts.FindAll(p => p.Kind == BodyRigKind.Arm);
             Array.Fill(hands[0].Pixels, (byte) 255);

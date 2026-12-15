@@ -76,9 +76,9 @@ wg-body-rig-stat-no-armband = Armband
 wg-body-rig-stat-no-armband-value = cannot wear
 wg-body-rig-stat-no-armband-tooltip = You cannot wear an armband on a side without an arm.
 
-wg-body-rig-stat-limb-share = All limbs
-wg-body-rig-stat-limb-share-value = { $number }%
-wg-body-rig-stat-limb-share-tooltip = All the limbs of a body together take no more damage than the limbs of a human. Your limbs are more or larger, so each takes { $number }% of what it would. The limbs below include this.
+wg-body-rig-stat-limb-share = Arms and legs
+wg-body-rig-stat-limb-share-value = { $number }%, included
+wg-body-rig-stat-limb-share-tooltip = The numbers below already include this. Arms, hands, legs and feet share the toughness of the limbs of a human. Yours are more or larger, so each takes { $number }% of what it would. Tails and body segments do not share it, but a tail made of legs does.
 wg-body-rig-stat-limb = { $name }
 wg-body-rig-stat-limb-value = { $number }%
 wg-body-rig-stat-limb-tooltip = It takes { $number }% of the damage that this limb of a human takes before it comes off. Its size to aim at is { $extra }%.

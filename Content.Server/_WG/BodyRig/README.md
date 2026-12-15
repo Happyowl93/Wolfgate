@@ -53,9 +53,10 @@ The shape counts in play:
 - Each hand after the second takes one of the torso's implant slots. What no longer fits stays on the character, as for a
   limb the body lacks. The studio's summary says what the size and the hands come to.
 - A large limb takes more before it comes off and is hit more often. A small one is hit less often but takes as much as a
-  human's (`BodyRigSize.LimbSize` sets the aim, `BodyRigSize.Toughness` what it takes). All the limbs of a body
-  together take no more than a human's (but no limb less than a quarter of what it would), and the torso and the head
-  take what they always do.
+  human's (`BodyRigSize.LimbSize` sets the aim, `BodyRigSize.Toughness` what it takes). The arms, hands, legs and
+  feet of a body together take no more than a human's (but none less than a quarter of what it would). Tails and segments
+  come on top: they weaken no other limb and none weakens them (`BodyRigShapeSystem.LimbShare`). CharacterSize then
+  multiplies all of them by the size toughness. The torso and the head take what they always do.
 - Armour protects no part that is drawn bare of its garment. A tail or a segment is protected by what it is drawn in:
   wrapped in cloth it needs armour that covers legs too. Every other part goes by its kind.
 - Held items, bags and suit storage are always seen from some side, and stay on the canvas, whatever anchors and frames

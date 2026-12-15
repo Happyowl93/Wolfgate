@@ -43,15 +43,16 @@ public sealed partial class BodyRigSystem
     }
 
     /// <summary>
-    /// How much a limb takes, to one of its kind that is a human's size. Where all of them together would take more than
-    /// a human's, each takes less for it.
+    /// How much a limb takes, to one of its kind that is a human's size. Where the arms, hands, legs and feet together
+    /// would take more than a human's, each of them takes less for it.
     /// </summary>
     public float Toughness(BodyRigData rig, int index)
     {
         if (!_cfg.GetCVar(BodyRigCVars.ShapeStats))
             return 1f;
 
-        return BodyRigSize.Toughness(rig.Parts[index]) * _shape.LimbShare(rig);
+        var part = rig.Parts[index];
+        return BodyRigSize.Toughness(part) * _shape.LimbShare(rig, part);
     }
 
     /// <summary>Makes a limb as tough as its size says and as easily aimed at, and protected by what it is drawn in.</summary>

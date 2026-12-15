@@ -54,6 +54,18 @@ public sealed class BodyRigStatsTest : InteractionTest
         return rig;
     }
 
+    /// <summary>Four legs that thin out the arms, with a tail and a segment that they don't.</summary>
+    private BodyRigData FourLegsAndTail()
+    {
+        var rig = FourLegs();
+        foreach (var kind in new[] { BodyRigKind.Tail, BodyRigKind.Segment })
+        {
+            rig.Parts.Add(new BodyRigPart { Name = $"Spare {kind}", Kind = kind, Parent = 0, Pixels = (byte[]) rig.Parts[0].Pixels.Clone() });
+        }
+
+        return rig;
+    }
+
     private BodyRigData TorsoOnly()
     {
         var rig = _human.Clone();
@@ -75,8 +87,8 @@ public sealed class BodyRigStatsTest : InteractionTest
     [Test]
     public async Task StatsAreTrue()
     {
-        var shown = new List<BodyRigStat>[3];
-        BodyRigData[] rigs = { Large(), FourLegs(), TorsoOnly() };
+        BodyRigData[] rigs = { Large(), FourLegs(), TorsoOnly(), FourLegsAndTail() };
+        var shown = new List<BodyRigStat>[rigs.Length];
         await Client.WaitPost(() =>
         {
             for (var i = 0; i < rigs.Length; i++)
@@ -123,6 +135,11 @@ public sealed class BodyRigStatsTest : InteractionTest
             Assert.That(Four("speed"), Is.EqualTo(100));
             Assert.That(Four("leg-loss"), Is.EqualTo(75));
             Assert.That(Four("limb-share"), Is.LessThan(100));
+            Assert.That(shown[1].Single(s => s.Id == "limb-share").Tone, Is.EqualTo(BodyRigStatTone.Note), "The limbs below include it.");
+            Assert.That(shown[3].Single(s => s.Name == "Spare Tail").Number, Is.GreaterThanOrEqualTo(100));
+            Assert.That(shown[3].Single(s => s.Name == "Spare Segment").Number, Is.GreaterThanOrEqualTo(100));
+            Assert.That(shown[3].Where(s => s.Id is "limb" or "limb-bare" && !s.Name.StartsWith("Spare")).Select(s => s.Number),
+                Has.All.LessThan(100));
             Assert.That(shown[2].Select(s => s.Id), Is.SupersetOf(new[]
             {
                 "no-legs", "no-hats", "no-helmet", "hidden-head", "no-gloves", "no-shoes", "no-armband",
