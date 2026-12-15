@@ -435,8 +435,12 @@ public sealed partial class WGAugmentEditor : BoxContainer
         _balance.Text = BankSystemExtensions.ToSpesoString(_profile.BankBalance);
         _after.Text = Signed(after);
         _after.FontColorOverride = after < 0 ? _theme.Bad : _theme.Muted;
-        _short.Visible = net > _profile.BankBalance;
         var pending = _profile.BioOrder.Count > 0;
+        _short.Visible = after < 0;
+        if (_short.Visible)
+            _short.SetMessage(pending
+                ? Loc.GetString("wg-bio-short-thalers", ("missing", -after))
+                : Loc.GetString("wg-augments-short"), _theme.Bad);
         _confirm.Disabled = pending
             ? BioLocked || quote == null || quote.GooCost > _profile.BankedGoo || after < 0
             : due == 0 && given.Count == 0;

@@ -15,7 +15,7 @@ jar added to 15u from a blood sample gives 25u. The reaction requires some goo t
 it in the stomach and bloodstream so royal jelly still works as medicine for bioaugmented characters.
 
 Each round bioaugmented characters start with 150u of stem cell serum. Only a stem cell serum medipen
-refills the reserve. Medical cargo sells three prefilled 50u pens for 3,500 credits. To make serum,
+refills the reserve. Medical cargo sells three prefilled 50u pens for 3,500 thalers. To make serum,
 heat equal parts protein, sugar and iron to at least 350 K. This keeps ordinary blood centrifugation
 from producing serum. Wolfmed blocks the reaction inside bodies.
 A Medical Assembler combines one blank medipen and 50u of serum into a single-use injector in five seconds.
@@ -23,7 +23,7 @@ Use it in hand or apply it to another host. Each unit delivered restores one uni
 Drinking serum or injecting it with a syringe or ordinary hypospray does not refuel mutations.
 Blood draws, transfusions and chemical purges leave serum alone. Bleeding costs 1u of serum per 10u of
 blood lost, even in small increments. Tune `BleedLossPercent` in `WGBioAugmentSystem.Blood.cs` to change this.
-Order a mutagen suppressant crate under Medical at a cargo request computer (3,500 credits for five doses).
+Order a mutagen suppressant crate under Medical at a cargo request computer (3,500 thalers for five doses).
 Use a dose in hand or apply it to a critical patient to pause powers, upkeep and rejection for 15 minutes.
 Bleeding still costs serum and suppression leaves existing injuries in place.
 Black goo does not restore serum. Unadapted bodies exposed to goo become light-sensitive and clear up to 5u every ten seconds, taking poison damage per unit.
@@ -34,7 +34,7 @@ before switching paths. Cybernetic traits, autosurgeons and grafts carrying cybe
 during suppression. Losing or transplanting tissue never removes or transfers a mutation. As with cyberware,
 survive in your own body or enter cryo to keep your mutations. Death, cloning and respawning forfeit them.
 
-Each xenonid mutation costs 25,000 credits and 30u of black goo, then 75u and 150u to evolve.
+Each xenonid mutation costs 25,000 thalers and 30u of black goo, then 75u and 150u to evolve.
 The chemical reserves list shows the saved balance and projected spending. Removal gives no refund.
 Banked goo survives loss of mutations. Upkeep consumes 5, 15 or 40u of serum per hour per mutation.
 Fourteen fully evolved mutations exhaust a full reserve in just over 16 minutes before casting or bleeding. Benefits fade on empty. Pain and hunger increase after two minutes,

@@ -71,6 +71,7 @@ public sealed partial class WGAugmentSystem
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawnComplete, after: new[] { typeof(TraitSystem) });
         SubscribeLocalEvent<BodyComponent, CryosleepBeforeMindRemovedEvent>(OnCryosleep);
         SubscribeLocalEvent<BodyComponent, CryosleepWakeUpEvent>(OnCryoWakeUp);
+        SubscribeLocalEvent<BodyComponent, EntityTerminatingEvent>(OnSleepingBodyDeleted);
         SubscribeLocalEvent<RoundEndedEvent>(OnRoundEnded);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
@@ -184,6 +185,20 @@ public sealed partial class WGAugmentSystem
         {
             Bio.SetSleeping(uid, false);
             _played[user] = played;
+        }
+    }
+
+    /// <summary>Cryo discards the saved body on expiry or lobby return without sending a wake-up event.</summary>
+    private void OnSleepingBodyDeleted(Entity<BodyComponent> body, ref EntityTerminatingEvent args)
+    {
+        foreach (var (user, asleep) in _asleep)
+        {
+            if (asleep.Body != body.Owner)
+                continue;
+
+            _asleep.Remove(user);
+            SendBioDeployment(user);
+            return;
         }
     }
 

@@ -3,14 +3,21 @@ using System.Linq;
 using Robust.Shared.Maths;
 using Content.Client._WG.Augments.UI;
 using Content.Client._WG.BioAugments;
+using Content.Client.Lobby;
+using Content.Client.Lobby.UI;
+using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.Server._WG.Augments;
 using Content.Server._WG.BioAugments;
+using Content.Server.Preferences.Managers;
 using Robust.Shared.GameObjects;
 using Content.Shared._WG.Augments;
 using Content.Shared._WG.BioAugments;
 using Content.Shared.Preferences;
+using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Localization;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._WG.BioAugments;
@@ -22,6 +29,71 @@ public sealed class BioAugmentEditorTest
 {
     private static IEnumerable<Control> Children(Control parent) =>
         parent.Children.SelectMany(child => new[] { child }.Concat(Children(child)));
+
+    /// <summary>Buy two different mutations in successive saves using the lobby controls and real preferences messages.</summary>
+    [Test]
+    public async Task BuyAdditionalMutationInLobby()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { InLobby = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var states = client.ResolveDependency<IStateManager>();
+        var prefs = server.ResolveDependency<IServerPreferencesManager>();
+        await pair.RunTicksSync(1);
+        await PoolManager.WaitUntil(client, () => states.CurrentState is LobbyState, 600);
+        var user = client.ResolveDependency<IClientNetManager>().ServerChannel!.UserId;
+        Task save = default!;
+        await server.WaitPost(() => save = prefs.SetProfile(user, 0,
+            HumanoidCharacterProfile.DefaultWithSpecies("Human").WithBankBalance(50000).WithBioAugments("", 60)));
+        await PoolManager.WaitUntil(server, () => save.IsCompleted, 300);
+        await save;
+        await server.WaitPost(() => prefs.ResendPreferences(user));
+        await pair.RunTicksSync(20);
+
+        HumanoidProfileEditor profile = default!;
+        WGAugmentEditor editor = default!;
+        Button ButtonNamed(string key) => Children(editor).OfType<Button>().Single(b => b.Text == Loc.GetString(key));
+        await client.WaitAssertion(() =>
+        {
+            var lobby = ((LobbyState) states.CurrentState).Lobby!;
+            lobby.SwitchState(LobbyGui.LobbyGuiState.CharacterSetup);
+            profile = Children(lobby).OfType<HumanoidProfileEditor>().Single();
+            Assert.That(profile.Profile?.BankedGoo, Is.EqualTo(60));
+            profile.FindControl<TabContainer>("TabContainer").CurrentTab =
+                profile.FindControl<BoxContainer>("AugmentsTab").GetPositionInParent();
+            editor = profile.FindControl<WGAugmentEditor>("AugmentEditor");
+        });
+        await pair.RunTicksSync(5);
+        await client.WaitPost(() => WGButtonTestInput.Click(ButtonNamed("wg-bio-tab")));
+        for (var count = 1; count <= 2; count++)
+        {
+            await pair.RunTicksSync(5);
+            await client.WaitAssertion(() =>
+            {
+                var card = Children(editor).OfType<WGAugmentRowButton>().First(b => b.ToggleMode && !b.Pressed);
+                Assert.That(card.Disabled, Is.False);
+                WGButtonTestInput.Click(card);
+                Assert.That(profile.Profile!.BioOrder, Has.Count.EqualTo(1));
+                var confirm = ButtonNamed("wg-augments-confirm");
+                Assert.That(confirm.Disabled, Is.False);
+                WGButtonTestInput.Click(confirm);
+            });
+            await pair.RunTicksSync(30);
+            await client.WaitAssertion(() =>
+            {
+                Assert.That(profile.Profile!.BioOrder, Is.Empty);
+                Assert.That(profile.Profile.BankedGoo, Is.EqualTo(60 - count * 30));
+                Assert.That(profile.Profile.BankBalance, Is.EqualTo(50000 - count * 25000));
+            });
+            await server.WaitAssertion(() =>
+            {
+                var stored = (HumanoidCharacterProfile) prefs.GetPreferences(user).Characters[0];
+                var dna = WGBioReserve.Read(stored.BioAugments, server.ResolveDependency<IPrototypeManager>());
+                Assert.That(dna.Stages, Has.Count.EqualTo(count));
+            });
+        }
+        await pair.CleanReturnAsync();
+    }
 
     [TestCase(0, "0")]
     [TestCase(1, "0.01")]
@@ -64,6 +136,13 @@ public sealed class BioAugmentEditorTest
         var client = pair.Client;
         var map = await pair.CreateTestMap();
         var player = pair.Player!;
+        // The random account profile may be synthetic even when the spawned body is human.
+        var prefs = server.ResolveDependency<IServerPreferencesManager>();
+        Task save = default!;
+        await server.WaitPost(() => save = prefs.SetProfile(player.UserId, 0,
+            HumanoidCharacterProfile.DefaultWithSpecies("Human")));
+        await PoolManager.WaitUntil(server, () => save.IsCompleted, 300);
+        await save;
         EntityUid mob = default;
         WGAugmentEditor editor = default!;
         await server.WaitPost(() =>
@@ -79,12 +158,12 @@ public sealed class BioAugmentEditorTest
             editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human"));
             Assert.That(editor.BioLocked, Is.False, "An attached entity alone is not a deployment.");
         });
-        await server.WaitPost(() =>
+        await server.WaitAssertion(() =>
         {
             server.System<WGAugmentSystem>().Track(player.UserId, new WGAugmentSystem.PlayedCharacter(
                 0, EntityUid.Invalid, mob, new(), new()));
-            server.System<WGBioAugmentSystem>().AdminEdit(mob,
-                new WGBioEdit(WGBioCommand.Add, "WGSecondaryHeart", 1), false);
+            Assert.That(server.System<WGBioAugmentSystem>().AdminEdit(mob,
+                new WGBioEdit(WGBioCommand.Add, "WGSecondaryHeart", 1), false), Is.Null);
         });
         await pair.RunTicksSync(20);
         await client.WaitAssertion(() =>

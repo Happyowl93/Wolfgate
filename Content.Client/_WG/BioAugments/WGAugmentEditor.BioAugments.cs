@@ -149,7 +149,7 @@ public sealed partial class WGAugmentEditor
         var state = _liveState != null ? WGBioReserve.Read(_liveState, _proto) : BioQuote(profile)?.Reserve ?? saved;
         var reason = !WGBioOrder.Organic(profile, _proto) ? "wg-bio-needs-organic"
             : WGBioOrder.HasCyberware(profile, _proto) ? "wg-bio-remove-hardware" : null;
-        _part.AddChild(_theme.Wrapped(Loc.GetString(reason ?? (!BioLocked ? "wg-bio-help" : "wg-bio-live")),
+        _part.AddChild(_theme.Wrapped(Loc.GetString(reason ?? (BioLocked ? "wg-bio-locked" : "wg-bio-help")),
             reason == null ? _theme.Muted : _theme.Bad));
         foreach (var mutation in _proto.EnumeratePrototypes<WGBioAugmentPrototype>().OrderBy(m => m.ID))
         {
