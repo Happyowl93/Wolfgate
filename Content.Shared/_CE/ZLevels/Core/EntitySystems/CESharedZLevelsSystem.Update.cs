@@ -129,7 +129,7 @@ public abstract partial class CESharedZLevelsSystem
 
         if (zPhysicsComponent.LocalPosition < 0)
         {
-            if (TryMoveDown(entity))
+            if (!WgWaitOnStairs(entity.Owner, zPhysicsComponent, stickyGround, -1) && TryMoveDown(entity)) // WOLFGATE(Caverns): time a stair descent without delaying falls
             {
                 zPhysicsComponent.LocalPosition += 1;
                 if (zPhysicsComponent is { CachedStickyGround: false, Fallable: true } && !WgSteppedDown(zPhysicsComponent)) // WOLFGATE(Caverns): stepping down onto stairs is not a fall
@@ -159,7 +159,7 @@ public abstract partial class CESharedZLevelsSystem
             }
             else
             {
-                if (TryMoveUp(entity))
+                if (!WgWaitOnStairs(entity.Owner, zPhysicsComponent, stickyGround, 1) && TryMoveUp(entity)) // WOLFGATE(Caverns): wait at the top until the climb finishes
                     zPhysicsComponent.LocalPosition -= 1;
             }
         }

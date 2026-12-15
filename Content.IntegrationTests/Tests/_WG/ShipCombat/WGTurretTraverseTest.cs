@@ -3,6 +3,9 @@ using System.Numerics;
 using Content.Server._Mono.FireControl;
 using Content.Server._WG.ShipCombat;
 using Content.Server.Power.Components;
+using Content.Shared._CE.ZLevels.Core.Components;
+using Content.Shared._WG.Planets;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -17,6 +20,49 @@ namespace Content.IntegrationTests.Tests._WG.ShipCombat;
 public sealed class WGTurretTraverseTest
 {
     private const string Gun = "WeaponTurretL85Autocannon";
+
+    /// <summary>Direct commands and pending shots stop below orbit, even on temporary flight maps.</summary>
+    [Test]
+    public async Task PlanetaryFire()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var gap = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var fire = server.System<FireControlSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var gun = Spawn(em, map.GridCoords);
+            em.RemoveComponent<FireControlRotateComponent>(gun);
+            var target = new EntityCoordinates(map.MapUid, new Vector2(10, 10));
+            var legacy = em.SpawnEntity("ShuttleGunSvalinnMachineGun", map.GridCoords);
+            var airborne = Spawn(em, gap.GridCoords);
+            bool Blocked(EntityUid uid)
+            {
+                var ev = new AttemptShootEvent(uid, null);
+                em.EventBus.RaiseLocalEvent(uid, ref ev);
+                return ev.Cancelled;
+            }
+
+            Assert.That(Blocked(gun), Is.False);
+            Assert.That(Blocked(legacy), Is.False);
+            em.AddComponent<WGPlanetLayerComponent>(map.MapUid);
+            em.AddComponent<CEZTransitMapComponent>(gap.MapUid).LowerMap = map.MapUid;
+            Assert.That(fire.AttemptFire(gun, gun, target, noServer: true), Is.False);
+            Assert.That(Blocked(gun), Is.True);
+            Assert.That(Blocked(legacy), Is.True);
+            Assert.That(Blocked(airborne), Is.True);
+            Assert.That(Blocked(em.SpawnEntity("WeaponTurretFlare", map.GridCoords)), Is.False);
+            Assert.That(Blocked(em.SpawnEntity("WGWeaponTurretMiningBeam", map.GridCoords)), Is.False);
+            Assert.That(Blocked(em.SpawnEntity("WeaponPistolMk58", map.GridCoords)), Is.False);
+            em.AddComponent<WGOrbitLayerComponent>(map.MapUid);
+            Assert.That(Blocked(gun), Is.False);
+            Assert.That(fire.AttemptFire(gun, gun, target, noServer: true), Is.True);
+        });
+        await pair.CleanReturnAsync();
+    }
 
     [Test]
     public async Task GunHoldsFireUntilLaid()

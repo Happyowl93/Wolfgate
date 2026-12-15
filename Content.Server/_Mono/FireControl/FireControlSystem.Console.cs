@@ -152,6 +152,7 @@ public sealed partial class FireControlSystem : EntitySystem
         FireWeapons((EntityUid)component.ConnectedServer, args.Selected, args.Coordinates, server);
         if ((component.NextLog == null || component.NextLog < _timing.CurTime) && args.Selected.Any())
         {
+            _wgPlanetFire.WarnGunner(uid, args.Actor, server, args.Selected); // WOLFGATE(ShipCombat): explain the planetary restriction at most once per log interval
             var firePos = _transform.ToMapCoordinates(GetCoordinates(args.Coordinates)).Position;
             var ourPos = _transform.GetWorldPosition(grid.Value);
             var grids = new List<Entity<MapGridComponent>>();
