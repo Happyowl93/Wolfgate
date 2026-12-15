@@ -45,7 +45,7 @@ thresholds by 1 + 0.3 x (hit radius / species radius - 1), about 1.26 at 200%. E
 faster (CharacterSizeMetrics.Bleeding, applied in WoundBleedingSystem.RefreshWound), so bleeding out still
 takes about 14% longer at 200%. Under the handling setting, melee reach grows up to 20%
 (WGMeleeCombatSystem.SwingRange) and a carrier with at least 1.75 times the patient's mass carries them in one
-hand.
+hand. The other hand stays free for items, not for a second patient (CarryingSystem.CanCarry).
 
 Below 85% bulk (about 92% on both sliders) the small-body trade-offs scale with Shrink, from 0 to 1 at the smallest
 slider size (80% on both) and up to 2 for smaller drawn bodies, so a slightly slim body counts as ordinary and nothing
@@ -152,6 +152,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - discard stale offers before establishing the pair
   - end the assisted lift
   - two rescuers share the load
+  - a one-handed carry leaves a hand free, but there is room for one patient
   - set the patient down when a helper steps away
 - [`Content.Server/_Onyx/Wounds/WoundBleedingSystem.cs`](../../_Onyx/Wounds/WoundBleedingSystem.cs): a large body bleeds faster from each wound
 - [`Content.Server/Bed/BedSystem.cs`](../../Bed/BedSystem.cs): cramped indoor beds give tall occupants less rest

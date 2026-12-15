@@ -413,6 +413,49 @@ public sealed class AssistedCharacterSizeTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>A one-handed carry leaves a hand free, but a second pickup started before the first ends must not strand a patient.</summary>
+    [Test]
+    public async Task LargeCarrierTakesOnePatient()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid carrier = default;
+        var patients = new EntityUid[2];
+        await server.WaitAssertion(() =>
+        {
+            carrier = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            server.System<SharedHumanoidAppearanceSystem>().LoadProfile(carrier,
+                profile.WithCharacterAppearance(profile.Appearance.WithWidth(2f).WithHeight(2f)));
+            for (var i = 0; i < patients.Length; i++)
+            {
+                patients[i] = entities.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new Vector2(0.3f * (i + 1), 0)));
+            }
+
+            Assert.That(entities.GetComponent<PhysicsComponent>(carrier).Mass,
+                Is.GreaterThan(CharacterSizeMetrics.OneHandCarry * entities.GetComponent<PhysicsComponent>(patients[0]).Mass));
+            foreach (var patient in patients)
+            {
+                server.System<SharedVerbSystem>().GetLocalVerbs(patient, carrier, typeof(AlternativeVerb))
+                    .Single(v => v.Text == Loc.GetString("carry-verb")).Act!.Invoke();
+            }
+        });
+
+        await pair.RunSeconds(7);
+        await server.WaitAssertion(() =>
+        {
+            var held = patients.Where(entities.HasComponent<BeingCarriedComponent>).ToArray();
+            Assert.That(held, Has.Length.EqualTo(1));
+            Assert.That(entities.GetComponent<CarryingComponent>(carrier).Carried, Is.EqualTo(held[0]));
+            server.System<CarryingSystem>().DropCarried(carrier, held[0]);
+            Assert.That(patients.Where(entities.HasComponent<BeingCarriedComponent>), Is.Empty);
+            Assert.That(entities.HasComponent<CarryingComponent>(carrier), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task AssistedLiftEndsWhenHelperLeaves()
     {

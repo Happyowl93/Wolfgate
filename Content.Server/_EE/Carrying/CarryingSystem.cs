@@ -378,6 +378,7 @@ namespace Content.Server.Carrying
             if (!Resolve(carried, ref carriedComp, false)
                 || carriedComp.CancelToken != null
                 || !HasComp<MapGridComponent>(Transform(carrier).ParentUid)
+                || HasComp<CarryingComponent>(carrier) // WOLFGATE(CharacterSize): a one-handed carry leaves a hand free, but there is room for one patient
                 || HasComp<BeingCarriedComponent>(carrier)
                 || HasComp<BeingCarriedComponent>(carried)
                 || !TryComp<HandsComponent>(carrier, out var hands)
