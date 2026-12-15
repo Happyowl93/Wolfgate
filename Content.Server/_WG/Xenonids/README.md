@@ -113,7 +113,8 @@ Wild guards validate targets before using abilities and wait seven seconds after
 Overlapping nodes of the same hive and strength can keep weeds alive when a node falls.
 Wild guards use their existing actions against the AI target until a ghost takes over.
 
-Dissection also yields a blood sample per body (7,500 research points). Mature wild cores
+Dissection also yields a blood sample per body (7,500 research points). A reagent grinder can extract 15u of
+black goo from the sample or 15–350u from a heart, consuming the specimen. Mature wild cores
 drop one plasma sample per level above two (15,000 points each). The Blood Queen's heart
 is worth 200,000 points or 150,000 credits. Sample repeats diminish independently of hearts.
 
@@ -1229,6 +1230,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoParalyzingSlashTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoParalyzingSlashTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoParasiteTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoParasiteTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoParasiteVariantTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoParasiteVariantTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.Combat.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.Combat.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.Underground.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoPlanetTest.Underground.cs)
 - [`Content.IntegrationTests/Tests/_WG/Xenonids/XenoQueenEyeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Xenonids/XenoQueenEyeTest.cs)
@@ -1790,6 +1792,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
   - wild xenos leave nested hosts alone
 - [`Content.Server/Shuttles/Systems/ThrusterSystem.cs`](../../Shuttles/Systems/ThrusterSystem.cs): a xeno has complex interaction for its hive, not for a ship's controls
 - [`Content.Server/Weapons/Melee/MeleeWeaponSystem.cs`](../../Weapons/Melee/MeleeWeaponSystem.cs): a xeno's own fail chance and the held item's malus don't stack
+- [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs): preserve airborne leaps until the leap system lands them
 - [`Content.Shared/Doors/Systems/SharedDoorSystem.Bolts.cs`](../../../Content.Shared/Doors/Systems/SharedDoorSystem.Bolts.cs): resin doors are airlocks without bolts; no error spam
 - [`Content.Shared/Eye/VisibilityFlags.cs`](../../../Content.Shared/Eye/VisibilityFlags.cs): things only xenos see
 - [`Content.Shared/Interaction/SharedInteractionSystem.cs`](../../../Content.Shared/Interaction/SharedInteractionSystem.cs): devoured mobs and devouring xenos override combat-mode interaction

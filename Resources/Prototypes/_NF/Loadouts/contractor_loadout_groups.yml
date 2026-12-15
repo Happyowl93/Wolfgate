@@ -656,6 +656,7 @@
   - ContractorOreBag
   - ContractorPlantBag
   - ContractorConstructionBag
+  - WGContractorComponentBag # WOLFGATE(TradeGoods): offered beside the construction bag (#33)
   - ContractorClothingBeltMartialBlack
   - ContractorClothingBeltPunkRandomized # Punkish (Randomized visuals)
   - ContractorClothingBeltPunkRandomizedFilled # Punkish (Randomized visuals)
@@ -1468,6 +1469,7 @@
   - ContractorBasketball
   - ContractorFootball
   - ContractorBeachBall
+  - WGContractorTennisBall # WOLFGATE(TennisBall): a free trinket like the other balls
   - ContractorCrayonBox
   #- ContractorSoapNT
   # Frontier - try to mirror the upstream trinkets here, but only if they arent job role restricted in some weird way
