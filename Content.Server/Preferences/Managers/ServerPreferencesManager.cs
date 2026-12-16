@@ -196,10 +196,10 @@ namespace Content.Server.Preferences.Managers
 
             if (ShouldStorePrefs(session.Channel.AuthType))
             {
-                // WOLFGATE(BioAugments) START: serialize a concurrent save behind the pending goo credit
-                if (_gooWrites.TryGetValue((userId, slot), out var deposit))
+                // WOLFGATE(BioAugments) START: serialize a concurrent save behind the pending chemical transfer
+                if (_chemicalWrites.TryGetValue((userId, slot), out var transfer))
                 {
-                    await deposit.Task;
+                    await transfer.Task;
                     if (prefsData.Prefs?.Characters.GetValueOrDefault(slot) is not { } latest)
                         return;
 

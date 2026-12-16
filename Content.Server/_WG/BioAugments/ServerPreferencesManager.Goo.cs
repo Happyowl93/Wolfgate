@@ -7,34 +7,36 @@ namespace Content.Server.Preferences.Managers;
 
 public sealed partial class ServerPreferencesManager
 {
-    private readonly Dictionary<(NetUserId, int), TaskCompletionSource> _gooWrites = new();
+    private readonly Dictionary<(NetUserId, int), TaskCompletionSource> _chemicalWrites = new();
 
-    /// <summary>Publish a deposit only after the database accepts it, preserving concurrent profile edits.</summary>
-    public async Task<bool> TryCreditGoo(NetUserId user, int slot, HumanoidCharacterProfile expected, int amount)
+    /// <summary>Publish a transfer only after the database accepts it, preserving concurrent profile edits.</summary>
+    public async Task<bool> TryChangeChemicalBalance(NetUserId user, int slot, HumanoidCharacterProfile expected,
+        WGBankedChemical chemical, int delta)
     {
-        if (amount <= 0 || amount > WGBioOrder.BankCapacity - expected.BankedGoo
+        var balance = chemical.Balance(expected);
+        if (delta == 0 || delta < -balance || delta > WGBioOrder.BankCapacity - balance
             || !_cachedPlayerPrefs.TryGetValue(user, out var data) || !data.PrefsLoaded
             || !ReferenceEquals(data.Prefs?.Characters.GetValueOrDefault(slot), expected)
             || !_playerManager.TryGetSessionById(user, out var session))
             return false;
 
         var done = new TaskCompletionSource();
-        if (!_gooWrites.TryAdd((user, slot), done))
+        if (!_chemicalWrites.TryAdd((user, slot), done))
             return false;
 
         try
         {
-            var total = expected.BankedGoo + amount;
+            var total = balance + delta;
             if (ShouldStorePrefs(session.Channel.AuthType))
-                await _db.SaveCharacterSlotAsync(user, expected.WithBioAugments(expected.BioAugments, total), slot);
+                await _db.SaveCharacterSlotAsync(user, chemical.WithBalance(expected, total), slot);
 
             // The profile may have changed while the write was in flight. Only merge the new balance.
             if (data.Prefs is { } prefs && prefs.Characters.GetValueOrDefault(slot) is HumanoidCharacterProfile latest
-                && latest.BankedGoo == expected.BankedGoo)
+                && chemical.Balance(latest) == balance)
             {
                 var profiles = new Dictionary<int, ICharacterProfile>(prefs.Characters)
                 {
-                    [slot] = latest.WithBioAugments(latest.BioAugments, total),
+                    [slot] = chemical.WithBalance(latest, total),
                 };
                 data.Prefs = new PlayerPreferences(profiles, prefs.SelectedCharacterIndex, prefs.AdminOOCColor);
             }
@@ -42,7 +44,7 @@ public sealed partial class ServerPreferencesManager
         }
         finally
         {
-            _gooWrites.Remove((user, slot));
+            _chemicalWrites.Remove((user, slot));
             done.SetResult();
         }
     }
