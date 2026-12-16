@@ -258,6 +258,12 @@ public sealed partial class WGContractSystem
             if (contractor.ID == Fixer && (!IsIndependent(viewer) || board != HollowBoard && !KnowsHollow(viewer)))
                 continue;
             var points = Standing(who, contractor.ID);
+            if (contractor.ID == Fixer)
+            {
+                state.Standing.Add(RookStanding(contractor, points, homes.ContainsKey(contractor.ID)));
+                continue;
+            }
+
             var rank = RankOf(points);
             state.Standing.Add(new WGContractStandingView(Loc.GetString(contractor.Name), Loc.GetString(contractor.Description),
                 contractor.Color, Loc.GetString(RankName(rank)), points,
@@ -304,10 +310,16 @@ public sealed partial class WGContractSystem
 
         if (proto.Contractor == Fixer)
         {
-            view.Briefing += "\n\n" + Loc.GetString(proto.Tier >= 5 ? "wg-hollow-risk-high" : "wg-hollow-risk");
-            view.Credits = proto.Prize is { } prize
-                ? Loc.GetString("wg-hollow-prize", ("amount", proto.Credits), ("item", _proto.Index(prize).Name))
-                : Loc.GetString("wg-hollow-credits", ("amount", proto.Credits));
+            view.Briefing += "\n\n" + Loc.GetString(proto.Heat switch
+            {
+                >= 300000 => "wg-hollow-risk-high",
+                >= 100000 => "wg-hollow-risk",
+                _ => "wg-hollow-risk-low",
+            });
+            if (proto.Credits > 0)
+                view.Credits = proto.Prize is { } prize
+                    ? Loc.GetString("wg-hollow-prize", ("amount", proto.Credits), ("item", _proto.Index(prize).Name))
+                    : Loc.GetString("wg-hollow-credits", ("amount", proto.Credits));
         }
         else if (proto.Credits > 0 && proto.CreditEntity is { } creditEntity && _proto.TryIndex(creditEntity, out var credit))
             view.Credits = Loc.GetString("wg-contract-credits", ("amount", proto.Credits), ("credit", credit.Name));
@@ -318,15 +330,17 @@ public sealed partial class WGContractSystem
             case WGContractFence:
                 view.Site = WGContractSite.Station;
                 view.Location = StationName(contract.Home);
-                view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-hollow-fence",
-                    ("done", contract.Delivered), ("count", contract.Count)), contract.Delivered >= contract.Count));
+                var freight = contract.FreightRun is { } run
+                    ? Loc.GetString("wg-hollow-divert", ("ship", run), ("port", contract.FreightPort ?? string.Empty))
+                    : Loc.GetString("wg-hollow-fence", ("done", contract.Delivered), ("count", contract.Count));
+                view.Objectives.Add(new WGContractObjectiveView(freight, contract.Delivered >= contract.Count));
                 break;
-            case WGContractCourier:
+            case WGContractCourier courier:
                 view.Site = WGContractSite.Station;
                 view.Location = Loc.GetString("wg-contract-location-courier",
                     ("origin", (contract.Origin ?? contract.Pickup) is { } origin ? StationName(origin) : Loc.GetString("wg-contract-board-name")),
                     ("destination", StationName(contract.Destination)), ("km", Km(contract.Distance)));
-                view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-contract-objective-courier",
+                view.Objectives.Add(new WGContractObjectiveView(Loc.GetString(courier.HandDelivery ? "wg-hollow-handoff" : "wg-contract-objective-courier",
                     ("done", contract.Delivered), ("count", contract.Count), ("destination", StationName(contract.Destination))),
                     contract.Delivered >= contract.Count));
                 // A board pickup is wherever the board it was taken at stands.

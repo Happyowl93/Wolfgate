@@ -105,6 +105,8 @@ public sealed partial class WGContractSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
         _contacts.Clear();
+        _repeats.Clear();
+        _privateOffers.Clear();
         _unclaimed.Clear();
         _contracts.Clear();
         _standing.Clear();
@@ -231,13 +233,23 @@ public sealed partial class WGContractSystem : EntitySystem
                 || !contractor.Companies.Any(c => c.Id == company)))
             return Loc.GetString("wg-contract-locked-company", ("contractor", Loc.GetString(contractor.Name)));
 
-        var rank = RankOf(Standing(who, proto.Contractor));
-        if (rank == 0)
-            return Loc.GetString("wg-contract-locked-hostile", ("contractor", Loc.GetString(contractor.Name)));
+        if (proto.Contractor == Fixer)
+        {
+            if (RookRestriction(who, proto) is { } blocked)
+                return blocked;
+            if (LostOpportunity(contract))
+                return Loc.GetString("wg-hollow-opportunity-gone");
+        }
+        else
+        {
+            var rank = RankOf(Standing(who, proto.Contractor));
+            if (rank == 0)
+                return Loc.GetString("wg-contract-locked-hostile", ("contractor", Loc.GetString(contractor.Name)));
 
-        var needed = RankForTier(proto.Tier);
-        if (rank < needed)
-            return Loc.GetString("wg-contract-locked-rank", ("rank", Loc.GetString(RankName(needed))));
+            var needed = RankForTier(proto.Tier);
+            if (rank < needed)
+                return Loc.GetString("wg-contract-locked-rank", ("rank", Loc.GetString(RankName(needed))));
+        }
 
         var (size, slots, held) = crew ?? CrewSlots(who.User);
         if (size < proto.MinCrew)
@@ -474,6 +486,12 @@ public sealed partial class WGContractSystem : EntitySystem
     {
         contract.Status = status;
         contract.Ended = _timing.CurTime;
+        if (contract.Signatures is { } signed && status != WGContractStatus.Void)
+        {
+            foreach (var member in signed)
+                _repeats[(member, contract.Prototype)] = contract.Ended + RepeatDelay;
+        }
+
         if (contract.User is { } user)
         {
             var holder = new WGContractHolder(user, contract.Character);
@@ -563,7 +581,7 @@ public sealed partial class WGContractSystem : EntitySystem
             if (contract.Status != WGContractStatus.Offered)
                 continue;
 
-            if (now < contract.Deadline && !TerminatingOrDeleted(contract.Home) && !QuarryLost(contract))
+            if (now < contract.Deadline && !TerminatingOrDeleted(contract.Home) && !QuarryLost(contract) && !LostOpportunity(contract))
             {
                 PriceHunt(contract);
                 continue;
@@ -574,6 +592,7 @@ public sealed partial class WGContractSystem : EntitySystem
             {
                 ReleaseHeld(contract);
                 _contracts.Remove(contract.Id);
+                _dirty = true;
             }
             else
                 RemoveOffer(contract);
@@ -614,7 +633,8 @@ public sealed partial class WGContractSystem : EntitySystem
     private WGContract? RollOffer(WGContractorPrototype contractor, Dictionary<string, EntityUid> homes, EntityUid board, int players,
         TimeSpan now)
     {
-        var posted = _contracts.Values.Where(c => c.Status == WGContractStatus.Offered).Select(c => c.Prototype.Id).ToHashSet();
+        var posted = _contracts.Values.Where(c => c.Status == WGContractStatus.Offered && (contractor.ID != Fixer || c.ReservedFor == null))
+            .Select(c => c.Prototype.Id).ToHashSet();
         var templates = _proto.EnumeratePrototypes<WGContractPrototype>()
             // Weight 0 marks a chain link, posted only as a follow-up.
             .Where(t => t.Contractor == contractor.ID && t.Weight > 0 && t.MinPlayers <= players && PresetAllows(t))
@@ -627,13 +647,14 @@ public sealed partial class WGContractSystem : EntitySystem
             if (tiers.Contains(5))
                 templates.RemoveAll(t => t.Tier == 5);
 
-            // Try missing tiers first. A destination absent this round must not stall the ledger.
+            // Keep two different starter jobs available while the repeat timer runs.
+            var starters = templates.Count(t => t.Tier == 1 && posted.Contains(t.ID));
             foreach (var tier in new[] { 1, 2, 5, 3, 4 })
             {
-                if (tiers.Contains(tier))
+                if (tier == 1 ? starters >= 2 : tiers.Contains(tier))
                     continue;
 
-                var options = templates.Where(t => t.Tier == tier).ToList();
+                var options = templates.Where(t => t.Tier == tier && !posted.Contains(t.ID)).ToList();
                 while (options.Count > 0)
                 {
                     var option = PickWeighted(options);

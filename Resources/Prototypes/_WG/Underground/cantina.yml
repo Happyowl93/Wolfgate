@@ -14,7 +14,9 @@
   components:
   - type: AccessReader
     access: []
+  - type: WGHollowVendor
   - type: Store
+    name: wg-hollow-store
     balance:
       Telecrystal: 0
 
@@ -64,6 +66,16 @@
     argument: contact
   - prompt: wg-hollow-news
     response: wg-hollow-tip
+  - prompt: wg-hollow-trade-prompt
+    response: wg-hollow-trade-reply
+    action: Hollow
+    argument: news
+  - prompt: wg-hollow-drop-prompt
+    response: wg-hollow-drop-reply
+    action: Hollow
+    argument: drop
+  - prompt: wg-hollow-cup-prompt
+    response: wg-hollow-cup-reply
 
 - type: entity
   id: WGHollowBartender
@@ -112,7 +124,11 @@
   - prompt: wg-hollow-work
     response: wg-hollow-ledger
     action: Hollow
-    argument: contact
+    argument: rook
+  - prompt: wg-hollow-private-prompt
+    response: wg-hollow-private-reply
+    action: Hollow
+    argument: private
   - prompt: wg-hollow-crew
     response: wg-hollow-terms
   - prompt: wg-hollow-order

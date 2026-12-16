@@ -1,4 +1,5 @@
 using Content.Server._WG.Underground;
+using Content.Server.Store.Systems;
 using System.Linq;
 using Content.Server._WG.Traders;
 using Content.Server._WG.TradeGoods;
@@ -34,6 +35,7 @@ public sealed partial class WGContractSystem
     {
         SubscribeLocalEvent<WGHollowLedgerComponent, GetVerbsEvent<AlternativeVerb>>(OnCrewSignatures);
         SubscribeLocalEvent<WGHollowContactComponent, TraderActionEvent>(OnContact);
+        SubscribeLocalEvent<WGHollowVendorComponent, MapInitEvent>(OnVendorInit, after: [typeof(StoreSystem)]);
         SubscribeLocalEvent<WGTradeSaleEvent>(OnFreightFenced);
     }
 
@@ -62,7 +64,7 @@ public sealed partial class WGContractSystem
 
         var slots = CrewSlots(who.User);
         return slots.Held < slots.Slots && !ActiveForCrew(who.User).Any(PrivateJob)
-            && RankOf(Standing(who, Fixer)) >= RankForTier(_proto.Index(job.Prototype).Tier);
+            && RookRestriction(who, _proto.Index(job.Prototype)) == null;
     }
 
     private void OnCrewSignatures(Entity<WGHollowLedgerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
@@ -104,7 +106,9 @@ public sealed partial class WGContractSystem
         foreach (var job in _contracts.Values)
         {
             if (job.Status != WGContractStatus.Active || job.Signatures?.Contains(who) != true
-                || _proto.Index(job.Prototype).Objective is not WGContractFence || !job.Fenced.Add(sale.Crate))
+                || _proto.Index(job.Prototype).Objective is not WGContractFence
+                || job.Shipment != null && !job.Shipment.Contains(sale.Crate)
+                || !job.Fenced.Add(sale.Crate))
                 continue;
 
             job.Reward = Math.Max(0, job.Reward - Math.Max(0, sale.Amount));
@@ -128,8 +132,8 @@ public sealed partial class WGContractSystem
         if (contract.Signatures == null || MobOf(member) is not { } body || TerminatingOrDeleted(body))
             return;
 
-        var risk = _proto.Index(contract.Prototype).Tier;
-        _heat.Sold(body, body, Transform(body).GridUid ?? contract.Home, 35000 * risk * risk,
+        var heat = _proto.Index(contract.Prototype).Heat;
+        _heat.Sold(body, body, Transform(body).GridUid ?? contract.Home, heat,
             "wg-hollow-evidence", ("wg-hollow-heat", "wg-hollow-warrant"));
     }
 

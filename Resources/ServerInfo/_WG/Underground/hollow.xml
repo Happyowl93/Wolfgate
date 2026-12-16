@@ -20,7 +20,21 @@
 
   To join a crewmate's job, use the ledger's context menu. Everyone has to qualify and sign in person. The people who sign split the cash. The first to sign gets the deposit back on completion, along with the telecrystals and any extra gear. If they abandon the job, they lose the deposit and some standing.
 
-  Your standing with Rook carries over between shifts and opens up better jobs. Spend your telecrystals at the night window in the bar. Anyone can use the balance you leave behind.
+  You can take the same job again after 20 minutes. That wait applies to everyone who signed, even if the lead walked away. Rook waives it if he calls off the job himself.
+
+  ## Getting better work
+
+  Basic jobs stay open even when you owe Rook. The next four tiers open at 3, 8, 16 and 28 standing. Finishing a job earns one point, or two from tier 3 onwards. Each shift your standing moves one point closer to zero.
+
+  At 3 standing, ask Rook for a private offer. He can hold a job for you for 15 minutes, once every half hour. At 8 standing he'll sell you a travelling case for 12 TC.
+
+  The night window carries the usual uplink stock at standard prices. Anyone can shop for items under 15 TC. Vagrants unlock more stock at 3 standing (15-24 TC), 8 (25-39 TC), 16 (40-69 TC) and 28 (70 TC and up). Anyone can spend the balance you leave behind.
+
+  ## Deliveries and orders
+
+  Ask around for the goods on a manifest. Buying them from another crew counts. Pack the items in the parcel and bring it back to the Grail.
+
+  For A professional courtesy, find a willing recipient at the listed station. A player who hasn't signed for the job must hold the parcel there. If nobody is available for three minutes, Rook calls off the job.
 
   ## Freight
 
@@ -29,11 +43,13 @@
   - For smuggling crates bought at the cargo bay, check Market for the current drop.
   - For sealed freight taken from NPC haulers, use the fence at the Grail. On a freight contract, the chute pays part of the fee up front. Rook pays the rest.
 
-  Both trades can fund the Reavers.
+  Lost in transit pays for a specific shipment. Match both the ship and the destination in your contract. Rook refunds the deposit if the whole shipment disappears before you can sell a crate. Ask Mara about inbound freight and shortages.
+
+  Smuggling and fencing can fund the Reavers.
 
   ## Customs
 
-  It's legal to visit the bar and read the ledger. Finishing a job for Rook raises heat for everyone who signed. Customs can get a tip about the deal or put a public warrant on you. The warrant can stay up after your heat has cooled.
+  It's legal to visit the bar and read the ledger. Finishing a job for Rook raises heat for everyone who signed. A delivery draws less attention than a convoy bounty. Recent sales and jobs add up. Customs can get a tip about the deal or put a public warrant on you. The warrant can stay up after your heat has cooled.
 
   ## Roleplay
 

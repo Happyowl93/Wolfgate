@@ -17,8 +17,8 @@ enemy a crewman sees within 10 m is engaged, aboard or off the ship; the helm, g
 The faction's neutral companies are spared. The sector's random Reaver encounters keep the ordinary rules.
 Their fire is reckless and goes through their own hulls, so campaign ships never count one another as attackers
 (`.FriendlyFire`); otherwise a few stray rounds would set a hub and its reinforcements on each other.
-Campaign crews carry their own NPC faction, `WGAshfallReavers`, hostile to everyone, the Dynasty's people included;
-the Fugitive and Godfather jobs add `WGUnderground` beside `NanoTrasen`, and the two are allies.
+Campaign crews carry their own NPC faction, `WGAshfallReavers`, hostile to everyone, the Dynasty's people included.
+Visiting the Grail or working for Rook gives Vagrants no personal protection from Reavers.
 
 A stronghold is a hub: a shielded Saintie with docking ports and no guard ships. A hull with no shield generator is
 given one, anchored on a free tile in reach of an APC, when the hub spawns. The first stronghold, and a regrouped one

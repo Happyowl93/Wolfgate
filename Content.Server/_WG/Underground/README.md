@@ -2,9 +2,22 @@
 
 The Filthy Grail is a hidden cantina in the Outer Cloud. Vagrants can visit the bar, find work through the Fixer and spend telecrystals at the market. The station keeps its neutral Reaver flag. Visiting does not enlist a character or put a bounty on them.
 
-Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery job, Last Orders, from the public board. In the south bar Mara sells drinks. Ellis Rook offers work beside the ledger and sells a travelling case for 12 TC at six standing. The ledger, the traders and the introductory delivery give Vagrants market access for this round.
+Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery job, Last Orders, from the public board. Mara sells drinks and reports live shortages, inbound freight and the current drop. Ellis Rook offers work beside the ledger and sells a travelling case for 12 TC at eight standing. The ledger, the traders and the introductory delivery give Vagrants market access for this round.
 
-`WGContractSystem.Underground` handles signatures, settlement and the fence. `WGContractSystem.Contacts` answers private trader requests. The ledger posts seven offers, keeping a starter job and reserving one slot for rotating premium work. The existing standing ladder and drift apply. Completing a job adds 35,000 times the tier squared to each signer's heat. Only the lead gets physical prizes and crystals. Sealed freight sales count against the advertised cash fee and still feed the Reaver campaign.
+## Last Orders and access
+
+The active contract on the PDA shows the parcel's location while it is at the pickup station. Once the parcel leaves, the same field shows the centre of the Grail. The station stays unlabelled on radar.
+
+Rook standing unlocks contracts and stock. It grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The old ship listings still require Underground access and the Codespeak translator still requires the Godfather job.
+
+## Private contracts
+
+The ledger draws on 21 templates for seven circulating offers, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. At 3 standing Rook can reserve a spare job for 15 minutes, once per half hour.
+
+- WGContractSystem.Standing handles tier gates and repeat timers. Debtors can take tier 1. Tiers 2 to 5 open at 3, 8, 16 and 28. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
+- WGContractSystem.Underground handles signatures, settlement and the fence. Each template sets the heat added per signer. No single template exceeds the default warrant threshold. The lead receives 1 to 11 TC and any prize. Chute payments count against the fee and still feed the Reaver campaign.
+- WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. On map init, only this machine's listings gain standing requirements of 3, 8, 16 and 28 at base prices of 15, 25, 40 and 70 TC.
+- WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.
 
@@ -16,8 +29,11 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 ### Server
 
 - [`Content.Server/_WG/Underground/WGContractSystem.Contacts.cs`](WGContractSystem.Contacts.cs)
+- [`Content.Server/_WG/Underground/WGContractSystem.Opportunities.cs`](WGContractSystem.Opportunities.cs)
+- [`Content.Server/_WG/Underground/WGContractSystem.Standing.cs`](WGContractSystem.Standing.cs)
 - [`Content.Server/_WG/Underground/WGContractSystem.Underground.cs`](WGContractSystem.Underground.cs)
 - [`Content.Server/_WG/Underground/WGHollowComponents.cs`](WGHollowComponents.cs)
+- [`Content.Server/_WG/Underground/WGHollowStandingCondition.cs`](WGHollowStandingCondition.cs)
 
 ### Integration tests
 

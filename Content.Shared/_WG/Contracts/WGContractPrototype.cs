@@ -130,6 +130,10 @@ public sealed partial class WGContractPrototype : IPrototype
     [DataField]
     public int Credits;
 
+    /// <summary>Heat per signer on a completed illicit job, in street value.</summary>
+    [DataField]
+    public int Heat;
+
     /// <summary>The stacked entity <see cref="Credits"/> are paid in.</summary>
     [DataField]
     public EntProtoId? CreditEntity;
@@ -218,6 +222,10 @@ public abstract partial class WGContractObjective
 /// <summary>Sell manifest-sealed NPC freight to the fence at the Filthy Grail.</summary>
 public sealed partial class WGContractFence : WGContractObjective
 {
+    /// <summary>Only freight from a specific shipment already under way qualifies.</summary>
+    [DataField]
+    public bool Diversion;
+
     /// <summary>Number of distinct sealed crates required.</summary>
     [DataField]
     public int Count = 1;
@@ -238,6 +246,10 @@ public enum WGContractEnd : byte
 /// <summary>Carry sealed packages from one end to the other.</summary>
 public sealed partial class WGContractCourier : WGContractObjective
 {
+    /// <summary>A living player outside the job must take the parcel in hand at the destination.</summary>
+    [DataField]
+    public bool HandDelivery;
+
     [DataField(required: true)]
     public EntProtoId Package;
 

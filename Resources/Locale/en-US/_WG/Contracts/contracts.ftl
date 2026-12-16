@@ -92,7 +92,7 @@ wg-contract-action-abandon-confirm = {$deposit ->
    *[other] Press again to abandon and lose the {$deposit} deposit
 }
 
-wg-contract-standing-help = Standing is kept between shifts. It rises with each contract you finish, and falls when one fails, is abandoned, works against a contractor's interests, or when you fire on a target someone else holds. Each shift it drifts a little back toward neutral. Tier 2 needs Applicant, tier 3 and up need more; Distrusted gets tier 1 only, and Hostile contractors won't deal with you.
+wg-contract-standing-help = Standing is kept between shifts. It rises with each contract you finish, and falls when one fails, is abandoned, works against a contractor's interests, or when you fire on a target someone else holds. Each shift it drifts a little back toward neutral. Most contractors require Applicant for tier 2. Rook uses his own scale at the Filthy Grail.
 wg-contract-standing-absent = {$description} (not in the sector this shift)
 wg-contract-standing-progress = {$points} / {$next} to the next rank
 wg-contract-standing-max = {$points}: top rank

@@ -42,8 +42,9 @@
   reward: 24000, 31000
   deposit: 0
   minutes: 40
-  credits: 1
+  credits: 2
   creditEntity: Telecrystal
+  heat: 20000
   objective: !type:WGContractCourier
     package: WGContractParcel
     count: 1, 1
@@ -63,6 +64,7 @@
   minutes: 40
   credits: 2
   creditEntity: Telecrystal
+  heat: 35000
   objective: !type:WGContractRecovery
     item: WGContractCargoManifest
     count: 1, 1
@@ -84,8 +86,9 @@
   reward: 29000, 35000
   deposit: 0
   minutes: 40
-  credits: 2
+  credits: 1
   creditEntity: Telecrystal
+  heat: 25000
   objective: !type:WGContractCourier
     package: WGContractDataCase
     count: 2, 2
@@ -103,8 +106,9 @@
   reward: 48000, 59000
   deposit: 1000
   minutes: 45
-  credits: 3
+  credits: 2
   creditEntity: Telecrystal
+  heat: 65000
   objective: !type:WGContractCourier
     package: WGContractFreightLuxury
     count: 3, 3
@@ -124,6 +128,7 @@
   minutes: 45
   credits: 3
   creditEntity: Telecrystal
+  heat: 60000
   objective: !type:WGContractSupply
     premium: 0
     goods:
@@ -140,8 +145,9 @@
   reward: 45000, 54000
   deposit: 1000
   minutes: 45
-  credits: 4
+  credits: 3
   creditEntity: Telecrystal
+  heat: 105000
   objective: !type:WGContractDownload
     duration: 150
     waveInterval: 60
@@ -162,8 +168,9 @@
   reward: 55000, 68000
   deposit: 1000
   minutes: 45
-  credits: 4
+  credits: 3
   creditEntity: Telecrystal
+  heat: 175000
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetSmuggler ]
 
@@ -177,8 +184,9 @@
   reward: 90000, 112000
   deposit: 2500
   minutes: 50
-  credits: 5
+  credits: 4
   creditEntity: Telecrystal
+  heat: 155000
   objective: !type:WGContractFence
     count: 2
 
@@ -192,8 +200,9 @@
   reward: 77000, 95000
   deposit: 2500
   minutes: 50
-  credits: 5
+  credits: 3
   creditEntity: Telecrystal
+  heat: 75000
   objective: !type:WGContractSupply
     premium: 0
     goods:
@@ -210,8 +219,9 @@
   reward: 89000, 110000
   deposit: 2500
   minutes: 50
-  credits: 6
+  credits: 4
   creditEntity: Telecrystal
+  heat: 85000
   objective: !type:WGContractRecovery
     item: WGContractFlightRecorder
     count: 2, 2
@@ -233,8 +243,9 @@
   reward: 86000, 104000
   deposit: 2500
   minutes: 50
-  credits: 6
+  credits: 5
   creditEntity: Telecrystal
+  heat: 160000
   objective: !type:WGContractDownload
     duration: 270
     waveInterval: 60
@@ -255,8 +266,9 @@
   reward: 147000, 182000
   deposit: 5000
   minutes: 60
-  credits: 9
+  credits: 6
   creditEntity: Telecrystal
+  heat: 350000
   prize: ClothingBackpackChameleon
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetSmugglerConvoy ]
@@ -271,8 +283,9 @@
   reward: 160000, 190000
   deposit: 5000
   minutes: 60
-  credits: 9
+  credits: 6
   creditEntity: Telecrystal
+  heat: 260000
   objective: !type:WGContractFence
     count: 5
 
@@ -286,8 +299,9 @@
   reward: 145000, 169000
   deposit: 5000
   minutes: 60
-  credits: 8
+  credits: 5
   creditEntity: Telecrystal
+  heat: 230000
   followUp: WGContractHollowVaultKeys
   objective: !type:WGContractDownload
     duration: 330
@@ -309,8 +323,9 @@
   reward: 180000, 214000
   deposit: 5000
   minutes: 60
-  credits: 10
+  credits: 7
   creditEntity: Telecrystal
+  heat: 185000
   weight: 0
   prize: StorageImplanter
   objective: !type:WGContractRecovery
@@ -334,8 +349,9 @@
   reward: 265000, 310000
   deposit: 8500
   minutes: 75
-  credits: 15
+  credits: 11
   creditEntity: Telecrystal
+  heat: 550000
   prize: ChameleonProjector
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetWarlord ]
@@ -350,8 +366,84 @@
   reward: 258000, 292000
   deposit: 8500
   minutes: 75
-  credits: 14
+  credits: 9
   creditEntity: Telecrystal
+  heat: 490000
   prize: ClothingMaskGasVoiceChameleon
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetAce ]
+
+- type: wgContract
+  id: WGContractHollowUnderCounter
+  contractor: WGContractorHollow
+  category: Supply
+  tier: 2
+  title: wg-hollow-job-counter
+  briefing: wg-hollow-job-counter-brief
+  reward: 48000, 59000
+  deposit: 1000
+  minutes: 45
+  credits: 3
+  creditEntity: Telecrystal
+  heat: 55000
+  objective: !type:WGContractSupply
+    premium: 0
+    goods:
+    - entity: CombatMedipen
+      count: 2, 2
+
+- type: wgContract
+  id: WGContractHollowSecondHand
+  contractor: WGContractorHollow
+  category: Supply
+  tier: 2
+  title: wg-hollow-job-secondhand
+  briefing: wg-hollow-job-secondhand-brief
+  reward: 41000, 49000
+  deposit: 1000
+  minutes: 45
+  credits: 2
+  creditEntity: Telecrystal
+  heat: 45000
+  objective: !type:WGContractSupply
+    premium: 0
+    goods:
+    - entity: ClothingHeadHatUtilityTsfmc
+      count: 1, 1
+
+- type: wgContract
+  id: WGContractHollowLostTransit
+  contractor: WGContractorHollow
+  category: Hauling
+  tier: 3
+  title: wg-hollow-job-transit
+  briefing: wg-hollow-job-transit-brief
+  reward: 108000, 125000
+  deposit: 2500
+  minutes: 50
+  credits: 5
+  creditEntity: Telecrystal
+  heat: 235000
+  objective: !type:WGContractFence
+    diversion: true
+    count: 1
+
+- type: wgContract
+  id: WGContractHollowCourtesy
+  contractor: WGContractorHollow
+  category: Delivery
+  tier: 1
+  title: wg-hollow-job-courtesy
+  briefing: wg-hollow-job-courtesy-brief
+  reward: 31000, 39000
+  deposit: 0
+  minutes: 40
+  credits: 2
+  creditEntity: Telecrystal
+  heat: 30000
+  objective: !type:WGContractCourier
+    handDelivery: true
+    package: WGContractParcel
+    from: Contractor
+    to: Other
+    destinations: [ WGContractorCaelPort, WGContractorMMC, WGContractorSevastopol, WGContractorStellarBlessing ]

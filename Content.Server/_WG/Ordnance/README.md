@@ -1,6 +1,6 @@
 # Ordnance
 
-Faction nuclear weapons. Each faction station (PDV Helios, TSFMC Halcyon, USSP Camelot, the Underground, MMC Hokkaido)
+Faction nuclear weapons. Each faction station (PDV Helios, TSFMC Halcyon, USSP Camelot, MMC Hokkaido)
 gets an ordnance terminal (`WGOrdnanceTerminal*`), placed by `WGOrdnanceSystem` on a free floor tile beside the computer
 nearest the middle of the station (or the free tile nearest the middle) unless one is mapped there; the POIs name theirs
 in `WGOrdnanceStation`. It is a vehicle shop terminal open only to that faction's command access, selling

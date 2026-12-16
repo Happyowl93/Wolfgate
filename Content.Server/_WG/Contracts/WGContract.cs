@@ -55,6 +55,16 @@ public sealed class WGContract
     /// <summary>Freight already credited against the contract.</summary>
     public readonly HashSet<EntityUid> Fenced = new();
 
+    /// <summary>The original freight crates eligible for a diversion, never owned by the contract.</summary>
+    public HashSet<EntityUid>? Shipment;
+
+    /// <summary>The ship and port printed on the diverted shipment.</summary>
+    public string? FreightRun;
+    public string? FreightPort;
+
+    /// <summary>Time a hand delivery has had no eligible recipient at the station.</summary>
+    public TimeSpan? UnstaffedSince;
+
     public NetUserId? User;
     public string Character = string.Empty;
 

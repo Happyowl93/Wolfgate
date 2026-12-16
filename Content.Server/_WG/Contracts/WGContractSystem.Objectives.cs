@@ -88,13 +88,21 @@ public sealed partial class WGContractSystem
         {
             case WGContractFence fence:
                 contract.Count = fence.Count;
-                return fence.Count > 0;
+                return fence.Count > 0 && (!fence.Diversion || PickShipment(contract));
             case WGContractCourier courier:
             {
-                if (EndStation(courier.From, contract.Home, board, courier.Destinations, homes, null, boardTag) is not { } from
+                var destinations = courier.Destinations;
+                if (courier.HandDelivery)
+                {
+                    destinations = destinations.Where(id => homes.TryGetValue(id, out var port) && RecipientAt(contract, port)).ToList();
+                    if (destinations.Count == 0)
+                        return false;
+                }
+
+                if (EndStation(courier.From, contract.Home, board, destinations, homes, null, boardTag) is not { } from
                     || (template.ID == Introduction
                         ? homes.TryGetValue(Fixer, out var hollow) ? hollow : (EntityUid?) null
-                        : EndStation(courier.To, contract.Home, board, courier.Destinations, homes, from, boardTag)) is not { } to
+                        : EndStation(courier.To, contract.Home, board, destinations, homes, from, boardTag)) is not { } to
                     || from == to)
                     return false;
 
@@ -580,12 +588,18 @@ public sealed partial class WGContractSystem
         switch (proto.Objective)
         {
             case WGContractFence:
+                if (contract.Shipment != null && LostOpportunity(contract))
+                    Void(contract, "wg-hollow-shipment-gone");
                 break;
-            case WGContractCourier:
+            case WGContractCourier courier:
+                if (courier.HandDelivery && !CheckRecipients(contract))
+                    break;
+
                 foreach (var item in contract.Items)
                 {
                     if (TerminatingOrDeleted(item) || !TryComp<WGContractItemComponent>(item, out var comp) || comp.Delivered
-                        || !OnStation(item, contract.Destination))
+                        || !OnStation(item, contract.Destination)
+                        || courier.HandDelivery && (contract.Destination is not { } port || !RecipientAt(contract, port, item)))
                         continue;
 
                     comp.Delivered = true;
