@@ -1,6 +1,6 @@
 wg-newbie-examine = [color=lightgreen]{CAPITALIZE(SUBJECT($ent))} {CONJUGATE-BE($ent)} new around here.[/color]
 wg-newbie-ship-name = {$name} (L)
-wg-newbie-option-show-tag = Show my newbie tag (hiding it ends new player protection)
+wg-newbie-option-show-tag = Show My Newbie Tag (hiding it ends new player protection)
 guide-entry-wg-rule-conflict-six-new-players = Conflict Rule 6 - New Players
 
 wg-newbie-welcome-title = Welcome to Wolfgate

@@ -383,6 +383,7 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Content.Shared/_Mono/Traits/Physical/StrikingCallusesComponent.cs`](../../Content.Shared/_Mono/Traits/Physical/StrikingCallusesComponent.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_Mono/Traits/Physical/TenacityComponent.cs`](../../Content.Shared/_Mono/Traits/Physical/TenacityComponent.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs`](../../Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Shared/_NF/CCVar/NFCCVars.cs`](../../Content.Shared/_NF/CCVar/NFCCVars.cs): the URL is a secret, so the panel and cvar listings hide it
 - [`Content.Shared/_NF/Medical/SharedMedicalGuideDataSystem.cs`](../../Content.Shared/_NF/Medical/SharedMedicalGuideDataSystem.cs)
   - the assembler's recipes
   - the medical assembler is a lathe now, so a source can be a lathe recipe
@@ -898,9 +899,12 @@ Standalone edits outside `_WG` that serve no module: files with an untagged `WOL
 - [`Resources/Textures/_Goobstation/Structures/Machines/StationRadio/tapedeck.rsi/`](../../Resources/Textures/_Goobstation/Structures/Machines/StationRadio/tapedeck.rsi/): Licence corrected to CC-BY-NC-SA-3.0, as the sprite is taken from Goonstation, whose assets are BY-NC-SA.
 - [`Resources/Textures/_Goobstation/Structures/Machines/StationRadio/vinylplayer.rsi/`](../../Resources/Textures/_Goobstation/Structures/Machines/StationRadio/vinylplayer.rsi/): Licence corrected to CC-BY-NC-SA-3.0, as the sprite is taken from Goonstation, whose assets are BY-NC-SA.
 - `Resources/Textures/_Mono/Clothing/Head/Hardsuits/*.rsi/meta.json`: A removed species' equipped states dropped from the RSI.
+- [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/m82.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/m82.rsi/): Vulpkanin sprites for Faction suits.
+- [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/m86.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/m86.rsi/): Vulpkanin sprites for Faction suits.
 - [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/mmc_combat.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/mmc_combat.rsi/): Vulpkanin helmet for MMC combat suit.
 - [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/mmc_mining.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/mmc_mining.rsi/): Vulpkanin helmet for MMC mining suit.
 - [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/scaf_pirate.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/scaf_pirate.rsi/): Vulpkanin helmet for PDV SCAF suit.
+- [`Resources/Textures/_Mono/Clothing/Head/Hardsuits/syndieelite.rsi/`](../../Resources/Textures/_Mono/Clothing/Head/Hardsuits/syndieelite.rsi/): Vulpkanin sprites for Faction suits.
 - [`Resources/Textures/_Mono/Clothing/Mask/gasdi-watchdog.rsi/meta.json`](../../Resources/Textures/_Mono/Clothing/Mask/gasdi-watchdog.rsi/meta.json): A removed species' equipped states dropped from the RSI.
 - `Resources/Textures/_Mono/Clothing/OuterClothing/Hardsuits/*.rsi/meta.json`: A removed species' equipped states dropped from the RSI.
 - [`Resources/Textures/_Mono/Structures/Decoration/banner.rsi/`](../../Resources/Textures/_Mono/Structures/Decoration/banner.rsi/): Caelestinus Expansion I (#675) reverted.

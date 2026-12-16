@@ -12573,3 +12573,59 @@ Entries:
   id: 100763
   time: '2026-12-16T10:19:16.0000000+00:00'
   url: https://github.com/VanguardControl/Wolfgate/pull/1122
+- author: Kepteyn
+  changes:
+    - type: Add
+      message: Added the Hercules heavy freighter as a cargo ship.
+  id: 100764
+  time: '2026-12-16T10:29:41.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/974
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        Menu labels in the lobby, Options window and Character Creator now use
+        consistent Title Case.
+  id: 100765
+  time: '2026-12-16T10:34:24.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1143
+- author: Zero-Keeper
+  changes:
+    - type: Add
+      message: VNS-Botania
+  id: 100766
+  time: '2026-12-16T12:34:15.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/937
+- author: Happyowl93
+  changes:
+    - type: Add
+      message: >-
+        Withdraw black goo at a personal ATM. Up to 120u arrives in a large
+        beaker and larger amounts arrive in a metal barrel.
+    - type: Add
+      message: Find Black Goo in the Medical guide or open it from ATM help.
+  id: 100767
+  time: '2026-12-16T12:50:34.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1147
+- author: ImogenOC
+  changes:
+    - type: Tweak
+      message: >-
+        The PDA and MODsuit window icons are redrawn from one shared icon set,
+        and the MODsuit icons are sharper.
+  id: 100768
+  time: '2026-12-16T13:15:40.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1148
+- author: Sushiburger
+  changes:
+    - type: Add
+      message: 'New TSF T2 suit: TSFAC M91u Flight Suit'
+    - type: Tweak
+      message: >-
+        TSF/PDV could spawn with t2 suits. This was an oversight. Factioners now
+        spawn with their t1 suits.
+    - type: Tweak
+      message: TSF Corpsman now can spawn with their suit.
+  id: 100769
+  time: '2026-12-16T13:44:28.0000000+00:00'
+  url: https://github.com/VanguardControl/Wolfgate/pull/1091
