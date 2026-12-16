@@ -155,7 +155,10 @@ public sealed class CharacterSizeReviewTest : InteractionTest
         });
     }
 
-    /// <summary>Bounds of a state's non-transparent pixels over all its cells, in sheet pixels.</summary>
+    /// <summary>
+    /// Bounds of a state's non-transparent pixels over all its cells, in sheet pixels. A blank state is an empty box at
+    /// the sheet's centre, as marking_art.py writes it.
+    /// </summary>
     private static (int, int, int, int) Drawn(IResourceManager resources, SpriteSpecifier.Rsi rsi, CharacterFrame sheet)
     {
         var path = SpriteSpecifierSerializer.TextureRoot / rsi.RsiPath / $"{rsi.RsiState}.png";
@@ -172,7 +175,7 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             (left, top, right, bottom) = (Math.Min(left, cx), Math.Min(top, cy), Math.Max(right, cx + 1), Math.Max(bottom, cy + 1));
         }
 
-        return (left, top, right, bottom);
+        return right > left ? (left, top, right, bottom) : (sheet.Width / 2, sheet.Height / 2, sheet.Width / 2, sheet.Height / 2);
     }
 
     [Test]

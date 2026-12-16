@@ -106,11 +106,12 @@ public sealed class SizePercentTest
             var fullHash = Content.Server._WG.BodyRig.BodyRigSystem.Hash(full);
             editor.SetProfile(large.WithBodyRig(fullHash), null);
             bodies.Remember(fullHash, full);
-            Assert.That(slider.MaxValue, Is.EqualTo(1f));
-            Assert.That(width.MaxValue, Is.EqualTo(1f));
-            Assert.That(editor.Profile!.Appearance.Width, Is.EqualTo(1f));
-            Assert.That(editor.Profile.Appearance.Height, Is.EqualTo(1f));
-            Assert.That(client.EntMan.GetComponent<SpriteComponent>(editor.PreviewDummy).Scale.Y, Is.EqualTo(1f));
+            // Art that fills the canvas still reaches the 120% every body had before larger sizes.
+            Assert.That(slider.MaxValue, Is.EqualTo(1.2f));
+            Assert.That(width.MaxValue, Is.EqualTo(1.2f));
+            Assert.That(editor.Profile!.Appearance.Width, Is.EqualTo(1.2f));
+            Assert.That(editor.Profile.Appearance.Height, Is.EqualTo(1.2f));
+            Assert.That(client.EntMan.GetComponent<SpriteComponent>(editor.PreviewDummy).Scale.Y, Is.EqualTo(1.2f));
 
             editor.SetProfile(large, null);
             Assert.That(percent.Text, Is.EqualTo("200"));

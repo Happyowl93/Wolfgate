@@ -26,7 +26,8 @@ def sheets():
 
 
 def drawn(rsi):
-    """Bounds of every non-transparent pixel of each state, over all its directions and frames."""
+    """Bounds of every non-transparent pixel of each state, over all its directions and frames. A blank state is an
+    empty box at the sheet's centre, so it adds nothing to the frame."""
     meta = json.loads((TEXTURES / rsi / "meta.json").read_text())
     width, height = meta["size"]["x"], meta["size"]["y"]
     for state in meta["states"]:
@@ -39,8 +40,10 @@ def drawn(rsi):
                 if box:
                     left, top = min(left, box[0]), min(top, box[1])
                     right, bottom = max(right, box[2]), max(bottom, box[3])
-        if right > left:
-            yield state["name"], (left, top, right, bottom)
+        if right <= left:
+            left = right = width // 2
+            top = bottom = height // 2
+        yield state["name"], (left, top, right, bottom)
 
 
 def render():
