@@ -59,7 +59,9 @@ public sealed partial class WGBioAugmentSystem
                 QueueDel(vessel);
         }
 
-        // Follow the grid if the ship moved during the write.
+        // Keep the original drop point if the body disappeared during the write.
+        if (!TerminatingOrDeleted(user) && Transform(user).Coordinates.IsValid(EntityManager))
+            location = Transform(user).Coordinates;
         if (location.IsValid(EntityManager))
             _transform.SetCoordinates(vessel, location);
         else

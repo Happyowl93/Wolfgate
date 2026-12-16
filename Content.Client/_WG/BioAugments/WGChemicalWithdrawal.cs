@@ -12,6 +12,23 @@ namespace Content.Client._WG.BioAugments;
 /// <summary>Personal ATM controls backed by the deployed character's private preferences.</summary>
 internal static class WGChemicalWithdrawal
 {
+    /// <summary>Track the row's lifetime even when the server disposes the ATM without calling Close.</summary>
+    private sealed class WithdrawalRow(IClientPreferencesManager prefs, Action refresh) : BoxContainer
+    {
+        protected override void EnteredTree()
+        {
+            base.EnteredTree();
+            prefs.OnServerDataLoaded += refresh;
+            refresh();
+        }
+
+        protected override void ExitedTree()
+        {
+            prefs.OnServerDataLoaded -= refresh;
+            base.ExitedTree();
+        }
+    }
+
     /// <summary>Show the same reserves at both full-service and withdrawal-only ATMs.</summary>
     public static void Attach(FancyWindow window, BoxContainer panel, Action<WGWithdrawChemicalMessage> send)
     {
@@ -27,9 +44,6 @@ internal static class WGChemicalWithdrawal
             var label = new Label();
             var edit = new LineEdit { HorizontalExpand = true, PlaceHolder = Loc.GetString("wg-bio-withdraw-units") };
             var button = new Button { Text = Loc.GetString("wg-bio-withdraw") };
-            panel.AddChild(label);
-            panel.AddChild(new BoxContainer { Children = { edit, button } });
-
             var balance = 0;
             bool Valid(out int amount) => int.TryParse(edit.Text, out amount) && amount > 0 && amount <= balance;
             void Refresh()
@@ -50,9 +64,8 @@ internal static class WGChemicalWithdrawal
                 edit.Text = string.Empty;
                 button.Disabled = true;
             };
-            prefs.OnServerDataLoaded += Refresh;
-            window.OnClose += () => prefs.OnServerDataLoaded -= Refresh;
-            Refresh();
+            panel.AddChild(label);
+            panel.AddChild(new WithdrawalRow(prefs, Refresh) { Children = { edit, button } });
         }
     }
 }

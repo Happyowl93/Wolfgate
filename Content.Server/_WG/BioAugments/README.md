@@ -14,7 +14,8 @@ Both personal ATM menus let the deployed character withdraw whole units. A large
 or a black metal barrel (121–1000u) appears at their feet after the debit saves. The empty container
 has no resale value. The ATM help button opens Medical → Black Goo.
 Register new reserves in `WGBankedChemical.All` with their profile accessors. Deposits and withdrawals
-share the same per-slot write lock in `ServerPreferencesManager.Goo.cs`.
+share the same per-slot write lock in `ServerPreferencesManager.Goo.cs`. Transfers are refused while a
+Viper payment is pending. Reconnects and lobby refreshes wait for the player's chemical writes.
 
 Mix royal jelly into black goo in a vial or beaker. Each unit of jelly becomes one unit of goo, so a 10u
 jar added to 15u from a blood sample gives 25u. The reaction requires some goo to start. Wolfmed blocks
@@ -225,7 +226,11 @@ mono Vorbis cues. Art and sound direction by Happyowl93. The original art and so
   - keep the reserve in the same transaction as cyberware
 - [`Content.Server/Medical/HealthAnalyzerSystem.cs`](../../Medical/HealthAnalyzerSystem.cs): include mutation stages in the scan
 - [`Content.Server/Preferences/Managers/IServerPreferencesManager.cs`](../../Preferences/Managers/IServerPreferencesManager.cs): settle chemical deposits and withdrawals after the character slot is saved
-- [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs): serialize a concurrent save behind the pending chemical transfer
+- [`Content.Server/Preferences/Managers/ServerPreferencesManager.cs`](../../Preferences/Managers/ServerPreferencesManager.cs)
+  - serialize a concurrent save behind the pending chemical transfer
+  - load the committed balance on reconnect
+  - wait for transfers and discard reads overtaken by a newer profile
+  - preserve a balance committed during the read
 - [`Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs`](../../../Content.Shared/_Goobstation/Autosurgeon/AutoSurgeonSystem.cs): mutations may have changed during the procedure
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): mutation stages for the organs tab
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): retain the balance and pending bioaugment choices
