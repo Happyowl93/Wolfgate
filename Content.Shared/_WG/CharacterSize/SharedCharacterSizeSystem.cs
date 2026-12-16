@@ -9,7 +9,6 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition.Components;
-using Content.Shared.Standing;
 using Robust.Shared.Audio;
 using Robust.Shared.Configuration;
 using Robust.Shared.Physics.Components;
@@ -22,7 +21,6 @@ public sealed partial class SharedCharacterSizeSystem : EntitySystem
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private BodyRigShapeSystem _shape = default!;
     [Dependency] private ModSuitSystem _suits = default!;
-    [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
 
     /// <summary>Whether to apply size-dependent movement modifiers.</summary>

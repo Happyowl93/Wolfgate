@@ -3,7 +3,6 @@ using Content.Shared._WG.BodyRig;
 using Content.Shared._WG.CharacterSize;
 using Content.Shared._WG.RMCCore.Storage;
 using Content.Shared._WG.Roofs;
-using Content.Shared.Doors.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Light.Components;
@@ -14,7 +13,7 @@ using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._WG.CharacterSize;
 
-/// <summary>Indoor height costs follow actual roofs and hulls, and never touch movement speed away from doors.</summary>
+/// <summary>Indoor height costs follow actual roofs and hulls.</summary>
 [TestFixture]
 public sealed class IndoorHeightTest
 {
@@ -56,7 +55,7 @@ public sealed class IndoorHeightTest
     }
 
     [Test]
-    public async Task RoofControlsHeightCostsAndOnlyTheTallestPauseInDoors()
+    public async Task RoofControlsHeightCosts()
     {
         await using var pair = await PoolManager.GetServerClient();
         var map = await pair.CreateTestMap();
@@ -74,17 +73,9 @@ public sealed class IndoorHeightTest
             var roof = entities.EnsureComponent<RoofComponent>(grid);
             var tall = entities.SpawnAttachedTo("MobHuman", coords);
             var normal = entities.SpawnAttachedTo("MobHuman", coords);
-            var xform = entities.GetComponent<TransformComponent>(tall);
             shape.SetSize((tall, entities.EnsureComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 2));
             var bed = entities.SpawnAttachedTo("Bed", coords);
             var locker = entities.SpawnAttachedTo("ClosetSteelBase", coords);
-
-            float Speed()
-            {
-                var wish = Vector2.UnitX;
-                size.ApplyClearance(tall, xform, ref wish);
-                return wish.X;
-            }
 
             bool TooTall()
             {
@@ -93,12 +84,10 @@ public sealed class IndoorHeightTest
                 return attempt.Cancelled;
             }
 
-            Assert.That(Speed(), Is.EqualTo(1f));
             Assert.That(size.RestFactor(tall, bed), Is.EqualTo(1f));
             Assert.That(shape.ShoveResistance(normal, tall), Is.Zero);
             Assert.That(TooTall(), Is.False);
             roofs.SetRoof((grid, grid.Comp, roof), tile, true);
-            Assert.That(Speed(), Is.EqualTo(1f));
             Assert.That(size.RestFactor(tall, bed), Is.EqualTo(0.7f).Within(0.001f));
             Assert.That(size.RestFactor(tall, entities.SpawnAttachedTo("WGOversizedBed", coords)), Is.EqualTo(1f));
             foreach (var id in new[] { "MedicalBed", "TgBedMedical", "TgBedMedicalEmergency", "NovaBedMedicalMedigun",
@@ -108,27 +97,6 @@ public sealed class IndoorHeightTest
             Assert.That(shape.ShoveResistance(normal, tall), Is.EqualTo(-0.08f).Within(0.001f));
             Assert.That(TooTall(), Is.True);
             Assert.That(size.IndoorPenalty(normal), Is.Zero);
-
-            foreach (var index in new[] { tile, new Vector2i(0, 1) })
-            {
-                maps.SetTile(grid, grid.Comp, index, map.Tile.Tile);
-                var door = entities.SpawnEntity("PaperDoor", maps.GridTileToLocal(grid, grid.Comp, index));
-                Assert.That(entities.System<SharedDoorSystem>().TryOpen(door), Is.True);
-            }
-
-            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 2, 1));
-            var transform = entities.System<SharedTransformSystem>();
-            transform.SetWorldRotation(grid, Angle.FromDegrees(90));
-            var rotated = Vector2.UnitY;
-            size.ApplyClearance(tall, xform, ref rotated);
-            Assert.That(rotated, Is.EqualTo(Vector2.UnitY));
-            transform.SetWorldRotation(grid, Angle.Zero);
-            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 1.6f));
-            Assert.That(Speed(), Is.EqualTo(1f));
-            shape.SetSize((tall, entities.GetComponent<BodyRigShapeComponent>(tall)), new CharacterSizeMetrics(1, 1, 1, 2));
-            Assert.That(Speed(), Is.EqualTo(1f / 1.15f).Within(0.001f));
-            roofs.SetRoof((grid, grid.Comp, roof), tile, false);
-            Assert.That(Speed(), Is.EqualTo(1f));
         });
         await pair.CleanReturnAsync();
     }

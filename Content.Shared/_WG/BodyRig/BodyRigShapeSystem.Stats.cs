@@ -143,9 +143,6 @@ public sealed partial class BodyRigShapeSystem
         {
             if (metrics.TooTallForLocker && !metrics.NeedsRoomyLocker)
                 Add("short-locker", 0, BodyRigStatTone.Worse);
-            var door = metrics.DoorPause(false);
-            if (door > 0)
-                Add("squeeze", door, BodyRigStatTone.Worse);
             if (!metrics.FitsVent)
                 Add("vent", 0, BodyRigStatTone.Worse);
             if (metrics.NeedsRoomyLocker)

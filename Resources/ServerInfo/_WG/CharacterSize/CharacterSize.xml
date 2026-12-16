@@ -1,7 +1,7 @@
 <Document>
   # Character size
 
-  Change width and height in the character creator and check Body Stats beside the preview. The studio measures the biggest shape you show while moving. Empty space on a 64-pixel canvas adds nothing. Decorations contribute less weight and do not determine whether your body fits a doorway.
+  Change width and height in the character creator and check Body Stats beside the preview. The studio measures the biggest shape you show while moving. Empty space on a 64-pixel canvas adds nothing. Decorations contribute less weight.
 
   A 32x32 drawing can grow to 200% even on a 64x64 canvas. The limit includes decorations and animation frames. A drawing that fills all 64x64 pixels still reaches 120%, and nothing limits you below that.
 
@@ -33,7 +33,7 @@
 
   ## Low ceilings
 
-  Height never slows you down indoors. Characters 324 cm or taller pause briefly, about 0.15 seconds, in each open doorway that leads indoors. Crawling avoids the pause. Tall, narrow characters are easier to shove indoors. These height effects stop on open ground, exposed decks and in space.
+  Height never slows you down indoors, in doorways or anywhere else. Tall, narrow characters are easier to shove indoors. These height effects stop on open ground, exposed decks and in space.
 
   At 288 cm or taller you need a taller locker indoors. An ordinary indoor bed also gives tall sleepers up to 30% less healing. Oversized beds and medical beds give their full benefit.
 
@@ -41,7 +41,7 @@
 
   If you are at least 25% taller and 50% heavier than a nearby crewmate, choose Offer a ride in their context menu. They have 15 seconds to choose Accept ride in yours. Stay close until they accept.
 
-  They ride piggyback, or on your shoulders if you are at least 50% taller. You move 15% slower. Your passenger adds to your height in doorways. Either of you can select End ride on the other. Falling ends the ride too.
+  They ride piggyback, or on your shoulders if you are at least 50% taller. You move 15% slower. Either of you can select End ride on the other. Falling ends the ride too.
 
   ## On board
 

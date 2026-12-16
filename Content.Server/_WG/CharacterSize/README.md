@@ -33,8 +33,7 @@ piggyback, or on the carrier's shoulders at a height ratio of at least 1.5.
 
 WGEnclosureSystem checks enclosed decks and planetary roof tiles for the clearance setting.
 Above 120% standing height, ordinary bed recovery and balance change with stature, and indoor lockers
-need more room from 160%. From 180% measured height a standing body pauses 0.15 s on each open doorway
-tile that leads indoors; crawling skips it. Height never slows walking, standing up or picking things up.
+need more room from 160%. Height never slows walking, doorways, standing up or picking things up.
 Open ground, exterior plating and space carry no additional height cost.
 
 Above 100% mass the large-body trade-offs scale with Growth, which runs from 0 at normal mass to 1 at the
@@ -175,9 +174,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
   - back at 100%, drop stale scaling so the species' own sprite scale returns
   - copy the fitted measurements alongside the appearance
 - [`Content.Shared/Movement/Pulling/Systems/PullingSystem.cs`](../../../Content.Shared/Movement/Pulling/Systems/PullingSystem.cs): share drag modifiers with haul frames
-- [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
-  - pause the tallest bodies in doorways
-  - scale the resolved step
+- [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): scale the resolved step
 - [`Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs`](../../../Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs): CE ladders use speed contacts for traversal
 - [`Content.Shared/Preferences/HumanoidCharacterProfile.cs`](../../../Content.Shared/Preferences/HumanoidCharacterProfile.cs): custom rigs use their own frame
 - [`Content.Shared/Slippery/SlipperySystem.cs`](../../../Content.Shared/Slippery/SlipperySystem.cs): adjust the launch without changing the surface or knockdown duration

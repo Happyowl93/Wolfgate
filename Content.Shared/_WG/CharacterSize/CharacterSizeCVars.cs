@@ -9,7 +9,7 @@ public sealed class CharacterSizeCVars
     /// <summary>Momentum, exertion, footfalls and action delays.</summary>
     public static readonly CVarDef<bool> Movement = CVarDef.Create("wg.size.movement", true, CVar.SERVER | CVar.REPLICATED);
 
-    /// <summary>Doorways, vents, chairs and locker space.</summary>
+    /// <summary>Vents, chairs, beds and locker space.</summary>
     public static readonly CVarDef<bool> Clearance = CVarDef.Create("wg.size.clearance", true, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>Relative pulling speed and assistance lifting a patient.</summary>

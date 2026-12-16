@@ -9,16 +9,12 @@ namespace Content.Tests._WG.CharacterSize;
 [TestFixture]
 public sealed class CharacterSizeTest
 {
-    [TestCase(1.2f, 0f, false)]
-    [TestCase(1.6f, 0f, true)]
-    [TestCase(1.8f, 0.15f, true)]
-    [TestCase(2.2f, 0.15f, true)]
-    public void HeightAloneDecidesDoorsAndLockers(float height, float pause, bool tooTall)
+    [TestCase(1.2f, false)]
+    [TestCase(1.6f, true)]
+    [TestCase(2.2f, true)]
+    public void HeightAloneDecidesLockers(float height, bool tooTall)
     {
         var tall = CharacterSizeMetrics.Standard with { Height = height };
-        Assert.That(tall.DoorPause(false), Is.EqualTo(pause));
-        Assert.That(tall.DoorPause(true), Is.Zero);
-        Assert.That((tall with { Width = 2f }).DoorPause(false), Is.EqualTo(pause));
         Assert.That(tall.TooTallForLocker, Is.EqualTo(tooTall));
         Assert.That(tall.Imbalance, Is.InRange(0f, 0.08f));
         Assert.That((tall with { Width = height }).Imbalance, Is.Zero);
@@ -105,7 +101,6 @@ public sealed class CharacterSizeTest
         var large = BodyRigSize.Dimensions(body).Scale(1, 1);
         Assert.That(large.Area, Is.GreaterThan(3f));
         Assert.That(large.Bulk, Is.LessThan(1f));
-        Assert.That(large.DoorPause(false), Is.Zero);
     }
 
     [TestCase(32, 32, 2f, 2f)]
@@ -169,13 +164,11 @@ public sealed class CharacterSizeTest
     }
 
     [Test]
-    public void HeightAndWidthAffectDifferentClearances()
+    public void OnlyWidthDecidesVents()
     {
         var tall = new CharacterSizeMetrics(2, 2, 1, 2);
         var wide = new CharacterSizeMetrics(2, 2, 2, 1);
-        Assert.That(tall.DoorPause(false), Is.Positive);
         Assert.That(tall.FitsVent, Is.True);
-        Assert.That(wide.DoorPause(false), Is.Zero);
         Assert.That(wide.FitsVent, Is.False);
     }
 
@@ -234,8 +227,6 @@ public sealed class CharacterSizeTest
         Assert.That(giant.Growth, Is.EqualTo(1f));
         Assert.That(giant.Agility, Is.InRange(0.9f, 1f));
         Assert.That(giant.Effort, Is.InRange(1f, 1.6f));
-        Assert.That(giant.DoorPause(false), Is.EqualTo(0.15f));
-        Assert.That((giant with { Height = 1 }).DoorPause(false), Is.Zero);
         Assert.That(BodyMeasurements.Standard.Scale(float.NaN, 0), Is.EqualTo(CharacterSizeMetrics.Standard));
     }
 

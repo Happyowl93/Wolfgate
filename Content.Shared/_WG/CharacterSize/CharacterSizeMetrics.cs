@@ -200,9 +200,6 @@ public readonly record struct CharacterSizeMetrics(float Area, float Bulk, float
     /// <summary>Tall, narrow bodies lose up to eight percentage points of shove resistance.</summary>
     public float Imbalance => 0.08f * Math.Min(HeadroomPenalty, Math.Clamp((Height - Width) / 0.4f, 0f, 1f));
 
-    /// <summary>Seconds added per doorway tile. Only a body standing 324 cm or taller pauses.</summary>
-    public float DoorPause(bool prone) => !prone && Height >= 1.8f ? 0.15f : 0f;
-
     /// <summary>Whether an ordinary locker is too small even when empty.</summary>
     public bool NeedsRoomyLocker => Category >= SizeCategory.Huge;
 
