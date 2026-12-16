@@ -169,8 +169,10 @@ public sealed class CharacterSizeTest : InteractionTest
         await RunTicks(10);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.GetComponent<SpriteComponent>(CPlayer).Scale, Is.EqualTo(Vector2.One));
-            Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer), Is.EqualTo(CharacterSizeMetrics.Standard));
+            // Art that fills the canvas still reaches the 120% that every body had before.
+            Assert.That(CEntMan.GetComponent<SpriteComponent>(CPlayer).Scale, Is.EqualTo(new Vector2(CharacterScale.Guaranteed)));
+            Assert.That(CEntMan.System<BodyRigShapeSystem>().Metrics(CPlayer),
+                Is.EqualTo(BodyMeasurements.Standard.Scale((CharacterScale.Guaranteed, CharacterScale.Guaranteed))));
         });
     }
 

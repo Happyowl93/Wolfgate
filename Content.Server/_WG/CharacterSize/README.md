@@ -4,12 +4,16 @@ The character editor and the server use the same body measurements. BodyRig meas
 CharacterScale caps the rendered art at 64x64 pixels. For custom bodies, the largest drawn width and
 height across all facings and animation frames set the limit. Transparent padding has no effect.
 Width stays within 20% of the height setting, and both sliders range from 80% to 200% when the art fits.
+No art stops a slider below 120%, the old maximum, even where that draws past 64 pixels.
 CharacterSizeMetrics applies the resulting scales to mass, movement and clearance.
 
-CharacterFrame includes wide or tall marking sheets in the bounds of standard characters. A 64x32 tail
-limits width to 100% and height to 125%. Native wing sheets wider than 64 pixels are scaled down first.
-The packaged server has no textures. When adding an oversized marking, add its native frame dimensions
-to CharacterFrame.Layer. The marking dimensions test compares those entries with the client art.
+CharacterFrame includes what wide or tall markings draw beyond the body in the bounds of standard characters,
+each sheet centred on the body, so a sheet's transparent padding has no effect either. The big two-colour
+shadekin tail draws 46 of its sheet's 64 pixels and limits width to 139% and height to 174%. Native wing
+sheets wider than 64 pixels are scaled down first. The packaged server has no textures. When adding an
+oversized marking, add its native frame dimensions to CharacterFrame.Layer and run
+`Tools/_WG/CharacterSize/marking_art.py`, which writes each state's drawn bounds to MarkingArt. The marking
+dimensions test compares both with the client art.
 
 Players adjust the sliders in the creator, inspect Body Stats and use the Character size guide. In play,
 examine shows unusual builds, a health analyzer shows measurements on the species tooltip, and a weighing
@@ -94,6 +98,7 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 - [`Content.Shared/_WG/CharacterSize/CharacterScale.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterScale.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeCVars.cs)
 - [`Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs`](../../../Content.Shared/_WG/CharacterSize/CharacterSizeMetrics.cs)
+- [`Content.Shared/_WG/CharacterSize/MarkingArt.cs`](../../../Content.Shared/_WG/CharacterSize/MarkingArt.cs)
 - [`Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/ModSuitSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/PullingSystem.Size.cs)
 - [`Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs`](../../../Content.Shared/_WG/CharacterSize/SharedBuckleSystem.Size.cs)
@@ -124,6 +129,10 @@ Admins can inspect a network entity with `wgsize`. The existing `wg.body_rig.sha
 ### Guidebook
 
 - [`Resources/ServerInfo/_WG/CharacterSize/CharacterSize.xml`](../../../Resources/ServerInfo/_WG/CharacterSize/CharacterSize.xml)
+
+### Tools
+
+- [`Tools/_WG/CharacterSize/marking_art.py`](../../../Tools/_WG/CharacterSize/marking_art.py)
 
 ## Non-modular edits
 

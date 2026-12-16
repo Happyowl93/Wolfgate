@@ -8,8 +8,11 @@ public static class CharacterScale
     /// <summary>Neither slider can shrink a sprite below its original minimum.</summary>
     public const float Minimum = 0.8f;
 
-    /// <summary>Limit each measured axis to 64 pixels after scaling.</summary>
-    public static float Maximum(int pixels) => (float) BodyRigRules.MaxCanvas / pixels;
+    /// <summary>The largest setting before sizes went past 120%. No art limits a slider below it.</summary>
+    public const float Guaranteed = 1.2f;
+
+    /// <summary>Limit each measured axis to 64 pixels after scaling, but never below <see cref="Guaranteed"/>.</summary>
+    public static float Maximum(int pixels) => Math.Max(Guaranteed, (float) BodyRigRules.MaxCanvas / pixels);
 
     /// <summary>A wide layer also limits height so the width ratio always has a valid solution.</summary>
     public static float MaxHeight(CharacterFrame frame) => Math.Min(Maximum(frame.Height), Maximum(frame.Width) / Minimum);

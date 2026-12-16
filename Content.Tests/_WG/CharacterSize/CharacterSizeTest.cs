@@ -65,7 +65,7 @@ public sealed class CharacterSizeTest
     [TestCase(32, 0.8f, 2.5f, 1.6f, 2f)]
     [TestCase(32, 1.2f, 0.8f, 0.96f, 0.8f)]
     [TestCase(32, float.NaN, float.PositiveInfinity, 1f, 1f)]
-    [TestCase(64, 2f, 2f, 1f, 1f)]
+    [TestCase(64, 2f, 2f, 1.2f, 1.2f)]
     [TestCase(64, 1.2f, 0.8f, 0.96f, 0.8f)]
     [TestCase(64, 0.1f, 0.1f, 0.8f, 0.8f)]
     public void SliderLimits(int canvas, float width, float height, float expectedWidth, float expectedHeight)
@@ -110,9 +110,9 @@ public sealed class CharacterSizeTest
 
     [TestCase(32, 32, 2f, 2f)]
     [TestCase(48, 40, 64f / 48, 1.6f)]
-    [TestCase(64, 32, 1f, 1.25f)]
-    [TestCase(32, 64, 1.2f, 1f)]
-    [TestCase(64, 64, 1f, 1f)]
+    [TestCase(64, 32, 1.2f, 1.5f)]
+    [TestCase(32, 64, 1.44f, 1.2f)]
+    [TestCase(64, 64, 1.2f, 1.2f)]
     public void OnlyDrawnSpansLimitCustomScaling(int width, int height, float maxWidth, float maxHeight)
     {
         var rig = new BodyRigData { Canvas = 64 };

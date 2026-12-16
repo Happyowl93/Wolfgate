@@ -22,18 +22,21 @@ public readonly record struct CharacterFrame(int Width, int Height)
             : Standard(appearance.Markings, appearance.HairStyleId, appearance.FacialHairStyleId);
     }
 
-    /// <summary>Include hair when it is stored separately from the profile's other markings.</summary>
+    /// <summary>
+    /// The body's frame and what its markings draw beyond it, each sheet centred on the body. Include hair when it is
+    /// stored separately from the profile's other markings.
+    /// </summary>
     public static CharacterFrame Standard(IEnumerable<Marking> markings, string? hair = null, string? beard = null)
     {
         var manager = IoCManager.Resolve<MarkingManager>();
-        var width = BodyRigRules.FrameSize;
-        var height = BodyRigRules.FrameSize;
+        const float half = BodyRigRules.FrameSize / 2f;
+        var (left, top, right, bottom) = (half, half, half, half);
         Include(hair);
         Include(beard);
         foreach (var marking in markings)
             Include(marking.MarkingId);
 
-        return new(width, height);
+        return new(Fit(left + right), Fit(top + bottom));
 
         void Include(string? id)
         {
@@ -45,11 +48,27 @@ public readonly record struct CharacterFrame(int Width, int Height)
                 if (sprite is not SpriteSpecifier.Rsi rsi)
                     continue;
 
-                var frame = Layer(rsi.RsiPath);
-                width = Math.Max(width, Math.Min(frame.Width, BodyRigRules.MaxCanvas));
-                height = Math.Max(height, Math.Min(frame.Height, BodyRigRules.MaxCanvas));
+                var (l, t, r, b) = Reach(rsi);
+                (left, top, right, bottom) = (Math.Max(left, l), Math.Max(top, t), Math.Max(right, r), Math.Max(bottom, b));
             }
         }
+
+        static int Fit(float span) => Math.Clamp((int) MathF.Ceiling(span - 0.01f), BodyRigRules.FrameSize, BodyRigRules.MaxCanvas);
+    }
+
+    /// <summary>
+    /// How far a marking sprite draws from the body's centre on each side, in body pixels. An oversized sheet counts
+    /// only its drawn pixels; a state missing from <see cref="MarkingArt"/> counts its whole sheet.
+    /// </summary>
+    public static (float Left, float Top, float Right, float Bottom) Reach(SpriteSpecifier.Rsi rsi)
+    {
+        var sheet = Layer(rsi.RsiPath);
+        var (x0, y0, x1, y1) = MarkingArt.Bounds.TryGetValue($"{rsi.RsiPath.CanonPath}/{rsi.RsiState}", out var drawn)
+            ? drawn
+            : (0, 0, sheet.Width, sheet.Height);
+        var scale = sheet.LayerScale;
+        float midX = sheet.Width / 2f, midY = sheet.Height / 2f;
+        return ((midX - x0) * scale, (midY - y0) * scale, (x1 - midX) * scale, (y1 - midY) * scale);
     }
 
     /// <summary>Fit oversized wing art to the frame even at the minimum slider setting.</summary>

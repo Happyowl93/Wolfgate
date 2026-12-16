@@ -18,10 +18,13 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Preferences;
 using Robust.Client.ResourceManagement;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations;
 using Robust.Shared.Utility;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace Content.IntegrationTests.Tests._WG.CharacterSize;
 
@@ -142,12 +145,34 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Shadekin");
             var appearance = profile.Appearance.WithMarkings(new List<Marking> { tail }).WithWidth(2f).WithHeight(2f);
             var valid = HumanoidCharacterAppearance.EnsureValid(appearance, profile.Species, profile.Sex);
-            Assert.That((valid.Width, valid.Height), Is.EqualTo((1f, 1.25f)));
+            // The tail's sheet is 64 pixels wide, but it draws 46 of them: 64 / 46 wide, and a fifth more tall.
+            Assert.That(valid.Width, Is.EqualTo(64f / 46f).Within(0.0001f));
+            Assert.That(valid.Height, Is.EqualTo(64f / 46f / 0.8f).Within(0.0001f));
             Assert.That(CharacterFrame.For(new BodyRigData(), appearance), Is.EqualTo(new CharacterFrame(32, 32)));
             var shape = SEntMan.System<BodyRigShapeSystem>();
             Assert.That(shape.Measurements(SEntMan.SpawnAttachedTo("MobCarp", SEntMan.GetCoordinates(TargetCoords))),
                 Does.Not.Contain(" cm"));
         });
+    }
+
+    /// <summary>Bounds of a state's non-transparent pixels over all its cells, in sheet pixels.</summary>
+    private static (int, int, int, int) Drawn(IResourceManager resources, SpriteSpecifier.Rsi rsi, CharacterFrame sheet)
+    {
+        var path = SpriteSpecifierSerializer.TextureRoot / rsi.RsiPath / $"{rsi.RsiState}.png";
+        using var stream = resources.ContentFileRead(path);
+        using var image = Image.Load<Rgba32>(stream);
+        var (left, top, right, bottom) = (sheet.Width, sheet.Height, 0, 0);
+        for (var y = 0; y < image.Height; y++)
+        for (var x = 0; x < image.Width; x++)
+        {
+            if (image[x, y].A == 0)
+                continue;
+
+            var (cx, cy) = (x % sheet.Width, y % sheet.Height);
+            (left, top, right, bottom) = (Math.Min(left, cx), Math.Min(top, cy), Math.Max(right, cx + 1), Math.Max(bottom, cy + 1));
+        }
+
+        return (left, top, right, bottom);
     }
 
     [Test]
@@ -159,12 +184,23 @@ public sealed class CharacterSizeReviewTest : InteractionTest
             var prototypes = Client.ResolveDependency<IPrototypeManager>();
             var sprites = prototypes.EnumeratePrototypes<MarkingPrototype>().SelectMany(p => p.Sprites)
                 .Concat(prototypes.EnumeratePrototypes<HumanoidSpeciesSpriteLayer>().Select(p => p.BaseSprite));
-            foreach (var path in sprites.OfType<SpriteSpecifier.Rsi>().Select(rsi => rsi.RsiPath).Distinct())
+            var resources = Client.ResolveDependency<IResourceManager>();
+            var rsis = sprites.OfType<SpriteSpecifier.Rsi>().ToList();
+            foreach (var path in rsis.Select(rsi => rsi.RsiPath).Distinct())
             {
                 var size = cache.GetResource<RSIResource>(SpriteSpecifierSerializer.TextureRoot / path).RSI.Size;
                 var frame = CharacterFrame.Layer(path);
                 Assert.That(frame.Width, Is.EqualTo(Math.Max(32, size.X)), path.ToString());
                 Assert.That(frame.Height, Is.EqualTo(Math.Max(32, size.Y)), path.ToString());
+            }
+
+            // Oversized sheets count only what each state draws: the generated table must match the art.
+            foreach (var rsi in rsis.Where(r => CharacterFrame.Layer(r.RsiPath) != CharacterFrame.Minimum).DistinctBy(r => (r.RsiPath, r.RsiState)))
+            {
+                var key = $"{rsi.RsiPath.CanonPath}/{rsi.RsiState}";
+                Assert.That(MarkingArt.Bounds.TryGetValue(key, out var bounds), Is.True,
+                    $"{key} is missing: run Tools/_WG/CharacterSize/marking_art.py");
+                Assert.That(bounds, Is.EqualTo(Drawn(resources, rsi, CharacterFrame.Layer(rsi.RsiPath))), key);
             }
         });
     }
