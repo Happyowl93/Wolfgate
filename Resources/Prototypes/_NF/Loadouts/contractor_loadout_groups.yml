@@ -1459,6 +1459,7 @@
   - ContractorDrinkShinyFlask
   - ContractorDrinkFlask
   - ContractorDrinkVacuumFlask
+  - WGContractorNeurowareStickPersonal # WOLFGATE(WolfChem): a synthetic's flask
   - ContractorFlashlightLantern
   - ContractorCardBoxBlack
   - ContractorWristwatch
@@ -1527,13 +1528,13 @@
   minLimit: 0
   maxLimit: 5
   loadouts:
-  - ContractorEncryptionKeyTraffic
+#  - ContractorEncryptionKeyTraffic # WOLFGATE(BuiltInRadio): shortband is built into every headset
   - ContractorEncryptionKeyMedical
   - ContractorEncryptionKeyCargo
   - ContractorEncryptionKeyEngineering
   - ContractorEncryptionKeyScience
-  fallbacks:
-  - ContractorEncryptionKeyTraffic
+#  fallbacks: # WOLFGATE(BuiltInRadio): shortband is built into every headset
+#  - ContractorEncryptionKeyTraffic # WOLFGATE(BuiltInRadio)
 
 - type: loadoutGroup
   id: ContractorWallet

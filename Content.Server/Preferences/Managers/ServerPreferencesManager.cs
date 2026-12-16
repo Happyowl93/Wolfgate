@@ -124,6 +124,9 @@ namespace Content.Server.Preferences.Managers
         public async Task SetProfile(NetUserId userId, int slot, ICharacterProfile profile,
             bool authoritative = true) // Mono
         {
+            // WOLFGATE(VgContracts) START: serialize character edits with a pending contract payment
+            await WaitForViperPayment(userId);
+            // WOLFGATE END
             if (!_cachedPlayerPrefs.TryGetValue(userId, out var prefsData) || !prefsData.PrefsLoaded)
             {
                 _sawmill.Error($"Tried to modify user {userId} preferences before they loaded.");
@@ -193,10 +196,10 @@ namespace Content.Server.Preferences.Managers
 
             if (ShouldStorePrefs(session.Channel.AuthType))
             {
-                // WOLFGATE(BioAugments) START: serialize a concurrent save behind the pending goo credit
-                if (_gooWrites.TryGetValue((userId, slot), out var deposit))
+                // WOLFGATE(BioAugments) START: serialize a concurrent save behind the pending chemical transfer
+                if (_chemicalWrites.TryGetValue((userId, slot), out var transfer))
                 {
-                    await deposit.Task;
+                    await transfer.Task;
                     if (prefsData.Prefs?.Characters.GetValueOrDefault(slot) is not { } latest)
                         return;
 
@@ -226,6 +229,11 @@ namespace Content.Server.Preferences.Managers
             {
                 return;
             }
+
+            // WOLFGATE(VgContracts) START: a live contract stays with its original profile slot
+            if (_entityManager.System<Content.Server._WG.VgContracts.WGVgContractSystem>().UsesSlot(userId, slot))
+                return;
+            // WOLFGATE END
 
             var curPrefs = prefsData.Prefs!;
 
@@ -294,6 +302,8 @@ namespace Content.Server.Preferences.Managers
 
                 async Task LoadPrefs()
                 {
+                    await WaitForViperPayment(session.UserId); // WOLFGATE(VgContracts): load a returning crew member after their payment
+                    await WaitForChemicalWrites(session.UserId, cancel); // WOLFGATE(BioAugments): load the committed balance on reconnect
                     var prefs = await GetOrCreatePreferencesAsync(session.UserId, cancel);
                     prefsData.Prefs = prefs;
                 }
@@ -405,7 +415,15 @@ namespace Content.Server.Preferences.Managers
 
             async Task LoadPrefs()
             {
+                // WOLFGATE(BioAugments) START: wait for transfers and discard reads overtaken by a newer profile
+                await WaitForChemicalWrites(session.UserId, cancel);
+                var beforeRead = prefsData.Prefs;
+                // WOLFGATE END
                 var prefs = await _db.GetPlayerPreferencesAsync(session.UserId, cancel);
+                // WOLFGATE(BioAugments) START: preserve a balance committed during the read
+                if (!ReferenceEquals(beforeRead, prefsData.Prefs))
+                    return;
+                // WOLFGATE END
 
                 // WOLFGATE START: a player who left during the read, or hasn't loaded yet, has no play time to validate against
                 // Nothing awaits this task, so the throw only ever reached the log. FinishLoad sends prefs when they do load.
