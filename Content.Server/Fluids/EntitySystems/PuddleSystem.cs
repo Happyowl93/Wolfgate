@@ -78,6 +78,9 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
      * This would then evaporate into the puddle tile below
      */
 
+    [Dependency] private Content.Server._WG.Liquids.WGSeaSpillSystem _wgSea = default!; // WOLFGATE(Liquids)
+    [Dependency] private Content.Server._WG.Liquids.WGBasinSystem _wgBasins = default!; // WOLFGATE(Liquids)
+
     /// <inheritdoc/>
     public override void Initialize()
     {
@@ -663,6 +666,14 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
             puddleUid = EntityUid.Invalid;
             return false;
         }
+
+        // WOLFGATE(Liquids) START: retained liquid has no puddle that callers can modify or delete
+        if (_wgSea.Absorb(tileRef, solution) || _wgBasins.TryPour(tileRef, solution))
+        {
+            puddleUid = EntityUid.Invalid;
+            return false;
+        }
+        // WOLFGATE END
 
         // Get normalized co-ordinate for spill location and spill it in the centre
         // TODO: Does SnapGrid or something else already do this?

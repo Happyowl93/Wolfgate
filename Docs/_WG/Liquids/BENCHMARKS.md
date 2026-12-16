@@ -1,0 +1,139 @@
+# Terrain measurements
+
+Base `72cb3c7dc9`, with only the measurement fixture added, DebugOpt, .NET SDK 10.0.203,
+Ryzen 9 7950X3D, 64 GiB RAM. Run `Tools/_WG/Testing/test.ps1 -Workers 1 -Integration -Test LiquidTerrainTest`
+with `WG_LIQUID_RADIUS` set to 256 or 384. Without the variable the CI sample uses radius 48.
+Read the lines starting with `terrain=` in the NUnit XML under `test_results/integration`.
+
+Seed 20260913. The fixture loads every 8×8 chunk whose centre falls inside the circle, stashes idle chunks
+and returns to the central 5×5 chunks. The control is dirt. The synthetic sea uses Monolith water terrain
+and dirt islands. Asclepiu uses its real biome layers including flora and rock. The sample excludes POIs,
+ships, network clients and the planet boundary. Totals include short-lived entities and contained solutions.
+The working set belongs to the whole test process. Single-run load times include warm-up and vary by test order.
+
+| Base biome | Radius | Tiles | Load ms | Thread allocated bytes | Process working set | Peak live delta | After stash | After restore | Solutions | Step triggers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Bare | 256 | 206592 | 1191.5 | 83842736 | 2478534656 | 0 | 0 | 0 | 0 | 0 |
+| Asclepiu | 256 | 206592 | 12639.5 | 1046366224 | 2816815104 | 76423 | 44350 | 44465 | 3585 | 3585 |
+| Sea | 256 | 206592 | 1128.1 | 29193872 | 2858442752 | 0 | 0 | 0 | 0 | 0 |
+| Bare | 384 | 462848 | 3079.1 | 187334120 | 2596503552 | 0 | 0 | 0 | 0 | 0 |
+| Asclepiu | 384 | 462848 | 26697.9 | 2332771584 | 3535167488 | 170446 | 101141 | 101256 | 7196 | 7196 |
+| Sea | 384 | 462848 | 554.7 | 64138072 | 3545964544 | 0 | 0 | 0 | 0 | 0 |
+
+All six runs created zero puddles. A separate live run is needed for network bytes, tick percentiles
+and simultaneous viewers. The integration harness returns default network statistics.
+
+## With terrain water
+
+Same harness and route, with the production archipelago as a fourth sample.
+
+| Biome | Radius | Tiles | Load ms | Thread allocated bytes | Process working set | Peak live delta | After stash | After restore | Solutions | Step triggers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Bare | 256 | 206592 | 2267.0 | 83840384 | 2610511872 | 0 | 0 | 0 | 0 | 0 |
+| Asclepiu | 256 | 206592 | 12951.3 | 960315360 | 2824368128 | 69253 | 44350 | 44465 | 0 | 0 |
+| Sea | 256 | 206592 | 1166.7 | 29193872 | 2855059456 | 0 | 0 | 0 | 0 | 0 |
+| Archipelago | 256 | 206592 | 1276.4 | 28563256 | 2858950656 | 0 | 0 | 0 | 0 | 0 |
+| Bare | 384 | 462848 | 2616.4 | 187331768 | 2533994496 | 0 | 0 | 0 | 0 | 0 |
+| Asclepiu | 384 | 462848 | 23141.1 | 2150473136 | 3290021888 | 156054 | 101141 | 101256 | 0 | 0 |
+| Sea | 384 | 462848 | 313.7 | 63549584 | 3512004608 | 0 | 0 | 0 | 0 | 0 |
+| Archipelago | 384 | 462848 | 346.9 | 62240944 | 3575705600 | 0 | 0 | 0 | 0 | 0 |
+
+Asclepiu saved 7,170 and 14,392 peak entities respectively. Its stashed and restored counts stayed
+the same. Radius 256 loaded 312 ms slower in this sample, radius 384 loaded 3,557 ms faster.
+These single runs measure entity reduction more reliably than speed. Both ocean samples remained
+at zero additional entities at both sizes.
+
+## Live route
+
+DebugOpt, same host, radius 256, loopback, Sandbox on Empty, 30 Hz, `wg.planet_networks=true`,
+`wg.planet_preload=true`, `game.auto_pause_empty=false`. A full integration run shared the
+machine. The server ran `wgplanet spawn WGSurfaceNeris` and `wgliquid sample` for each window.
+The ground preloaded 3,336 chunks in 4.3 s including 6,296 rim tiles, then stashed 3,304 chunks.
+The fixture above uses the interior circle only. The launch area was at (-4, 4), the island at (12, -12).
+
+Each window covers 300 wall-clock intervals between updates, including sleep and scheduling.
+These are cadence measurements. They cannot isolate simulation CPU time. Bytes are server-wide
+outbound traffic including unrelated entities, measured after each move and excluding login.
+With one session this is also the single client's total. Two-session totals cannot show the split.
+
+| Window | Sessions | p95 ms | p99 ms | Sent bytes | Changed chunks |
+|---|---:|---:|---:|---:|---:|
+| Preload | 0 | 34.87 | 120.18 | 0 | 4 |
+| Stashed idle | 0 | 34.56 | 37.29 | 0 | 4 |
+| First visit at (0, 0) | 1 | 33.80 | 34.29 | 41,259 | 4 |
+| Back on starting map | 1 | 33.83 | 34.38 | 43,284 | 4 |
+| Revisit at (0, 0) | 1 | 33.96 | 37.77 | 66,650 | 4 |
+| Additional visitor at (120, 120) | 2 | 33.84 | 34.31 | 67,806 | 4 |
+
+The flooded wreck straddles four chunks. All six end samples had zero queued hulls, pending
+basin rebuilds and local surface spills. A second client logged a missing decal component
+during the map change. Neither client reported a sandbox violation. The route measured the
+first marine build before the client wake overlay and configurable seabed were added.
+
+### Repeat with the wake overlay and seabed prototype
+
+The same route preloaded in 4.1 s. The second player reached (119.96, 120.00) while
+the first remained at (0.05, 0). Both clients reached gameplay. Neither client nor
+the headless server logged an error, fatal error or sandbox violation. The repeat
+allowed seven seconds after each login before teleporting. The earlier decal error
+did not recur. This does not establish its cause.
+
+| Window | Sessions | p95 ms | p99 ms | Sent bytes | Changed chunks |
+|---|---:|---:|---:|---:|---:|
+| Preload | 0 | 34.82 | 221.71 | 0 | 4 |
+| Stashed idle | 0 | 34.29 | 40.08 | 0 | 4 |
+| First visit | 1 | 33.85 | 34.42 | 44,267 | 4 |
+| Departure | 1 | 33.78 | 34.14 | 49,070 | 4 |
+| Revisit | 1 | 33.76 | 34.57 | 43,264 | 4 |
+| Two visitors | 2 | 33.81 | 33.98 | 57,630 | 4 |
+
+## Repeat including the seabed
+
+After registering lake and ice terrain with planetary atmosphere, the new test case also
+loads the underwater layer in isolation. Both radii passed the spawn assertions. The
+archipelago and seabed produced no entity initializations or deletions during the route.
+Asclepiu had the same peak, post-stash and post-restore counts as in the first patched run.
+The base test did not contain Neris. The standalone benchmark does not include atmospheric
+simulation. The separate `LoadedTerrainCostsAtmosNothing` test checks that loaded natural
+terrain leaves the planetary atmosphere's tracked tiles and invalidation queue empty.
+
+| Biome | Radius | Load ms | Thread allocated bytes | Process working set | Peak live delta |
+|---|---:|---:|---:|---:|---:|
+| Bare | 256 | 2167.0 | 83842736 | 2619183104 | 0 |
+| Asclepiu | 256 | 16422.4 | 960297088 | 2787827712 | 69253 |
+| Sea | 256 | 1935.1 | 29193872 | 2803585024 | 0 |
+| Archipelago | 256 | 1972.4 | 28563256 | 2808913920 | 0 |
+| Seabed | 256 | 2045.3 | 58089136 | 2825609216 | 0 |
+| Bare | 384 | 4460.1 | 187334120 | 2607882240 | 0 |
+| Asclepiu | 384 | 37895.5 | 2155005240 | 3472400384 | 156054 |
+| Sea | 384 | 407.1 | 63549584 | 3473354752 | 0 |
+| Archipelago | 384 | 474.8 | 62240944 | 3475292160 | 0 |
+| Seabed | 384 | 446.1 | 128103032 | 3477356544 | 0 |
+
+Asclepiu took 3.78 s and 11.20 s longer than the respective base runs in this repeat.
+Even the bare controls took 0.98 s and 1.38 s longer. No speedup is assumed. The repeat
+saved 86,069,136 and 177,766,344 allocated bytes on the loading thread respectively.
+
+## Reduced graphics smoke test
+
+A further launch used `light.resolution_scale=0.25`, `light.soft_shadows=false` and
+`parallax.low_quality=true`. The server read back a target zoom of (2, 2). The client
+entered gameplay, visited Neris, left and returned. The server and client logged no
+errors, fatal errors or sandbox violations. The server logged main loop delays around
+startup. The first visit had a 34.62 ms p99 interval and the revisit 35.97 ms. Both
+ended with four changed chunks and no queued work. This checks execution and logging.
+Visual inspection of live water at this zoom remains a playtest step.
+
+## Landing island and depth bands
+
+The measurements above predate the central island. The original spot at (0, 0) is now dry.
+The radius 256 terrain fixture now adds the same landing bands that Neris uses after map
+initialization. A repeat with 206,592 tiles per layer took 1,387.6 ms on the surface and
+1,315.4 ms on the bed. The fixture recorded zero entity creations on either layer across
+generation, stashing and restoration. These isolated counts exclude the separately loaded
+sites, boats and fauna. A local game server ran concurrently, so timings are indicative.
+
+The client route started on the beach, moved to open water five tiles north of the harbour
+at (44, 44), descended to the wreck and returned. The client showed the swim direction,
+binding and stamina at the surface and the channel depth below. The route invoked the
+button's request handler directly. Physical key presses and the audible mix need a playtest.

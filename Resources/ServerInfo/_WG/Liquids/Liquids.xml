@@ -1,0 +1,35 @@
+<Document>
+# Pools and open water
+
+<Box>
+<GuideEntityEmbed Entity="WGBasinTile"/>
+<GuideEntityEmbed Entity="Bucket"/>
+<GuideEntityEmbed Entity="FloorDrain"/>
+</Box>
+
+## Building a pool
+Print recessed tiles and lay them edge to edge. Each square holds 1,000 units. Nine squares take 4,500 units to fill halfway.
+
+Click the floor with an open bucket to pour its contents. An empty bucket draws from the pool. You can draw at the far end as soon as the water reaches it. Anything you add mixes throughout the pool. Watch the rim when you top it up.
+
+A drain fitted in the pool empties it. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
+
+## Crossing Neris
+Land on the grassy island at the centre of Neris. Cross the beach and wade over pale sand and rocky reefs. The dark channels and trenches beyond the reef are deep enough to swim in.
+
+Treading water costs stamina even when you stay still. Watch the percentage on the dive button. Reach the shallows before it runs out or your head will slip underwater. Without an air supply you will start to drown.
+
+Look for the wooden pontoon offshore. The skiff lies to its west and the bathyscaphe to its east. Board from the stern. Buckle into the pilot seat and steer with your movement keys. Release the keys to stop. Use the seat menu beside the pontoon to tie up or cast off. If you run aground, reverse towards deeper water.
+
+## Going below
+<Box>
+<GuideEntityEmbed Entity="ClothingMaskBreath"/>
+<GuideEntityEmbed Entity="OxygenTankFilled"/>
+</Box>
+
+Fit your mask and switch on internals before you leave the surface. In deep water, click Dive to the seabed or press G. The button now shows the depth beneath the surface. Find clear water away from boats and land, then click Swim to the surface or press R. The button shows your current bindings. You can also right-click yourself to choose either action.
+
+In the bathyscaphe, shut both hatches and stop in deep water. Right-click the pilot seat to flood the ballast tanks. Blow the tanks to return. The wreck lies below the pontoon.
+
+Keep the inner door closed when you open the outer hatch. If the cabin floods, seal the breach first so the drain can catch up.
+</Document>

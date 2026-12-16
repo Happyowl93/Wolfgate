@@ -17,6 +17,7 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private Content.Shared._WG.Liquids.WGLiquidSystem _wgWater = default!; // WOLFGATE(Liquids)
     [Dependency] private TurfSystem _turf = default!;
 
     private readonly Dictionary<EntityUid, (string Id, ShaderInstance Instance)> _instances = new();
@@ -71,8 +72,12 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
         // Pixels per world unit, measured off the viewport rather than assumed, so zoom is accounted
         // for. Only a scale: the frame of reference is the sprite itself, via UV.
-        var pixelsPerUnit = MathF.Abs(
-            args.Viewport.WorldToLocal(world + Vector2.UnitY).Y - args.Viewport.WorldToLocal(world).Y);
+        // WOLFGATE(Liquids) START: screen Y alone vanishes when the camera rotates a quarter turn
+        // var pixelsPerUnit = MathF.Abs(
+        //     args.Viewport.WorldToLocal(world + Vector2.UnitY).Y - args.Viewport.WorldToLocal(world).Y);
+        var pixelsPerUnit = Vector2.Distance(
+            args.Viewport.WorldToLocal(world + Vector2.UnitY), args.Viewport.WorldToLocal(world));
+        // WOLFGATE END
 
         if (pixelsPerUnit <= 0f)
             return;
@@ -181,7 +186,13 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
         if (xform.GridUid == null || !_turf.TryGetTileRef(xform.Coordinates, out var tileRef))
             return null;
 
-        return _turf.GetContentTileDefinition(tileRef.Value).EntityShader;
+        // WOLFGATE(Liquids) START: empty basins and dry floors leave the sprite alone
+        // return _turf.GetContentTileDefinition(tileRef.Value).EntityShader;
+        var def = _turf.GetContentTileDefinition(tileRef.Value);
+        if (def.WGBasinDepth > 0 || def.WGLiquidDepth <= 0 && _wgWater.At(tileRef.Value.GridUid, tileRef.Value.GridIndices, tileRef.Value.Tile).Depth > 0)
+            return _wgWater.At(tileRef.Value.GridUid, tileRef.Value.GridIndices, tileRef.Value.Tile).Depth > 0 ? "MonoSubmerged" : null;
+        return def.EntityShader;
+        // WOLFGATE END
     }
 
 }

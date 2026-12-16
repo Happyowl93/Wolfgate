@@ -1,0 +1,73 @@
+using Content.Shared.Maps;
+using Content.Shared.Parallax.Biomes;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+
+namespace Content.Server.Parallax;
+
+public sealed partial class BiomeSystem
+{
+    private readonly List<(Vector2i, Tile)> _wgLakeBeds = new();
+
+    /// <summary>Add concentric terrain bands to this map's recipe before radar takes its copy.</summary>
+    public void WgLandingIsland(EntityUid uid, System.Numerics.Vector2 centre, float radius, bool below)
+    {
+        if (radius <= 0 || !TryComp<BiomeComponent>(uid, out var biome))
+            return;
+        biome.Layers = new(biome.Layers);
+        Band(17f, below ? "WGReefBed" : "WGSeaReef");
+        Band(12f, below ? "WGSandBed" : "WGSeaShallows");
+        Band(8f, below ? "WGIslandBase" : "FloorDesert");
+        Band(3f, below ? "WGIslandBase" : "FloorGrass");
+        Dirty(uid, biome);
+
+        void Band(float extra, string id)
+        {
+            biome.Layers.Add(new Content.Shared.Parallax.Biomes.Layers.BiomeTileLayer
+            {
+                Tile = id,
+                WGIslandCentre = centre,
+                WGIslandRadius = radius + extra,
+            });
+        }
+    }
+
+    /// <summary>Resolve the original layer order before substituting the lake for the underlying bed.</summary>
+    private Tile WgLakeTile(BiomeComponent biome, Vector2i at, Tile bed)
+    {
+        if (((ContentTileDefinition) TileDefManager[bed.TypeId]).WGLiquidDepth > 0 ||
+            !WgWaterCandidate(biome.Layers, biome.Seed, at) ||
+            !TryGetEntity(at, biome.Layers, bed, biome.Seed, (Entity<MapGridComponent>?) null, out var feature))
+            return bed;
+
+        var tile = WgLakeType(feature);
+        return tile == null ? bed : new Tile(TileDefManager[tile].TileId);
+    }
+
+    private static string? WgLakeType(string feature)
+    {
+        return feature switch
+        {
+            "MonoFloorWaterEntity" => "WGLake",
+            "WGThrasciasLakeWater" => "WGPolarLake",
+            "WGBloodOcean" => "WGBloodLakeWater",
+            "WGBloodRiver" => "WGBloodRiverWater",
+            _ => null,
+        };
+    }
+
+    /// <summary>Seasonal ice over natural terrain belongs to the biome when a chunk is unloaded.</summary>
+    private bool WgNaturalTile(BiomeComponent biome, Vector2i at, Tile original, Tile current)
+    {
+        if (original == current)
+            return true;
+
+        var def = (ContentTileDefinition) TileDefManager[current.TypeId];
+        if (def.WGLiquidDepth <= 0 && def.WGPhaseTile == null)
+            return false;
+
+        var natural = WgLakeTile(biome, at, original);
+        return natural == current || def.WGLiquidDepth == 0 && def.WGPhaseTile is { } water &&
+            ProtoManager.Index(water).TileId == natural.TypeId;
+    }
+}

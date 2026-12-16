@@ -1,0 +1,213 @@
+#nullable enable
+using System.Collections.Generic;
+using Content.Server._WG.Liquids;
+using Content.Server.Fluids.EntitySystems;
+using Content.Shared._Mono.Tiles;
+using Content.Shared._WG.Liquids;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.FixedPoint;
+using Robust.Server.Physics;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+
+namespace Content.IntegrationTests.Tests._WG.Liquids;
+
+/// <summary>Exercise the live spill path and the server's reaction holder.</summary>
+[TestFixture]
+[TestOf(typeof(WGBasinSystem))]
+public sealed class BasinTest
+{
+    [Test]
+    public async Task BucketAndRain()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var fills = server.System<TileReagentSystem>();
+        var chem = server.System<SharedSolutionContainerSystem>();
+        var grid = map.Grid.Owner;
+        var em = server.EntMan;
+        var sea = new Vector2i(-1, 0);
+        var cell = Vector2i.Zero;
+        var covered = new Vector2i(2, 2);
+        var basin = new Tile(tiles["WGBasin"].TileId);
+        EntityCoordinates Position(Vector2i at) => maps.GridTileToLocal(grid, map.Grid.Comp, at);
+        await server.WaitAssertion(() =>
+        {
+            Content.IntegrationTests.Tests._WG.GroundCover.GroundCoverTest.LayOpenGround(pair, map.Grid);
+            maps.SetTile(grid, map.Grid.Comp, cell, basin);
+            maps.SetTile(grid, map.Grid.Comp, covered, basin);
+            maps.SetTile(grid, map.Grid.Comp, sea, new Tile(tiles["WGSea"].TileId));
+            var weeds = server.System<Content.Shared._WG.Xenonids.Weeds.SharedXenoWeedsSystem>();
+            Assert.That(weeds.CanSpreadWeedsPopup(map.Grid, sea, null, null), Is.False);
+            var actor = em.SpawnAttachedTo("MobHuman", Position(Vector2i.Down));
+            var bucket = em.SpawnAttachedTo("Bucket", Position(Vector2i.Down));
+            var refill = em.GetComponent<RefillableSolutionComponent>(bucket);
+            Assert.That(fills.TryFill((bucket, refill), Position(sea), actor), Is.True);
+            Assert.That(chem.TryGetSolution(bucket, "bucket", out _, out var mix), Is.True);
+            Assert.That(mix!.Volume.Float(), Is.EqualTo(250f));
+            Assert.That(fills.TryFill((bucket, refill), Position(cell), actor), Is.True);
+            Assert.That(mix.Volume.Float(), Is.Zero);
+            Assert.That(pools.Contents(grid, cell)?.Volume.Float(), Is.EqualTo(250f));
+            Assert.That(fills.TryFill((bucket, refill), Position(cell), actor), Is.True);
+            Assert.That(mix.Volume.Float(), Is.EqualTo(250f));
+            Assert.That(pools.Contents(grid, cell), Is.Null);
+            pools.CollectRain(map.Grid, em.GetComponent<WGBasinGridComponent>(grid), 1f);
+            Assert.That(pools.Contents(grid, cell)?.Volume.Float(), Is.EqualTo(5f));
+            Assert.That(pools.Contents(grid, covered), Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DetachedBedKeepsItsShare()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var net = server.System<WGLiquidNetworkSystem>();
+        var grid = map.Grid;
+        var basin = new Tile(tiles["WGBasin"].TileId);
+        await server.WaitAssertion(() =>
+        {
+            var before = net.ActiveChunks;
+            maps.SetTile(grid, Vector2i.Zero, basin);
+            maps.SetTile(grid, Vector2i.Right, basin);
+            var cell = maps.GetTileRef(grid, grid.Comp, Vector2i.Zero);
+            Assert.That(pools.TryPour(cell, new Solution("Water", 1400)), Is.True);
+            var fragment = maps.CreateGridEntity(map.MapId);
+            maps.SetTile(fragment, Vector2i.Right, basin);
+            maps.SetTile(grid, Vector2i.Right, Tile.Empty);
+            var split = new PostGridSplitEvent(grid, fragment);
+            server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref split);
+            pools.Update(0f);
+            Assert.That(pools.Contents(grid, Vector2i.Zero)?.Volume.Float(), Is.EqualTo(700f));
+            Assert.That(pools.Contents(grid, Vector2i.Right), Is.Null);
+            Assert.That(pools.Contents(fragment, Vector2i.Right)?.Volume.Float(), Is.EqualTo(700f));
+            Assert.That(net.ActiveChunks, Is.EqualTo(before + 2));
+            server.EntMan.DeleteEntity(fragment);
+            Assert.That(net.ActiveChunks, Is.EqualTo(before + 1));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task CurrentAndDilution()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var sea = server.System<WGSeaSpillSystem>();
+        var spills = server.System<PuddleSystem>();
+        var water = new Tile(tiles["WGSea"].TileId);
+        await server.WaitAssertion(() =>
+        {
+            var edge = new Vector2i(15, 0);
+            var next = edge + Vector2i.Right;
+            var grid = map.Grid.Owner;
+            var strip = new List<(Vector2i, Tile)>();
+            for (var x = 0; x < 20; x++)
+                strip.Add((new Vector2i(x, 0), water));
+            maps.SetTiles(grid, map.Grid.Comp, strip);
+            var tile = maps.GetTileRef(grid, map.Grid.Comp, edge);
+            var start = sea.Diluted;
+            spills.TrySpillAt(tile, new Solution("Blood", 300), out _, false);
+            Assert.That(spills.TryGetPuddle(tile, out _), Is.False);
+            Assert.That(sea.At(grid, edge)?.Volume.Float(), Is.EqualTo(200f));
+            sea.Step();
+            Assert.That(sea.At(grid, edge), Is.Null);
+            Assert.That(sea.At(grid, next)?.Volume.Float(), Is.EqualTo(190f));
+            server.EntMan.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(grid, map.Grid.Comp, next + Vector2i.Right));
+            sea.Step();
+            Assert.That(sea.At(grid, next)?.Volume.Float(), Is.EqualTo(180f));
+            for (var i = 0; i < 18; i++)
+                sea.Step();
+            Assert.That(sea.Active, Is.Zero);
+            Assert.That(sea.Diluted - start, Is.EqualTo(300d));
+            Assert.That(server.EntMan.GetComponent<WGLiquidSurfaceComponent>(grid).Columns, Is.Empty);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task FillSplitJoinAndDrain()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var spills = server.System<PuddleSystem>();
+        var water = server.System<WGLiquidSystem>();
+        var corner = new Vector2i(1, 1);
+        var far = new Vector2i(3, 3);
+        var floor = new Tile(tiles["FloorSteel"].TileId);
+        var basin = new Tile(tiles["WGBasin"].TileId);
+        TileRef At(Vector2i at) => maps.GetTileRef(map.Grid.Owner, map.Grid.Comp, at);
+        await server.WaitAssertion(() =>
+        {
+            var patch = new List<(Vector2i, Tile)>();
+            for (var x = 0; x < 5; x++)
+            for (var y = 0; y < 5; y++)
+                patch.Add((new Vector2i(x, y), x is > 0 and < 4 && y is > 0 and < 4 ? basin : floor));
+            maps.SetTiles(map.Grid.Owner, map.Grid.Comp, patch);
+            var input = new Solution("Water", 4500) { Temperature = 301f };
+            Assert.That(spills.TrySpillAt(At(corner), input, out var puddleId, false), Is.False);
+            Assert.That(puddleId, Is.EqualTo(EntityUid.Invalid));
+            Assert.That(spills.TryGetPuddle(At(corner), out _), Is.False);
+            Assert.That(water.At(map.Grid, far, basin).Depth, Is.EqualTo(0.5f));
+            var mix = pools.Contents(map.Grid, far);
+            Assert.That(mix, Is.SameAs(pools.Contents(map.Grid, corner)));
+            Assert.That(mix!.Temperature, Is.EqualTo(301f).Within(0.01));
+            var tint = water.At(map.Grid, far, basin).Tint;
+            spills.TrySpillAt(At(corner), new Solution("Blood", 900), out _, false);
+            Assert.That(water.At(map.Grid, far, basin).Tint, Is.Not.EqualTo(tint));
+            var sample = pools.Draw(map.Grid, far, 900);
+            Assert.That(sample!.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(150f));
+            Assert.That(mix.Volume.Float(), Is.EqualTo(4500f));
+            for (var y = 1; y <= 3; y++)
+                maps.SetTile(map.Grid, new Vector2i(2, y), floor);
+        });
+        await server.WaitRunTicks(2);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(pools.Contents(map.Grid, corner), Is.Not.SameAs(pools.Contents(map.Grid, far)));
+            Assert.That(pools.Contents(map.Grid, corner)!.Volume.Float(), Is.EqualTo(2250f));
+            Assert.That(pools.Contents(map.Grid, far)!.Volume.Float(), Is.EqualTo(2250f));
+            for (var y = 1; y <= 3; y++)
+                maps.SetTile(map.Grid, new Vector2i(2, y), basin);
+        });
+        await server.WaitRunTicks(2);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(pools.Contents(map.Grid, corner)!.Volume.Float(), Is.EqualTo(4500f));
+            spills.TrySpillAt(At(far), new Solution("Water", 6010), out _, false);
+            Assert.That(pools.Contents(map.Grid, far)!.Volume.Float(), Is.EqualTo(9000f));
+            var overflow = FixedPoint2.Zero;
+            for (var x = 0; x < 5; x++)
+            for (var y = 0; y < 5; y++)
+            {
+                if (spills.TryGetPuddle(At(new Vector2i(x, y)), out var puddle))
+                    overflow += spills.CurrentVolume(puddle);
+            }
+            Assert.That(overflow.Float(), Is.EqualTo(1510f));
+            Assert.That(pools.Draw(map.Grid, far, 10000)!.Volume.Float(), Is.EqualTo(9000f));
+            Assert.That(pools.Draw(map.Grid, corner, 1), Is.Null);
+            Assert.That(water.At(map.Grid, far, basin).Depth, Is.Zero);
+            spills.TrySpillAt(At(corner), new Solution("Water", 250), out _, false);
+            Assert.That(pools.Draw(map.Grid, far, 250)!.Volume.Float(), Is.EqualTo(250f));
+        });
+        await pair.CleanReturnAsync();
+    }
+}

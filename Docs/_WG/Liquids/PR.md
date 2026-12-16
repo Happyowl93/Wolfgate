@@ -1,0 +1,79 @@
+## About the PR
+
+This branch adds Neris, a freshwater archipelago in Kyphrus, and recessed floors for pools.
+Generated lakes, seas and the seabed use terrain. A connected pool owns one solution while
+filled. The client draws water and wakes. The server sends nearby players only the changed
+chunks for pools, spills and flooding.
+
+## Why / Balance
+
+The [terrain measurements](BENCHMARKS.md) show 7,170 fewer peak entities on Asclepiu at
+radius 256 and 14,392 fewer at 384. Its settled entity count after stashing stayed the same.
+Neris terrain generated zero entities in the isolated benchmark. The live world also loads
+five small grids, their equipment and local wildlife. Preloading still costs time.
+
+Each recessed floor holds 1,000 units. The ocean provides unlimited fresh water. Local
+contamination affects touch and colour until it disperses. Drawing from the sea still
+gives the base reagent. Treading water costs three stamina per second even at rest. Exhausted
+swimmers need shallow water or breathing gear. Air breathers need internals to stay submerged.
+A hull takes water through an open edge while submerged. A shut bulkhead protects the next room.
+
+## Media
+
+These client captures show the shoreline and the same channel above and below water.
+
+| Landing island reef | Swimming at the pontoon | Diving to the wreck |
+|---|---|---|
+| ![Shore](Media/shore.png) | ![Swimming](Media/swimming.png) | ![Seabed](Media/diving.png) |
+
+| Skiff | Bathyscaphe | Pontoon |
+|---|---|---|
+| ![Open skiff](Media/skiff.png) | ![Bathyscaphe with an airlock](Media/bathyscaphe.png) | ![Wooden pontoon](Media/pontoon.png) |
+
+| Seabed wreck | Island shelter |
+|---|---|
+| ![Flooded wreck layout](Media/wreck.png) | ![Island refuge](Media/shelter.png) |
+
+The five layout renders use art already in the game.
+
+## Requirements
+
+- [ ] I have read the relevant [devwiki guidelines](https://monolith-station.github.io/mono-docs/).
+- [x] I have added media to this PR.
+- [ ] This PR follows the [AI-generated content policy](https://github.com/VanguardControl/Wolfgate/blob/main/Docs/_WG/Contributing/AI_POLICY.md).
+
+## How to test
+
+1. Enable `wg.planet_networks` and `wg.planet_preload`. On an empty development map run
+   `wgplanet spawn WGSurfaceNeris`. Check the dry landing area at (0, 0) and the
+   landing circle on the planet scan. Find the pontoon at the logged Neris harbour. Run `wgliquid`
+   on a beach, in water and on a deck. Compare depths and movement. Use `wgliquid sample`
+   to log 300 tick intervals and total bytes sent.
+2. Fill an empty bucket in the sea. Pour into one corner of a three-by-three recessed floor.
+   Eighteen 250-unit buckets fill it halfway. Mix in a coloured reagent and draw from the
+   far corner. Check volume, tint and temperature. Remove the centre row, put it back,
+   fill past the rim, then drain the pool. Rejoin with a second client during the test.
+3. Board the western skiff, buckle into the helm and steer with movement keys. Approach a
+   beach and back out. Return to the pontoon, stop, moor and cast off using the seat menu.
+4. Tread water without internals until the counter runs out. Listen for bubbling during
+   oxygen damage, then wade ashore. Recover and switch on internals. Use the dive button
+   or G. Cross a reef and a trench, compare the depth display with the surface and find the
+   wreck. Use R in open water to surface. Repeat in the eastern bathyscaphe using
+   its seat menu. Open the outer hatch with the inner door closed, then reseal and drain.
+5. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
+   Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
+
+## Breaking changes
+
+Mapped water entities and existing IDs remain valid. Generated lakes use tiles, so code
+that looked for an anchored water entity should query `WGLiquidSystem.At` on live tiles
+or `BiomeSystem.WgIsWater` before generation. Existing ordinary puddles keep their cleanup
+rules. Neris uses a seabed in the lower layer slot that other worlds use for caverns.
+There is no general vertical flow solver or continuous pressure simulation.
+
+**Changelog**
+
+:cl:
+- add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
+- add: Explore Neris by skiff, swim over its reefs or take a bathyscaphe down to the wreck.
+- tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.

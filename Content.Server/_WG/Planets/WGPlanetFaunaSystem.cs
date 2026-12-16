@@ -108,6 +108,16 @@ public sealed partial class WGPlanetFaunaSystem : EntitySystem
         _sites.Add((ground, cell), site);
     }
 
+    /// <summary>Register a natural encounter without creating a disposable map marker.</summary>
+    public void AddEncounter(EntityCoordinates coordinates, ProtoId<EntityTablePrototype> table)
+    {
+        var cell = new Vector2i((int) MathF.Floor(coordinates.X / 8), (int) MathF.Floor(coordinates.Y / 8));
+        var key = (coordinates.EntityId, cell);
+        if (_sites.Count >= MaxSites || _sites.ContainsKey(key))
+            return;
+        _sites.Add(key, new Site(coordinates, table) { Order = _siteOrder.AddLast(key) });
+    }
+
     public override void Update(float frameTime)
     {
         if (_timing.CurTime < _nextUpdate)

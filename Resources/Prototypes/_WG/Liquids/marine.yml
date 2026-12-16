@@ -1,0 +1,15 @@
+- type: entity
+  id: WGMarineLight
+  parent: PoweredSmallLight
+  components:
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: PointLight
+    color: "#FFE5BC"
+    radius: 5
+    energy: 1.4
+
+- type: entityTable
+  id: WGNerisFish
+  table: !type:EntSelector
+    id: MobFriendfish

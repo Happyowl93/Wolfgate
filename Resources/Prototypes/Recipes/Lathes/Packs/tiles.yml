@@ -15,6 +15,7 @@
   - FloorTileItemDarkSquiggly
   - FloorTileItemSteelCheckerDark
   - FloorTileItemSteel
+  - WGBasinTile # WOLFGATE(Liquids): fabricate recessed pool floors
   - FloorTileItemSteelOffset
   - FloorTileItemSteelDiagonalMini
   - FloorTileItemSteelDiagonal

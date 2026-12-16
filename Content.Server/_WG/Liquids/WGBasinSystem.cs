@@ -1,0 +1,324 @@
+using System.Linq;
+using Content.Server.Fluids.EntitySystems;
+using Content.Shared._WG.Liquids;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Fluids.Components;
+using Content.Shared.Maps;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Popups;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._WG.Liquids;
+
+/// <summary>Connected beds with a single reaction location per filled basin.</summary>
+[RegisterComponent]
+public sealed partial class WGBasinGridComponent : Component
+{
+    internal readonly HashSet<Vector2i> Beds = new();
+    internal readonly Dictionary<Vector2i, WGBasin> Cells = new();
+}
+
+/// <summary>Bed depths in millimetres and the shared mixture.</summary>
+internal sealed class WGBasin
+{
+    public readonly Dictionary<Vector2i, int> Beds = new();
+    public Entity<SolutionComponent> Holder;
+    public FixedPoint2 Capacity;
+    public Solution Mix => Holder.Comp.Solution;
+}
+
+/// <summary>Finite transfers conserve the mixture and leave ordinary spills to the puddle system.</summary>
+public sealed partial class WGBasinSystem : EntitySystem
+{
+    [Dependency] private WGLiquidSystem _liquids = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private OpenableSystem _openable = default!;
+    [Dependency] private SharedPopupSystem _popups = default!;
+    [Dependency] private WGFloodSystem _flood = default!;
+    [Dependency] private PuddleSystem _puddles = default!;
+
+    private static readonly Vector2i[] Neighbours = { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left };
+    private readonly HashSet<EntityUid> _rebuild = new();
+
+    /// <summary>Grids waiting for bed changes to settle.</summary>
+    public int Pending => _rebuild.Count;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        InitializeWeather();
+        SubscribeLocalEvent<WGBasinTransferEvent>(OnTransfer);
+        SubscribeLocalEvent<WGBasinGridComponent, TileChangedEvent>(OnTiles);
+    }
+
+    /// <summary>Read the contents without materialising a dry basin.</summary>
+    public Solution? Contents(EntityUid grid, Vector2i at)
+    {
+        return TryComp<WGBasinGridComponent>(grid, out var state) && state.Cells.TryGetValue(at, out var basin)
+            ? basin.Mix : null;
+    }
+
+    private int Bed(MapGridComponent grid, Vector2i at)
+    {
+        return _map.TryGetTile(grid, at, out var tile) ? _turf.GetContentTileDefinition(tile).WGBasinDepth : 0;
+    }
+
+    /// <summary>Discover a connected depression only on first fill or when its footprint changes.</summary>
+    private WGBasin Discover(Entity<MapGridComponent> grid, WGBasinGridComponent state, Vector2i start)
+    {
+        var pending = new Queue<Vector2i>();
+        var basin = new WGBasin();
+        pending.Enqueue(start);
+        while (pending.TryDequeue(out var at))
+        {
+            if (state.Cells.ContainsKey(at))
+                continue;
+            var depth = Bed(grid.Comp, at);
+            if (depth <= 0)
+                continue;
+
+            state.Cells.Add(at, basin);
+            state.Beds.Add(at);
+            basin.Beds.Add(at, depth);
+            basin.Capacity += FixedPoint2.New(depth);
+            foreach (var dir in Neighbours)
+                pending.Enqueue(at + dir);
+        }
+
+        var holder = SpawnAttachedTo(null, _map.GridTileToLocal(grid, grid.Comp, start));
+        basin.Holder = (holder, AddComp<SolutionComponent>(holder));
+        basin.Mix.MaxVolume = FixedPoint2.MaxValue;
+        return basin;
+    }
+
+    /// <summary>Consume a spill on a recessed floor. Only the excess crosses the rim.</summary>
+    public bool TryPour(TileRef tile, Solution input)
+    {
+        if (input.Volume <= 0 || _turf.GetContentTileDefinition(tile).WGBasinDepth <= 0 ||
+            !TryComp<MapGridComponent>(tile.GridUid, out var map))
+            return false;
+
+        var grid = new Entity<MapGridComponent>(tile.GridUid, map);
+        var state = EnsureComp<WGBasinGridComponent>(grid);
+        if (_rebuild.Remove(grid))
+            Rebuild(grid, state);
+        if (!state.Cells.TryGetValue(tile.GridIndices, out var basin))
+            basin = Discover(grid, state, tile.GridIndices);
+
+        _solutions.ForceAddSolution(basin.Holder, input);
+        Settle(grid, state, basin);
+        return true;
+    }
+
+    /// <summary>Withdraw at any wet point in the basin, capped by what is actually there.</summary>
+    public Solution? Draw(EntityUid uid, Vector2i at, FixedPoint2 amount)
+    {
+        if (amount <= 0 || !TryComp<WGBasinGridComponent>(uid, out var state) ||
+            !TryComp<MapGridComponent>(uid, out var grid))
+            return null;
+
+        if (_rebuild.Remove(uid))
+            Rebuild((uid, grid), state);
+        if (!state.Cells.TryGetValue(at, out var basin) ||
+            !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) || !surface.Columns.ContainsKey(at))
+            return null;
+
+        var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, basin.Mix.Volume));
+        Settle((uid, grid), state, basin);
+        return portion;
+    }
+
+    /// <summary>Draw from the grid directly under a pump or drain.</summary>
+    public Solution? DrawUnder(EntityUid uid, FixedPoint2 amount)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid ||
+            !HasComp<WGBasinGridComponent>(grid) && !HasComp<WGFloodComponent>(grid) ||
+            !TryComp<MapGridComponent>(grid, out var map))
+            return null;
+        var at = _map.TileIndicesFor(grid, map, xform.Coordinates);
+        return Draw(grid, at, amount) ?? _flood.Pump(grid, at, amount);
+    }
+
+    private void OnTransfer(ref WGBasinTransferEvent args)
+    {
+        var vessel = args.Vessel;
+        if (_turf.GetContentTileDefinition(args.Tile).WGBasinDepth <= 0 || _openable.IsClosed(vessel) ||
+            !_solutions.TryGetRefillableSolution((vessel.Owner, vessel.Comp, null), out var target, out var contents))
+            return;
+
+        var at = args.Tile.GridIndices;
+        var grid = args.Tile.GridUid;
+        args.Handled = true;
+        if (contents.Volume > 0 && !vessel.Comp.PreventTransferOut &&
+            TryComp<SpillableComponent>(vessel, out var spillable) && spillable.SolutionName == vessel.Comp.Solution)
+        {
+            var poured = _solutions.SplitSolution(target.Value, contents.Volume);
+            var quantity = poured.Volume;
+            _puddles.TrySpillAt(args.Tile, poured, out _);
+            _popups.PopupEntity(Loc.GetString("wg-liquids-poured", ("amount", quantity)), args.User, args.User);
+            return;
+        }
+
+        var amount = FixedPoint2.Min(contents.AvailableVolume, vessel.Comp.MaxRefill ?? contents.AvailableVolume);
+        if (Draw(grid, at, amount) is not { } sample)
+        {
+            _popups.PopupEntity(Loc.GetString("wg-liquids-empty"), args.User, args.User);
+            return;
+        }
+        _solutions.ForceAddSolution(target.Value, sample);
+        _popups.PopupEntity(Loc.GetString("tile-reagent-fill", ("container", vessel.Owner), ("amount", sample.Volume)), args.User, args.User);
+    }
+
+    /// <summary>Update visible columns after reactions. A completely empty basin owns no entities.</summary>
+    private void Settle(Entity<MapGridComponent> grid, WGBasinGridComponent state, WGBasin basin)
+    {
+        if (basin.Mix.Volume > basin.Capacity)
+        {
+            var overflow = basin.Mix.SplitSolution(basin.Mix.Volume - basin.Capacity);
+            Dirty(basin.Holder);
+            SpillAtRim(grid, basin, overflow);
+        }
+        var level = WGBasinLevel.Surface(basin.Beds.Values, basin.Mix.Volume);
+        var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
+        foreach (var (cell, bed) in basin.Beds)
+        {
+            var depth = Math.Max(0, bed / 1000f + level);
+            var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, level, tint, false);
+            _liquids.SetColumn(grid, cell, column);
+            if (basin.Mix.Volume == 0)
+                state.Cells.Remove(cell);
+        }
+
+        if (basin.Mix.Volume == 0)
+            QueueDel(basin.Holder);
+    }
+
+    private void SpillAtRim(Entity<MapGridComponent> grid, WGBasin basin, Solution overflow)
+    {
+        foreach (var cell in basin.Beds.Keys)
+        foreach (var dir in Neighbours)
+        {
+            var at = cell + dir;
+            if (basin.Beds.ContainsKey(at) || !_map.TryGetTileRef(grid, grid.Comp, at, out var tile) ||
+                tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.GetContentTileDefinition(tile).WGBasinDepth > 0)
+                continue;
+            SpillExcess(tile, overflow);
+            return;
+        }
+        // A basin occupying the entire grid drains over the edge into space.
+    }
+
+    /// <summary>Ordinary spills cap at 1,000 units. Give excess to the same puddle for its normal spread pass.</summary>
+    private void SpillExcess(TileRef tile, Solution excess)
+    {
+        if (_turf.GetContentTileDefinition(tile).WGLiquidDepth > 0)
+        {
+            _puddles.TrySpillAt(tile, excess, out _, sound: false);
+            return;
+        }
+
+        var room = FixedPoint2.New(1000);
+        if (_puddles.TryGetPuddle(tile, out var existing))
+            room = FixedPoint2.Max(0, room - _puddles.CurrentVolume(existing));
+        var first = excess.SplitSolution(FixedPoint2.Min(room, excess.Volume));
+        if (first.Volume > 0)
+            _puddles.TrySpillAt(tile, first, out existing, sound: false);
+
+        if (excess.Volume > 0 && _solutions.TryGetSolution(existing, "puddle", out var target, out var mix))
+        {
+            // The solution overflow relay otherwise removes the surplus before the spreader can run.
+            mix.MaxVolume = FixedPoint2.Max(mix.MaxVolume, mix.Volume + excess.Volume);
+            _solutions.ForceAddSolution(target.Value, excess);
+        }
+    }
+
+    private void OnTiles(Entity<WGBasinGridComponent> ent, ref TileChangedEvent args)
+    {
+        if (ent.Comp.Cells.Count == 0)
+            return;
+        foreach (var change in args.Changes)
+        {
+            if (_turf.GetContentTileDefinition(change.OldTile).WGBasinDepth ==
+                _turf.GetContentTileDefinition(change.NewTile).WGBasinDepth)
+                continue;
+            _rebuild.Add(ent);
+            break;
+        }
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        UpdateRain();
+        if (_rebuild.Count == 0)
+            return;
+        foreach (var uid in _rebuild.ToArray())
+        {
+            _rebuild.Remove(uid);
+            if (!TerminatingOrDeleted(uid) && TryComp<WGBasinGridComponent>(uid, out var state) &&
+                TryComp<MapGridComponent>(uid, out var grid))
+                Rebuild((uid, grid), state);
+        }
+    }
+
+    /// <summary>Repartition the old columns by wet depth. Removed floor displaces its share into the remaining bed.</summary>
+    private void Rebuild(Entity<MapGridComponent> grid, WGBasinGridComponent state)
+    {
+        var old = new HashSet<WGBasin>(state.Cells.Values);
+        state.Cells.Clear();
+        var next = new HashSet<WGBasin>();
+        foreach (var source in old)
+        {
+            var shares = new Dictionary<WGBasin, double>();
+            var level = WGBasinLevel.Surface(source.Beds.Values, source.Mix.Volume);
+            double total = 0;
+            foreach (var (cell, depth) in source.Beds)
+            {
+                _liquids.SetColumn(grid, cell, default);
+                if (Bed(grid.Comp, cell) <= 0)
+                    continue;
+                if (!state.Cells.TryGetValue(cell, out var target))
+                    target = Discover(grid, state, cell);
+                next.Add(target);
+                var share = Math.Max(0, depth + 1000d * level);
+                shares[target] = shares.GetValueOrDefault(target) + share;
+                total += share;
+            }
+
+            var left = shares.Count;
+            foreach (var (target, share) in shares)
+            {
+                var volume = source.Mix.Volume;
+                var take = --left == 0 ? volume : FixedPoint2.FromCents((int) Math.Round(volume.Value *
+                    (total > 0 ? share / total : 1d / (left + 1))));
+                target.Mix.AddSolution(source.Mix.SplitSolution(take), _proto);
+                total -= share;
+            }
+
+            if (source.Mix.Volume > 0)
+            {
+                foreach (var cell in source.Beds.Keys)
+                {
+                    if (!_map.TryGetTileRef(grid, grid.Comp, cell, out var tile) || tile.Tile.IsEmpty)
+                        continue;
+                    SpillExcess(tile, source.Mix);
+                    break;
+                }
+            }
+            QueueDel(source.Holder);
+        }
+        foreach (var basin in next)
+        {
+            _solutions.UpdateChemicals(basin.Holder);
+            Settle(grid, state, basin);
+        }
+    }
+}

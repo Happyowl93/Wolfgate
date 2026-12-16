@@ -43,6 +43,15 @@ public sealed partial class TileReagentSystem : EntitySystem
         if (!_turf.TryGetTileRef(coordinates, out var tileRef))
             return false;
 
+        // WOLFGATE(Liquids) START: finite pools transfer their actual contents
+        if (_turf.GetContentTileDefinition(tileRef.Value).WGBasinDepth > 0)
+        {
+            var transfer = new Content.Shared._WG.Liquids.WGBasinTransferEvent(ent, user, tileRef.Value);
+            RaiseLocalEvent(ref transfer);
+            return transfer.Handled;
+        }
+        // WOLFGATE END
+
         if (_turf.GetContentTileDefinition(tileRef.Value).Reagent is not { } reagent)
             return false;
 

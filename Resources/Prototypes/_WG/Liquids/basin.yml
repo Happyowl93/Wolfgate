@@ -1,0 +1,24 @@
+- type: stack
+  id: WGBasinTile
+  name: wg-liquids-basin
+  spawn: WGBasinTile
+  maxCount: 30
+
+- type: entity
+  id: WGBasinTile
+  parent: FloorTileItemBase
+  components:
+  - type: Sprite
+    state: steel
+    color: "#80BCCD"
+  - type: Item
+    heldPrefix: steel
+  - type: FloorTile
+    outputs: [Plating, WGBasin]
+  - type: Stack
+    stackType: WGBasinTile
+
+- type: latheRecipe
+  id: WGBasinTile
+  parent: BaseTileRecipe
+  result: WGBasinTile
