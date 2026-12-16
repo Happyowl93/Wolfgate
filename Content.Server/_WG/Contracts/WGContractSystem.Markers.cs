@@ -111,6 +111,10 @@ public sealed partial class WGContractSystem
             if (contract.Status != WGContractStatus.Active || contract.User is not { } user)
                 continue;
 
+            // Private work is tracked on the signers' PDAs, never on a shared radar.
+            if (contract.Signatures != null)
+                continue;
+
             Claim(contract);
             if (MarkerPosition(contract) is not { } at)
                 continue;
@@ -218,7 +222,7 @@ public sealed partial class WGContractSystem
     /// <summary>On a destroyed claimed target, everyone outside the crew and its sides who fought it loses standing.</summary>
     private void ClaimantsInterfered(WGContract contract, EntityUid encounter)
     {
-        if (contract.User is not { } user || !TryComp<WGEncounterComponent>(encounter, out var comp))
+        if (contract.Signatures != null || contract.User is not { } user || !TryComp<WGEncounterComponent>(encounter, out var comp))
             return;
 
         var crew = _crews.CrewMembers(user).ToHashSet();

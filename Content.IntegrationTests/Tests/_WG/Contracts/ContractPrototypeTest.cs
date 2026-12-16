@@ -133,6 +133,9 @@ public sealed class ContractPrototypeTest
 
                 switch (contract.Objective)
                 {
+                    case WGContractFence fence:
+                        Check(fence.Count > 0, id, "no freight requested");
+                        break;
                     case WGContractCourier courier:
                         Check(protos.HasIndex<EntityPrototype>(courier.Package), id, $"unknown package {courier.Package}");
                         Check(courier.Count.X >= 1 && courier.Count.X <= courier.Count.Y, id, "bad package count");

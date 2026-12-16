@@ -95,6 +95,7 @@ public sealed partial class WGContractSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        InitializeUnderground();
         InitializeObjectives();
         InitializeUi();
         InitializePersistence();
@@ -103,6 +104,8 @@ public sealed partial class WGContractSystem : EntitySystem
 
     private void OnRoundRestart(RoundRestartCleanupEvent ev)
     {
+        _contacts.Clear();
+        _unclaimed.Clear();
         _contracts.Clear();
         _standing.Clear();
         _loaded.Clear();
@@ -216,7 +219,11 @@ public sealed partial class WGContractSystem : EntitySystem
 
         var proto = _proto.Index(contract.Prototype);
         var contractor = _proto.Index(proto.Contractor);
-        if (!OfferedTo(contract, who.User))
+        if ((proto.Contractor == Fixer || proto.ID == Introduction) && (mob == null || !IsIndependent(mob.Value)))
+            return Loc.GetString("wg-hollow-vagrants");
+        if (proto.Contractor == Fixer && ActiveForCrew(who.User).Any(PrivateJob))
+            return Loc.GetString("wg-hollow-busy");
+        if (!OfferedTo(contract, who))
             return Loc.GetString("wg-contract-error-gone");
 
         if (contractor.Companies.Count > 0
@@ -260,6 +267,9 @@ public sealed partial class WGContractSystem : EntitySystem
             || !BoardPosts(board, contract))
             return Loc.GetString("wg-contract-error-gone");
 
+        if (PrivateJob(contract) && !AtLedger(mob, board, contract.Home))
+            return Loc.GetString("wg-hollow-in-person");
+
         if (Locked(holder, contract, mob) is { } locked)
             return locked;
 
@@ -295,6 +305,8 @@ public sealed partial class WGContractSystem : EntitySystem
         contract.User = holder.User;
         contract.Character = holder.Character;
         contract.Company = CompOrNull<CompanyComponent>(mob)?.CompanyName.Id;
+        if (PrivateJob(contract))
+            contract.Signatures = new HashSet<WGContractHolder> { holder };
         contract.Accepted = now;
         contract.Deadline = now + contract.Duration;
         bool started;
@@ -320,6 +332,7 @@ public sealed partial class WGContractSystem : EntitySystem
             // A courier run can fail after spawning some of its packages.
             Cleanup(contract);
             contract.Status = WGContractStatus.Offered;
+            contract.Signatures = null;
             contract.User = null;
             contract.Character = string.Empty;
             contract.Company = null;
@@ -383,7 +396,7 @@ public sealed partial class WGContractSystem : EntitySystem
         var site = (contract.PlanetGround, contract.PlanetWorld, contract.PlanetSite ?? SweepEndSite(contract));
         End(contract, WGContractStatus.Completed);
 
-        var crew = PaidCrew(holder);
+        var crew = contract.Signatures?.ToList() ?? PaidCrew(holder);
         var pool = CrewPool((int) Math.Round(contract.Reward * contract.PayFactor), proto, crew.Count);
         // A crew that shrank below the minimum is paid the minimum crew's shares; the missing members' go unpaid.
         var shares = Shares(proto, crew.Count);
@@ -404,6 +417,7 @@ public sealed partial class WGContractSystem : EntitySystem
                 pay += cut;
                 cut = 0;
             }
+            SettleUnderground(contract, member);
             AddStanding(member, proto.Contractor, proto.Tier >= 3 ? 2 : 1);
             foreach (var (rival, cost) in proto.Harms)
             {
@@ -414,8 +428,10 @@ public sealed partial class WGContractSystem : EntitySystem
                 ("title", Title(contract)), ("pay", pay), ("crew", crew.Count), ("cut", cut)));
         }
 
-        if (proto.Credits > 0 && proto.CreditEntity is { } credits && MobOf(holder) is { } mob)
-            GiveCredits(mob, credits, proto.Credits);
+        if (proto.Credits > 0 && proto.CreditEntity is { } credits)
+            Award(holder, credits, proto.Credits);
+        if (proto.Prize is { } prize)
+            Award(holder, prize);
 
         PostFollowUp(holder, proto, site);
 
@@ -502,6 +518,12 @@ public sealed partial class WGContractSystem : EntitySystem
     /// <summary>Pays what a holder is owed, if they can be paid now.</summary>
     private void PayOwed(WGContractHolder holder)
     {
+        if (_unclaimed.Remove(holder, out var prizes))
+        {
+            foreach (var (item, count) in prizes)
+                Award(holder, item, count);
+        }
+
         if (!_owed.TryGetValue(holder, out var owed) || MobOf(holder) is not { } mob || !_bank.TryBankDeposit(mob, owed))
             return;
 
@@ -597,6 +619,33 @@ public sealed partial class WGContractSystem : EntitySystem
             // Weight 0 marks a chain link, posted only as a follow-up.
             .Where(t => t.Contractor == contractor.ID && t.Weight > 0 && t.MinPlayers <= players && PresetAllows(t))
             .ToList();
+        // Keep a first job in circulation and rotate only one premium offer at a time.
+        if (contractor.ID == Fixer)
+        {
+            var tiers = posted.Select(id => _proto.Index<WGContractPrototype>(id))
+                .Where(t => t.Contractor == Fixer).Select(t => t.Tier).ToHashSet();
+            if (tiers.Contains(5))
+                templates.RemoveAll(t => t.Tier == 5);
+
+            // Try missing tiers first. A destination absent this round must not stall the ledger.
+            foreach (var tier in new[] { 1, 2, 5, 3, 4 })
+            {
+                if (tiers.Contains(tier))
+                    continue;
+
+                var options = templates.Where(t => t.Tier == tier).ToList();
+                while (options.Count > 0)
+                {
+                    var option = PickWeighted(options);
+                    if (Build(option, homes, board, now) is { } offer)
+                        return offer;
+
+                    options.Remove(option);
+                    templates.Remove(option);
+                }
+            }
+        }
+
         // Repeat a template only when nothing else fits.
         var fresh = templates.Where(t => !posted.Contains(t.ID)).ToList();
         if (fresh.Count > 0)

@@ -85,9 +85,10 @@ public sealed partial class WGNarcoticHeatSystem : EntitySystem
     /// <summary>
     /// Books a sale of some street value against its seller: heats them, adds to their warrant what it sold past the
     /// hot line, shows them the buyer's manner and tips the law, calling the goods narcotics unless told otherwise.
-    /// Returns the tier it leaves them in.
+    /// Non-sale payments can supply their own popup and warrant text. Returns the resulting heat tier.
     /// </summary>
-    public WGNarcoticHeatTier Sold(EntityUid seller, EntityUid buyer, EntityUid grid, double value, LocId? goods = null)
+    public WGNarcoticHeatTier Sold(EntityUid seller, EntityUid buyer, EntityUid grid, double value, LocId? goods = null,
+        (LocId Notice, LocId Warrant)? messages = null)
     {
         var record = _sellers.GetOrNew(Key(seller));
         var heat = Cooled(record);
@@ -98,15 +99,18 @@ public sealed partial class WGNarcoticHeatSystem : EntitySystem
         record.LastSale = record.Updated;
 
         var tier = WGNarcoticHeatMath.Tier(record.Heat, free, _cfg.GetCVar(WGNarcoticsCVars.HeatHot));
-        var wanted = RaiseWarrant(seller, grid, record, heat, value, goods);
-        _popup.PopupEntity(Loc.GetString(tier switch
-        {
-            _ when wanted => "wg-narcotics-buyer-sold-wanted",
-            WGNarcoticHeatTier.Hot => "wg-narcotics-buyer-sold-hot",
-            WGNarcoticHeatTier.Warm => "wg-narcotics-buyer-sold-warm",
-            _ when record.Heat > free * Near => "wg-narcotics-buyer-sold-near",
-            _ => "wg-narcotics-buyer-sold-cold",
-        }), buyer, seller, PopupType.Medium);
+        var wanted = RaiseWarrant(seller, grid, record, heat, value, goods, messages?.Warrant);
+        var notice = messages is { } custom
+            ? Loc.GetString(custom.Notice, ("wanted", wanted))
+            : Loc.GetString(tier switch
+            {
+                _ when wanted => "wg-narcotics-buyer-sold-wanted",
+                WGNarcoticHeatTier.Hot => "wg-narcotics-buyer-sold-hot",
+                WGNarcoticHeatTier.Warm => "wg-narcotics-buyer-sold-warm",
+                _ when record.Heat > free * Near => "wg-narcotics-buyer-sold-near",
+                _ => "wg-narcotics-buyer-sold-cold",
+            });
+        _popup.PopupEntity(notice, buyer, seller, PopupType.Medium);
 
         Tip(seller, buyer, grid, record, tier, goods);
         return tier;

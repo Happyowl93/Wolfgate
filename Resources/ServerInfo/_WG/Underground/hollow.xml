@@ -1,0 +1,41 @@
+<Document>
+  # The Filthy Grail
+
+  After the Requisition, a few of the Round Table's factors moved their trade to the back room of a bar in the Outer Cloud.
+
+  At Freeport Camelot they still wash all seven cups of the Round Table every day. Mara Vale, the bartender at the Grail, claims she has the eighth under the till.
+
+  ## Getting there
+
+  The Grail has no radar label. As a Vagrant, ask Reeva at Central's salvage stall for directions or take Mara's delivery job, Last Orders, from the public board. Pick up the parcel at Central. Once you leave, the Contracts app will show you where to take it.
+
+  ## Working for Rook
+
+  <Box>
+    <GuideEntityEmbed Entity="WGContractBoardHollow"/>
+    <GuideEntityEmbed Entity="Telecrystal"/>
+  </Box>
+
+  Find the bar by the southern docks. Ellis Rook's office is across the hall, up the steps. Only Vagrants can sign his ledger. You can take one job at a time and track it on your PDA.
+
+  To join a crewmate's job, use the ledger's context menu. Everyone has to qualify and sign in person. The people who sign split the cash. The first to sign gets the deposit back on completion, along with the telecrystals and any extra gear. If they abandon the job, they lose the deposit and some standing.
+
+  Your standing with Rook carries over between shifts and opens up better jobs. Spend your telecrystals at the night window in the bar. Anyone can use the balance you leave behind.
+
+  ## Freight
+
+  Ask Mara or Rook about work to unlock the Underground tab in the Market app for the rest of the shift.
+
+  - For smuggling crates bought at the cargo bay, check Market for the current drop.
+  - For sealed freight taken from NPC haulers, use the fence at the Grail. On a freight contract, the chute pays part of the fee up front. Rook pays the rest.
+
+  Both trades can fund the Reavers.
+
+  ## Customs
+
+  It's legal to visit the bar and read the ledger. Finishing a job for Rook raises heat for everyone who signed. Customs can get a tip about the deal or put a public warrant on you. The warrant can stay up after your heat has cooled.
+
+  ## Roleplay
+
+  Visitors have no obligation to help each other. A bounty from Rook covers only the NPC vessels listed in the contract. The usual escalation rules apply to encounters with other players.
+</Document>

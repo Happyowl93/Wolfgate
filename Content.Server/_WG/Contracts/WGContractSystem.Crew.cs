@@ -48,7 +48,9 @@ public sealed partial class WGContractSystem
     public IEnumerable<WGContract> ActiveForCrew(NetUserId user)
     {
         var crew = _crews.CrewMembers(user).ToHashSet();
-        return _contracts.Values.Where(c => c.Status == WGContractStatus.Active && c.User is { } holder && crew.Contains(holder));
+        return _contracts.Values.Where(c => c.Status == WGContractStatus.Active && c.User is { } holder && (c.Signatures is { } signed
+            ? signed.Any(h => h.User == user && MobOf(h) != null)
+            : crew.Contains(holder)));
     }
 
     /// <summary>Who shares a finished contract's pay: the holder, and every crewmate playing in the round.</summary>

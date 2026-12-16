@@ -134,6 +134,10 @@ public sealed partial class WGContractPrototype : IPrototype
     [DataField]
     public EntProtoId? CreditEntity;
 
+    /// <summary>One physical prize for the holder, independent of crew size.</summary>
+    [DataField]
+    public EntProtoId? Prize;
+
     /// <summary>Items the taker must be carrying to accept it, such as a tow kit.</summary>
     [DataField]
     public List<WGContractRequirement> Requires = new();
@@ -209,6 +213,14 @@ public abstract partial class WGContractObjective
     /// <summary>Set on a wreck objective to run it at a site on one of the sector's worlds instead.</summary>
     [DataField]
     public WGContractPlanet? Planet;
+}
+
+/// <summary>Sell manifest-sealed NPC freight to the fence at the Filthy Grail.</summary>
+public sealed partial class WGContractFence : WGContractObjective
+{
+    /// <summary>Number of distinct sealed crates required.</summary>
+    [DataField]
+    public int Count = 1;
 }
 
 public enum WGContractEnd : byte

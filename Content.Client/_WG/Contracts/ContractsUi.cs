@@ -34,7 +34,7 @@ public sealed partial class ContractsUi : UIFragment
     public override void UpdateState(BoundUserInterfaceState state)
     {
         if (state is WGContractCartridgeUiState cast)
-            _fragment?.UpdateState(cast.State);
+            _fragment?.Expect(cast.Sequence);
     }
 }
 
@@ -132,6 +132,27 @@ public sealed partial class ContractsUiFragment : BoxContainer
         AddChild(_detailPage);
 
         SetTab(WGContractBoardWindow.Tab.Offers);
+    }
+
+    private int? _pending;
+
+    /// <summary>The loader carries only a sequence number. The carrier alone receives its matching data.</summary>
+    public void Expect(int sequence)
+    {
+        _pending = sequence;
+        TryReadLedger();
+    }
+
+    private void TryReadLedger()
+    {
+        if (_pending is not { } sequence)
+            return;
+
+        if (IoCManager.Resolve<IEntitySystemManager>().GetEntitySystem<WGContractInbox>().Find(sequence) is { } state)
+        {
+            _pending = null;
+            UpdateState(state);
+        }
     }
 
     public void UpdateState(WGContractBoardState state)
@@ -324,6 +345,7 @@ public sealed partial class ContractsUiFragment : BoxContainer
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
+        TryReadLedger();
         if (_timing.RealTime < _nextTick)
             return;
 

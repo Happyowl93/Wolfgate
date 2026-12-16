@@ -37,7 +37,11 @@ public sealed partial class WGContractSystem
     private void OnBoardOpened(Entity<WGContractBoardComponent> ent, ref BoundUIOpenedEvent args)
     {
         if (HolderOf(args.Actor) is { } holder)
+        {
             PayOwed(holder);
+            if (ent.Comp.Board == HollowBoard && IsIndependent(args.Actor))
+                _contacts.Add(holder);
+        }
 
         SendBoard(ent, args.Actor);
     }
@@ -69,7 +73,7 @@ public sealed partial class WGContractSystem
         if (HolderOf(holder) is { } who)
             PayOwed(who);
 
-        _cartridgeLoader.UpdateCartridgeUiState(args.Loader, new WGContractCartridgeUiState(State(holder, pda: true)));
+        SendApp(args.Loader, holder);
     }
 
     private void OnCartridgeMessage(Entity<WGContractCartridgeComponent> ent, ref CartridgeMessageEvent args)
@@ -94,7 +98,7 @@ public sealed partial class WGContractSystem
                 return;
         }
 
-        _cartridgeLoader.UpdateCartridgeUiState(loader, new WGContractCartridgeUiState(State(args.Actor, pda: true)));
+        SendApp(loader, args.Actor);
     }
 
     /// <summary>
@@ -105,6 +109,9 @@ public sealed partial class WGContractSystem
     public EntityUid? BoardFor(int id, EntityUid mob)
     {
         if (!_contracts.TryGetValue(id, out var contract))
+            return null;
+
+        if (PrivateJob(contract))
             return null;
 
         // A planetside offer taken on its own world is handed out at that world's board, if it has one.
@@ -151,6 +158,21 @@ public sealed partial class WGContractSystem
         _ui.ServerSendUiMessage(board, WGContractBoardUiKey.Key, new WGContractBoardStateMessage(State(actor, tag, homes, at: board)), actor);
     }
 
+    private int _appSequence;
+
+    /// <summary>Replicated loader state is visible nearby. Deliver the actual ledger to its carrier alone.</summary>
+    private void SendApp(EntityUid loader, EntityUid viewer, Dictionary<string, EntityUid>? homes = null)
+    {
+        if (!TryComp<CartridgeLoaderComponent>(loader, out var cartridge)
+            || !TryComp<Robust.Shared.Player.ActorComponent>(viewer, out var actor)
+            || !_ui.GetActors(loader, cartridge.UiKey).Contains(viewer))
+            return;
+
+        var sequence = ++_appSequence;
+        RaiseNetworkEvent(new WGContractPrivateState(sequence, State(viewer, homes: homes, pda: true)), actor.PlayerSession);
+        _cartridgeLoader.UpdateCartridgeUiState(loader, new WGContractCartridgeUiState(sequence), loader: cartridge);
+    }
+
     /// <summary>Sends every open board and Contracts app its viewer's state.</summary>
     private void PushAll()
     {
@@ -171,8 +193,7 @@ public sealed partial class WGContractSystem
                 || loaderComp.ActiveProgram != uid || !_ui.IsUiOpen(loader, loaderComp.UiKey))
                 continue;
 
-            _cartridgeLoader.UpdateCartridgeUiState(loader,
-                new WGContractCartridgeUiState(State(LoaderViewer(loader), homes: homes ??= ContractorHomes(), pda: true)), loader: loaderComp);
+            SendApp(loader, LoaderViewer(loader), homes ??= ContractorHomes());
         }
     }
 
@@ -192,7 +213,11 @@ public sealed partial class WGContractSystem
         {
             var contractor = _proto.Index(_proto.Index(contract.Prototype).Contractor);
             var listed = at is { } shown ? BoardPosts(shown, contract) : board == null || contractor.Board == board;
-            if (!listed || !OfferedTo(contract, holder?.User)
+            if (contractor.ID == Fixer && (pda || board != HollowBoard || !IsIndependent(viewer)))
+                continue;
+            if (contract.Prototype == Introduction && !IsIndependent(viewer))
+                continue;
+            if (!listed || !OfferedTo(contract, holder)
                 || pda && contractor.Companies.Count > 0 && !contractor.Companies.Any(c => c.Id == company))
                 continue;
 
@@ -215,6 +240,8 @@ public sealed partial class WGContractSystem
         foreach (var contract in ActiveForCrew(who.User).OrderBy(c => c.Deadline))
         {
             var view = View(contract);
+            if (contract.Signatures != null && !contract.Signatures.Contains(who))
+                continue;
             view.Share = Share(contract, state.CrewSize);
             view.Mine = contract.User == who.User && contract.Character == who.Character;
             if (!view.Mine)
@@ -228,6 +255,8 @@ public sealed partial class WGContractSystem
         homes ??= ContractorHomes();
         foreach (var contractor in _proto.EnumeratePrototypes<WGContractorPrototype>().OrderBy(c => c.Order))
         {
+            if (contractor.ID == Fixer && (!IsIndependent(viewer) || board != HollowBoard && !KnowsHollow(viewer)))
+                continue;
             var points = Standing(who, contractor.ID);
             var rank = RankOf(points);
             state.Standing.Add(new WGContractStandingView(Loc.GetString(contractor.Name), Loc.GetString(contractor.Description),
@@ -273,12 +302,25 @@ public sealed partial class WGContractSystem
                 view.Harms.Add(Loc.GetString("wg-contract-harms", ("contractor", Loc.GetString(rivalProto.Name)), ("points", cost)));
         }
 
-        if (proto.Credits > 0 && proto.CreditEntity is { } creditEntity && _proto.TryIndex(creditEntity, out var credit))
+        if (proto.Contractor == Fixer)
+        {
+            view.Briefing += "\n\n" + Loc.GetString(proto.Tier >= 5 ? "wg-hollow-risk-high" : "wg-hollow-risk");
+            view.Credits = proto.Prize is { } prize
+                ? Loc.GetString("wg-hollow-prize", ("amount", proto.Credits), ("item", _proto.Index(prize).Name))
+                : Loc.GetString("wg-hollow-credits", ("amount", proto.Credits));
+        }
+        else if (proto.Credits > 0 && proto.CreditEntity is { } creditEntity && _proto.TryIndex(creditEntity, out var credit))
             view.Credits = Loc.GetString("wg-contract-credits", ("amount", proto.Credits), ("credit", credit.Name));
 
         var active = contract.Status == WGContractStatus.Active;
         switch (proto.Objective)
         {
+            case WGContractFence:
+                view.Site = WGContractSite.Station;
+                view.Location = StationName(contract.Home);
+                view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-hollow-fence",
+                    ("done", contract.Delivered), ("count", contract.Count)), contract.Delivered >= contract.Count));
+                break;
             case WGContractCourier:
                 view.Site = WGContractSite.Station;
                 view.Location = Loc.GetString("wg-contract-location-courier",
@@ -291,6 +333,8 @@ public sealed partial class WGContractSystem
                 if (active && (contract.Origin ?? contract.Pickup) is { } pickup
                     && contract.Items.FirstOrDefault(i => !TerminatingOrDeleted(i) && OnStation(i, pickup)) is { Valid: true } waiting)
                     view.Coordinates = _transform.GetWorldPosition(waiting);
+                else if (active && proto.ID == Introduction && contract.Destination is { } cantina)
+                    view.Coordinates = StationCentre(cantina);
                 break;
             case WGContractSupply supply:
             {
@@ -318,8 +362,8 @@ public sealed partial class WGContractSystem
             }
             case WGContractBounty:
                 view.Site = WGContractSite.Space;
-                view.Location = Loc.GetString("wg-contract-location-bounty", ("home", StationName(contract.Home)),
-                    ("km", Km(contract.Distance)), ("active", active));
+                view.Location = Loc.GetString(proto.Contractor == Fixer ? "wg-hollow-bounty-location" : "wg-contract-location-bounty",
+                    ("home", StationName(contract.Home)), ("km", Km(contract.Distance)), ("active", active));
                 if (active && TargetPosition(contract) is { } target)
                     view.Coordinates = target;
                 view.Objectives.Add(new WGContractObjectiveView(Loc.GetString("wg-contract-objective-bounty",
@@ -411,6 +455,8 @@ public sealed partial class WGContractSystem
     private string? Share(WGContract contract, int crewSize)
     {
         var proto = _proto.Index(contract.Prototype);
+        if (PrivateJob(contract))
+            crewSize = contract.Signatures?.Count ?? 1;
         if (crewSize <= 1 && proto.MinCrew <= 1)
             return null;
 

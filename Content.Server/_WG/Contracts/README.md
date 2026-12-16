@@ -20,6 +20,10 @@ a file of contracts per contractor under `Contracts/` (faction boards in `factio
 escort encounters), `world_fauna.yml` (each world's hostiles for planetside work), `factions.yml` (sides) and
 `entities.yml` (boards, cartridge, cargo, kits).
 
+The Filthy Grail's private ledger uses [Underground](../Underground/README.md). Only signers share its jobs. Its offers
+never appear on the PDA. The loader carries a sequence number and the server sends the matching page directly to
+the carrier. The client joins the two through `WGContractInbox`.
+
 ## How it works
 
 - **Contractors** (`wgContractor`) name the game maps they work from (`stations`, matched to the round's stations by the
@@ -259,6 +263,7 @@ escort encounters), `world_fauna.yml` (each world's hostiles for planetside work
 - [`Content.Client/_WG/Contracts/WGContractBoardBoundUserInterface.cs`](../../../Content.Client/_WG/Contracts/WGContractBoardBoundUserInterface.cs)
 - [`Content.Client/_WG/Contracts/WGContractBoardWindow.cs`](../../../Content.Client/_WG/Contracts/WGContractBoardWindow.cs)
 - [`Content.Client/_WG/Contracts/WGContractControls.cs`](../../../Content.Client/_WG/Contracts/WGContractControls.cs)
+- [`Content.Client/_WG/Contracts/WGContractInbox.cs`](../../../Content.Client/_WG/Contracts/WGContractInbox.cs)
 
 ### Integration tests
 

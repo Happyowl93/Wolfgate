@@ -143,8 +143,16 @@ public sealed class WGContractAbandonMessage(int id) : BoundUserInterfaceMessage
 
 /// <summary>The Contracts PDA app's state: every board's offers the holder may take, their contracts, history and standing.</summary>
 [Serializable, NetSerializable]
-public sealed class WGContractCartridgeUiState(WGContractBoardState state) : BoundUserInterfaceState
+public sealed class WGContractCartridgeUiState(int sequence) : BoundUserInterfaceState
 {
+    public readonly int Sequence = sequence;
+}
+
+/// <summary>Private PDA content matched to a single loader refresh, in either network arrival order.</summary>
+[Serializable, NetSerializable]
+public sealed class WGContractPrivateState(int sequence, WGContractBoardState state) : EntityEventArgs
+{
+    public readonly int Sequence = sequence;
     public readonly WGContractBoardState State = state;
 }
 

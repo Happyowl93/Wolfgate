@@ -49,6 +49,12 @@ public sealed class WGContract
     /// <summary>Where a bounty or recovery target is placed; fixed at accepting.</summary>
     public MapCoordinates? Site;
 
+    /// <summary>Only these characters share private work. Null keeps the ordinary crew rules.</summary>
+    public HashSet<WGContractHolder>? Signatures;
+
+    /// <summary>Freight already credited against the contract.</summary>
+    public readonly HashSet<EntityUid> Fenced = new();
+
     public NetUserId? User;
     public string Character = string.Empty;
 

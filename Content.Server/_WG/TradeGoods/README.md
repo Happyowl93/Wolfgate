@@ -12,12 +12,11 @@ for the holder alone: traders who won't deal with them and what the war pays the
 helm's business (CargoLoad). Every PDA gets the app: `WGMarketCartridgeSystem` appends it to each PDA's preinstalled
 programs at startup, since most PDA prototypes replace the base list. Only open copies refresh, every 5 s. Hitting a
 trade crate with the app open names the station paying most for that crate now (`BestSale`), skipping chutes that
-would refuse it; a hidden market is named only to an underground company's members. Its Prices
+would refuse it; hidden markets are named only to underground companies and Vagrants with a contact. Its Prices
 tab groups stations by faction (`marketFactions`, matched by chute). Hidden markets (`hiddenChutes`: PDV Helios and the
-Underground fence) go to a separate Underground tab, and only holders of an `undergroundCompanies` company (PDV and the
-Underground's godfathers and fugitives) are sent them, along with alerts naming them. UI state reaches every client near a PDA, so for those holders the networked state is a public stand-in and the
+Underground fence) go to a separate Underground tab, and members of `undergroundCompanies` and Vagrants introduced at the Filthy Grail are sent them, along with alerts naming them. UI state reaches every client near a PDA, so for those holders the networked state is a public stand-in and the
 full state goes to the viewers alone (`WGMarketPrivateStateEvent`, kept by the client `WGMarketSystem`). The Sector Exchange speaks on the cargo channel (`Supply`), heard on a headset with the cargo key; lines
-naming a hidden market go only to the underground companies (`WGTradeMarketSystem.Announce`), and a low sale's "best now"
+naming a hidden market go only to those with market access (`WGTradeMarketSystem.Announce`), and a low sale's "best now"
 hint never names one.
 A chute offered something it doesn't buy says so instead of only buzzing.
 `stations.yml` adds the chutes and vendors Monolith's maps lack: chutes at MMC Hokkaido and Anvilhold Drydock, and
@@ -126,7 +125,7 @@ faction credits. Hidden markets don't buy it. While the Reaver campaign runs, ev
 Only the drop buys it (`WGTradeContrabandSystem.Drop`): one open station whose chute lists contraband, never a
 wandering merchant, hidden market or blockaded station. Every other open chute refuses a smuggling crate with a popup.
 The drop moves every `contrabandDropInterval` (30 minutes, and never to the same station twice running when there is
-another), or at once if its station is gone. The underground companies are told where it went in chat and see it, with
+another), or at once if its station is gone. Players with market access are told where it went in chat and see it, with
 its countdown, in the Market app's alerts and as its own card at the top of the Underground tab
 (`WGMarketCartridgeSystem.DropCard`); a Market app hint on a smuggling crate names the drop only to them. The open
 station cards on the Prices tab leave contraband out while there is a drop, so lawful players see no price for it.

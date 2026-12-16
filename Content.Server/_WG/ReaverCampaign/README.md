@@ -28,7 +28,7 @@ warned of it. Arrived, it founds the stronghold; its lead out of the fight on th
 half a stronghold's bounty. One convoy is out at a time. The hub is a gun platform (`platform: true`): once founded it
 never leaves its point, but turns in place to put its guns on the ship that hit it or the nearest ship in its attack zone.
 
-The Underground (company `WGUnderground`, held by the Fugitive and Godfather jobs and the black market station) is
+The Filthy Grail (station company `WGUnderground`, never granted to visitors) is
 neutral to the Reavers (`neutralCompanies`, `neutralStations` on the faction): their zones never warn or fire on its
 ships (the campaign copies the list to each ship's `NeutralCompanies`, and a shot at one is still answered), patrols and
 raids never go after them, they are never marked or counted as presence, and the station's cell is claimed without a
@@ -244,12 +244,6 @@ Ship raids favour laden ships (up to three times the weight for a hold worth 100
 - [`Resources/Prototypes/_Mono/PointsOfInterest/tsfmcindustry.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/tsfmcindustry.yml): the Contested Sector game mode spawns the same sector as Standard
 - [`Resources/Prototypes/_Mono/PointsOfInterest/underground.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/underground.yml): the station flies the neutral WGUnderground company, so the Reavers leave it and its cell alone
 - [`Resources/Prototypes/_Mono/PointsOfInterest/ussp.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/ussp.yml): the Contested Sector game mode spawns the same sector as Standard
-- [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml)
-  - Underground crew fly the neutral WGUnderground company, so the Reavers leave them alone
-  - Underground people are allied with the Reaver campaign's crews
-- [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml)
-  - Underground crew fly the neutral WGUnderground company, so the Reavers leave them alone
-  - Underground people are allied with the Reaver campaign's crews
 - [`Resources/Prototypes/_NF/PointsOfInterest/base.yml`](../../../Resources/Prototypes/_NF/PointsOfInterest/base.yml): the Contested Sector game mode spawns the same sector as Standard
 
 <!-- WOLFGATE-GENERATED END -->

@@ -64,7 +64,6 @@ at once.
 - [`Resources/Prototypes/_Mono/PointsOfInterest/hokkaido.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/hokkaido.yml): the faction's ordnance terminal
 - [`Resources/Prototypes/_Mono/PointsOfInterest/pdvhelios.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/pdvhelios.yml): the faction's ordnance terminal
 - [`Resources/Prototypes/_Mono/PointsOfInterest/tsfmchalcyon.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/tsfmchalcyon.yml): the faction's ordnance terminal
-- [`Resources/Prototypes/_Mono/PointsOfInterest/underground.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/underground.yml): the faction's ordnance terminal
 - [`Resources/Prototypes/_Mono/PointsOfInterest/ussp.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/ussp.yml): the faction's ordnance terminal
 
 <!-- WOLFGATE-GENERATED END -->

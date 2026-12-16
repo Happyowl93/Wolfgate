@@ -86,14 +86,19 @@ public sealed partial class WGContractSystem
         var boardTag = _proto.Index(template.Contractor).Board;
         switch (template.Objective)
         {
+            case WGContractFence fence:
+                contract.Count = fence.Count;
+                return fence.Count > 0;
             case WGContractCourier courier:
             {
                 if (EndStation(courier.From, contract.Home, board, courier.Destinations, homes, null, boardTag) is not { } from
-                    || EndStation(courier.To, contract.Home, board, courier.Destinations, homes, from, boardTag) is not { } to
+                    || (template.ID == Introduction
+                        ? homes.TryGetValue(Fixer, out var hollow) ? hollow : (EntityUid?) null
+                        : EndStation(courier.To, contract.Home, board, courier.Destinations, homes, from, boardTag)) is not { } to
                     || from == to)
                     return false;
 
-                contract.Origin = courier.From == WGContractEnd.Board ? null : from;
+                contract.Origin = courier.From == WGContractEnd.Board || template.Contractor == Fixer ? null : from;
                 contract.Destination = to;
                 contract.Count = _random.Next(courier.Count.X, Math.Max(courier.Count.X, courier.Count.Y) + 1);
                 contract.Distance = Distance(from, to);
@@ -341,6 +346,8 @@ public sealed partial class WGContractSystem
         var proto = _proto.Index(contract.Prototype);
         switch (proto.Objective)
         {
+            case WGContractFence:
+                return true;
             case WGContractCourier courier:
             {
                 // Parcels share a tile; each freight crate takes the next clear one.
@@ -350,6 +357,8 @@ public sealed partial class WGContractSystem
                         return false;
 
                     var package = Spawn(courier.Package, coords);
+                    if (PrivateJob(contract))
+                        EnsureComp<Content.Shared.Contraband.ContrabandComponent>(package);
                     Track(contract, package);
                     _meta.SetEntityName(package, Loc.GetString("wg-contract-package-name", ("name", Name(package)),
                         ("destination", StationName(contract.Destination))));
@@ -570,6 +579,8 @@ public sealed partial class WGContractSystem
         var proto = _proto.Index(contract.Prototype);
         switch (proto.Objective)
         {
+            case WGContractFence:
+                break;
             case WGContractCourier:
                 foreach (var item in contract.Items)
                 {

@@ -29,7 +29,7 @@ public sealed partial class WGNarcoticHeatSystem
     /// Adds what a sale sold past the hot line to the warrant on its seller, up to the cap. Returns whether the sale
     /// went past that line with a warrant out on them for selling.
     /// </summary>
-    private bool RaiseWarrant(EntityUid seller, EntityUid grid, Seller record, double heat, double value, LocId? goods)
+    private bool RaiseWarrant(EntityUid seller, EntityUid grid, Seller record, double heat, double value, LocId? goods, LocId? reason)
     {
         // The warrant is on the body: once it is paid, pardoned or left behind with the body, the count starts over.
         if (record.Wanted != seller || !HasComp<WGShipbreakerWarrantComponent>(seller))
@@ -45,7 +45,7 @@ public sealed partial class WGNarcoticHeatSystem
         {
             record.WarrantReward += added;
             _warrants.Issue(seller, Name(grid), added,
-                Loc.GetString("wg-narcotics-warrant", ("goods", Loc.GetString(goods ?? Narcotics)), ("place", Name(grid))),
+                Loc.GetString(reason ?? "wg-narcotics-warrant", ("goods", Loc.GetString(goods ?? Narcotics)), ("place", Name(grid))),
                 Loc.GetString("wg-narcotics-warrant-customs"), "wg-narcotics-warrant-paid");
         }
 

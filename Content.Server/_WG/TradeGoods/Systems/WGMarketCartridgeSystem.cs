@@ -149,7 +149,8 @@ public sealed partial class WGMarketCartridgeSystem : EntitySystem
     /// <summary>Whether someone belongs to an underground company, and so sees the hidden markets.</summary>
     public bool SeesUnderground(EntityUid holder)
     {
-        return CompOrNull<CompanyComponent>(holder)?.CompanyName is { } company
+        return EntityManager.System<Contracts.WGContractSystem>().KnowsHollow(holder)
+               || CompOrNull<CompanyComponent>(holder)?.CompanyName is { } company
                && _proto.Index(WGTradeMarketSystem.DefaultProfile).UndergroundCompanies.Contains(company);
     }
 
@@ -178,7 +179,7 @@ public sealed partial class WGMarketCartridgeSystem : EntitySystem
         var ev = new WGMarketPrivateStateEvent(GetNetEntity(loader), state);
         foreach (var actor in _ui.GetActors(loader, loaderComp.UiKey))
         {
-            if (TryComp<ActorComponent>(actor, out var actorComp))
+            if (actor == Transform(loader).ParentUid && TryComp<ActorComponent>(actor, out var actorComp))
                 RaiseNetworkEvent(ev, actorComp.PlayerSession);
         }
 
@@ -486,7 +487,7 @@ public sealed partial class WGMarketCartridgeSystem : EntitySystem
 
     /// <summary>
     /// One copy's state: the shared prices and alerts, and its holder's own alerts. Hidden markets and alerts naming them
-    /// go only to holders of an underground company.
+    /// go only to holders who know the market.
     /// </summary>
     private WGMarketUiState State(EntityUid loader, MarketSnapshot sector, out bool underground)
     {
