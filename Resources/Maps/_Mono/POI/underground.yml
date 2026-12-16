@@ -10456,6 +10456,18 @@ entities:
       powerLoad: 5
     - type: Battery
       startingCharge: 0
+- proto: ComputerShipyardSyndicate
+  entities:
+  - uid: 1300
+    components:
+    - type: Transform
+      parent: 1
+      rot: 1.5707963267948966 rad
+      pos: -10.5,25.5
+    - type: ApcPowerReceiver
+      powerLoad: 5
+    - type: Battery
+      startingCharge: 0
 - proto: WGContractBoardHollow
   entities:
   - uid: 1359
@@ -19207,15 +19219,6 @@ entities:
     - type: Transform
       parent: 1
       pos: 14.5,25.5
-  - uid: 1300
-    components:
-    - type: Transform
-      parent: 1
-      pos: -10.5,25.5
-    - type: ApcPowerReceiver
-      powerLoad: 5
-    - type: Battery
-      startingCharge: 0
   - uid: 4854
     components:
     - type: Transform

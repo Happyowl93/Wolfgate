@@ -275,6 +275,9 @@ public sealed class HollowTest
             var stores = em.System<StoreSystem>();
             var stock = stores.GetAvailableListings(partner, original, syndie).ToList();
             Assert.That(stock.Count, Is.GreaterThan(16));
+            const string translator = "UplinkUndergroundCodespeakTranslatorImplanter";
+            var implant = stores.GetAvailableListings(partner, window, store).Single(l => l.ID == translator);
+            Assert.That(implant.OriginalCost["Telecrystal"], Is.EqualTo(FixedPoint2.New(10)));
             Assert.That(stores.GetAvailableListings(lead, window, store).Select(l => l.ID),
                 Is.EquivalentTo(stock.Select(l => l.ID)));
             Assert.That(stores.GetAvailableListings(partner, window, store).Select(l => l.ID),

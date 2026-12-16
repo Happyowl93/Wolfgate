@@ -8,7 +8,7 @@ Ask Reeva at Central's salvage stall for directions or take Mara Vale's delivery
 
 The active contract on the PDA shows the parcel's location while it is at the pickup station. Once the parcel leaves, the same field shows the centre of the Grail. The station stays unlabelled on radar.
 
-Rook standing unlocks contracts and stock. It grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The old ship listings still require Underground access and the Codespeak translator still requires the Godfather job.
+The Underground shipyard console beside the civilian one sells the Excelsior, Mudskipper, Bluefin and Lurker to anyone with an ID and enough credits. Those hulls stay on the Syndicate shipyard list and have no faction access requirement. Buying one grants no Underground ID access or Godfather privileges. The Grail has no faction requisitions or command console. The standard Codespeak translator listing costs 10 TC and is open to all buyers.
 
 ## Private contracts
 
@@ -37,6 +37,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ### Integration tests
 
+- [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs)
 
 ### Prototypes
@@ -58,6 +59,7 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 - [`Resources/Locale/en-US/_Mono/job/department.ftl`](../../../Resources/Locale/en-US/_Mono/job/department.ftl): retire the Underground department description
 - [`Resources/Locale/en-US/_Mono/poi/stations.ftl`](../../../Resources/Locale/en-US/_Mono/poi/stations.ftl): replace the wanted-role notice with the cantina listing
 - [`Resources/Maps/_Mono/POI/underground.yml`](../../../Resources/Maps/_Mono/POI/underground.yml): Refit the southern cantina, private ledger and meeting rooms and remove faction spawns and locks.
+- [`Resources/Prototypes/_Mono/Catalogs/uplink_catalog.yml`](../../../Resources/Prototypes/_Mono/Catalogs/uplink_catalog.yml): sell the Codespeak translator without the retired Godfather job
 - [`Resources/Prototypes/_Mono/Guidebook/factions.yml`](../../../Resources/Prototypes/_Mono/Guidebook/factions.yml): point the existing guide ID to the cantina
 - [`Resources/Prototypes/_Mono/PointsOfInterest/underground.yml`](../../../Resources/Prototypes/_Mono/PointsOfInterest/underground.yml)
   - rename the cantina
@@ -67,6 +69,8 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 - [`Resources/Prototypes/_Mono/Roles/Jobs/departments.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/departments.yml): hide the retired department
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/fugitive.yml): retain the legacy ID without access, gear or role effects
 - [`Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml`](../../../Resources/Prototypes/_Mono/Roles/Jobs/Underground/godfather.yml): retain the legacy ID without access, gear or role effects
+- [`Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/bluefin.yml): open the Underground shipyard to all buyers
+- [`Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml`](../../../Resources/Prototypes/_Mono/Shipyard/Underground/mudskipper.yml): open the Underground shipyard to all buyers
 - [`Resources/Prototypes/_NF/Maps/debug.yml`](../../../Resources/Prototypes/_NF/Maps/debug.yml): retire Underground spawn slots
 
 <!-- WOLFGATE-GENERATED END -->
