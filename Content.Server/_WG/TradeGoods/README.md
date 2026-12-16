@@ -114,12 +114,11 @@ or cloth only have a heavier steel shell, and fissile fuel is unchanged.
 Contraband (`WGTradeContrabandSystem`, `contrabandGoods`): the smuggling crate is sold by the Underground's fence vendor
 (`WGVendingMachineFence`) and bought well by every open chute, after the usual
 haul, at a fixed street price: sales never glut it, no event raises what chutes pay for it and buying it never makes
-the vendor dearer. It doubles its price (15,000 to buy, 30,000 to sell) for a seller with no heat on them: a sale adds
-the crate's street price to the seller's heat, the one narcotics use (WolfChem `WGNarcoticHeatSystem`), the chute pays a
-hot seller less (`wg-trade-reason-heat`, shown in their quotes only), Caelestinus Security, the TSF and the PDV get
-its tip-off, which never names anyone, and a seller who sells past the hot line gets its warrant, which pays whoever brings them down.
-Each sale also drops `contrabandTelecrystals`
-telecrystals at the chute, the black market's steady source of them. It shows on radar from other grids like the PDV supply crates. It is Frontier contraband, so security can seize it at their contraband pallet for
+the vendor dearer. A crate costs 15,000 and sells for 30,000 before heat. The heat penalty bottoms out at 21,000.
+Each sale adds 110,000 heat to the seller. Customs can report the recorded carrier's class from the first crate.
+With default cooling, two loads of four crates 15 minutes apart put a single seller at 745,000, above the 650,000
+warrant threshold. The chute pays `contrabandTelecrystals` (2 TC) plus one if the seller was already hot with
+a live Customs warrant. It shows on radar from other grids like the PDV supply crates. It is Frontier contraband, so security can seize it at their contraband pallet for
 faction credits. Hidden markets don't buy it. While the Reaver campaign runs, every few crates sold at open chutes fund the Reavers (ReaverCampaign `.Funding`).
 
 Only the drop buys it (`WGTradeContrabandSystem.Drop`): one open station whose chute lists contraband, never a

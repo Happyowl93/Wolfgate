@@ -45,6 +45,7 @@ public sealed class ContractRewardCeilingTest
                     var pool = WGContractSystem.CrewPool(max, c, n);
                     var shares = WGContractSystem.Shares(c, n);
                     var holderPay = pool / shares + pool % shares;
+                    holderPay += WGContractSystem.WantedBonus(c, holderPay);
                     if (holderPay <= each)
                         continue;
 

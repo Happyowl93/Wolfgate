@@ -316,6 +316,10 @@ public sealed partial class WGContractSystem
                 >= 100000 => "wg-hollow-risk",
                 _ => "wg-hollow-risk-low",
             });
+            if (proto.Tier >= 3)
+                view.Briefing += " " + Loc.GetString("wg-hollow-wanted-rate", ("tc", proto.Tier - 2));
+            if (proto.Objective is WGContractFence)
+                view.Briefing += " " + Loc.GetString("wg-hollow-fence-risk");
             if (proto.Credits > 0)
                 view.Credits = proto.Prize is { } prize
                     ? Loc.GetString("wg-hollow-prize", ("amount", proto.Credits), ("item", _proto.Index(prize).Name))

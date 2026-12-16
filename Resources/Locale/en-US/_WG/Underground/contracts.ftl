@@ -18,6 +18,15 @@ wg-hollow-prize = { $amount } TC + { $item } (lead only)
 wg-hollow-credits = { $amount } TC (lead only)
 wg-hollow-fence = Sell sealed crates from NPC haulers to the fence at the Filthy Grail ({ $done }/{ $count })
 wg-hollow-evidence = unmarked credits
+wg-hollow-freight = stolen freight
+wg-hollow-fence-risk = Each crate puts heat on the seller straight away. It counts toward the heat for this job.
+wg-hollow-fenced = { $wanted ->
+    [true] Customs put a warrant on you for selling stolen freight.
+   *[false] Selling stolen freight raised your heat.
+}
+wg-hollow-fence-warrant = Fenced stolen freight at { $place }.
+wg-hollow-wanted-rate = Sign while your heat is high and you have a Customs warrant to earn an extra 10% on your share of the final payment and { $tc } TC.
+wg-hollow-wanted-signed = Rook marked you down for an extra 10% on your share and { $tc } TC when the job pays out.
 wg-hollow-heat = { $wanted ->
     [true] Customs has a warrant out for you.
    *[false] Your work for Rook has raised your heat.

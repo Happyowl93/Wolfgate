@@ -14,10 +14,12 @@ The Underground shipyard console beside the civilian one sells the Excelsior, Mu
 
 The ledger draws on 21 templates for seven circulating offers, including two distinct starter jobs where available and at most one premium bounty. The second vault order is a follow-up. At 3 standing Rook can reserve a spare job for 15 minutes, once per half hour.
 
-- WGContractSystem.Standing handles tier gates and repeat timers. Debtors can take tier 1. Tiers 2 to 5 open at 3, 8, 16 and 28. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
+- WGContractSystem.RookStanding handles tier gates and repeat timers. Debtors can take tier 1. Tiers 2 to 5 open at 3, 8, 16 and 28. Each signer waits 20 minutes to repeat a template after completion, failure or abandonment. A voided job costs no standing, deposit or cooldown.
 - WGContractSystem.Underground handles signatures, settlement and the fence. Each template sets the heat added per signer. No single template exceeds the default warrant threshold. The lead receives 1 to 11 TC and any prize. Chute payments count against the fee and still feed the Reaver campaign.
+- Each sealed NPC crate sold at the fence adds 75,000 heat immediately, including sales outside a contract. Settlement deducts only the heat already charged to that signer on that job. Contract heat by tier runs from 60-90k, 100-200k, 180-280k, 300-450k and 550-600k.
+- On tiers 3 through 5, each signer who is already hot with a live Customs warrant when signing earns 10% extra on their final cash share and 1, 2 or 3 personal TC respectively. Advances and deposits earn no bonus. The warrant is based on the share earned, including the bonus.
 - WGContractSystem.Contacts handles trader requests and personal reservations. WGHollowStandingCondition checks restricted listings at display and purchase. The night window inherits the SyndieVend catalogue. On map init, only this machine's listings gain standing requirements of 3, 8, 16 and 28 at base prices of 15, 25, 40 and 70 TC.
-- WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP.
+- WGContractSystem.Opportunities checks handoffs to players at staffed ports and tracks individual crates on NPC runs. Under the counter and Second-hand goods use manifest parcels so players can source goods through trade or other RP. Under the counter and Private order require the full original doses in the pens and bricks. The contract system checks them again at delivery.
 
 Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollowNoQuestions` to post a delivery. Check the action log for signers and payouts. Old Underground locks are cleared at login. Legacy role IDs remain available for saved data and have no slots or starting equipment.
 
@@ -28,16 +30,11 @@ Admins can use `contractlist` to inspect jobs and `contractpost WGContractHollow
 
 ### Server
 
-- [`Content.Server/_WG/Underground/WGContractSystem.Contacts.cs`](WGContractSystem.Contacts.cs)
-- [`Content.Server/_WG/Underground/WGContractSystem.Opportunities.cs`](WGContractSystem.Opportunities.cs)
-- [`Content.Server/_WG/Underground/WGContractSystem.Standing.cs`](WGContractSystem.Standing.cs)
-- [`Content.Server/_WG/Underground/WGContractSystem.Underground.cs`](WGContractSystem.Underground.cs)
 - [`Content.Server/_WG/Underground/WGHollowComponents.cs`](WGHollowComponents.cs)
 - [`Content.Server/_WG/Underground/WGHollowStandingCondition.cs`](WGHollowStandingCondition.cs)
 
 ### Integration tests
 
-- [`Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/GrailShipPurchaseTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Underground/HollowTest.cs)
 
 ### Prototypes

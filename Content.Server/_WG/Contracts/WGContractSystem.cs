@@ -367,6 +367,9 @@ public sealed partial class WGContractSystem : EntitySystem
             return Loc.GetString("wg-contract-error-start");
         }
 
+        if (contract.Signatures != null)
+            RecordWantedSigner(contract, holder, mob);
+
         // Read before a parcel is handed over: where the cargo was just left, which a PDA taker may be far from.
         contract.Pickup = contract.Items.Select(item => _station.GetOwningStation(item)).FirstOrDefault(station => station != null);
         if (contract.Items.FirstOrDefault() is { Valid: true } parcel && HasComp<WGContractParcelComponent>(parcel))
@@ -417,6 +420,14 @@ public sealed partial class WGContractSystem : EntitySystem
         foreach (var member in crew)
         {
             var earned = share + (member == holder ? remainder : 0);
+            if (contract.WantedSigners?.Contains(member) == true && proto.CreditEntity is { } currency)
+            {
+                var bonus = WantedBonus(proto, earned);
+                earned += bonus;
+                pool += bonus;
+                Award(member, currency, proto.Tier - 2);
+            }
+
             var cut = CompanyCut(member, earned);
             var pay = earned - cut + (member == holder ? contract.Deposit : 0);
             var paid = Pay(member, pay);
@@ -429,7 +440,7 @@ public sealed partial class WGContractSystem : EntitySystem
                 pay += cut;
                 cut = 0;
             }
-            SettleUnderground(contract, member);
+            SettleUnderground(contract, member, earned);
             AddStanding(member, proto.Contractor, proto.Tier >= 3 ? 2 : 1);
             foreach (var (rival, cost) in proto.Harms)
             {

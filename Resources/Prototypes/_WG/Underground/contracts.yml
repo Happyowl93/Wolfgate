@@ -44,7 +44,7 @@
   minutes: 40
   credits: 2
   creditEntity: Telecrystal
-  heat: 20000
+  heat: 60000
   objective: !type:WGContractCourier
     package: WGContractParcel
     count: 1, 1
@@ -64,7 +64,7 @@
   minutes: 40
   credits: 2
   creditEntity: Telecrystal
-  heat: 35000
+  heat: 90000
   objective: !type:WGContractRecovery
     item: WGContractCargoManifest
     count: 1, 1
@@ -88,7 +88,7 @@
   minutes: 40
   credits: 1
   creditEntity: Telecrystal
-  heat: 25000
+  heat: 75000
   objective: !type:WGContractCourier
     package: WGContractDataCase
     count: 2, 2
@@ -108,7 +108,7 @@
   minutes: 45
   credits: 2
   creditEntity: Telecrystal
-  heat: 65000
+  heat: 120000
   objective: !type:WGContractCourier
     package: WGContractFreightLuxury
     count: 3, 3
@@ -128,11 +128,14 @@
   minutes: 45
   credits: 3
   creditEntity: Telecrystal
-  heat: 60000
+  heat: 115000
   objective: !type:WGContractSupply
     premium: 0
     goods:
     - entity: WGHashBrick
+      solution: food
+      reagents:
+        THC: 30
       count: 2, 2
 
 - type: wgContract
@@ -147,7 +150,7 @@
   minutes: 45
   credits: 3
   creditEntity: Telecrystal
-  heat: 105000
+  heat: 155000
   objective: !type:WGContractDownload
     duration: 150
     waveInterval: 60
@@ -170,7 +173,7 @@
   minutes: 45
   credits: 3
   creditEntity: Telecrystal
-  heat: 175000
+  heat: 200000
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetSmuggler ]
 
@@ -186,7 +189,7 @@
   minutes: 50
   credits: 4
   creditEntity: Telecrystal
-  heat: 155000
+  heat: 180000
   objective: !type:WGContractFence
     count: 2
 
@@ -202,7 +205,7 @@
   minutes: 50
   credits: 3
   creditEntity: Telecrystal
-  heat: 75000
+  heat: 190000
   objective: !type:WGContractSupply
     premium: 0
     goods:
@@ -221,7 +224,7 @@
   minutes: 50
   credits: 4
   creditEntity: Telecrystal
-  heat: 85000
+  heat: 215000
   objective: !type:WGContractRecovery
     item: WGContractFlightRecorder
     count: 2, 2
@@ -245,7 +248,7 @@
   minutes: 50
   credits: 5
   creditEntity: Telecrystal
-  heat: 160000
+  heat: 260000
   objective: !type:WGContractDownload
     duration: 270
     waveInterval: 60
@@ -268,7 +271,7 @@
   minutes: 60
   credits: 6
   creditEntity: Telecrystal
-  heat: 350000
+  heat: 450000
   prize: ClothingBackpackChameleon
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetSmugglerConvoy ]
@@ -285,7 +288,7 @@
   minutes: 60
   credits: 6
   creditEntity: Telecrystal
-  heat: 260000
+  heat: 390000
   objective: !type:WGContractFence
     count: 5
 
@@ -301,7 +304,7 @@
   minutes: 60
   credits: 5
   creditEntity: Telecrystal
-  heat: 230000
+  heat: 330000
   followUp: WGContractHollowVaultKeys
   objective: !type:WGContractDownload
     duration: 330
@@ -325,7 +328,7 @@
   minutes: 60
   credits: 7
   creditEntity: Telecrystal
-  heat: 185000
+  heat: 300000
   weight: 0
   prize: StorageImplanter
   objective: !type:WGContractRecovery
@@ -351,7 +354,7 @@
   minutes: 75
   credits: 11
   creditEntity: Telecrystal
-  heat: 550000
+  heat: 600000
   prize: ChameleonProjector
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetWarlord ]
@@ -368,7 +371,7 @@
   minutes: 75
   credits: 9
   creditEntity: Telecrystal
-  heat: 490000
+  heat: 550000
   prize: ClothingMaskGasVoiceChameleon
   objective: !type:WGContractBounty
     encounters: [ WGContractTargetAce ]
@@ -385,11 +388,15 @@
   minutes: 45
   credits: 3
   creditEntity: Telecrystal
-  heat: 55000
+  heat: 110000
   objective: !type:WGContractSupply
     premium: 0
     goods:
     - entity: CombatMedipen
+      solution: pen
+      reagents:
+        Omnizine: 25
+        TranexamicAcid: 5
       count: 2, 2
 
 - type: wgContract
@@ -404,7 +411,7 @@
   minutes: 45
   credits: 2
   creditEntity: Telecrystal
-  heat: 45000
+  heat: 100000
   objective: !type:WGContractSupply
     premium: 0
     goods:
@@ -423,7 +430,7 @@
   minutes: 50
   credits: 5
   creditEntity: Telecrystal
-  heat: 235000
+  heat: 280000
   objective: !type:WGContractFence
     diversion: true
     count: 1
@@ -440,7 +447,7 @@
   minutes: 40
   credits: 2
   creditEntity: Telecrystal
-  heat: 30000
+  heat: 80000
   objective: !type:WGContractCourier
     handDelivery: true
     package: WGContractParcel

@@ -11,6 +11,7 @@ using Content.Server.Shuttles.Components;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Anomaly;
 using Content.Shared.Anomaly.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Examine;
 using Content.Shared.Ghost;
 using Content.Shared.Light.Components;
@@ -33,6 +34,7 @@ namespace Content.Server._WG.Contracts;
 /// <summary>Rolling, starting, checking and clearing up each kind of objective.</summary>
 public sealed partial class WGContractSystem
 {
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private WGEncounterSchedulerSystem _scheduler = default!;
@@ -274,6 +276,18 @@ public sealed partial class WGContractSystem
 
             if (proto.ID != entity && !_proto.EnumerateParents<EntityPrototype>(proto.ID).Any(parent => parent.ID == entity))
                 return 0;
+
+            if (goods.Reagents is { } required)
+            {
+                if (goods.Solution == null || !_solutions.TryGetSolution(uid, goods.Solution, out _, out var contents))
+                    return 0;
+
+                foreach (var (reagent, amount) in required)
+                {
+                    if (contents.GetTotalPrototypeQuantity(reagent.Id) < amount)
+                        return 0;
+                }
+            }
 
             return TryComp<StackComponent>(uid, out var count) ? count.Count : 1;
         }

@@ -1,5 +1,7 @@
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.Encounters;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Content.Shared.Stacks;
 using Content.Shared.Tag;
 using Robust.Shared.Prototypes;
@@ -321,6 +323,14 @@ public sealed partial class WGContractGoods
 
     [DataField]
     public ProtoId<TagPrototype>? Tag;
+
+    /// <summary>Solution to check for a consumable item on the manifest.</summary>
+    [DataField]
+    public string? Solution;
+
+    /// <summary>Minimum amount of each reagent the item must still contain.</summary>
+    [DataField]
+    public Dictionary<ProtoId<ReagentPrototype>, FixedPoint2>? Reagents;
 
     /// <summary>Any entity with this component, by its registered name, such as AnomalyCore.</summary>
     [DataField]

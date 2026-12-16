@@ -113,9 +113,11 @@ wg-trade-defector-warrant = Sold war goods to {$navy} in wartime.
 
 ## Contraband
 
-wg-trade-contraband-drop = The drop has moved to {$station}. For the next {$minutes} minutes, smuggling crates sell there and nowhere else.
+wg-trade-contraband-drop = The drop has moved to {$station}. For the next {$minutes} minutes, smuggling crates sell there and nowhere else. The buyer throws in an extra TC per crate while Customs is after you and the trail is hot.
 wg-trade-contraband-drop-leak = Customs tip: smugglers are moving their crates through {$station}.
 wg-trade-contraband-tip-goods = smuggling crates
+wg-trade-tip-carrier = Customs traced a shipment of { $goods } sold at { $place } to { INDEFINITE($ship) } { $ship }-class vessel.
+wg-trade-tip-carrier-hot = Customs traced a shipment of { $goods } sold at { $place } to { INDEFINITE($ship) } { $ship }-class vessel. The seller was { $who }.
 
 ## Priority deliveries
 

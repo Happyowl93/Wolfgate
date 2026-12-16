@@ -1,5 +1,7 @@
 # Contracts
 
+The [Underground](../Underground/README.md) partials handle the Filthy Grail ledger, contacts, standing and private objectives. Consumable supply lines can name a solution and minimum reagent quantities. The parcel checks those quantities when packing and at turn-in.
+
 A contract board. Stations post offers on the public board at the crossing of Caelestinus
 Central's plaza; any character, Vagrants included, takes one there, pays its deposit if it has one, and has until its
 deadline. Faction boards on the Halcyon (TSF), Camelot (USSP and the Viper Group), Helios (PDV), the Stellar
@@ -233,6 +235,7 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractHuntWorthEvent.cs`](WGContractHuntWorthEvent.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Api.cs`](WGContractSystem.Api.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Caverns.cs`](WGContractSystem.Caverns.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Contacts.cs`](WGContractSystem.Contacts.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Crew.cs`](WGContractSystem.Crew.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.cs`](WGContractSystem.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.DropPods.cs`](WGContractSystem.DropPods.cs)
@@ -241,13 +244,16 @@ the carrier. The client joins the two through `WGContractInbox`.
 - [`Content.Server/_WG/Contracts/WGContractSystem.Markers.cs`](WGContractSystem.Markers.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Objectives.cs`](WGContractSystem.Objectives.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Operations.cs`](WGContractSystem.Operations.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Opportunities.cs`](WGContractSystem.Opportunities.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Parcels.cs`](WGContractSystem.Parcels.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Persistence.cs`](WGContractSystem.Persistence.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Planets.cs`](WGContractSystem.Planets.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Requirements.cs`](WGContractSystem.Requirements.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Roads.cs`](WGContractSystem.Roads.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.RookStanding.cs`](WGContractSystem.RookStanding.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Stations.cs`](WGContractSystem.Stations.cs)
 - [`Content.Server/_WG/Contracts/WGContractSystem.Ui.cs`](WGContractSystem.Ui.cs)
+- [`Content.Server/_WG/Contracts/WGContractSystem.Underground.cs`](WGContractSystem.Underground.cs)
 
 ### Shared
 

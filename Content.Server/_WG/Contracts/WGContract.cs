@@ -53,7 +53,10 @@ public sealed class WGContract
     public HashSet<WGContractHolder>? Signatures;
 
     /// <summary>Freight already credited against the contract.</summary>
-    public readonly HashSet<EntityUid> Fenced = new();
+    public readonly Dictionary<EntityUid, WGContractHolder> Fenced = new();
+
+    /// <summary>Signers who took this job while hot and wanted by Customs.</summary>
+    public HashSet<WGContractHolder>? WantedSigners;
 
     /// <summary>The original freight crates eligible for a diversion, never owned by the contract.</summary>
     public HashSet<EntityUid>? Shipment;
