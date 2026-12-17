@@ -2,23 +2,31 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Pair;
-using Content.Server._WG.Liquids;
+using Content.Server.Atmos.Components;
 using Content.Server.Fluids.Components;
 using Content.Server.Fluids.EntitySystems;
-using Content.Shared._WG.Liquids;
-using Content.Shared.Chemistry;
+using Content.Server._WG.BloodTrail;
+using Content.Server._WG.Liquids;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
+using Content.Shared.Chemistry;
 using Content.Shared.Damage;
-using Content.Shared.Gravity;
 using Content.Shared.Examine;
+using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
-using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Item.ItemToggle;
+using Content.Shared.Movement.Components;
+using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Melee.Events;
+using Content.Shared._WG.Liquids;
+using Content.Shared._WG.Wolfmed.Wounds;
+using Content.Shared._WG.Xenonids.Projectile.Spit.Charge;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -31,6 +39,243 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestFixture]
 public sealed class SplashTest
 {
+    [Test]
+    public async Task FluoroSprayBurnsOnlyWhileInContact()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var em = server.EntMan;
+        var solutions = server.System<SharedSolutionContainerSystem>();
+        var reactive = server.System<ReactiveSystem>();
+        var inventory = server.System<InventorySystem>();
+        EntityCoordinates Pos(int x) => maps.GridTileToLocal(grid, grid.Comp, new Vector2i(x, 0));
+        float Burn(EntityUid mob) => em.GetComponent<DamageableComponent>(mob).Damage.DamageDict.GetValueOrDefault("Caustic").Float();
+        EntityUid victim = default, rinsed = default, protectedMob = default, removed = default, coat = default;
+        EntityUid stained = default;
+        WGStain original = default;
+        float hit = 0, afterRinse = 0, afterRemoval = 0;
+        await server.WaitAssertion(() =>
+        {
+            for (var x = 0; x < 8; x++)
+                maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles["FloorSteel"].TileId));
+            var user = em.SpawnAttachedTo("MobHuman", Pos(0));
+            victim = em.SpawnAttachedTo("MobHuman", Pos(2));
+            em.RemoveComponent<BarotraumaComponent>(victim);
+            var bottle = em.SpawnAttachedTo("SprayBottle", Pos(0));
+            Assert.That(solutions.TryGetSolution(bottle, "spray", out var sol, out _));
+            solutions.TryAddSolution(sol!.Value, new Solution("FluorosulfuricAcid", 10));
+            server.System<SpraySystem>().Spray((bottle, em.GetComponent<SprayComponent>(bottle)), user,
+                server.System<SharedTransformSystem>().ToMapCoordinates(Pos(3)));
+            hit = Burn(victim);
+            Assert.That(hit, Is.Positive);
+            Assert.That(em.GetComponent<WGAcidFilmComponent>(victim).Remaining.Float(), Is.EqualTo(5f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(victim).Visible.Finish, Is.EqualTo(WGFinish.Acid));
+            var examine = new ExaminedEvent(new FormattedMessage(), victim, user, true, false);
+            em.EventBus.RaiseLocalEvent(victim, examine);
+            Assert.That(examine.GetTotalMessage().ToString(), Does.Contain("Acid is bubbling"));
+
+            rinsed = em.SpawnAttachedTo("MobHuman", Pos(4));
+            removed = em.SpawnAttachedTo("MobHuman", Pos(5));
+            protectedMob = em.SpawnAttachedTo("MobHuman", Pos(6));
+            coat = em.SpawnAttachedTo("ClothingOuterCoatLab", Pos(5));
+            var suit = em.SpawnAttachedTo("ClothingOuterEVASuitJanitor", Pos(6));
+            Assert.That(inventory.TryEquip(removed, coat, "outerClothing", silent: true, force: true));
+            Assert.That(inventory.TryEquip(protectedMob, suit, "outerClothing", silent: true, force: true));
+            foreach (var target in new[] { rinsed, removed, protectedMob })
+                reactive.DoEntityReaction(target, new Solution("FluorosulfuricAcid", 5), ReactionMethod.Touch);
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(coat));
+            Assert.That(inventory.TryUnequip(removed, "outerClothing", silent: true, force: true));
+            afterRemoval = Burn(removed);
+            reactive.DoEntityReaction(rinsed, new Solution("Water", 10), ReactionMethod.Touch);
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(rinsed), Is.False);
+            afterRinse = Burn(rinsed);
+
+            stained = em.SpawnAttachedTo("ClothingOuterCoatLab", Pos(7));
+            server.System<WGCoatingSystem>().Stain(stained, Color.Red, WGFinish.Blood, 0.6f);
+            original = em.GetComponent<WGCoatingComponent>(stained).Visible;
+            for (var i = 0; i < 3; i++)
+                reactive.DoEntityReaction(stained, new Solution("SulfuricAcid", 10), ReactionMethod.Touch);
+            Assert.That(em.GetComponent<WGAcidFilmComponent>(stained).Remaining.Float(), Is.EqualTo(20f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(stained).Visible.Finish, Is.EqualTo(WGFinish.Acid));
+        });
+
+        await pair.RunSeconds(3);
+        float first = 0f;
+        await server.WaitAssertion(() =>
+        {
+            first = Burn(victim);
+            TestContext.Out.WriteLine($"Caustic damage on contact {hit}, after first pulse {first}");
+            Assert.That(first, Is.GreaterThan(hit));
+            Assert.That(em.GetComponent<WGAcidFilmComponent>(victim).Ticks, Is.EqualTo(3));
+        });
+        await pair.RunSeconds(6);
+        float final = 0f;
+        await server.WaitAssertion(() =>
+        {
+            final = Burn(victim);
+            TestContext.Out.WriteLine($"Caustic damage after expiry {final}");
+            Assert.That(final, Is.GreaterThan(first));
+            Assert.That(final, Is.EqualTo(8f).Within(0.1f));
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(victim), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(victim), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(coat), Is.False);
+            Assert.That(Burn(removed), Is.LessThanOrEqualTo(afterRemoval));
+            Assert.That(Burn(rinsed), Is.LessThanOrEqualTo(afterRinse));
+            Assert.That(Burn(protectedMob), Is.Zero);
+            Assert.That(em.GetComponent<WGCoatingComponent>(stained).Visible, Is.EqualTo(original));
+        });
+        await pair.RunSeconds(3);
+        await server.WaitAssertion(() => Assert.That(Burn(victim), Is.LessThanOrEqualTo(final)));
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ConcentratedAcidAndSusceptibleMaterials()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        EntityUid wall = default, reinforced = default, patient = default, weak = default;
+        float Damage(EntityUid uid) => em.GetComponent<DamageableComponent>(uid).Damage.DamageDict
+            .GetValueOrDefault(uid == patient || uid == weak ? "Caustic" : "Structural").Float();
+        void Touch(EntityUid uid, string reagent, int units) =>
+            server.System<ReactiveSystem>().DoEntityReaction(uid, new Solution(reagent, units), ReactionMethod.Touch);
+        bool Burning()
+        {
+            foreach (var (part, _) in server.System<SharedBodySystem>().GetBodyChildren(patient))
+            {
+                if (em.HasComponent<WolfmedChemicalBurnComponent>(part))
+                    return true;
+            }
+            return false;
+        }
+        await server.WaitAssertion(() =>
+        {
+            EntityUid Spawn(string id, int x)
+            {
+                var cell = new Vector2i(x, 0);
+                maps.SetTile(grid, cell, new Tile(tiles["FloorSteel"].TileId));
+                return em.SpawnAttachedTo(id, maps.GridTileToLocal(grid, grid.Comp, cell));
+            }
+            wall = Spawn("WallSolid", 0);
+            reinforced = Spawn("WallReinforced", 1);
+            patient = Spawn("MobHuman", 2);
+            weak = Spawn("MobHuman", 3);
+            em.RemoveComponent<BarotraumaComponent>(patient);
+            em.RemoveComponent<BarotraumaComponent>(weak);
+            foreach (var uid in new[] { wall, reinforced, patient })
+                Touch(uid, "PolytrinicAcid", 5);
+            Touch(weak, "SulfuricAcid", 5);
+            Assert.That(Burning(), Is.False);
+        });
+        await pair.RunSeconds(9);
+        await server.WaitAssertion(() =>
+        {
+            TestContext.Out.WriteLine($"Polytrinic {Damage(patient)}, sulfuric {Damage(weak)}, steel {Damage(wall)}");
+            Assert.That(Damage(wall), Is.Positive);
+            Assert.That(Damage(reinforced), Is.Zero);
+            Assert.That(Damage(weak), Is.EqualTo(4).Within(0.15));
+            Assert.That(Damage(patient), Is.EqualTo(14).Within(0.15));
+            Assert.That(Burning(), Is.True);
+            Touch(patient, "Water", 10);
+            Assert.That(Burning(), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ResidueFollowsShoesAndWashesOff()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var inventory = server.System<InventorySystem>();
+        await server.WaitAssertion(() =>
+        {
+            var mob = em.SpawnEntity("MobHuman", map.GridCoords);
+            var tool = em.SpawnEntity("Crowbar", map.GridCoords);
+            var coats = server.System<WGCoatingSystem>();
+            coats.Stain(tool, Color.Red, WGFinish.Blood, 0.8f);
+            Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(mob, tool));
+            Assert.That(em.GetComponent<WGCoatingComponent>(tool).Own.Coverage, Is.EqualTo(0.6f).Within(0.001f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(mob).Own.Coverage, Is.EqualTo(0.2f).Within(0.001f));
+            coats.Wash(mob);
+            var shoe = em.SpawnEntity("ClothingShoesColorBlack", map.GridCoords);
+            void Touch(string reagent) => server.System<ReactiveSystem>().DoEntityReaction(mob,
+                new Solution(reagent, 5), ReactionMethod.Touch);
+            Assert.That(inventory.TryEquip(mob, shoe, "shoes", silent: true, force: true));
+            var move = em.GetComponent<MovementSpeedModifierComponent>(mob);
+            var friction = move.Friction;
+            var speed = move.WalkSpeedModifier;
+            Touch("SpaceLube");
+            Assert.That(move.Friction, Is.LessThan(friction));
+            Assert.That(em.HasComponent<WGFootingComponent>(shoe));
+            Assert.That(inventory.TryUnequip(mob, "shoes", silent: true, force: true));
+            Assert.That(move.Friction, Is.EqualTo(friction).Within(0.01));
+            Assert.That(inventory.TryEquip(mob, shoe, "shoes", silent: true, force: true));
+            Assert.That(move.Friction, Is.LessThan(friction));
+            Touch("SpaceCleaner");
+            Assert.That(move.Friction, Is.EqualTo(friction).Within(0.01));
+            Touch("SpaceGlue");
+            Assert.That(move.WalkSpeedModifier, Is.LessThan(speed));
+            Touch("Water");
+            Assert.That(move.WalkSpeedModifier, Is.EqualTo(speed).Within(0.01));
+            Touch("Blood");
+            Assert.That(em.GetComponent<FootPrintsComponent>(mob).PrintsColor.A, Is.Positive);
+            Assert.That(em.GetComponent<WGCoatingComponent>(shoe).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            Touch("SpaceCleaner");
+            Assert.That(em.GetComponent<FootPrintsComponent>(mob).PrintsColor.A, Is.Zero);
+            Touch("CapsaicinOil");
+            Assert.That(em.HasComponent<WGStingingEyesComponent>(mob));
+            Touch("Water");
+            Assert.That(em.HasComponent<WGStingingEyesComponent>(mob), Is.False);
+            var fire = em.GetComponent<FlammableComponent>(mob);
+            var before = fire.FireStacks;
+            Touch("Napalm");
+            Assert.That(fire.FireStacks - before, Is.EqualTo(2).Within(0.01), "Native fuel must apply once.");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task SpitAndIgnition()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var map = await pair.CreateTestMap();
+        var em = server.EntMan;
+        await server.WaitAssertion(() =>
+        {
+            var wall = em.SpawnEntity("WallSolid", map.GridCoords);
+            var shot = em.SpawnEntity("XenoSpitProjectile", map.GridCoords);
+            var hit = new ProjectileHitEvent(new DamageSpecifier(), wall);
+            em.EventBus.RaiseLocalEvent(shot, ref hit);
+            Assert.That(em.GetComponent<WGCoatingComponent>(wall).Visible.Finish, Is.EqualTo(WGFinish.Spatter));
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(wall), Is.False);
+            var mob = em.SpawnEntity("MobHuman", map.GridCoords);
+            em.EnsureComponent<UserAcidedComponent>(mob);
+            server.System<WGCoatingSystem>().Wash(mob);
+            Assert.That(em.GetComponent<WGCoatingComponent>(mob).Visible.Finish, Is.EqualTo(WGFinish.Acid));
+            Assert.That(em.HasComponent<WGAcidFilmComponent>(mob), Is.False);
+            em.RemoveComponent<UserAcidedComponent>(mob);
+            Assert.That(em.HasComponent<WGCoatingComponent>(mob), Is.False);
+
+            server.System<ReactiveSystem>().DoEntityReaction(wall, new Solution("Thermite", 5), ReactionMethod.Touch);
+            var damage = server.System<DamageableSystem>();
+            damage.TryChangeDamage(wall, new DamageSpecifier { DamageDict = { ["Heat"] = 5 } });
+            Assert.That(em.GetComponent<DamageableComponent>(wall).TotalDamage.Float(), Is.GreaterThan(5f));
+            Assert.That(em.HasComponent<WGCoatingComponent>(wall), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task SprayAndImpact()
     {
@@ -110,12 +355,15 @@ public sealed class SplashTest
             Assert.That(puddles.CurrentVolume(merged).Float(), Is.EqualTo(prior + 5f).Within(0.01f));
             Assert.That(splash.FilmVolume(grid, at).Float(), Is.Zero);
 
-            em.SpawnAttachedTo("WallSolid", Pos(2, 1));
+            var wall = em.SpawnAttachedTo("WallSolid", Pos(2, 1));
             var protectedMob = em.SpawnAttachedTo("MobHuman", Pos(3, 1));
             Fire(1, "SprayBottleWater");
             Assert.That(em.HasComponent<WGCoatingComponent>(protectedMob), Is.False);
             Assert.That(puddles.TryGetPuddle(TileAt(1, 1), out var puddle), Is.True);
-            Assert.That(puddles.CurrentVolume(puddle).Float(), Is.EqualTo(10f));
+            Assert.That(puddles.CurrentVolume(puddle).Float(), Is.EqualTo(7.5f));
+            var face = em.GetComponent<WGCoatingComponent>(wall).Visible;
+            Assert.That(face.Face.X, Is.LessThan(-0.9f));
+            Assert.That(face.Finish, Is.EqualTo(WGFinish.Water));
 
             puddles.TrySpillAt(TileAt(1, 5), new Solution("Water", 1), out _, false);
             Fire(5, "SprayBottleWater");
@@ -208,6 +456,8 @@ public sealed class SplashTest
         await server.WaitAssertion(() =>
         {
             wearer = em.SpawnAttachedTo("MobHuman", pos);
+            // Vacuum injuries can splash fresh blood onto the coat during the drying interval.
+            em.RemoveComponent<BarotraumaComponent>(wearer);
             coat = em.SpawnAttachedTo("ClothingOuterCoatLab", pos);
             Assert.That(server.System<InventorySystem>().TryEquip(wearer, coat, "outerClothing", silent: true, force: true));
             var hands = server.System<SharedHandsSystem>();
@@ -244,6 +494,8 @@ public sealed class SplashTest
         await pair.RunSeconds(12);
         await server.WaitAssertion(() =>
         {
+            if (em.TryGetComponent<WGCoatingComponent>(coat, out var residue))
+                TestContext.Out.WriteLine($"Garment {residue.Visible} own {residue.Own}, at {server.Timing.CurTime}");
             Assert.That(em.HasComponent<WGCoatingComponent>(coat), Is.False);
             Assert.That(em.HasComponent<WGCoatingComponent>(wearer), Is.False);
         });

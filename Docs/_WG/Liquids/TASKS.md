@@ -123,6 +123,10 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Show the mixture on clothing, bodies and vehicles. Keep Wolfmed decals and timed acid removal.
 - [x] Test dose conservation, walls, entity creation, garment swaps and washing.
 - [x] Show stained inventory icons, expose nearby stains on examine and support self-sprays.
+- [x] Tie acid bubbles and follow-up contact burns to a single washable exposure on each surface.
+- [x] Catch directional splashes on solid faces and coat loose items without spawning droplets.
+- [x] Tune sustained acid burns, Wolfmed exposure, clothing wear and xenonid corrosion visuals.
+- [x] Connect fuels, incendiaries, footwear, blood transfer, irritants and cleaning to surface contact.
 - [ ] Playtest the coating on different body sizes, a moving mech and a diver with a shield.
       Check droplet placement on a rotating grid and the transition from wet to dry blood.
 

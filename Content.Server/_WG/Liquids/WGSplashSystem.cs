@@ -131,6 +131,8 @@ public sealed partial class WGSplashSystem : EntitySystem
         public readonly Dictionary<Vector2i, int> Cells = new();
         public readonly HashSet<Vector2i> Traversed = new();
         public readonly HashSet<Vector2i> Blocked = new();
+        public readonly Dictionary<Vector2i, int> Impacts = new();
+        public int Rays;
         public readonly HashSet<EntityUid> Nearby = new();
         public readonly List<EntityUid> Targets = new();
         public readonly List<Vector2> Ends = new();
@@ -203,6 +205,7 @@ public sealed partial class WGSplashSystem : EntitySystem
     /// <summary>Stop at closed corners as well as solid tiles. Count the last reachable tile as runoff.</summary>
     private Vector2i Trace(Entity<MapGridComponent> grid, Burst burst, Vector2 origin, Vector2 offset, bool mist, int weight)
     {
+        burst.Wall = null;
         var cell = origin.Floored();
         var end = origin;
         var steps = (int) MathF.Ceiling(offset.Length() * 8);
@@ -226,6 +229,9 @@ public sealed partial class WGSplashSystem : EntitySystem
         }
         if (weight > 0)
         {
+            burst.Rays += weight;
+            if (burst.Wall is { } wall)
+                burst.Impacts[wall] = burst.Impacts.GetValueOrDefault(wall) + weight;
             Add(burst, cell, weight);
             burst.Ends.Add(end * grid.Comp.TileSize);
         }
@@ -235,7 +241,10 @@ public sealed partial class WGSplashSystem : EntitySystem
     private bool Open(Entity<MapGridComponent> grid, Burst burst, Vector2i at, bool corner = false)
     {
         if (burst.Blocked.Contains(at))
+        {
+            burst.Wall = at;
             return false;
+        }
         if (burst.Traversed.Contains(at))
             return true;
         if (!_map.TryGetTileRef(grid, grid.Comp, at, out var tile) || tile.Tile.IsEmpty || _turf.IsSpace(tile))
@@ -309,6 +318,27 @@ public sealed partial class WGSplashSystem : EntitySystem
                 if (share <= 0 || TerminatingOrDeleted(target))
                     continue;
                 Contact(user, target, liquid.SplitSolution(share));
+            }
+        }
+
+        // Each blocking cell receives at most a quarter of its rays' remaining share.
+        var budget = liquid.Volume.Value;
+        foreach (var (cell, weight) in burst.Impacts)
+        {
+            var dose = FixedPoint2.FromCents((int) ((long) budget * weight / (4 * burst.Rays)));
+            if (dose <= 0)
+                continue;
+            foreach (var uid in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
+            {
+                if (!TryComp<PhysicsComponent>(uid, out var body) || !body.CanCollide ||
+                    (body.CollisionLayer & (int) CollisionGroup.Impassable) == 0 || !_coats.CanCoat(uid))
+                    continue;
+
+                var side = start - ((Vector2) cell + new Vector2(0.5f));
+                Contact(user, uid, liquid.SplitSolution(dose));
+                if (!TerminatingOrDeleted(uid) && side.LengthSquared() > 0.001f)
+                    _coats.Face(uid, side.Normalized());
+                break;
             }
         }
 

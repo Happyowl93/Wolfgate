@@ -17,6 +17,7 @@ namespace Content.Server._WG.BloodTrail;
 public sealed partial class PuddleFootPrintsSystem : EntitySystem
 {
     [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private Content.Server._WG.Liquids.WGCoatingSystem _coats = default!;
     [Dependency] private FootPrintsSystem _footPrints = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
 
@@ -57,6 +58,6 @@ public sealed partial class PuddleFootPrintsSystem : EntitySystem
 
         var taken = FixedPoint2.Min(solution.Volume, StainDrain);
         _footPrints.Stain(other, color.WithAlpha(color.A * (taken / StainDrain).Float()));
-        _solutions.SplitSolution(soln.Value, taken);
+        _coats.TrackSoles(other, _solutions.SplitSolution(soln.Value, taken));
     }
 }

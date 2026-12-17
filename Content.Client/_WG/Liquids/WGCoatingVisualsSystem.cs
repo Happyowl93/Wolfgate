@@ -1,6 +1,6 @@
 using Content.Client._WG.EnergyShield;
 using Content.Shared._WG.Liquids;
-using Content.Shared.Clothing.Components;
+using Content.Shared.Item;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Prototypes;
@@ -86,6 +86,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
             _placement.PlaceSpriteDefault((uid, sprite), shader);
             var stain = comp.Visible;
             shader.SetParameter("tint", stain.Tint);
+            shader.SetParameter("face", stain.Face);
             shader.SetParameter("coverage", stain.Coverage);
             shader.SetParameter("seed", stain.Seed);
             shader.SetParameter("finish", (float) stain.Finish);
@@ -103,15 +104,18 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
 
     private void SetWetness(WGStain stain, ShaderInstance shader)
     {
-        var left = (float) (stain.WetUntil - _time.CurTime).TotalSeconds;
-        shader.SetParameter("wet", Math.Clamp(left / 7f, 0f, 1f));
+        var left = stain.WetUntil == TimeSpan.MaxValue
+            ? 2f + (float) (60 - _time.CurTime.TotalSeconds % 60)
+            : (float) (stain.WetUntil - _time.CurTime).TotalSeconds;
+        var fade = stain.Finish == WGFinish.Acid ? 1f : 7f;
+        shader.SetParameter("wet", Math.Clamp(left / fade, 0f, 1f));
         shader.SetParameter("phase", Math.Max(0f, left));
     }
 
     /// <summary>GUI draws skip world shader events. Supply only the stain for the immediate icon draw.</summary>
     public IReadOnlyList<SpriteComponent.PostShaderEntry>? InventoryPass(EntityUid uid)
     {
-        if (!_instances.TryGetValue(uid, out var shader) || !HasComp<ClothingComponent>(uid) ||
+        if (!_instances.TryGetValue(uid, out var shader) || !HasComp<ItemComponent>(uid) ||
             !TryComp<WGCoatingComponent>(uid, out var coat) || !TryComp<SpriteComponent>(uid, out var sprite))
             return null;
 

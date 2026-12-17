@@ -15,17 +15,35 @@ liquid snapshots sent to clients.
 
 Spray a bottle or extinguisher toward a target, swing an open bucket with a wide attack,
 or throw a spillable container. A direct click keeps the usual small contact dose. On a
-grid, walls stop the spray. Liquid left after contact can clean tiles, enter a pool, mix
+grid, the first solid face stops each ray and catches a quarter of its remaining dose.
+Liquid left after contact can clean tiles, enter a pool, mix
 with a sea patch or collect on the floor. In space, sprayers keep their vapor projectiles.
 
 Blood, oil, acid and other mixtures leave a tinted coating on the outer garment, exposed
-body or chassis. The mark appears on the inventory icon and stays with the garment
+body, loose item, chassis or fixture. The mark appears on the inventory icon and stays with the garment
 when you remove it. Examine the wearer or the garment up close to see dampness
 and dried stains. Antiseptic leaves a faint sheen that evaporates in nine seconds.
 
 Click yourself with a spray bottle or use it in hand to apply one dose. Use space
 cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
 A charged xenonid hit still needs the timed wipe to stop corrosion.
+
+A bubbling acid splash can burn every two seconds for up to eight seconds. Wash
+the affected surface or take off the garment to stop exposure. The coating follows
+the garment, so putting it back on too soon can expose the wearer again. Wolfmed
+takes over once sustained damage causes a deep chemical burn. Rinse the patient to
+remove wound residue. Frayed clothing passes up to 25% more residual damage.
+
+Oil and space lube reduce traction. Space glue slows walking and running. Remove
+or clean the affected shoes. BloodTrail uses the same puddle sample to stain shoes
+and make footprints. Picking up a wet bloody or oily item transfers a smear to
+gloves or exposed clothing. Capsaicin briefly blurs unprotected eyes.
+Fuel and napalm use ordinary fire stacks. Heat ignites wet incendiary residue on
+susceptible equipment and fixtures. Wash the surface before applying heat.
+
+Xenonid spit leaves green splatter and short-lived visual runoff. Sustained
+bubbling follows the xenonid ability, including its original wipe and expiry.
+It never produces harvestable acid or an additional chemical damage loop.
 
 - Use `WGSplashSystem.TryFan` for a directed dose and `PuddleSystem.TrySplashSpillAt`
   for a released mixture. Each target receives one touch share. The remaining shares run
@@ -34,7 +52,18 @@ A charged xenonid hit still needs the timed wipe to stop corrosion.
 - `ReactiveSystem.DoEntityReaction` publishes one surface contact per touch mixture.
   `WGCoatingSystem` stores a single blended stain. For cosmetic splatter, use `Stain`
   directly as Wolfmed does. This leaves blood loss, floor decals and damage with their
-  existing systems. A coating holds no reagent.
+  existing systems. A coating holds no transferable reagent.
+- The most abundant reagent with a quantity-scaled, caustic-only `Acidic` touch
+  effect supplies the active film. At most 20 units remain on a surface. Four
+  increasingly strong pulses each deal up to four damage before resistances.
+  A 5u contact with pure sulfuric, fluorosulfuric or polytrinic acid deals about
+  4, 8 or 14 total caustic damage on unprotected skin. Washing reduces the dose. Each
+  pulse checks the wearer's reactive groups and decontamination protection and
+  skips anyone with active Wolfmed chemical residue. The original touch still
+  runs once, including effects such as emotes. No acid entity is spawned.
+- Tune finishes, residual damage, traction, speed, fuel and incendiary heat in
+  `Resources/Prototypes/_WG/Liquids/coatings.yml`. Only structural IDs in
+  `susceptible` take coating damage. Reinforced hulls are deliberately omitted.
 - The server keeps up to 512 small water or cleaner deposits for 12 seconds.
   A new puddle takes up any remaining film. Clients draw up to 64 recent bursts and
   apply the coating to the sprite before water refraction. Droplets have no entities.
@@ -181,7 +210,10 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.Acid.cs`](WGCoatingSystem.Acid.cs)
 - [`Content.Server/_WG/Liquids/WGCoatingSystem.cs`](WGCoatingSystem.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.Residue.cs`](WGCoatingSystem.Residue.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.Spit.cs`](WGCoatingSystem.Spit.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.cs`](WGFloodSystem.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.Hulls.cs`](WGFloodSystem.Hulls.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
@@ -202,9 +234,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/_WG/Liquids/WGBasinLevel.cs`](../../../Content.Shared/_WG/Liquids/WGBasinLevel.cs)
 - [`Content.Shared/_WG/Liquids/WGCoatingComponent.cs`](../../../Content.Shared/_WG/Liquids/WGCoatingComponent.cs)
 - [`Content.Shared/_WG/Liquids/WGCutIceEvent.cs`](../../../Content.Shared/_WG/Liquids/WGCutIceEvent.cs)
+- [`Content.Shared/_WG/Liquids/WGFootingSystem.cs`](../../../Content.Shared/_WG/Liquids/WGFootingSystem.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidChunks.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidChunks.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidSystem.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidSystem.cs)
 - [`Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs`](../../../Content.Shared/_WG/Liquids/WGPlanetSurfacePrototype.Ocean.cs)
+- [`Content.Shared/_WG/Liquids/WGSurfaceChemistryPrototype.cs`](../../../Content.Shared/_WG/Liquids/WGSurfaceChemistryPrototype.cs)
 - [`Content.Shared/_WG/Liquids/WGSwimming.cs`](../../../Content.Shared/_WG/Liquids/WGSwimming.cs)
 
 ### Client
@@ -237,6 +271,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/_WG/Liquids/basin.yml`](../../../Resources/Prototypes/_WG/Liquids/basin.yml)
 - [`Resources/Prototypes/_WG/Liquids/bilge.yml`](../../../Resources/Prototypes/_WG/Liquids/bilge.yml)
 - [`Resources/Prototypes/_WG/Liquids/coating.yml`](../../../Resources/Prototypes/_WG/Liquids/coating.yml)
+- [`Resources/Prototypes/_WG/Liquids/coatings.yml`](../../../Resources/Prototypes/_WG/Liquids/coatings.yml)
 - [`Resources/Prototypes/_WG/Liquids/guidebook.yml`](../../../Resources/Prototypes/_WG/Liquids/guidebook.yml)
 - [`Resources/Prototypes/_WG/Liquids/marine.yml`](../../../Resources/Prototypes/_WG/Liquids/marine.yml)
 - [`Resources/Prototypes/_WG/Liquids/neris.yml`](../../../Resources/Prototypes/_WG/Liquids/neris.yml)

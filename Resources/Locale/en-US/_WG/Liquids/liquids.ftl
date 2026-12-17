@@ -52,5 +52,7 @@ wg-coating-alcohol = alcohol
 wg-coating-water = water
 wg-coating-blood = blood
 wg-coating-oil = oil
-wg-coating-acid = acid
+wg-coating-spit = green spit
+wg-coating-bubbling = [color=orange]Acid is bubbling on { OBJECT($target) }.[/color]
 wg-coating-unknown = an unfamiliar liquid
+wg-coating-etched = Acid has eaten into the fabric. It offers less protection against further splashes.

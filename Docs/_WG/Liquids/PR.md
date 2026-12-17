@@ -5,7 +5,8 @@ Generated lakes, seas and the seabed use terrain. A connected pool owns one solu
 filled. The client draws water and wakes. The server sends nearby players only the changed
 chunks for pools, spills and flooding. Standard sprays, bucket swings and impacts share
 one dose between targets and surfaces. Blood and chemicals stain the exposed garment,
-body or chassis. The client draws droplets and stains.
+body, equipment or fixtures. The client draws droplets and stains. Surface profiles
+control corrosion and grip. Xenonid attacks keep their existing damage and wipes.
 
 ## Why / Balance
 
@@ -92,6 +93,10 @@ There is no general vertical flow solver or continuous pressure simulation.
 **Changelog**
 
 :cl:
+- tweak: Acid can eat into clothing and cause deep chemical burns. Rinse promptly or remove the affected clothing.
+- add: Sprays coat walls, windows, doors and loose items. Xenonid acid bubbles until it is removed.
+- add: Oily shoes lose grip and glue slows you down. Wet blood and oil can rub off on gloves.
+- add: Heat can ignite fuel and thermite on susceptible surfaces. Capsaicin irritates unprotected eyes.
 - add: Swing an open bucket to splash nearby targets. Sprays and spills now reach pools.
 - add: Blood and chemicals stain clothing, bodies and mechs. Examine a stain up close or check your inventory.
 - tweak: Click yourself with a spray bottle or use it in hand to spray yourself. Space cleaner removes stains.

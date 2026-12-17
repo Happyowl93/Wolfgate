@@ -15,11 +15,12 @@ public enum WGFinish : byte
     Acid,
     Oil,
     Alcohol,
+    Spatter,
 }
 
 /// <summary>One bounded, cosmetic stain on the exposed surface. Never a source of reagent.</summary>
 [Serializable, NetSerializable]
-public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil);
+public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil, Vector2 Face = default);
 
 /// <summary>Visible stain on a body, the garment worn over it, or a machine.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
@@ -30,6 +31,9 @@ public sealed partial class WGCoatingComponent : Component
 
     /// <summary>Dominant reagent, retained on the server for close examination.</summary>
     public string? Reagent;
+
+    /// <summary>Unspent ignition heat from a real dose, independent of blended visual coverage.</summary>
+    public float IgnitionHeat;
 
     /// <summary>What observers see, including a worn outer layer.</summary>
     [DataField, AutoNetworkedField] public WGStain Visible;

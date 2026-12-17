@@ -45,6 +45,7 @@
   name: spit
   categories: [ HideSpawnMenu ]
   components:
+  - type: WGSpitSplash
   - type: Sprite
     sprite: _WG/Xenonids/Objects/Xeno/xeno_projectiles.rsi
     layers:
