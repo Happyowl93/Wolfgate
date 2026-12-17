@@ -98,6 +98,7 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   mooring. Keep wakes and surface motion client-side.
 - [x] Connect the surface to the underwater CE level. Stream exploration areas, dim the seabed and
   check pressure, dry interiors and a return trip to the surface.
+- [x] Derive the seabed from the surface biome and mirror water brush changes on natural floors.
 - [x] Add localized interaction text, examination feedback, guidebook instructions and admin inspection of
   depth, mixture, active chunks and queued work.
 
@@ -116,11 +117,11 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 
 ## Local results
 
-The seven level-solver tests passed in the original run. The immersion build
-passed all 83 focused integration cases, including planet and cavern ambience. The last
-prototype change passed the Release YAML linter, which reported
-`No errors found in 136801 ms`. The real client and headless server
-smoke tests are described in [the measurements](BENCHMARKS.md). The five marine layouts
+The seven level-solver tests passed in the original run. The automatic seabed build
+passed all 83 focused integration cases, including repainting above custom terrain and
+planet and cavern ambience. The Release YAML linter reported `No errors found in 146421 ms`.
+The real client and headless server smoke tests are described in
+[the measurements](BENCHMARKS.md). The five marine layouts
 passed map lint. Their open decks, manual fixtures and lack of conventional utilities
 produced warnings. Check the air supply in the bathyscaphe before a long dive.
 

@@ -23,7 +23,7 @@
   id: WGSurfaceNeris
   planetType: WGPlanetNeris
   ground: WGNerisSurface
-  seabed: WGNerisSeabed
+  automaticSeabed: true
   landingIsland: 32
   seed: 20260913
   radius: 256
@@ -99,23 +99,8 @@
 
 - type: biomeTemplate
   id: WGBenthic
+  # The planet network replaces this fallback with the surface's tile layers.
   layers:
   - !type:BiomeTileLayer
-    tile: WGTrenchBed
-    threshold: -1
-  - !type:BiomeTileLayer
-    tile: WGChannelBed
-    threshold: -0.5
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
-  - !type:BiomeTileLayer
-    tile: WGReefBed
-    threshold: 0.47
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
-  - !type:BiomeTileLayer
-    tile: WGSandBed
-    threshold: 0.59
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
-  - !type:BiomeTileLayer
     tile: WGIslandBase
-    threshold: 0.7
-    noise: { seed: 71, noiseType: OpenSimplex2, frequency: 0.012 }
+    threshold: -1

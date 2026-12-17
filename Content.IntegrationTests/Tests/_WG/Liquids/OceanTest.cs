@@ -261,6 +261,22 @@ public sealed class OceanTest
                 var water = server.System<WGLiquidSystem>();
                 var lower = em.GetComponent<BiomeComponent>(below);
                 var turf = server.System<TurfSystem>();
+                // Repaint an existing tile before the corresponding seabed chunk streams in.
+                var bedGrid = em.GetComponent<MapGridComponent>(below);
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                var brush = new Vector2i(1, 1);
+                maps.SetTile(ground, grid, brush, new Tile(tiles["WGSeaReef"].TileId, variant: 5));
+                biomes.WgLoadSeabedTile((below, lower, bedGrid), brush);
+                Tile Bottom() => maps.GetTileRef(below, bedGrid, brush).Tile;
+                Assert.That(Bottom(), Is.EqualTo(new Tile(tiles["WGReefBed"].TileId, variant: 5)));
+                maps.SetTile(ground, grid, brush, new Tile(tiles["WGSeaTrench"].TileId));
+                Assert.That(Bottom().TypeId, Is.EqualTo(tiles["WGTrenchBed"].TileId));
+                maps.SetTile(ground, grid, brush, new Tile(tiles["WGBeachSand"].TileId));
+                Assert.That(Bottom().TypeId, Is.EqualTo(tiles["WGIslandBase"].TileId));
+                maps.SetTile(below, bedGrid, brush, new Tile(tiles["FloorSteel"].TileId));
+                maps.SetTile(ground, grid, brush, new Tile(tiles["WGSea"].TileId));
+                Assert.That(Bottom().TypeId, Is.EqualTo(tiles["FloorSteel"].TileId));
+
                 var radar = em.GetComponent<WGOrbitLayerComponent>(layers[^1]);
                 biomes.TryGetBiomeTile(Vector2i.Zero, radar.RadarLayers, radar.RadarSeed,
                     (Entity<MapGridComponent>?) null, out var centre);

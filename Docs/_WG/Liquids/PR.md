@@ -67,7 +67,10 @@ The five layout renders use art already in the game.
    and fish scatter as you approach. Check that the cabin stays clear on a dry deck.
 5. Toss a tool into a dark channel, then dive to retrieve it. Drop another in the
    shallows and check you can pick it up while wading. Repeat on the pontoon.
-6. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
+6. Paint `WGSeaReef` over existing Neris terrain. Check for `WGReefBed` directly below.
+   Paint `WGSeaTrench` in the same spot and check for `WGTrenchBed`. Place a steel floor
+   below and confirm that changing the water above it leaves the steel in place.
+7. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
    Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
 
 ## Breaking changes

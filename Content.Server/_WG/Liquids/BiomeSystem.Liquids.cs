@@ -1,5 +1,7 @@
+using System.Linq;
 using Content.Shared.Maps;
 using Content.Shared.Parallax.Biomes;
+using Content.Shared.Parallax.Biomes.Layers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -13,6 +15,17 @@ public sealed partial class BiomeSystem
     public void WgLoadSeabedTile(Entity<BiomeComponent, MapGridComponent> biome, Vector2i index)
     {
         WgLoadChunk(biome, SharedMapSystem.GetChunkIndices(index, ChunkSize) * ChunkSize, hold: false);
+    }
+
+    /// <summary>Copy only the terrain recipe. Surface entities, decals and markers stay above water.</summary>
+    public void WgDeriveSeabed(Entity<BiomeComponent> below, BiomeComponent surface)
+    {
+        SetSeed(below, below.Comp, surface.Seed, false);
+        var layers = new List<IBiomeLayer>();
+        foreach (var layer in surface.Layers.OfType<BiomeTileLayer>())
+            layers.Add(layer.WGAsSeabed(ProtoManager.Index(layer.Tile).WGSeabedTile ?? "WGIslandBase"));
+        below.Comp.Layers = layers;
+        Dirty(below.Owner, below.Comp);
     }
 
     /// <summary>Add concentric terrain bands to this map's recipe before radar takes its copy.</summary>
@@ -29,7 +42,7 @@ public sealed partial class BiomeSystem
 
         void Band(float extra, string id)
         {
-            biome.Layers.Add(new Content.Shared.Parallax.Biomes.Layers.BiomeTileLayer
+            biome.Layers.Add(new BiomeTileLayer
             {
                 Tile = id,
                 WGIslandCentre = centre,

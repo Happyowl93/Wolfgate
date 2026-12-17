@@ -11,6 +11,28 @@ and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide cove
 Admins can use `wgliquid` at their feet or `wgliquid x y` on the current grid. `wgliquid sample`
 logs 300 tick intervals and aggregate outbound bytes.
 
+## Mapping an ocean
+
+Start with [WGSurfaceNeris](../../../Resources/Prototypes/_WG/Liquids/neris.yml). Set
+`automaticSeabed: true` on a `wgPlanetSurface` with its lower level free. Use direct
+`BiomeTileLayer` entries with a full base layer as in
+[WGArchipelago](../../../Resources/Prototypes/_WG/Liquids/archipelago.yml).
+The bottom follows the same seed, thresholds and landing island. Only terrain is copied.
+Use `seabed:` alone to supply an independent underwater planet.
+
+| Surface brush | Generated bottom |
+| --- | --- |
+| `WGSeaShallows` | `WGSandBed` |
+| `WGSeaReef` | `WGReefBed` |
+| `WGSea` | `WGChannelBed` |
+| `WGSeaTrench` | `WGTrenchBed` |
+| Land | `WGIslandBase` |
+
+The pairs come from `wgSeabedTile` in [terrain.yml](../../../Resources/Prototypes/_WG/Liquids/terrain.yml).
+Paint over existing planet terrain to change the water depth. The bottom updates unless a different
+floor type already occupies it. Separate grids such as a dock or `groundGrid` stay independent.
+Live edits last for the current map. Edit the biome YAML to reproduce changes on each spawn.
+
 ## Storage and simulation
 
 - `WGLiquidSystem.At` reads depth, height, tint and source type from terrain unless a cell has changed.

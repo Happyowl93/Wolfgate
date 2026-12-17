@@ -19,10 +19,6 @@ namespace Content.Client._WG.Liquids;
 /// <summary>What the local player can hear and see at the current waterline.</summary>
 public readonly record struct WGWaterView(float Feet, float Submerged, bool Sea, bool Beach, bool Breathing)
 {
-    /// <summary>Only the open sea gets shore ambience and schools, even when a basin holds water.</summary>
-    internal static bool IsSeaTile(ContentTileDefinition tile) =>
-        tile.ID is "WGSea" or "WGSeaShallows" or "WGSeaReef" or "WGSeaTrench";
-
     /// <summary>Fraction of the way from the surface to the deepest trench.</summary>
     public float Darkness => Math.Clamp(Submerged / 8f, 0f, 1f);
 }
@@ -85,7 +81,7 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
             return new WGWaterView(0f, 0f, false, beach, false);
 
         var water = _liquids.Contact(uid);
-        var sea = water.Infinite && WGWaterView.IsSeaTile(def);
+        var sea = water.Infinite && def.WGSeabedTile != null;
         var under = water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
                     water.Depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
                     WGSwimming.Reserve(stamina) <= 0f ||

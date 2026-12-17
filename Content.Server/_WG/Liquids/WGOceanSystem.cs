@@ -3,10 +3,12 @@ using Content.Server._WG.Planets;
 using Content.Server._WG.Planets.Atmosphere;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Parallax;
-using Content.Shared._DV.Planet;
+using Content.Shared._WG.Planets;
 using Content.Shared.Light.Components;
 using Content.Shared.Parallax;
 using Content.Shared.Parallax.Biomes;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Liquids;
@@ -20,6 +22,9 @@ public sealed partial class WGOceanLayerComponent : Component
 
     /// <summary>Whether this layer lies below the ocean surface.</summary>
     public bool Submerged;
+
+    /// <summary>Mirror surface edits on the linked natural bottom.</summary>
+    public WGPlanetSurfacePrototype? AutoTerrain;
 
     /// <summary>Radius reserved for visiting hulls.</summary>
     public float LandingRadius;
@@ -49,7 +54,8 @@ public sealed partial class WGOceanSystem : EntitySystem
         SubscribeLocalEvent<Content.Server._WG.Planets.Bounds.WGPlanetPreloadedEvent>(OnPreloaded);
         SubscribeLocalEvent<WGTerrainOpenTilesEvent>(OnOpenTiles);
         SubscribeLocalEvent<WGPlanetLowerLayersEvent>(OnLayers);
-        SubscribeLocalEvent<WGPlanetNetworkBuiltEvent>(OnBuilt);
+        SubscribeLocalEvent<WGPlanetNetworkBuiltEvent>(OnBuilt, before: new[] { typeof(WGTerrainAtmosphereSystem) });
+        SubscribeLocalEvent<WGOceanLayerComponent, TileChangedEvent>(OnOceanPaint);
     }
 
     /// <summary>Lake replacements and seasonal ice share the surrounding terrain's atmosphere.</summary>
@@ -73,6 +79,8 @@ public sealed partial class WGOceanSystem : EntitySystem
         var ocean = EnsureComp<WGOceanLayerComponent>(args.Ground);
         ocean.Other = below;
         var floor = EnsureComp<WGOceanLayerComponent>(below);
+        if (args.Surface.AutomaticSeabed)
+            ocean.AutoTerrain = floor.AutoTerrain = args.Surface;
         ocean.LandingCentre = floor.LandingCentre = args.Centre;
         ocean.LandingRadius = floor.LandingRadius = args.Surface.LandingIsland;
         floor.Other = args.Ground;
@@ -83,7 +91,37 @@ public sealed partial class WGOceanSystem : EntitySystem
     /// <summary>Biome map init rebuilds the template before orbit copies it for radar.</summary>
     private void OnOceanInit(Entity<WGOceanLayerComponent> ent, ref MapInitEvent args)
     {
+        if (ent.Comp.Submerged && ent.Comp.AutoTerrain != null)
+            return;
         _biome.WgLandingIsland(ent.Owner, ent.Comp.LandingCentre, ent.Comp.LandingRadius, ent.Comp.Submerged);
+    }
+
+    /// <summary>Mirror brush strokes on existing terrain without loading a chunk or overwriting a custom floor.</summary>
+    private void OnOceanPaint(Entity<WGOceanLayerComponent> ent, ref TileChangedEvent args)
+    {
+        var below = ent.Comp.Other;
+        if (ent.Comp.AutoTerrain is not { } recipe || ent.Comp.Submerged || !TryComp<MapGridComponent>(below, out var grid))
+            return;
+
+        foreach (var change in args.Changes)
+        {
+            if (change.OldTile.IsEmpty || change.NewTile.IsEmpty)
+                continue;
+
+            var oldBed = _turf.GetContentTileDefinition(change.OldTile).WGSeabedTile;
+            var surface = _turf.GetContentTileDefinition(change.NewTile);
+            var newBed = surface.WGSeabedTile;
+            if (newBed == null && (oldBed == null || surface.ID == recipe.BoundaryTile?.Id))
+                continue;
+
+            var at = change.GridIndices;
+            if (_map.TryGetTile(grid, at, out var current) && !current.IsEmpty &&
+                current.TypeId != _proto.Index(oldBed ?? "WGIslandBase").TileId)
+                continue;
+
+            var bed = _proto.Index(newBed ?? "WGIslandBase");
+            _map.SetTile(below, grid, at, new Tile(bed.TileId, variant: (byte) (change.NewTile.Variant % bed.Variants)));
+        }
     }
 
     private void OnBuilt(ref WGPlanetNetworkBuiltEvent args)
@@ -91,6 +129,8 @@ public sealed partial class WGOceanSystem : EntitySystem
         if (args.Surface.Seabed is not { } seabed || !TryComp<WGOceanLayerComponent>(args.Ground, out var surface))
             return;
         var level = surface.Other;
+        if (args.Surface.AutomaticSeabed)
+            _biome.WgDeriveSeabed((level, Comp<BiomeComponent>(level)), Comp<BiomeComponent>(args.Ground));
         _atmos.SetMapAtmosphere(level, false, _proto.Index(seabed).Atmosphere);
         RemComp<LightCycleComponent>(level);
         RemComp<SunShadowComponent>(level);

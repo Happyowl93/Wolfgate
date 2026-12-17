@@ -188,7 +188,7 @@ public sealed class WGOceanOverlay : Overlay
                     continue;
 
                 var def = _turf.GetContentTileDefinition(tile);
-                if (def.WGBedDepth <= 0f && !WGWaterView.IsSeaTile(def))
+                if (def.WGBedDepth <= 0f && def.WGSeabedTile == null)
                     continue;
                 if (!_map.TryFindGridAt(args.MapId, world, out var surface, out _) || surface != grid.Owner)
                     continue;

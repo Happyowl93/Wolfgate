@@ -114,6 +114,13 @@ Asclepiu took 3.78 s and 11.20 s longer than the respective base runs in this re
 Even the bare controls took 0.98 s and 1.38 s longer. No speedup is assumed. The repeat
 saved 86,069,136 and 177,766,344 allocated bytes on the loading thread respectively.
 
+### Automatic seabed
+
+At radius 256, the surface and derived bottom each loaded 206,592 tiles. Both recorded zero
+entity creations and deletions through load, stash and restore. The surface took 2,097 ms and
+allocated 69,135,816 bytes on the loading thread. The bottom took 1,736 ms and allocated
+60,189,696 bytes. The YAML linter was running concurrently, so timing comparisons are unreliable.
+
 ## Reduced graphics smoke test
 
 A further launch used `light.resolution_scale=0.25`, `light.soft_shadows=false` and

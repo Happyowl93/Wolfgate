@@ -71,10 +71,16 @@ public sealed class LiquidTerrainTest
 
         await server.WaitAssertion(() =>
         {
-            var proto = server.ResolveDependency<IPrototypeManager>().Index<BiomeTemplatePrototype>(template);
+            var proto = server.ResolveDependency<IPrototypeManager>().Index<BiomeTemplatePrototype>(
+                template == "WGBenthic" ? "WGArchipelago" : template);
             biomes.EnsurePlanet(id, proto, 20260913);
             if (template is "WGArchipelago" or "WGBenthic")
-                biomes.WgLandingIsland(id, System.Numerics.Vector2.Zero, 32, template == "WGBenthic");
+                biomes.WgLandingIsland(id, System.Numerics.Vector2.Zero, 32, false);
+            if (template == "WGBenthic")
+            {
+                var biome = em.GetComponent<BiomeComponent>(id);
+                biomes.WgDeriveSeabed((id, biome), biome);
+            }
             var ground = new Entity<BiomeComponent, MapGridComponent>(id,
                 em.GetComponent<BiomeComponent>(id), em.GetComponent<MapGridComponent>(id));
             var created = new Dictionary<string, int>();

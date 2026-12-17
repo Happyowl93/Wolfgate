@@ -5,9 +5,17 @@ namespace Content.Shared._WG.Planets;
 
 public sealed partial class WGPlanetSurfacePrototype
 {
-    /// <summary>A streamed underwater layer for a world without a cavern.</summary>
+    private static readonly ProtoId<PlanetPrototype>? DefaultSeabed = "WGNerisSeabed";
+
+    /// <summary>Derive underwater terrain from the surface's tile layers.</summary>
     [DataField]
-    public ProtoId<PlanetPrototype>? Seabed;
+    public bool AutomaticSeabed;
+
+    [DataField("seabed")]
+    private ProtoId<PlanetPrototype>? _seabed;
+
+    /// <summary>Optional custom underwater planet. Automatic terrain defaults to Neris's water and lighting.</summary>
+    public ProtoId<PlanetPrototype>? Seabed => _seabed ?? (AutomaticSeabed ? DefaultSeabed : null);
 
     /// <summary>Radius of dry terrain reserved for landing, in tiles.</summary>
     [DataField]

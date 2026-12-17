@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Shared.Maps;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Parallax.Biomes.Layers;
 
@@ -9,6 +11,17 @@ public sealed partial class BiomeTileLayer
 
     /// <summary>Nominal radius of this band before shoreline variation.</summary>
     public float WGIslandRadius;
+
+    /// <summary>Reuse the height field and island shape without mutating the shared surface prototype.</summary>
+    public BiomeTileLayer WGAsSeabed(ProtoId<ContentTileDefinition> tile) => new()
+    {
+        Tile = tile,
+        Noise = Noise,
+        Invert = Invert,
+        Threshold = Threshold,
+        WGIslandCentre = WGIslandCentre,
+        WGIslandRadius = WGIslandRadius,
+    };
 
     /// <summary>Leave the landing circle clear and break up the shore outside it.</summary>
     public bool WGInsideIsland(Vector2i cell)

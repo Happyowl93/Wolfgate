@@ -9,6 +9,10 @@ public sealed partial class ContentTileDefinition
     [DataField("wgWaterDepth")]
     public float WGWaterDepth { get; private set; }
 
+    /// <summary>Matching bottom tile for automatic ocean maps. Other terrain forms island foundations.</summary>
+    [DataField("wgSeabedTile")]
+    public ProtoId<ContentTileDefinition>? WGSeabedTile { get; private set; }
+
     /// <summary>Local water depth above this seabed, in metres.</summary>
     [DataField("wgBedDepth")]
     public float WGBedDepth { get; private set; }
