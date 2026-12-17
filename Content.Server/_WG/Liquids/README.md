@@ -1,10 +1,9 @@
 # Liquids
 
 Neris is a freshwater archipelago with a diveable seabed. Fly there in Kyphrus with planet networks enabled,
-or run `wgplanet spawn WGSurfaceNeris` on a development server. The wooden pontoon has a skiff to the west
-and a bathyscaphe to the east. Buckle into the pilot seat and steer with movement keys. Open the seat's
-menu for ballast controls. Land on the dry central island. Bring internals to dive. In deep water
-use the arrow on the action bar or right-click yourself to dive or surface.
+or run `wgplanet spawn WGSurfaceNeris` on a development server. Land on the dry central island.
+The wooden pontoon has fishing and diving gear. Bring internals to reach the flooded wreck
+eight tiles east of the pontoon. In deep water use the arrow on the action bar or right-click yourself to dive or surface.
 
 Print recessed tiles, lay them edge to edge, then use an open bucket on the floor. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
@@ -51,7 +50,7 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
   seal or floor wakes the compartment. The flood front processes up to 64 cells per half second.
 - `WGLiquidNetworkSystem` publishes 16 by 16 replacement snapshots for changed chunks within three
   chunks of the viewer, at most four times a second. Ordinary water uses tile replication.
-- `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon, launches and wreck.
+- `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon and wreck.
   Wildlife encounters use the planet manager's visitor and retirement rules. Site selection only
   probes local footprints. Neris has no road network.
 - The landing island is part of both terrain recipes after biome initialization. Radar samples the
@@ -62,7 +61,7 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
 - `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,
   objects rest within wading reach. In deeper water the same entity moves to the seabed.
   Add `WGBuoyant` to a prototype to keep it afloat. Living swimmers tread water, while
-  critical and dead bodies sink. Cargo on boat decks and anchored catwalks stays dry.
+  critical and dead bodies sink. Cargo on the pontoon and anchored catwalks stays dry.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
   Neris. Its icon and tooltip change underwater. Leaving the water removes it from the bar.
   The action stays in the character's container for reuse. No swim hotkeys are registered.
@@ -72,6 +71,10 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
 - `WGLiquidImmersionSystem` fades one local water loop between beach, shallows and open sea.
   Submersion muffles spatial sounds. Global cues and sounds attached to the listener stay clear.
   The loop follows the ambience slider. Existing internals supply the breathing sound.
+- `WaterOverlay.Flora` reuses the visible water tiles to place coral and seaweed at matching
+  coordinates on both levels. The sprites come from DecorImport's `flora_water_plants.rsi`
+  (CC BY-SA 3.0). The water shader fades the sunlit pattern with depth. Open sea wakes
+  glow as ambient light falls. None of these effects creates entities.
 - `WGOceanOverlay` draws up to nine nearby schools of six fish. They scatter around the local
   swimmer and have no collision or interaction. Diving adds bubbles, drifting silt, disturbed
   sediment and a peripheral haze that deepens in trenches. Walking ashore leaves a few seconds
@@ -93,7 +96,6 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Server
 
 - [`Content.Server/_WG/Liquids/BiomeSystem.Liquids.cs`](BiomeSystem.Liquids.cs)
-- [`Content.Server/_WG/Liquids/CEZLevelsSystem.Dive.cs`](CEZLevelsSystem.Dive.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.cs`](WGFloodSystem.cs)
@@ -101,7 +103,6 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGLiquidContactSystem.cs`](WGLiquidContactSystem.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidNetworkSystem.cs`](WGLiquidNetworkSystem.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Actions.cs`](WGOceanSystem.Actions.cs)
-- [`Content.Server/_WG/Liquids/WGOceanSystem.Craft.cs`](WGOceanSystem.Craft.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.cs`](WGOceanSystem.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Diving.cs`](WGOceanSystem.Diving.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
@@ -121,6 +122,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 
 ### Client
 
+- [`Content.Client/_WG/Liquids/WaterOverlay.Flora.cs`](../../../Content.Client/_WG/Liquids/WaterOverlay.Flora.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs)
@@ -158,11 +160,6 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Maps/_WG/Liquids/shelter.yml`](../../../Resources/Maps/_WG/Liquids/shelter.yml)
 - [`Resources/Maps/_WG/Liquids/wreck.yml`](../../../Resources/Maps/_WG/Liquids/wreck.yml)
 
-### Shared maps
-
-- [`Resources/SharedMaps/_WG/Liquids/bathyscaphe.yml`](../../../Resources/SharedMaps/_WG/Liquids/bathyscaphe.yml)
-- [`Resources/SharedMaps/_WG/Liquids/skiff.yml`](../../../Resources/SharedMaps/_WG/Liquids/skiff.yml)
-
 ### Guidebook
 
 - [`Resources/ServerInfo/_WG/Liquids/Liquids.xml`](../../../Resources/ServerInfo/_WG/Liquids/Liquids.xml)
@@ -170,12 +167,10 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Docs
 
 - [`Docs/_WG/Liquids/BENCHMARKS.md`](../../../Docs/_WG/Liquids/BENCHMARKS.md)
-- [`Docs/_WG/Liquids/Media/bathyscaphe.png`](../../../Docs/_WG/Liquids/Media/bathyscaphe.png)
 - [`Docs/_WG/Liquids/Media/diving.png`](../../../Docs/_WG/Liquids/Media/diving.png)
 - [`Docs/_WG/Liquids/Media/pontoon.png`](../../../Docs/_WG/Liquids/Media/pontoon.png)
 - [`Docs/_WG/Liquids/Media/shelter.png`](../../../Docs/_WG/Liquids/Media/shelter.png)
 - [`Docs/_WG/Liquids/Media/shore.png`](../../../Docs/_WG/Liquids/Media/shore.png)
-- [`Docs/_WG/Liquids/Media/skiff.png`](../../../Docs/_WG/Liquids/Media/skiff.png)
 - [`Docs/_WG/Liquids/Media/swimming.png`](../../../Docs/_WG/Liquids/Media/swimming.png)
 - [`Docs/_WG/Liquids/Media/wreck.png`](../../../Docs/_WG/Liquids/Media/wreck.png)
 - [`Docs/_WG/Liquids/PR.md`](../../../Docs/_WG/Liquids/PR.md)
@@ -192,6 +187,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - reuse the eight shoreline samples for smooth depth transitions
   - identify submerged terrain
   - draw the actual column in the existing water batch
+  - draw plants on this grid before decks and characters
   - light on the bottom has no shoreline foam
   - adjoining depths share a shoreline
   - UV.y carries signed depth alongside each tile tint

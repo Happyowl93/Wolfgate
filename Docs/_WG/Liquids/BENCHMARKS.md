@@ -138,7 +138,7 @@ The radius 256 terrain fixture now adds the same landing bands that Neris uses a
 initialization. A repeat with 206,592 tiles per layer took 1,387.6 ms on the surface and
 1,315.4 ms on the bed. The fixture recorded zero entity creations on either layer across
 generation, stashing and restoration. These isolated counts exclude the separately loaded
-sites, boats and fauna. A local game server ran concurrently, so timings are indicative.
+sites, the two since-removed vessels and fauna. A local game server ran concurrently, so timings are indicative.
 
 The latest client route started in the shallows, moved to open water five tiles north of
 the harbour at (44, 44), descended to the wreck and returned. There was no swim action in

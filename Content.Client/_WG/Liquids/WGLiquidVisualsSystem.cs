@@ -1,7 +1,8 @@
-using System.Numerics;
 using Robust.Client.Graphics;
 using Robust.Client.GameObjects;
 using Content.Shared.Humanoid;
+using Content.Shared.Maps;
+using Robust.Shared.Map.Components;
 using Content.Shared.Damage.Components;
 using Content.Client._Mono.Tiles;
 using Content.Shared._Mono.Tiles;
@@ -12,6 +13,7 @@ namespace Content.Client._WG.Liquids;
 /// <summary>Moves the existing wading shader's waterline with the local column.</summary>
 public sealed partial class WGLiquidVisualsSystem : EntitySystem
 {
+    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SpriteSystem _sprites = default!;
     [Dependency] private WGLiquidSystem _liquids = default!;
 
@@ -23,7 +25,6 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
     {
         base.Initialize();
         _overlays.AddOverlay(_wake = new WGWakeOverlay());
-        SubscribeLocalEvent<WGMarineWakeComponent, MoveEvent>(OnBoat);
         SubscribeLocalEvent<TileShaderTargetComponent, MoveEvent>(OnStep);
         SubscribeLocalEvent<TileShaderTargetComponent, TileShaderParametersEvent>(OnWaterline);
     }
@@ -34,25 +35,19 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
         base.Shutdown();
     }
 
-    private void OnBoat(Entity<WGMarineWakeComponent> ent, ref MoveEvent ev)
-    {
-        var delta = ev.NewPosition.Position - ev.OldPosition.Position;
-        if (ev.NewPosition.EntityId != ev.OldPosition.EntityId || delta.LengthSquared() < 0.0001f ||
-            (ev.NewPosition.Position * 2f).Floored() == (ev.OldPosition.Position * 2f).Floored())
-            return;
-        var course = Vector2.Normalize(delta);
-        var beam = new Vector2(-course.Y, course.X) * 2f;
-        var stern = _transform.GetWorldPosition(ent.Owner) - course * 2.8f;
-        _wake.Add(ev.Component.MapID, stern + beam, 1.15f);
-        _wake.Add(ev.Component.MapID, stern - beam, 1.15f);
-    }
-
     private void OnStep(Entity<TileShaderTargetComponent> ent, ref MoveEvent ev)
     {
         if (ev.NewPosition.Position.Floored() == ev.OldPosition.Position.Floored() ||
             _liquids.Contact(ent) is not { Depth: > 0 } water)
             return;
-        _wake.Add(ev.Component.MapID, _transform.GetWorldPosition(ent.Owner), 0.35f + MathF.Min(water.Depth, 1f) * 0.22f);
+        var glow = 0f;
+        if (water.Infinite && TryComp<MapLightComponent>(ev.Component.MapUid, out var light) &&
+            light.AmbientLightColor.G < 0.36f && _turf.TryGetTileRef(ev.NewPosition, out var tile) &&
+            _turf.GetContentTileDefinition(tile.Value).WGSeabedTile != null)
+            glow = Math.Clamp((0.36f - light.AmbientLightColor.G) * 4f, 0f, 1f);
+
+        _wake.Add(ev.Component.MapID, _transform.GetWorldPosition(ent.Owner),
+            0.35f + MathF.Min(water.Depth, 1f) * 0.22f, glow);
     }
 
     private void OnWaterline(Entity<TileShaderTargetComponent> ent, ref TileShaderParametersEvent args)

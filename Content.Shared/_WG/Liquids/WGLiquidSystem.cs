@@ -1,7 +1,6 @@
 using Content.Shared._WG.GroundCover;
 using Content.Shared.Gravity;
 using Robust.Shared.Audio;
-using Robust.Shared.GameStates;
 using Robust.Shared.Physics.Events;
 using Content.Shared.Maps;
 using Content.Shared.Movement.Components;
@@ -28,10 +27,6 @@ public readonly record struct WGLiquidColumn(float Depth, float Surface, Color T
         _ => 0.38f,
     };
 }
-
-/// <summary>Enables boat wakes on the client without replicating particles.</summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class WGMarineWakeComponent : Component;
 
 /// <summary>Only finite or disturbed columns are stored on a grid.</summary>
 [RegisterComponent]

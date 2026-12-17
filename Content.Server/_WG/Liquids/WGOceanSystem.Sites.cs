@@ -17,6 +17,7 @@ namespace Content.Server._WG.Liquids;
 
 public sealed partial class WGOceanSystem
 {
+    [Dependency] private WGFloodSystem _flood = default!;
     [Dependency] private WGPlanetFaunaSystem _fauna = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
@@ -62,11 +63,10 @@ public sealed partial class WGOceanSystem
         }
         Log.Info($"Neris harbour {dock}, island shelter {island}");
         Place("pontoon", dock);
-        Place("skiff", dock + new Vector2i(-8, 0), mobile: true);
-        Place("bathyscaphe", dock + new Vector2i(8, 0), mobile: true);
         var below = sea.Other;
-        _biome.WgLoadStairsLanding((below, Comp<BiomeComponent>(below), Comp<MapGridComponent>(below)), dock);
-        Place("wreck", dock, under: true);
+        var wreck = dock + new Vector2i(8, 0);
+        _biome.WgLoadStairsLanding((below, Comp<BiomeComponent>(below), Comp<MapGridComponent>(below)), wreck);
+        Place("wreck", wreck, under: true);
 
         // A handful of feeding grounds. The planet population manager owns encounters and retirement.
         for (var n = 0; n < 8; n++)
@@ -101,9 +101,9 @@ public sealed partial class WGOceanSystem
             }
         }
 
-        void Place(string name, Vector2i at, bool mobile = false, bool under = false)
+        void Place(string name, Vector2i at, bool under = false)
         {
-            var path = new ResPath($"/{(mobile ? "SharedMaps" : "Maps")}/_WG/Liquids/{name}.yml");
+            var path = new ResPath($"/Maps/_WG/Liquids/{name}.yml");
             if (!_loader.TryLoadGrid(Transform(under ? sea.Other : uid).MapID, path, out var loaded, offset: at))
                 return;
 
@@ -115,28 +115,11 @@ public sealed partial class WGOceanSystem
             gravity.Inherent = true;
             Dirty(hull, gravity);
 
-            if (!mobile)
-            {
-                if (under)
-                    _flood.Wake(hull);
-                RemComp<ShuttleComponent>(hull);
-                EnsureComp<CEZMappingAnchorGridComponent>(hull);
-                _physics.SetBodyType(hull, BodyType.Static);
-                return;
-            }
-
-            EnsureComp<Content.Shared._WG.Liquids.WGMarineWakeComponent>(hull);
-            var craft = EnsureComp<WGMarineCraftComponent>(hull);
-            craft.Submersible = name == "bathyscaphe";
-            var children = Transform(hull).ChildEnumerator;
-            while (children.MoveNext(out var child))
-            {
-                if (MetaData(child).EntityPrototype?.ID != "ChairPilotSeat")
-                    continue;
-                craft.Seat = child;
-                EnsureComp<WGMarineHelmComponent>(child);
-                break;
-            }
+            if (under)
+                _flood.Wake(hull);
+            RemComp<ShuttleComponent>(hull);
+            EnsureComp<CEZMappingAnchorGridComponent>(hull);
+            _physics.SetBodyType(hull, BodyType.Static);
         }
     }
 }

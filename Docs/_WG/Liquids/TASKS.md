@@ -22,7 +22,7 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   settled live entities, preload time, allocations, working set, p95/p99 tick time and outbound bytes.
   Single-session samples measure one client. Two-session samples combine their traffic.
 - [x] Sample preload, idle after stashing, first visit, departure, revisit and simultaneous distant viewers.
-  Separate terrain costs from wildlife, POIs and vessels. Keep large benchmarks outside the pooled CI suite.
+  Separate terrain costs from wildlife and POIs. Keep large benchmarks outside the pooled CI suite.
 
 ## 2. Make open water terrain
 
@@ -74,12 +74,12 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   work budget, let settled regions sleep and send nearby clients only changed data plus initial snapshots.
 - [x] Preserve spill behaviour for mops, drains, evaporation, slipping, footprints and chemical exposure.
   Bound ocean contamination locally and account for dilution, evaporation and other losses.
-- [x] Model currents where they affect swimmers, vessels or active spills. Test chunk seams, walls and doors.
+- [x] Model currents where they affect swimmers or active spills. Test chunk seams, walls and doors.
   Reclaim clean chunks and send fresh snapshots on arrival. Use explicit transitions between levels.
 - [x] Flood breached compartments on moving grids, respect sealed bulkheads and let pumps drain them.
   Test sealing, split pool volume and grid deletion. Check cleanup of the changed chunks.
 
-## 7. Swim, sail and dive
+## 7. Swim and dive
 
 - [x] Add wading, swimming, diving, resurfacing, breath and drowning. Keep movement modifiers shared.
 - [x] Sink loose objects on contact with deep water, including after a throw. Keep explicit
@@ -94,8 +94,8 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   and reserve a 32-tile landing radius on the central island.
 - [x] Let internals supply air before checking for submersion. Use normal lung metabolism and follow pulls
   during rescue. Verify swimming and diving in the real planet network fixture.
-- [x] Support boats, floating platforms and submersibles. Use fixed draft, grounding, steering and
-  mooring. Keep wakes and surface motion client-side.
+- [x] Keep the pontoon and submerged wreck. Retire the two pilotable grids and their controls.
+- [x] Draw reef plants, underwater sunlight and nighttime plankton in the client.
 - [x] Connect the surface to the underwater CE level. Stream exploration areas, dim the seabed and
   check pressure, dry interiors and a return trip to the surface.
 - [x] Derive the seabed from the surface biome and mirror water brush changes on natural floors.
@@ -117,13 +117,13 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 
 ## Local results
 
-The seven level-solver tests passed in the original run. The automatic seabed build
-passed all 83 focused integration cases, including repainting above custom terrain and
-planet and cavern ambience. The Release YAML linter reported `No errors found in 146421 ms`.
+The seven level-solver tests passed in the original run. After removing the boats, all
+83 focused integration cases passed, including sealing and draining the flooded wreck,
+repainting above custom terrain and checking planet and cavern ambience.
+The automatic seabed build's Release YAML linter reported `No errors found in 146421 ms`.
 The real client and headless server smoke tests are described in
-[the measurements](BENCHMARKS.md). The five marine layouts
-passed map lint. Their open decks, manual fixtures and lack of conventional utilities
-produced warnings. Check the air supply in the bathyscaphe before a long dive.
+[the measurements](BENCHMARKS.md). The three remaining layouts passed map lint
+with warnings about open floors, power and air systems.
 
 The full local suite ran before the final fixes. Its main shard had 8,686 passes, 22
 skips and three failures. The separate entity shard had three passes and two skips.

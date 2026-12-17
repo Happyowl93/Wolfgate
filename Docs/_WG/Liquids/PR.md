@@ -10,7 +10,7 @@ chunks for pools, spills and flooding.
 The [terrain measurements](BENCHMARKS.md) show 7,170 fewer peak entities on Asclepiu at
 radius 256 and 14,392 fewer at 384. Its settled entity count after stashing stayed the same.
 Neris terrain generated zero entities in the isolated benchmark. The live world also loads
-five small grids, their equipment and local wildlife. Preloading still costs time.
+three small grids, their equipment and local wildlife. Preloading still costs time.
 
 Each recessed floor holds 1,000 units. The ocean provides unlimited fresh water. Local
 contamination affects touch and colour until it disperses. Drawing from the sea still
@@ -20,21 +20,15 @@ A hull takes water through an open edge while submerged. A shut bulkhead protect
 
 ## Media
 
-These client captures show the shoreline and the same channel above and below water.
+These client captures show the reef, the pontoon and an underwater dive.
 
-| Landing island reef | Swimming at the pontoon | Diving to the wreck |
+| Landing island reef | Swimming at the pontoon | Reef from below |
 |---|---|---|
 | ![Shore](Media/shore.png) | ![Swimming](Media/swimming.png) | ![Seabed](Media/diving.png) |
 
-| Skiff | Bathyscaphe | Pontoon |
+| Pontoon | Seabed wreck | Island shelter |
 |---|---|---|
-| ![Open skiff](Media/skiff.png) | ![Bathyscaphe with an airlock](Media/bathyscaphe.png) | ![Wooden pontoon](Media/pontoon.png) |
-
-| Seabed wreck | Island shelter |
-|---|---|
-| ![Flooded wreck layout](Media/wreck.png) | ![Island refuge](Media/shelter.png) |
-
-The five layout renders use art already in the game.
+| ![Wooden pontoon](Media/pontoon.png) | ![Flooded wreck layout](Media/wreck.png) | ![Island refuge](Media/shelter.png) |
 
 ## Requirements
 
@@ -55,16 +49,16 @@ The five layout renders use art already in the game.
    Eighteen 250-unit buckets fill it halfway. Mix in a coloured reagent and draw from the
    far corner. Check volume, tint and temperature. Remove the centre row, put it back,
    fill past the rim, then drain the pool. Rejoin with a second client during the test.
-3. Board the western skiff, buckle into the helm and steer with movement keys. Approach a
-   beach and back out. Return to the pontoon, stop, moor and cast off using the seat menu.
+3. Look for coral and seaweed over the reef. Compare them with the same spot underwater.
+   Watch the sunlight fade with depth. Swim at night and check that the wake glows in the
+   ocean and stays ordinary in a pool.
 4. Tread water without internals. Watch the waterline rise as stamina drops. Listen for
    bubbles during oxygen damage, then wade ashore. Check the down arrow leaves the action bar.
    Recover, switch on internals and swim back out. Dive with the down arrow. Compare the up
    arrow's tooltip over a reef and a trench. Use it in open water to surface. Try different
-   character heights and pixel shifts. Repeat the dive in the eastern bathyscaphe using
-   its seat menu. Open the outer hatch with the inner door closed, then reseal and drain.
-   Check that nearby sounds dull underwater, the edges of your view darken in the trench
-   and fish scatter as you approach. Check that the cabin stays clear on a dry deck.
+   character heights and pixel shifts. Dive just east of the pontoon with internals on.
+   Swim east to the flooded wreck. Check that nearby sounds dull underwater, the edges of
+   your view darken in the trench and fish scatter as you approach.
 5. Toss a tool into a dark channel, then dive to retrieve it. Drop another in the
    shallows and check you can pick it up while wading. Repeat on the pontoon.
 6. Paint `WGSeaReef` over existing Neris terrain. Check for `WGReefBed` directly below.
@@ -85,7 +79,7 @@ There is no general vertical flow solver or continuous pressure simulation.
 
 :cl:
 - add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
-- add: Explore Neris by skiff, swim over its reefs or take a bathyscaphe down to the wreck.
+- add: Swim over Neris's reefs, leave a glowing wake at night and dive to the flooded wreck.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
 - add: Hear the surf fade as you dive, swim through schools of fish and leave wet prints on the beach.
 - tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.

@@ -32,7 +32,7 @@ public sealed partial class WGOceanLayerComponent : Component
     /// <summary>Local centre of the landing site on both maps.</summary>
     public System.Numerics.Vector2 LandingCentre;
 
-    /// <summary>Fixed set of named sites, including the two launch positions.</summary>
+    /// <summary>The island shelter, pontoon and sunken wreck.</summary>
     public readonly Dictionary<string, EntityUid> Sites = new();
 }
 
@@ -50,12 +50,18 @@ public sealed partial class WGOceanSystem : EntitySystem
         InitializeDiving();
         InitializeSinking();
         SubscribeLocalEvent<WGOceanLayerComponent, MapInitEvent>(OnOceanInit, after: new[] { typeof(BiomeSystem) });
-        InitializeCraft();
         SubscribeLocalEvent<Content.Server._WG.Planets.Bounds.WGPlanetPreloadedEvent>(OnPreloaded);
         SubscribeLocalEvent<WGTerrainOpenTilesEvent>(OnOpenTiles);
         SubscribeLocalEvent<WGPlanetLowerLayersEvent>(OnLayers);
         SubscribeLocalEvent<WGPlanetNetworkBuiltEvent>(OnBuilt, before: new[] { typeof(WGTerrainAtmosphereSystem) });
         SubscribeLocalEvent<WGOceanLayerComponent, TileChangedEvent>(OnOceanPaint);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        UpdateSinking();
+        UpdateSwimActions();
     }
 
     /// <summary>Lake replacements and seasonal ice share the surrounding terrain's atmosphere.</summary>

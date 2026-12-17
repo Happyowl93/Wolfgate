@@ -91,6 +91,7 @@ public sealed partial class WaterOverlay : GridOverlay
                     continue;
             }
             _wgCentre = tileRef.GridIndices;
+            WgCollectFlora(tileRef);
             _wgSamples[4] = new Vector4(column.Tint.R, column.Tint.G, column.Tint.B, _wgDepth);
             // WOLFGATE END
 
@@ -108,6 +109,7 @@ public sealed partial class WaterOverlay : GridOverlay
             return;
 
         handle.UseShader(null);
+        WgDrawFlora(args); // WOLFGATE(Liquids): draw plants on this grid before decks and characters
         handle.SetTransform(Matrix3x2.Identity);
 
         RequiresFlush = true;

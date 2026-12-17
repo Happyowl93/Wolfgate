@@ -17,10 +17,6 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
 using Content.Shared.Gravity;
 using Content.Shared.Throwing;
-using Content.Shared.Buckle;
-using Content.Shared.Movement.Components;
-using Content.Shared.Movement.Systems;
-using Robust.Shared.Physics.Components;
 using Content.Shared.Parallax.Biomes;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -365,81 +361,38 @@ public sealed class OceanTest
                     biomes.WgLoadStairsLanding((ground, biome, grid), new Vector2i(x, y));
                 levels.PlaceSites(ground, Vector2.Zero, 80);
                 var sites = em.GetComponent<WGOceanLayerComponent>(ground).Sites;
-                Assert.That(sites.ContainsKey("shelter"), Is.True);
-                Assert.That(sites.ContainsKey("pontoon"), Is.True);
-                Assert.That(sites.ContainsKey("wreck"), Is.True);
-                var skiff = sites["skiff"];
-                Assert.That(levels.ChangeLayer(skiff, false), Is.False);
-                var helm = em.GetComponent<WGMarineCraftComponent>(skiff).Seat;
-                var pilot = em.SpawnAttachedTo("MobHuman", em.GetComponent<TransformComponent>(helm).Coordinates);
-                Assert.That(server.System<SharedBuckleSystem>().TryBuckle(pilot, pilot, helm), Is.True);
-                var controls = server.System<SharedMoverController>();
-                var mover = em.GetComponent<InputMoverComponent>(pilot);
-                controls.SetVelocityDirection((pilot, mover), Direction.North, 0, true);
-                levels.Update(0.1f);
-                var body = em.GetComponent<PhysicsComponent>(skiff);
-                Assert.That(body.LinearVelocity.Y, Is.Positive);
+                Assert.That(sites.Keys, Is.EquivalentTo(new[] { "shelter", "pontoon", "wreck" }));
+                var wreck = sites["wreck"];
+                var pier = sites["pontoon"];
+                Assert.That(em.GetComponent<TransformComponent>(wreck).MapUid, Is.EqualTo(below));
+                Assert.That(em.GetComponent<TransformComponent>(pier).MapUid, Is.EqualTo(ground));
+                Assert.That(transform.GetWorldPosition(wreck) - transform.GetWorldPosition(pier), Is.EqualTo(new Vector2(8, 0)));
 
-                // Put a sandbar under the bow, then reverse toward clear water.
-                var ship = em.GetComponent<MapGridComponent>(skiff);
-                var matrix = server.System<SharedTransformSystem>().GetWorldMatrix(skiff);
-                var bow = Vector2i.Zero;
-                var top = int.MinValue;
-                foreach (var piece in maps.GetAllTiles(skiff, ship))
-                {
-                    if (piece.Tile.IsEmpty || piece.GridIndices.Y <= top)
-                        continue;
-                    top = piece.GridIndices.Y;
-                    var point = Vector2.Transform((Vector2) piece.GridIndices + new Vector2(0.5f), matrix);
-                    bow = maps.WorldToTile(ground, grid, point);
-                }
-                var saved = maps.GetTileRef(ground, grid, bow).Tile;
-                maps.SetTile(ground, grid, bow, new Tile(server.ResolveDependency<ITileDefinitionManager>()["FloorAsteroidSand"].TileId));
-                levels.Update(0.1f);
-                Assert.That(body.LinearVelocity, Is.EqualTo(Vector2.Zero));
-                controls.SetVelocityDirection((pilot, mover), Direction.North, 1, false);
-                controls.SetVelocityDirection((pilot, mover), Direction.South, 2, true);
-                levels.Update(0.1f);
-                Assert.That(body.LinearVelocity.Y, Is.Negative);
-                controls.SetVelocityDirection((pilot, mover), Direction.South, 3, false);
-                maps.SetTile(ground, grid, bow, saved);
-                levels.Update(0.1f);
-                Assert.That(body.LinearVelocity, Is.EqualTo(Vector2.Zero));
-                em.DeleteEntity(pilot);
-                var sub = sites["bathyscaphe"];
-                Assert.That(levels.SetMoored(sub, true), Is.True);
-                Assert.That(levels.ChangeLayer(sub, false), Is.False);
-                Assert.That(levels.SetMoored(sub, false), Is.True);
-                Assert.That(levels.ChangeLayer(sub, false), Is.True);
-                Assert.That(em.GetComponent<TransformComponent>(sub).MapUid, Is.EqualTo(below));
+                // Patch the wreck's port breach and pump out the cabin behind the closed hatch.
                 var flood = server.System<WGFloodSystem>();
+                var hull = em.GetComponent<MapGridComponent>(wreck);
+                var compartment = new Vector2i(0, 1);
+                var breach = new Vector2i(-1, 0);
                 for (var n = 0; n < 16; n++)
                     flood.Step();
-                var compartment = new Vector2i(0, 1);
-                var outer = new Vector2i(0, -1);
-                Assert.That(flood.Pump(sub, compartment, 5000), Is.Null);
-                var cabin = em.SpawnAttachedTo("MobHuman", new EntityCoordinates(sub, new Vector2(0.5f, 1.5f)));
+                Assert.That(flood.Pump(wreck, compartment, 250)?.Volume.Float(), Is.EqualTo(250f));
+                maps.SetTile(wreck, hull, breach, new Tile(tiles["FloorSteel"].TileId));
+                var patch = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(wreck, hull, breach));
+                flood.Wake(wreck);
+                flood.Step();
+                Assert.That(flood.Pump(wreck, compartment, 10000)?.Volume.Float(), Is.Positive);
+                Assert.That(flood.Pump(wreck, compartment, 1), Is.Null);
+                var cabin = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(wreck, hull, compartment));
                 var dry = new InhaleLocationEvent();
                 em.EventBus.RaiseLocalEvent(cabin, ref dry);
                 Assert.That(dry.Gas?.GetMoles(Gas.WaterVapor) ?? 0, Is.Zero);
                 em.DeleteEntity(cabin);
-                var hull = em.GetComponent<MapGridComponent>(sub);
-                var door = new Vector2i(0, -2);
-                var fixtures = maps.GetAnchoredEntities(sub, hull, door);
-                Assert.That(fixtures.MoveNext(out var hatch), Is.True);
-                em.DeleteEntity(hatch!.Value);
-                flood.Wake(sub);
+                em.DeleteEntity(patch);
+                maps.SetTile(wreck, hull, breach, Tile.Empty);
+                flood.Wake(wreck);
                 for (var n = 0; n < 16; n++)
                     flood.Step();
-                Assert.That(flood.Pump(sub, compartment, 5000), Is.Null);
-                Assert.That(flood.Pump(sub, outer, 250)?.Volume.Float(), Is.EqualTo(250f));
-                em.SpawnAttachedTo("MetalDoor", maps.GridTileToLocal(sub, hull, door));
-                flood.Wake(sub);
-                flood.Step();
-                Assert.That(flood.Pump(sub, outer, 5000)?.Volume.Float(), Is.EqualTo(2750f));
-                Assert.That(flood.Pump(sub, outer, 1), Is.Null);
-                Assert.That(levels.ChangeLayer(sub, true), Is.True);
-                Assert.That(em.GetComponent<TransformComponent>(sub).MapUid, Is.EqualTo(ground));
+                Assert.That(flood.Pump(wreck, compartment, 250)?.Volume.Float(), Is.EqualTo(250f));
             });
         }
         finally

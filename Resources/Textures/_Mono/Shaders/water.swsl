@@ -158,7 +158,11 @@ void fragment()
     if (UV.y < 0.0)
     {
         highp vec3 haze = mix(vec3(0.016, 0.34, 0.38), vec3(0.008, 0.043, 0.13), deep);
-        water = vec4(haze + vec3(0.2, 0.5, 0.48) * rays * (1.0 - deep), 0.27 + deep * 0.28);
+        // Intersect two moving wave fronts. Keep trench floors beyond the sunlit layer.
+        highp float crossWave = abs(sin(3.9 * p.x + 2.7 * p.y + b - t) + 0.7 * c);
+        highp float web = max(rays, 0.74 * (1.0 - smoothstep(0.015, 0.14, crossWave)));
+        highp float sun = web * (0.50 + 0.50 * smoothstep(-0.9, 0.9, c)) * (1.0 - deep);
+        water = vec4(haze + vec3(0.40, 0.68, 0.58) * sun, 0.27 + deep * 0.28 + sun * 0.13);
     }
     highp vec4 bedLight = water;
     water.rgb = dye * (0.94 + 0.06 * c + 0.05 * b);
