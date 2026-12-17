@@ -1,4 +1,5 @@
 using Content.Shared._WG.GroundCover;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Systems;
@@ -116,11 +117,17 @@ public sealed partial class WGLiquidSystem : EntitySystem
             : default;
     }
 
+    /// <summary>Exposed straps reparent passengers without enclosing them.</summary>
+    private bool Exposed(EntityUid uid, TransformComponent xform, EntityUid grid) =>
+        xform.ParentUid == grid ||
+        TryComp<BuckleComponent>(uid, out var buckle) && buckle.BuckledTo == xform.ParentUid &&
+        Transform(xform.ParentUid).ParentUid == grid;
+
     /// <summary>Accounts for bridges and airborne travellers before applying contact effects.</summary>
     public WGLiquidColumn Contact(EntityUid uid)
     {
         var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || xform.ParentUid != grid ||
+        if (xform.GridUid is not { } grid || !Exposed(uid, xform, grid) ||
             !TryComp<MapGridComponent>(grid, out var mapGrid) ||
             !_map.TryGetTileRef(grid, mapGrid, xform.Coordinates, out var tile))
             return default;
@@ -144,7 +151,7 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public bool HeadUnder(EntityUid uid, WGLiquidColumn water)
     {
         var xform = Transform(uid);
-        if (xform.GridUid == xform.ParentUid && HasComp<WGSwimBelowComponent>(xform.GridUid))
+        if (xform.GridUid is { } grid && HasComp<WGSwimBelowComponent>(grid) && Exposed(uid, xform, grid))
             return true;
         return water.Flood && water.Depth >= 0.9f ||
                water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||

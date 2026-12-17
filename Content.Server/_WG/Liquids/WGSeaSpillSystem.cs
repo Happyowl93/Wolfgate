@@ -172,12 +172,14 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         if (args.Column.Depth <= 0 || xform.GridUid is not { } uid || !TryComp<MapGridComponent>(uid, out var grid))
             return;
 
-        var at = _map.TileIndicesFor(uid, grid, xform.Coordinates);
-        if (args.Column.Flood && TryComp<WGFloodComponent>(uid, out var hull) && hull.Reagent != "Water")
+        if (args.Column.Flood)
         {
-            _reactive.DoEntityReaction(ent, new Solution(hull.Reagent, 1), ReactionMethod.Touch);
+            if (TryComp<WGFloodComponent>(uid, out var hull) && hull.Reagent != "Water")
+                _reactive.DoEntityReaction(ent, new Solution(hull.Reagent, 1), ReactionMethod.Touch);
             return;
         }
+
+        var at = _map.TileIndicesFor(uid, grid, xform.Coordinates);
         var mix = At(uid, at) ?? _pools.Contents(uid, at);
         if (mix == null || mix.Volume <= 0 || mix.GetTotalPrototypeQuantity("Water") == mix.Volume)
             return;

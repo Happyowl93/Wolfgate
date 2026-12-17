@@ -79,7 +79,7 @@ public sealed partial class WGBasinSystem
         {
             state.Cells.TryGetValue(cell, out var basin);
             if (basin != null && basin.Mix.Volume >= basin.Capacity ||
-                Bed(grid.Comp, cell) <= 0 || !_weather.IsOpen(grid, cell))
+                Bed(grid, cell) <= 0 || !_weather.IsOpen(grid, cell))
                 continue;
             basin ??= Discover(grid, state, cell);
             wet[basin] = wet.GetValueOrDefault(basin) + 1;
@@ -107,7 +107,7 @@ public sealed partial class WGBasinSystem
         foreach (var tile in _map.GetAllTiles(args.Grid, part))
         {
             var cell = tile.GridIndices;
-            if (!old.Cells.TryGetValue(cell + origin, out var source) || Bed(part, cell) <= 0)
+            if (!old.Cells.TryGetValue(cell + origin, out var source) || Bed((args.Grid, part), cell) <= 0)
                 continue;
             if (!moved.TryGetValue(source, out var cells))
                 moved[source] = cells = new List<Vector2i>();
@@ -133,9 +133,10 @@ public sealed partial class WGBasinSystem
                 changed.Add(dest);
                 shares[dest] = shares.GetValueOrDefault(dest) + Math.Max(0, depth + 1000d * level);
                 basin.Beds.Remove(oldCell);
+                old.Cells.Remove(oldCell);
                 old.Beds.Remove(oldCell);
                 if (grid != null)
-                    _liquids.SetColumn((args.OldGrid, grid), oldCell, default);
+                    _flood.SetBedColumn((args.OldGrid, grid), oldCell, default);
             }
 
             // Round once per destination, preserving the last fraction when the entire bed moves.
@@ -148,6 +149,7 @@ public sealed partial class WGBasinSystem
                 if (amount > 0)
                     dest.Mix.AddSolution(basin.Mix.SplitSolution(amount), _proto);
             }
+            old.DirtyBasins.Add(basin);
             _rebuild.Add(args.OldGrid);
         }
         foreach (var dest in changed)

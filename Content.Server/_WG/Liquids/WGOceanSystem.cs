@@ -3,6 +3,7 @@ using Content.Server._WG.Planets;
 using Content.Server._WG.Planets.Atmosphere;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Parallax;
+using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Planets;
 using Content.Shared.Light.Components;
 using Content.Shared.Parallax;
@@ -105,8 +106,7 @@ public sealed partial class WGOceanSystem : EntitySystem
     /// <summary>Mirror brush strokes on existing terrain without loading a chunk or overwriting a custom floor.</summary>
     private void OnOceanPaint(Entity<WGOceanLayerComponent> ent, ref TileChangedEvent args)
     {
-        var below = ent.Comp.Other;
-        if (ent.Comp.AutoTerrain is not { } recipe || ent.Comp.Submerged || !TryComp<MapGridComponent>(below, out var grid))
+        if (ent.Comp.Submerged)
             return;
 
         foreach (var change in args.Changes)
@@ -114,8 +114,15 @@ public sealed partial class WGOceanSystem : EntitySystem
             if (change.OldTile.IsEmpty || change.NewTile.IsEmpty)
                 continue;
 
-            var oldBed = _turf.GetContentTileDefinition(change.OldTile).WGSeabedTile;
+            var previous = _turf.GetContentTileDefinition(change.OldTile);
             var surface = _turf.GetContentTileDefinition(change.NewTile);
+            if (previous.WGLiquidDepth < WGSwimming.MinimumDepth && surface.WGLiquidDepth >= WGSwimming.MinimumDepth)
+                QueueUnsupported(_map.GridTileToLocal(ent, args.Entity.Comp, change.GridIndices), ent);
+
+            var below = ent.Comp.Other;
+            if (ent.Comp.AutoTerrain is not { } recipe || !TryComp<MapGridComponent>(below, out var grid))
+                continue;
+            var oldBed = previous.WGSeabedTile;
             var newBed = surface.WGSeabedTile;
             if (newBed == null && (oldBed == null || surface.ID == recipe.BoundaryTile?.Id))
                 continue;

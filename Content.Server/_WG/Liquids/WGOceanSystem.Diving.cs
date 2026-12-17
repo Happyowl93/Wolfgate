@@ -14,6 +14,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Parallax.Biomes;
+using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Map;
@@ -107,7 +108,8 @@ public sealed partial class WGOceanSystem
 
         return _map.TryGetTileRef(to, target, index, out var tile) && !tile.Tile.IsEmpty &&
                (!ascending || _turf.GetContentTileDefinition(tile).WGSeabedTile != null) &&
-               _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to;
+               _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to &&
+               !_turf.IsTileBlocked(tile, CollisionGroup.MobMask);
     }
 
     /// <summary>Load the far side before moving. A swimmer can surface only in open water.</summary>
@@ -128,6 +130,10 @@ public sealed partial class WGOceanSystem
         var to = layer.Other;
 
         var pulled = CompOrNull<PullerComponent>(uid)?.Pulling;
+        if (pulled is { } passenger && !TerminatingOrDeleted(passenger) &&
+            !CanLand(Transform(passenger), to, ascending))
+            return false;
+
         if (!_levels.TryMove(uid, ascending ? 1 : -1) || Transform(uid).MapUid != to)
             return false;
 

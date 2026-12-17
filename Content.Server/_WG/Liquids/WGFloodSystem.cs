@@ -26,7 +26,7 @@ public sealed partial class WGFloodComponent : Component
     internal readonly Queue<Vector2i> Frontier = new();
     internal readonly HashSet<Vector2i> Deck = new();
     internal readonly HashSet<Vector2i> Edges = new();
-    internal readonly HashSet<Vector2i> Passages = new();
+    internal readonly Dictionary<Vector2i, WGLiquidColumn> CoveredBeds = new();
     internal readonly HashSet<Vector2i> Queued = new();
     internal readonly HashSet<Vector2i> Changes = new();
     internal readonly Queue<Vector2i> Pending = new();
@@ -42,9 +42,70 @@ public sealed partial class WGFloodComponent : Component
 /// <summary>A bounded breadth-first search continues from its last wet cell between pump strokes.</summary>
 internal sealed class DrainSearch
 {
-    internal readonly Queue<Vector2i> Pending = new();
-    internal readonly List<Vector2i> Cells = new();
-    internal readonly Queue<Vector2i> Refilled = new();
+    internal DrainQueue Pending;
+    internal DrainQueue Refilled;
+    internal bool Invalid;
+    private DrainSearch? _parent;
+    private int _size = 1;
+
+    internal DrainSearch Root => _parent == null ? this : _parent = _parent.Root;
+
+    /// <summary>Join two searches without relabelling visited tiles or copying their remaining work.</summary>
+    internal DrainSearch Join(DrainSearch other)
+    {
+        if (_size < other._size)
+            return other.Join(this);
+        other._parent = this;
+        _size += other._size;
+        Pending.Append(ref other.Pending);
+        Refilled.Append(ref other.Refilled);
+        return this;
+    }
+}
+
+/// <summary>Splice whole pump queues in constant time. Each search starts with a single reusable buffer.</summary>
+internal struct DrainQueue
+{
+    private sealed class Batch
+    {
+        internal readonly Queue<Vector2i> Cells = new();
+        internal Batch? Next;
+    }
+
+    private Batch? _head;
+    private Batch? _tail;
+
+    internal void Enqueue(Vector2i at)
+    {
+        _tail ??= _head = new Batch();
+        _tail.Cells.Enqueue(at);
+    }
+
+    internal bool TryPeek(out Vector2i at)
+    {
+        at = default;
+        return _head != null && _head.Cells.TryPeek(out at);
+    }
+
+    internal void Dequeue()
+    {
+        _head!.Cells.Dequeue();
+        if (_head.Cells.Count == 0 && _head.Next != null)
+            _head = _head.Next;
+    }
+
+    internal void Append(ref DrainQueue other)
+    {
+        if (other.TryPeek(out _))
+        {
+            if (TryPeek(out _))
+                _tail!.Next = other._head;
+            else
+                _head = other._head;
+            _tail = other._tail;
+        }
+        other = default;
+    }
 }
 
 /// <summary>Doors and holes wake a hull. Only open routes to the sea admit water.</summary>
@@ -87,6 +148,7 @@ public sealed partial class WGFloodSystem : EntitySystem
         if (!TryComp<WGFloodComponent>(ev.Position.Grid, out var state))
             return;
 
+        InvalidateDrain(state, ev.Position.Tile);
         state.Changes.Add(ev.Position.Tile);
         Wake(ev.Position.Grid);
     }
@@ -95,6 +157,8 @@ public sealed partial class WGFloodSystem : EntitySystem
     {
         foreach (var change in ev.Changes)
         {
+            if (change.OldTile.IsEmpty != change.NewTile.IsEmpty)
+                InvalidateDrain(ent.Comp, change.GridIndices);
             ent.Comp.Changes.Add(change.GridIndices);
             foreach (var dir in Sides)
                 ent.Comp.Changes.Add(change.GridIndices + dir);
@@ -116,10 +180,13 @@ public sealed partial class WGFloodSystem : EntitySystem
         {
             if (tile.Tile.IsEmpty || !old.Water.Remove(tile.GridIndices + offset, out var volume))
                 continue;
+            old.CoveredBeds.Remove(tile.GridIndices + offset);
             Set((args.Grid, grid), next, tile.GridIndices, volume);
             if (TryComp<MapGridComponent>(args.OldGrid, out var source))
                 _liquids.SetColumn((args.OldGrid, source), tile.GridIndices + offset, default);
         }
+        old.Drains.Clear();
+        next.Drains.Clear();
         next.Reindex = old.Reindex = true;
         _contacts.Add(args.Grid);
         _contacts.Add(args.OldGrid);
@@ -134,8 +201,18 @@ public sealed partial class WGFloodSystem : EntitySystem
             return;
         var state = EnsureComp<WGFloodComponent>(grid);
         state.Rebuild = true;
-        state.Drains.Clear();
         _active.Add(grid);
+    }
+
+    /// <summary>Keep pool chemistry and its latest level under any floodwater covering the rim.</summary>
+    internal void SetBedColumn(Entity<MapGridComponent> grid, Vector2i at, WGLiquidColumn column)
+    {
+        if (!TryComp<WGFloodComponent>(grid, out var state) || !state.Water.ContainsKey(at))
+            _liquids.SetColumn(grid, at, column);
+        else if (column.Depth > 0)
+            state.CoveredBeds[at] = column;
+        else
+            state.CoveredBeds.Remove(at);
     }
 
     private void Set(Entity<MapGridComponent> grid, WGFloodComponent state, Vector2i at, FixedPoint2 volume)
@@ -144,13 +221,52 @@ public sealed partial class WGFloodSystem : EntitySystem
         if (state.Deck.Contains(at))
             state.Flooded += (volume - state.Water.GetValueOrDefault(at)).Float() / 1000f;
         if (volume <= 0)
+        {
             state.Water.Remove(at);
-        else
-            state.Water[at] = volume;
-        if (volume > 0 && state.Drains.TryGetValue(at, out var search) && !wasWet)
-            search.Refilled.Enqueue(at);
+            state.CoveredBeds.Remove(at, out var bed);
+            _liquids.SetColumn(grid, at, bed);
+            return;
+        }
+
+        state.Water[at] = volume;
+        if (!wasWet)
+        {
+            SearchAt(state, at)?.Refilled.Enqueue(at);
+            if (TryComp<WGBasinGridComponent>(grid, out var pools) && pools.Cells.ContainsKey(at) &&
+                TryComp<WGLiquidSurfaceComponent>(grid, out var surface) && surface.Columns.TryGetValue(at, out var bed))
+                state.CoveredBeds[at] = bed;
+        }
         var depth = volume.Float() / 1000f;
-        _liquids.SetColumn(grid, at, volume <= 0 ? default : new WGLiquidColumn(depth, depth, state.Tint, false));
+        _liquids.SetColumn(grid, at, new WGLiquidColumn(depth, depth, state.Tint, false));
+    }
+
+    private static DrainSearch? SearchAt(WGFloodComponent state, Vector2i at) =>
+        state.Drains.TryGetValue(at, out var search) && search.Root is { Invalid: false } root ? root : null;
+
+    /// <summary>Stop pumps using a closed route immediately, even before the next flood step.</summary>
+    private static void InvalidateDrain(WGFloodComponent state, Vector2i at)
+    {
+        if (!state.Drains.Remove(at, out var entry))
+            return;
+
+        var root = entry.Root;
+        root.Invalid = true;
+        root.Pending = root.Refilled = default;
+    }
+
+    /// <summary>Resume an adjacent search once when a boundary opens, even if its pump is currently off.</summary>
+    private static void ExtendDrain(WGFloodComponent state, Vector2i at)
+    {
+        if (state.Drains.Count == 0 || SearchAt(state, at) != null)
+            return;
+        foreach (var dir in Sides)
+        {
+            if (SearchAt(state, at + dir) is not { } search)
+                continue;
+            state.Drains[at] = search;
+            search.Pending.Enqueue(at);
+            break;
+        }
     }
 
     private bool Open(Entity<MapGridComponent> grid, Vector2i at)
@@ -172,12 +288,12 @@ public sealed partial class WGFloodSystem : EntitySystem
         if (amount <= 0 || !TryComp<WGFloodComponent>(uid, out var state) || state.Water.Count == 0 ||
             !TryComp<MapGridComponent>(uid, out var grid))
             return FixedPoint2.Zero;
-        if (!state.Drains.TryGetValue(start, out var search))
+        var search = SearchAt(state, start);
+        if (search == null)
         {
             if (!Open((uid, grid), start))
                 return FixedPoint2.Zero;
             state.Drains[start] = search = new DrainSearch();
-            search.Cells.Add(start);
             search.Pending.Enqueue(start);
         }
 
@@ -185,9 +301,8 @@ public sealed partial class WGFloodSystem : EntitySystem
         var budget = 256;
         while (budget-- > 0 && taken < amount)
         {
-            var explore = search.Pending.Count > 0;
-            var queue = explore ? search.Pending : search.Refilled;
-            if (!queue.TryPeek(out var at))
+            var explore = search.Pending.TryPeek(out var at);
+            if (!explore && !search.Refilled.TryPeek(out at))
                 break;
             if (state.Water.TryGetValue(at, out var water))
             {
@@ -203,23 +318,26 @@ public sealed partial class WGFloodSystem : EntitySystem
                     break;
             }
 
-            queue.Dequeue();
             if (!explore)
+            {
+                search.Refilled.Dequeue();
                 continue;
+            }
+
+            search.Pending.Dequeue();
             foreach (var dir in Sides)
             {
                 var next = at + dir;
-                if (state.Drains.TryGetValue(next, out var other))
+                if (SearchAt(state, next) is { } other)
                 {
                     if (other != search)
-                        search = Join(state, search, other);
+                        search = search.Join(other);
                     continue;
                 }
                 if (!Open((uid, grid), next))
                     continue;
 
                 state.Drains[next] = search;
-                search.Cells.Add(next);
                 search.Pending.Enqueue(next);
             }
         }
@@ -227,21 +345,6 @@ public sealed partial class WGFloodSystem : EntitySystem
         if (state.Water.Count == 0)
             state.Drains.Clear();
         return taken;
-    }
-
-    /// <summary>Two pumps reached the same room. Relabel the smaller search and keep both queues.</summary>
-    private static DrainSearch Join(WGFloodComponent state, DrainSearch a, DrainSearch b)
-    {
-        if (a.Cells.Count < b.Cells.Count)
-            (a, b) = (b, a);
-        foreach (var cell in b.Cells)
-            state.Drains[cell] = a;
-        a.Cells.AddRange(b.Cells);
-        foreach (var cell in b.Pending)
-            a.Pending.Enqueue(cell);
-        foreach (var cell in b.Refilled)
-            a.Refilled.Enqueue(cell);
-        return a;
     }
 
     public override void Update(float frameTime)
@@ -276,14 +379,16 @@ public sealed partial class WGFloodSystem : EntitySystem
         {
             state.InitialIndex = true;
             state.Deck.Clear();
-            state.Passages.Clear();
             state.Edges.Clear();
             state.Pending.Clear();
             state.Flooded = 0f;
             foreach (var at in state.Water.Keys.ToArray())
             {
                 if (!_map.TryGetTile(grid.Comp, at, out var tile) || tile.IsEmpty)
+                {
+                    state.CoveredBeds.Remove(at);
                     Set(grid, state, at, 0);
+                }
             }
             foreach (var floor in _map.GetAllTiles(grid, grid.Comp))
             {
@@ -331,7 +436,7 @@ public sealed partial class WGFloodSystem : EntitySystem
             var at = state.Reroute[--state.Invalidated];
             state.Reroute.RemoveAt(state.Invalidated);
             used++;
-            if (!state.Deck.Contains(at) && !state.Passages.Contains(at))
+            if (!state.Deck.Contains(at))
                 continue;
             if (state.Edges.Contains(at))
                 Expose(state, at, at);
@@ -353,30 +458,19 @@ public sealed partial class WGFloodSystem : EntitySystem
     {
         var filled = state.Water.GetValueOrDefault(at).Float() / 1000f;
         var exists = _map.TryGetTile(grid.Comp, at, out var tile) && !tile.IsEmpty;
-        var basin = exists && _turf.GetContentTileDefinition(tile).WGBasinDepth > 0;
         var open = exists && !_air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp);
         var wasEdge = state.Edges.Remove(at);
-        if (!open || basin)
+        if (!open)
         {
-            if (state.Deck.Remove(at))
-                state.Flooded -= filled;
-            if (filled > 0 && (!exists || basin))
-            {
-                state.Water.Remove(at);
-                if (!basin || _liquids.At(grid.Owner, at, tile).Flood)
-                    _liquids.SetColumn(grid, at, default);
-            }
+            if (filled > 0)
+                Set(grid, state, at, 0);
+            state.Deck.Remove(at);
         }
-
-        // Floodwater can cross a recessed floor without replacing its chemical contents.
-        if (open && basin)
-            state.Passages.Add(at);
         else
-            state.Passages.Remove(at);
-        if (open)
         {
-            if (!basin && state.Deck.Add(at))
+            if (state.Deck.Add(at))
                 state.Flooded += filled;
+            ExtendDrain(state, at);
             foreach (var dir in Sides)
             {
                 if (_map.TryGetTile(grid.Comp, at + dir, out var adjacent) && !adjacent.IsEmpty)
@@ -461,7 +555,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                 foreach (var dir in Sides)
                 {
                     var next = at + dir;
-                    if (state.Deck.Contains(next) || state.Passages.Contains(next))
+                    if (state.Deck.Contains(next))
                         Expose(state, next, at);
                 }
             }

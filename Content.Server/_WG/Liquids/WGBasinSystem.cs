@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry.Components;
@@ -18,6 +19,7 @@ namespace Content.Server._WG.Liquids;
 [RegisterComponent]
 public sealed partial class WGBasinGridComponent : Component
 {
+    internal readonly HashSet<WGBasin> DirtyBasins = new();
     internal readonly HashSet<Vector2i> Beds = new();
     internal readonly Dictionary<Vector2i, WGBasin> Cells = new();
 }
@@ -35,7 +37,7 @@ internal sealed class WGBasin
 /// <summary>Finite transfers conserve the mixture and leave ordinary spills to the puddle system.</summary>
 public sealed partial class WGBasinSystem : EntitySystem
 {
-    [Dependency] private WGLiquidSystem _liquids = default!;
+    [Dependency] private AtmosphereSystem _air = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
@@ -57,6 +59,7 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         base.Initialize();
         InitializeWeather();
+        SubscribeLocalEvent<AirtightChanged>(OnSeal);
         SubscribeLocalEvent<WGBasinTransferEvent>(OnTransfer);
         SubscribeLocalEvent<WGBasinGridComponent, TileChangedEvent>(OnTiles);
     }
@@ -68,9 +71,12 @@ public sealed partial class WGBasinSystem : EntitySystem
             ? basin.Mix : null;
     }
 
-    private int Bed(MapGridComponent grid, Vector2i at)
+    private int Bed(Entity<MapGridComponent> grid, Vector2i at)
     {
-        return _map.TryGetTile(grid, at, out var tile) ? _turf.GetContentTileDefinition(tile).WGBasinDepth : 0;
+        if (!_map.TryGetTile(grid.Comp, at, out var tile))
+            return 0;
+        var depth = _turf.GetContentTileDefinition(tile).WGBasinDepth;
+        return depth > 0 && !_air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp) ? depth : 0;
     }
 
     /// <summary>Discover a connected depression only on first fill or when its footprint changes.</summary>
@@ -78,13 +84,13 @@ public sealed partial class WGBasinSystem : EntitySystem
     {
         var pending = new Queue<Vector2i>();
         var basin = new WGBasin();
-        var firstDepth = Bed(grid.Comp, start);
+        var firstDepth = Bed(grid, start);
         pending.Enqueue(start);
         while (pending.TryDequeue(out var at))
         {
             if (state.Cells.ContainsKey(at))
                 continue;
-            var depth = Bed(grid.Comp, at);
+            var depth = Bed(grid, at);
             if (depth <= 0)
                 continue;
 
@@ -115,7 +121,11 @@ public sealed partial class WGBasinSystem : EntitySystem
         if (_rebuild.Remove(grid))
             Rebuild(grid, state);
         if (!state.Cells.TryGetValue(tile.GridIndices, out var basin))
+        {
+            if (Bed(grid, tile.GridIndices) <= 0)
+                return false;
             basin = Discover(grid, state, tile.GridIndices);
+        }
 
         var filled = basin.Mix.Volume > 0;
         _solutions.ForceAddSolution(basin.Holder, input);
@@ -133,7 +143,8 @@ public sealed partial class WGBasinSystem : EntitySystem
         if (_rebuild.Remove(uid))
             Rebuild((uid, grid), state);
         if (!state.Cells.TryGetValue(at, out var basin) ||
-            !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) || !surface.Columns.ContainsKey(at))
+            !TryComp<WGLiquidSurfaceComponent>(uid, out var surface) ||
+            !surface.Columns.TryGetValue(at, out var column) || column.Flood)
             return null;
 
         var portion = _solutions.SplitSolution(basin.Holder, FixedPoint2.Min(amount, basin.Mix.Volume));
@@ -203,9 +214,9 @@ public sealed partial class WGBasinSystem : EntitySystem
         var tint = basin.Mix.Volume > 0 ? basin.Mix.GetColor(_proto).WithAlpha(1f) : Color.Transparent;
         foreach (var (cell, bed) in basin.Beds)
         {
-            var depth = Math.Max(0, bed / 1000f + level);
-            var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, level, tint, false);
-            _liquids.SetColumn(grid, cell, column);
+            var depth = (float) Math.Max(0, bed / 1000d + level);
+            var column = basin.Mix.Volume <= 0 || depth <= 0 ? default : new WGLiquidColumn(depth, (float) level, tint, false);
+            _flood.SetBedColumn(grid, cell, column);
             if (basin.Mix.Volume == 0)
                 state.Cells.Remove(cell);
         }
@@ -221,7 +232,8 @@ public sealed partial class WGBasinSystem : EntitySystem
         {
             var at = cell + dir;
             if (basin.Beds.ContainsKey(at) || !_map.TryGetTileRef(grid, grid.Comp, at, out var tile) ||
-                tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.GetContentTileDefinition(tile).WGBasinDepth > 0)
+                tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.GetContentTileDefinition(tile).WGBasinDepth > 0 ||
+                _air.IsTileAirBlocked(grid, at, mapGridComp: grid.Comp))
                 continue;
             SpillExcess(tile, overflow);
             return;
@@ -253,18 +265,37 @@ public sealed partial class WGBasinSystem : EntitySystem
         }
     }
 
+    private void OnSeal(ref AirtightChanged ev)
+    {
+        var (grid, at) = ev.Position;
+        if (TryComp<WGBasinGridComponent>(grid, out var state) && state.Beds.Contains(at))
+            Invalidate(grid, state, at);
+    }
+
     private void OnTiles(Entity<WGBasinGridComponent> ent, ref TileChangedEvent args)
     {
         if (ent.Comp.Cells.Count == 0)
             return;
         foreach (var change in args.Changes)
         {
-            if (_turf.GetContentTileDefinition(change.OldTile).WGBasinDepth ==
+            if (_turf.GetContentTileDefinition(change.OldTile).WGBasinDepth !=
                 _turf.GetContentTileDefinition(change.NewTile).WGBasinDepth)
-                continue;
-            _rebuild.Add(ent);
-            break;
+                Invalidate(ent, ent.Comp, change.GridIndices);
         }
+    }
+
+    /// <summary>A new link may join several pools. A removed link can split only its own pool.</summary>
+    private void Invalidate(EntityUid grid, WGBasinGridComponent state, Vector2i at)
+    {
+        if (state.Cells.TryGetValue(at, out var source))
+            state.DirtyBasins.Add(source);
+        foreach (var dir in Neighbours)
+        {
+            if (state.Cells.TryGetValue(at + dir, out var neighbour))
+                state.DirtyBasins.Add(neighbour);
+        }
+        if (state.DirtyBasins.Count > 0)
+            _rebuild.Add(grid);
     }
 
     public override void Update(float frameTime)
@@ -275,8 +306,8 @@ public sealed partial class WGBasinSystem : EntitySystem
         _levels.Clear();
         foreach (var (owner, basin) in _updates)
         {
-            if (!_rebuild.Contains(owner) && !TerminatingOrDeleted(owner) &&
-                TryComp<WGBasinGridComponent>(owner, out var current) && TryComp<MapGridComponent>(owner, out var map))
+            if (!TerminatingOrDeleted(owner) && TryComp<WGBasinGridComponent>(owner, out var current) &&
+                !current.DirtyBasins.Contains(basin) && TryComp<MapGridComponent>(owner, out var map))
                 Settle((owner, map), current, basin);
         }
         _updates.Clear();
@@ -294,8 +325,11 @@ public sealed partial class WGBasinSystem : EntitySystem
     /// <summary>Repartition the old columns by wet depth. Removed floor displaces its share into the remaining bed.</summary>
     private void Rebuild(Entity<MapGridComponent> grid, WGBasinGridComponent state)
     {
-        var old = new HashSet<WGBasin>(state.Cells.Values);
-        state.Cells.Clear();
+        var old = state.DirtyBasins.ToArray();
+        state.DirtyBasins.Clear();
+        foreach (var source in old)
+        foreach (var cell in source.Beds.Keys)
+            state.Cells.Remove(cell);
         var next = new HashSet<WGBasin>();
         foreach (var source in old)
         {
@@ -305,8 +339,8 @@ public sealed partial class WGBasinSystem : EntitySystem
             double total = 0;
             foreach (var (cell, depth) in source.Beds)
             {
-                _liquids.SetColumn(grid, cell, default);
-                if (Bed(grid.Comp, cell) <= 0)
+                _flood.SetBedColumn(grid, cell, default);
+                if (Bed(grid, cell) <= 0)
                     continue;
                 if (!state.Cells.TryGetValue(cell, out var target))
                     target = Discover(grid, state, cell);

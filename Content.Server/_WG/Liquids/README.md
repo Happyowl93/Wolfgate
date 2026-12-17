@@ -38,8 +38,9 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
 Land a sealed ship over a channel or trench to float. Open edges and holes admit water
 through connected deck tiles. Shut bulkheads, patch the opening and pump out the water.
 When the hull is at least half full for six consecutive half-second checks, it can sink.
-This uses 1,000 units of capacity per open, non-basin tile. Walls and shut doors do not
-count toward capacity. A recessed floor lets a flood cross without replacing its own mixture.
+Each open deck tile holds 1,000 units of floodwater, including tiles over recessed pools.
+Walls and shut doors displace floodwater and exclude their tiles from capacity. Pumping the
+water off a pool exposes its original mixture again. Airtight barriers divide adjoining pools.
 Moving ships sample up to eight rows and eight columns. The ship is grounded when at least
 a quarter of the occupied samples have less than a metre of water beneath them. If no sample
 hits the hull, the system checks the full footprint. Impacts and final descent always use the
@@ -60,6 +61,8 @@ Floor drains also remove floodwater. Use a drain or a container for pools.
 
 For a base, load a separate grid on the seabed map with `ForceAnchor` on the grid.
 Use ordinary floors, airtight walls, a two-door airlock and a bilge pump in each compartment.
+Exposed seats provide no protection from drowning. Keep the landing clear on both sides
+of a dive, including the tile under anyone you are pulling.
 Provide breathable air with normal atmospherics. A bare seabed tile stays underwater
 even when surrounded by walls. The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
 
@@ -69,7 +72,7 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   `Contact` checks the traveller's own grid, gravity, airborne status and catwalks. The client draws a
   water batch and a bounded ring buffer of wakes. Generated lakes have paired ice terrain.
 - `WGBasinSystem` discovers four-way connected recessed tiles on first fill. One active pool owns one
-  solution entity. One unit covers one tile to a depth of one millimetre. The waterline solver uses
+  solution entity. Bed edits and seal changes rebuild only adjoining pools. One unit covers one tile to a depth of one millimetre. The waterline solver uses
   integer millimetres plus a fractional remainder. A split assigns volume by wet depth and gives the
   last portion the rounding remainder. Detached beds transfer once per destination. Flat pools
   larger than 16 tiles combine repeated updates to their level and tint until the next system
@@ -87,7 +90,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   Each exposed cell remembers its route to a breach. Closing a seal revokes dependent
   paths and checks their borders for another route. Pumps share searches as they meet.
   A stroke visits up to 256 positions. A dry room sleeps until water returns or topology
-  changes. Joining searches also relabels the smaller explored region.
+  changes. Searches join by linking their queues. Closing a visited route invalidates
+  only that search. Opening a route extends an adjacent search at the next flood step.
   `WGBilgePumpSystem` draws directly from the same water inventory as floor drains.
   `WGFloodSystem.Hulls` checks buoyancy and `CEZLevelsSystem.Sinking` moves the ship.
 - `WGLiquidNetworkSystem` publishes 16 by 16 replacement snapshots for changed chunks within three

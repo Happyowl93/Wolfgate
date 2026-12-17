@@ -26,7 +26,7 @@ public sealed partial class WGLiquidContactSystem : EntitySystem
         var floor = _turf.GetContentTileDefinition(tile.Value);
         if (args.Column.Flood && TryComp<WGFloodComponent>(tile.Value.GridUid, out var hull) && hull.Reagent == "Water" ||
             args.Column.Infinite && floor.Reagent == "Water" ||
-            _pools.Contents(tile.Value.GridUid, tile.Value.GridIndices) is { } mix &&
+            !args.Column.Flood && _pools.Contents(tile.Value.GridUid, tile.Value.GridIndices) is { } mix &&
             mix.GetTotalPrototypeQuantity("Water") == mix.Volume)
             _flammable.Extinguish(ent, ent.Comp);
     }

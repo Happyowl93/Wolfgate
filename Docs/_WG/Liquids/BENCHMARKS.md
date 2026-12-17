@@ -220,6 +220,26 @@ in the earlier run. The new implementation tracks paths from individual breaches
   after dilution. Previously 120 units piled up at the last tile. Replacing the
   last spill with a 400-unit pool allowed the entire 400 units to be drawn.
 
+## Local pool edits and pumping with a changing seal
+
+Local DebugOpt probes compared the branch at `aa73808412` with the localized
+pool and pump changes. Counts and managed allocation cover just the indicated
+system calls on the server thread.
+
+- On a connected deck with 64 independent half-full 4 by 4 pools, toggle an
+  isolated tile between a recessed bed and steel three times. Each subsequent
+  `WGBasinSystem.Update` previously created 64 solution holders, allocated
+  616,832–762,832 bytes and took 7.28–11.78 ms. All three updates after the
+  change created zero entities, allocated zero bytes and took at most 0.01 ms.
+  This excludes the tile edit itself.
+- Flood a 22 by 22 hull with perimeter walls and an isolated corner. Patch
+  the breach and toggle a seal behind the two corner walls every simulated
+  second. Run two flood steps and one powered 500-unit bilge pump stroke
+  each second. After 1,000 cycles, 142 wet tiles remained before the change
+  and none afterwards. Cumulative allocations inside `WGBilgePumpSystem.Step`
+  fell from 6,463,976 to 48,352 bytes. The patch itself now clears its tile,
+  so the initial wet counts were 398 and 397 respectively.
+
 ## Four-client flood test
 
 Local DebugOpt server, 30 Hz, radius 256 Neris, four muted clients together

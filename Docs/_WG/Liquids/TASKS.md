@@ -131,6 +131,11 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 
 ## Local results
 
+The [pool edit and pump probes](BENCHMARKS.md#local-pool-edits-and-pumping-with-a-changing-seal)
+confirmed that an isolated bed edit preserved all 64 pool holders and cycling a
+disconnected seal no longer stopped a bilge pump. Regression tests also cover
+flooded pools, airtight partitions, exposed seats, blocked dives and live depth edits.
+
 The [four-client run](BENCHMARKS.md#four-client-flood-test) exercised four open decks,
 eight pumps on simulated power and four 8 by 8 pools. All 28 Liquids cases passed
 with compact snapshots, including a 256-entry round trip.

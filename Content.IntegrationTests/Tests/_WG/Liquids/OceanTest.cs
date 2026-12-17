@@ -154,6 +154,41 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task BuckledPassengerBreathesFloodwater()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        await server.WaitAssertion(() =>
+        {
+            var grid = scene.Grid;
+            var at = new Vector2i(3, 0);
+            for (var x = 0; x <= 3; x++)
+                maps.SetTile(grid, new Vector2i(x, 0), new Tile(tiles["FloorSteel"].TileId));
+            var gravity = em.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            var point = maps.GridTileToLocal(grid, grid.Comp, at);
+            var chair = em.SpawnAttachedTo("ChairWood", point);
+            var passenger = em.SpawnAttachedTo("MobHuman", point);
+            Assert.That(server.System<Content.Shared.Buckle.SharedBuckleSystem>().TryBuckle(passenger, passenger, chair), Is.True);
+            var water = server.System<WGLiquidSystem>();
+            water.SetColumn(grid, at, new WGLiquidColumn(1f, 1f, Color.Blue, false));
+            Assert.That(water.Contact(passenger).Depth, Is.EqualTo(1f));
+            var breath = new InhaleLocationEvent();
+            em.EventBus.RaiseLocalEvent(passenger, ref breath);
+            Assert.That(breath.Gas?.GetMoles(Gas.WaterVapor), Is.Positive);
+            water.SetColumn(grid, at, default);
+            var dry = new InhaleLocationEvent();
+            em.EventBus.RaiseLocalEvent(passenger, ref dry);
+            Assert.That(dry.Gas, Is.Null);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task LooseObjectsSinkOnContact()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -164,7 +199,7 @@ public sealed class OceanTest
         var layers = new List<EntityUid>();
         var at = new Vector2i(64, 64);
         EntityUid ground = default, below = default, thrown = default, loose = default, floating = default;
-        EntityUid supported = default, wading = default, bridge = default;
+        EntityUid supported = default, wading = default, stationary = default, bridge = default;
         TransformComponent Position(EntityUid uid) => em.GetComponent<TransformComponent>(uid);
 
         await PlanetFixture.EnableFeature(pair);
@@ -196,6 +231,7 @@ public sealed class OceanTest
                 bridge = em.SpawnAttachedTo("Catwalk", Point(2, 2));
                 supported = em.SpawnAttachedTo("Crowbar", Point(2, 2));
                 wading = em.SpawnAttachedTo("Crowbar", Point(-2, 0));
+                stationary = em.SpawnAttachedTo("Crowbar", Point(-2, 0));
             });
             await server.WaitRunTicks(pair.SecondsToTicks(0.3f));
             await server.WaitAssertion(() =>
@@ -207,6 +243,10 @@ public sealed class OceanTest
                 Assert.That(Position(wading).MapUid, Is.EqualTo(ground));
                 server.System<SharedTransformSystem>().SetCoordinates(wading,
                     maps.GridTileToLocal(ground, em.GetComponent<MapGridComponent>(ground), at));
+                Assert.That(Position(stationary).MapUid, Is.EqualTo(ground));
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                maps.SetTile((ground, em.GetComponent<MapGridComponent>(ground)), at + new Vector2i(-2, 0),
+                    new Tile(tiles["WGSea"].TileId));
             });
             await server.WaitRunTicks(pair.SecondsToTicks(1f));
             await server.WaitAssertion(() =>
@@ -215,6 +255,7 @@ public sealed class OceanTest
                 Assert.That(Position(thrown).MapUid, Is.EqualTo(below));
                 Assert.That(Position(thrown).LocalPosition.X, Is.GreaterThan(at.X + 2));
                 Assert.That(Position(wading).MapUid, Is.EqualTo(below));
+                Assert.That(Position(stationary).MapUid, Is.EqualTo(below));
                 Assert.That(Position(floating).MapUid, Is.EqualTo(ground));
                 Assert.That(Position(supported).MapUid, Is.EqualTo(ground));
                 em.DeleteEntity(bridge);
@@ -334,6 +375,102 @@ public sealed class OceanTest
             for (var n = 0; n < 8; n++)
                 flood.Pump(large, center, 1500000);
             Assert.That(Wet(large), Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PumpRespectsClosingAndReopeningBulkhead()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var flood = server.System<WGFloodSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var sea = em.EnsureComponent<WGOceanLayerComponent>(scene.MapUid);
+            sea.Submerged = true;
+            for (var i = 0; i < 3; i++)
+                maps.SetTile(grid, new Vector2i(i, 0), new Tile(tiles["FloorSteel"].TileId));
+            flood.Wake(grid);
+            for (var i = 0; i < 8; i++)
+                flood.Step();
+            sea.Submerged = false;
+            flood.Wake(grid);
+            flood.Step();
+
+            var inlet = Vector2i.Zero;
+            Assert.That(flood.Pump(grid, inlet, 1000)!.Volume.Float(), Is.EqualTo(1000f));
+            var wall = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right));
+            Assert.That(flood.Pump(grid, inlet, 3000), Is.Null);
+            flood.Step();
+            Assert.That(flood.Pump(grid, inlet, 3000), Is.Null);
+            em.DeleteEntity(wall);
+            flood.Step();
+            Assert.That(flood.Pump(grid, inlet, 3000)!.Volume.Float(), Is.EqualTo(1000f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task UnrelatedSealCannotStarvePump()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var em = server.EntMan;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var flood = server.System<WGFloodSystem>();
+        await server.WaitAssertion(() =>
+        {
+            em.EnsureComponent<WGOceanLayerComponent>(scene.MapUid).Submerged = true;
+            var grid = scene.Grid;
+            var deck = new List<(Vector2i, Tile)>();
+            EntityUid Wall(int x, int y) => em.SpawnAttachedTo("WallReinforced",
+                maps.GridTileToLocal(grid, grid.Comp, new Vector2i(x, y)));
+            for (var x = 0; x < 22; x++)
+            for (var y = 0; y < 22; y++)
+                deck.Add((new Vector2i(x, y), new Tile(tiles["FloorSteel"].TileId)));
+            maps.SetTiles(grid.Owner, grid.Comp, deck);
+            flood.Wake(grid);
+            for (var i = 0; i < 22; i++)
+            {
+                Wall(i, 0);
+                Wall(i, 21);
+                if (i is 0 or 21)
+                    continue;
+                if (i != 1)
+                    Wall(0, i);
+                Wall(21, i);
+            }
+            Wall(19, 20);
+            Wall(20, 19);
+            var barrier = Wall(20, 20);
+            var seal = em.GetComponent<Content.Server.Atmos.Components.AirtightComponent>(barrier);
+            var air = server.System<Content.Server.Atmos.EntitySystems.AirtightSystem>();
+            for (var i = 0; i < 150; i++)
+                flood.Step();
+            Wall(0, 1);
+            flood.Step();
+
+            var columns = em.GetComponent<WGLiquidSurfaceComponent>(grid).Columns;
+            Assert.That(columns.Count, Is.EqualTo(397));
+            var pump = em.SpawnAttachedTo("WGBilgePump", maps.GridTileToLocal(grid, grid.Comp, new Vector2i(1, 1)));
+            em.GetComponent<ApcPowerReceiverComponent>(pump).Powered = true;
+            var pumps = server.System<WGBilgePumpSystem>();
+            for (var i = 0; i < 800; i++)
+            {
+                air.SetAirblocked((barrier, seal), i % 2 == 1);
+                flood.Step();
+                flood.Step();
+                pumps.Step();
+            }
+            Assert.That(columns, Is.Empty);
         });
         await pair.CleanReturnAsync();
     }
@@ -610,6 +747,11 @@ public sealed class OceanTest
                 var timing = server.ResolveDependency<IGameTiming>();
                 Assert.That(swim.AttachedEntity, Is.EqualTo(diver));
                 Assert.That(swim.Toggled, Is.False);
+                var bottomGrid = em.GetComponent<MapGridComponent>(below);
+                biomes.WgLoadStairsLanding((below, lower, bottomGrid), diveAt);
+                var obstruction = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(below, bottomGrid, diveAt));
+                Assert.That(levels.TryCross(diver, false), Is.False);
+                em.DeleteEntity(obstruction);
                 var stamina = em.GetComponent<StaminaComponent>(diver);
                 stamina.StaminaDamage = 30f;
                 stamina.NextUpdate = timing.CurTime;
@@ -625,6 +767,9 @@ public sealed class OceanTest
                 var gear = new InhaleLocationEvent(supplied);
                 em.EventBus.RaiseLocalEvent(diver, ref gear);
                 Assert.That(gear.Gas, Is.SameAs(supplied));
+                obstruction = em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(ground, grid, diveAt));
+                Assert.That(levels.TryCross(diver, true), Is.False);
+                em.DeleteEntity(obstruction);
                 actions.PerformAction(diver, null, action, swim, swim.BaseEvent, timing.CurTime, false);
                 Assert.That(swim.Toggled, Is.False);
                 Assert.That(em.GetComponent<TransformComponent>(diver).MapUid, Is.EqualTo(ground));

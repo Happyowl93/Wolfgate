@@ -252,6 +252,89 @@ public sealed class BasinTest
     }
 
     [Test]
+    public async Task OnlyTouchingPoolsChangeWhenASealCloses()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            var deck = new Tile(tiles["FloorSteel"].TileId);
+            var remote = new Vector2i(4, 0);
+            var right = new Vector2i(2, 0);
+            for (var i = 0; i < 7; i++)
+                maps.SetTile(grid, new Vector2i(i, 0), i is 3 or 5 or 6 ? deck : bed);
+            TileRef At(Vector2i at) => maps.GetTileRef(grid, grid.Comp, at);
+            pools.TryPour(At(Vector2i.Zero), new Solution("Water", 900));
+            pools.TryPour(At(remote), new Solution("Blood", 300));
+            var original = pools.Contents(grid, remote);
+            Assert.That(original, Is.Not.Null);
+            maps.SetTile(grid, new Vector2i(6, 0), bed);
+            Assert.That(pools.Pending, Is.Zero);
+
+            var wall = server.EntMan.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(grid, grid.Comp, Vector2i.Right));
+            pools.Update(0f);
+            Assert.That(pools.Contents(grid, remote), Is.SameAs(original));
+            Assert.That(pools.Draw(grid, right, 900)!.Volume.Float(), Is.EqualTo(450f));
+            Assert.That(pools.Contents(grid, Vector2i.Zero)!.Volume.Float(), Is.EqualTo(450f));
+            Assert.That(pools.TryPour(At(Vector2i.Right), new Solution("Water", 10)), Is.False);
+            server.EntMan.DeleteEntity(wall);
+            pools.Update(0f);
+            Assert.That(pools.Draw(grid, right, 900)!.Volume.Float(), Is.EqualTo(450f));
+            Assert.That(pools.Contents(grid, remote), Is.SameAs(original));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task FloodCoversPoolUntilDrained()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var grid = scene.Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var pools = server.System<WGBasinSystem>();
+        var flood = server.System<WGFloodSystem>();
+        var water = server.System<WGLiquidSystem>();
+        await server.WaitAssertion(() =>
+        {
+            var at = Vector2i.Zero;
+            var bed = new Tile(tiles["WGBasin"].TileId);
+            var cells = new List<(Vector2i, Tile)>();
+            for (var x = 0; x < 24; x++)
+            for (var y = 0; y < 24; y++)
+                cells.Add((new Vector2i(x, y), bed));
+            maps.SetTiles(grid.Owner, grid.Comp, cells);
+            var tile = maps.GetTileRef(grid, grid.Comp, at);
+            var last = FixedPoint2.FromCents(1);
+            pools.TryPour(tile, new Solution("Water", last));
+            Assert.That(pools.Draw(grid, at, 1)?.Volume, Is.EqualTo(last));
+
+            pools.TryPour(tile, new Solution("Blood", 57600));
+            server.EntMan.EnsureComponent<WGOceanLayerComponent>(scene.MapUid).Submerged = true;
+            flood.Wake(grid);
+            for (var i = 0; i < 70; i++)
+                flood.Step();
+            Assert.That(water.At(grid, at, bed).Flood, Is.True);
+            Assert.That(pools.Draw(grid, at, 1), Is.Null);
+            pools.TryPour(tile, new Solution("Blood", 57600));
+            pools.Update(0f);
+            Assert.That(water.At(grid, at, bed).Flood, Is.True);
+            Assert.That(flood.Pump(grid, at, 1000)!.Volume.Float(), Is.EqualTo(1000f));
+            Assert.That(water.At(grid, at, bed).Depth, Is.EqualTo(0.2f).Within(0.0001f));
+            Assert.That(pools.Draw(grid, at, 115200)!.GetTotalPrototypeQuantity("Blood").Float(), Is.EqualTo(115200f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task FillSplitJoinAndDrain()
     {
         await using var pair = await PoolManager.GetServerClient();

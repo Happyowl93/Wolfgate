@@ -8,7 +8,7 @@ namespace Content.Shared._WG.Liquids;
 public static class WGBasinLevel
 {
     /// <summary>Waterline in metres relative to the rim. A lower bed fills first.</summary>
-    public static float Surface(IEnumerable<int> beds, FixedPoint2 volume)
+    public static double Surface(IEnumerable<int> beds, FixedPoint2 volume)
     {
         var deepest = 0;
         var shallowest = int.MaxValue;
@@ -23,7 +23,7 @@ public static class WGBasinLevel
         if (count == 0)
             return 0f;
         if (deepest == shallowest)
-            return Math.Min(0, volume.Float() / count - deepest) / 1000f;
+            return Math.Min(0, volume.Value / (100d * count) - deepest) / 1000d;
 
         var low = -deepest;
         var high = 0;
@@ -49,7 +49,7 @@ public static class WGBasinLevel
             wet++;
             left -= (bed + low) * 100L;
         }
-        return Math.Min(0f, low + left / (100f * wet)) / 1000f;
+        return Math.Min(0f, low + left / (100d * wet)) / 1000d;
     }
 }
 

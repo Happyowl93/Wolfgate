@@ -8,6 +8,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Movement.Components;
 using Content.Shared.Tag;
 using Content.Shared.Throwing;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -23,7 +24,7 @@ public sealed partial class WGOceanSystem
 {
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private TagSystem _tags = default!;
-    private readonly HashSet<Entity<PhysicsComponent>> _onBridge = new();
+    private readonly HashSet<Entity<PhysicsComponent>> _nearbyBodies = new();
     private HashSet<EntityUid> _pendingSinks = new();
     private HashSet<EntityUid> _checkingSinks = new();
 
@@ -52,10 +53,15 @@ public sealed partial class WGOceanSystem
         if (args.Anchored)
             return;
 
-        _lookup.GetEntitiesInRange(xform.Coordinates, 0.8f, _onBridge, LookupFlags.Uncontained);
-        foreach (var body in _onBridge)
+        QueueUnsupported(xform.Coordinates, grid);
+    }
+
+    private void QueueUnsupported(EntityCoordinates coordinates, EntityUid grid)
+    {
+        _lookup.GetEntitiesInRange(coordinates, 0.8f, _nearbyBodies, LookupFlags.Uncontained);
+        foreach (var body in _nearbyBodies)
             QueueSink(body, grid);
-        _onBridge.Clear();
+        _nearbyBodies.Clear();
     }
 
     private void OnBuoyancyLost(Entity<WGBuoyantComponent> ent, ref ComponentShutdown args)
