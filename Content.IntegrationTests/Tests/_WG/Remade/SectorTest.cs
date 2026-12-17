@@ -486,7 +486,10 @@ public sealed class SectorTest
             WGRemadeDirectorTest.LayDeck(pair, source);
             WGRemadeDirectorTest.SpawnCrewman(pair, WGRemadeDirectorTest.At(source, 0, 0));
             scion = entMan.SpawnEntity("WGMonolithScion", WGRemadeDirectorTest.At(source, 3, 0));
-            entMan.GetComponent<WGRemadeDirectorComponent>(scion).BuildUp = false;
+            // An early wave without a vent puts the only crewman on cooldown before the jump.
+            var hold = entMan.GetComponent<WGRemadeDirectorComponent>(scion);
+            hold.BuildUp = false;
+            hold.PhaseEnd = TimeSpan.MaxValue;
             entMan.GetComponent<WGMonolithComponent>(scion).Resonance = 40f;
         });
 
