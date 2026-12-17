@@ -321,7 +321,8 @@ public sealed class ElitesTest
         });
 
         var ram = entMan.System<WGAbilitySystem>().Find<WGRamAbility>(brute)!;
-        await WGRemadeDirectorTest.RunUntil(pair, () => ram.Smashed > 0, 40);
+        // A smash counts a hit immediately. Destruction may take several hits and a queued deletion.
+        await WGRemadeDirectorTest.RunUntil(pair, () => windows.Any(window => entMan.Deleted(window)), 40);
         var broken = 0;
         await server.WaitPost(() => broken = windows.Count(window => entMan.Deleted(window)));
         await WGRemadeDirectorTest.RunUntil(pair, () => LimbsTest.Total(pair, crewman) > 0f || entMan.Deleted(crewman), 40);

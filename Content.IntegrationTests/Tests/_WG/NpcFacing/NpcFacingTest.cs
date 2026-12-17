@@ -34,6 +34,7 @@ public sealed class NpcFacingTest
         await server.WaitPost(() =>
         {
             var maps = server.System<SharedMapSystem>();
+            maps.SetAmbientLight(map.MapId, Color.White);
             var plating = server.ResolveDependency<ITileDefinitionManager>()["Plating"].TileId;
             for (var x = -size; x <= size; x++)
             for (var y = -size; y <= size; y++)
@@ -166,8 +167,10 @@ public sealed class NpcFacingTest
                 var damage = (float) entMan.GetComponent<DamageableComponent>(player).TotalDamage;
                 var offPlayer = Off(pair, zombie, toPlayer);
 
-                // Walking: it looks the way it moves.
-                if (tick >= 15 && speed > 1.5f)
+                // In melee range it faces the target even when it circles or backs away.
+                var footwork = entMan.GetComponentOrNull<Content.Server._WG.Numob.MobMeleeFootworkComponent>(zombie);
+                var facingTarget = footwork is { FaceTarget: true } && toPlayer.Length() <= footwork.FaceRange;
+                if (tick >= 15 && speed > 1.5f && !facingTarget)
                     worstWalk = Math.Max(worstWalk, Off(pair, zombie, entMan.GetComponent<PhysicsComponent>(zombie).LinearVelocity));
 
                 // Count a bite in melee range.

@@ -196,11 +196,11 @@ public sealed partial class WGRemadeDirectorSystem
 
             // Taking hold of the body and going in with it are the hauler's own steps once it stands there (TakeCorpse and
             // StashCorpse, its Fetch and Drag steps); this keeps it pointed.
-            if (behaviour.Known != null)
-                continue;
-
             var goal = haul.Phase == WGHaulPhase.Fetch ? haul.Corpse : haul.Vent;
-            SetKnown(uid, behaviour, Transform(goal).Coordinates, now);
+            var at = Transform(goal).Coordinates;
+            // A loose body may have moved since the fetch was ordered.
+            if (behaviour.Known is not { } known || !known.TryDistance(EntityManager, at, out var drift) || drift > ReachSlack)
+                SetKnown(uid, behaviour, at, now);
         }
     }
 

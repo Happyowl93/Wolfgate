@@ -17,6 +17,9 @@ public sealed partial class NPCSystem
 {
     [Dependency] private NumobSystem _wgNumob = default!;
 
+    /// <summary>The controller that put this NPC to sleep is responsible for waking it.</summary>
+    public const float ManualSleepRange = -1f;
+
     // Window over which one sleep/wake pass is spread (30 tps x 2 s).
     private const int SleepPassTicks = 60;
     private const float SleepStatsLogInterval = 10f;
@@ -134,6 +137,9 @@ public sealed partial class NPCSystem
             return;
 
         if (_mobState.IsIncapacitated(npcUid))
+            return;
+
+        if (htn.SleepPlayerCheckRangeOverride == ManualSleepRange)
             return;
 
         var hasNearbyPlayer = WgStaysAwake(npcUid, htn);

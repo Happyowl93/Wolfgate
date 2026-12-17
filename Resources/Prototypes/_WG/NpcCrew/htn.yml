@@ -216,6 +216,16 @@
         jobs: [ Grab ]
     - !type:HTNCompoundTask
       task: WGNumobJobStepsCompound
+  # A blocked escort retries the cell route without dragging the prisoner on patrol.
+  - preconditions:
+    - !type:MobJobPrecondition
+      job: Grab
+      stages: [ Towing ]
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobWaitOperator
+        min: 1
+        max: 2
 
 # Take an available gunnery console, preferably seated.
 - type: htnCompound

@@ -530,11 +530,11 @@ public sealed class NpcIntentTest
     }
 
     /// <summary>
-    /// Once finished with a player the NPC leaves them alone for the cooldown, and fights again when they hit it or
-    /// the cooldown runs out.
+    /// Recovery ends the cooldown only for mobs that resume fighting a recovered target.
     /// </summary>
-    [Test]
-    public async Task CooldownStopsReEngaging()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CooldownStopsReEngaging(bool resumesOnRecovered)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -546,6 +546,7 @@ public sealed class NpcIntentTest
 
         await server.WaitPost(() =>
         {
+            entMan.GetComponent<MobSensesComponent>(raider).ResumesOnRecovered = resumesOnRecovered;
             Begin(server, raider, victim, WGNpcIntentKind.BeatDown);
             PutDown(server, victim);
         });
@@ -567,6 +568,14 @@ public sealed class NpcIntentTest
         Assert.That(system.IsDowned(victim), Is.False, "The victim never got up.");
 
         await server.WaitRunTicks(pair.SecondsToTicks(4f));
+        if (resumesOnRecovered)
+        {
+            await server.WaitAssertion(() => Assert.That(system.InCooldown(raider, victim), Is.False,
+                "The raider should stop sparing a recovered target."));
+            await pair.CleanReturnAsync();
+            return;
+        }
+
         await server.WaitAssertion(() =>
         {
             var comp = entMan.GetComponent<WGNpcIntentComponent>(raider);

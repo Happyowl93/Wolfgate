@@ -361,7 +361,7 @@ public sealed partial class WGVehicleCrewSystem : EntitySystem
         if (TryComp<HTNComponent>(mob, out var htn))
         {
             member.SleepRange = htn.SleepPlayerCheckRangeOverride;
-            htn.SleepPlayerCheckRangeOverride = -1f;
+            htn.SleepPlayerCheckRangeOverride = NPCSystem.ManualSleepRange;
             _npc.SleepNPC(mob, htn);
         }
 

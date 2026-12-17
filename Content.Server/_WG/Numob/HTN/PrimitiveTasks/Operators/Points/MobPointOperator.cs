@@ -172,6 +172,9 @@ public abstract partial class MobPointOperator : MobOperator
             return (false, null);
 
         var path = await Tactics.PathHome(owner, blackboard, cancelToken);
+        if (cancelToken.IsCancellationRequested || EntManager.Deleted(owner) || !home.IsValid(EntManager))
+            return (false, null);
+
         if (path != null)
             return Result(path, home);
 

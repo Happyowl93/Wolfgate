@@ -108,6 +108,8 @@ public sealed partial class WGEncounterTest
         await Server.WaitAssertion(() =>
         {
             guard = CrewOf(ship);
+            // Keep the witness on post for the entire warning.
+            Server.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>().SetBodyType(guard, Robust.Shared.Physics.BodyType.Static);
             // A player's body is a mob; the bare test body is not.
             SEntMan.EnsureComponent<MobStateComponent>(SPlayer);
             Server.System<SharedTransformSystem>().SetCoordinates(SPlayer, SEntMan.GetComponent<TransformComponent>(guard).Coordinates);

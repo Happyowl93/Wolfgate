@@ -608,7 +608,7 @@ public sealed partial class WGCrewTest : InteractionTest
         {
             var uid = crewSystem.SpawnCrewman(role, new EntityCoordinates(grid, new Vector2(1.5f, 1.5f)), name)!.Value;
             var htn = SEntMan.GetComponent<HTNComponent>(uid);
-            htn.SleepPlayerCheckRangeOverride = 0f;
+            htn.SleepPlayerCheckRangeOverride = NPCSystem.ManualSleepRange;
             SEntMan.GetComponent<WGCrewComponent>(uid).KeepActive = false;
             npc.SleepNPC(uid, htn);
             return uid;

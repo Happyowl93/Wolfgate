@@ -2,6 +2,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Containers;
@@ -372,7 +373,10 @@ public sealed partial class MobEvaSystem : IMobJob
             && internals.GasTankEntity is { } connected && TryComp<GasTankComponent>(connected, out var gas))
             return (connected, gas);
 
-        return _internals.FindBestGasTank(mob);
+        if (!TryComp<InventoryComponent>(mob, out var inventory) || !TryComp<ContainerManagerComponent>(mob, out var containers))
+            return null;
+
+        return _internals.FindBestGasTank((mob, null, inventory, containers));
     }
 
     /// <summary>A supply worth filling from: breathable at regulator pressure, with plenty left to spare.</summary>

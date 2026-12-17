@@ -623,6 +623,7 @@ source commit or PR. Code AGPL-3.0, no assets.
   - mobs with window care don't smash a window that would vent the room
   - attack with the weapon the component is on
   - between two swings the smash is still going, not failed
+- [`Content.Server/NPC/Systems/NPCUseActionOnTargetSystem.cs`](../../NPC/Systems/NPCUseActionOnTargetSystem.cs): a blackboard target can disappear between planning and the action tick
 - [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): a module's own considerations score themselves
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): mobs hear sprinting footsteps
 - [`Content.Shared/NPC/PathfindingBreadcrumb.cs`](../../../Content.Shared/NPC/PathfindingBreadcrumb.cs)

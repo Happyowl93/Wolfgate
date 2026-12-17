@@ -71,10 +71,14 @@ public sealed partial class WGCrewTest
     [Test]
     public async Task UnarmedCrewPickUpLoadedGun()
     {
+        await AddAtmosphere();
         var deck = await CreateDeck(new Vector2(60, 60), 11, gravity: true);
+        // Let pathfinding finish building the deck before the first search for a loose gun.
+        await RunTicks(Ticks(2));
         EntityUid crew = default, loose = default;
         await Server.WaitAssertion(() =>
         {
+            FillCrewTestAir(deck);
             crew = DisarmedDeckhand(deck, "pickup");
             loose = SEntMan.SpawnAtPosition("WeaponPistolMk58", new EntityCoordinates(deck, new Vector2(3.5f, 2.5f)));
             SpawnGodmodeHostile(deck, new Vector2(7.5f, 2.5f));

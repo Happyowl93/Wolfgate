@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._WG.Numob;
 using Content.Server._WG.Numob.HTN.Preconditions;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using Content.Shared.Whitelist;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -34,6 +35,23 @@ public sealed class NumobGeneralTest
     tags:
     - WGTestTameFood
 ";
+
+    /// <summary>A target removed after planning cannot be used for a tentacle attack.</summary>
+    [Test]
+    public async Task TentacleAttackSkipsDeletedTarget()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var map = await pair.CreateTestMap();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var entities = pair.Server.EntMan;
+            var goliath = entities.SpawnEntity("MobGoliath", map.GridCoords);
+            var target = entities.SpawnEntity(Mob, map.GridCoords);
+            entities.DeleteEntity(target);
+            Assert.That(entities.System<NPCUseActionOnTargetSystem>().TryUseTentacleAttack(goliath, target), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
 
     [Test]
     public async Task HigherCommandResumesTheOneItHeldTest()

@@ -85,6 +85,11 @@ public sealed class WGShipBehaviourTest
             var first = routine.NextPatrolPoint(marine, grid, xform);
             Assert.That(first, Is.Not.Null);
             Assert.That(routine.NextPatrolPoint(marine, grid, xform), Is.EqualTo(first), "Planning consumed a patrol point.");
+            // Only a leg offered to the patrol planner advances the standing route.
+            entMan.GetComponent<WGCrewComponent>(marine).NextPatrol = System.TimeSpan.FromTicks(1);
+            var offer = new MobPatrolPointsEvent(new());
+            entMan.EventBus.RaiseLocalEvent(marine, ref offer);
+            Assert.That(offer.Points.Single(), Is.EqualTo(first));
             var picked = new MobPatrolPickedEvent(first!.Value);
             entMan.EventBus.RaiseLocalEvent(marine, ref picked);
             Assert.That(picked.Cancelled, Is.False);

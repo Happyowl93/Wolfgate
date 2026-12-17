@@ -41,6 +41,7 @@ public sealed class VehicleNpcAttackTest
             server.CfgMan.SetCVar(CCVars.NPCPauseWhenNoPlayersInRange, false);
 
             var maps = server.System<SharedMapSystem>();
+            maps.SetAmbientLight(map.MapId, Color.White);
             var plating = server.Resolve<ITileDefinitionManager>()["Plating"].TileId;
             for (var x = -4; x < 16; x++)
             for (var y = -4; y < 16; y++)
