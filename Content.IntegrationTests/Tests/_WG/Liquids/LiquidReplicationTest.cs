@@ -1,5 +1,9 @@
 #nullable enable
+using WGLiquidImmersionSystem = Content.Client._WG.Liquids.WGLiquidImmersionSystem;
 using Content.IntegrationTests.Pair;
+using Content.Shared.CCVar;
+using Robust.Shared.Audio.Components;
+using Robust.Shared.Configuration;
 using Content.Server._WG.Liquids;
 using Content.Shared._WG.Liquids;
 using Content.Shared.Chemistry.Components;
@@ -15,6 +19,87 @@ namespace Content.IntegrationTests.Tests._WG.Liquids;
 [TestOf(typeof(WGLiquidNetworkSystem))]
 public sealed class LiquidReplicationTest
 {
+    [Test]
+    public async Task CoastAndSeabedShareOneLocalLoop()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var scene = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var cfg = client.ResolveDependency<IConfigurationManager>();
+        var volume = 0f;
+        var grid = scene.Grid;
+        var cell = Vector2i.Zero;
+        EntityUid diver = default;
+        void Lay(string id) => maps.SetTile(grid, cell, new Tile(tiles[id].TileId));
+
+        await client.WaitPost(() =>
+        {
+            volume = cfg.GetCVar(CCVars.AmbienceVolume);
+            cfg.SetCVar(CCVars.AmbienceVolume, 1f);
+        });
+        await server.WaitPost(() =>
+        {
+            GroundCover.GroundCoverTest.LayOpenGround(pair, grid);
+            Lay("WGBeachSand");
+            var gravity = server.EntMan.EnsureComponent<GravityComponent>(grid);
+            gravity.Enabled = gravity.Inherent = true;
+            server.EntMan.Dirty(grid, gravity);
+            diver = server.EntMan.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(grid, grid.Comp, cell));
+        });
+        await pair.RunTicksSync(3);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, diver));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        var viewer = client.EntMan.GetEntity(server.EntMan.GetNetEntity(diver));
+        EntityUid? loop = null;
+        void Check(float depth, bool beach = false, bool dry = false)
+        {
+            var view = client.System<WGLiquidImmersionSystem>().Sample(viewer);
+            Assert.That(view.Beach, Is.EqualTo(beach));
+            Assert.That(view.Submerged, Is.EqualTo(depth));
+            Assert.That(view.Darkness, Is.EqualTo(depth / 8f));
+            var clips = client.EntMan.EntityQueryEnumerator<AudioComponent>();
+            var count = 0;
+            while (clips.MoveNext(out var uid, out var clip))
+            {
+                if (clip.FileName != "/Audio/_CE/Ambience/water.ogg")
+                    continue;
+                loop ??= uid;
+                Assert.That(uid, Is.EqualTo(loop.Value));
+                Assert.That(clip.Occlusion > 0f, Is.EqualTo(depth > 0f));
+                count++;
+            }
+            Assert.That(count, Is.EqualTo(dry ? 0 : 1));
+        }
+
+        await client.WaitAssertion(() => Check(0f, beach: true));
+        await server.WaitPost(() => Lay("WGSeaShallows"));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() => Check(0f));
+        await server.WaitPost(() =>
+        {
+            server.EntMan.EnsureComponent<WGSwimBelowComponent>(grid);
+            Lay("WGChannelBed");
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() => Check(3f));
+        await server.WaitPost(() => Lay("WGTrenchBed"));
+        await pair.RunTicksSync(pair.SecondsToTicks(1));
+        await client.WaitAssertion(() => Check(8f));
+        await server.WaitPost(() =>
+        {
+            server.EntMan.RemoveComponent<WGSwimBelowComponent>(grid);
+            Lay("FloorSteel");
+        });
+        await pair.RunTicksSync(pair.SecondsToTicks(2));
+        await client.WaitAssertion(() => Check(0f, dry: true));
+        await client.WaitPost(() => cfg.SetCVar(CCVars.AmbienceVolume, volume));
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task FilledBeforeJoining()
     {
@@ -62,6 +147,10 @@ public sealed class LiquidReplicationTest
             Assert.That(transform.LocalPosition.Floored(), Is.EqualTo(cell));
             Assert.That(client.System<SharedGravitySystem>().IsWeightless(swimmer), Is.False);
             Assert.That(water.Contact(swimmer).Depth, Is.EqualTo(0.75f));
+            var view = client.System<WGLiquidImmersionSystem>().Sample(swimmer);
+            Assert.That(view.Feet, Is.EqualTo(0.75f));
+            Assert.That(view.Sea, Is.False);
+            Assert.That(view.Submerged, Is.Zero);
         });
         await server.WaitAssertion(() =>
         {

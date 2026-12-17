@@ -84,6 +84,8 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Add wading, swimming, diving, resurfacing, breath and drowning. Keep movement modifiers shared.
 - [x] Sink loose objects on contact with deep water, including after a throw. Keep explicit
   buoyancy, wading, active swimmers and cargo on decks or catwalks separate.
+- [x] Add local surf and underwater sound filtering, wet tracks, schooling fish, bubbles,
+  disturbed sediment and depth haze. Keep the schools and particles off the server.
 - [x] Reuse one contextual swim action across dives and visits. Show depth in the tooltip.
   Tie the waterline to character scale and stamina. Break foam into clusters along the shore.
 - [x] Test treading at rest, exhaustion, oxygen loss and recovery
@@ -114,8 +116,9 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 
 ## Local results
 
-The seven level-solver tests passed in the original run. The beach and sinking
-build passed all 76 focused integration cases. The Release YAML linter reported
+The seven level-solver tests passed in the original run. The immersion build
+passed all 83 focused integration cases, including planet and cavern ambience. The last
+prototype change passed the Release YAML linter, which reported
 `No errors found in 136801 ms`. The real client and headless server
 smoke tests are described in [the measurements](BENCHMARKS.md). The five marine layouts
 passed map lint. Their open decks, manual fixtures and lack of conventional utilities
@@ -139,6 +142,8 @@ unrelated code alone. A full green run remains unverified.
 
 - [ ] Check the look of shallow water, ripples and the wreck at minimum graphics settings and at wide zoom.
   Walk over bridges and between decks. Check aircraft landings, orbit preview, radar and NPC routes.
+- [ ] Listen to the surf, splashes and breathing with headphones. Check gain and transitions
+  on the beach, on a dry deck and during repeated dives with internals.
 - [ ] Join a winter lake after a season change. Try aquatic species, incapacitation, an assisted ascent
   and a repeatedly breached or split moving hull in multiplayer. Inspect wet and dry compartments.
 - [ ] Review free freshwater, diving, landing and the fixed pressure on the lower layer. Vertical

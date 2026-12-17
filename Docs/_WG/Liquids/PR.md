@@ -50,6 +50,7 @@ The five layout renders use art already in the game.
    on a beach, in water and on a deck. Compare depths and movement. Use `wgliquid sample`
    to log 300 tick intervals and total bytes sent. Walk north to the sand near (0, 36).
    Check the wet edge as waves recede and compare it with the deck at the pontoon.
+   Walk back onto the beach. Watch your prints fade, then move inland until the surf fades.
 2. Fill an empty bucket in the sea. Pour into one corner of a three-by-three recessed floor.
    Eighteen 250-unit buckets fill it halfway. Mix in a coloured reagent and draw from the
    far corner. Check volume, tint and temperature. Remove the centre row, put it back,
@@ -62,6 +63,8 @@ The five layout renders use art already in the game.
    arrow's tooltip over a reef and a trench. Use it in open water to surface. Try different
    character heights and pixel shifts. Repeat the dive in the eastern bathyscaphe using
    its seat menu. Open the outer hatch with the inner door closed, then reseal and drain.
+   Check that nearby sounds dull underwater, the edges of your view darken in the trench
+   and fish scatter as you approach. Check that the cabin stays clear on a dry deck.
 5. Toss a tool into a dark channel, then dive to retrieve it. Drop another in the
    shallows and check you can pick it up while wading. Repeat on the pontoon.
 6. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
@@ -81,4 +84,5 @@ There is no general vertical flow solver or continuous pressure simulation.
 - add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
 - add: Explore Neris by skiff, swim over its reefs or take a bathyscaphe down to the wreck.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
+- add: Hear the surf fade as you dive, swim through schools of fish and leave wet prints on the beach.
 - tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.
