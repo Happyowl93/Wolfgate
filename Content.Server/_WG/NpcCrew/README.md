@@ -546,6 +546,7 @@ server's timeout, which compared the seconds part of a reading's age instead of 
 
 - [`Content.Server/_WG/NpcCrew/Commands/WGCrewCommand.Arena.cs`](Commands/WGCrewCommand.Arena.cs)
 - [`Content.Server/_WG/NpcCrew/Commands/WGCrewCommand.cs`](Commands/WGCrewCommand.cs)
+- [`Content.Server/_WG/NpcCrew/Components/Fire/WGCrewFireFighterComponent.cs`](Components/Fire/WGCrewFireFighterComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCaptainComponent.cs`](Components/WGCaptainComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewBartenderComponent.cs`](Components/WGCrewBartenderComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefComponent.cs`](Components/WGCrewChefComponent.cs)
@@ -553,7 +554,6 @@ server's timeout, which compared the seconds part of a reading's age instead of 
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewChefServeSpotComponent.cs`](Components/WGCrewChefServeSpotComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewComponent.cs`](Components/WGCrewComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewEngineerComponent.cs`](Components/WGCrewEngineerComponent.cs)
-- [`Content.Server/_WG/NpcCrew/Components/WGCrewFireFighterComponent.cs`](Components/WGCrewFireFighterComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewGrabberComponent.cs`](Components/WGCrewGrabberComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewHuntedHullComponent.cs`](Components/WGCrewHuntedHullComponent.cs)
 - [`Content.Server/_WG/NpcCrew/Components/WGCrewMedicComponent.cs`](Components/WGCrewMedicComponent.cs)

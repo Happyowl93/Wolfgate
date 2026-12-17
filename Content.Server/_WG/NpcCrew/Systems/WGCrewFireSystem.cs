@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._WG.Dormancy;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.NpcCrew.Components.Fire;
 using Content.Server._WG.Numob;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;

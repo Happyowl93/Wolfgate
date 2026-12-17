@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.NpcCrew.Components.Fire;
 using Content.Server._WG.Numob;
 using Content.Shared._Mono.FireControl;
 using Content.Shared._WG.NpcCrew;

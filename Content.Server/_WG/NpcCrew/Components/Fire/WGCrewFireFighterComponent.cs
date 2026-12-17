@@ -1,7 +1,7 @@
 using Content.Server._WG.Numob;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._WG.NpcCrew.Components;
+namespace Content.Server._WG.NpcCrew.Components.Fire;
 
 /// <summary>
 /// A crewman who puts out fires on its own ship (WGCrewFireSystem): it gets something that puts fire out, stands off the flames
