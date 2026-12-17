@@ -88,9 +88,9 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
             args.Shader.SetParameter("GROUND", -height * 0.5f - bounds.Center.Y);
         }
 
-        var reserve = water.Infinite && TryComp<StaminaComponent>(ent, out var stamina)
+        var reserve = TryComp<StaminaComponent>(ent, out var stamina)
             ? WGSwimming.Reserve(stamina) / Math.Max(1f, stamina.CritThreshold) : 1f;
-        args.Shader.SetParameter("SUBMERGE_HEIGHT", WGSwimming.Waterline(water.Depth, height, reserve));
+        args.Shader.SetParameter("SUBMERGE_HEIGHT", WGSwimming.Waterline(water.Depth, height, reserve, _liquids.HeadUnder(ent.Owner, water)));
         args.Shader.SetParameter("TINT", water.Tint);
         args.Shader.SetParameter("TINT_STRENGTH", 0.48f);
         args.Shader.SetParameter("SUBMERGED_ALPHA", 0.58f);

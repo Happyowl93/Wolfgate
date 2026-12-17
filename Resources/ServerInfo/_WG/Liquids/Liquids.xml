@@ -12,7 +12,7 @@ Print recessed tiles and lay them edge to edge. Each square holds 1,000 units. N
 
 Click the floor with an open bucket to pour its contents. An empty bucket draws from the pool. You can draw at the far end as soon as the water reaches it. Anything you add mixes throughout the pool. Watch the rim when you top it up.
 
-A drain fitted in the pool empties it. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
+A full pool takes stamina to swim in. You can only dive to the seabed from the open sea. A drain fitted in the pool empties it. Rain fills uncovered pools. To fish through lake ice, work a hole with a pickaxe or a prying tool.
 
 ## Crossing Neris
 Land on the grassy island at the centre of Neris. Cross the beach and wade over pale sand and rocky reefs. The dark channels and trenches beyond the reef are deep enough to swim in.
@@ -34,7 +34,16 @@ Fit your mask and switch on internals before you leave the surface. In deep wate
 Dive just off the pontoon and swim east to find the wreck. The cabin has a breach. Keep your internals on while exploring.
 
 ## Keeping a ship afloat
+<Box>
+<GuideEntityEmbed Entity="WGBilgePumpMachineCircuitboard"/>
+<GuideEntityEmbed Entity="WGBilgePump"/>
+</Box>
+
 Land on the island for a dry approach. Over deep water, a sealed ship can float. Open decks and breaches let water in. Shut bulkheads to protect the cabins, patch the hull and run the floor drains.
+
+Print a bilge pump board at a circuit imprinter. Install it in a machine frame with a matter bin, a manipulator, five lengths of cable and two steel sheets. Anchor the pump in the compartment and supply 1 kW. Examine it to check its status.
+
+One pump removes 500 units of floodwater per second. It takes two seconds to empty one fully flooded tile. Shut doors isolate compartments, so give each room a pump. Use a floor drain for pools and spills.
 
 If the ship stays half full for about three seconds it can sink with everyone on board. Get your internals on early. You can repair and drain a wreck on the seabed, but the ship stays there. Check the air before taking off your mask.
 </Document>

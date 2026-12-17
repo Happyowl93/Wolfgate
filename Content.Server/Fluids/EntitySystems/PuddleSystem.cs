@@ -668,6 +668,12 @@ public sealed partial class PuddleSystem : SharedPuddleSystem
         }
 
         // WOLFGATE(Liquids) START: retained liquid has no puddle that callers can modify or delete
+        // SpillTileReaction recursively requests a puddle. Leave the reagent in the outer mix for a single transfer.
+        if (!tileReact && _turf.GetContentTileDefinition(tileRef) is { WGLiquidDepth: > 0 } or { WGBasinDepth: > 0 })
+        {
+            puddleUid = EntityUid.Invalid;
+            return false;
+        }
         if (_wgSea.Absorb(tileRef, solution) || _wgBasins.TryPour(tileRef, solution))
         {
             puddleUid = EntityUid.Invalid;

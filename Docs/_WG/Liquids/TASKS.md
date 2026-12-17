@@ -80,6 +80,10 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   Test sealing, split pool volume and grid deletion. Check cleanup of the changed chunks.
 - [x] Cushion splashdowns according to depth. Use deck flooding to sink a single free hull and
   carry riders and loose cargo to the seabed. Allow anchored underwater bases to seal and drain.
+- [x] Stop double-counting tile reactions and prevent inland pools from offering a dive.
+- [x] Share the flood budget between ships and resume large compartment searches between strokes.
+- [x] Build powered bilge pumps at a machine frame. Test power loss and closed bulkheads.
+- [x] Match the waterline to breathing rules and charge stamina in full pools.
 - [ ] Playtest ship splash effects and the three-second sinking threshold with several crews.
   Check docked ships, multi-level grids, an orbital crash and a rescue over an occupied base.
 
@@ -120,6 +124,12 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   results, media, compatibility notes and a `:cl:` changelog.
 
 ## Local results
+
+The bilge pump and flooding changes passed 112 integration cases. After adding
+the measurement counters and pool preservation fix, the 21 focused cases passed
+again. The Release YAML linter reported `No errors found in 159865 ms`. The
+[two-client run](BENCHMARKS.md#concurrent-flooding-and-pumping) covered three
+simultaneously flooding hulls and one transfer to the seabed.
 
 The ship and underwater base build passed 108 focused integration cases, including flight,
 the guidebook and the earlier liquids regressions. On a radius 256 Neris server, an extra

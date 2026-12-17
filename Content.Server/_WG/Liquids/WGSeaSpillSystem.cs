@@ -113,7 +113,7 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
 
     private void OnWet(Entity<InputMoverComponent> ent, ref WGLiquidContactEvent args)
     {
-        if (args.Column is { Infinite: true, Depth: >= WGSwimming.MinimumDepth })
+        if (!args.Column.Flood && args.Column.Depth >= WGSwimming.MinimumDepth)
             _swimmers.Add(ent);
         else
             _swimmers.Remove(ent);
@@ -141,12 +141,14 @@ public sealed partial class WGSeaSpillSystem : EntitySystem
         foreach (var uid in _swimmers)
         {
             if (TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body) ||
-                _water.Contact(uid) is not { Infinite: true, Depth: >= WGSwimming.MinimumDepth } column)
+                _water.Contact(uid) is not { Flood: false, Depth: >= WGSwimming.MinimumDepth } column)
             {
                 _left.Add(uid);
                 continue;
             }
             TreadWater(uid);
+            if (!column.Infinite)
+                continue;
             var flow = Current(Transform(uid).LocalPosition.Floored(), column.Depth);
             _physics.ApplyLinearImpulse(uid, (Vector2) flow * (0.45f * body.Mass), body: body);
         }

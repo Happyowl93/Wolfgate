@@ -1,0 +1,46 @@
+- type: entity
+  id: WGBilgePump
+  parent: [BaseMachinePowered, SmallConstructibleMachine]
+  components:
+  - type: WGBilgePump
+  - type: Machine
+    board: WGBilgePumpMachineCircuitboard
+  - type: ApcPowerReceiver
+    powerLoad: 1000
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/Portable/portable_scrubber.rsi
+    noRot: true
+    layers:
+    - state: icon
+      color: "#77D3F2"
+    - state: unlit
+      shader: unshaded
+      visible: false
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: {visible: true}
+          False: {visible: false}
+
+- type: entity
+  id: WGBilgePumpMachineCircuitboard
+  parent: BaseMachineCircuitboard
+  components:
+  - type: Sprite
+    state: engineering
+  - type: MachineBoard
+    prototype: WGBilgePump
+    requirements:
+      MatterBin: 1
+      Manipulator: 1
+    stackRequirements:
+      Cable: 5
+      Steel: 2
+
+- type: latheRecipe
+  id: WGBilgePumpMachineCircuitboard
+  parent: BaseCircuitboardRecipe
+  result: WGBilgePumpMachineCircuitboard

@@ -99,6 +99,34 @@ public sealed class BasinTest
         await pair.CleanReturnAsync();
     }
 
+    [TestCase("SpaceGlue")]
+    [TestCase("SpaceLube")]
+    public async Task RetainedSpillTransfersOnce(string reagent)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var grid = (await pair.CreateTestMap()).Grid;
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var spills = server.System<PuddleSystem>();
+        await server.WaitAssertion(() =>
+        {
+            void Pour(Vector2i at, string floor)
+            {
+                maps.SetTile(grid.Owner, grid.Comp, at, new Tile(tiles[floor].TileId));
+                var tile = maps.GetTileRef(grid.Owner, grid.Comp, at);
+                spills.TrySpillAt(tile, new Solution(reagent, 10), out _, false);
+                Assert.That(spills.TryGetPuddle(tile, out _), Is.False);
+            }
+
+            Pour(Vector2i.Zero, "WGBasin");
+            Pour(Vector2i.Up, "WGSea");
+            Assert.That(server.System<WGBasinSystem>().Contents(grid.Owner, Vector2i.Zero)?.Volume.Float(), Is.EqualTo(10f));
+            Assert.That(server.System<WGSeaSpillSystem>().At(grid.Owner, Vector2i.Up)?.Volume.Float(), Is.EqualTo(10f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CurrentAndDilution()
     {

@@ -73,7 +73,9 @@ public sealed partial class WGOceanSystem
         {
             var angle = n * MathF.Tau / 8f;
             var spot = (Vector2) dock + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 30f;
-            if (Vector2.Distance(spot, centre) < radius - 4f)
+            if (Vector2.Distance(spot, centre) < radius - 4f &&
+                _map.TryGetTile(grid, spot.Floored(), out var water) && !water.IsEmpty &&
+                _turf.GetContentTileDefinition(water) is { WGSeabedTile: not null, WGLiquidDepth: >= 1f })
                 _fauna.AddEncounter(new EntityCoordinates(below, spot), "WGNerisFish");
         }
 

@@ -1,5 +1,7 @@
 using Content.Shared._WG.GroundCover;
 using Content.Shared.Gravity;
+using Content.Shared.Damage.Components;
+using Content.Shared.Mobs.Systems;
 using Robust.Shared.Audio;
 using Robust.Shared.Physics.Events;
 using Content.Shared.Maps;
@@ -18,6 +20,9 @@ namespace Content.Shared._WG.Liquids;
 [Serializable, Robust.Shared.Serialization.NetSerializable]
 public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite)
 {
+    /// <summary>Floodwater rises above deck level. Recessed pools stop at the rim.</summary>
+    public bool Flood => !Infinite && Surface > 0f;
+
     /// <summary>Movement through an unbridged water column.</summary>
     public float Speed => Depth switch
     {
@@ -47,6 +52,7 @@ public readonly record struct WGLiquidContactEvent(WGLiquidColumn Column);
 /// <summary>Reads actual terrain and local changes on the grid the traveller stands on.</summary>
 public sealed partial class WGLiquidSystem : EntitySystem
 {
+    [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     private readonly HashSet<Entity<InputMoverComponent>> _occupants = new();
     [Dependency] private TurfSystem _turf = default!;
@@ -78,16 +84,24 @@ public sealed partial class WGLiquidSystem : EntitySystem
     public void SetColumn(Entity<MapGridComponent> grid, Vector2i cell, WGLiquidColumn column)
     {
         var surface = EnsureComp<WGLiquidSurfaceComponent>(grid);
-        if (surface.Columns.GetValueOrDefault(cell) == column)
+        var old = surface.Columns.GetValueOrDefault(cell);
+        if (old == column)
             return;
         if (column.Depth <= 0)
             surface.Columns.Remove(cell);
         else
             surface.Columns[cell] = column;
-        RefreshTile(grid, cell);
+        // Rendering needs every level change. Movement and contact only change at thresholds or on a new mixture.
+        if (old.Speed != column.Speed || old.Tint != column.Tint ||
+            old.Infinite != column.Infinite || old.Flood != column.Flood)
+            RefreshTile(grid, cell);
         var ev = new WGColumnChangedEvent(cell, column);
         RaiseLocalEvent(grid.Owner, ref ev);
     }
+
+    /// <summary>Whether a finite or disturbed column overrides the underlying terrain.</summary>
+    public bool HasColumn(EntityUid grid, Vector2i cell) =>
+        TryComp<WGLiquidSurfaceComponent>(grid, out var surface) && surface.Columns.ContainsKey(cell);
 
     /// <summary>Returns the current surface without allocating state for ordinary terrain.</summary>
     public WGLiquidColumn At(EntityUid grid, Vector2i index, Tile tile)
@@ -124,6 +138,18 @@ public sealed partial class WGLiquidSystem : EntitySystem
         }
 
         return column;
+    }
+
+    /// <summary>One breathing and rendering rule for swimmers, flooded decks and the lower map.</summary>
+    public bool HeadUnder(EntityUid uid, WGLiquidColumn water)
+    {
+        var xform = Transform(uid);
+        if (xform.GridUid == xform.ParentUid && HasComp<WGSwimBelowComponent>(xform.GridUid))
+            return true;
+        return water.Flood && water.Depth >= 0.9f ||
+               water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
+               water.Depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
+               WGSwimming.Reserve(stamina) <= 0f;
     }
 
     private void OnTiles(ref TileChangedEvent args)

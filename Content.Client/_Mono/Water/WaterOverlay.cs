@@ -21,6 +21,7 @@ public sealed partial class WaterOverlay : GridOverlay
     // WOLFGATE(Liquids) START: reuse the eight shoreline samples for smooth depth transitions
     private readonly Vector4[] _wgSamples = new Vector4[9];
     private Vector2i _wgCentre;
+    private readonly Dictionary<Vector2i, (bool Known, Content.Shared._WG.Liquids.WGLiquidColumn Water)> _wgNeighbours = new();
     // WOLFGATE END
     private readonly TurfSystem _wgTiles; // WOLFGATE(Liquids): identify submerged terrain
     private readonly SharedMapSystem _mapSystem;
@@ -75,6 +76,7 @@ public sealed partial class WaterOverlay : GridOverlay
 
         _vertices.Clear();
         _indices.Clear();
+        _wgNeighbours.Clear(); // WOLFGATE(Liquids): share overlapping samples within this draw only
 
         while (enumerator.MoveNext(out var tileRef))
         {
@@ -179,8 +181,13 @@ public sealed partial class WaterOverlay : GridOverlay
         // return _mapSystem.TryGetTile(grid.Comp, indices, out var tile) && tile.TypeId != _waterTileId!.Value;
         var offset = indices - _wgCentre;
         var index = 4 + offset.X + 3 * offset.Y;
-        var known = _mapSystem.TryGetTile(grid.Comp, indices, out var tile);
-        var other = known ? _wgWater.At(grid.Owner, indices, tile) : default;
+        if (!_wgNeighbours.TryGetValue(indices, out var sample))
+        {
+            var found = _mapSystem.TryGetTile(grid.Comp, indices, out var tile);
+            sample = (found, found ? _wgWater.At(grid.Owner, indices, tile) : default);
+            _wgNeighbours[indices] = sample;
+        }
+        var (known, other) = sample;
         // Zero depth reverses the mask so the wash reaches inland only on natural sand.
         if (_wgDepth == 0f)
         {

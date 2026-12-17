@@ -19,7 +19,8 @@ swimmers need shallow water or breathing gear. Air breathers need internals to s
 Deep water lets a sealed ship float and cushions vertical impact by up to 30%. Open edges
 let water in. A ship that stays half full for roughly three seconds sinks when the bottom is
 clear. A shut bulkhead protects the next room. Anchored grids on the seabed use the same
-flooding rules. A drained wreck stays on the bottom.
+flooding rules. A drained wreck stays on the bottom. A bilge pump draws 1 kW and empties
+one fully flooded tile in two seconds. Full pools cost stamina and stay separate from the sea.
 
 ## Media
 
@@ -70,7 +71,10 @@ These client captures show the reef, the pontoon and an underwater dive.
 7. Land a sealed ship over a trench. Open an outer hatch, close it and drain the compartment.
    Repeat with the interior doors open. Keep the seabed clear and check that passengers and
    cargo arrive with the wreck. Repair it and check the atmosphere before disabling internals.
-8. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
+8. Print a bilge pump board and finish the machine in a powered room. Check its status
+   with the breaker off, then switch it on and compare the room with a flooded room behind
+   a closed door. Pour Space Lube into a pool and check its volume with `wgliquid`.
+9. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
    Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
 
 ## Breaking changes
@@ -89,4 +93,5 @@ There is no general vertical flow solver or continuous pressure simulation.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
 - add: Hear the surf fade as you dive, swim through schools of fish and leave wet prints on the beach.
 - add: Land sealed ships on deep water. Close bulkheads and pump out flooding to keep the ship afloat.
+- add: Build powered bilge pumps to drain flooded ships and underwater bases.
 - tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.

@@ -66,7 +66,7 @@ public sealed partial class WGFloodSystem
             var below = IsBelow(uid);
             if (below && HasComp<ForceAnchorComponent>(uid))
                 Anchor(uid);
-            var afloat = !below && CanFloat(uid) && DepthUnder((uid, grid)) >= WGSwimming.MinimumDepth;
+            var afloat = !below && CanFloat(uid) && OverWater((uid, grid));
             if (!TryComp<WGFloodComponent>(uid, out var state))
             {
                 if (!afloat && !below)
@@ -103,7 +103,42 @@ public sealed partial class WGFloodSystem
         return _map.WorldToTile(layer, layer.Comp, Vector2.Transform(centre, matrix));
     }
 
-    /// <summary>The shallowest real hull tile sets the draft. Unknown terrain and dry land give support.</summary>
+    /// <summary>Probe at most eight rows and columns per move. A grounded quarter of the deck supports the ship.</summary>
+    private bool OverWater(Entity<MapGridComponent> hull)
+    {
+        if (Transform(hull).MapUid is not { } map || !HasComp<WGOceanLayerComponent>(map) ||
+            !TryComp<MapGridComponent>(map, out var surface))
+            return false;
+
+        var matrix = _transform.GetWorldMatrix(hull);
+        var bounds = hull.Comp.LocalAABB;
+        var size = hull.Comp.TileSize;
+        var columns = Math.Clamp((int) MathF.Round(bounds.Width / size), 1, 8);
+        var rows = Math.Clamp((int) MathF.Round(bounds.Height / size), 1, 8);
+        var supported = 0;
+        var count = 0;
+        for (var y = 0; y < rows; y++)
+        for (var x = 0; x < columns; x++)
+        {
+            var point = bounds.BottomLeft + new Vector2((x + 0.5f) * bounds.Width / columns,
+                (y + 0.5f) * bounds.Height / rows);
+            var cell = (point / size).Floored();
+            if (!_map.TryGetTile(hull.Comp, cell, out var deck) || deck.IsEmpty)
+                continue;
+            count++;
+            var at = TileBelow((map, surface), matrix, size, cell);
+            if (!_map.TryGetTile(surface, at, out var water) || water.IsEmpty ||
+                _turf.GetContentTileDefinition(water) is not { WGSeabedTile: not null, WGLiquidDepth: >= WGSwimming.MinimumDepth })
+                supported++;
+            if (supported * 4 >= columns * rows)
+                return false;
+        }
+
+        // Thin or irregular hulls may fall between samples.
+        return count == 0 ? DepthUnder(hull) >= WGSwimming.MinimumDepth : supported * 4 < count;
+    }
+
+    /// <summary>Impacts and final descent still check every hull tile for support.</summary>
     public float DepthUnder(Entity<MapGridComponent> hull)
     {
         if (Transform(hull).MapUid is not { } map || !TryComp<WGOceanLayerComponent>(map, out var layer) ||
@@ -155,14 +190,15 @@ public sealed partial class WGFloodSystem
         if (++state.OverloadedSteps < 6)
             return true;
 
-        if (!CanFloat(hull) || DepthUnder(hull) < WGSwimming.MinimumDepth ||
+        if (!CanFloat(hull) ||
             !TryComp<WGOceanLayerComponent>(Transform(hull).MapUid, out var sea))
         {
             _contacts.Add(hull.Owner);
             return false;
         }
 
-        if (!ClearBelow(hull, sea.Other) || !_levels.WgSinkHull(hull.Owner, sea.Other))
+        if (!_levels.WgCanSinkHull(hull.Owner) || DepthUnder(hull) < WGSwimming.MinimumDepth ||
+            !ClearBelow(hull, sea.Other) || !_levels.WgSinkHull(hull.Owner, sea.Other))
         {
             state.OverloadedSteps = 0;
             return true;

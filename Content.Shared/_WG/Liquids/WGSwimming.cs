@@ -18,8 +18,10 @@ public static class WGSwimming
     public const float EffortPerSecond = 3f;
 
     /// <summary>Waders stand on the bottom. Swimmers float lower as they tire.</summary>
-    public static float Waterline(float depth, float height, float reserve)
+    public static float Waterline(float depth, float height, float reserve, bool submerged = false)
     {
+        if (submerged)
+            return height * 1.04f;
         if (depth < MinimumDepth)
             return Math.Clamp(depth * 0.56f, 0f, height * 0.54f);
 

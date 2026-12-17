@@ -156,3 +156,36 @@ and the transfer to the seabed. The test starts counting after the breach opens.
 It excludes initial hull construction, terrain loading, machinery, player actions,
 client effects and ordinary background simulation. This measures entity creation
 only. A larger deck still takes more memory and work to index and flood.
+
+## Concurrent flooding and pumping
+
+In `OceanTest.DrainsShareFloodBudgetAndReachDistantCells`, a 32 by 32 deck and a 5 by 5
+deck share the flood budget. The larger one loses six units at a corner every other
+step. After 120 steps, all 1,024 and 25 cells were wet respectively. The 120 steps
+and 60 draws took **14.81 ms total** and allocated **774,864 bytes** on the server
+thread in one DebugOpt run. This excludes deck construction and the subsequent
+drain check. Eight high-capacity draws from the centre with no intervening reflood
+cleared the large deck. This tests traversal independently of the machine's flow rate.
+
+For the live run, start a local 30 Hz Sandbox server with preloaded radius 256 Neris
+and two clients on the harbour pontoon at (44, 44). Run `wgliquid sample` once before
+loading any grids. Start the second sample and load three copies of
+`/Maps/_WG/Liquids/pontoon.yml` at (36, 40), (36, 46) and (52, 44). Run a third
+sample with the clients still at the harbour. Each row covers 300 tick intervals.
+
+| Window | p95 ms | p99 ms | Server bytes sent | Managed bytes allocated | Liquid snapshots sent |
+|---|---:|---:|---:|---:|---:|
+| Harbour | 33.90 | 34.29 | 111,650 | 21,179,024 | 0 |
+| Load and flood three grids | 34.01 | 34.86 | 218,128 | 40,762,272 | 216 |
+| Two hulls still flooding | 33.76 | 33.99 | 102,928 | 18,572,456 | 70 |
+
+The server recorded three active hulls two seconds after loading. Both clients
+and the server observed the same grid sink. The others stayed on the surface
+through the third sample. Both clients were muted. All three logs were free of
+errors, fatal messages and sandbox violations.
+
+Intervals include the server's wait between ticks. Allocations cover the entire
+server process and outbound bytes combine all traffic for both clients, including
+grid creation and transfer. Only the snapshot count is specific to liquid replication.
+It counts each recipient, including updates that clear a chunk. This single local run
+does not establish a production player limit.

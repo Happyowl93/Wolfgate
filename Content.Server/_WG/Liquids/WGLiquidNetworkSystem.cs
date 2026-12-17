@@ -13,6 +13,7 @@ namespace Content.Server._WG.Liquids;
 public sealed partial class WGLiquidNetworkSystem : EntitySystem
 {
     [Dependency] private Robust.Shared.Network.INetManager _net = default!;
+    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -21,12 +22,14 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     {
         public readonly Dictionary<byte, WGLiquidColumn> Cells = new();
         public ulong Version;
+        public WGLiquidChunkMessage? Snapshot;
     }
 
     private readonly Dictionary<EntityUid, Dictionary<Vector2i, Chunk>> _grids = new();
     private readonly Dictionary<ICommonSession, Dictionary<(EntityUid Grid, Vector2i Index), ulong>> _sent = new();
     private readonly List<(EntityUid Grid, Vector2i Index)> _stale = new();
     private readonly HashSet<(EntityUid Grid, Vector2i Index)> _near = new();
+    private List<Entity<MapGridComponent>> _nearbyGrids = new();
     private ulong _version;
     private TimeSpan _next;
 
@@ -85,6 +88,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
             chunk.Cells[key] = args.Column;
         else
             chunk.Cells.Remove(key);
+        chunk.Snapshot = null;
         chunk.Version = ++_version;
         if (chunk.Cells.Count == 0)
             chunks.Remove(index);
@@ -95,12 +99,16 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     private readonly double[] _intervals = new double[300];
     private int _sample = -1;
     private long _startBytes;
+    private long _startAllocations;
+    private int _snapshots;
     private long _previous;
 
     /// <summary>Measure a short live window only on admin request. Traffic includes unrelated traffic on this server.</summary>
     public void StartSample()
     {
         _sample = 0;
+        _startAllocations = GC.GetTotalAllocatedBytes();
+        _snapshots = 0;
         _previous = System.Diagnostics.Stopwatch.GetTimestamp();
         _startBytes = _net.Statistics.SentBytes;
     }
@@ -115,7 +123,8 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         _sample = -1;
         Array.Sort(_intervals);
         Log.Info($"Liquid sample, 300 tick intervals, p95={_intervals[284]:F2}ms p99={_intervals[296]:F2}ms " +
-                 $"sent={_net.Statistics.SentBytes - _startBytes}B sessions={_players.Sessions.Count()} chunks={ActiveChunks}");
+                 $"sent={_net.Statistics.SentBytes - _startBytes}B sessions={_players.Sessions.Count()} chunks={ActiveChunks} " +
+                 $"allocated={GC.GetTotalAllocatedBytes() - _startAllocations}B snapshots={_snapshots}");
     }
 
     public override void Update(float frameTime)
@@ -135,9 +144,14 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
             _sent.TryGetValue(session, out var sent);
             _near.Clear();
             var position = _transform.GetWorldPosition(xform);
-            foreach (var (grid, chunks) in _grids)
+            // Cover the corners of the seven-chunk square on rotated grids.
+            _nearbyGrids.Clear();
+            var bounds = Box2.CenteredAround(position, new System.Numerics.Vector2(12f * WGSnowCover.ChunkSize));
+            _map.FindGridsIntersecting(xform.MapID, bounds, ref _nearbyGrids, approx: true, includeMap: true);
+            foreach (var nearby in _nearbyGrids)
             {
-                if (Transform(grid).MapID != xform.MapID)
+                var grid = nearby.Owner;
+                if (!_grids.TryGetValue(grid, out var chunks))
                     continue;
                 var local = System.Numerics.Vector2.Transform(position, _transform.GetInvWorldMatrix(grid));
                 var centre = WGSnowCover.ChunkOf(local.Floored());
@@ -153,12 +167,15 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
                         _sent[session] = sent = new Dictionary<(EntityUid, Vector2i), ulong>();
                     if (sent.GetValueOrDefault(key) == chunk.Version)
                         continue;
-                    RaiseNetworkEvent(new WGLiquidChunkMessage
+                    chunk.Snapshot ??= new WGLiquidChunkMessage
                     {
                         Grid = GetNetEntity(grid),
                         Chunk = index,
                         Cells = new Dictionary<byte, WGLiquidColumn>(chunk.Cells),
-                    }, session);
+                    };
+                    RaiseNetworkEvent(chunk.Snapshot, session);
+                    if (_sample >= 0)
+                        _snapshots++;
                     sent[key] = chunk.Version;
                 }
             }
@@ -175,7 +192,11 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
             {
                 sent.Remove(key);
                 if (!TerminatingOrDeleted(key.Grid))
+                {
                     RaiseNetworkEvent(new WGLiquidChunkMessage { Grid = GetNetEntity(key.Grid), Chunk = key.Index }, session);
+                    if (_sample >= 0)
+                        _snapshots++;
+                }
             }
             if (sent.Count == 0)
                 _sent.Remove(session);

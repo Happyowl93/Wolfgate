@@ -6,6 +6,8 @@ using Content.Server._WG.Liquids;
 using Content.Server._WG.Planets;
 using Content.Server.Body.Systems;
 using Content.Server.Parallax;
+using Content.Server.Power.Components;
+using Content.Shared.Chemistry.Components;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Planets;
 using Content.Shared._WG.PixelShift;
@@ -83,8 +85,9 @@ public sealed class OceanTest
         Assert.That(WGSwimming.Waterline(3f, height, 0f), Is.GreaterThan(height));
     }
 
-    [Test]
-    public async Task ExhaustionStopsSurfaceBreathing()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ExhaustionStopsSurfaceBreathing(bool pool)
     {
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
@@ -103,6 +106,12 @@ public sealed class OceanTest
             for (var y = -4; y <= 4; y++)
                 patch.Add((new Vector2i(x, y), new Tile(tiles["WGSea"].TileId)));
             maps.SetTiles(grid, grid.Comp, patch);
+            if (pool)
+            {
+                maps.SetTile(grid, Vector2i.Zero, new Tile(tiles["WGBasin"].TileId));
+                server.System<WGBasinSystem>().TryPour(maps.GetTileRef(grid.Owner, grid.Comp, Vector2i.Zero),
+                    new Solution("Water", 1000));
+            }
             var gravity = em.EnsureComponent<GravityComponent>(grid);
             gravity.Enabled = gravity.Inherent = true;
             em.Dirty(grid, gravity);
@@ -132,6 +141,8 @@ public sealed class OceanTest
             Assert.That(tired.Gas?.GetMoles(Gas.WaterVapor), Is.Positive);
             Assert.That(em.GetComponent<DamageableComponent>(swimmer).Damage.DamageDict.GetValueOrDefault("Asphyxiation").Float(), Is.Positive);
             var at = em.GetComponent<TransformComponent>(swimmer).LocalPosition.Floored();
+            if (pool)
+                server.System<WGBasinSystem>().Draw(grid.Owner, at, 1000);
             maps.SetTile(grid, at, new Tile(tiles["WGSeaShallows"].TileId));
             shift.Offset = new Vector2i(-16, -16);
             em.Dirty(swimmer, shift);
@@ -225,6 +236,56 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task DrainsShareFloodBudgetAndReachDistantCells()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var scene = await pair.CreateTestMap();
+        var maps = server.System<SharedMapSystem>();
+        var tiles = server.ResolveDependency<ITileDefinitionManager>();
+        var em = server.EntMan;
+        var flood = server.System<WGFloodSystem>();
+        await server.WaitAssertion(() =>
+        {
+            em.EnsureComponent<WGOceanLayerComponent>(scene.MapUid).Submerged = true;
+            EntityUid Hull(int offset, int width)
+            {
+                var hull = maps.CreateGridEntity(em.GetComponent<TransformComponent>(scene.MapUid).MapID);
+                server.System<SharedTransformSystem>().SetLocalPosition(hull.Owner, new Vector2i(offset, 10));
+                var deck = new List<(Vector2i, Tile)>();
+                for (var x = 0; x < width; x++)
+                for (var y = 0; y < width; y++)
+                    deck.Add((new Vector2i(x, y), new Tile(tiles["FloorSteel"].TileId)));
+                maps.SetTiles(hull.Owner, hull.Comp, deck);
+                flood.Wake(hull.Owner);
+                return hull.Owner;
+            }
+            var large = Hull(10, 32);
+            var small = Hull(60, 5);
+            int Wet(EntityUid uid) => em.TryGetComponent<WGLiquidSurfaceComponent>(uid, out var surface) ? surface.Columns.Count : 0;
+            var corner = Vector2i.Zero;
+            var allocations = GC.GetAllocatedBytesForCurrentThread();
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (var n = 1; n <= 120; n++)
+            {
+                flood.Step();
+                if (n % 2 == 0)
+                    flood.Pump(large, corner, 6);
+            }
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - allocations;
+            TestContext.Out.WriteLine($"120 flood steps and 60 draws, {elapsed.TotalMilliseconds:F2} ms, {bytes} B on server thread.");
+            Assert.That(Wet(large), Is.EqualTo(1024));
+            Assert.That(Wet(small), Is.EqualTo(25));
+            var center = new Vector2i(16, 16);
+            for (var n = 0; n < 8; n++)
+                flood.Pump(large, center, 1500000);
+            Assert.That(Wet(large), Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task FloodingAndSinking()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
@@ -288,6 +349,8 @@ public sealed class OceanTest
                 Assert.That(flood.WaterImpact(hull, 10f), Is.EqualTo(7f).Within(0.01f));
                 maps.SetTile(ground, grid, origin, new Tile(tiles["WGBeachSand"].TileId));
                 Assert.That(flood.WaterImpact(hull, 10f), Is.EqualTo(10f));
+                Advance(1);
+                Assert.That(em.HasComponent<WGFloodComponent>(hull.Owner), Is.True, "One supported corner cannot beach a whole hull.");
                 maps.SetTile(ground, grid, origin, sea);
                 Advance(16);
                 Assert.That(em.HasComponent<WGFloodComponent>(hull.Owner), Is.True);
@@ -354,7 +417,23 @@ public sealed class OceanTest
                 Assert.That(flood.Pump(station.Owner, cabin, 1000), Is.Null);
                 em.DeleteEntity(bulkheads[0]);
                 Advance(16);
-                Assert.That(flood.Pump(station.Owner, cabin, 250)?.Volume.Float(), Is.EqualTo(250f));
+                var pump = em.SpawnAttachedTo("WGBilgePump", maps.GridTileToLocal(station.Owner, station.Comp, cabin));
+                var pumps = server.System<WGBilgePumpSystem>();
+                var power = em.GetComponent<ApcPowerReceiverComponent>(pump);
+                var deckWater = em.GetComponent<WGLiquidSurfaceComponent>(station.Owner).Columns;
+                Assert.That(deckWater[cabin].Depth, Is.EqualTo(1f));
+                em.SpawnAttachedTo("WallReinforced", maps.GridTileToLocal(station.Owner, station.Comp, cabin + Vector2i.Left));
+                Advance(1);
+                power.Powered = false;
+                pumps.Step();
+                Assert.That(deckWater[cabin].Depth, Is.EqualTo(1f));
+                power.Powered = true;
+                pumps.Step();
+                Assert.That(deckWater[cabin].Depth, Is.EqualTo(0.5f));
+                pumps.Step();
+                Advance(8);
+                Assert.That(deckWater.ContainsKey(cabin), Is.False);
+                Assert.That(deckWater[Vector2i.Zero].Depth, Is.EqualTo(1f));
                 Assert.That(Xform(station.Owner).MapUid, Is.EqualTo(below));
             });
         }
@@ -414,6 +493,14 @@ public sealed class OceanTest
                 maps.SetTile(below, bedGrid, brush, new Tile(tiles["FloorSteel"].TileId));
                 maps.SetTile(ground, grid, brush, new Tile(tiles["WGSea"].TileId));
                 Assert.That(Bottom().TypeId, Is.EqualTo(tiles["FloorSteel"].TileId));
+
+                var inland = new Vector2i(3, 3);
+                maps.SetTile(ground, grid, inland, new Tile(tiles["WGBasin"].TileId));
+                server.System<WGBasinSystem>().TryPour(maps.GetTileRef(ground, grid, inland), new Solution("Water", 1000));
+                var bather = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(ground, grid, inland));
+                Assert.That(water.Contact(bather).Depth, Is.EqualTo(1f));
+                Assert.That(levels.TryCross(bather, false), Is.False);
+                em.DeleteEntity(bather);
 
                 var radar = em.GetComponent<WGOrbitLayerComponent>(layers[^1]);
                 biomes.TryGetBiomeTile(Vector2i.Zero, radar.RadarLayers, radar.RadarSeed,

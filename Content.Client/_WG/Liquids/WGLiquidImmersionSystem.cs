@@ -1,7 +1,6 @@
 using Content.Shared._WG.Liquids;
 using Content.Shared.Body.Systems;
 using Content.Shared.CCVar;
-using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -82,10 +81,7 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
 
         var water = _liquids.Contact(uid);
         var sea = water.Infinite && def.WGSeabedTile != null;
-        var under = water.Depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
-                    water.Depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
-                    WGSwimming.Reserve(stamina) <= 0f ||
-                    !water.Infinite && def.WGBasinDepth == 0 && water.Depth >= 0.9f;
+        var under = _liquids.HeadUnder(uid, water);
         return new WGWaterView(water.Depth, under ? 0.25f : 0f, sea, beach, under && _internals.AreInternalsWorking(uid));
     }
 

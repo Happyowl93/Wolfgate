@@ -8,7 +8,8 @@ eight tiles east of the pontoon. In deep water use the arrow on the action bar o
 Print recessed tiles, lay them edge to edge, then use an open bucket on the floor. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
 Admins can use `wgliquid` at their feet or `wgliquid x y` on the current grid. `wgliquid sample`
-logs 300 tick intervals and aggregate outbound bytes.
+logs 300 tick intervals, total server allocations and outbound bytes, plus the number of
+liquid snapshots sent to clients.
 
 ## Mapping an ocean
 
@@ -35,19 +36,27 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
 ## Ships and underwater bases
 
 Land a sealed ship over a channel or trench to float. Open edges and holes admit water
-through connected deck tiles. Shut bulkheads, patch the opening and use floor drains.
+through connected deck tiles. Shut bulkheads, patch the opening and pump out the water.
 When the hull is at least half full for six consecutive half-second checks, it can sink.
 This uses 1,000 units of capacity per open, non-basin tile. Walls and shut doors do not
-count toward capacity. The shallowest tile centre sets the depth. Under one metre the hull
-is grounded. Water cuts vertical impact speed by 3.75% per metre, up to 30%.
+count toward capacity. A recessed floor lets a flood cross without replacing its own mixture.
+Moving ships sample up to eight rows and eight columns. The ship is grounded when at least
+a quarter of the occupied samples have less than a metre of water beneath them. If no sample
+hits the hull, the system checks the full footprint. Impacts and final descent always use the
+shallowest tile centre. Water cuts vertical impact speed by 3.75% per metre, up to 30%.
 
 A sinking ship carries its occupants and cargo to the same position on the seabed and
 becomes permanently anchored. Docks, multi-level ships, nearby divers, overlapping grids
 or an obstructed bottom delay the descent. A blocked hull retries every three seconds.
 Pumping a sunken ship dry leaves it on the bottom.
 
+Print the bilge pump board on a circuit imprinter and assemble it in a machine frame.
+The pump needs 1 kW of grid power and removes up to 500 units of floodwater per second.
+It discharges overboard without spawning a puddle. Examine it to check its status.
+Floor drains also remove floodwater. Use a drain or a container for pools.
+
 For a base, load a separate grid on the seabed map with `ForceAnchor` on the grid.
-Use ordinary floors, airtight walls, a two-door airlock and a drain in each compartment.
+Use ordinary floors, airtight walls, a two-door airlock and a bilge pump in each compartment.
 Provide breathable air with normal atmospherics. A bare seabed tile stays underwater
 even when surrounded by walls. The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
 
@@ -65,11 +74,15 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   water. The inspection counter includes both dilution and amounts over either limit. The background
   source remains effectively infinite. Local tint and touch exposure last until dilution.
 - `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
-  A seal change updates its cell. Floor changes rebuild the index. The flood front processes
-  up to 64 cells per half second across active grids. Water volume lives on the existing grid.
+  A seal change updates its cell. A floor change also updates the four neighbours.
+  Each half second, active grids share 1,024 indexing operations and 64 flood steps in
+  rotating order. Initial footprint collection and the final clearance check still scan a hull.
+  Each drain searches up to 256 positions per stroke and resumes on the next stroke.
+  `WGBilgePumpSystem` draws directly from the same water inventory as floor drains.
   `WGFloodSystem.Hulls` checks buoyancy and `CEZLevelsSystem.Sinking` moves the ship.
 - `WGLiquidNetworkSystem` publishes 16 by 16 replacement snapshots for changed chunks within three
-  chunks of the viewer, at most four times a second. Ordinary water uses tile replication.
+  chunks of the viewer, at most four times a second. Nearby viewers share a snapshot per
+  chunk version. Clients compare previous and incoming wet cells. Ordinary water uses tile replication.
 - `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon and wreck.
   Wildlife encounters use the planet manager's visitor and retirement rules. Site selection only
   probes local footprints. Neris has no road network.
@@ -83,7 +96,8 @@ even when surrounded by walls. The Neris wreck shows a breached grid in `WGOcean
   Add `WGBuoyant` to a prototype to keep it afloat. Living swimmers tread water, while
   critical and dead bodies sink. Cargo on the pontoon and anchored catwalks stays dry.
 - `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
-  Neris. Its icon and tooltip change underwater. Leaving the water removes it from the bar.
+  Neris. The icon and tooltip change underwater. Leaving the water removes the action from the bar.
+  A full inland pool costs stamina but never offers a dive.
   The action stays in the character's container for reuse. No swim hotkeys are registered.
 - `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
   scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and
@@ -119,6 +133,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/CEZLevelsSystem.Sinking.cs`](CEZLevelsSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
+- [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.cs`](WGFloodSystem.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.Hulls.cs`](WGFloodSystem.Hulls.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
@@ -167,6 +182,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/_WG/Liquids/actions.yml`](../../../Resources/Prototypes/_WG/Liquids/actions.yml)
 - [`Resources/Prototypes/_WG/Liquids/archipelago.yml`](../../../Resources/Prototypes/_WG/Liquids/archipelago.yml)
 - [`Resources/Prototypes/_WG/Liquids/basin.yml`](../../../Resources/Prototypes/_WG/Liquids/basin.yml)
+- [`Resources/Prototypes/_WG/Liquids/bilge.yml`](../../../Resources/Prototypes/_WG/Liquids/bilge.yml)
 - [`Resources/Prototypes/_WG/Liquids/guidebook.yml`](../../../Resources/Prototypes/_WG/Liquids/guidebook.yml)
 - [`Resources/Prototypes/_WG/Liquids/marine.yml`](../../../Resources/Prototypes/_WG/Liquids/marine.yml)
 - [`Resources/Prototypes/_WG/Liquids/neris.yml`](../../../Resources/Prototypes/_WG/Liquids/neris.yml)
@@ -208,6 +224,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - negative depths draw light on the seabed
   - reuse the eight shoreline samples for smooth depth transitions
   - identify submerged terrain
+  - share overlapping samples within this draw only
   - draw the actual column in the existing water batch
   - draw plants on this grid before decks and characters
   - light on the bottom has no shoreline foam
@@ -223,6 +240,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): finite pools transfer their actual contents
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
 - [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris sits between the southern orbit wells
+- [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter
 - [`Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/tiles.yml): fabricate recessed pool floors
 - [`Resources/Textures/_Mono/Shaders/submerged.swsl`](../../../Resources/Textures/_Mono/Shaders/submerged.swsl)
   - retain coverage on the premultiplied post-shader target

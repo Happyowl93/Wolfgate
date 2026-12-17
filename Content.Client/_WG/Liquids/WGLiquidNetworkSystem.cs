@@ -10,6 +10,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
     [Dependency] private WGLiquidSystem _liquids = default!;
 
     private readonly HashSet<NetEntity> _missing = new();
+    private readonly Dictionary<EntityUid, Dictionary<Vector2i, Dictionary<byte, WGLiquidColumn>>> _received = new();
 
     public override void Initialize()
     {
@@ -21,6 +22,7 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
 
     private void OnShutdown(Entity<WGLiquidSurfaceComponent> ent, ref ComponentShutdown args)
     {
+        _received.Remove(ent.Owner);
         if (ent.Comp.Columns.Count > 0 && _missing.Count < 1024)
             _missing.Add(GetNetEntity(ent));
     }
@@ -31,16 +33,35 @@ public sealed partial class WGLiquidNetworkSystem : EntitySystem
         {
             if (message.Cells.Count > 0 && _missing.Count < 1024)
                 _missing.Add(message.Grid);
-            else
-                _missing.Remove(message.Grid);
             return;
         }
 
-        for (var i = 0; i < WGSnowCover.ChunkArea; i++)
+        // Walk only the previous and current wet cells, even for a single drifting patch.
+        var owner = uid.Value;
+        if (!_received.TryGetValue(owner, out var chunks))
         {
-            var cell = WGSnowCover.TileAt(message.Chunk, i);
-            _liquids.SetColumn((uid.Value, grid), cell, message.Cells.GetValueOrDefault((byte) i));
+            if (message.Cells.Count == 0)
+                return;
+            _received[owner] = chunks = new();
         }
+
+        if (chunks.Remove(message.Chunk, out var previous))
+        {
+            foreach (var index in previous.Keys)
+            {
+                if (!message.Cells.ContainsKey(index))
+                    _liquids.SetColumn((owner, grid), WGSnowCover.TileAt(message.Chunk, index), default);
+            }
+        }
+        foreach (var (index, column) in message.Cells)
+        {
+            if (previous == null || previous.GetValueOrDefault(index) != column)
+                _liquids.SetColumn((owner, grid), WGSnowCover.TileAt(message.Chunk, index), column);
+        }
+        if (message.Cells.Count != 0)
+            chunks[message.Chunk] = message.Cells;
+        else if (chunks.Count == 0)
+            _received.Remove(owner);
     }
 
     /// <summary>A snapshot can arrive before its grid enters view. Retry only when that grid appears.</summary>

@@ -8,7 +8,6 @@ using Content.Shared.Atmos;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Maps;
 using Content.Shared.Damage;
-using Content.Shared.Damage.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Content.Shared.Mobs.Systems;
@@ -45,20 +44,12 @@ public sealed partial class WGOceanSystem
         SubscribeLocalEvent<RespiratorComponent, InhaleLocationEvent>(OnBreathe, after: new[] { typeof(InternalsSystem) });
     }
 
-    private bool HeadUnder(EntityUid uid)
-    {
-        var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || xform.ParentUid != grid)
-            return false;
-        if (HasComp<WGSwimBelowComponent>(grid) ||
-            TryComp<WGFloodComponent>(grid, out var flooded) &&
-            flooded.Water.GetValueOrDefault(xform.LocalPosition.Floored()) >= 900)
-            return true;
-        var depth = _water.Contact(uid).Depth;
-        return depth >= 0.45f && _mobs.IsIncapacitated(uid) ||
-               depth >= WGSwimming.MinimumDepth && TryComp<StaminaComponent>(uid, out var stamina) &&
-               WGSwimming.Reserve(stamina) <= 0f;
-    }
+    private bool HeadUnder(EntityUid uid) => _water.HeadUnder(uid, _water.Contact(uid));
+
+    private bool CanDive(EntityUid uid) =>
+        _water.Contact(uid) is { Infinite: true, Depth: >= WGSwimming.MinimumDepth } &&
+        _turf.TryGetTileRef(Transform(uid).Coordinates, out var tile) &&
+        _turf.GetContentTileDefinition(tile.Value).WGSeabedTile != null;
 
     /// <summary>Only actual oxygen loss makes noise. Breathing checks and functioning internals stay quiet.</summary>
     private void OnDrowning(Entity<RespiratorComponent> ent, ref DamageChangedEvent args)
@@ -115,7 +106,7 @@ public sealed partial class WGOceanSystem
             _biome.WgLoadStairsLanding((to, biome, target), index);
 
         return _map.TryGetTileRef(to, target, index, out var tile) && !tile.Tile.IsEmpty &&
-               (!ascending || _turf.GetContentTileDefinition(tile).WGLiquidDepth > 0f) &&
+               (!ascending || _turf.GetContentTileDefinition(tile).WGSeabedTile != null) &&
                _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to;
     }
 
@@ -130,7 +121,7 @@ public sealed partial class WGOceanSystem
         var xform = Transform(uid);
         if (xform.GridUid is not { } from || xform.ParentUid != from ||
             !TryComp<WGOceanLayerComponent>(from, out var layer) || layer.Submerged != ascending ||
-            !ascending && _water.Contact(uid).Depth < WGSwimming.MinimumDepth ||
+            !ascending && !CanDive(uid) ||
             !CanLand(xform, layer.Other, ascending))
             return false;
 
