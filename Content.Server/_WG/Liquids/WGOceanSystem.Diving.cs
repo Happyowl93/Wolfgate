@@ -11,7 +11,6 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
-using Robust.Shared.Player;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Components;
@@ -40,19 +39,10 @@ public sealed partial class WGOceanSystem
 
     private void InitializeDiving()
     {
-        SubscribeNetworkEvent<WGSwimRequest>(OnSwim);
+        InitializeSwimAction();
         SubscribeLocalEvent<RespiratorComponent, DamageChangedEvent>(OnDrowning);
         SubscribeLocalEvent<InputMoverComponent, GetVerbsEvent<Verb>>(OnDiveVerb);
         SubscribeLocalEvent<RespiratorComponent, InhaleLocationEvent>(OnBreathe, after: new[] { typeof(InternalsSystem) });
-    }
-
-    private void OnSwim(WGSwimRequest request, EntitySessionEventArgs args)
-    {
-        if (args.SenderSession.AttachedEntity is not { } uid ||
-            !TryComp<WGOceanLayerComponent>(Transform(uid).GridUid, out var layer) || layer.Submerged != request.Ascending)
-            return;
-        if (!TryCross(uid, request.Ascending))
-            _popup.PopupEntity(Loc.GetString("wg-liquids-blocked"), uid, uid);
     }
 
     private bool HeadUnder(EntityUid uid)
@@ -111,6 +101,24 @@ public sealed partial class WGOceanSystem
         });
     }
 
+    /// <summary>Stream in the destination and refuse to cross into another grid's interior.</summary>
+    private bool CanLand(TransformComponent xform, EntityUid to, bool ascending, bool singleTile = false)
+    {
+        if (!TryComp<BiomeComponent>(to, out var biome) || !TryComp<MapGridComponent>(to, out var target))
+            return false;
+
+        var position = _transform.GetWorldPosition(xform);
+        var index = _map.WorldToTile(to, target, position);
+        if (singleTile)
+            _biome.WgLoadSeabedTile((to, biome, target), index);
+        else
+            _biome.WgLoadStairsLanding((to, biome, target), index);
+
+        return _map.TryGetTileRef(to, target, index, out var tile) && !tile.Tile.IsEmpty &&
+               (!ascending || _turf.GetContentTileDefinition(tile).WGLiquidDepth > 0f) &&
+               _map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) && landing == to;
+    }
+
     /// <summary>Load the far side before moving. A swimmer can surface only in open water.</summary>
     public bool TryCross(EntityUid uid, bool ascending)
     {
@@ -123,18 +131,10 @@ public sealed partial class WGOceanSystem
         if (xform.GridUid is not { } from || xform.ParentUid != from ||
             !TryComp<WGOceanLayerComponent>(from, out var layer) || layer.Submerged != ascending ||
             !ascending && _water.Contact(uid).Depth < WGSwimming.MinimumDepth ||
-            !TryComp<BiomeComponent>(layer.Other, out var biome) ||
-            !TryComp<MapGridComponent>(layer.Other, out var target))
+            !CanLand(xform, layer.Other, ascending))
             return false;
 
         var to = layer.Other;
-        var position = _transform.GetWorldPosition(xform);
-        var index = _map.WorldToTile(to, target, position);
-        _biome.WgLoadStairsLanding((to, biome, target), index);
-        if (!_map.TryGetTileRef(to, target, index, out var tile) || tile.Tile.IsEmpty ||
-            ascending && _turf.GetContentTileDefinition(tile).WGLiquidDepth <= 0f ||
-            !_map.TryFindGridAt(Transform(to).MapID, position, out var landing, out _) || landing != to)
-            return false;
 
         var pulled = CompOrNull<PullerComponent>(uid)?.Pulling;
         if (!_levels.TryMove(uid, ascending ? 1 : -1) || Transform(uid).MapUid != to)

@@ -48,19 +48,23 @@ The five layout renders use art already in the game.
    `wgplanet spawn WGSurfaceNeris`. Check the dry landing area at (0, 0) and the
    landing circle on the planet scan. Find the pontoon at the logged Neris harbour. Run `wgliquid`
    on a beach, in water and on a deck. Compare depths and movement. Use `wgliquid sample`
-   to log 300 tick intervals and total bytes sent.
+   to log 300 tick intervals and total bytes sent. Walk north to the sand near (0, 36).
+   Check the wet edge as waves recede and compare it with the deck at the pontoon.
 2. Fill an empty bucket in the sea. Pour into one corner of a three-by-three recessed floor.
    Eighteen 250-unit buckets fill it halfway. Mix in a coloured reagent and draw from the
    far corner. Check volume, tint and temperature. Remove the centre row, put it back,
    fill past the rim, then drain the pool. Rejoin with a second client during the test.
 3. Board the western skiff, buckle into the helm and steer with movement keys. Approach a
    beach and back out. Return to the pontoon, stop, moor and cast off using the seat menu.
-4. Tread water without internals until the counter runs out. Listen for bubbling during
-   oxygen damage, then wade ashore. Recover and switch on internals. Use the dive button
-   or G. Cross a reef and a trench, compare the depth display with the surface and find the
-   wreck. Use R in open water to surface. Repeat in the eastern bathyscaphe using
+4. Tread water without internals. Watch the waterline rise as stamina drops. Listen for
+   bubbles during oxygen damage, then wade ashore. Check the down arrow leaves the action bar.
+   Recover, switch on internals and swim back out. Dive with the down arrow. Compare the up
+   arrow's tooltip over a reef and a trench. Use it in open water to surface. Try different
+   character heights and pixel shifts. Repeat the dive in the eastern bathyscaphe using
    its seat menu. Open the outer hatch with the inner door closed, then reseal and drain.
-5. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
+5. Toss a tool into a dark channel, then dive to retrieve it. Drop another in the
+   shallows and check you can pick it up while wading. Repeat on the pontoon.
+6. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
    Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
 
 ## Breaking changes
@@ -76,4 +80,5 @@ There is no general vertical flow solver or continuous pressure simulation.
 :cl:
 - add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
 - add: Explore Neris by skiff, swim over its reefs or take a bathyscaphe down to the wreck.
+- add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
 - tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.

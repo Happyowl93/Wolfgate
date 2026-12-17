@@ -133,7 +133,9 @@ initialization. A repeat with 206,592 tiles per layer took 1,387.6 ms on the sur
 generation, stashing and restoration. These isolated counts exclude the separately loaded
 sites, boats and fauna. A local game server ran concurrently, so timings are indicative.
 
-The client route started on the beach, moved to open water five tiles north of the harbour
-at (44, 44), descended to the wreck and returned. The client showed the swim direction,
-binding and stamina at the surface and the channel depth below. The route invoked the
-button's request handler directly. Physical key presses and the audible mix need a playtest.
+The latest client route started in the shallows, moved to open water five tiles north of
+the harbour at (44, 44), descended to the wreck and returned. There was no swim action in
+the shallows. The same action kept its slot on the way down and back up. Two runs put it
+in different free slots. The client sent the standard action request for each crossing.
+The second run also rendered the swimmer at 65% and 140% sprite height with opposing
+pixel shifts. Both runs used muted clients.

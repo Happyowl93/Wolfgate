@@ -43,6 +43,7 @@ public sealed partial class WGOceanSystem : EntitySystem
     {
         base.Initialize();
         InitializeDiving();
+        InitializeSinking();
         SubscribeLocalEvent<WGOceanLayerComponent, MapInitEvent>(OnOceanInit, after: new[] { typeof(BiomeSystem) });
         InitializeCraft();
         SubscribeLocalEvent<Content.Server._WG.Planets.Bounds.WGPlanetPreloadedEvent>(OnPreloaded);
@@ -68,7 +69,6 @@ public sealed partial class WGOceanSystem : EntitySystem
             return;
         var below = _planet.SpawnPlanet(seabed, runMapInit: false);
         _biome.SetSeed(below, Comp<BiomeComponent>(below), args.Surface.Seed ?? 0);
-        EnsureComp<Content.Shared._WG.Liquids.WGSwimSurfaceComponent>(args.Ground);
         EnsureComp<Content.Shared._WG.Liquids.WGSwimBelowComponent>(below);
         var ocean = EnsureComp<WGOceanLayerComponent>(args.Ground);
         ocean.Other = below;

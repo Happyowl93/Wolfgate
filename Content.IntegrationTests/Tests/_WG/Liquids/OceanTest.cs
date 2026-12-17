@@ -8,11 +8,15 @@ using Content.Server.Body.Systems;
 using Content.Server.Parallax;
 using Content.Shared._WG.Liquids;
 using Content.Shared._WG.Planets;
+using Content.Shared._WG.PixelShift;
 using Content.Shared.Atmos;
+using Content.Shared.Actions;
+using Robust.Shared.Timing;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Maps;
 using Content.Shared.Gravity;
+using Content.Shared.Throwing;
 using Content.Shared.Buckle;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
@@ -51,6 +55,7 @@ public sealed class OceanTest
             var biome = server.EntMan.GetComponent<BiomeComponent>(uid);
             var dry = 0;
             var beach = false;
+            var turf = server.System<TurfSystem>();
             for (var x = -128; x < 128; x += 2)
             for (var y = -128; y < 128; y += 2)
             {
@@ -58,13 +63,28 @@ public sealed class OceanTest
                 if (biomes.WgIsWater((uid, biome), cell))
                     continue;
                 dry++;
-                if (!beach && biomes.WgIsWater((uid, biome), cell + Vector2i.Right))
-                    beach = true;
+                if (!biomes.WgIsWater((uid, biome), cell + Vector2i.Right))
+                    continue;
+
+                beach = true;
+                biomes.TryGetBiomeTile(cell, biome.Layers, biome.Seed, (Entity<MapGridComponent>?) null, out var sand);
+                Assert.That(turf.GetContentTileDefinition(sand!.Value).ID, Is.EqualTo("WGBeachSand"), $"Coast at {cell}");
             }
             Assert.That(dry, Is.InRange(50, 5000));
             Assert.That(beach, Is.True);
         });
         await pair.CleanReturnAsync();
+    }
+
+    [TestCase(0.6f)]
+    [TestCase(1f)]
+    [TestCase(1.4f)]
+    public void WaterlineTracksHeight(float height)
+    {
+        Assert.That(WGSwimming.Waterline(0.25f, height, 1f), Is.EqualTo(0.14f).Within(0.001f));
+        Assert.That(WGSwimming.Waterline(3f, height, 1f), Is.EqualTo(0.54f * height).Within(0.001f));
+        Assert.That(WGSwimming.Waterline(8f, height, 0.15f), Is.InRange(0.65f * height, 0.75f * height));
+        Assert.That(WGSwimming.Waterline(3f, height, 0f), Is.GreaterThan(height));
     }
 
     [Test]
@@ -106,12 +126,19 @@ public sealed class OceanTest
         await server.WaitRunTicks(pair.SecondsToTicks(15));
         await server.WaitAssertion(() =>
         {
+            // Cosmetic offsets must not move the breathing point to the neighbouring tile.
+            var shift = em.EnsureComponent<WGPixelShiftComponent>(swimmer);
+            shift.Offset = new Vector2i(16, 16);
+            shift.Tilt = 30;
+            em.Dirty(swimmer, shift);
             var tired = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(swimmer, ref tired);
             Assert.That(tired.Gas?.GetMoles(Gas.WaterVapor), Is.Positive);
             Assert.That(em.GetComponent<DamageableComponent>(swimmer).Damage.DamageDict.GetValueOrDefault("Asphyxiation").Float(), Is.Positive);
             var at = em.GetComponent<TransformComponent>(swimmer).LocalPosition.Floored();
             maps.SetTile(grid, at, new Tile(tiles["WGSeaShallows"].TileId));
+            shift.Offset = new Vector2i(-16, -16);
+            em.Dirty(swimmer, shift);
             var safe = new InhaleLocationEvent();
             em.EventBus.RaiseLocalEvent(swimmer, ref safe);
             Assert.That(safe.Gas, Is.Null);
@@ -120,9 +147,91 @@ public sealed class OceanTest
     }
 
     [Test]
-    public async Task RoundTrip()
+    public async Task LooseObjectsSinkOnContact()
     {
         await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var em = server.EntMan;
+        var biomes = server.System<BiomeSystem>();
+        var maps = server.System<SharedMapSystem>();
+        var layers = new List<EntityUid>();
+        var at = new Vector2i(64, 64);
+        EntityUid ground = default, below = default, thrown = default, loose = default, floating = default;
+        EntityUid supported = default, wading = default, bridge = default;
+        TransformComponent Position(EntityUid uid) => em.GetComponent<TransformComponent>(uid);
+
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                ground = layers[0];
+                below = network.LowerLayers[0];
+                var grid = em.GetComponent<MapGridComponent>(ground);
+                var biome = em.GetComponent<BiomeComponent>(ground);
+                biomes.WgLoadStairsLanding((ground, biome, grid), at);
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                EntityCoordinates Point(int x, int y) => maps.GridTileToLocal(ground, grid, at + new Vector2i(x, y));
+                for (var x = -2; x <= 6; x++)
+                for (var y = -2; y <= 2; y++)
+                    maps.SetTile((ground, grid), at + new Vector2i(x, y), new Tile(tiles["WGSea"].TileId));
+                maps.SetTile((ground, grid), at + new Vector2i(-2, 0), new Tile(tiles["WGSeaShallows"].TileId));
+
+                thrown = em.SpawnAttachedTo("Crowbar", Point(0, 0));
+                server.System<ThrowingSystem>().TryThrow(thrown, new Vector2(4, 0), 5f);
+                loose = em.SpawnAttachedTo("Bucket", Point(0, 2));
+                floating = em.SpawnAttachedTo("Crowbar", Point(0, -2));
+                em.EnsureComponent<WGBuoyantComponent>(floating);
+                bridge = em.SpawnAttachedTo("Catwalk", Point(2, 2));
+                supported = em.SpawnAttachedTo("Crowbar", Point(2, 2));
+                wading = em.SpawnAttachedTo("Crowbar", Point(-2, 0));
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(0.3f));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.HasComponent<ThrownItemComponent>(thrown), Is.True);
+                Assert.That(Position(thrown).MapUid, Is.EqualTo(ground));
+                Assert.That(Position(loose).MapUid, Is.EqualTo(below));
+                Assert.That(Position(loose).LocalPosition.Floored(), Is.EqualTo(at + new Vector2i(0, 2)));
+                Assert.That(Position(wading).MapUid, Is.EqualTo(ground));
+                server.System<SharedTransformSystem>().SetCoordinates(wading,
+                    maps.GridTileToLocal(ground, em.GetComponent<MapGridComponent>(ground), at));
+            });
+            await server.WaitRunTicks(pair.SecondsToTicks(1f));
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(em.HasComponent<ThrownItemComponent>(thrown), Is.False);
+                Assert.That(Position(thrown).MapUid, Is.EqualTo(below));
+                Assert.That(Position(thrown).LocalPosition.X, Is.GreaterThan(at.X + 2));
+                Assert.That(Position(wading).MapUid, Is.EqualTo(below));
+                Assert.That(Position(floating).MapUid, Is.EqualTo(ground));
+                Assert.That(Position(supported).MapUid, Is.EqualTo(ground));
+                em.DeleteEntity(bridge);
+                em.RemoveComponent<WGBuoyantComponent>(floating);
+            });
+            await server.WaitRunTicks(3);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(Position(supported).MapUid, Is.EqualTo(below));
+                Assert.That(Position(floating).MapUid, Is.EqualTo(below));
+            });
+        }
+        finally
+        {
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RoundTrip()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
         var server = pair.Server;
         var em = server.EntMan;
         var biomes = server.System<BiomeSystem>();
@@ -156,6 +265,17 @@ public sealed class OceanTest
                 biomes.TryGetBiomeTile(Vector2i.Zero, radar.RadarLayers, radar.RadarSeed,
                     (Entity<MapGridComponent>?) null, out var centre);
                 Assert.That(turf.GetContentTileDefinition(centre!.Value).WGLiquidDepth, Is.Zero);
+                // The shoreline meanders. Walk out from the landing pad to the last dry tile.
+                foreach (var direction in new[] { Vector2i.Up, Vector2i.Right, Vector2i.Down, Vector2i.Left })
+                {
+                    var distance = 31;
+                    while (distance < 45 && !biomes.WgIsWater((ground, biome), direction * distance))
+                        distance++;
+                    Assert.That(distance, Is.LessThan(45));
+                    biomes.TryGetBiomeTile(direction * (distance - 1), biome.Layers, biome.Seed,
+                        (Entity<MapGridComponent>?) null, out var shore);
+                    Assert.That(turf.GetContentTileDefinition(shore!.Value).ID, Is.EqualTo("WGBeachSand"));
+                }
                 var depths = new HashSet<float>();
                 var diveAt = Vector2i.Zero;
                 for (var x = -96; x <= 96; x += 2)
@@ -183,8 +303,21 @@ public sealed class OceanTest
                 var bridge = em.SpawnAttachedTo("Catwalk", maps.GridTileToLocal(ground, grid, diveAt));
                 Assert.That(water.Contact(diver).Depth, Is.Zero);
                 Assert.That(levels.TryCross(diver, false), Is.False);
+                server.PlayerMan.SetAttachedEntity(pair.Player!, diver);
+                levels.Update(0f);
+                Assert.That(em.HasComponent<WGSwimmerActionComponent>(diver), Is.False);
                 em.DeleteEntity(bridge);
-                Assert.That(levels.TryCross(diver, false), Is.True);
+                water.Refresh(diver);
+                water.Update(0f);
+                levels.Update(0f);
+                var action = em.GetComponent<WGSwimmerActionComponent>(diver).Action!.Value;
+                var swim = em.GetComponent<InstantActionComponent>(action);
+                var actions = server.System<SharedActionsSystem>();
+                var timing = server.ResolveDependency<IGameTiming>();
+                Assert.That(swim.AttachedEntity, Is.EqualTo(diver));
+                Assert.That(swim.Toggled, Is.False);
+                actions.PerformAction(diver, null, action, swim, swim.BaseEvent, timing.CurTime, false);
+                Assert.That(swim.Toggled, Is.True);
                 Assert.That(em.GetComponent<TransformComponent>(diver).MapUid, Is.EqualTo(below));
                 var breath = new InhaleLocationEvent();
                 em.EventBus.RaiseLocalEvent(diver, ref breath);
@@ -194,8 +327,21 @@ public sealed class OceanTest
                 var gear = new InhaleLocationEvent(supplied);
                 em.EventBus.RaiseLocalEvent(diver, ref gear);
                 Assert.That(gear.Gas, Is.SameAs(supplied));
-                Assert.That(levels.TryCross(diver, true), Is.True);
+                actions.PerformAction(diver, null, action, swim, swim.BaseEvent, timing.CurTime, false);
+                Assert.That(swim.Toggled, Is.False);
                 Assert.That(em.GetComponent<TransformComponent>(diver).MapUid, Is.EqualTo(ground));
+                var transform = server.System<SharedTransformSystem>();
+                transform.SetCoordinates(diver, maps.GridTileToLocal(ground, grid, Vector2i.Zero));
+                water.Refresh(diver);
+                water.Update(0f);
+                levels.Update(0f);
+                Assert.That(swim.AttachedEntity, Is.Null);
+                transform.SetCoordinates(diver, maps.GridTileToLocal(ground, grid, diveAt));
+                water.Update(0f);
+                levels.Update(0f);
+                Assert.That(swim.AttachedEntity, Is.EqualTo(diver));
+                Assert.That(em.GetComponent<WGSwimmerActionComponent>(diver).Action, Is.EqualTo(action));
+                server.PlayerMan.SetAttachedEntity(pair.Player!, null);
                 em.DeleteEntity(diver);
 
                 for (var x = -64; x <= 64; x += 8)

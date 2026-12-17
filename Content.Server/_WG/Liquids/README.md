@@ -4,7 +4,7 @@ Neris is a freshwater archipelago with a diveable seabed. Fly there in Kyphrus w
 or run `wgplanet spawn WGSurfaceNeris` on a development server. The wooden pontoon has a skiff to the west
 and a bathyscaphe to the east. Buckle into the pilot seat and steer with movement keys. Open the seat's
 menu for ballast controls. Land on the dry central island. Bring internals to dive. In deep water
-use the swim button, the self menu or the bound descent and ascent keys (G and R by default).
+use the arrow on the action bar or right-click yourself to dive or surface.
 
 Print recessed tiles, lay them edge to edge, then use an open bucket on the floor. A filled vessel pours
 and an empty one draws. A 3 by 3 bed holds 9,000 units. The Homestead guide covers filling and rescue.
@@ -35,7 +35,19 @@ logs 300 tick intervals and aggregate outbound bytes.
 - The landing island is part of both terrain recipes after biome initialization. Radar samples the
   same surface. Sand, reef, channel and trench share sprite variants with the bed at 0.25, 0.85,
   3 and 8 metres. The overlay shows generated terrain. Moving objects on the other map stay hidden.
-- WGSwimmingHudSystem shows stamina above and depth below. Treading deep open water costs three
+- `WGBeachSand` uses the existing sand variants on both the landing island and the outer
+  islands. The water batch draws damp sand and wash on the land side of the coastline.
+- `WGOceanSystem.Sinking` checks loose bodies after movement and landing. Below a metre,
+  objects rest within wading reach. In deeper water the same entity moves to the seabed.
+  Add `WGBuoyant` to a prototype to keep it afloat. Living swimmers tread water, while
+  critical and dead bodies sink. Cargo on boat decks and anchored catwalks stays dry.
+- `WGOceanSystem.Actions` grants a swimmer one reusable action when they reach deep water on
+  Neris. Its icon and tooltip change underwater. Leaving the water removes it from the bar.
+  The action stays in the character's container for reuse. No swim hotkeys are registered.
+- `WGLiquidVisualsSystem` measures wading depth from the feet and uses the sprite's vertical
+  scale for the floating waterline. The renderer follows cosmetic pixel shifts. Contact and
+  breathing depend on the character's actual tile. Height changes appearance only.
+- Treading deep open water costs three
   stamina per second. Exhaustion lets water reach unprotected lungs. The respirator handles oxygen
   loss and WGOceanSystem plays bubbles on asphyxiation damage. Wading restores normal recovery.
 
@@ -57,9 +69,11 @@ All maps were built in this checkout using existing Wolfgate prototypes and art.
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidContactSystem.cs`](WGLiquidContactSystem.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidNetworkSystem.cs`](WGLiquidNetworkSystem.cs)
+- [`Content.Server/_WG/Liquids/WGOceanSystem.Actions.cs`](WGOceanSystem.Actions.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Craft.cs`](WGOceanSystem.Craft.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.cs`](WGOceanSystem.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Diving.cs`](WGOceanSystem.Diving.cs)
+- [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sites.cs`](WGOceanSystem.Sites.cs)
 - [`Content.Server/_WG/Liquids/WGSeaSpillSystem.cs`](WGSeaSpillSystem.cs)
 
@@ -78,7 +92,6 @@ All maps were built in this checkout using existing Wolfgate prototypes and art.
 
 - [`Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs)
-- [`Content.Client/_WG/Liquids/WGSwimmingHudSystem.cs`](../../../Content.Client/_WG/Liquids/WGSwimmingHudSystem.cs)
 - [`Content.Client/_WG/Liquids/WGWakeOverlay.cs`](../../../Content.Client/_WG/Liquids/WGWakeOverlay.cs)
 
 ### Integration tests
@@ -94,6 +107,7 @@ All maps were built in this checkout using existing Wolfgate prototypes and art.
 
 ### Prototypes
 
+- [`Resources/Prototypes/_WG/Liquids/actions.yml`](../../../Resources/Prototypes/_WG/Liquids/actions.yml)
 - [`Resources/Prototypes/_WG/Liquids/archipelago.yml`](../../../Resources/Prototypes/_WG/Liquids/archipelago.yml)
 - [`Resources/Prototypes/_WG/Liquids/basin.yml`](../../../Resources/Prototypes/_WG/Liquids/basin.yml)
 - [`Resources/Prototypes/_WG/Liquids/guidebook.yml`](../../../Resources/Prototypes/_WG/Liquids/guidebook.yml)
@@ -164,6 +178,8 @@ All maps were built in this checkout using existing Wolfgate prototypes and art.
   - confine the highlight to the swimmer's silhouette
 - [`Resources/Textures/_Mono/Shaders/water.swsl`](../../../Resources/Textures/_Mono/Shaders/water.swsl)
   - grid-locked, pixel-sized caustics over the matching bed sprite
+  - spend the shoreline noise samples only near land
+  - scalloped wash breaks up into drifting clusters of bubbles
   - let the bed show through clear water
 
 <!-- WOLFGATE-GENERATED END -->

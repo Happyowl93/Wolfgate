@@ -9,6 +9,12 @@ public sealed partial class BiomeSystem
 {
     private readonly List<(Vector2i, Tile)> _wgLakeBeds = new();
 
+    /// <summary>Load only the seabed chunk receiving a loose object, without pinning it.</summary>
+    public void WgLoadSeabedTile(Entity<BiomeComponent, MapGridComponent> biome, Vector2i index)
+    {
+        WgLoadChunk(biome, SharedMapSystem.GetChunkIndices(index, ChunkSize) * ChunkSize, hold: false);
+    }
+
     /// <summary>Add concentric terrain bands to this map's recipe before radar takes its copy.</summary>
     public void WgLandingIsland(EntityUid uid, System.Numerics.Vector2 centre, float radius, bool below)
     {
@@ -17,7 +23,7 @@ public sealed partial class BiomeSystem
         biome.Layers = new(biome.Layers);
         Band(17f, below ? "WGReefBed" : "WGSeaReef");
         Band(12f, below ? "WGSandBed" : "WGSeaShallows");
-        Band(8f, below ? "WGIslandBase" : "FloorDesert");
+        Band(8f, below ? "WGIslandBase" : "WGBeachSand");
         Band(3f, below ? "WGIslandBase" : "FloorGrass");
         Dirty(uid, biome);
 

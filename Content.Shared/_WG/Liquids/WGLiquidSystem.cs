@@ -19,9 +19,6 @@ namespace Content.Shared._WG.Liquids;
 [Serializable, Robust.Shared.Serialization.NetSerializable]
 public readonly record struct WGLiquidColumn(float Depth, float Surface, Color Tint, bool Infinite)
 {
-    /// <summary>Fraction of a sprite under the surface.</summary>
-    public float Submersion => Math.Clamp(Depth * 0.56f, 0f, 0.48f);
-
     /// <summary>Movement through an unbridged water column.</summary>
     public float Speed => Depth switch
     {

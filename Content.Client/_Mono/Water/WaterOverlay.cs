@@ -85,8 +85,9 @@ public sealed partial class WaterOverlay : GridOverlay
             _wgDepth = column.Depth;
             if (_wgDepth <= 0f)
             {
-                _wgDepth = -_wgTiles.GetContentTileDefinition(tileRef).WGBedDepth;
-                if (_wgDepth == 0f)
+                var terrain = _wgTiles.GetContentTileDefinition(tileRef);
+                _wgDepth = -terrain.WGBedDepth;
+                if (_wgDepth == 0f && terrain.ID != "WGBeachSand")
                     continue;
             }
             _wgCentre = tileRef.GridIndices;
@@ -178,6 +179,16 @@ public sealed partial class WaterOverlay : GridOverlay
         var index = 4 + offset.X + 3 * offset.Y;
         var known = _mapSystem.TryGetTile(grid.Comp, indices, out var tile);
         var other = known ? _wgWater.At(grid.Owner, indices, tile) : default;
+        // Zero depth reverses the mask so the wash reaches inland only on natural sand.
+        if (_wgDepth == 0f)
+        {
+            if (!other.Infinite || other.Depth <= 0f)
+                return false;
+
+            _wgSamples[4] = new Vector4(other.Tint.R, other.Tint.G, other.Tint.B, 0f);
+            return true;
+        }
+
         _wgSamples[index] = other.Depth > 0f
             ? new Vector4(other.Tint.R, other.Tint.G, other.Tint.B, other.Depth)
             : _wgSamples[4];

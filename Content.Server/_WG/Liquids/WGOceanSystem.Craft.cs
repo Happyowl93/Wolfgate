@@ -158,6 +158,8 @@ public sealed partial class WGOceanSystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        UpdateSinking();
+        UpdateSwimActions();
         var craft = EntityQueryEnumerator<WGMarineCraftComponent, MapGridComponent, PhysicsComponent>();
         while (craft.MoveNext(out var uid, out var vessel, out var grid, out var body))
         {

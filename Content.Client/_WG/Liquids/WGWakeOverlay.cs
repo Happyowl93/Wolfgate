@@ -41,7 +41,16 @@ public sealed partial class WGWakeOverlay : Overlay
                 continue;
             var age = (float) (now - ring.Born).TotalSeconds / 0.9f;
             var radius = ring.Size * (0.25f + 0.75f * age);
-            args.WorldHandle.DrawCircle(ring.Position, radius, new Color(0.75f, 0.95f, 1f, 0.4f * (1f - age)), false);
+            var tint = new Color(0.78f, 0.96f, 1f, 0.6f * (1f - age));
+            var phase = ring.Position.X * 5f + ring.Position.Y * 7f;
+            for (var i = 0; i < 9; i++)
+            {
+                var angle = phase + i * 2.4f;
+                var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                var point = ring.Position + dir * (radius * (0.78f + i % 3 * 0.11f));
+                var size = (0.026f + 0.013f * (i % 3)) * (1f - 0.55f * age);
+                args.WorldHandle.DrawRect(Box2.CenteredAround(point, new Vector2(size * 2f)), tint);
+            }
         }
     }
 }

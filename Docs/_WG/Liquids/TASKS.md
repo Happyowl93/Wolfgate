@@ -29,6 +29,7 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Define how to query liquid type, depth and surface height. Distinguish an effectively infinite ocean
   from a finite basin. Resolve depth from terrain for unchanged tiles.
 - [x] Generate shores, shallows and deep water without water entities, fixtures or per-tile timers.
+- [x] Give the landing island and outer islands sandy beaches with a wet edge and animated wash.
   Reuse [tile refills](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs) for infinite sources only.
 - [x] Extend the [water overlay](../../../Content.Client/_Mono/Water/WaterOverlay.cs) beyond its single
   `FloorWater` ID. Batch visible water and drive submersion, tint, ripples and footsteps from local depth.
@@ -81,7 +82,11 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 ## 7. Swim, sail and dive
 
 - [x] Add wading, swimming, diving, resurfacing, breath and drowning. Keep movement modifiers shared.
-- [x] Add the swim button and key hints. Test treading at rest, exhaustion, oxygen loss and recovery
+- [x] Sink loose objects on contact with deep water, including after a throw. Keep explicit
+  buoyancy, wading, active swimmers and cargo on decks or catwalks separate.
+- [x] Reuse one contextual swim action across dives and visits. Show depth in the tooltip.
+  Tie the waterline to character scale and stamina. Break foam into clusters along the shore.
+- [x] Test treading at rest, exhaustion, oxygen loss and recovery
   of surface breathing. Trigger drowning audio on oxygen damage.
 - [x] Match sea and seabed tile variants, shade submerged pixels with the local liquid colour
   and reserve a 32-tile landing radius on the central island.
@@ -109,9 +114,9 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 
 ## Local results
 
-The seven level-solver tests passed in the original run. The updated swimming and terrain
-build passed all 72 focused integration cases. The Release YAML linter reported
-`No errors found in 105769 ms`. The real client and headless server
+The seven level-solver tests passed in the original run. The beach and sinking
+build passed all 76 focused integration cases. The Release YAML linter reported
+`No errors found in 136801 ms`. The real client and headless server
 smoke tests are described in [the measurements](BENCHMARKS.md). The five marine layouts
 passed map lint. Their open decks, manual fixtures and lack of conventional utilities
 produced warnings. Check the air supply in the bathyscaphe before a long dive.

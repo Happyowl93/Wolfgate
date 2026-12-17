@@ -45,6 +45,11 @@
   wgWaterColor: "#94384A"
 
 - type: tile
+  id: WGBeachSand
+  parent: FloorDesertPlanet
+  name: wg-liquids-beach
+
+- type: tile
   id: WGSeaShallows
   parent: FloorWater
   weedsSpreadable: false
