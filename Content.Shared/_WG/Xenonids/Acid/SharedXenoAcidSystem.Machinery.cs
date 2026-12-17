@@ -1,6 +1,5 @@
 using Content.Shared._WG.Vehicles.Base;
 using Content.Shared._WG.Vehicles.Hardpoint;
-using Content.Shared.Coordinates;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Mech.Components;
@@ -15,26 +14,27 @@ namespace Content.Shared._WG.Xenonids.Acid;
 [RegisterComponent]
 public sealed partial class WGMachineAcidOnHitComponent : Component;
 
-/// <summary>One removable coating, with its own attached visual and eight damage ticks.</summary>
+/// <summary>One removable coating, with eight damage ticks and a generation for delayed cleaning.</summary>
 [RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class WGMachineAcidComponent : Component
 {
     [AutoPausedField] public TimeSpan NextTick;
     public int TicksLeft = 8;
-    public EntityUid Visual;
+    public int Generation;
 }
 
 /// <summary>Finishes wiping the original coating off the outside of a chassis.</summary>
 [Serializable, NetSerializable]
 public sealed partial class WGCleanMachineAcidEvent : SimpleDoAfterEvent
 {
-    [DataField] public NetEntity Visual;
+    [DataField] public int Generation;
 }
 
 public abstract partial class SharedXenoAcidSystem
 {
     [Dependency] private RMCVehicleSystem _vehicles = default!;
 
+    private int _acidGeneration;
     private const float MachineDamage = 4.5f;
     private static readonly TimeSpan MachineInterval = TimeSpan.FromSeconds(1);
 
@@ -43,7 +43,6 @@ public abstract partial class SharedXenoAcidSystem
         SubscribeLocalEvent<WGMachineAcidOnHitComponent, ProjectileHitEvent>(OnMachineHit);
         SubscribeLocalEvent<WGMachineAcidComponent, GetVerbsEvent<Verb>>(OnCleanMachineVerb);
         SubscribeLocalEvent<WGMachineAcidComponent, WGCleanMachineAcidEvent>(OnCleanMachine);
-        SubscribeLocalEvent<WGMachineAcidComponent, ComponentShutdown>(OnMachineAcidShutdown);
     }
 
     private void OnMachineHit(Entity<WGMachineAcidOnHitComponent> ent, ref ProjectileHitEvent args)
@@ -67,7 +66,7 @@ public abstract partial class SharedXenoAcidSystem
             return;
 
         var acid = AddComp<WGMachineAcidComponent>(target);
-        acid.Visual = SpawnAttachedTo("XenoAcidNormal", target.ToCoordinates());
+        acid.Generation = ++_acidGeneration;
         acid.NextTick = _timing.CurTime + MachineInterval;
         if (driver is { } pilot)
             _popup.PopupEntity(Loc.GetString("wg-xeno-machine-acid-warning"), pilot, pilot, PopupType.LargeCaution);
@@ -83,7 +82,7 @@ public abstract partial class SharedXenoAcidSystem
         {
             Text = Loc.GetString("wg-xeno-machine-acid-clean"),
             Act = () => _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, user, 2f,
-                new WGCleanMachineAcidEvent { Visual = GetNetEntity(ent.Comp.Visual) }, ent, ent)
+                new WGCleanMachineAcidEvent { Generation = ent.Comp.Generation }, ent, ent)
             {
                 BreakOnMove = true,
                 BreakOnDamage = true,
@@ -94,17 +93,12 @@ public abstract partial class SharedXenoAcidSystem
 
     private void OnCleanMachine(Entity<WGMachineAcidComponent> ent, ref WGCleanMachineAcidEvent args)
     {
-        if (args.Cancelled || args.Handled || args.Visual != GetNetEntity(ent.Comp.Visual) ||
+        if (args.Cancelled || args.Handled || args.Generation != ent.Comp.Generation ||
             _container.IsEntityInContainer(args.User))
             return;
 
         args.Handled = true;
         RemComp<WGMachineAcidComponent>(ent);
-    }
-
-    private void OnMachineAcidShutdown(Entity<WGMachineAcidComponent> ent, ref ComponentShutdown args)
-    {
-        QueueDel(ent.Comp.Visual);
     }
 
     /// <summary>Use the mech's normal armor and pilot damage rules or the vehicle's frame integrity.</summary>

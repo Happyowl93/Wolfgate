@@ -1,0 +1,51 @@
+using System.Numerics;
+using Content.Shared.Chemistry.Components;
+using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._WG.Liquids;
+
+/// <summary>Visual finish only. Damage and protection remain with the reagent or ability.</summary>
+[Serializable, NetSerializable]
+public enum WGFinish : byte
+{
+    Stain,
+    Blood,
+    Water,
+    Acid,
+    Oil,
+    Alcohol,
+}
+
+/// <summary>One bounded, cosmetic stain on the exposed surface. Never a source of reagent.</summary>
+[Serializable, NetSerializable]
+public readonly record struct WGStain(Color Tint, WGFinish Finish, float Coverage, float Seed, TimeSpan WetUntil);
+
+/// <summary>Visible stain on a body, the garment worn over it, or a machine.</summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
+public sealed partial class WGCoatingComponent : Component
+{
+    /// <summary>Server-only stain under anything worn over this entity.</summary>
+    public WGStain Own;
+
+    /// <summary>Dominant reagent, retained on the server for close examination.</summary>
+    public string? Reagent;
+
+    /// <summary>What observers see, including a worn outer layer.</summary>
+    [DataField, AutoNetworkedField] public WGStain Visible;
+}
+
+/// <summary>One contact per mixture, independent of how many reagents have touch effects.</summary>
+[ByRefEvent]
+public readonly record struct WGSurfaceTouchEvent(EntityUid Target, Solution Mixture);
+
+/// <summary>Clipped paths in grid space for a single burst of client-side droplets.</summary>
+[Serializable, NetSerializable]
+public sealed class WGSplashEvent : EntityEventArgs
+{
+    public NetEntity Grid;
+    public Vector2 Origin;
+    public Vector2[] Ends = Array.Empty<Vector2>();
+    public Color Tint;
+    public bool Mist;
+}

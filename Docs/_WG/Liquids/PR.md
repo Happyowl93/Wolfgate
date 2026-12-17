@@ -3,7 +3,9 @@
 This branch adds Neris, a freshwater archipelago in Kyphrus, and recessed floors for pools.
 Generated lakes, seas and the seabed use terrain. A connected pool owns one solution while
 filled. The client draws water and wakes. The server sends nearby players only the changed
-chunks for pools, spills and flooding.
+chunks for pools, spills and flooding. Standard sprays, bucket swings and impacts share
+one dose between targets and surfaces. Blood and chemicals stain the exposed garment,
+body or chassis. The client draws droplets and stains.
 
 ## Why / Balance
 
@@ -90,6 +92,9 @@ There is no general vertical flow solver or continuous pressure simulation.
 **Changelog**
 
 :cl:
+- add: Swing an open bucket to splash nearby targets. Sprays and spills now reach pools.
+- add: Blood and chemicals stain clothing, bodies and mechs. Examine a stain up close or check your inventory.
+- tweak: Click yourself with a spray bottle or use it in hand to spray yourself. Space cleaner removes stains.
 - add: Print recessed tiles to build pools. Fill them with buckets or rain and empty them with a floor drain.
 - add: Swim over Neris's reefs, leave a glowing wake at night and dive to the flooded wreck.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.

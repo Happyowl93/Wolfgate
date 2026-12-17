@@ -286,3 +286,21 @@ differ in background activity, timing of pours and the number of messages sent.
 The greatest savings come from many cells sharing one colour and depth. Distinct
 columns are preserved at full precision. A separate replication test checked all
 256 palette indices, repeated entries and removal of cells.
+
+## Spray entity counts
+
+Run `Tools/_WG/Testing/test.ps1 -Workers 1 -Integration -Test SplashTest`.
+`SprayAndImpact` counts server entity initializations during the call to `Spray`,
+including entities that would disappear before the next tick. The user, tool
+and existing pool are in place before counting starts.
+
+| Shot | Dose | Server entities created | Result |
+|---|---:|---:|---|
+| Water bottle over three dry tiles | 10u | 1 | Sound and 10u of temporary film across the tiles |
+| Water bottle stopped by a wall | 10u | 3 | Sound, puddle and its solution on the last reachable tile |
+| Water bottle into an existing pool | 10u | 1 | Sound and 10u added to the pool |
+| Extinguisher with 10u remaining into the same pool | 10u | 1 | Sound and 10u added to the pool |
+
+These counts exclude later puddle spread, evaporation, client rendering and
+the cost of creating a pool's first solution. A separate 40u impact in the same
+test checks the initial puddle count and volume before spread.

@@ -56,7 +56,8 @@ public sealed class LiquidReplicationTest
         EntityUid? loop = null;
         void Check(float depth, bool beach = false, bool dry = false)
         {
-            var view = client.System<WGLiquidImmersionSystem>().Sample(viewer);
+            var listener = client.System<WGLiquidImmersionSystem>();
+            var view = listener.Sample(viewer);
             var visuals = client.System<Content.Client._WG.Liquids.WGLiquidNetworkSystem>();
             var owner = client.EntMan.GetComponent<TransformComponent>(viewer).GridUid!.Value;
             var localGrid = client.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(owner);
@@ -72,7 +73,8 @@ public sealed class LiquidReplicationTest
                     continue;
                 loop ??= uid;
                 Assert.That(uid, Is.EqualTo(loop.Value));
-                Assert.That(clip.Occlusion > 0f, Is.EqualTo(depth > 0f));
+                // HeadlessAudioManager shares one DummyAudioSource between every clip.
+                Assert.That(listener.SurfOcclusion, Is.EqualTo(depth > 0f ? 6f : 0f));
                 count++;
             }
             Assert.That(count, Is.EqualTo(dry ? 0 : 1));

@@ -10,7 +10,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Decals;
 using Content.Shared.FixedPoint;
 using Content.Shared.Maps;
-using Content.Shared.Physics;
+using Content.Shared._WG.Liquids;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -34,6 +34,8 @@ namespace Content.Server._WG.Wolfmed.Gore;
 /// </remarks>
 public sealed partial class WolfmedGoreSystem : EntitySystem
 {
+    [Dependency] private Content.Server._WG.Liquids.WGSplashSystem _splash = default!;
+    [Dependency] private Content.Server._WG.Liquids.WGCoatingSystem _coats = default!;
     [Dependency] private WGBloodColourSystem _bloodColour = default!;
     [Dependency] private WGDecalCleaningSystem _cleaning = default!;
     [Dependency] private DecalSystem _decals = default!;
@@ -84,6 +86,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         var grid = xform.GridUid;
         var angle = ResolveAngle(direction);
         var tiles = spec.GetDistance(severity);
+        _coats.Stain(body, color, WGFinish.Blood, 0.12f * tiles);
 
         // Parented to the grid, not the map, so the spray rides a moving shuttle. The angle stays a world
         // angle: the sprite does not rotate with its parent, so nothing else would line up.
@@ -97,7 +100,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         Dirty(effect, splatter);
 
         if (grid is { } gridUid && TryComp(gridUid, out MapGridComponent? gridComp))
-            Queue(spec, (gridUid, gridComp), xform, angle, tiles, color);
+            Queue(spec, (gridUid, gridComp), body, xform, angle, tiles, color);
 
         return effect;
     }
@@ -218,6 +221,7 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
     private void Queue(
         WolfmedHitSplatterSpec spec,
         Entity<MapGridComponent> grid,
+        EntityUid body,
         TransformComponent xform,
         Angle angle,
         float tiles,
@@ -227,36 +231,10 @@ public sealed partial class WolfmedGoreSystem : EntitySystem
         // The walk is in the grid's own frame; the angle is a world angle, so the grid's rotation comes off.
         var step = (angle - _transform.GetWorldRotation(grid.Owner)).ToVec();
         var reach = Math.Max(1, (int) MathF.Round(tiles));
-        var landing = start;
-        var wall = false;
-
-        // FIX1: a step walk along the exact line rather than one cardinal, so a diagonal spray lands on the
-        // wall a diagonal spray would hit. Bounded: four samples a tile, at most three tiles.
-        var from = (Vector2) start + new Vector2(0.5f, 0.5f);
-        var samples = reach * SamplesPerTile;
-        for (var i = 1; i <= samples; i++)
-        {
-            var point = from + step * (i / (float) SamplesPerTile);
-            var tile = new Vector2i((int) MathF.Floor(point.X), (int) MathF.Floor(point.Y));
-            if (tile == landing)
-                continue;
-
-            if (_turf.IsTileBlocked(grid.Owner, tile, CollisionGroup.Impassable, grid.Comp))
-            {
-                landing = tile;
-                wall = true;
-                break;
-            }
-
-            landing = tile;
-        }
-
+        var (landing, wall) = _splash.StainLine(grid, body, start, step * reach, color, WGFinish.Blood, 0.16f * tiles);
         _pending.Add(new PendingSplat(spec, grid.Owner, landing, angle, wall, color,
             _timing.CurTime + spec.Travel));
     }
-
-    /// <summary>Samples taken per tile of reach when walking the spray's line.</summary>
-    private const int SamplesPerTile = 4;
 
     /// <summary>Puts the splat down, if the grid it was aimed at is still there.</summary>
     private void Place(PendingSplat splat)

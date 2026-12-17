@@ -11,6 +11,34 @@ Admins can use `wgliquid` at their feet or `wgliquid x y` on the current grid. `
 logs 300 tick intervals, total server allocations and outbound bytes, plus the number of
 liquid snapshots sent to clients.
 
+## Sprays and stains
+
+Spray a bottle or extinguisher toward a target, swing an open bucket with a wide attack,
+or throw a spillable container. A direct click keeps the usual small contact dose. On a
+grid, walls stop the spray. Liquid left after contact can clean tiles, enter a pool, mix
+with a sea patch or collect on the floor. In space, sprayers keep their vapor projectiles.
+
+Blood, oil, acid and other mixtures leave a tinted coating on the outer garment, exposed
+body or chassis. The mark appears on the inventory icon and stays with the garment
+when you remove it. Examine the wearer or the garment up close to see dampness
+and dried stains. Antiseptic leaves a faint sheen that evaporates in nine seconds.
+
+Click yourself with a spray bottle or use it in hand to apply one dose. Use space
+cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
+A charged xenonid hit still needs the timed wipe to stop corrosion.
+
+- Use `WGSplashSystem.TryFan` for a directed dose and `PuddleSystem.TrySplashSpillAt`
+  for a released mixture. Each target receives one touch share. The remaining shares run
+  tile reactions, then dry runoff collects at the largest landing. Existing puddles,
+  basins and sea tiles receive their local shares. Use `TrySpillAt` for a direct pour.
+- `ReactiveSystem.DoEntityReaction` publishes one surface contact per touch mixture.
+  `WGCoatingSystem` stores a single blended stain. For cosmetic splatter, use `Stain`
+  directly as Wolfmed does. This leaves blood loss, floor decals and damage with their
+  existing systems. A coating holds no reagent.
+- The server keeps up to 512 small water or cleaner deposits for 12 seconds.
+  A new puddle takes up any remaining film. Clients draw up to 64 recent bursts and
+  apply the coating to the sprite before water refraction. Droplets have no entities.
+
 ## Mapping an ocean
 
 Start with [WGSurfaceNeris](../../../Resources/Prototypes/_WG/Liquids/neris.yml). Set
@@ -153,6 +181,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGBilgePumpSystem.cs`](WGBilgePumpSystem.cs)
+- [`Content.Server/_WG/Liquids/WGCoatingSystem.cs`](WGCoatingSystem.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.cs`](WGFloodSystem.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.Hulls.cs`](WGFloodSystem.Hulls.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
@@ -164,12 +193,14 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sinking.cs`](WGOceanSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGOceanSystem.Sites.cs`](WGOceanSystem.Sites.cs)
 - [`Content.Server/_WG/Liquids/WGSeaSpillSystem.cs`](WGSeaSpillSystem.cs)
+- [`Content.Server/_WG/Liquids/WGSplashSystem.cs`](WGSplashSystem.cs)
 
 ### Shared
 
 - [`Content.Shared/_WG/Liquids/BiomeTileLayer.Island.cs`](../../../Content.Shared/_WG/Liquids/BiomeTileLayer.Island.cs)
 - [`Content.Shared/_WG/Liquids/ContentTileDefinition.Liquids.cs`](../../../Content.Shared/_WG/Liquids/ContentTileDefinition.Liquids.cs)
 - [`Content.Shared/_WG/Liquids/WGBasinLevel.cs`](../../../Content.Shared/_WG/Liquids/WGBasinLevel.cs)
+- [`Content.Shared/_WG/Liquids/WGCoatingComponent.cs`](../../../Content.Shared/_WG/Liquids/WGCoatingComponent.cs)
 - [`Content.Shared/_WG/Liquids/WGCutIceEvent.cs`](../../../Content.Shared/_WG/Liquids/WGCutIceEvent.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidChunks.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidChunks.cs)
 - [`Content.Shared/_WG/Liquids/WGLiquidSystem.cs`](../../../Content.Shared/_WG/Liquids/WGLiquidSystem.cs)
@@ -179,10 +210,12 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Client
 
 - [`Content.Client/_WG/Liquids/WaterOverlay.Flora.cs`](../../../Content.Client/_WG/Liquids/WaterOverlay.Flora.cs)
+- [`Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGCoatingVisualsSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidImmersionSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidNetworkSystem.cs)
 - [`Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs`](../../../Content.Client/_WG/Liquids/WGLiquidVisualsSystem.cs)
 - [`Content.Client/_WG/Liquids/WGOceanOverlay.cs`](../../../Content.Client/_WG/Liquids/WGOceanOverlay.cs)
+- [`Content.Client/_WG/Liquids/WGSplashOverlay.cs`](../../../Content.Client/_WG/Liquids/WGSplashOverlay.cs)
 - [`Content.Client/_WG/Liquids/WGWakeOverlay.cs`](../../../Content.Client/_WG/Liquids/WGWakeOverlay.cs)
 
 ### Integration tests
@@ -191,6 +224,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidReplicationTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/LiquidTerrainTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/OceanTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Liquids/SplashTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Liquids/SplashTest.cs)
 
 ### Unit tests
 
@@ -202,6 +236,7 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 - [`Resources/Prototypes/_WG/Liquids/archipelago.yml`](../../../Resources/Prototypes/_WG/Liquids/archipelago.yml)
 - [`Resources/Prototypes/_WG/Liquids/basin.yml`](../../../Resources/Prototypes/_WG/Liquids/basin.yml)
 - [`Resources/Prototypes/_WG/Liquids/bilge.yml`](../../../Resources/Prototypes/_WG/Liquids/bilge.yml)
+- [`Resources/Prototypes/_WG/Liquids/coating.yml`](../../../Resources/Prototypes/_WG/Liquids/coating.yml)
 - [`Resources/Prototypes/_WG/Liquids/guidebook.yml`](../../../Resources/Prototypes/_WG/Liquids/guidebook.yml)
 - [`Resources/Prototypes/_WG/Liquids/marine.yml`](../../../Resources/Prototypes/_WG/Liquids/marine.yml)
 - [`Resources/Prototypes/_WG/Liquids/neris.yml`](../../../Resources/Prototypes/_WG/Liquids/neris.yml)
@@ -210,6 +245,10 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Localization
 
 - [`Resources/Locale/en-US/_WG/Liquids/liquids.ftl`](../../../Resources/Locale/en-US/_WG/Liquids/liquids.ftl)
+
+### Textures
+
+- [`Resources/Textures/_WG/Liquids/Shaders/coating.swsl`](../../../Resources/Textures/_WG/Liquids/Shaders/coating.swsl)
 
 ### Maps
 
@@ -236,7 +275,10 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ## Non-modular edits
 
 - [`Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs`](../../../Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs)
+  - identify the water pass even when clothing also has a coating
   - screen Y alone vanishes when the camera rotates a quarter turn
+  - allow water to coexist with coating and shield passes
+  - leave other passes intact on leaving the water
   - empty basins and dry floors leave the sprite alone
 - [`Content.Client/_Mono/Water/WaterOverlay.cs`](../../../Content.Client/_Mono/Water/WaterOverlay.cs)
   - read surface height and tint from terrain
@@ -251,14 +293,27 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
   - light on the bottom has no shoreline foam
   - adjoining depths share a shoreline
   - UV.y carries signed depth alongside each tile tint
+- [`Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs`](../../../Content.Client/UserInterface/Systems/Storage/Controls/ItemGridPiece.cs): show the garment's coating in storage
 - [`Content.Server/Fluids/EntitySystems/DrainSystem.cs`](../../Fluids/EntitySystems/DrainSystem.cs): a floor drain fitted in a basin draws from its shared volume first
-- [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs): retained liquid has no puddle that callers can modify or delete
+- [`Content.Server/Fluids/EntitySystems/PuddleSystem.cs`](../../Fluids/EntitySystems/PuddleSystem.cs)
+  - split a single impact across reachable surfaces and targets
+  - retained liquid has no puddle that callers can modify or delete
+  - merge residual mist into this puddle once
+- [`Content.Server/Fluids/EntitySystems/PuddleSystem.Spillable.cs`](../../Fluids/EntitySystems/PuddleSystem.Spillable.cs)
+  - a wide swing throws a measured fan, a precise strike keeps the contact cap
+  - attribute the splash to the thrower
+- [`Content.Server/Fluids/EntitySystems/SpraySystem.cs`](../../Fluids/EntitySystems/SpraySystem.cs)
+  - a bottle must spray before it can be treated as a drink
+  - clicks on the user's sprite can be offset from their origin
+  - a direct spray shares attempt, volume and cooldown checks with a fan
+  - resolve handheld sprays on one grid and keep ballistic vapor in space
 - [`Content.Server/Parallax/BiomeSystem.ChunkLoader.cs`](../../Parallax/BiomeSystem.ChunkLoader.cs)
   - collect lake tiles during the existing feature pass
   - replace the water feature before it can spawn
   - update the chunk's water in one tile change
   - let natural lakes and their winter ice unload
 - [`Content.Shared/_Mono/Tiles/TileReagentSystem.cs`](../../../Content.Shared/_Mono/Tiles/TileReagentSystem.cs): finite pools transfer their actual contents
+- [`Content.Shared/Chemistry/ReactiveSystem.cs`](../../../Content.Shared/Chemistry/ReactiveSystem.cs): expose the outside of the target once before individual reagent effects
 - [`Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs`](../../../Content.Shared/Parallax/Biomes/SharedBiomeSystem.cs): the chart and streamed chunks share the landing island
 - [`Resources/Prototypes/_FarHorizons/Space/systems.yml`](../../../Resources/Prototypes/_FarHorizons/Space/systems.yml): Neris sits between the southern orbit wells
 - [`Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml`](../../../Resources/Prototypes/Recipes/Lathes/Packs/engineering.yml): print bilge pump boards at a circuit imprinter

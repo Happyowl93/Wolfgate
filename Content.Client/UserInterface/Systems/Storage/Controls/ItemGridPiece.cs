@@ -192,7 +192,11 @@ public sealed class ItemGridPiece : Control, IEntityControl
                 Vector2.One * 2 * UIScale,
                 Angle.Zero,
                 eyeRotation: iconRotation,
-                overrideDirection: Direction.South);
+                // WOLFGATE(Liquids) START: show the garment's coating in storage
+                // overrideDirection: Direction.South);
+                overrideDirection: Direction.South,
+                postShaders: _entityManager.System<Content.Client._WG.Liquids.WGCoatingVisualsSystem>().InventoryPass(Entity));
+                // WOLFGATE END
         }
 
         if (maybeMarkedPos is {} markedPos)

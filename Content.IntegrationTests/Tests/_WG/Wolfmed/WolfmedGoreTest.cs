@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Shared._WG.Liquids;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Body.Components;
 using Content.Server.Decals;
@@ -224,7 +225,12 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
 
             // A wall on the diagonal two tiles out, and clear floor due east of it.
             entities.SpawnEntity("WallSolid", new EntityCoordinates(map.Grid, 2.5f, 2.5f));
+            maps.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(3, 3), map.Tile.Tile);
+            var nearby = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 1.5f));
+            var behind = entities.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 3.5f, 3.5f));
             gore.TrySpawnSplatter(body, profile.HitSplatter, new Vector2(1f, 1f), FixedPoint2.New(30));
+            Assert.That(entities.GetComponent<WGCoatingComponent>(nearby).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            Assert.That(entities.HasComponent<WGCoatingComponent>(behind), Is.False);
         });
 
         await Pair.RunTicksSync(120);

@@ -74,7 +74,6 @@ public sealed class XenoMachineAcidTest
         var entities = server.EntMan;
         var map = await pair.CreateTestMap();
         EntityUid mech = default;
-        EntityUid visual = default;
         await server.WaitAssertion(() =>
         {
             mech = entities.SpawnEntity("MechGygax", map.GridCoords);
@@ -82,7 +81,7 @@ public sealed class XenoMachineAcidTest
             server.System<SharedXenoAcidSystem>().ApplyAcid("XenoAcidNormal", XenoAcidStrength.Normal,
                 mech, 8, 1, TimeSpan.FromSeconds(1));
             Assert.That(entities.HasComponent<TimedCorrodingComponent>(mech), Is.False);
-            visual = entities.GetComponent<WGMachineAcidComponent>(mech).Visual;
+            Assert.That(entities.HasComponent<Content.Shared._WG.Liquids.WGCoatingComponent>(mech));
             var verbs = server.System<SharedVerbSystem>().GetLocalVerbs(mech, user, typeof(Verb));
             var text = server.ResolveDependency<ILocalizationManager>().GetString("wg-xeno-machine-acid-clean");
             verbs.Single(verb => verb.Text == text).Act!.Invoke();
@@ -94,7 +93,7 @@ public sealed class XenoMachineAcidTest
         {
             Assert.That(entities.Deleted(mech), Is.False);
             Assert.That(entities.HasComponent<WGMachineAcidComponent>(mech), Is.False);
-            Assert.That(entities.Deleted(visual));
+            Assert.That(entities.HasComponent<Content.Shared._WG.Liquids.WGCoatingComponent>(mech), Is.False);
         });
         await pair.CleanReturnAsync();
     }

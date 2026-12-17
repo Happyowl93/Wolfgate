@@ -44,6 +44,9 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
     private float _muffle;
     private WGWaterView _view;
 
+    /// <summary>Occlusion applied to the local surf loop at the last listener update.</summary>
+    public float SurfOcclusion => _view.Submerged > 0 ? 6f : 0f;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -134,9 +137,8 @@ public sealed partial class WGLiquidImmersionSystem : EntitySystem
         }
         if (!MathHelper.CloseTo(stream.Gain, _gain))
             _audio.SetGain(_loop.Value, _gain, stream);
-        var dampening = view.Submerged > 0 ? 6f : 0f;
-        if (stream.Occlusion != dampening)
-            stream.Occlusion = dampening;
+        if (stream.Occlusion != SurfOcclusion)
+            stream.Occlusion = SurfOcclusion;
     }
 
     /// <summary>The engine recomputes occlusion before each frame. Keep stronger wall effects and skip global cues.</summary>

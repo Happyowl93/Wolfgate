@@ -116,7 +116,17 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Add localized interaction text, examination feedback, guidebook instructions and admin inspection of
   depth, mixture, active chunks and queued work.
 
-## 8. Verify and submit together
+## 8. Spraying and contact
+
+- [x] Route standard sprays, wide swings and impacts through the same grid and dose checks.
+- [x] Run tile reactions and collect dry runoff without spawning a projectile per droplet.
+- [x] Show the mixture on clothing, bodies and vehicles. Keep Wolfmed decals and timed acid removal.
+- [x] Test dose conservation, walls, entity creation, garment swaps and washing.
+- [x] Show stained inventory icons, expose nearby stains on examine and support self-sprays.
+- [ ] Playtest the coating on different body sizes, a moving mech and a diver with a shield.
+      Check droplet placement on a rotating grid and the transition from wet to dry blood.
+
+## 9. Verify and submit together
 
 - [x] Add NUnit coverage under `Content.Tests/_WG/Liquids` and `Content.IntegrationTests/Tests/_WG/Liquids`.
   Run focused fixtures and the full suite with `Tools/_WG/Testing/test.ps1`. Build affected projects.

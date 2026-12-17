@@ -38,7 +38,10 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
     private void OnBeforeRender(Entity<TileShaderTargetComponent> ent, ref BeforePostShaderRenderEvent args)
     {
-        if (!_instances.TryGetValue(ent.Owner, out var owned) || args.Sprite.PostShader != owned.Instance)
+        // WOLFGATE(Liquids) START: identify the water pass even when clothing also has a coating
+        // if (!_instances.TryGetValue(ent.Owner, out var owned) || args.Sprite.PostShader != owned.Instance)
+        if (!_instances.TryGetValue(ent.Owner, out var owned) || args.Shader != owned.Instance)
+        // WOLFGATE END
             return;
 
         var shader = owned.Instance;
@@ -144,12 +147,15 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
                 continue;
             }
 
-            if (owned.Instance != null && sprite.PostShader == owned.Instance)
-                continue;
-
+            // WOLFGATE(Liquids) START: allow water to coexist with coating and shield passes
+            // if (owned.Instance != null && sprite.PostShader == owned.Instance)
+            //     continue;
             // Something else already has a postshader on the entity. Not our problem!
-            if (sprite.PostShader != null && sprite.PostShader != owned.Instance)
+            // if (sprite.PostShader != null && sprite.PostShader != owned.Instance)
+            //     continue;
+            if (owned.Instance != null && _sprite.HasPostShader(sprite, "TileEntityShader"))
                 continue;
+            // WOLFGATE END
 
             var instance = owned.Instance ?? _proto.Index<ShaderPrototype>(wanted).InstanceUnique();
             _instances[uid] = (wanted, instance);
@@ -171,11 +177,14 @@ public sealed partial class TileEntityShaderSystem : EntitySystem
 
     private void Release(EntityUid uid, SpriteComponent sprite, ShaderInstance instance)
     {
-        if (sprite.PostShader == instance)
-        {
-            sprite.PostShader = null;
-            sprite.RaiseShaderEvent = false;
-        }
+        // WOLFGATE(Liquids) START: leave other passes intact on leaving the water
+        // if (sprite.PostShader == instance)
+        // {
+        //     sprite.PostShader = null;
+        //     sprite.RaiseShaderEvent = false;
+        // }
+        _sprite.RemovePostShader((uid, sprite), "TileEntityShader");
+        // WOLFGATE END
 
         _instances.Remove(uid);
         instance.Dispose();
