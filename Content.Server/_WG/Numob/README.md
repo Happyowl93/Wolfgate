@@ -13,7 +13,7 @@ A mob with `Numob` runs its family's root task, by default
 `WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
 flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
 `wg.npc.numob_convert` (on by default, the kill switch) converts simple mobs of a family marked `convert` as they
-spawn. `wg.npc.numob` defaults to off and is read at spawn. Families with `always` (including Crew and Traders) still run. A mob's
+spawn. `wg.npc.numob` defaults to on and is read at spawn. Families with `always` (including Crew and Traders) run even when it is off. A mob's
 family is picked again when its factions change (`NpcFactionsChangedEvent`). Admins read a mob with `numob <uid>`
 and the `wg.npc.numob_overlay` client cvar. The guide and glossary are in `Docs/_WG/Numob/README.md`.
 

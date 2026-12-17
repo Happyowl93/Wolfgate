@@ -1241,7 +1241,7 @@ Animals, undead and constructs keep a distance leash. To search where it lost a 
 
 ## Cvars and commands
 
-- `wg.npc.numob` (default false, server only) - read as each mob spawns. Off, a new mob is neither converted nor run
+- `wg.npc.numob` (default true, server only) - read as each mob spawns. Off, a new mob is neither converted nor run
   by numob and keeps its original root task, except in `always: true` families (crew, traders, cavern raiders). A mob
   keeps the state it spawned with through death, rising and faction changes.
 - `wg.npc.numob_difficulty` (default 1, server only) - the difficulty of mobs with no `MobDifficulty` on them, their

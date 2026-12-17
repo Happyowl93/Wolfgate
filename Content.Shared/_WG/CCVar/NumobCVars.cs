@@ -11,7 +11,7 @@ public sealed class NumobCVars
     /// with <c>always</c> run numob either way.
     /// </summary>
     public static readonly CVarDef<bool> NumobEnabled =
-        CVarDef.Create("wg.npc.numob", false, CVar.SERVERONLY);
+        CVarDef.Create("wg.npc.numob", true, CVar.SERVERONLY);
 
     /// <summary>Kill switch for converting mobs of a family marked convert as they spawn.</summary>
     public static readonly CVarDef<bool> NumobConvert =
