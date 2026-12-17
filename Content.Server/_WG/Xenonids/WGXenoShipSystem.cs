@@ -17,30 +17,56 @@ public sealed class WGXenoShipSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<ThrusterComponent, ComponentStartup>(OnStartup);
-        SubscribeLocalEvent<ShuttleComponent, WGXenoShipQueryEvent>(OnShipQuery);
+        SubscribeLocalEvent<WGXenoProtectedComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<WGXenoProtectedComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<WGXenoProtectedComponent, AnchorStateChangedEvent>(OnAnchorChanged);
+        SubscribeLocalEvent<WGXenoProtectedComponent, EntParentChangedMessage>(OnParentChanged,
+            after: [typeof(WGThrusterIndexSystem)]);
         SubscribeLocalEvent<TransformComponent, BeforeDamageChangedEvent>(OnDamage,
             before: [typeof(WGArmorBackedSystem), typeof(XenoClawsSystem)]);
     }
 
-    private void OnStartup(Entity<ThrusterComponent> ent, ref ComponentStartup args)
+    private void OnStartup(Entity<WGXenoProtectedComponent> ent, ref ComponentStartup args)
     {
-        EnsureComp<WGXenoProtectedComponent>(ent);
+        RefreshPropulsion(Transform(ent).ParentUid);
     }
 
-    private void OnShipQuery(Entity<ShuttleComponent> ent, ref WGXenoShipQueryEvent args)
+    private void OnShutdown(Entity<WGXenoProtectedComponent> ent, ref ComponentShutdown args)
     {
-        if (_thrusters.ThrustersOn(ent.Owner) is not { } engines)
+        RefreshPropulsion(Transform(ent).ParentUid, ent.Owner);
+    }
+
+    private void OnAnchorChanged(Entity<WGXenoProtectedComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        RefreshPropulsion(Transform(ent).ParentUid);
+    }
+
+    private void OnParentChanged(Entity<WGXenoProtectedComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (args.OldParent is { } old)
+            RefreshPropulsion(old);
+        RefreshPropulsion(args.Transform.ParentUid);
+    }
+
+    /// <summary>Replicates the presence of installed propulsion without requiring clients to see each engine.</summary>
+    private void RefreshPropulsion(EntityUid grid, EntityUid? removing = null)
+    {
+        if (!HasComp<ShuttleComponent>(grid) || TerminatingOrDeleted(grid))
             return;
 
-        foreach (var engine in engines)
+        if (_thrusters.ThrustersOn(grid) is { } engines)
         {
-            if (!Transform(engine).Anchored)
-                continue;
+            foreach (var engine in engines)
+            {
+                if (engine == removing || !Transform(engine).Anchored || !HasComp<WGXenoProtectedComponent>(engine))
+                    continue;
 
-            args.IsShip = true;
-            return;
+                EnsureComp<WGXenoShipPropulsionComponent>(grid);
+                return;
+            }
         }
+
+        RemComp<WGXenoShipPropulsionComponent>(grid);
     }
 
     private void OnDamage(Entity<TransformComponent> ent, ref BeforeDamageChangedEvent args)

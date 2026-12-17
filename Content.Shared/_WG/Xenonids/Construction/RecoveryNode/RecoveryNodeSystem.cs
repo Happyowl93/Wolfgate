@@ -112,7 +112,7 @@ public sealed partial class RecoveryNodeSystem : EntitySystem
     {
         recoveryNode.Comp.HealDoAfter = null;
 
-        if (args.Handled || args.Cancelled || args.Target == null)
+        if (args.Handled || args.Cancelled || args.Target == null || _mob.IsDead(args.Target.Value))
             return;
 
         Heal(args.Target.Value, recoveryNode.Comp.HealAmount);

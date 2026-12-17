@@ -8,6 +8,7 @@ using Content.Shared._WG.Xenonids.Plasma;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Damage;
+using Content.Shared.Station.Components;
 using Content.Shared.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -116,6 +117,60 @@ public sealed class XenoAcidStructureTest
             Assert.That(blocker.CanAttack(queen, wall));
             Assert.That(acid.TryGetCorrodible(wall, out _));
         });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>Both peers recognize an engine outside view and ignore it on a station.</summary>
+    [Test]
+    public async Task ShipProtectionMatchesClientPrediction()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var transforms = entities.System<SharedTransformSystem>();
+        EntityUid drone = default, wall = default, engine = default;
+        await server.WaitPost(() =>
+        {
+            var maps = entities.System<SharedMapSystem>();
+            for (var x = 1; x <= 40; x++)
+                maps.SetTile(map.Grid, new Vector2i(x, 0), map.Tile.Tile);
+
+            drone = entities.SpawnAttachedTo("CMXenoDrone", map.GridCoords);
+            server.PlayerMan.SetAttachedEntity(pair.Player!, drone);
+            wall = entities.SpawnAttachedTo("WallSolid", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            engine = entities.SpawnAttachedTo("Thruster", new EntityCoordinates(map.Grid, 40.5f, 0.5f));
+        });
+
+        async Task CheckWall(bool canAttack)
+        {
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(entities.System<ActionBlockerSystem>().CanAttack(drone, wall), Is.EqualTo(canAttack));
+                Assert.That(entities.System<SharedXenoAcidSystem>().TryGetCorrodible(wall, out _), Is.EqualTo(canAttack));
+                Assert.That(entities.System<XenoSystem>().IsProtectedShipPart(engine));
+            });
+            await pair.RunTicksSync(15);
+            await pair.Client.WaitAssertion(() =>
+            {
+                var client = pair.Client.EntMan;
+                var attacker = client.GetEntity(entities.GetNetEntity(drone));
+                var target = client.GetEntity(entities.GetNetEntity(wall));
+                Assert.That(client.System<ActionBlockerSystem>().CanAttack(attacker, target), Is.EqualTo(canAttack));
+                Assert.That(client.System<SharedXenoAcidSystem>().TryGetCorrodible(target, out _), Is.EqualTo(canAttack));
+            });
+        }
+
+        await CheckWall(false);
+        await server.WaitPost(() => transforms.Unanchor(engine));
+        await CheckWall(true);
+        await server.WaitPost(() => transforms.AnchorEntity(engine));
+        await CheckWall(false);
+        await server.WaitPost(() => entities.EnsureComponent<StationMemberComponent>(map.Grid));
+        await CheckWall(true);
+        await server.WaitPost(() => entities.RemoveComponent<StationMemberComponent>(map.Grid));
+        await CheckWall(false);
+        await server.WaitPost(() => server.PlayerMan.SetAttachedEntity(pair.Player!, null));
         await pair.CleanReturnAsync();
     }
 

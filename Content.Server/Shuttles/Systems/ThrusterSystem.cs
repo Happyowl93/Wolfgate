@@ -306,11 +306,13 @@ public sealed partial class ThrusterSystem : EntitySystem
 
     private void OnMapInit(Entity<ThrusterComponent> ent, ref MapInitEvent args)
     {
+        EnsureComp<WGXenoProtectedComponent>(ent); // WOLFGATE(Xenonids): protect propulsion only on initialized maps
         ent.Comp.NextFire = _timing.CurTime + ent.Comp.FireCooldown;
     }
 
     private void OnThrusterShutdown(EntityUid uid, ThrusterComponent component, ref ComponentShutdown args) // WOLFGATE(EngineCompat): engine v297 raises ComponentShutdown by-ref
     {
+        RemComp<WGXenoProtectedComponent>(uid); // WOLFGATE(Xenonids): drop protection when propulsion is removed
         DisableThruster(uid, component);
     }
 

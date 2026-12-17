@@ -2,6 +2,9 @@
 using System.Numerics;
 using Content.Shared.Decals;
 using Content.Shared._WG.RMCCore.Gibbing;
+using Content.Shared._WG.Xenonids.Construction.RecoveryNode;
+using Content.Shared._WG.Xenonids.Hive;
+using Content.Shared._WG.Xenonids.Rest;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Mobs.Systems;
@@ -40,6 +43,47 @@ public sealed class XenoBloodTest
         await pair.RunSeconds(5);
         await server.WaitAssertion(() =>
             Assert.That(entities.GetComponent<DamageableComponent>(xeno).TotalDamage.Float(), Is.EqualTo(damage)));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A recovery node cannot heal damage taken after its patient dies.</summary>
+    [Test]
+    public async Task PendingRecoverySkipsCorpse()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        var damage = entities.System<DamageableSystem>();
+        EntityUid drone = default, node = default;
+        await server.WaitPost(() =>
+        {
+            var hive = entities.SpawnEntity("CMXenoHive", MapCoordinates.Nullspace);
+            var hives = entities.System<SharedXenoHiveSystem>();
+            hives.SetHive(entities.SpawnAttachedTo("XenoHiveWeeds", map.GridCoords), hive);
+            node = entities.SpawnAttachedTo("HiveRecoveryNodeXeno", map.GridCoords);
+            hives.SetHive(node, hive);
+            drone = entities.SpawnAttachedTo("CMXenoDrone", map.GridCoords);
+            hives.SetHive(drone, hive);
+            damage.TryChangeDamage(drone, new DamageSpecifier { DamageDict = { ["Blunt"] = 50 } }, true);
+            entities.EnsureComponent<XenoRestingComponent>(drone);
+        });
+        await pair.RunTicksSync(3);
+        var afterDeath = 0f;
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.GetComponent<RecoveryNodeComponent>(node).HealDoAfter, Is.Not.Null);
+            damage.TryChangeDamage(drone, new DamageSpecifier { DamageDict = { ["Blunt"] = 400 } }, true);
+            Assert.That(entities.System<MobStateSystem>().IsDead(drone));
+            damage.TryChangeDamage(drone, new DamageSpecifier { DamageDict = { ["Blunt"] = 100 } }, true);
+            afterDeath = entities.GetComponent<DamageableComponent>(drone).TotalDamage.Float();
+        });
+        await pair.RunSeconds(4);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.GetComponent<RecoveryNodeComponent>(node).HealDoAfter, Is.Null);
+            Assert.That(entities.GetComponent<DamageableComponent>(drone).TotalDamage.Float(), Is.EqualTo(afterDeath));
+        });
         await pair.CleanReturnAsync();
     }
 

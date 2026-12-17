@@ -115,7 +115,8 @@ the helm. Crew, loose items and hive structures keep their usual interaction rul
 
 `XenoSystem.IsProtectedShipPart` checks the target's current grid for vessel, deed, access or
 command records. `WGXenoShipSystem` also recognizes unregistered shuttles with anchored
-propulsion. Thrusters and gyroscopes stay protected even when detached.
+propulsion and replicates that state to clients. Station membership excludes a grid from this
+fallback. Thrusters and gyroscopes stay protected even when detached.
 
 The regular Queen no longer has Gut. Mature Queens can Screech every 90 seconds for 250 plasma.
 Screech paralyzes nearby enemies for 7 seconds within four tiles and stuns those farther away
@@ -1811,7 +1812,10 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs)
   - AI facehuggers pick hosts they can still infect
   - wild xenos leave nested hosts alone
-- [`Content.Server/Shuttles/Systems/ThrusterSystem.cs`](../../Shuttles/Systems/ThrusterSystem.cs): a xeno has complex interaction for its hive, not for a ship's controls
+- [`Content.Server/Shuttles/Systems/ThrusterSystem.cs`](../../Shuttles/Systems/ThrusterSystem.cs)
+  - a xeno has complex interaction for its hive, not for a ship's controls
+  - protect propulsion only on initialized maps
+  - drop protection when propulsion is removed
 - [`Content.Server/Weapons/Melee/MeleeWeaponSystem.cs`](../../Weapons/Melee/MeleeWeaponSystem.cs): a xeno's own fail chance and the held item's malus don't stack
 - [`Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs`](../../../Content.Shared/_CE/ZLevels/Core/EntitySystems/CESharedZLevelsSystem.Update.cs): preserve airborne leaps until the leap system lands them
 - [`Content.Shared/Doors/Systems/SharedDoorSystem.Bolts.cs`](../../../Content.Shared/Doors/Systems/SharedDoorSystem.Bolts.cs): resin doors are airlocks without bolts; no error spam

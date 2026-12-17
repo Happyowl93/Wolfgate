@@ -6,12 +6,9 @@ using Content.Shared._WG.Xenonids.Construction;
 using Content.Shared._WG.Xenonids.Hive;
 using Content.Shared.Doors.Components;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Station.Components;
 
 namespace Content.Shared._WG.Xenonids;
-
-/// <summary>Checks for installed propulsion on a grid without ship records.</summary>
-[ByRefEvent]
-public record struct WGXenoShipQueryEvent(bool IsShip);
 
 public sealed partial class XenoSystem
 {
@@ -37,9 +34,6 @@ public sealed partial class XenoSystem
             HasComp<WGShipAccessComponent>(grid) || HasComp<WGShipCommandComponent>(grid))
             return true;
 
-        // ShuttleComponent alone also appears on station grids.
-        var query = new WGXenoShipQueryEvent();
-        RaiseLocalEvent(grid, ref query);
-        return query.IsShip;
+        return HasComp<WGXenoShipPropulsionComponent>(grid) && !HasComp<StationMemberComponent>(grid);
     }
 }
