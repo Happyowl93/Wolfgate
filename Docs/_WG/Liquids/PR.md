@@ -16,7 +16,10 @@ Each recessed floor holds 1,000 units. The ocean provides unlimited fresh water.
 contamination affects touch and colour until it disperses. Drawing from the sea still
 gives the base reagent. Treading water costs three stamina per second even at rest. Exhausted
 swimmers need shallow water or breathing gear. Air breathers need internals to stay submerged.
-A hull takes water through an open edge while submerged. A shut bulkhead protects the next room.
+Deep water lets a sealed ship float and cushions vertical impact by up to 30%. Open edges
+let water in. A ship that stays half full for roughly three seconds sinks when the bottom is
+clear. A shut bulkhead protects the next room. Anchored grids on the seabed use the same
+flooding rules. A drained wreck stays on the bottom.
 
 ## Media
 
@@ -64,7 +67,10 @@ These client captures show the reef, the pontoon and an underwater dive.
 6. Paint `WGSeaReef` over existing Neris terrain. Check for `WGReefBed` directly below.
    Paint `WGSeaTrench` in the same spot and check for `WGTrenchBed`. Place a steel floor
    below and confirm that changing the water above it leaves the steel in place.
-7. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
+7. Land a sealed ship over a trench. Open an outer hatch, close it and drain the compartment.
+   Repeat with the interior doors open. Keep the seabed clear and check that passengers and
+   cargo arrive with the wreck. Repair it and check the atmosphere before disabling internals.
+8. Check fishing and ice holes on existing planets. Check that Carcinoma still yields blood.
    Run the Liquids fixtures and the terrain atmosphere, lake, cavern and planet tests.
 
 ## Breaking changes
@@ -82,4 +88,5 @@ There is no general vertical flow solver or continuous pressure simulation.
 - add: Swim over Neris's reefs, leave a glowing wake at night and dive to the flooded wreck.
 - add: Walk the sandy shores of Neris. Dive to recover items lost in deep water.
 - add: Hear the surf fade as you dive, swim through schools of fish and leave wet prints on the beach.
+- add: Land sealed ships on deep water. Close bulkheads and pump out flooding to keep the ship afloat.
 - tweak: Generated lakes now use terrain. You can still fish, collect liquid and break holes in the ice.

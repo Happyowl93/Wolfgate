@@ -78,6 +78,10 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   Reclaim clean chunks and send fresh snapshots on arrival. Use explicit transitions between levels.
 - [x] Flood breached compartments on moving grids, respect sealed bulkheads and let pumps drain them.
   Test sealing, split pool volume and grid deletion. Check cleanup of the changed chunks.
+- [x] Cushion splashdowns according to depth. Use deck flooding to sink a single free hull and
+  carry riders and loose cargo to the seabed. Allow anchored underwater bases to seal and drain.
+- [ ] Playtest ship splash effects and the three-second sinking threshold with several crews.
+  Check docked ships, multi-level grids, an orbital crash and a rescue over an occupied base.
 
 ## 7. Swim and dive
 
@@ -116,6 +120,12 @@ entities disappear before the next sample. An idle ocean must have no recurring 
   results, media, compatibility notes and a `:cl:` changelog.
 
 ## Local results
+
+The ship and underwater base build passed 108 focused integration cases, including flight,
+the guidebook and the earlier liquids regressions. On a radius 256 Neris server, an extra
+unanchored copy of the pontoon loaded eight tiles west of the harbour. The server and
+connected client both logged the same grid moving from the surface to the seabed. Neither
+log contained errors, fatal messages or sandbox violations. The client was muted.
 
 The seven level-solver tests passed in the original run. After removing the boats, all
 83 focused integration cases passed, including sealing and draining the flooded wreck,

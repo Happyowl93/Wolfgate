@@ -225,6 +225,148 @@ public sealed class OceanTest
     }
 
     [Test]
+    public async Task FloodingAndSinking()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });
+        var server = pair.Server;
+        var em = server.EntMan;
+        var biomes = server.System<BiomeSystem>();
+        var maps = server.System<SharedMapSystem>();
+        var layers = new List<EntityUid>();
+        await PlanetFixture.EnableFeature(pair);
+        try
+        {
+            await server.WaitAssertion(() =>
+            {
+                var proto = server.ResolveDependency<IPrototypeManager>().Index(Neris);
+                var built = server.System<WGPlanetNetworkSystem>().BuildNetwork(proto, Vector2.Zero, "Neris", null);
+                Assert.That(built, Is.Not.Null);
+                var network = em.GetComponent<WGPlanetNetworkComponent>(built!.Value);
+                layers.AddRange(network.Layers);
+                Assert.That(network.LowerLayers.Count, Is.EqualTo(1));
+                var ground = layers[0];
+                var below = network.LowerLayers[0];
+                var flood = server.System<WGFloodSystem>();
+                var tiles = server.ResolveDependency<ITileDefinitionManager>();
+                var grid = em.GetComponent<MapGridComponent>(ground);
+                var bed = em.GetComponent<MapGridComponent>(below);
+                var biome = em.GetComponent<BiomeComponent>(ground);
+                var lower = em.GetComponent<BiomeComponent>(below);
+                var origin = new Vector2i(3, 3);
+                biomes.WgLoadStairsLanding((ground, biome, grid), origin);
+                biomes.WgLoadStairsLanding((below, lower, bed), origin);
+                TransformComponent Xform(EntityUid uid) => em.GetComponent<TransformComponent>(uid);
+                var hull = maps.CreateGridEntity(Xform(ground).MapID);
+                server.System<SharedTransformSystem>().SetLocalPosition(hull.Owner, origin);
+                var deck = new List<(Vector2i, Tile)>();
+                var sea = new Tile(tiles["WGSeaTrench"].TileId);
+                for (var x = 0; x < 5; x++)
+                for (var y = 0; y < 5; y++)
+                {
+                    var at = new Vector2i(x, y);
+                    maps.SetTile(ground, grid, origin + at, sea);
+                    deck.Add((at, new Tile(tiles["FloorSteel"].TileId)));
+                }
+                maps.SetTiles(hull.Owner, hull.Comp, deck);
+                EntityCoordinates OnDeck(int x, int y) => maps.GridTileToLocal(hull.Owner, hull.Comp, new Vector2i(x, y));
+                for (var x = 0; x < 5; x++)
+                for (var y = 0; y < 5; y++)
+                {
+                    if ((x is 0 or 4 || y is 0 or 4) && (x != 0 || y != 2))
+                        em.SpawnAttachedTo("WallReinforced", OnDeck(x, y));
+                }
+                var patch = em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2));
+                var rider = em.SpawnAttachedTo("MobHuman", OnDeck(2, 2));
+                var cargo = em.SpawnAttachedTo("Crowbar", OnDeck(2, 3));
+                var cabin = new Vector2i(2, 2);
+                void Advance(int steps)
+                {
+                    for (var n = 0; n < steps; n++)
+                        flood.Step();
+                }
+
+                Assert.That(flood.WaterImpact(hull, 10f), Is.EqualTo(7f).Within(0.01f));
+                maps.SetTile(ground, grid, origin, new Tile(tiles["WGBeachSand"].TileId));
+                Assert.That(flood.WaterImpact(hull, 10f), Is.EqualTo(10f));
+                maps.SetTile(ground, grid, origin, sea);
+                Advance(16);
+                Assert.That(em.HasComponent<WGFloodComponent>(hull.Owner), Is.True);
+                Assert.That(flood.Pump(hull.Owner, cabin, 10000), Is.Null);
+                Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(ground));
+
+                em.DeleteEntity(patch);
+                Advance(6);
+                patch = em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2));
+                Advance(1);
+                Assert.That(flood.Pump(hull.Owner, cabin, 10000)?.Volume.Float(), Is.Positive);
+                Advance(16);
+                Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(ground));
+                Assert.That(flood.Pump(hull.Owner, cabin, 10000), Is.Null);
+
+                var diver = em.SpawnAttachedTo("MobHuman", maps.GridTileToLocal(below, bed, origin + cabin));
+                em.DeleteEntity(patch);
+                var spawned = new List<EntityUid>();
+                void Spawned(Entity<MetaDataComponent> ent) => spawned.Add(ent.Owner);
+                em.EntityInitialized += Spawned;
+                try
+                {
+                    Advance(20);
+                    Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(ground), "A diver blocks the descent.");
+                    Assert.That(flood.Pump(hull.Owner, cabin, 1)?.Volume.Float(), Is.EqualTo(1f));
+                    em.DeleteEntity(diver);
+                    Advance(16);
+                }
+                finally
+                {
+                    em.EntityInitialized -= Spawned;
+                }
+                Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(below));
+                Assert.That(spawned, Is.Empty);
+                Assert.That(Xform(rider).GridUid, Is.EqualTo(hull.Owner));
+                Assert.That(Xform(cargo).GridUid, Is.EqualTo(hull.Owner));
+                Assert.That(Xform(rider).MapUid, Is.EqualTo(below));
+                Assert.That(em.HasComponent<Content.Server._NF.Shuttles.Components.ForceAnchorComponent>(hull.Owner), Is.True);
+                Assert.That(em.GetComponent<Robust.Shared.Physics.Components.PhysicsComponent>(hull.Owner).BodyType,
+                    Is.EqualTo(Robust.Shared.Physics.BodyType.Static));
+                Assert.That(server.System<Content.Server._CE.ZLevels.Core.CEZLevelsSystem>().WgIsFlyableGrid(hull.Owner), Is.False);
+                em.SpawnAttachedTo("WallReinforced", OnDeck(0, 2));
+                Advance(1);
+                Assert.That(flood.Pump(hull.Owner, cabin, 10000)?.Volume.Float(), Is.Positive);
+                Advance(16);
+                Assert.That(flood.Pump(hull.Owner, cabin, 10000), Is.Null);
+                Assert.That(Xform(hull.Owner).MapUid, Is.EqualTo(below));
+
+                // A separate, pre-anchored base activates from map initialization without a ship landing.
+                var station = maps.CreateGridEntity(Xform(below).MapID);
+                server.System<SharedTransformSystem>().SetLocalPosition(station.Owner, origin + new Vector2i(12, 0));
+                em.EnsureComponent<Content.Server._NF.Shuttles.Components.ForceAnchorComponent>(station.Owner);
+                maps.SetTiles(station.Owner, station.Comp, deck);
+                var bulkheads = new List<EntityUid>();
+                foreach (var side in new[] { Vector2i.Left, Vector2i.Right, Vector2i.Up, Vector2i.Down })
+                {
+                    var cell = maps.GridTileToLocal(station.Owner, station.Comp, cabin + side);
+                    bulkheads.Add(em.SpawnAttachedTo("WallReinforced", cell));
+                }
+                Advance(16);
+                Assert.That(em.GetComponent<Robust.Shared.Physics.Components.PhysicsComponent>(station.Owner).BodyType,
+                    Is.EqualTo(Robust.Shared.Physics.BodyType.Static));
+                Assert.That(flood.Pump(station.Owner, Vector2i.Zero, 250)?.Volume.Float(), Is.EqualTo(250f));
+                Assert.That(flood.Pump(station.Owner, cabin, 1000), Is.Null);
+                em.DeleteEntity(bulkheads[0]);
+                Advance(16);
+                Assert.That(flood.Pump(station.Owner, cabin, 250)?.Volume.Float(), Is.EqualTo(250f));
+                Assert.That(Xform(station.Owner).MapUid, Is.EqualTo(below));
+            });
+        }
+        finally
+        {
+            if (layers.Count > 0)
+                await PlanetFixture.Teardown(pair, layers);
+        }
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task RoundTrip()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Dirty = true });

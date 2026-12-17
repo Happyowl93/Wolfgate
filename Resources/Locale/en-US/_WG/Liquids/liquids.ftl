@@ -36,3 +36,4 @@ wg-liquids-reef-bed = rocky reef
 wg-liquids-channel-bed = submerged channel
 wg-liquids-trench-bed = basalt trench
 wg-liquids-island-base = island bedrock
+wg-liquids-seabed-anchored = This hull is resting on the seabed. It cannot lift off.

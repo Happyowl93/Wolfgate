@@ -146,3 +146,13 @@ the shallows. The same action kept its slot on the way down and back up. Two run
 in different free slots. The client sent the standard action request for each crossing.
 The second run also rendered the swimmer at 65% and 140% sprite height with opposing
 pixel shifts. Both runs used muted clients.
+
+## Ship flooding and sinking
+
+`OceanTest.FloodingAndSinking` uses a 5 by 5 steel hull on a preloaded trench with a
+passenger and a crowbar. The server recorded **zero entity initializations** during
+36 manual flood steps, including a one-unit pump draw, a descent blocked by a diver
+and the transfer to the seabed. The test starts counting after the breach opens.
+It excludes initial hull construction, terrain loading, machinery, player actions,
+client effects and ordinary background simulation. This measures entity creation
+only. A larger deck still takes more memory and work to index and flood.

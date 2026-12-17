@@ -1,3 +1,8 @@
+using System.Numerics;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Client.Graphics;
 using Robust.Client.GameObjects;
 using Content.Shared.Humanoid;
@@ -19,11 +24,14 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
 
     [Dependency] private IOverlayManager _overlays = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    private static readonly SoundSpecifier Splash = new SoundPathSpecifier("/Audio/Effects/Fluids/watersplash.ogg");
     private WGWakeOverlay _wake = default!;
 
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeNetworkEvent<WGSplashdownEvent>(OnSplashdown);
         _overlays.AddOverlay(_wake = new WGWakeOverlay());
         SubscribeLocalEvent<TileShaderTargetComponent, MoveEvent>(OnStep);
         SubscribeLocalEvent<TileShaderTargetComponent, TileShaderParametersEvent>(OnWaterline);
@@ -33,6 +41,21 @@ public sealed partial class WGLiquidVisualsSystem : EntitySystem
     {
         _overlays.RemoveOverlay<WGWakeOverlay>();
         base.Shutdown();
+    }
+
+    private void OnSplashdown(WGSplashdownEvent ev)
+    {
+        if (!TryGetEntity(ev.Map, out var map))
+            return;
+
+        _audio.PlayStatic(Splash, Filter.Local(), new EntityCoordinates(map.Value, ev.Centre), false);
+        var id = Transform(map.Value).MapID;
+        for (var i = 0; i < 16; i++)
+        {
+            var angle = i * MathF.Tau / 16;
+            var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            _wake.Add(id, ev.Centre + direction * ev.Radius, 1.8f, 0f);
+        }
     }
 
     private void OnStep(Entity<TileShaderTargetComponent> ent, ref MoveEvent ev)

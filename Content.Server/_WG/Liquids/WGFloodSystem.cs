@@ -19,7 +19,14 @@ public sealed partial class WGFloodComponent : Component
     internal readonly Dictionary<Vector2i, FixedPoint2> Water = new();
     internal readonly HashSet<Vector2i> Exposed = new();
     internal readonly Queue<Vector2i> Frontier = new();
+    internal readonly HashSet<Vector2i> Deck = new();
+    internal readonly HashSet<Vector2i> Edges = new();
+    internal readonly HashSet<Vector2i> Seals = new();
+    internal bool Reindex = true;
     internal bool Rebuild;
+    internal bool Afloat;
+    internal float Flooded;
+    internal int OverloadedSteps;
 }
 
 /// <summary>Doors and holes wake a hull. Only open routes to the sea admit water.</summary>
@@ -42,6 +49,7 @@ public sealed partial class WGFloodSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+        InitializeHullContact();
         SubscribeLocalEvent<AirtightChanged>(OnSeal);
         SubscribeLocalEvent<WGFloodComponent, TileChangedEvent>(OnFloor);
         SubscribeLocalEvent<WGFloodComponent, ComponentShutdown>(OnShutdown);
@@ -55,12 +63,17 @@ public sealed partial class WGFloodSystem : EntitySystem
 
     private void OnSeal(ref AirtightChanged ev)
     {
-        if (HasComp<WGFloodComponent>(ev.Position.Grid))
-            Wake(ev.Position.Grid);
+        if (!TryComp<WGFloodComponent>(ev.Position.Grid, out var state))
+            return;
+
+        state.Seals.Add(ev.Position.Tile);
+        Wake(ev.Position.Grid);
     }
 
     private void OnFloor(Entity<WGFloodComponent> ent, ref TileChangedEvent ev)
     {
+        ent.Comp.Reindex = true;
+        _contacts.Add(ent.Owner);
         Wake(ent);
     }
 
@@ -79,6 +92,9 @@ public sealed partial class WGFloodSystem : EntitySystem
             if (TryComp<MapGridComponent>(args.OldGrid, out var source))
                 _liquids.SetColumn((args.OldGrid, source), tile.GridIndices + offset, default);
         }
+        next.Reindex = old.Reindex = true;
+        _contacts.Add(args.Grid);
+        _contacts.Add(args.OldGrid);
         Wake(args.Grid);
         Wake(args.OldGrid);
     }
@@ -94,6 +110,8 @@ public sealed partial class WGFloodSystem : EntitySystem
 
     private void Set(Entity<MapGridComponent> grid, WGFloodComponent state, Vector2i at, FixedPoint2 volume)
     {
+        if (state.Deck.Contains(at))
+            state.Flooded += (volume - state.Water.GetValueOrDefault(at)).Float() / 1000f;
         if (volume <= 0)
             state.Water.Remove(at);
         else
@@ -140,20 +158,80 @@ public sealed partial class WGFloodSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (_active.Count == 0 || _time.CurTime < _next)
+        if ((_active.Count == 0 && _contacts.Count == 0) || _time.CurTime < _next)
             return;
         _next = _time.CurTime + TimeSpan.FromSeconds(0.5);
         Step();
     }
 
+    /// <summary>Only structural changes require a full scan. Doors update just their own cell.</summary>
+    private void Rebuild(Entity<MapGridComponent> grid, WGFloodComponent state)
+    {
+        state.Rebuild = false;
+        state.Frontier.Clear();
+        state.Exposed.Clear();
+        if (state.Reindex)
+        {
+            state.Deck.Clear();
+            state.Edges.Clear();
+            state.Flooded = 0f;
+            foreach (var at in state.Water.Keys.ToArray())
+            {
+                if (!_map.TryGetTile(grid.Comp, at, out var tile) || tile.IsEmpty)
+                    Set(grid, state, at, 0);
+            }
+            foreach (var floor in _map.GetAllTiles(grid, grid.Comp))
+            {
+                if (!floor.Tile.IsEmpty)
+                    IndexCell(grid, state, floor.GridIndices);
+            }
+            state.Reindex = false;
+        }
+        else
+        {
+            foreach (var at in state.Seals)
+                IndexCell(grid, state, at);
+        }
+        state.Seals.Clear();
+
+        if (!state.Afloat && !IsBelow(grid.Owner))
+            return;
+        foreach (var edge in state.Edges)
+        {
+            state.Exposed.Add(edge);
+            state.Frontier.Enqueue(edge);
+        }
+    }
+
+    private void IndexCell(Entity<MapGridComponent> grid, WGFloodComponent state, Vector2i at)
+    {
+        var filled = state.Water.GetValueOrDefault(at).Float() / 1000f;
+        if (!Open(grid, at))
+        {
+            if (state.Deck.Remove(at))
+                state.Flooded -= filled;
+            state.Edges.Remove(at);
+            return;
+        }
+
+        if (state.Deck.Add(at))
+            state.Flooded += filled;
+        foreach (var dir in Sides)
+        {
+            if (_map.TryGetTile(grid.Comp, at + dir, out var adjacent) && !adjacent.IsEmpty)
+                continue;
+            state.Edges.Add(at);
+            break;
+        }
+    }
+
     /// <summary>Advance the flood front with a global cell budget. A full or sealed hull sleeps.</summary>
     public void Step()
     {
+        CheckContacts();
         var budget = 64;
         foreach (var uid in _active.ToArray())
         {
-            if (budget <= 0)
-                break;
             if (!TryComp<WGFloodComponent>(uid, out var state) || !TryComp<MapGridComponent>(uid, out var grid) ||
                 TerminatingOrDeleted(uid))
             {
@@ -161,33 +239,7 @@ public sealed partial class WGFloodSystem : EntitySystem
                 continue;
             }
             if (state.Rebuild)
-            {
-                state.Rebuild = false;
-                state.Frontier.Clear();
-                state.Exposed.Clear();
-                foreach (var at in state.Water.Keys.ToArray())
-                {
-                    if (!_map.TryGetTile(grid, at, out var tile) || tile.IsEmpty)
-                        Set((uid, grid), state, at, 0);
-                }
-                if (TryComp<WGOceanLayerComponent>(Transform(uid).MapUid, out var layer) && layer.Submerged)
-                {
-                    foreach (var floor in _map.GetAllTiles(uid, grid))
-                    {
-                        var at = floor.GridIndices;
-                        if (!Open((uid, grid), at))
-                            continue;
-                        foreach (var dir in Sides)
-                        {
-                            if (_map.TryGetTile(grid, at + dir, out var adjacent) && !adjacent.IsEmpty)
-                                continue;
-                            state.Exposed.Add(at);
-                            state.Frontier.Enqueue(at);
-                            break;
-                        }
-                    }
-                }
-            }
+                Rebuild((uid, grid), state);
 
             var cells = Math.Min(budget, state.Frontier.Count);
             budget -= cells;
@@ -201,14 +253,14 @@ public sealed partial class WGFloodSystem : EntitySystem
                 foreach (var dir in Sides)
                 {
                     var next = at + dir;
-                    if (!state.Exposed.Contains(next) && Open((uid, grid), next))
+                    if (!state.Exposed.Contains(next) && state.Deck.Contains(next))
                     {
                         state.Exposed.Add(next);
                         state.Frontier.Enqueue(next);
                     }
                 }
             }
-            if (state.Frontier.Count == 0)
+            if (!CheckBuoyancy((uid, grid), state) && state.Frontier.Count == 0)
                 _active.Remove(uid);
         }
     }

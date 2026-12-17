@@ -32,6 +32,25 @@ Paint over existing planet terrain to change the water depth. The bottom updates
 floor type already occupies it. Separate grids such as a dock or `groundGrid` stay independent.
 Live edits last for the current map. Edit the biome YAML to reproduce changes on each spawn.
 
+## Ships and underwater bases
+
+Land a sealed ship over a channel or trench to float. Open edges and holes admit water
+through connected deck tiles. Shut bulkheads, patch the opening and use floor drains.
+When the hull is at least half full for six consecutive half-second checks, it can sink.
+This uses 1,000 units of capacity per open, non-basin tile. Walls and shut doors do not
+count toward capacity. The shallowest tile centre sets the depth. Under one metre the hull
+is grounded. Water cuts vertical impact speed by 3.75% per metre, up to 30%.
+
+A sinking ship carries its occupants and cargo to the same position on the seabed and
+becomes permanently anchored. Docks, multi-level ships, nearby divers, overlapping grids
+or an obstructed bottom delay the descent. A blocked hull retries every three seconds.
+Pumping a sunken ship dry leaves it on the bottom.
+
+For a base, load a separate grid on the seabed map with `ForceAnchor` on the grid.
+Use ordinary floors, airtight walls, a two-door airlock and a drain in each compartment.
+Provide breathable air with normal atmospherics. A bare seabed tile stays underwater
+even when surrounded by walls. The Neris wreck shows a breached grid in `WGOceanSystem.Sites`.
+
 ## Storage and simulation
 
 - `WGLiquidSystem.At` reads depth, height, tint and source type from terrain unless a cell has changed.
@@ -45,9 +64,10 @@ Live edits last for the current map. Edit the biome YAML to reproduce changes on
   up to 64 per second. Each step blends 10 units into the sea and carries the rest one cell in deep
   water. The inspection counter includes both dilution and amounts over either limit. The background
   source remains effectively infinite. Local tint and touch exposure last until dilution.
-- `WGFloodSystem` admits water through open hull edges underwater and follows open paths until a
-  closed bulkhead. Flood water stays on the grid. A connected floor drain pumps it out. A change to a
-  seal or floor wakes the compartment. The flood front processes up to 64 cells per half second.
+- `WGFloodSystem` tracks deck tiles and exposed edges per floating or submerged grid.
+  A seal change updates its cell. Floor changes rebuild the index. The flood front processes
+  up to 64 cells per half second across active grids. Water volume lives on the existing grid.
+  `WGFloodSystem.Hulls` checks buoyancy and `CEZLevelsSystem.Sinking` moves the ship.
 - `WGLiquidNetworkSystem` publishes 16 by 16 replacement snapshots for changed chunks within three
   chunks of the viewer, at most four times a second. Ordinary water uses tile replication.
 - `WGOceanSystem` pairs the CE levels and places the island refuge, pontoon and wreck.
@@ -96,9 +116,11 @@ The schools reuse the Fishing module's sea bass and sunfish from Paragon Moon an
 ### Server
 
 - [`Content.Server/_WG/Liquids/BiomeSystem.Liquids.cs`](BiomeSystem.Liquids.cs)
+- [`Content.Server/_WG/Liquids/CEZLevelsSystem.Sinking.cs`](CEZLevelsSystem.Sinking.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.cs`](WGBasinSystem.cs)
 - [`Content.Server/_WG/Liquids/WGBasinSystem.Weather.cs`](WGBasinSystem.Weather.cs)
 - [`Content.Server/_WG/Liquids/WGFloodSystem.cs`](WGFloodSystem.cs)
+- [`Content.Server/_WG/Liquids/WGFloodSystem.Hulls.cs`](WGFloodSystem.Hulls.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidCommand.cs`](WGLiquidCommand.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidContactSystem.cs`](WGLiquidContactSystem.cs)
 - [`Content.Server/_WG/Liquids/WGLiquidNetworkSystem.cs`](WGLiquidNetworkSystem.cs)
