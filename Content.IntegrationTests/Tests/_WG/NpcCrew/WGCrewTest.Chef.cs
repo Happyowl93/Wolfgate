@@ -40,11 +40,13 @@ public sealed partial class WGCrewTest
     [TestCase(true)]
     public async Task ChefCooksMissingDishFromStores(bool removeRole)
     {
+        await AddAtmosphere();
         var deck = await CreateDeck(new Vector2(6, 0), 9, gravity: true);
         var chefs = Server.System<WGCrewChefSystem>();
         EntityUid chef = default, pantry = default, oven = default, counter = default;
         await Server.WaitAssertion(() =>
         {
+            FillCrewTestAir(deck);
             EntityCoordinates At(float x, float y) => new(deck, new Vector2(x, y));
             var storage = Server.System<EntityStorageSystem>();
 

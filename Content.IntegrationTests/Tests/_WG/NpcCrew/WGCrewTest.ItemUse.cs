@@ -40,13 +40,6 @@ public sealed partial class WGCrewTest
                 "WGMobCrewBodyHuman", profile: "WGCrewProfilePirate")!.Value;
             SEntMan.GetComponent<HTNComponent>(crew).SleepPlayerCheckRangeOverride = 1000f;
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
-            // Only loose medicine should be available for this wound.
-            var carried = new List<EntityUid>();
-            var medicine = new EntityWhitelist { Components = new[] { "Healing" } };
-            Server.System<MobItemUseSystem>().GetCarried((crew, SEntMan.GetComponent<MobItemUseComponent>(crew)),
-                new MobItemQuery(medicine, MobItemSources.Carried), carried);
-            foreach (var item in carried)
-                SEntMan.DeleteEntity(item);
             gauze = SEntMan.SpawnAtPosition("Gauze", new EntityCoordinates(deck, new Vector2(5.5f, 2.5f)));
             count = SEntMan.GetComponent<StackComponent>(gauze).Count;
             part = Server.System<SharedBodySystem>().GetBodyChildrenOfType(crew, site).First().Id;
@@ -55,6 +48,13 @@ public sealed partial class WGCrewTest
         await RunTicks(Ticks(1));
         await Server.WaitAssertion(() =>
         {
+            // Inventory the supplies before the injury, when the crewman cannot yet use any of them.
+            var carried = new List<EntityUid>();
+            var medicine = new EntityWhitelist { Components = new[] { "Healing" } };
+            Server.System<MobItemUseSystem>().GetCarried((crew, SEntMan.GetComponent<MobItemUseComponent>(crew)),
+                new MobItemQuery(medicine, MobItemSources.Carried, CheckUse: false), carried);
+            foreach (var item in carried)
+                SEntMan.DeleteEntity(item);
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = true;
             var wound = new DamageSpecifier { DamageDict = { ["Slash"] = 12 } };
             Assert.That(Server.System<WoundDamageRoutingSystem>().TryApplyPartDamage(crew, part, wound,
@@ -63,7 +63,8 @@ public sealed partial class WGCrewTest
         });
 
         await WaitUntil(() => SEntMan.GetComponent<StackComponent>(gauze).Count < count
-            && Server.System<WoundBleedingSystem>().GetPartRate(part) == 0f, Ticks(14), () => Describe(crew));
+            && Server.System<WoundBleedingSystem>().GetPartRate(part) == 0f, Ticks(14),
+            () => $"Gauze {count} -> {SEntMan.GetComponent<StackComponent>(gauze).Count}, bleed rate {Server.System<WoundBleedingSystem>().GetPartRate(part)}. {Describe(crew)}");
     }
 
     /// <summary>A crewman with nothing in hand or slot to fight with picks up a loaded gun lying near.</summary>

@@ -236,11 +236,13 @@ public sealed partial class WGCrewTest
         await Client.WaitPost(() => config.SetCVar(MonoCVars.AreaEchoEnabled, false));
         try
         {
+            await AddAtmosphere();
             var deck = await CreateDeck(new Vector2(6, 0), 9, gravity: true);
             EntityUid crew = default, target = default, srd = default;
             var work = Server.System<WGCrewWorkSystem>();
             await Server.WaitAssertion(() =>
             {
+                FillCrewTestAir(deck);
                 var position = new EntityCoordinates(deck, new Vector2(2.5f));
                 crew = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Deckhand, position, "repair")!.Value;
                 target = SEntMan.SpawnAtPosition("WallSolid", new EntityCoordinates(deck, new Vector2(6.5f, 2.5f)));

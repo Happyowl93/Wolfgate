@@ -110,6 +110,8 @@ public sealed class NumobSensesTest
             await server.WaitPost(() =>
             {
                 entMan.System<MobSensesSystem>().Refresh(mob, comp);
+                // Only the explicit samples in this test should update the visibility timer.
+                comp.NextSense = TimeSpan.MaxValue;
                 rethink = comp.Rethink;
             });
             return rethink;

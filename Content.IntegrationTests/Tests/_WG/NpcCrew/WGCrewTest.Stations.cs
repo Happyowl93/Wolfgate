@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.Server._Mono.NPC.HTN;
 using Content.Server._WG.NpcCrew.Components;
@@ -9,6 +10,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.Shuttles.Components;
 using Content.Shared._Mono.CCVar;
 using Content.Shared._WG.NpcCrew;
+using Content.Shared._WG.ShipPa;
 using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
@@ -35,6 +37,7 @@ public sealed partial class WGCrewTest
         EntityUid member = default;
         try
         {
+            await AddAtmosphere();
             var deck = await CreateDeck(new Vector2(6, 0), 13, gravity: true);
             var post = new EntityCoordinates(deck, new Vector2(2.5f, 4.5f));
             var destination = new EntityCoordinates(MapData.MapUid, new Vector2(500, 500));
@@ -43,6 +46,8 @@ public sealed partial class WGCrewTest
             var gunnerRole = role == "WGCrewGunner";
             await Server.WaitPost(() =>
             {
+                FillCrewTestAir(deck);
+                SEntMan.EnsureComponent<ShipAlertComponent>(deck).GeneralQuarters = true;
                 if (pilotRole)
                     SEntMan.EnsureComponent<ShuttleComponent>(deck);
                 if (pilotRole || gunnerRole)
@@ -59,6 +64,13 @@ public sealed partial class WGCrewTest
                 if (pilotRole)
                     Server.System<WGPilotDutySystem>().GoTo(member, new() { destination });
             });
+
+            bool ReadyAtPost()
+            {
+                // At general quarters, on-sight guards stand armed while console operators keep their hands free.
+                var held = Server.System<SharedHandsSystem>().EnumerateHeld(member);
+                return pilotRole || gunnerRole ? !held.Any() : held.Any(item => SEntMan.HasComponent<GunComponent>(item));
+            }
 
             // Once he has reached his post he only walks back from beyond his leave range, so after a fight that range
             // is where he counts as at his station.
@@ -83,7 +95,7 @@ public sealed partial class WGCrewTest
                 Assert.That(weapons.CanSee(member, attacker), Is.True);
                 Assert.That(Server.System<WGCrewSecuritySystem>().HasThreat(member), Is.True);
                 Assert.That(weapons.CanEngage(member, attacker), Is.False, "Boarding rules and OnSight must not pull operators away.");
-                Assert.That(Server.System<SharedHandsSystem>().TryGetActiveItem(member, out _), Is.False);
+                Assert.That(ReadyAtPost(), Is.True);
                 Assert.That(AtStation(), Is.True);
                 Server.System<SharedTransformSystem>().SetCoordinates(member,
                     new EntityCoordinates(deck, new Vector2(10.5f, 4.5f)));
@@ -114,7 +126,7 @@ public sealed partial class WGCrewTest
             await WaitUntil(() => AtStation(reached: true)
                                   && !SEntMan.HasComponent<NPCRangedCombatComponent>(member)
                                   && !SEntMan.HasComponent<NPCMeleeCombatComponent>(member)
-                                  && !Server.System<SharedHandsSystem>().TryGetActiveItem(member, out _),
+                                  && ReadyAtPost(),
                 900, () => $"{role} did not resume its station with another boarder still aboard: {Describe(member)}");
             await Server.WaitAssertion(() =>
             {
