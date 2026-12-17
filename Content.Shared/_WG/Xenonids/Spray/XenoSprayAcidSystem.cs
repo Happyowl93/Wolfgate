@@ -35,6 +35,7 @@ public sealed partial class XenoSprayAcidSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private VehicleWheelSystem _vehicleWheels = default!;
+    [Dependency] private XenoSystem _xeno = default!;
     [Dependency] private XenoPlasmaSystem _xenoPlasma = default!;
 
     private EntityQuery<BarricadeComponent> _barricadeQuery;
@@ -126,7 +127,7 @@ public sealed partial class XenoSprayAcidSystem : EntitySystem
     private void TryAcid(Entity<XenoSprayAcidComponent> acid, EntityUid target)
     {
         var time = _timing.CurTime;
-        if (!_barricadeQuery.HasComp(target))
+        if (!_barricadeQuery.HasComp(target) || _xeno.IsProtectedShipPart(target))
             return;
 
         var comp = EnsureComp<SprayAcidedComponent>(target);
@@ -218,7 +219,7 @@ public sealed partial class XenoSprayAcidSystem : EntitySystem
         var acidedQuery = EntityQueryEnumerator<SprayAcidedComponent>();
         while (acidedQuery.MoveNext(out var uid, out var acided))
         {
-            if (time >= acided.ExpireAt)
+            if (time >= acided.ExpireAt || _xeno.IsProtectedShipPart(uid))
             {
                 RemCompDeferred<SprayAcidedComponent>(uid);
                 continue;

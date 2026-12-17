@@ -53,6 +53,7 @@ public sealed partial class XenoToggleChargingSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedXenoHiveSystem _xenoHive = default!;
+    [Dependency] private XenoSystem _xeno = default!;
     [Dependency] private XenoPlasmaSystem _xenoPlasma = default!;
     [Dependency] private RMCPullingSystem _rmcPulling = default!;
 
@@ -597,7 +598,7 @@ public sealed partial class XenoToggleChargingSystem : EntitySystem
                 if (TerminatingOrDeleted(hit.Crusher) || TerminatingOrDeleted(hit.Target))
                     continue;
 
-                if (HasComp<XenoChargeDontHitComponent>(hit.Target) || HasComp<WGXenoProtectedComponent>(hit.Target))
+                if (HasComp<XenoChargeDontHitComponent>(hit.Target) || _xeno.IsProtectedShipPart(hit.Target))
                     continue;
 
                 if (_xenoToggleChargingRecentlyHitQuery.TryComp(hit.Target, out var recently) &&

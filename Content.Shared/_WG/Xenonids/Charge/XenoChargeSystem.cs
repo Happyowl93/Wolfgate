@@ -195,6 +195,8 @@ public sealed partial class XenoChargeSystem : EntitySystem
         var isVehicle = HasComp<VehicleWheelSlotsComponent>(targetId);
 
         StopCrusherCharge(xeno);
+        if (_xeno.IsProtectedShipPart(targetId))
+            return;
 
         if (_net.IsServer)
             _audio.PlayPvs(xeno.Comp.Sound, xeno);
@@ -317,7 +319,7 @@ public sealed partial class XenoChargeSystem : EntitySystem
         if (!TryComp(args.OtherEntity, out XenoCrusherChargableComponent? crush))
             return;
 
-        if (!crush.InstantDestroy || !crush.PassOnDestroy)
+        if (!crush.InstantDestroy || !crush.PassOnDestroy || _xeno.IsProtectedShipPart(args.OtherEntity))
             return;
 
         if (_net.IsServer)

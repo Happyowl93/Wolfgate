@@ -482,7 +482,8 @@ public sealed partial class XenoLeapSystem : EntitySystem
         if (xeno.Comp.KnockedDown)
             return false;
 
-        if (xeno.Comp.DestroyObjects && TryComp<XenoLeapDestroyOnPassComponent>(target, out var destroy))
+        if (xeno.Comp.DestroyObjects && TryComp<XenoLeapDestroyOnPassComponent>(target, out var destroy) &&
+            !_xeno.IsProtectedShipPart(target))
         {
             if (_net.IsServer)
             {

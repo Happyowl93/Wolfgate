@@ -121,6 +121,7 @@ public sealed partial class XenoSystem : EntitySystem
         SubscribeLocalEvent<XenoComponent, NewXenoEvolvedEvent>(OnNewXenoEvolved);
         SubscribeLocalEvent<XenoComponent, XenoDevolvedEvent>(OnXenoDevolved);
         // WOLFGATE: health scanner refusal cut with RMC medical; hive chat goes through XenoHiveChatSystem, not a radio channel
+        SubscribeLocalEvent<XenoComponent, InteractionAttemptEvent>(OnShipInteraction);
         SubscribeLocalEvent<XenoComponent, AttackAttemptEvent>(OnXenoAttackAttempt);
         SubscribeLocalEvent<XenoComponent, MeleeAttackAttemptEvent>(OnXenoMeleeAttackAttempt);
         SubscribeLocalEvent<XenoComponent, XenoHealAttemptEvent>(OnHealAttempt);
@@ -204,6 +205,12 @@ public sealed partial class XenoSystem : EntitySystem
         if (args.Target is not { } target)
             return;
 
+        if (IsProtectedShipPart(target))
+        {
+            args.Cancel();
+            return;
+        }
+
         // TODO RMC14 this still falsely plays the hit red flash effect on xenos if others are hit in a wide swing
         if ((_xenoFriendlyQuery.HasComp(target) && _hive.FromSameHive(xeno.Owner, target)) ||
             _mobState.IsDead(target))
@@ -256,7 +263,8 @@ public sealed partial class XenoSystem : EntitySystem
         if (args.Cancelled)
             return;
 
-        if (HasComp<LatheComponent>(args.Target) ||
+        if (IsProtectedShipPart(args.Target) ||
+            HasComp<LatheComponent>(args.Target) ||
             HasComp<CMAutomatedVendorComponent>(args.Target) ||
             !CanXenoUseConsole(ent, args.Target))
         {
@@ -293,7 +301,7 @@ public sealed partial class XenoSystem : EntitySystem
         foreach (var hit in args.HitEntities)
         {
             SharedEntityStorageComponent? storage = null;
-            if (!_entityStorage.ResolveStorage(hit, ref storage))
+            if (!_entityStorage.ResolveStorage(hit, ref storage) || IsProtectedShipPart(hit))
                 continue;
 
             if (_weldable.IsWelded(hit))
@@ -477,7 +485,7 @@ public sealed partial class XenoSystem : EntitySystem
 
     public bool CanAbilityAttackTarget(EntityUid xeno, EntityUid target, bool canAttackBarricades = false, bool canAttackWindows = false)
     {
-        if (xeno == target)
+        if (xeno == target || IsProtectedShipPart(target))
             return false;
 
         // hiveless xenos can attack eachother

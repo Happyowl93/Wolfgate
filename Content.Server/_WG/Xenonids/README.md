@@ -109,8 +109,13 @@ Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
 
 ### Boarding and Screech
 
-`WGXenoThrusterSystem` protects thrusters and gyroscopes from xeno interaction, claws, spit,
-charges and corrosive acid. Doors still take damage and can be pried open.
+Xenonids can attack, melt and pry open ship doors. They cannot use or damage other installed
+ship fixtures, including hulls, windows, generators and consoles. This includes the Queen at
+the helm. Crew, loose items and hive structures keep their usual interaction rules.
+
+`XenoSystem.IsProtectedShipPart` checks the target's current grid for vessel, deed, access or
+command records. `WGXenoShipSystem` also recognizes unregistered shuttles with anchored
+propulsion. Thrusters and gyroscopes stay protected even when detached.
 
 The regular Queen no longer has Gut. Mature Queens can Screech every 90 seconds for 250 plasma.
 Screech paralyzes nearby enemies for 7 seconds within four tiles and stuns those farther away
@@ -253,7 +258,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Server/_WG/Xenonids/Watch/XenoWatchSystem.cs`](Watch/XenoWatchSystem.cs)
 - [`Content.Server/_WG/Xenonids/Weeds/RemoveInvalidWeedsCommand.cs`](Weeds/RemoveInvalidWeedsCommand.cs)
 - [`Content.Server/_WG/Xenonids/Weeds/XenoWeedsSystem.cs`](Weeds/XenoWeedsSystem.cs)
-- [`Content.Server/_WG/Xenonids/WGXenoThrusterSystem.cs`](WGXenoThrusterSystem.cs)
+- [`Content.Server/_WG/Xenonids/WGXenoShipSystem.cs`](WGXenoShipSystem.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGTargetNotNestedCon.cs`](Wild/WGTargetNotNestedCon.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveComponent.cs`](Wild/WGWildHiveComponent.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveDirectorSystem.cs`](Wild/WGWildHiveDirectorSystem.cs)
@@ -1079,6 +1084,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/XenoSystem.ConsoleUse.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.ConsoleUse.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.HiveVsHive.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.HiveVsHive.cs)
+- [`Content.Shared/_WG/Xenonids/XenoSystem.Ships.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.Ships.cs)
 - [`Content.Shared/_WG/Xenonids/XenoSystem.Visuals.cs`](../../../Content.Shared/_WG/Xenonids/XenoSystem.Visuals.cs)
 - [`Content.Shared/_WG/Xenonids/XenoVisualLayers.cs`](../../../Content.Shared/_WG/Xenonids/XenoVisualLayers.cs)
 - [`Content.Shared/_WG/Xenonids/Zoom/XenoGetZoomEvent.cs`](../../../Content.Shared/_WG/Xenonids/Zoom/XenoGetZoomEvent.cs)

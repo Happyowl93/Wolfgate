@@ -90,7 +90,7 @@ public sealed partial class XenoScissorCutSystem : EntitySystem
 
         foreach (var des in destructibles)
         {
-            if (!_interaction.InRangeUnobstructed(xeno.Owner, des, xeno.Comp.Range + 0.5f))
+            if (_xeno.IsProtectedShipPart(des) || !_interaction.InRangeUnobstructed(xeno.Owner, des, xeno.Comp.Range + 0.5f))
                 continue;
 
             if (TryComp<DamageOnXenoScissorsComponent>(des, out var destruct))
