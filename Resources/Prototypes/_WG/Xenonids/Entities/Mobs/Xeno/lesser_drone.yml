@@ -28,7 +28,7 @@
   - type: MobThresholds
     thresholds:
       0: Alive
-      100: Dead # TODO RMC14 gib on death
+      100: Dead
   - type: Xeno
     role: CMXenoLesserDrone
     actionIds:
@@ -78,8 +78,6 @@
     damage:
       types:
         Heat: 15
-  - type: RMCGibOnDeath
-    gibChance: 1.0
   - type: RMCSpawnEntitiesOnGib
     entities:
     - RMCDecalSpawnerGibsLesserDrone

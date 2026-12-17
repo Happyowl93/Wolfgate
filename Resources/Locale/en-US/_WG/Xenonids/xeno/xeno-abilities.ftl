@@ -496,3 +496,6 @@ rmc-xeno-marked-critical-consumed = You've been knocked back to your senses!
 wg-xeno-watch-chat-link = (W)
 wg-xeno-watch-chat-link-tooltip = Watch this hive member
 wg-xeno-tail-fish = We snag a fish with our tail!
+
+ent-ActionXenoScreech = Screech (250)
+    .desc = Paralyze nearby enemies and stun those farther away. Each additional person caught shortens the effect, down to half duration. [color=red]Also stuns parasites. Solid walls, smoke and boiler gas block the screech, but windows let it through.[/color]

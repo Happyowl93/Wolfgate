@@ -174,7 +174,6 @@
         - BulletImpassable
   # WOLFGATE: cut CMSurgeryTarget
   - type: Gibbable
-  - type: RMCGibOnDeath
   - type: RMCSpawnEntitiesOnGib
     entities:
     - RMCDecalSpawnerGibsDrone # TODO one for every caste

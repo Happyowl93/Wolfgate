@@ -95,6 +95,10 @@ half a second. Critical xenos can still recover on friendly weeds after the dela
 the strongest nearby bonus to health and plasma, up to 1.5 times beside a core or 1.25 beside a pylon,
 fading over 12 or 8 tiles respectively. A heart with a hive only helps its own xenos.
 
+Vacuum and time off weeds stop hurting a xeno at death. Castes leave a corpse without a random gib roll.
+`WGXenoBloodSystem` counts only damage taken after death. Twice the caste's death threshold
+in additional damage destroys the corpse.
+
 A dead xeno (`WGXenoSpoilsSystem`) is either butchered with a knife for chitin (two per tier, twelve and two jars of
 jelly for a queen or king) or dissected with a scalpel (Dissect verb) for a heart specimen. A research server takes the
 heart (`WGXenoHeartSystem`) as 20,000, 40,000, 70,000 or 150,000 points for tier 1, 2, 3 or a queen or king, and half
@@ -102,6 +106,16 @@ as much as the last for each heart of a caste its ship's servers have already ha
 kept on the grid). Dissecting removes the butchering, and butchering leaves
 no body. Cargo values xenonid chitin at 6,000 per chunk, jelly at 13,500 per jar and sealed eggs at 22,500.
 Intact hearts can instead be sold for 13,500, 27,000, 45,000 or 108,000 by tier.
+
+### Boarding and Screech
+
+`WGXenoThrusterSystem` protects thrusters and gyroscopes from xeno interaction, claws, spit,
+charges and corrosive acid. Doors still take damage and can be pried open.
+
+The regular Queen no longer has Gut. Mature Queens can Screech every 90 seconds for 250 plasma.
+One visible humanoid takes 7 seconds of paralysis within four tiles or 6 seconds of stun out to
+seven tiles. Each additional eligible humanoid reduces stun, paralysis and deafness by 12.5%
+of the base duration, down to half at five people. Parasites keep their separate stun.
 
 ### Hive encounters
 
@@ -240,6 +254,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Server/_WG/Xenonids/Watch/XenoWatchSystem.cs`](Watch/XenoWatchSystem.cs)
 - [`Content.Server/_WG/Xenonids/Weeds/RemoveInvalidWeedsCommand.cs`](Weeds/RemoveInvalidWeedsCommand.cs)
 - [`Content.Server/_WG/Xenonids/Weeds/XenoWeedsSystem.cs`](Weeds/XenoWeedsSystem.cs)
+- [`Content.Server/_WG/Xenonids/WGXenoThrusterSystem.cs`](WGXenoThrusterSystem.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGTargetNotNestedCon.cs`](Wild/WGTargetNotNestedCon.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveComponent.cs`](Wild/WGWildHiveComponent.cs)
 - [`Content.Server/_WG/Xenonids/Wild/WGWildHiveDirectorSystem.cs`](Wild/WGWildHiveDirectorSystem.cs)
@@ -1046,6 +1061,7 @@ MIT code, Copyright (c) 2023-2026 RMC-14. Defender crest by SabreML based on ale
 - [`Content.Shared/_WG/Xenonids/Weeds/XenoWeedsComponent.cs`](../../../Content.Shared/_WG/Xenonids/Weeds/XenoWeedsComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Weeds/XenoWeedsSpreadingComponent.cs`](../../../Content.Shared/_WG/Xenonids/Weeds/XenoWeedsSpreadingComponent.cs)
 - [`Content.Shared/_WG/Xenonids/WGXenoCVars.cs`](../../../Content.Shared/_WG/Xenonids/WGXenoCVars.cs)
+- [`Content.Shared/_WG/Xenonids/WGXenoProtectedComponent.cs`](../../../Content.Shared/_WG/Xenonids/WGXenoProtectedComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Wild/WGXenoWildComponent.cs`](../../../Content.Shared/_WG/Xenonids/Wild/WGXenoWildComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Word/XenoWordQueenActionComponent.cs`](../../../Content.Shared/_WG/Xenonids/Word/XenoWordQueenActionComponent.cs)
 - [`Content.Shared/_WG/Xenonids/Word/XenoWordQueenActionEvent.cs`](../../../Content.Shared/_WG/Xenonids/Word/XenoWordQueenActionEvent.cs)

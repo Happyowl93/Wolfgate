@@ -597,7 +597,7 @@ public sealed partial class XenoToggleChargingSystem : EntitySystem
                 if (TerminatingOrDeleted(hit.Crusher) || TerminatingOrDeleted(hit.Target))
                     continue;
 
-                if (HasComp<XenoChargeDontHitComponent>(hit.Target))
+                if (HasComp<XenoChargeDontHitComponent>(hit.Target) || HasComp<WGXenoProtectedComponent>(hit.Target))
                     continue;
 
                 if (_xenoToggleChargingRecentlyHitQuery.TryComp(hit.Target, out var recently) &&

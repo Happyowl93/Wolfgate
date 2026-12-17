@@ -2,15 +2,13 @@
 - type: entity
   id: ActionXenoScreech
   parent: ActionXenoBase
-  name: Screech (250)
-  description: A wide area of effect stun, screeches upon activation. [color=red]This will also stun parasites, and is blocked by solid walls, smoke, and boiler gas, but not windows![/color]
   components:
   - type: InstantAction
     itemIconStyle: NoItem
     icon:
       sprite: _WG/Xenonids/Actions/xeno_actions.rsi
       state: screech
-    useDelay: 70 # RMC's 50 seconds suits much bigger fights
+    useDelay: 90
     event: !type:XenoScreechActionEvent
   - type: RMCDazeableAction
 

@@ -28,6 +28,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Maps;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
@@ -63,6 +64,7 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
 
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -795,7 +797,8 @@ public abstract partial class SharedXenoWeedsSystem : EntitySystem
         var query = EntityQueryEnumerator<DamageOffWeedsComponent, DamageableComponent>();
         while (query.MoveNext(out var uid, out var damage, out var damageable))
         {
-            if ((TryComp(uid, out AffectableByWeedsComponent? affected) && affected.OnXenoWeeds) ||
+            if (_mobState.IsDead(uid) ||
+                (TryComp(uid, out AffectableByWeedsComponent? affected) && affected.OnXenoWeeds) ||
                 HasComp<InXenoTunnelComponent>(uid))
             {
                 if (damage.DamageAt != null)

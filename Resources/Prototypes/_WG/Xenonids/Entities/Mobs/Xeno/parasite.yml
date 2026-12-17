@@ -27,7 +27,7 @@
   - type: MobThresholds
     thresholds:
       0: Alive
-      35: Dead # TODO RMC14 gib on death
+      35: Dead
   - type: Xeno
     role: CMXenoParasite
     actionIds:
@@ -66,8 +66,6 @@
     damage:
       types:
         Heat: 5
-  - type: RMCGibOnDeath
-    gibChance: 0.75
   - type: RMCSpawnEntitiesOnGib
     entities:
     # - RMCDecalSpawnerGibsParasite # TODO

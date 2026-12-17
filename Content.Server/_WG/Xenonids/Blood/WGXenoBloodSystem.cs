@@ -28,7 +28,7 @@ public sealed partial class WGXenoBloodSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<WGXenoBloodComponent, DamageChangedEvent>(OnDamageChanged);
+        SubscribeLocalEvent<WGXenoBloodComponent, DamageChangedEvent>(OnDamageChanged, after: [typeof(MobThresholdSystem)]);
         SubscribeLocalEvent<WGXenoBloodComponent, MobStateChangedEvent>(OnMobStateChanged);
         SubscribeLocalEvent<WGXenoBloodComponent, BeingGibbedEvent>(OnGibbed);
     }
@@ -54,8 +54,11 @@ public sealed partial class WGXenoBloodSystem : EntitySystem
 
     private void OnMobStateChanged(Entity<WGXenoBloodComponent> ent, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState == MobState.Dead)
-            Splatter(ent, ent.Comp.DeathSplatters);
+        if (args.NewMobState != MobState.Dead)
+            return;
+
+        ent.Comp.DamageAtDeath = Comp<DamageableComponent>(ent).TotalDamage;
+        Splatter(ent, ent.Comp.DeathSplatters);
     }
 
     private void OnGibbed(Entity<WGXenoBloodComponent> ent, ref BeingGibbedEvent args)
@@ -69,7 +72,7 @@ public sealed partial class WGXenoBloodSystem : EntitySystem
         if (!_thresholds.TryGetDeadThreshold(ent, out var dead) || dead <= 0)
             return false;
 
-        if (damageable.TotalDamage < dead.Value * ent.Comp.GibDamageMultiplier)
+        if (damageable.TotalDamage - ent.Comp.DamageAtDeath < dead.Value * ent.Comp.GibDamageMultiplier)
             return false;
 
         _body.GibBody(ent);

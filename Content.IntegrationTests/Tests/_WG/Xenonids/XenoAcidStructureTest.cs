@@ -3,7 +3,9 @@ using System.Linq;
 using Content.Shared._WG.RMCCore.Actions;
 using Content.Shared._WG.Xenonids.Acid;
 using Content.Shared._WG.Xenonids.Plasma;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
+using Content.Shared.Damage;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -14,6 +16,44 @@ namespace Content.IntegrationTests.Tests._WG.Xenonids;
 [TestFixture]
 public sealed class XenoAcidStructureTest
 {
+    /// <summary>Propulsion rejects xenonids, including projectiles that outlive their shooter.</summary>
+    [TestCase("Thruster")]
+    [TestCase("ThrusterLarge")]
+    [TestCase("Gyroscope")]
+    public async Task ProtectPropulsion(string prototype)
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var map = await pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var drone = entities.SpawnAttachedTo("CMXenoDrone", map.GridCoords);
+            var human = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            var target = entities.SpawnAttachedTo(prototype, map.GridCoords);
+            var spit = entities.SpawnAttachedTo("XenoChargedSpitProjectile", map.GridCoords);
+            var blocker = entities.System<ActionBlockerSystem>();
+            Assert.That(blocker.CanInteract(drone, target), Is.False);
+            Assert.That(blocker.CanAttack(drone, target), Is.False);
+            Assert.That(blocker.CanInteract(human, target));
+            var acid = entities.System<SharedXenoAcidSystem>();
+            Assert.That(acid.TryGetCorrodible(target, out _), Is.False);
+            acid.ApplyAcid("XenoAcidStrong", XenoAcidStrength.Strong, target, 8, 0, TimeSpan.Zero);
+            Assert.That(acid.IsMelted(target), Is.False);
+
+            var damage = entities.System<DamageableSystem>();
+            var hit = new DamageSpecifier { DamageDict = { ["Heat"] = 50 } };
+            var body = entities.GetComponent<DamageableComponent>(target);
+            damage.TryChangeDamage(target, hit, true, origin: drone);
+            damage.TryChangeDamage(target, hit, true, tool: spit);
+            Assert.That(body.TotalDamage.Float(), Is.Zero);
+            damage.TryChangeDamage(target, hit, true, origin: human);
+            Assert.That(body.TotalDamage.Float(), Is.Positive);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase("WallSolid")]
     [TestCase("Airlock")]
     [TestCase("Chair")]

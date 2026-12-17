@@ -26,7 +26,10 @@ public sealed partial class WGXenoBloodComponent : Component
     [DataField]
     public int GibSplatters = 4;
 
-    /// <summary>A dead xeno gibs once its total damage reaches this many times its death threshold.</summary>
+    /// <summary>Damage already taken at death, including overkill from the killing blow.</summary>
+    public FixedPoint2 DamageAtDeath;
+
+    /// <summary>Additional damage needed to gib a corpse, in multiples of the death threshold.</summary>
     [DataField]
     public float GibDamageMultiplier = 2f;
 

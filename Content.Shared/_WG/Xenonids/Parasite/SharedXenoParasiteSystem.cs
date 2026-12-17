@@ -3,7 +3,6 @@ using Content.Shared._WG.Modsuits.Components;
 using Content.Shared._WG.RMCCore.Actions;
 
 using Content.Shared._WG.RMCCore.Damage;
-using Content.Shared._WG.RMCCore.Gibbing;
 using Content.Shared._WG.RMCCore.Hands;
 
 using Content.Shared._WG.RMCCore.Sprite;
@@ -613,7 +612,6 @@ public abstract partial class SharedXenoParasiteSystem : EntitySystem
         parasite.Comp.FallOffAt = _timing.CurTime + parasite.Comp.FallOffDelay;
         Dirty(parasite);
 
-        RemCompDeferred<RMCGibOnDeathComponent>(parasite); // No gibbing on someone's face
         RemCompDeferred<ParasiteAIComponent>(parasite);
         var ev = new XenoParasiteInfectEvent(victim, parasite.Owner);
         RaiseLocalEvent(victim, ev, true);

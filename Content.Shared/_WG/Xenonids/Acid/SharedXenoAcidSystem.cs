@@ -294,6 +294,12 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
     /// </summary>
     public bool TryGetCorrodible(EntityUid target, out CorrodibleInfo info)
     {
+        if (HasComp<WGXenoProtectedComponent>(target))
+        {
+            info = default;
+            return false;
+        }
+
         if (TryComp(target, out CorrodibleComponent? corrodible))
         {
             info = new CorrodibleInfo(corrodible.TimeToApply, corrodible.Structure, corrodible.MeltTimeMult, corrodible.MinimumAcidStrength);
@@ -321,7 +327,7 @@ public abstract partial class SharedXenoAcidSystem : EntitySystem
     public void ApplyAcid(EntProtoId acidId, XenoAcidStrength strength, EntityUid target, float dps, float lightDps,
         TimeSpan time, SoundSpecifier? acidSound = null, bool inherit = false)
     {
-        if (_net.IsClient)
+        if (_net.IsClient || HasComp<WGXenoProtectedComponent>(target))
             return;
 
         // A chassis must never take the timed deletion path, even when occupied.
