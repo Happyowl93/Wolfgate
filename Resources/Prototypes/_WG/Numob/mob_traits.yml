@@ -87,7 +87,11 @@
     reactionSpread: 0.15
     missStart: 0.5
     missEnd: 0.1
-    rampTime: 2
+    rampTime: 1.5
+    burstMin: 4
+    burstMax: 7
+    pauseMin: 0.25
+    pauseMax: 0.6
     hitGap: 0.2
     firstMiss: true
 

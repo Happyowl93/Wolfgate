@@ -81,12 +81,10 @@
   # A guard's round, its points from WGCrewRoutineSystem.
   - type: MobPatrol
   - type: MobWindowCare
-  # No reaction and a person's trigger pace; miss chances are his skill trait's.
+  # Crew react immediately. Effective skill sets accuracy and firing cadence.
   - type: MobAim
     reactionMin: 0
     reactionMax: 0
-    semiAutoInterval: 0.5
-    rampTime: 2
   - type: MobHeavyAttack
   - type: MobEngageRange
   - type: WGMeleeCombatant

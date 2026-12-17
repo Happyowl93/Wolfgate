@@ -21,6 +21,8 @@ using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Whitelist;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
@@ -31,6 +33,73 @@ namespace Content.IntegrationTests.Tests._WG.NpcCrew;
 
 public sealed partial class WGCrewTest
 {
+    /// <summary>Measure ten shots at a stationary target before a reload, including the pauses between bursts.</summary>
+    [Test]
+    public async Task CrewSustainedFire(
+        [Values] WGCrewSkill skill,
+        [Values("WeaponPistolMk58", "WeaponRifleLecter", "WeaponLaserGun", "WeaponLaserCarbine")] string weapon)
+    {
+        await AddAtmosphere();
+        var deck = await CreateDeck(new Vector2(180, 0), 11, gravity: true);
+        await StayAwake(async () =>
+        {
+            MobAimComponent aim = default!;
+            NPCRangedCombatComponent ranged = default!;
+            GunComponent gun = default!;
+            await Server.WaitAssertion(() =>
+            {
+                FillCrewTestAir(deck);
+                var shooter = ConvoyCrew(deck, WGCrewRoles.Deckhand, "range", new Vector2(2.5f, 5.5f));
+                SetSkill(shooter, skill);
+                var target = SEntMan.SpawnAtPosition(Hostile, new EntityCoordinates(deck, new Vector2(8.5f, 5.5f)));
+                Server.System<GodmodeSystem>().EnableGodmode(target);
+                var item = SEntMan.SpawnAtPosition(weapon, SEntMan.GetComponent<TransformComponent>(shooter).Coordinates);
+                Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(shooter, item), Is.True);
+                Server.System<MobInventorySystem>().Ready(shooter, item);
+                gun = SEntMan.GetComponent<GunComponent>(item);
+                SEntMan.EnsureComponent<ActiveNPCComponent>(shooter);
+                ranged = SEntMan.EnsureComponent<NPCRangedCombatComponent>(shooter);
+                ranged.Target = target;
+                ranged.ShootDelay = 0;
+                aim = SEntMan.GetComponent<MobAimComponent>(shooter);
+                var profile = SkillTrait<MobAimComponent>(skill);
+                Assert.That(aim.SemiAutoInterval, Is.EqualTo(profile.SemiAutoInterval));
+                Assert.That(aim.BurstMin, Is.EqualTo(profile.BurstMin));
+                Assert.That(aim.BurstMax, Is.EqualTo(profile.BurstMax));
+                Assert.That(aim.PauseMin, Is.EqualTo(profile.PauseMin));
+                Assert.That(aim.PauseMax, Is.EqualTo(profile.PauseMax));
+                Assert.That(aim.RampTime, Is.EqualTo(profile.RampTime));
+                aim.PauseUntil = STiming.CurTime + TimeSpan.FromSeconds(0.1);
+            });
+
+            await RunTicks(1);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(aim.Shots, Is.Zero);
+                Assert.That(gun.NextFire, Is.GreaterThanOrEqualTo(aim.PauseUntil));
+                Assert.That(ranged.ShootAccumulator, Is.GreaterThanOrEqualTo(ranged.ShootDelay),
+                    "A cancelled shot must not restart semi-auto pacing.");
+            });
+
+            var shots = new List<int>();
+            for (var tick = 1; tick <= Ticks(8) && shots.Count < 10; tick++)
+            {
+                await RunTicks(1);
+                if (aim.Shots > shots.Count)
+                    shots.Add(tick);
+            }
+
+            Assert.That(shots, Has.Count.EqualTo(10),
+                $"{skill} {weapon} stopped firing ({ranged.Status}, next fire {gun.NextFire}, blocked {aim.BlockedAt}, focus {aim.Focus}).");
+            var gaps = shots.Zip(shots.Skip(1), (a, b) => b - a).ToArray();
+            var rate = (double) STiming.TickRate * gaps.Length / gaps.Sum();
+            TestContext.Out.WriteLine($"{skill} {weapon} {rate:F2} shots/s, longest gap {(double) gaps.Max() / STiming.TickRate:F2}s");
+            Assert.That(gaps.Max(), Is.LessThanOrEqualTo(Ticks(Math.Max(aim.PauseMax, 1f / gun.FireRateModified)) + 2));
+            if (gun.SelectedMode == SelectiveFire.SemiAuto)
+                Assert.That(gaps.Min(), Is.GreaterThanOrEqualTo(Ticks(aim.SemiAutoInterval) - 1));
+        });
+    }
+
     /// <summary>A squad shares an attacker's location, but only counts enemies its members can see.</summary>
     [Test]
     public async Task SquadSharesReportsWithoutClaimingSight()
@@ -182,7 +251,7 @@ public sealed partial class WGCrewTest
                 Assert.That(gun, Is.Not.Null);
                 Assert.That(Server.System<MobInventorySystem>().GetAmmo(gun!.Value), Is.Positive);
             });
-            await WaitUntil(() => Shots() >= before + 2, Ticks(10),
+            await WaitUntil(() => Shots() >= before + 4, Ticks(4),
                 () => $"Shots went from {before} to {Shots()} with a protected crewmate beside the target. {Describe(shooter)}");
             await Server.WaitAssertion(() =>
                 Assert.That(SEntMan.GetComponent<DamageableComponent>(mate).TotalDamage.Float(), Is.Zero));
@@ -201,14 +270,42 @@ public sealed partial class WGCrewTest
             var senses = Server.System<MobSensesSystem>();
             var transform = Server.System<SharedTransformSystem>();
             var from = transform.GetMapCoordinates(shooter);
-            var to = transform.ToMapCoordinates(new EntityCoordinates(deck, new Vector2(10.5f, 6.5f)));
+            var position = new EntityCoordinates(deck, new Vector2(10.5f, 6.5f));
+            var to = transform.ToMapCoordinates(position);
             var aim = SEntMan.GetComponent<MobAimComponent>(shooter);
             bool Blocked(bool retry) => senses.AllyInFireLine(shooter, from, to, aim, 20f, checkPassThrough: retry);
 
             Assert.That(Blocked(false), Is.True, "Give the shooter time to reposition first.");
             Assert.That(Blocked(true), Is.False, "Its own crew is protected.");
+
+            var target = SEntMan.SpawnAtPosition(Hostile, position);
+            var weapon = SEntMan.SpawnAtPosition("WeaponPistolMk58", SEntMan.GetComponent<TransformComponent>(shooter).Coordinates);
+            var gun = SEntMan.GetComponent<GunComponent>(weapon);
+            gun.ShootCoordinates = position;
+            gun.Target = target;
+            SEntMan.EnsureComponent<ActiveNPCComponent>(shooter);
+            var sight = SEntMan.GetComponent<MobSensesComponent>(shooter);
+            sight.Hostile = target;
+            sight.HostileVisible = true;
+            aim.Target = target;
+            aim.BlockedSince = STiming.CurTime - TimeSpan.FromSeconds(aim.FireLineMoveAfter);
+            aim.BlockedAt = STiming.CurTime;
+
+            bool Refused()
+            {
+                var shot = new ShotAttemptedEvent { User = shooter, Used = (weapon, gun) };
+                SEntMan.EventBus.RaiseLocalEvent(shooter, ref shot);
+                return shot.Cancelled;
+            }
+
+            Assert.That(Refused(), Is.False);
+            var fired = new MobFiredEvent(gun);
+            SEntMan.EventBus.RaiseLocalEvent(shooter, ref fired);
+            Assert.That(aim.BlockedAt, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(Refused(), Is.False, "The follow-up shot must not wait for another reposition.");
             var morale = SEntMan.GetComponent<MobMoraleComponent>(mate);
             morale.State = MobMoraleState.Surrender;
+            Assert.That(Refused(), Is.True, "Every follow-up shot must recheck the ally's protection.");
             Assert.That(Blocked(true), Is.True, "Surrendered allies still block shots.");
             morale.State = MobMoraleState.Steady;
             var ally = ConvoyCrew(deck, WGCrewRoles.Deckhand, "visitors", new Vector2(6.5f, 6.5f));

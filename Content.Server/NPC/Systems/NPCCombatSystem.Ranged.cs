@@ -253,7 +253,6 @@ public sealed partial class NPCCombatSystem
             _gun.SetTarget(gunUid.Comp, comp.Target); // Frontier - This ensures that the bullet won't fly over the target if it's downed
             targetCordinates = MobAim(uid, targetCordinates); // WOLFGATE(Numob): numob mobs, crew included, miss by MobAim.
             _gun.AttemptShoot(uid, gunUid, gunUid.Comp, targetCordinates);
-            PaceMobFire(uid, gunUid.Comp, comp); // WOLFGATE(Numob): mobs pull a semi-automatic's trigger at a person's pace
         }
     }
 

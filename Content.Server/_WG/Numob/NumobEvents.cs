@@ -1,3 +1,4 @@
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -9,7 +10,7 @@ public readonly record struct MobNearMissEvent(EntityUid Shooter);
 
 /// <summary>Raised on a mob when it fires a gun.</summary>
 [ByRefEvent]
-public readonly record struct MobFiredEvent;
+public readonly record struct MobFiredEvent(GunComponent Gun);
 
 /// <summary>Raised on a blocked shooter to check whether its rounds pass harmlessly through an ally.</summary>
 [ByRefEvent]

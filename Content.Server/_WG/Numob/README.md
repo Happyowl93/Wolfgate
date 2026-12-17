@@ -31,8 +31,12 @@ confidence, preference and distance, with a margin before it drops the one it is
 All of it is server only.
 
 `MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises
-`MobGunHeardEvent` broadcast, which the Remade director listens to, since only one system may subscribe to it. Fauna
-projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent` (`Content.Server/_WG/Fauna`),
+`MobGunHeardEvent` broadcast, which the Remade director listens to, since only one system may subscribe to it.
+`MobAimSystem` counts bursts and paces semi-auto fire on `MobFiredEvent` so a refused shot costs no trigger delay.
+The `Aims` trait gives ordinary humanoids 4–7 shots per burst with independently rolled 0.25–0.6 second pauses.
+Crew use their effective skill. Only the last ammunition reserve shortens bursts to their minimum.
+
+Fauna projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent` (`Content.Server/_WG/Fauna`),
 which numob cancels when an ally is in the line. Animals and humanoids stay off hazard tiles (the `mobHazardSet`
 prototype, harmful air, and tiles where a mob was just hurt by its surroundings), walk off one they stand in and roll
 out a fire. Their paths go round hazards through the opt-in `PathFlags.AvoidHazards`, which no other NPC sets.
@@ -599,7 +603,6 @@ source commit or PR. Code AGPL-3.0, no assets.
   - no shooting while Downed, crit, stunned or asleep
   - a turn within the mob's tolerance is not made or sent
   - numob mobs, crew included, miss by MobAim.
-  - mobs pull a semi-automatic's trigger at a person's pace
 - [`Content.Server/NPC/Systems/NPCRetaliationSystem.cs`](../../NPC/Systems/NPCRetaliationSystem.cs): a module may let an attacker off, such as a ship crew its Boss
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs)
   - a loose crate on the node is shoved, not walked into

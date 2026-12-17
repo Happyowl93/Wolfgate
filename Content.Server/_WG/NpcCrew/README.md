@@ -144,8 +144,9 @@ on its `BaseMaxLinearVelocity`. See `Docs/_WG/NpcCrew/navigation.md` for scenari
 
 Autonomous crew projectiles pass through allies; allied damage is also stopped before wound routing, armor or
 retaliation. When a crewmate blocks a shot, the shooter first tries to reposition. After the configured
-`fireLineMoveAfter` delay (1.5 seconds by default), it can fire a non-explosive gun past its own protected crew
-at a visible hostile. Other allies and surrendered characters still block the shot.
+`fireLineMoveAfter` delay (0.5 seconds by default), it can fire a non-explosive gun past its own protected crew
+at a visible hostile. For the next second, each follow-up shot at that hostile rechecks protection and renews the
+window. Other allies and surrendered characters still block the shot.
 Crews holster when no living hostile remains. Forward travel faces the destination, and pilots face
 their console when taking the shuttle console. Spawned crew register ordinary, revocable ID credentials even on map-loaded
 ships that do not yet have ship access management.
@@ -300,8 +301,10 @@ and can lead a rally) is each level's tuning trait in `Resources/Prototypes/_WG/
 `WGCrewNumobSystem` adds for the crewman's effective skill through `MobCollectTraitsEvent`; the rest (gunnery, shuttle console,
 damage, grenades) is `WGCrewSkills`. `MobDifficulty` scales the traits like any mob's. A spawner that changes skill, offset or
 `InfiniteAmmo` after the crewman spawned does so before `WGCrewSystem.Apply` or the setup's mission, which reapply
-numob's traits (`NumobSystem.ReapplyTraits`). Every level fires the moment its gun is up: the shoot and re-acquire delays are zero, the skill alone
-sets the delay (the `CrewBody` trait's `MobAim` adds no reaction). Misses are numob's `MobAim` (focus building over a
+numob's traits (`NumobSystem.ReapplyTraits`). Every level can fire as soon as the gun is up. Effective skill after
+loadout offsets sets the minimum semi-auto interval, burst length, pause and focus time in `skills.yml`. A Green
+shooter fires 3–5 rounds with a 0.4–0.8 second pause and an Elite fires 5–9 with a 0.15–0.35 second pause.
+The weapon's own cooldown still applies. Misses are numob's `MobAim` (focus building over a
 fight, penalties for a moving target, moving himself and suppression); the skill trait sets its miss chances unfocused and
 at full focus, from 0.8/0.45 for Green to 0.2/0 for Elite. A hit drops
 the crewman's cached threat check and replans him on the spot (`WGCrewSystem.OnBeforeCrewDamage`). From Regular up, a crewman who knows of

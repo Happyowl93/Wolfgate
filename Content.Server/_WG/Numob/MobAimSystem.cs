@@ -1,5 +1,6 @@
 using Content.Server._WG.Fauna;
 using Content.Server.NPC.Components;
+using Content.Server.NPC.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.NPC;
 using Content.Shared.Weapons.Ranged.Components;
@@ -16,6 +17,7 @@ public sealed partial class MobAimSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private NumobSystem _ai = default!;
+    [Dependency] private NPCCombatSystem _npcCombat = default!;
 
     private const int HitSweepAt = 256;
 
@@ -36,6 +38,9 @@ public sealed partial class MobAimSystem : EntitySystem
 
     /// <summary>How long a line found clear of allies is trusted for shots at the same target.</summary>
     private static readonly TimeSpan ClearHold = TimeSpan.FromSeconds(0.15);
+
+    /// <summary>Keep the reposition attempt across burst pauses, but check every ally again.</summary>
+    private static readonly TimeSpan PassThroughHold = TimeSpan.FromSeconds(1);
 
     /// <summary>Projectile speed assumed for an ability shot when checking whether an ally steps into its path.</summary>
     private const float AbilityShotSpeed = 20f;
@@ -166,18 +171,25 @@ public sealed partial class MobAimSystem : EntitySystem
         var from = _transform.GetMapCoordinates(ent);
         var to = _transform.ToMapCoordinates(coordinates);
         // Give the shooter time to find another angle before relying on friendly fire protection.
-        var checkPassThrough = IsBlocked(ent, aim)
-            && gun.Target is { } target
+        var checkPassThrough = (now < aim.PassThroughUntil || IsBlocked(ent, aim))
+            && gun.Target is { } target && aim.Target == target
             && _senses.Sense(ent) is { HostileVisible: true } senses && senses.Hostile == target
             && _combat.GetGunClass(args.Used) != MobGunClass.Explosive;
         if (!_senses.AllyInFireLine(ent, from, to, aim, gun.ProjectileSpeedModified, (float) cone, checkPassThrough)
             && !(_windowCare.Cares(ent) && _windowCare.VentingWindowOnLine(ent, from, to, (float) cone)))
         {
+            if (checkPassThrough)
+            {
+                aim.PassThroughUntil = now + PassThroughHold;
+                return;
+            }
+
             aim.FireLineClearUntil = now + ClearHold;
             aim.FireLineClearTarget = gun.Target;
             return;
         }
 
+        aim.PassThroughUntil = TimeSpan.Zero;
         aim.FireLineClearUntil = TimeSpan.Zero;
         aim.FireLineBlockedUntil = now + aim.UpdateInterval;
         MarkBlocked(aim, now);
@@ -226,15 +238,13 @@ public sealed partial class MobAimSystem : EntitySystem
         var now = _timing.CurTime;
         aim.BlockedAt = TimeSpan.Zero;
 
+        if (TryComp<NPCRangedCombatComponent>(ent, out var ranged))
+            _npcCombat.PaceMobFire(ent, args.Gun, ranged);
+
         aim.Shots++;
         if (aim.BurstLeft <= 0)
         {
-            var longest = _inventory.GetAmmoState(ent) switch
-            {
-                MobAmmoState.Plenty => aim.BurstMax,
-                MobAmmoState.Low => (aim.BurstMin + aim.BurstMax) / 2,
-                _ => aim.BurstMin,
-            };
+            var longest = _inventory.GetAmmoState(ent) >= MobAmmoState.Last ? aim.BurstMin : aim.BurstMax;
             aim.BurstLeft = _random.Next(aim.BurstMin, longest + 1);
         }
 
@@ -326,8 +336,8 @@ public sealed partial class MobAimSystem : EntitySystem
         if (!engaged)
         {
             aim.Focus = MathF.Max(0f, aim.Focus - aim.FocusDecay * elapsed);
-            if (aim.Target != ranged.Target)
-                aim.BlockedAt = TimeSpan.Zero;
+            aim.BlockedAt = TimeSpan.Zero;
+            aim.PassThroughUntil = TimeSpan.Zero;
 
             aim.Target = ranged.Target;
             aim.ReactionOffset ??= _random.NextFloat(0f, aim.ReactionSpread);
@@ -345,6 +355,7 @@ public sealed partial class MobAimSystem : EntitySystem
         else
         {
             aim.Focus = MathF.Max(0f, aim.Focus - aim.FocusDecay * elapsed);
+            aim.PassThroughUntil = TimeSpan.Zero;
             _squad.EndBurst(ent);
         }
 

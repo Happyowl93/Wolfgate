@@ -105,7 +105,7 @@ public sealed partial class MobAimComponent : Component
 
     /// <summary>Focus the mob waits for before it fires on its last rounds, from 0 to 1.</summary>
     [DataField]
-    public float LastAmmoFocus = 0.5f;
+    public float LastAmmoFocus = 0.25f;
 
     /// <summary>Fewest shots in a burst.</summary>
     [DataField]
@@ -201,7 +201,7 @@ public sealed partial class MobAimComponent : Component
 
     /// <summary>Seconds an ally has to block the shot before the mob moves for a clear line.</summary>
     [DataField]
-    public float FireLineMoveAfter = 1.5f;
+    public float FireLineMoveAfter = 0.5f;
 
     /// <summary>From 0 to 1, how settled the aim is on the target.</summary>
     [ViewVariables]
@@ -254,4 +254,8 @@ public sealed partial class MobAimComponent : Component
     /// <summary>When an ally last blocked a shot. Zero after a shot is fired.</summary>
     [ViewVariables]
     public TimeSpan BlockedAt;
+
+    /// <summary>Until when shots at the current target can recheck crew protection without waiting again.</summary>
+    [ViewVariables]
+    public TimeSpan PassThroughUntil;
 }

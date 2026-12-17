@@ -533,8 +533,9 @@ flare), and `IsStealthed` honours it. Sight is checked once per pass for the 6 n
 - `reactionMin` (0.4), `reactionMax` (1.2) - the wait before the first shot.
 - `missStart` (0.9), `missEnd` (0.15), `rampTime` (3) - the miss chance falls from start to end over `rampTime`.
 - `missMin` (1), `missMax` (2) - tiles off the aim point a missed shot lands.
-- `burstMin` (2), `burstMax` (5), `pauseMin` (0.5), `pauseMax` (1.5) - shots per burst, then the pause. Low on ammo
-  the longest burst is halfway between the two. On its last rounds every burst is `burstMin`.
+- `semiAutoInterval` (0) - minimum time between successful semi-auto shots. Zero uses the gun's own rate.
+- `burstMin` (2), `burstMax` (5), `pauseMin` (0.5), `pauseMax` (1.5) - shots per burst, then the pause.
+  The `Aims` trait sets 4–7 shots and 0.25–0.6 seconds. On its last rounds every burst is `burstMin`.
 - `pressureMissMin` (1), `pressureMissMax` (2) - with plenty of ammo, a mob with no turn to shoot fires to miss by
   this many tiles. A miss along the line of fire still hits.
 - `pressureRounds` (3), `pressureCooldown` (6) - most shots in one run of that fire, and the wait before the next.
@@ -546,7 +547,7 @@ flare), and `IsStealthed` honours it. Sight is checked once per pass for the 6 n
 - `firstMiss` (off, Aims trait on) - the first shot at a new target misses.
 - `blindFireCooldown` (12) - after a burst at a hidden hostile's last seen spot, no other until this passes or the
   hostile is seen. Only a mob with plenty of ammo fires at a hidden hostile.
-- `lastAmmoFocus` (0.5) - on its last rounds the mob holds fire until its focus reaches this, unless the target is
+- `lastAmmoFocus` (0.25) - on its last rounds the mob holds fire until its focus reaches this, unless the target is
   within `closeRange`.
 - `movingMiss` (0.15) - added to the miss chance while walking. Gun mobs fire while they walk to cover, to a flank
   point or away from a hostile.
@@ -560,7 +561,7 @@ It holds fire while an ally is in the way:
   line when the bullet arrives, even from behind a wall.
 - `fireLineContact` (0.85) - an ally this close to the shooter blocks at any angle.
 - `fireLineMelee` (1.5) - an ally this close to the aim point blocks at any angle.
-- `fireLineMoveAfter` (1.5) - blocked this long, the mob reloads if its magazine is at or below `blockedReload`
+- `fireLineMoveAfter` (0.5) - blocked this long, the mob reloads if its magazine is at or below `blockedReload`
   (0.75, on `MobInventory`). Otherwise it takes cover if hurt or under gunfire, or walks to a tile with a clear line.
 
 A mob with a built-in ranged attack and no `MobAim`, such as a spitter or a ranged hivebot, holds fire the same way
@@ -1415,7 +1416,8 @@ What to look for, and where:
     `MobGroupContactEvent` and does not poll senses.
   - Skill is one tuning trait per level (`WGCrewSkillGreen` to `WGCrewSkillElite` in
     `Resources/Prototypes/_WG/NpcCrew/skills.yml`), added through `MobCollectTraitsEvent` for the crewman's
-    effective skill. It sets `MobAim` miss chances, the `MobMorale` base, whether and how often `MobItemUse` treats
+    effective skill. It sets `MobAim` miss chances, focus time, semi-auto interval, burst sizes and pauses.
+    It also sets the `MobMorale` base, whether and how often `MobItemUse` treats
     the crewman's wounds mid-fight (veterans and elites, once a minute), `MobSquad.Hunters`, rally leading
     (`MobSquad.Rallies`, from Regular) and covering held hostiles (`MobOverwatch.Enabled`, from Regular). Spawners
     that set skill go through `WGCrewSystem.Apply` or the crew setup's mission, which call

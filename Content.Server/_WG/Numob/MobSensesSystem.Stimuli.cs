@@ -95,13 +95,13 @@ public sealed partial class MobSensesSystem
         var quiet = ent.Comp.SoundGunshotModified is not { } sound || sound.Params.MaxDistance <= QuietGunRange;
         var heard = new MobGunHeardEvent(ent, args.User, quiet, args.ToCoordinates);
         RaiseLocalEvent(ref heard);
-        HearGun(args.User, quiet);
+        HearGun(args.User, ent.Comp, quiet);
         // A suppressor hides the flash as well as the bang.
         if (!quiet)
             MuzzleFlash(args.User);
     }
 
-    private void HearGun(EntityUid user, bool quiet)
+    private void HearGun(EntityUid user, GunComponent gun, bool quiet)
     {
         if (!_ai.Running)
             return;
@@ -109,7 +109,7 @@ public sealed partial class MobSensesSystem
         if (HasComp<NumobComponent>(user))
         {
             _ai.Tally(NumobStat.Shots);
-            var fired = new MobFiredEvent();
+            var fired = new MobFiredEvent(gun);
             RaiseLocalEvent(user, ref fired);
         }
 
