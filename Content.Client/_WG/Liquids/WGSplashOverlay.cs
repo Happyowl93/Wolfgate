@@ -1,6 +1,9 @@
 using System.Numerics;
 using Content.Shared._WG.Liquids;
+using Content.Shared._WG.Wolfmed.Gore;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Shared.Utility;
 using Robust.Shared.Enums;
 using Robust.Shared.Timing;
 
@@ -12,6 +15,11 @@ public sealed partial class WGSplashOverlay : Overlay
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IGameTiming _time = default!;
     private readonly SharedTransformSystem _transform;
+    private readonly SpriteSystem _sprites;
+    private readonly Queue<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> _blood = new();
+
+    /// <summary>Visible sprays awaiting their landing, including their parent for grid-relative rendering.</summary>
+    public IEnumerable<(EntityUid Parent, WolfmedSprayEvent Spray, SpriteSpecifier.Rsi Art, TimeSpan Born)> Blood => _blood;
     private readonly Queue<(EntityUid Grid, WGSplashEvent Spray, TimeSpan Born)> _bursts = new();
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV | OverlaySpace.WorldSpaceBelowEntities;
@@ -20,6 +28,7 @@ public sealed partial class WGSplashOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
         _transform = _entities.System<SharedTransformSystem>();
+        _sprites = _entities.System<SpriteSystem>();
     }
 
     /// <summary>Keep a fixed upper bound on busy scenes.</summary>
@@ -30,10 +39,69 @@ public sealed partial class WGSplashOverlay : Overlay
         _bursts.Enqueue((grid, spray, _time.RealTime));
     }
 
+    /// <summary>Play the existing Wolfmed animation without a temporary entity or sprite component.</summary>
+    public void Add(EntityUid parent, WolfmedSprayEvent spray)
+    {
+        if (_blood.Count >= 64)
+            _blood.Dequeue();
+        var art = new SpriteSpecifier.Rsi(new ResPath("/Textures/_WG/Wolfmed/Effects/blood_splatter.rsi"), spray.State);
+        _blood.Enqueue((parent, spray, art, _time.CurTime));
+    }
+
+    /// <summary>Expire even when no world viewport is drawing.</summary>
+    public void ExpireBlood()
+    {
+        while (_blood.TryPeek(out var first) && _time.CurTime - first.Born >= TimeSpan.FromSeconds(first.Spray.Travel))
+            _blood.Dequeue();
+    }
+
+    private void DrawBlood(in OverlayDrawArgs args)
+    {
+        var handle = args.WorldHandle;
+        foreach (var (parent, spray, art, born) in _blood)
+        {
+            var elapsed = _time.CurTime - born;
+            if (elapsed < TimeSpan.Zero || elapsed.TotalSeconds >= spray.Travel ||
+                !_entities.TryGetComponent<TransformComponent>(parent, out var xf) || xf.MapID != args.MapId)
+                continue;
+
+            var origin = Vector2.Transform(spray.Origin, _transform.GetWorldMatrix(xf));
+            if (!args.WorldAABB.Enlarged(4f).Contains(origin))
+                continue;
+            var t = (float) elapsed.TotalSeconds / spray.Travel;
+            var rotation = _transform.GetWorldRotation(xf);
+            var angle = rotation + new Angle(spray.Angle);
+            var position = origin + angle.ToVec() * (t * spray.Distance);
+            var frame = _sprites.GetFrame(art, elapsed, false);
+            var size = new Vector2(frame.Width, frame.Height) / 32f;
+            handle.DrawTextureRect(frame, new Box2Rotated(Box2.CenteredAround(position, size), angle, position), spray.Color);
+            if (spray.Return != Vector2.Zero && t < 0.48f)
+                Flecks(handle, origin, rotation.RotateVec(spray.Return), spray.Color, t / 0.48f);
+            if (spray.Slash)
+            {
+                Flecks(handle, origin, (angle + Angle.FromDegrees(32)).ToVec() * spray.Wings.Y, spray.Color, t);
+                Flecks(handle, origin, (angle - Angle.FromDegrees(32)).ToVec() * spray.Wings.X, spray.Color, t);
+            }
+        }
+    }
+
+    private static void Flecks(DrawingHandleWorld handle, Vector2 origin, Vector2 vector, Color color, float t)
+    {
+        for (var i = 0; i < 7; i++)
+        {
+            var offset = new Vector2(-vector.Y, vector.X) * (0.12f * MathF.Sin(i * 4f));
+            var position = origin + (vector * (1f - 0.09f * i) + offset) * t;
+            position.Y += (1f - t) * (0.14f + t * 0.6f);
+            handle.DrawRect(Box2.CenteredAround(position, new Vector2((i % 2 + 1) / 32f)), color.WithAlpha(1f - t * t));
+        }
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         var now = _time.RealTime;
         var floor = args.Space == OverlaySpace.WorldSpaceBelowEntities;
+        if (!floor)
+            DrawBlood(args);
         while (_bursts.TryPeek(out var first) && (now - first.Born).TotalSeconds > 12)
             _bursts.Dequeue();
 

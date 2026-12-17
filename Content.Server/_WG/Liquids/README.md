@@ -24,6 +24,17 @@ body, loose item, chassis or fixture. The mark appears on the inventory icon and
 when you remove it. Examine the wearer or the garment up close to see dampness
 and dried stains. Antiseptic leaves a faint sheen that evaporates in nine seconds.
 
+Wolfmed uses the same coating when a hit increases bleeding. Slashes spread blood
+to either side of the impact, and weapons and gloves pick up the victim's blood.
+A shot within 1.5 tiles can spray back onto the shooter. The chance is 35% for
+a one-tile spray and 100% for longer sprays with a clear path back. Without gloves,
+contact leaves a smear on the exposed garment or body. Pulling a melee weapon out
+of a bleeding host can also throw a small spray.
+
+Nearby clients animate up to 64 blood sprays. The server traces each path once,
+coats each bystander once per spray, and checks that the original wall still blocks
+the path at landing. Wall stains remain until washed. Floor splats use capped decals.
+
 Click yourself with a spray bottle or use it in hand to apply one dose. Use space
 cleaner to remove a stain. Water, showers, rain and immersion also wash stains away.
 A charged xenonid hit still needs the timed wipe to stop corrosion.

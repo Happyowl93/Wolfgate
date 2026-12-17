@@ -133,6 +133,7 @@ public sealed partial class WGSplashSystem : EntitySystem
         public readonly HashSet<Vector2i> Blocked = new();
         public readonly Dictionary<Vector2i, int> Impacts = new();
         public int Rays;
+        public float Reach;
         public readonly HashSet<EntityUid> Nearby = new();
         public readonly List<EntityUid> Targets = new();
         public readonly List<Vector2> Ends = new();
@@ -227,6 +228,8 @@ public sealed partial class WGSplashSystem : EntitySystem
             }
             end = point;
         }
+        if (weight == 0)
+            burst.Reach = burst.Wall == null ? offset.Length() : (end - origin).Length();
         if (weight > 0)
         {
             burst.Rays += weight;
@@ -257,8 +260,8 @@ public sealed partial class WGSplashSystem : EntitySystem
     }
 
     /// <summary>Trace an existing cosmetic spray without consuming chemicals or spawning another effect.</summary>
-    public (Vector2i Landing, bool Wall) StainLine(Entity<MapGridComponent> grid, EntityUid source,
-        Vector2i start, Vector2 offset, Color tint, WGFinish finish, float coverage)
+    public (Vector2i Landing, bool Wall, float Reach, Vector2 Wings) StainLine(Entity<MapGridComponent> grid, EntityUid source,
+        Vector2 origin, Vector2 offset, Color tint, WGFinish finish, float coverage, bool slash = false)
     {
         // Cosmetic contacts cannot trigger chemical reactions, so this path can reuse its buffers.
         _marks.Traversed.Clear();
@@ -266,11 +269,34 @@ public sealed partial class WGSplashSystem : EntitySystem
         _marks.Nearby.Clear();
         _marks.Targets.Clear();
         _marks.Wall = null;
-        var last = Trace(grid, _marks, (Vector2) start + new Vector2(0.5f), offset, false, 0);
+        var last = Trace(grid, _marks, origin, offset, false, 0);
+        var wall = _marks.Wall;
+        var reach = _marks.Reach;
+        var wings = Vector2.Zero;
+        // Share the target set so a slash can catch someone to the side only once.
+        if (slash)
+        {
+            Trace(grid, _marks, origin, Angle.FromDegrees(-32).RotateVec(offset) * 0.75f, false, 0);
+            wings.X = _marks.Reach;
+            Trace(grid, _marks, origin, Angle.FromDegrees(32).RotateVec(offset) * 0.75f, false, 0);
+            wings.Y = _marks.Reach;
+        }
         FindTargets(grid, _marks, source);
         foreach (var uid in _marks.Targets)
             _coats.Stain(uid, tint, finish, coverage);
-        return (_marks.Wall ?? last, _marks.Wall != null);
+        return (wall ?? last, wall != null, reach, wings);
+    }
+
+    /// <summary>Resolve the actual solid face for both chemical spray and blood.</summary>
+    public EntityUid? Blocker(Entity<MapGridComponent> grid, Vector2i cell)
+    {
+        foreach (var uid in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
+        {
+            if (TryComp<PhysicsComponent>(uid, out var body) && body.CanCollide &&
+                (body.CollisionLayer & (int) CollisionGroup.Impassable) != 0 && _coats.CanCoat(uid))
+                return uid;
+        }
+        return null;
     }
 
     private void FindTargets(Entity<MapGridComponent> grid, Burst burst, EntityUid source)
@@ -328,18 +354,12 @@ public sealed partial class WGSplashSystem : EntitySystem
             var dose = FixedPoint2.FromCents((int) ((long) budget * weight / (4 * burst.Rays)));
             if (dose <= 0)
                 continue;
-            foreach (var uid in _map.GetAnchoredEntities(grid.Owner, grid.Comp, cell))
-            {
-                if (!TryComp<PhysicsComponent>(uid, out var body) || !body.CanCollide ||
-                    (body.CollisionLayer & (int) CollisionGroup.Impassable) == 0 || !_coats.CanCoat(uid))
-                    continue;
-
-                var side = start - ((Vector2) cell + new Vector2(0.5f));
-                Contact(user, uid, liquid.SplitSolution(dose));
-                if (!TerminatingOrDeleted(uid) && side.LengthSquared() > 0.001f)
-                    _coats.Face(uid, side.Normalized());
-                break;
-            }
+            if (Blocker(grid, cell) is not { } uid)
+                continue;
+            var side = start - ((Vector2) cell + new Vector2(0.5f));
+            Contact(user, uid, liquid.SplitSolution(dose));
+            if (!TerminatingOrDeleted(uid) && side.LengthSquared() > 0.001f)
+                _coats.Face(uid, side.Normalized());
         }
 
         // A hit can react on many tiles. Only the largest dry landing needs a new runoff puddle.

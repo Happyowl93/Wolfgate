@@ -127,6 +127,9 @@ entities disappear before the next sample. An idle ocean must have no recurring 
 - [x] Catch directional splashes on solid faces and coat loose items without spawning droplets.
 - [x] Tune sustained acid burns, Wolfmed exposure, clothing wear and xenonid corrosion visuals.
 - [x] Connect fuels, incendiaries, footwear, blood transfer, irritants and cleaning to surface contact.
+- [x] Stain melee weapons and gloves, widen slashes and add close-range gunshot backsplatter.
+- [x] Animate combat sprays on nearby clients and store washable blood directly on the struck wall.
+- [x] Spray on withdrawal of an embedded melee weapon from a bleeding victim.
 - [ ] Playtest the coating on different body sizes, a moving mech and a diver with a shield.
       Check droplet placement on a rotating grid and the transition from wet to dry blood.
 

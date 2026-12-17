@@ -3,6 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Shared._WG.Liquids;
+using Content.Client._WG.Liquids;
+using Content.Shared.Inventory;
+using Content.Shared.DoAfter;
+using Content.Shared.Projectiles;
+using Content.Shared.Hands.EntitySystems;
+using Robust.Client.Graphics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Body.Components;
 using Content.Server.Decals;
@@ -129,7 +135,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var splatter = gore.TrySpawnSplatter(body, profile.HitSplatter, away, FixedPoint2.New(30));
             Assert.That(splatter, Is.Not.Null);
 
-            var comp = entities.GetComponent<WolfmedHitSplatterComponent>(splatter!.Value);
+            var comp = splatter!;
             Assert.Multiple(() =>
             {
                 Assert.That(comp.Angle, Is.EqualTo(0f).Within(0.001f), "due east is an angle of zero.");
@@ -145,14 +151,14 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
 
             var offAxis = gore.TrySpawnSplatter(body, profile.HitSplatter, diagonal, FixedPoint2.New(30));
             Assert.That(offAxis, Is.Not.Null);
-            Assert.That(entities.GetComponent<WolfmedHitSplatterComponent>(offAxis!.Value).Angle,
+            Assert.That(offAxis!.Angle,
                 Is.EqualTo(MathF.PI / 4f).Within(0.001f),
                 "an attacker to the south-west throws it north-east, at 45 degrees exactly.");
 
             // Even with no direction the spray still happens, pointed somewhere.
             var random = gore.TrySpawnSplatter(body, profile.HitSplatter, null, FixedPoint2.New(5));
             Assert.That(random, Is.Not.Null);
-            Assert.That(entities.GetComponent<WolfmedHitSplatterComponent>(random!.Value).Distance,
+            Assert.That(random!.Distance,
                 Is.EqualTo(1f), "a graze throws it one tile.");
         });
     }
@@ -189,7 +195,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
 
             var splatter = gore.TrySpawnSplatter(body, profile.HitSplatter, travel, FixedPoint2.New(30));
             Assert.That(splatter, Is.Not.Null);
-            Assert.That(entities.GetComponent<WolfmedHitSplatterComponent>(splatter!.Value).Angle,
+            Assert.That(splatter!.Angle,
                 Is.EqualTo(MathF.PI / 4f).Within(0.001f),
                 "the spray carries on the way the round was going.");
         });
@@ -279,7 +285,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
 
             var splatter = gore.TrySpawnSplatter(human, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(20));
             Assert.That(splatter, Is.Not.Null);
-            Assert.That(entities.GetComponent<WolfmedHitSplatterComponent>(splatter!.Value).Color,
+            Assert.That(splatter!.Color,
                 Is.EqualTo(prototypes.Index<ReagentPrototype>(blood).SubstanceColor),
                 "the colour has to be on the effect, not on the prototype, or a late joiner sees grey.");
         });
@@ -298,7 +304,7 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
         var entities = server.ResolveDependency<IEntityManager>();
         var clientEntities = Pair.Client.ResolveDependency<IEntityManager>();
         var map = await CreateTestMap();
-        var spray = EntityUid.Invalid;
+        WolfmedSprayEvent spray = default!;
 
         await server.WaitPost(() => Floor(entities, map, 4));
 
@@ -312,35 +318,34 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             transform.SetWorldRotation(map.Grid, Angle.FromDegrees(90));
 
             var body = entities.SpawnEntity("MobHuman", map.GridCoords);
-            spray = gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(30))!.Value;
-            Assert.That(entities.GetComponent<WolfmedHitSplatterComponent>(spray).Angle, Is.EqualTo(0f).Within(0.001f),
-                "the networked angle is the world angle of the hit: due +X.");
+            spray = gore.TrySpawnSplatter(body, profile.HitSplatter, Vector2.UnitX, FixedPoint2.New(30))!;
+            Assert.That(spray.Angle, Is.EqualTo(-MathF.PI / 2f).Within(0.001f),
+                "the grid-relative angle cancels the ship's quarter turn.");
         });
 
         await Pair.RunTicksSync(20);
 
         await Pair.Client.WaitAssertion(() =>
         {
-            var mirror = clientEntities.GetEntity(entities.GetNetEntity(spray));
-            var sprite = clientEntities.GetComponent<SpriteComponent>(mirror);
-            var world = clientEntities.System<SharedTransformSystem>().GetWorldRotation(mirror);
-
-            // What is on screen is the entity's world rotation plus the sprite's own.
-            var drawn = (world + sprite.Rotation).Reduced();
-            Assert.Multiple(() =>
-            {
-                Assert.That(Math.Abs(Angle.ShortestDistance(drawn, Angle.Zero).Theta), Is.LessThan(0.01),
-                    $"the art must point along world +X whatever the grid is doing; it points at {drawn.Degrees:0} degrees.");
-
-                var travelled = world.RotateVec(sprite.Offset);
-                Assert.That(travelled.X, Is.GreaterThan(0.05f), "and it travels along world +X");
-                Assert.That(Math.Abs(travelled.Y), Is.LessThan(0.05f), "not sideways.");
-            });
+            var overlay = Pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<WGSplashOverlay>();
+            var received = overlay.Blood.Single(entry => entry.Spray.Parent == spray.Parent);
+            var rotation = clientEntities.System<SharedTransformSystem>().GetWorldRotation(received.Parent);
+            Assert.That((rotation + new Angle(received.Spray.Angle)).ToVec().X, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(received.Spray.Distance, Is.EqualTo(3f));
+            Assert.That(received.Spray.Color, Is.EqualTo(spray.Color));
+            Assert.That(received.Parent, Is.EqualTo(clientEntities.GetEntity(spray.Parent)));
+        });
+        await Pair.RunTicksSync(100);
+        await Pair.Client.WaitAssertion(() =>
+        {
+            var overlay = Pair.Client.ResolveDependency<IOverlayManager>().GetOverlay<WGSplashOverlay>();
+            overlay.ExpireBlood();
+            Assert.That(overlay.Blood.Any(entry => entry.Spray.Parent == spray.Parent), Is.False);
         });
     }
 
     /// <summary>
-    /// The spray that reaches a wall leaves an entity on it, facing back the way it came; the spray that
+    /// The spray that reaches a wall coats its sprite, facing back the way it came; the spray that
     /// does not leaves a cleanable decal where it stopped. Both carry the blood colour.
     /// </summary>
     [Test]
@@ -381,14 +386,12 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             Assert.That(splats, Has.Count.EqualTo(1), "the spray should have marked the wall it hit.");
 
             wallSplat = splats[0];
-            var splat = entities.GetComponent<WolfmedBloodSplatComponent>(splats[0]);
+            var splat = entities.GetComponent<WGCoatingComponent>(wallSplat).Visible;
             Assert.Multiple(() =>
             {
-                Assert.That(MathF.Abs(splat.Angle), Is.EqualTo(MathF.PI).Within(0.001f),
-                    "a wall splatter faces back towards whatever threw it: due west of a spray going east.");
-                Assert.That(splat.Color, Is.EqualTo(colour));
-                Assert.That(entities.HasComponent<WolfmedCleanableComponent>(splats[0]), Is.True,
-                    "a janitor has to be able to wash it off.");
+                Assert.That(splat.Face.X, Is.EqualTo(-1f).Within(0.001f));
+                Assert.That(splat.Tint, Is.EqualTo(colour));
+                Assert.That(entities.GetComponent<MetaDataComponent>(wallSplat).EntityPrototype?.ID, Is.EqualTo("WallSolid"));
             });
 
             // Nothing in the way: the same spray ends on the deck as a decal instead.
@@ -422,10 +425,9 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var mirror = clientEntities.GetEntity(entities.GetNetEntity(wallSplat));
             Assert.Multiple(() =>
             {
-                Assert.That(clientEntities.GetComponent<WolfmedBloodSplatComponent>(mirror).Color,
-                    Is.EqualTo(colour));
-                Assert.That(clientEntities.GetComponent<SpriteComponent>(mirror).Color, Is.EqualTo(colour),
-                    "the client has to have painted the sprite with it.");
+                var stain = clientEntities.GetComponent<WGCoatingComponent>(mirror).Visible;
+                Assert.That(stain.Tint, Is.EqualTo(colour));
+                Assert.That(stain.Face.X, Is.EqualTo(-1f).Within(0.001f));
             });
         });
     }
@@ -473,7 +475,9 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
             var splats = Splats(entities, map, new Vector2i(2, 0));
             Assert.That(splats, Has.Count.LessThanOrEqualTo(profile.HitSplatter.MaxPerTile),
                 "a wall must not collect dozens of them.");
-            Assert.That(splats, Is.Not.Empty);
+            Assert.That(splats, Has.Count.EqualTo(1));
+            Assert.That(entities.GetComponent<WGCoatingComponent>(splats[0]).Visible.Coverage, Is.EqualTo(1f));
+            Assert.That(entities.EntityQuery<WolfmedBloodSplatComponent>().Any(), Is.False);
 
             var grid = entities.GetComponent<MapGridComponent>(map.Grid.Owner);
             var spent = entities.System<WolfmedGoreSystem>()
@@ -485,6 +489,114 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
 
         await server.WaitAssertion(() =>
             Assert.That(Splats(entities, map, new Vector2i(2, 0)), Is.Empty, "the wall should be clean."));
+    }
+
+    /// <summary>Real part damage, including a projectile deleted before the deferred bleed decision.</summary>
+    [Test]
+    public async Task AttackersOnlyPickUpBloodOnBleedingHits()
+    {
+        var server = Pair.Server;
+        var em = server.EntMan;
+        var map = await CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            Floor(em, map, 6);
+            EntityUid Spawn(string id, int x) => em.SpawnEntity(id, new EntityCoordinates(map.Grid, x + 0.5f, 0.5f));
+            var user = Spawn("MobHuman", 0);
+            var knife = Spawn("KitchenKnife", 0);
+            var gloves = Spawn("ClothingHandsGlovesColorBlack", 0);
+            Assert.That(em.System<InventorySystem>().TryEquip(user, gloves, "gloves", silent: true, force: true));
+            Assert.That(em.System<SharedHandsSystem>().TryPickupAnyHand(user, knife));
+            var gore = em.System<WolfmedGoreSystem>();
+            var sfx = em.System<WolfmedWoundSfxSystem>();
+            void Hit(EntityUid victim, EntityUid tool, string type, bool projectile = false)
+            {
+                var damage = new DamageSpecifier { DamageDict = { [new ProtoId<DamageTypePrototype>(type)] = 40 } };
+                em.System<DamageableSystem>().TryChangeDamage(victim, damage, origin: user, tool: tool,
+                    targetPart: TargetBodyPart.Torso);
+                if (projectile)
+                    em.DeleteEntity(tool);
+                sfx.Update(0f);
+            }
+
+            Hit(Spawn("MobHuman", 1), knife, "Heat");
+            Assert.That(em.HasComponent<WGCoatingComponent>(knife), Is.False);
+            Assert.That(em.HasComponent<WGCoatingComponent>(gloves), Is.False);
+            var victim = Spawn("MobHuman", 1);
+            Hit(victim, knife, "Slash");
+            foreach (var target in new[] { knife, gloves, victim })
+                Assert.That(em.GetComponent<WGCoatingComponent>(target).Visible.Tint, Is.EqualTo(gore.GetBloodColor(victim)));
+            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+
+            var coverage = em.GetComponent<WGCoatingComponent>(gloves).Own.Coverage;
+            Hit(Spawn("MobHuman", 1), user, "Slash");
+            Assert.That(em.GetComponent<WGCoatingComponent>(gloves).Own.Coverage, Is.GreaterThan(coverage));
+
+            Hit(Spawn("MobHuman", 5), Spawn("XenoSpitProjectile", 5), "Slash", true);
+            Assert.That(em.HasComponent<WGCoatingComponent>(user), Is.False);
+            Hit(Spawn("MobHuman", 1), Spawn("XenoSpitProjectile", 1), "Slash", true);
+            Assert.That(em.GetComponent<WGCoatingComponent>(user).Visible.Finish, Is.EqualTo(WGFinish.Blood));
+            Assert.That(em.EntityQuery<WolfmedHitSplatterComponent>().Any(), Is.False);
+        });
+    }
+
+    /// <summary>A slash catches a bystander outside the gunshot path. A nearby wall clips the centre ray.</summary>
+    [Test]
+    public async Task SlashReachesSideAndClipsAtWall()
+    {
+        var server = Pair.Server;
+        var em = server.EntMan;
+        var map = await CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            Floor(em, map, 5);
+            EntityUid Spawn(string id, float x, float y) => em.SpawnEntity(id, new EntityCoordinates(map.Grid, x, y));
+            var user = Spawn("MobHuman", 0.75f, 0.5f);
+            var victim = Spawn("MobHuman", 1.75f, 0.5f);
+            var bystander = Spawn("MobHuman", 2.5f, 1.5f);
+            var gore = em.System<WolfmedGoreSystem>();
+            var spec = em.System<WolfmedWoundSfxSystem>().Profile!.HitSplatter;
+            gore.TrySpawnSplatter(victim, spec, Vector2.UnitX, FixedPoint2.New(30));
+            Assert.That(em.HasComponent<WGCoatingComponent>(bystander), Is.False);
+            var hit = em.EnsureComponent<WolfmedWoundSfxComponent>(victim);
+            hit.Attacker = user;
+            hit.Weapon = Spawn("KitchenKnife", 0.75f, 0.5f);
+            hit.Cause = WolfmedWoundCause.Melee;
+            hit.Slash = true;
+            Spawn("WallSolid", 3.5f, 0.5f);
+            var spray = gore.TrySpawnSplatter(victim, spec, Vector2.UnitX, FixedPoint2.New(30), hit)!;
+            Assert.That(spray.Distance, Is.InRange(1.1f, 1.25f));
+            Assert.That(em.GetComponent<WGCoatingComponent>(bystander).Own.Finish, Is.EqualTo(WGFinish.Blood));
+        });
+    }
+
+    /// <summary>A pulled spear takes blood from an actively bleeding host without opening another wound.</summary>
+    [Test]
+    public async Task WithdrawSpearFromBleedingHost()
+    {
+        var server = Pair.Server;
+        var em = server.EntMan;
+        var map = await CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            Floor(em, map, 3);
+            var user = em.SpawnEntity("MobHuman", map.GridCoords);
+            var victim = em.SpawnEntity("MobHuman", new EntityCoordinates(map.Grid, 1.5f, 0.5f));
+            var spear = em.SpawnEntity("Spear", em.GetComponent<TransformComponent>(victim).Coordinates);
+            var sfx = em.System<WolfmedWoundSfxSystem>();
+            var damage = new DamageSpecifier { DamageDict = { [new ProtoId<DamageTypePrototype>("Slash")] = 40 } };
+            em.System<DamageableSystem>().TryChangeDamage(victim, damage, targetPart: TargetBodyPart.Torso);
+            var before = sfx.TotalBleeding(victim);
+            Assert.That(before, Is.GreaterThan(FixedPoint2.Zero));
+            var item = em.GetComponent<EmbeddableProjectileComponent>(spear);
+            item.EmbeddedIntoUid = victim;
+            Assert.That(em.System<SharedDoAfterSystem>().TryStartDoAfter(new DoAfterArgs(em, user, 0f,
+                new SharedProjectileSystem.RemoveEmbeddedProjectileEvent(), spear, spear)));
+            Assert.That(item.EmbeddedIntoUid, Is.Null);
+            Assert.That(em.GetComponent<WGCoatingComponent>(spear).Own.Finish, Is.EqualTo(WGFinish.Blood));
+            Assert.That(sfx.TotalBleeding(victim), Is.EqualTo(before));
+            Assert.That(em.GetComponent<WolfmedWoundSfxComponent>(victim).SpraysInWindow, Is.EqualTo(1));
+        });
     }
 
     // --- G2 ---------------------------------------------------------------------------------------
@@ -822,11 +934,12 @@ public sealed class WolfmedGoreTest : WolfmedGameTest
     private static List<EntityUid> Splats(IEntityManager entities, TestMapData map, Vector2i tile)
     {
         var found = new List<EntityUid>();
-        var query = entities.EntityQueryEnumerator<WolfmedBloodSplatComponent, TransformComponent>();
+        var query = entities.EntityQueryEnumerator<WGCoatingComponent, TransformComponent>();
         var maps = entities.System<SharedMapSystem>();
-        while (query.MoveNext(out var uid, out _, out var xform))
+        while (query.MoveNext(out var uid, out var coat, out var xform))
         {
-            if (entities.IsQueuedForDeletion(uid) || xform.GridUid != map.Grid.Owner)
+            if (coat.Visible.Finish != WGFinish.Blood || !xform.Anchored ||
+                entities.IsQueuedForDeletion(uid) || xform.GridUid != map.Grid.Owner)
                 continue;
 
             if (maps.TileIndicesFor(map.Grid.Owner, map.Grid.Comp, xform.Coordinates) == tile)

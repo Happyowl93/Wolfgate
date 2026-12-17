@@ -1,5 +1,6 @@
 using Content.Client._WG.EnergyShield;
 using Content.Shared._WG.Liquids;
+using Content.Shared._WG.Wolfmed.Gore;
 using Content.Shared.Item;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -31,6 +32,11 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
         SubscribeLocalEvent<WGCoatingComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<WGCoatingComponent, BeforePostShaderRenderEvent>(OnDraw);
         SubscribeNetworkEvent<WGSplashEvent>(OnSplash);
+        SubscribeNetworkEvent<WolfmedSprayEvent>(ev =>
+        {
+            if (TryGetEntity(ev.Parent, out var parent))
+                _splash.Add(parent.Value, ev);
+        });
         _overlays.AddOverlay(_splash = new WGSplashOverlay());
     }
 
@@ -63,6 +69,7 @@ public sealed partial class WGCoatingVisualsSystem : EntitySystem
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
+        _splash.ExpireBlood();
         foreach (var uid in _changed)
         {
             if (!TryComp<WGCoatingComponent>(uid, out var comp) || comp.Visible.Coverage <= 0 ||
